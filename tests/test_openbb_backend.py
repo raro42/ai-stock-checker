@@ -231,6 +231,56 @@ def test_portfolio_widgets_refuse_invalid_invents(tmp_path: Path, monkeypatch):
     assert "€1.00" not in md  # True must not invent €1 anywhere
 
 
+def test_portfolio_markdown_refuses_cost_shadow_ret(tmp_path: Path, monkeypatch):
+    """xang1234 refuse-shadow: cost-only open lots must not invent % vs start.
+
+    Workspace markdown has no live/scan marks — cash+cost ≈ start invents calm
+    +0.00% beside an honest cost book (desk Overview ret_pct peer). Cash-only
+    books still speak a real return.
+    """
+    monkeypatch.setattr(backend, "API_KEY", "")
+
+    data = tmp_path / "shadow"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100_000,
+                "cash": 50_000,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 5000.0},
+                "total_fees_paid": 0,
+                "last_updated": "2026-11-28T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    md = backend.portfolio_markdown().body.decode()
+    assert "**Approx equity:** €100,000.00 (n/a)" in md
+    assert "+0.00%" not in md
+    assert "cost-only" in md
+
+    cash_only = tmp_path / "cash"
+    cash_only.mkdir()
+    (cash_only / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100_000,
+                "cash": 110_000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "last_updated": "2026-11-28T00:00:00",
+            }
+        )
+    )
+    (cash_only / "trades.jsonl").write_text("")
+    monkeypatch.setattr(backend, "DATA_DIR", cash_only)
+    md_cash = backend.portfolio_markdown().body.decode()
+    assert "**Approx equity:** €110,000.00 (+10.00%)" in md_cash
+
+
 def test_trades_table_refuses_invalid_invents(tmp_path: Path, monkeypatch):
     """tradermonty #700/#655: OpenBB trades widget must not invent qty/€1 fills."""
     data = tmp_path

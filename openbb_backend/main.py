@@ -719,8 +719,15 @@ def portfolio_markdown(
         n_pos += 1
     approx_equity = cash + cost
     if initial is not None and initial > 0.0:
-        ret_s = f"{((approx_equity / initial) - 1) * 100:+.2f}%"
         initial_s = f"€{initial:,.2f}"
+        # xang1234 refuse-shadow: this widget is cost-only — open lots have no
+        # live/scan marks here. cash+cost ≈ start invents calm +0.00% vs start
+        # beside an honest cost book (desk Overview ret_pct peer). Cash-only
+        # books still compute.
+        if n_pos > 0:
+            ret_s = "n/a"
+        else:
+            ret_s = f"{((approx_equity / initial) - 1) * 100:+.2f}%"
     else:
         ret_s = "n/a"
         initial_s = "n/a"
@@ -737,7 +744,7 @@ def portfolio_markdown(
 - **Trades logged:** {len(trades)}
 - **Updated:** {portfolio.get("last_updated", "n/a")}
 
-> Equity uses average cost when live marks are unavailable.
+> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only.
 """
     return PlainTextResponse(md)
 
