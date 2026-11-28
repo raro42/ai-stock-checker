@@ -338,6 +338,24 @@ def _yahoo_exc_http_code(exc: BaseException) -> int | None:
         return None
 
 
+# tradermonty #707: a bare HTTP 403 is WAF / bad key / edge block — not a plan
+# wall. Only promote 403→``plan`` when the body carries an entitlement marker
+# (402 / payment-required text stays plan without these).
+_YAHOO_PLAN_ENTITLEMENT_MARKERS: tuple[str, ...] = (
+    "subscription",
+    "legacy endpoint",
+    "restricted endpoint",
+    "premium query",
+    "not available under your current",
+)
+
+
+def _yahoo_plan_entitlement_in_msg(msg: str) -> bool:
+    """True when error text names a billing / entitlement refusal."""
+    text = (msg or "").lower()
+    return any(marker in text for marker in _YAHOO_PLAN_ENTITLEMENT_MARKERS)
+
+
 def classify_yahoo_discovery_error(
     exc: BaseException | None = None,
     *,
@@ -364,6 +382,9 @@ def classify_yahoo_discovery_error(
     ``http`` / ``error``. FinRobot #119: HTTP 402 / payment-required is
     account plan access, not a retryable provider outage — keep it out of
     the generic ``http`` bucket so the Universe glance speaks ``plan``.
+    tradermonty #707: HTTP 403 is ``plan`` only when the body carries an
+    entitlement marker (restricted/premium/subscription) — bare 403 stays
+    ``http`` (WAF / bad key ≠ billing wall).
     tradermonty #888: HTTP 429 / rate-limit is not a generic ``http`` flake
     (and not a breaker/plan wall) — speak ``rate`` so backoff≠outage.
     """
@@ -453,6 +474,10 @@ def classify_yahoo_discovery_error(
         or "plan access" in msg
         or "providerplan" in name
     ):
+        return "plan"
+    # tradermonty #707: 403 is plan only with an entitlement marker — bare
+    # 403 stays http (WAF / bad key ≠ billing wall).
+    if (code == 403 or "403" in msg) and _yahoo_plan_entitlement_in_msg(msg):
         return "plan"
     # Rate-limit before generic http (tradermonty #888 — 429 ≠ breaker/http).
     if (

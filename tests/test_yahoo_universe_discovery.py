@@ -114,6 +114,24 @@ def test_classify_yahoo_discovery_error_bundle_and_exc():
         == "inflight"
     )
     assert classify_yahoo_discovery_error(RuntimeError("HTTP 403")) == "http"
+    # tradermonty #707: bare 403 stays http; entitlement marker → plan.
+    assert (
+        classify_yahoo_discovery_error(
+            RuntimeError("HTTP 403 Forbidden: Restricted Endpoint")
+        )
+        == "plan"
+    )
+    assert (
+        classify_yahoo_discovery_error(
+            RuntimeError("HTTP Error 403: Premium Query Parameter")
+        )
+        == "plan"
+    )
+    # Marker alone (no 402/403) must not invent a plan wall.
+    assert (
+        classify_yahoo_discovery_error(RuntimeError("Restricted Endpoint"))
+        == "error"
+    )
     # FinRobot #119: 402 / payment-required is plan entitlement, not http flake.
     assert classify_yahoo_discovery_error(RuntimeError("HTTP 402")) == "plan"
     assert (
@@ -151,6 +169,14 @@ def test_classify_yahoo_discovery_error_bundle_and_exc():
     # Opaque body still classifies via HTTP status (urllib/requests-style).
     assert classify_yahoo_discovery_error(_StatusExc(429)) == "rate"
     assert classify_yahoo_discovery_error(_StatusExc(402)) == "plan"
+    # tradermonty #707: code=403 + entitlement body → plan; bare 403 → http.
+    assert (
+        classify_yahoo_discovery_error(
+            _StatusExc(403, "Restricted Endpoint")
+        )
+        == "plan"
+    )
+    assert classify_yahoo_discovery_error(_StatusExc(403)) == "http"
     # Refuse bool — True must not invent plan/rate via code=True.
     assert classify_yahoo_discovery_error(_StatusExc(True)) == "error"
     assert classify_yahoo_discovery_error(_StatusExc(False)) == "error"
@@ -174,6 +200,11 @@ def test_classify_yahoo_discovery_error_bundle_and_exc():
     wrapped_403 = YahooScreenEmptyError("most_actives")
     wrapped_403.__cause__ = RuntimeError("HTTP 403")
     assert classify_yahoo_discovery_error(wrapped_403) == "http"
+    wrapped_403_plan = YahooScreenEmptyError("most_actives")
+    wrapped_403_plan.__cause__ = RuntimeError(
+        "HTTP 403 Forbidden: Restricted Endpoint"
+    )
+    assert classify_yahoo_discovery_error(wrapped_403_plan) == "plan"
     # Bundle path: rate/plan counts beat silent empty when they own fails.
     assert (
         classify_yahoo_discovery_error(
