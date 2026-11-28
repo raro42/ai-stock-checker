@@ -173,7 +173,27 @@ def test_chart_next_buy_and_book_risk_refuse_bool_cash(tmp_path: Path):
     assert risk.get("largest_symbol") == ""
     next_buy = _next_buy_glance_from_portfolio(tmp_path, portfolio)
     assert float(next_buy.get("eur") or 0) == 0.0
-    assert next_buy.get("capped_by") in {"", "no_cash", "unreadable"}
+    # Bool cash → unreadable (never invent calm €0 → "no cash").
+    assert next_buy.get("capped_by") == "unreadable"
+    assert "unreadable" in str(next_buy.get("line") or "").lower()
+
+
+def test_chart_next_buy_refuses_bool_avg_as_open_slot(tmp_path: Path):
+    """Readable cash + bool avg must not invent an open slot / €0 cost lot."""
+    from openbb_backend.charts import _next_buy_glance_from_portfolio
+
+    portfolio = {
+        "cash": 10_000.0,
+        "holdings": {"AAPL": 10, "BAD": 5},
+        "avg_buy_price": {"AAPL": 100.0, "BAD": True},
+    }
+    (tmp_path / "trader_config.json").write_text(json.dumps({"max_positions": 5}))
+    next_buy = _next_buy_glance_from_portfolio(tmp_path, portfolio)
+    assert next_buy.get("ready") is True
+    # Only AAPL counts — BAD bool avg dropped (not a 2nd open slot).
+    assert next_buy.get("slots_open") == 4
+    assert float(next_buy.get("eur") or 0) > 0
+    assert next_buy.get("capped_by") != "unreadable"
 
 
 def test_chart_adapters_and_bar_lean_refuse_bool(tmp_path: Path):

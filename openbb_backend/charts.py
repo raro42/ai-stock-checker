@@ -2178,28 +2178,34 @@ def _book_risk_report_from_portfolio(
 def _next_buy_glance_from_portfolio(data_dir: Path, portfolio: dict[str, Any]) -> dict[str, Any]:
     """Suggested next-buy € from cost marks (display only; Overview has full block)."""
     from openbb_backend.desk import build_next_buy_glance
+    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
     from stock_checker.risk_halts import suggest_entry_notional
     from stock_checker.trader_config import load_trader_config
 
-    cash = _finite(portfolio.get("cash"))
+    # xang1234 refuse-shadow + tradermonty #655/#916: bool/gap cash must not
+    # invent calm €0 → "no cash" (unreadable ≠ empty wallet). Equity-curve
+    # missing-start peer. Junk qty·avg must not invent open slots / €0 cost.
+    cash = _curve_cash(portfolio.get("cash"))
     holdings_raw = portfolio.get("holdings") or {}
     avg = portfolio.get("avg_buy_price") or {}
     cost = 0.0
     open_n = 0
     if isinstance(holdings_raw, dict):
-        for sym, qty in holdings_raw.items():
-            q = _finite(qty)
-            if q <= 0:
+        for _sym, qty in holdings_raw.items():
+            if not long_only_quantity_ok(qty):
+                continue
+            buy_raw = avg.get(_sym) if isinstance(avg, dict) else None
+            if not fill_price_ok(buy_raw):
                 continue
             open_n += 1
-            px = _finite(avg.get(sym) if isinstance(avg, dict) else 0)
-            cost += q * px
-    equity = cash + cost
+            cost += float(qty) * float(buy_raw)
+    # Unreadable cash → suggest_entry unreadable (never invent €0 equity path).
+    equity: float | None = None if cash is None else cash + cost
     cfg = load_trader_config(data_dir)
     return build_next_buy_glance(
         suggest_entry_notional(
-            cash=cash,
-            equity=equity,
+            cash=cash,  # type: ignore[arg-type]
+            equity=equity,  # type: ignore[arg-type]
             open_positions=open_n,
             max_positions=_chart_slots(cfg.get("max_positions")),
             position_size=0.10,
