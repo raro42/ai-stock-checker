@@ -161,7 +161,7 @@ def test_chart_next_buy_and_book_risk_refuse_bool_cash(tmp_path: Path):
         _next_buy_glance_from_portfolio,
     )
 
-    # Pure bool junk — before refuse this invented cash=€1 + 1×€1 lot.
+    # Pure bool junk — before refuse this invented cash=€0 → calm cash 0%.
     portfolio = {
         "cash": True,
         "holdings": {"BAD": True},
@@ -169,13 +169,31 @@ def test_chart_next_buy_and_book_risk_refuse_bool_cash(tmp_path: Path):
     }
     (tmp_path / "trader_config.json").write_text("{}")
     risk = _book_risk_report_from_portfolio(tmp_path, portfolio)
-    assert risk.get("cash_pct") == 0.0
+    # Bool cash → unreadable (never invent calm empty-wallet cash 0%).
+    assert risk.get("cash_pct") is None
+    assert risk.get("note") == "unreadable book inputs"
     assert risk.get("largest_symbol") == ""
     next_buy = _next_buy_glance_from_portfolio(tmp_path, portfolio)
     assert float(next_buy.get("eur") or 0) == 0.0
     # Bool cash → unreadable (never invent calm €0 → "no cash").
     assert next_buy.get("capped_by") == "unreadable"
     assert "unreadable" in str(next_buy.get("line") or "").lower()
+
+
+def test_chart_book_risk_readable_cash_still_speaks_pct(tmp_path: Path):
+    """Honest cash=0 + open lot still speaks cash 0% (not unreadable)."""
+    from openbb_backend.charts import _book_risk_report_from_portfolio
+
+    portfolio = {
+        "cash": 0.0,
+        "holdings": {"AAPL": 10},
+        "avg_buy_price": {"AAPL": 100.0},
+    }
+    (tmp_path / "trader_config.json").write_text(json.dumps({"max_positions": 5}))
+    risk = _book_risk_report_from_portfolio(tmp_path, portfolio)
+    assert risk.get("cash_pct") == 0.0
+    assert risk.get("open_positions") == 1
+    assert risk.get("largest_symbol") == "AAPL"
 
 
 def test_chart_next_buy_refuses_bool_avg_as_open_slot(tmp_path: Path):

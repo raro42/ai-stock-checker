@@ -2148,24 +2148,40 @@ def _book_risk_report_from_portfolio(
     data_dir: Path, portfolio: dict[str, Any]
 ) -> dict[str, Any]:
     """Shared book_risk_report from cost marks (display only)."""
+    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
     from stock_checker.risk_halts import book_risk_report
     from stock_checker.trader_config import load_trader_config
 
-    cash = _finite(portfolio.get("cash"))
+    # xang1234 refuse-shadow + tradermonty #655/#916: bool/gap cash must not
+    # invent calm cash 0% via _finite(True)→€0 (next-buy unreadable peer).
+    # Junk qty·avg must not invent open MV / empty-wallet equity.
+    cash = _curve_cash(portfolio.get("cash"))
     holdings_raw = portfolio.get("holdings") or {}
     avg = portfolio.get("avg_buy_price") or {}
     rows: list[dict[str, Any]] = []
     cost = 0.0
     if isinstance(holdings_raw, dict):
         for sym, qty in holdings_raw.items():
-            q = _finite(qty)
-            px = _finite(avg.get(sym) if isinstance(avg, dict) else 0)
+            if not long_only_quantity_ok(qty):
+                continue
+            px_raw = avg.get(sym) if isinstance(avg, dict) else None
+            if not fill_price_ok(px_raw):
+                continue
+            q = float(qty)
+            px = float(px_raw)  # type: ignore[arg-type]
             mv = q * px
             cost += mv
             rows.append({"symbol": str(sym), "market_value": mv})
-    equity = cash + cost
     cfg = load_trader_config(data_dir)
     # Pass slots via refuse helper — int(True)→1 must not invent a 1-slot book.
+    if cash is None:
+        return book_risk_report(
+            cash=None,  # type: ignore[arg-type]
+            equity=None,  # type: ignore[arg-type]
+            holdings=rows,
+            max_positions=_chart_slots(cfg.get("max_positions")),
+        )
+    equity = cash + cost
     return book_risk_report(
         cash=cash,
         equity=equity,

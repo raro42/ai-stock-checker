@@ -29,7 +29,7 @@
   </p>
   <ul class="risk-strip" aria-label="Risk metrics">
     <li><span class="k">Slots</span><span class="v">{{ snap.book_risk.slots }}</span></li>
-    <li><span class="k">Cash</span><span class="v">{{ "%.0f"|format(snap.book_risk.cash_pct) }}%</span></li>
+    <li><span class="k">Cash</span><span class="v">{% if snap.book_risk.cash_pct is none %}n/a{% else %}{{ "%.0f"|format(snap.book_risk.cash_pct) }}%{% endif %}</span></li>
     <li>
       <span class="k">Largest</span>
       <span class="v {% if snap.book_risk.concentration_warn %}warn{% endif %}">

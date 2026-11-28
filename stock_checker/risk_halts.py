@@ -4374,8 +4374,10 @@ def book_risk_report(
         max_n = int(max_positions)  # type: ignore[arg-type]
         cap_pct = abs(float(max_name_pct))  # type: ignore[arg-type]
     except (TypeError, ValueError):
+        # cash_pct None — never invent calm empty-wallet 0% from bool/gap
+        # (Charts `_finite`→€0 peer; template speaks n/a).
         return {
-            "cash_pct": 0.0,
+            "cash_pct": None,
             "slots": "0/5",
             "open_positions": 0,
             "max_positions": 5,
