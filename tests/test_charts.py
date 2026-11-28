@@ -180,6 +180,44 @@ def test_chart_next_buy_and_book_risk_refuse_bool_cash(tmp_path: Path):
     assert "unreadable" in str(next_buy.get("line") or "").lower()
 
 
+def test_chart_mark_coverage_refuses_bool_qty(tmp_path: Path):
+    """Bool qty must not invent an open lot into price-coverage 0/1."""
+    from openbb_backend.charts import _mark_coverage_from_data
+
+    portfolio = {
+        "cash": 10_000.0,
+        "holdings": {"BAD": True, "AAPL": 10},
+        "avg_buy_price": {"BAD": True, "AAPL": 100.0},
+    }
+    # No scan archive → AAPL unmarked; BAD bool qty must not count.
+    cov = _mark_coverage_from_data(tmp_path, portfolio)
+    assert cov.get("ready") is True
+    assert cov.get("open") == 1
+    assert cov.get("marked") == 0
+    assert cov.get("severity") == "none"
+    assert cov.get("line") == "price coverage none · 0/1"
+
+
+def test_chart_from_buy_and_unrealized_refuse_bool_lot(tmp_path: Path, monkeypatch):
+    """Bool qty·avg must not invent from-buy panels or unrealized lots."""
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    from openbb_backend.charts import build_from_buy_panels, build_unrealized_curve
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "cash": 10_000.0,
+                "initial_cash": 10_000.0,
+                "holdings": {"BAD": True, "GAP": 5},
+                "avg_buy_price": {"BAD": 100.0, "GAP": True},
+            }
+        )
+    )
+    (tmp_path / "entry_times.json").write_text("{}")
+    assert build_from_buy_panels(tmp_path, live=False) == []
+    assert build_unrealized_curve(tmp_path, live=False) == []
+
+
 def test_chart_book_risk_readable_cash_still_speaks_pct(tmp_path: Path):
     """Honest cash=0 + open lot still speaks cash 0% (not unreadable)."""
     from openbb_backend.charts import _book_risk_report_from_portfolio

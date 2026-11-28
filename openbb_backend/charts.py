@@ -1751,11 +1751,18 @@ def build_from_buy_panels(
     names = resolve_symbol_names(symbols, data_dir, live=False)
     panels: list[dict[str, Any]] = []
 
+    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
+
     for sym in symbols:
-        buy_price = _finite(avg.get(sym))
-        qty = _finite(holdings.get(sym))
-        if buy_price <= 0 or qty <= 0:
+        # xang1234 refuse-shadow + tradermonty #655/#916: bool/gap qty·avg
+        # must not invent a from-buy panel via _finite(True)→€1 / 1 share
+        # (mark-coverage / book-risk / unrealized open-lot peers).
+        qty_raw = holdings.get(sym)
+        buy_raw = avg.get(sym)
+        if not long_only_quantity_ok(qty_raw) or not fill_price_ok(buy_raw):
             continue
+        buy_price = float(buy_raw)  # type: ignore[arg-type]
+        qty = float(qty_raw)  # type: ignore[arg-type]
         entry_ts = _coerce_entry_ts(entry_times.get(sym)) or 0.0
         buy_dt: Optional[datetime] = None
         if entry_ts > 0:
@@ -1944,13 +1951,19 @@ def build_unrealized_curve(
     holdings = portfolio.get("holdings") or {}
     avg = portfolio.get("avg_buy_price") or {}
     entry_times = _load_json(data_dir / "entry_times.json", {})
+    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
+
     lots: dict[str, dict[str, float]] = {}
     start_ts: Optional[datetime] = None
     for sym, qty in holdings.items():
-        q = _finite(qty)
-        buy = _finite(avg.get(sym))
-        if q <= 0 or buy <= 0:
+        # xang1234 refuse-shadow + tradermonty #655/#916: bool/gap qty·avg
+        # must not invent unrealized lots via _finite(True)→€1 / 1 share
+        # (from-buy / mark-coverage / book-risk open-lot peers).
+        buy_raw = avg.get(sym)
+        if not long_only_quantity_ok(qty) or not fill_price_ok(buy_raw):
             continue
+        q = float(qty)
+        buy = float(buy_raw)  # type: ignore[arg-type]
         lots[str(sym)] = {"qty": q, "cost": q * buy}
         entry_ts = _coerce_entry_ts(entry_times.get(sym)) or 0.0
         if entry_ts > 0:
@@ -2081,6 +2094,7 @@ def _mark_coverage_from_data(
 ) -> dict[str, Any]:
     """Scan-price coverage (display only). Charts skip live quotes."""
     from openbb_backend.desk import _prices_from_scan, build_mark_coverage
+    from stock_checker.portfolio import long_only_quantity_ok
 
     holdings_raw = portfolio.get("holdings") or {}
     opp, _pin = _load_opportunities(data_dir)
@@ -2088,7 +2102,10 @@ def _mark_coverage_from_data(
     rows: list[dict[str, Any]] = []
     if isinstance(holdings_raw, dict):
         for sym, qty in holdings_raw.items():
-            if _finite(qty) <= 0:
+            # xang1234 refuse-shadow + tradermonty #655/#916: bool/gap qty
+            # must not invent an open lot via _finite(True)→1 into coverage
+            # (Overview long_only peer; book-risk / next-buy qty refuse).
+            if not long_only_quantity_ok(qty):
                 continue
             px = prices.get(str(sym))
             rows.append({"marked": px is not None and px > 0})
@@ -2120,18 +2137,32 @@ def _listed_fund_overlap_glance_from_portfolio(
     """Same-theme ETF/ETC doubles from open holdings (display only)."""
     from openbb_backend.desk import build_listed_fund_overlap_glance
 
+    from stock_checker.portfolio import long_only_quantity_ok
+
     holdings_raw = portfolio.get("holdings") or {}
     symbols: list[str] = []
     if isinstance(holdings_raw, dict):
-        symbols = [str(s) for s in holdings_raw.keys() if str(s).strip()]
+        # Bool/gap qty must not invent a theme-double name (mark-coverage peer).
+        symbols = [
+            str(s)
+            for s, qty in holdings_raw.items()
+            if str(s).strip() and long_only_quantity_ok(qty)
+        ]
     elif isinstance(holdings_raw, list):
         for row in holdings_raw:
             if isinstance(row, dict):
                 sym = str(row.get("symbol") or "").strip()
+                if not sym:
+                    continue
+                if "quantity" in row or "qty" in row:
+                    qty = row.get("quantity", row.get("qty"))
+                    if not long_only_quantity_ok(qty):
+                        continue
+                symbols.append(sym)
             else:
                 sym = str(row or "").strip()
-            if sym:
-                symbols.append(sym)
+                if sym:
+                    symbols.append(sym)
     conc = concentration_glance if isinstance(concentration_glance, dict) else {}
     conc_tone = str(conc.get("tone") or "")
     conc_warn: bool | None = (
