@@ -188,6 +188,29 @@ def _curve_signed(value: Any) -> Optional[float]:
     return float(value)
 
 
+def _usable_open_symbols(portfolio: dict[str, Any]) -> list[str]:
+    """Symbols with real qty·avg — never bool/gap invent open slots.
+
+    xang1234 refuse-shadow + tradermonty #655/#916 + portfolio AI: ``len(holdings)``
+    / qty-only loops must not count ``True→1`` qty or bool/gap avg as open lots
+    (Overview usable peer; next-buy / book-risk already refuse).
+    """
+    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
+
+    holdings = portfolio.get("holdings") or {}
+    avg = portfolio.get("avg_buy_price") or {}
+    if not isinstance(holdings, dict) or not isinstance(avg, dict):
+        return []
+    out: list[str] = []
+    for sym, qty in holdings.items():
+        if not long_only_quantity_ok(qty):
+            continue
+        if not fill_price_ok(avg.get(sym)):
+            continue
+        out.append(str(sym))
+    return out
+
+
 def build_equity_curve(data_dir: Path) -> list[dict[str, Any]]:
     """Book equity after each fill (cash + cost basis of open lots)."""
     from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
@@ -2338,12 +2361,10 @@ def _promote_ab_glance_from_data(data_dir: Path) -> dict[str, Any]:
 
     cfg = load_trader_config(data_dir)
     portfolio = _load_json(data_dir / "portfolio.json", {})
-    holds = portfolio.get("holdings") if isinstance(portfolio, dict) else None
-    open_n: int | None = None
-    if isinstance(holds, dict):
-        open_n = len(holds)
-    elif isinstance(holds, list):
-        open_n = len(holds)
+    if not isinstance(portfolio, dict):
+        portfolio = {}
+    # Usable qty·avg only — len(holdings) invents open slots from bool/gap lots.
+    open_n = len(_usable_open_symbols(portfolio))
     # Raw knobs — desk/window_b already refuse bool (True→1 slot / 1h hold).
     return build_promote_ab_glance(
         {
@@ -2651,16 +2672,12 @@ def _book_posture_glance_from_data(data_dir: Path) -> dict[str, Any]:
     if not isinstance(portfolio, dict):
         portfolio = {}
     cfg = load_trader_config(data_dir)
-    from stock_checker.portfolio import long_only_quantity_ok
-
-    holdings = portfolio.get("holdings") or {}
-    rows: list[dict[str, Any]] = []
-    if isinstance(holdings, dict):
-        for sym, qty in holdings.items():
-            # Bool/0/gap qty must not invent a 1-share posture slot.
-            if not long_only_quantity_ok(qty):
-                continue
-            rows.append({"symbol": str(sym), "held_seconds": 0.0})
+    # Usable qty·avg only — bool/gap avg must not invent a posture slot
+    # (next-buy / book-risk / Overview peer).
+    rows = [
+        {"symbol": sym, "held_seconds": 0.0}
+        for sym in _usable_open_symbols(portfolio)
+    ]
     # Raw/slots helpers — desk posture refuse bool True→1 slot / 1h hold.
     return build_book_posture_glance(
         rows,
@@ -2685,24 +2702,21 @@ def _min_hold_lock_glance_from_data(data_dir: Path) -> dict[str, Any]:
         entry_times = {}
     cfg = load_trader_config(data_dir)
     min_hold_h = _chart_hold_hours(cfg.get("min_hold_hours"))
-    from stock_checker.portfolio import long_only_quantity_ok
-
-    holdings = portfolio.get("holdings") or {}
-    if not isinstance(holdings, dict):
+    # Usable qty·avg only — bool/gap avg must not invent a lock row
+    # (promote A/B open count / book-posture / Overview peer).
+    usable = _usable_open_symbols(portfolio)
+    if not usable:
         return build_min_hold_lock_glance([], min_hold_hours=min_hold_h)
     now = time.time()
     rows: list[dict[str, Any]] = []
-    for sym, qty in holdings.items():
-        # Bool/0/gap qty must not invent a 1-share min-hold lock row.
-        if not long_only_quantity_ok(qty):
-            continue
+    for sym in usable:
         entry_ts = _coerce_entry_ts(entry_times.get(sym))
         # Missing/invalid stamp → held_seconds None (ghost / UNKNOWN hold age);
         # do not skip — bool True→1.0 must not invent ~1970 past-min-hold.
         held_s = max(0.0, now - entry_ts) if entry_ts else None
         rows.append(
             {
-                "symbol": str(sym),
+                "symbol": sym,
                 "held_seconds": held_s,
             }
         )

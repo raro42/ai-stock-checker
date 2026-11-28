@@ -252,6 +252,65 @@ def test_chart_next_buy_refuses_bool_avg_as_open_slot(tmp_path: Path):
     assert next_buy.get("capped_by") != "unreadable"
 
 
+def test_chart_open_slots_refuse_bool_avg_invent(tmp_path: Path, monkeypatch):
+    """Promote A/B · posture · min-hold must not invent open lots from bool avg.
+
+    xang1234 refuse-shadow + tradermonty #655/#916: ``len(holdings)`` /
+    qty-only loops previously counted BAD as an open slot (Overview /
+    next-buy / book-risk already refuse).
+    """
+    import time
+
+    from openbb_backend.charts import (
+        _book_posture_glance_from_data,
+        _min_hold_lock_glance_from_data,
+        _promote_ab_glance_from_data,
+        _usable_open_symbols,
+    )
+
+    now = 1_700_000_000.0
+    monkeypatch.setattr(time, "time", lambda: now)
+    # Six bool-avg junk names + AAPL → len(holdings)=7 invents "7 open >5".
+    junk = {f"J{i}": 1 for i in range(6)}
+    holdings = {"AAPL": 10, **junk}
+    avg = {"AAPL": 100.0, **{f"J{i}": True for i in range(6)}}
+    portfolio = {"cash": 10_000.0, "holdings": holdings, "avg_buy_price": avg}
+    assert _usable_open_symbols(portfolio) == ["AAPL"]
+
+    (tmp_path / "portfolio.json").write_text(json.dumps(portfolio))
+    stamps = {"AAPL": now - 3600, **{f"J{i}": now - 3600 for i in range(6)}}
+    (tmp_path / "entry_times.json").write_text(json.dumps(stamps))
+    (tmp_path / "trader_config.json").write_text(
+        json.dumps(
+            {
+                "max_positions": 5,
+                "min_hold_hours": 24,
+                "promote_experiment_strategy": False,
+                "fee_preset": "revolut_standard",
+                "regime_gate": True,
+                "rs_gate": True,
+                "breadth_gate": True,
+                "ai_mode": "validate",
+                "ai_multi_role": True,
+                "scan_interval_min": 15,
+                "trade_interval_min": 5,
+            }
+        )
+    )
+    promote = _promote_ab_glance_from_data(tmp_path)
+    blockers = " ".join(str(b) for b in (promote.get("b_blockers") or []))
+    bit = str(promote.get("b_block_bit") or "") + str(promote.get("line") or "")
+    assert "7 open" not in blockers
+    assert "7 open" not in bit
+    posture = _book_posture_glance_from_data(tmp_path)
+    assert posture.get("ready") is True
+    assert posture.get("open_positions") == 1
+    assert "J0" not in (posture.get("line") or "")
+    lock = _min_hold_lock_glance_from_data(tmp_path)
+    assert "J0" not in (lock.get("line") or "")
+    assert "AAPL" in (lock.get("line") or "")
+
+
 def test_chart_adapters_and_bar_lean_refuse_bool(tmp_path: Path):
     """tradermonty #700/#655: Charts must not invent True→1 counts / slots / hours."""
     import json
