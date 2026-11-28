@@ -1782,6 +1782,9 @@ def build_from_buy_panels(
             interval = "1d"
 
         pts: list[dict[str, Any]] = []
+        # xang1234 refuse-shadow: history/scan closes are authoritative MTM;
+        # cost-only buy→buy stubs must not invent calm +0.00% vs avg buy.
+        had_history_close = False
         for p in hist:
             ts = _parse_trade_ts(str(p.get("t") or ""))
             if ts is None:
@@ -1792,6 +1795,7 @@ def build_from_buy_panels(
             if not math.isfinite(close) or close <= 0:
                 continue
             pts.append({"t": ts.strftime("%Y-%m-%dT%H:%M:%SZ"), "close": close})
+            had_history_close = True
 
         # Always anchor at the fill so short holds still chart.
         buy_iso = (
@@ -1810,8 +1814,9 @@ def build_from_buy_panels(
         # Prefer current scan mark as the right edge so short holds aren't a
         # flat cost→cost stub when the book already shows a different last.
         mark = _finite(marks.get(sym))
+        had_scan_mark = mark > 0
         now_iso = now.strftime("%Y-%m-%dT%H:%M:%SZ")
-        if mark > 0:
+        if had_scan_mark:
             pts = [p for p in pts if p["t"] < now_iso]
             pts.append({"t": now_iso, "close": mark})
         elif len(pts) < 2:
@@ -1841,6 +1846,11 @@ def build_from_buy_panels(
             span_hours = max(0.0, (t1 - t0).total_seconds() / 3600.0)
         except ValueError:
             span_hours = 0.0
+        # Cost→cost stub (no history close, no scan mark) → n/a %, not +0.00.
+        if had_history_close or had_scan_mark:
+            change_pct: float | None = round(last["rebased"] - 100, 2)
+        else:
+            change_pct = None
         panels.append(
             {
                 "symbol": sym,
@@ -1854,11 +1864,14 @@ def build_from_buy_panels(
                 "first_t": first_t,
                 "last_t": last_t,
                 "span_hours": round(span_hours, 2),
-                "change_pct": round(last["rebased"] - 100, 2),
+                "change_pct": change_pct,
                 "note": "Rebased to your avg buy (100). No forecast.",
             }
         )
-    panels.sort(key=lambda p: abs(p["change_pct"]), reverse=True)
+    panels.sort(
+        key=lambda p: abs(p["change_pct"]) if p["change_pct"] is not None else -1.0,
+        reverse=True,
+    )
     return panels
 
 

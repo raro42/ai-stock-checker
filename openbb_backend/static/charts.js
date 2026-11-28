@@ -1117,9 +1117,16 @@
         // Keep avg-cost (100) in view so the dashed baseline means something.
         yDomain = [Math.min(yDomain[0], 99.5), Math.max(yDomain[1], 100.5)];
         var y = d3.scaleLinear().domain(yDomain).nice().range([innerH, 0]);
-        var up = panel.change_pct >= 0;
-        var stroke = up ? cssVar("--up", "#7dcea0") : cssVar("--down", "#e07a5f");
+        // Cost-shadow-only panels speak change_pct null → muted, not up tint
+        // (null >= 0 is false and would paint down as if underwater).
         var ink = cssVar("--muted", "#8a9688");
+        var stroke = ink;
+        if (panel.change_pct != null && isFinite(+panel.change_pct)) {
+          stroke =
+            +panel.change_pct >= 0
+              ? cssVar("--up", "#7dcea0")
+              : cssVar("--down", "#e07a5f");
+        }
 
         var svg = d3
           .select(chart)

@@ -1832,6 +1832,58 @@ def test_from_buy_panel_offline(tmp_path: Path, monkeypatch):
     assert aapl["interval"] == "1d"
 
 
+def test_from_buy_panel_refuses_cost_shadow_change_pct(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """xang1234 refuse-shadow: cost→cost stub must not invent +0.00% vs buy.
+
+    No history bars + no scan mark → buy-anchor + now=cost only → change_pct
+    None (n/a), not calm flat 0 beside an honest from-buy path.
+    """
+    from openbb_backend.charts import build_from_buy_panels
+
+    _seed(tmp_path)
+    (tmp_path / "entry_times.json").write_text(
+        json.dumps({"AAPL": 1721476800})
+    )
+    # Empty chart cache + empty archive → no history close, no scan mark.
+    (tmp_path / "chart_bars").mkdir(exist_ok=True)
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    panels = build_from_buy_panels(tmp_path, live=False)
+    assert panels
+    aapl = next(p for p in panels if p["symbol"] == "AAPL")
+    assert aapl["buy_price"] == 100
+    assert len(aapl["points"]) >= 1
+    assert aapl["change_pct"] is None
+
+
+def test_from_buy_panel_scan_mark_still_computes_change_pct(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Scan mark on the right edge is authoritative — still compute %."""
+    from openbb_backend.charts import build_from_buy_panels
+
+    _seed(tmp_path)
+    (tmp_path / "entry_times.json").write_text(
+        json.dumps({"AAPL": 1721476800})
+    )
+    (tmp_path / "chart_bars").mkdir(exist_ok=True)
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "stock_breakouts": [
+                    {"symbol": "AAPL", "price": 110.0, "pct_from_high": 2.0}
+                ]
+            }
+        )
+    )
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    panels = build_from_buy_panels(tmp_path, live=False)
+    assert panels
+    aapl = next(p for p in panels if p["symbol"] == "AAPL")
+    assert aapl["change_pct"] == 10.0
+
+
 def test_hold_chart_interval_short_vs_long():
     from openbb_backend.charts import (
         _coerce_chart_days,
