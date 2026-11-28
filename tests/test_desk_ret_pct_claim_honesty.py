@@ -55,3 +55,56 @@ def test_ret_pct_computes_when_initial_ok(tmp_path: Path) -> None:
     assert snap["initial"] == 100_000.0
     assert snap["ret_pct"] is not None
     assert abs(float(snap["ret_pct"]) - 10.0) < 1e-9
+
+
+def test_ret_pct_none_when_all_cost_shadow(tmp_path: Path) -> None:
+    """Open lots + no scan/live marks → n/a vs start, not calm +0.00% from cost.
+
+    cash+cost ≈ initial invents flat MTM beside unrealized n/a (xang1234 refuse-shadow).
+    """
+    _write_book(
+        tmp_path,
+        {
+            "cash": 50_000,
+            "initial_cash": 100_000,
+            "holdings": {"AAPL": 10},
+            "avg_buy_price": {"AAPL": 5000.0},
+            "total_fees_paid": 0,
+        },
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["holdings"]
+    assert snap["holdings"][0]["marked"] is False
+    assert snap["unrealized_pct"] is None
+    assert snap["ret_pct"] is None
+
+
+def test_ret_pct_computes_when_scan_marked(tmp_path: Path) -> None:
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "cash": 50_000,
+                "initial_cash": 100_000,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 100.0},
+                "total_fees_paid": 0,
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text("")
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "stock_breakouts": [
+                    {"symbol": "AAPL", "price": 150.0, "score": 50},
+                ],
+            }
+        )
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["holdings"][0]["marked"] is True
+    # equity = 50k cash + 10*150 = 51500 → −48.5% vs 100k
+    assert snap["ret_pct"] is not None
+    assert abs(float(snap["ret_pct"]) - ((51_500 / 100_000) - 1) * 100) < 1e-9

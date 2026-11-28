@@ -40690,8 +40690,14 @@ def load_desk_snapshot(
 
     # Claim honesty: missing/bool/≤0 start capital → ret_pct None (n/a), never
     # invent calm +0.00% vs start (CLI history summary peer).
+    # xang1234 refuse-shadow: open lots with only cost-fallback marks → ret_pct
+    # None too — cash+cost ≈ start invents calm +0.00% vs start beside unrealized
+    # n/a (cost book ≠ authoritative MTM). Empty / cash-only books still compute.
     if initial is not None and initial > 0.0:
-        ret_pct = ((equity / initial) - 1) * 100
+        if rows and not any(r["marked"] for r in rows):
+            ret_pct = None
+        else:
+            ret_pct = ((equity / initial) - 1) * 100
     else:
         ret_pct = None
     # Empty book → honest €0 / 0%. Open lots with only cost-shadow marks → None
