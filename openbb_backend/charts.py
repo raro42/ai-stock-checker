@@ -195,10 +195,12 @@ def build_equity_curve(data_dir: Path) -> list[dict[str, Any]]:
 
     portfolio = _load_json(data_dir / "portfolio.json", {})
     trades = _load_jsonl(data_dir / "trades.jsonl")
-    # tradermonty #700 / #655: missing/bool initial must not invent €0 / €1 start
+    # tradermonty #700/#655 + xang1234 refuse-shadow: missing/bool initial must
+    # not invent calm €0 start (Overview ret_pct peer — empty curve, not a
+    # wiped-book path). Honest `initial_cash=0` still charts.
     initial = _curve_cash(portfolio.get("initial_cash"))
     if initial is None:
-        initial = 0.0
+        return []
     cash = initial
     lots: dict[str, dict[str, float]] = {}  # symbol -> {qty, cost}
     points: list[dict[str, Any]] = []

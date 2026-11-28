@@ -75,7 +75,10 @@
 
   function drawEquity(mount, series) {
     if (!series || series.length < 2) {
-      mount.innerHTML = "<p class='empty'>Not enough fills yet for an equity path.</p>";
+      // Missing/bool start capital returns [] (refuse invent €0) — same empty
+      // as thin fills so Charts never paints a wiped-book path from a stub.
+      mount.innerHTML =
+        "<p class='empty'>No equity path yet (need readable start capital + fills).</p>";
       return;
     }
     var data = series.map(function (d) {

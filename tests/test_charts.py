@@ -47,6 +47,69 @@ def test_equity_curve_from_fills(tmp_path: Path, monkeypatch):
     assert pts[1]["label"].startswith("BUY")
 
 
+def test_equity_curve_refuses_missing_initial(tmp_path: Path):
+    """xang1234 refuse-shadow: missing/bool start must not invent €0 equity path.
+
+    Overview ret_pct peer — empty curve (Charts empty copy), never a calm
+    wiped-book start at €0 when initial_cash is absent or bool.
+    """
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "cash": 80000,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 100},
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-07-20 10:00:00",
+                "type": "BUY",
+                "symbol": "AAPL",
+                "quantity": 10,
+                "price": 100,
+                "commission": 1,
+                "cash_remaining": 89999,
+            }
+        )
+        + "\n"
+    )
+    assert build_equity_curve(tmp_path) == []
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": True,
+                "cash": 80000,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 100},
+            }
+        )
+    )
+    assert build_equity_curve(tmp_path) == []
+
+
+def test_equity_curve_allows_honest_zero_initial(tmp_path: Path):
+    """Real initial_cash=0 still charts — refuse missing/bool, not zero."""
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 0,
+                "cash": 0,
+                "holdings": {},
+                "avg_buy_price": {},
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text("")
+    pts = build_equity_curve(tmp_path)
+    assert len(pts) == 1
+    assert pts[0]["equity"] == 0.0
+    assert pts[0]["label"] == "start"
+
+
 def test_allocation_refuses_invalid_holdings_values(tmp_path: Path, monkeypatch):
     """Bool/gap allocation value must not invent €1 pie slices / €1 equity divisor."""
     from openbb_backend.charts import build_allocation
