@@ -1838,7 +1838,7 @@ def test_from_buy_panel_refuses_cost_shadow_change_pct(
     """xang1234 refuse-shadow: cost→cost stub must not invent +0.00% vs buy.
 
     No history bars + no scan mark → buy-anchor + now=cost only → change_pct
-    None (n/a), not calm flat 0 beside an honest from-buy path.
+    None (n/a) and last None (not last=buy live print).
     """
     from openbb_backend.charts import build_from_buy_panels
 
@@ -1855,12 +1855,13 @@ def test_from_buy_panel_refuses_cost_shadow_change_pct(
     assert aapl["buy_price"] == 100
     assert len(aapl["points"]) >= 1
     assert aapl["change_pct"] is None
+    assert aapl["last"] is None
 
 
 def test_from_buy_panel_scan_mark_still_computes_change_pct(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """Scan mark on the right edge is authoritative — still compute %."""
+    """Scan mark on the right edge is authoritative — still compute % / last."""
     from openbb_backend.charts import build_from_buy_panels
 
     _seed(tmp_path)
@@ -1882,6 +1883,7 @@ def test_from_buy_panel_scan_mark_still_computes_change_pct(
     assert panels
     aapl = next(p for p in panels if p["symbol"] == "AAPL")
     assert aapl["change_pct"] == 10.0
+    assert aapl["last"] == 110.0
 
 
 def test_hold_chart_interval_short_vs_long():

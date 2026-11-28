@@ -1846,11 +1846,12 @@ def build_from_buy_panels(
             span_hours = max(0.0, (t1 - t0).total_seconds() / 3600.0)
         except ValueError:
             span_hours = 0.0
-        # Cost→cost stub (no history close, no scan mark) → n/a %, not +0.00.
-        if had_history_close or had_scan_mark:
-            change_pct: float | None = round(last["rebased"] - 100, 2)
-        else:
-            change_pct = None
+        # Cost→cost stub (no history close, no scan mark) → n/a % / last,
+        # not +0.00 or last=buy as a live print (Overview last refuse parity).
+        marked = had_history_close or had_scan_mark
+        change_pct: float | None = (
+            round(last["rebased"] - 100, 2) if marked else None
+        )
         panels.append(
             {
                 "symbol": sym,
@@ -1860,7 +1861,7 @@ def build_from_buy_panels(
                 "quantity": qty,
                 "points": indexed,
                 "interval": interval,
-                "last": last["close"],
+                "last": last["close"] if marked else None,
                 "first_t": first_t,
                 "last_t": last_t,
                 "span_hours": round(span_hours, 2),

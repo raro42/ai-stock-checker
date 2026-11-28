@@ -1249,15 +1249,27 @@
             .style("display", null);
           focus.attr("cx", x(d.t)).attr("cy", y(d.rebased)).style("display", null);
           tip.hidden = false;
+          // Cost-shadow panels: change_pct null → tip speaks n/a, never
+          // invent +0.00% from rebased=100 stubs (xang1234 refuse-shadow).
+          var tipPct =
+            panel.change_pct == null ? null : d.rebased - 100;
+          var tipMoney =
+            panel.change_pct == null
+              ? "cost €" +
+                d.close.toLocaleString(undefined, {
+                  maximumFractionDigits: 2,
+                })
+              : "€" +
+                d.close.toLocaleString(undefined, {
+                  maximumFractionDigits: 2,
+                });
           tip.textContent =
             formatDay(d.t) +
             (spanH < 48 ? " " + d3.utcFormat("%H:%M")(d.t) + " UTC" : "") +
-            " · €" +
-            d.close.toLocaleString(undefined, {
-              maximumFractionDigits: 2,
-            }) +
             " · " +
-            pctLabel(d.rebased - 100) +
+            tipMoney +
+            " · " +
+            pctLabel(tipPct) +
             " vs buy";
         });
         overlay.on("mouseleave", function () {
