@@ -1888,14 +1888,24 @@ def build_from_buy_panels(
 def _apply_fill_to_lots(
     lots: dict[str, dict[str, float]], trade: dict[str, Any]
 ) -> None:
+    """Replay one fill into open lots (unrealized curve fallback).
+
+    tradermonty #700/#655 + xang1234 refuse-shadow: bool/gap/≤0 qty·price must
+    not invent free lots via ``_finite(True)→0`` then ``price < 0`` miss
+    (equity-curve fill refuse peer — ``price=0`` / ``True`` stayed in).
+    """
+    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
+
     side = str(trade.get("type") or "").upper()
     sym = str(trade.get("symbol") or "")
     if not sym:
         return
-    qty = _finite(trade.get("quantity"))
-    price = _finite(trade.get("price"))
-    if qty <= 0 or price < 0:
+    if not long_only_quantity_ok(trade.get("quantity")):
         return
+    if not fill_price_ok(trade.get("price")):
+        return
+    qty = float(trade.get("quantity"))
+    price = float(trade.get("price"))
     if side == "BUY":
         lot = lots.setdefault(sym, {"qty": 0.0, "cost": 0.0})
         lot["qty"] += qty

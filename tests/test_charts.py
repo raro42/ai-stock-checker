@@ -1757,6 +1757,75 @@ def test_price_history_parses_advertised_points(tmp_path: Path, monkeypatch):
     assert _parse_chart_points({"close": 1}) == []
 
 
+def test_unrealized_replay_refuses_bool_gap_price(tmp_path: Path, monkeypatch):
+    """xang1234 refuse-shadow: trade-replay must not invent free lots.
+
+    Empty holdings → unrealized falls back to trades.jsonl. Before refuse,
+    ``_finite(True)→0`` + ``price < 0`` miss kept price=0 / bool fills in
+    (equity-curve fill refuse peer).
+    """
+    from openbb_backend.charts import (
+        _apply_fill_to_lots,
+        build_unrealized_curve,
+    )
+
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 100000,
+                "holdings": {},
+                "avg_buy_price": {},
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-07-20 10:00:00",
+                "type": "BUY",
+                "symbol": "AAPL",
+                "quantity": 10,
+                "price": True,
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "timestamp": "2026-07-20 11:00:00",
+                "type": "BUY",
+                "symbol": "MSFT",
+                "quantity": 5,
+                "price": 0,
+            }
+        )
+        + "\n"
+    )
+    assert build_unrealized_curve(tmp_path, live=False) == []
+
+    lots: dict = {}
+    _apply_fill_to_lots(
+        lots,
+        {"type": "BUY", "symbol": "AAPL", "quantity": 10, "price": True},
+    )
+    _apply_fill_to_lots(
+        lots,
+        {"type": "BUY", "symbol": "MSFT", "quantity": 5, "price": 0},
+    )
+    _apply_fill_to_lots(
+        lots,
+        {"type": "BUY", "symbol": "GOOG", "quantity": True, "price": 100},
+    )
+    assert lots == {}
+
+    _apply_fill_to_lots(
+        lots,
+        {"type": "BUY", "symbol": "NVDA", "quantity": 2, "price": 50},
+    )
+    assert lots == {"NVDA": {"qty": 2.0, "cost": 100.0}}
+
+
 def test_unrealized_curve_offline(tmp_path: Path, monkeypatch):
     from openbb_backend.charts import build_unrealized_curve
 
