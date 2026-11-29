@@ -344,11 +344,10 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
         live_marks=False,
         price_fetcher=lambda _s: {},
     )
-    # Prefer MTM weights from snapshot holdings (refuse bool/gap invent).
-    rows = []
+    # Prefer MTM values from snapshot holdings (refuse bool/gap invent).
+    rows: list[dict[str, Any]] = []
     for h in snap.get("holdings") or []:
         mv = _curve_cash(h.get("market_value"))
-        w = _curve_cash(h.get("weight_pct"))
         if mv is None:
             continue
         rows.append(
@@ -356,26 +355,36 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
                 "symbol": h["symbol"],
                 "name": h.get("name") or "",
                 "value": round(mv, 2),
-                "weight_pct": round(w if w is not None else 0.0, 2),
+                "weight_pct": 0.0,  # filled from total below
                 "kind": h.get("kind") or "stock",
             }
         )
-    cash = _curve_cash(snap.get("cash"))
-    if cash is None:
-        cash = 0.0
-    equity = _curve_cash(snap.get("equity"))
-    if equity is None or equity <= 0.0:
-        equity = cash  # no invent €1 divisor when book equity is unreadable
-    cash_w = (cash / equity * 100) if equity > 0 else 0.0
-    rows.append(
-        {
-            "symbol": "CASH",
-            "name": "Cash",
-            "value": round(cash, 2),
-            "weight_pct": round(cash_w, 2),
-            "kind": "cash",
-        }
+    # xang1234 refuse-shadow + tradermonty #655/#916: bool/gap cash must not
+    # invent a calm €0 CASH sleeve / 0% (book-risk / next-buy peer). Snapshot
+    # still maps absent cash → €0 for Overview; Charts reads the ledger.
+    # Honest ``cash=0`` still charts. Equity from readable cash + holdings only
+    # — never invent €1 divisor or a fake cash slice.
+    portfolio = _load_json(data_dir / "portfolio.json", {})
+    cash = _curve_cash(
+        portfolio.get("cash") if isinstance(portfolio, dict) else None
     )
+    invested = sum(r["value"] for r in rows)
+    if cash is not None:
+        rows.append(
+            {
+                "symbol": "CASH",
+                "name": "Cash",
+                "value": round(cash, 2),
+                "weight_pct": 0.0,
+                "kind": "cash",
+            }
+        )
+        equity = cash + invested
+    else:
+        equity = invested
+    if equity > 0.0:
+        for r in rows:
+            r["weight_pct"] = round(r["value"] / equity * 100.0, 2)
     rows.sort(key=lambda r: r["value"], reverse=True)
     return rows
 

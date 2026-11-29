@@ -111,14 +111,14 @@ def test_equity_curve_allows_honest_zero_initial(tmp_path: Path):
 
 
 def test_allocation_refuses_invalid_holdings_values(tmp_path: Path, monkeypatch):
-    """Bool/gap allocation value must not invent €1 pie slices / €1 equity divisor."""
+    """Bool/gap allocation must not invent €1 pie slices or a calm €0 CASH sleeve."""
     from openbb_backend.charts import build_allocation
 
     (tmp_path / "portfolio.json").write_text(
         json.dumps(
             {
                 "initial_cash": 100000,
-                "cash": True,  # refuse invent €1 cash sleeve
+                "cash": True,  # refuse invent €1 / calm €0 cash sleeve
                 "holdings": {"AAPL": 10, "BAD": True},
                 "avg_buy_price": {"AAPL": 100, "BAD": 50},
                 "total_fees_paid": 0,
@@ -133,8 +133,33 @@ def test_allocation_refuses_invalid_holdings_values(tmp_path: Path, monkeypatch)
     by_sym = {r["symbol"]: r for r in rows}
     assert "BAD" not in by_sym
     assert by_sym["AAPL"]["value"] == 1000.0
+    # Bool cash → omit CASH (book-risk / next-buy peer); never invent €0 / 0%.
+    assert "CASH" not in by_sym
+    assert abs(by_sym["AAPL"]["weight_pct"] - 100.0) < 1e-6
+
+
+def test_allocation_honest_zero_cash_still_charts(tmp_path: Path, monkeypatch):
+    """Honest cash=0 still speaks a CASH sleeve — unreadable ≠ empty wallet."""
+    from openbb_backend.charts import build_allocation
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 0,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 100},
+                "total_fees_paid": 0,
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text("")
+    (tmp_path / "archive").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "archive" / "opportunities_latest.json").write_text("{}")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    rows = build_allocation(tmp_path)
+    by_sym = {r["symbol"]: r for r in rows}
     assert by_sym["CASH"]["value"] == 0.0
-    # equity = cash(0) + AAPL(1000); cash weight 0% — not invent divisor €1
     assert by_sym["CASH"]["weight_pct"] == 0.0
     assert abs(by_sym["AAPL"]["weight_pct"] - 100.0) < 1e-6
 
