@@ -242,6 +242,48 @@ def test_fee_burn_start_na_when_initial_unreadable(
     assert "start n/a · unreadable" in breadth.text
 
 
+def test_daily_loss_start_na_when_initial_unreadable(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Day-loss must not invent calm clear when start is bool and day P&L known."""
+    from openbb_backend import main as backend
+    from openbb_backend.charts import load_chart_payload
+    from starlette.testclient import TestClient
+
+    _write_book(
+        tmp_path,
+        {
+            "cash": 90_000,
+            "initial_cash": True,
+            "holdings": {},
+            "avg_buy_price": {},
+            "total_fees_paid": 0,
+        },
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    client = TestClient(backend.app)
+    overview = client.get("/desk")
+    assert overview.status_code == 200
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    dl = snap.get("daily_loss_glance") or {}
+    assert dl.get("ready") is True
+    assert dl.get("tone") == "warn"
+    assert dl.get("pnl") == 0.0
+    assert dl.get("initial") is None
+    assert "start n/a · unreadable" in str(dl.get("line") or "")
+    assert "start n/a · unreadable" in overview.text
+    assert "clear" not in str(dl.get("line") or "")
+    charts = load_chart_payload(tmp_path)
+    cg = charts.get("daily_loss_glance") or {}
+    assert cg.get("ready") is True
+    assert cg.get("tone") == "warn"
+    assert "start n/a · unreadable" in str(cg.get("line") or "")
+    breadth = client.get("/desk/breadth")
+    assert breadth.status_code == 200
+    assert "start n/a · unreadable" in breadth.text
+
+
 def test_realized_none_when_all_sell_pnl_unreadable(tmp_path: Path) -> None:
     """Sells with only bool/gap P&L → realized n/a (never invent +€0.00)."""
     _write_book(

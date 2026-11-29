@@ -34170,12 +34170,18 @@ def build_daily_loss_glance(
     # tradermonty #700/#655: refuse bool — True→€1 PnL / €1 capital / 1% halt.
     # None = sells that day exist but every P&L unreadable (Overview realized
     # n/a peer) — never invent calm €0 clear; speak warn instead.
+    # None/bool/≤0 start with known day P&L → warn start n/a (never invent
+    # calm clear / halt-% of invented €0 seed — fee-burn start n/a peer;
+    # xang1234/portfolio AI).
+    init_ok = (
+        initial is not None
+        and _finite_signed(initial)
+        and float(initial) > 0.0  # type: ignore[arg-type]
+    )
     if realized_pnl is None:
-        if initial is None or not _finite_signed(initial):
+        if not init_ok:
             return empty
         init_v = float(initial)  # type: ignore[arg-type]
-        if init_v <= 0:
-            return empty
         return {
             "ready": True,
             "tone": "warn",
@@ -34192,11 +34198,18 @@ def build_daily_loss_glance(
         pnl_v = float(realized_pnl)  # type: ignore[arg-type]
     else:
         return empty
-    if initial is None or not _finite_signed(initial):
-        return empty
+    if not init_ok:
+        return {
+            "ready": True,
+            "tone": "warn",
+            "line": _clip_daily_loss_line("start n/a · unreadable", line_n),
+            "pnl": pnl_v,
+            "initial": None,
+            "threshold_pct": abs(float(DEFAULT_DAILY_LOSS_PCT)),
+            "halted": False,
+            "ratio": 0.0,
+        }
     init_v = float(initial)  # type: ignore[arg-type]
-    if init_v <= 0:
-        return empty
     if threshold_pct is None:
         thr = abs(float(DEFAULT_DAILY_LOSS_PCT))
     elif _finite_signed(threshold_pct):

@@ -2528,10 +2528,10 @@ def _daily_loss_glance_from_data(
     from openbb_backend.desk import build_daily_loss_glance
     from stock_checker.risk_halts import realized_pnl_for_utc_day
 
-    # tradermonty #700/#655: bool/gap start must not invent €1 capital.
+    # tradermonty #700/#655 / xang1234: bool/gap start must not invent €1
+    # capital. Missing/bool start → None (daily-loss speaks start n/a when
+    # day P&L is known — never invent calm clear / halt-% of €0 seed).
     initial = _curve_cash(portfolio.get("initial_cash"))
-    if initial is None:
-        initial = 0.0
     return build_daily_loss_glance(realized_pnl_for_utc_day(data_dir), initial)
 
 

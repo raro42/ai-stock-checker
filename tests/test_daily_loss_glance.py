@@ -12,15 +12,40 @@ from openbb_backend.desk import (
 )
 
 
-def test_daily_loss_glance_empty_without_capital() -> None:
-    g = build_daily_loss_glance(0.0, 0.0)
-    assert g["ready"] is False
+def test_daily_loss_glance_empty_when_both_unreadable() -> None:
+    assert build_daily_loss_glance(None, None)["ready"] is False
+    assert build_daily_loss_glance(None, 0.0)["ready"] is False
+    assert build_daily_loss_glance(True, 100_000.0)["ready"] is False  # type: ignore[arg-type]
+    assert build_daily_loss_glance(False, 100_000.0)["ready"] is False  # type: ignore[arg-type]
+
+
+def test_daily_loss_glance_warn_when_start_unreadable() -> None:
+    """Known day P&L + None/bool/≤0 start → warn start n/a (fee-burn peer)."""
+    g = build_daily_loss_glance(0.0, None)
+    assert g["ready"] is True
+    assert g["tone"] == "warn"
+    assert g["pnl"] == 0.0
+    assert g["initial"] is None
+    assert g["halted"] is False
+    assert g["line"] == "start n/a · unreadable"
+    assert "clear" not in g["line"]
+    assert "halt at" not in g["line"]
+    g0 = build_daily_loss_glance(0.0, 0.0)
+    assert g0["ready"] is True
+    assert g0["tone"] == "warn"
+    assert "start n/a" in g0["line"]
+    g2 = build_daily_loss_glance(-100.0, True)  # type: ignore[arg-type]
+    assert g2["ready"] is True
+    assert g2["tone"] == "warn"
+    assert g2["pnl"] == -100.0
+    assert g2["initial"] is None
+    assert "start n/a" in g2["line"]
+    assert "clear" not in g2["line"]
 
 
 def test_daily_loss_glance_refuses_bool_pnl_capital_threshold() -> None:
     """tradermonty #700/#655: True→€1 PnL / €1 start / 1% halt must not invent."""
     assert build_daily_loss_glance(True, 100_000.0)["ready"] is False  # type: ignore[arg-type]
-    assert build_daily_loss_glance(-100.0, True)["ready"] is False  # type: ignore[arg-type]
     assert build_daily_loss_glance(False, 100_000.0)["ready"] is False  # type: ignore[arg-type]
     # Damaged threshold falls back to default 2% (not invent "off" from False).
     g = build_daily_loss_glance(50.0, 100_000.0, threshold_pct=False)  # type: ignore[arg-type]
