@@ -240,6 +240,46 @@ def test_chart_from_buy_and_unrealized_refuse_bool_lot(tmp_path: Path, monkeypat
     assert build_unrealized_curve(tmp_path, live=False) == []
 
 
+def test_equity_curve_now_refuses_bool_only_holdings(tmp_path: Path):
+    """Bool/gap-only holdings must not invent an equity-curve ``now`` tip.
+
+    xang1234 refuse-shadow + tradermonty #655/#916: bare ``if holdings``
+    previously appended ``now`` when every lot was unusable (empty book has
+    no tip; from-buy / mark-coverage / open-slot already usable-first).
+    """
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10_000.0,
+                "cash": 10_000.0,
+                "holdings": {"BAD": True, "GAP": 5},
+                "avg_buy_price": {"BAD": 100.0, "GAP": True},
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text("")
+    pts = build_equity_curve(tmp_path)
+    assert pts
+    assert pts[0]["label"] == "start"
+    assert not any(p.get("label") == "now" for p in pts)
+
+    # Usable lot still gets a now tip (cost MV).
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10_000.0,
+                "cash": 9_000.0,
+                "holdings": {"BAD": True, "AAPL": 10},
+                "avg_buy_price": {"BAD": 100.0, "AAPL": 100.0},
+            }
+        )
+    )
+    pts = build_equity_curve(tmp_path)
+    now = next(p for p in pts if p.get("label") == "now")
+    assert now["invested"] == 1000.0
+    assert now["equity"] == 10_000.0
+
+
 def test_chart_from_buy_cap_skips_bool_lots(tmp_path: Path, monkeypatch):
     """Bool/gap lots must not consume from-buy symbol cap over real opens.
 

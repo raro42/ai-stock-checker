@@ -305,19 +305,22 @@ def build_equity_curve(data_dir: Path) -> list[dict[str, Any]]:
             }
         )
 
-    # Anchor current book mark if available
+    # Anchor current book mark when usable qty·avg lots exist.
+    # xang1234 refuse-shadow + tradermonty #655/#916: bare ``if holdings``
+    # invented a ``now`` tip from bool/gap-only keys (empty book has no tip;
+    # from-buy / mark-coverage / open-slot peers already usable-first).
     holdings = portfolio.get("holdings") or {}
     avg = portfolio.get("avg_buy_price") or {}
-    if holdings:
+    usable = _usable_open_symbols(portfolio)
+    if usable:
         cash_now = _curve_cash(portfolio.get("cash"))
         if cash_now is None:
             cash_now = cash
         invested_now = 0.0
-        for s, q in holdings.items():
-            if not long_only_quantity_ok(q):
-                continue
-            cost = avg.get(s)
-            if not _valid_close(cost):
+        for s in usable:
+            q = holdings.get(s) if isinstance(holdings, dict) else None
+            cost = avg.get(s) if isinstance(avg, dict) else None
+            if not long_only_quantity_ok(q) or not _valid_close(cost):
                 continue
             invested_now += float(q) * float(cost)
         points.append(
