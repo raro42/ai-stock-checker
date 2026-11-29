@@ -106,6 +106,27 @@ def unsupported_short_symbols(holdings: Any) -> List[str]:
     return sorted(set(out))
 
 
+def usable_open_symbols_from_maps(
+    holdings: Any, avg_buy_price: Any
+) -> List[str]:
+    """Symbols with real qty·avg — never bool/gap invent open slots.
+
+    xang1234 refuse-shadow + tradermonty #655/#916 + portfolio AI: ``len(holdings)``
+    must not count ``True→1`` qty or bool/gap avg as open lots (Charts /
+    Overview usable peer). Live trader book-cap / calm / crypto-slot reuse this.
+    """
+    if not isinstance(holdings, dict) or not isinstance(avg_buy_price, dict):
+        return []
+    out: List[str] = []
+    for sym, qty in holdings.items():
+        if not long_only_quantity_ok(qty):
+            continue
+        if not fill_price_ok(avg_buy_price.get(sym)):
+            continue
+        out.append(str(sym))
+    return out
+
+
 class Portfolio:
     """Manage portfolio with cash, holdings, and transaction tracking."""
 
@@ -191,6 +212,14 @@ class Portfolio:
         # Save initial state
         if self.persistence:
             self._save_state()
+
+    def usable_open_symbols(self) -> List[str]:
+        """Open names with readable qty·avg (never bool/gap invent slots)."""
+        return usable_open_symbols_from_maps(self.holdings, self.avg_buy_price)
+
+    def usable_open_count(self) -> int:
+        """Book-cap / calm / posture count — ``len(holdings)`` peer that refuses invent."""
+        return len(self.usable_open_symbols())
 
     def _init_fee_allowance(self, loaded: Optional[Dict[str, Any]]) -> None:
         free = free_legs_for_preset(self.fee_preset)

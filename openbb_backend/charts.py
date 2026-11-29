@@ -193,22 +193,15 @@ def _usable_open_symbols(portfolio: dict[str, Any]) -> list[str]:
 
     xang1234 refuse-shadow + tradermonty #655/#916 + portfolio AI: ``len(holdings)``
     / qty-only loops must not count ``True→1`` qty or bool/gap avg as open lots
-    (Overview usable peer; next-buy / book-risk already refuse).
+    (Overview usable peer; next-buy / book-risk already refuse). Canonical helper
+    lives on ``stock_checker.portfolio`` (live trader book-cap / calm reuse).
     """
-    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
+    from stock_checker.portfolio import usable_open_symbols_from_maps
 
-    holdings = portfolio.get("holdings") or {}
-    avg = portfolio.get("avg_buy_price") or {}
-    if not isinstance(holdings, dict) or not isinstance(avg, dict):
-        return []
-    out: list[str] = []
-    for sym, qty in holdings.items():
-        if not long_only_quantity_ok(qty):
-            continue
-        if not fill_price_ok(avg.get(sym)):
-            continue
-        out.append(str(sym))
-    return out
+    return usable_open_symbols_from_maps(
+        portfolio.get("holdings") or {},
+        portfolio.get("avg_buy_price") or {},
+    )
 
 
 def build_equity_curve(data_dir: Path) -> list[dict[str, Any]]:

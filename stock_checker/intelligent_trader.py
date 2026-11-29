@@ -733,7 +733,8 @@ class IntelligentTrader:
         snap = upsert_calm_day(
             self.persistence.data_dir,
             promote_on=bool(self.promote_experiment_strategy),
-            holdings_count=len(self.portfolio.holdings),
+            # Usable qty·avg only — bool/gap junk must not invent overweight calm break.
+            holdings_count=self.portfolio.usable_open_count(),
             max_positions=int(self.max_positions),
             flip_flop_blocked_today=int(self._rebuy_blocks_today),
         )
@@ -1263,7 +1264,9 @@ class IntelligentTrader:
         # Cap loops so a bad mark list cannot spin forever.
         trim_budget = max(1, int(self.max_positions) + 5)
         while (
-            book_action_mode(len(self.portfolio.holdings), self.max_positions)
+            book_action_mode(
+                self.portfolio.usable_open_count(), self.max_positions
+            )
             == "overweight"
             and trim_budget > 0
         ):
@@ -1296,7 +1299,7 @@ class IntelligentTrader:
             print(
                 f"   ✂️  {pick}: {why} — SOLD "
                 f"€{result['transaction']['profit_loss']:+,.2f} "
-                f"(book {len(self.portfolio.holdings)}/{self.max_positions})"
+                f"(book {self.portfolio.usable_open_count()}/{self.max_positions})"
             )
             self._record_exit(pick)
         self._refresh_paper_calm()
@@ -1336,16 +1339,17 @@ class IntelligentTrader:
         if self._entries_blocked_this_cycle():
             return
 
+        usable = set(self.portfolio.usable_open_symbols())
         for opportunity in sorted_opportunities:
-            # Check if we still have room for more positions
-            if len(self.portfolio.holdings) >= self.max_positions:
+            # Usable qty·avg only — bool/gap junk must not invent a full book.
+            if self.portfolio.usable_open_count() >= self.max_positions:
                 print(f"   📊 Max positions reached ({self.max_positions}), stopping new trades")
                 break
 
             symbol = opportunity.get("symbol")
 
-            # Skip if we already hold this position
-            if symbol in self.portfolio.holdings:
+            # Skip if we already hold a usable lot (junk keys do not block).
+            if symbol in usable:
                 continue
 
             if not is_tradeable_symbol(str(symbol)):
@@ -1359,7 +1363,7 @@ class IntelligentTrader:
 
             if is_crypto_symbol(str(symbol)):
                 slot_ok, slot_why = crypto_slot_available(
-                    self.portfolio.holdings.keys(),
+                    usable,
                     max_crypto=self.max_crypto_positions,
                 )
                 if not slot_ok:
@@ -1477,6 +1481,7 @@ class IntelligentTrader:
 
                 if result["success"]:
                     trades_executed += 1
+                    usable.add(str(symbol))
                     action = opportunity.get("action", "BUY")
                     confidence = opportunity.get("ai_confidence") or opportunity.get(
                         "confidence", "UNKNOWN"
@@ -1526,10 +1531,11 @@ class IntelligentTrader:
             return False
 
         # Overweight books must shrink via TP/SL only — never rotate/buy here.
-        if book_action_mode(len(self.portfolio.holdings), self.max_positions) == "overweight":
+        open_n = self.portfolio.usable_open_count()
+        if book_action_mode(open_n, self.max_positions) == "overweight":
             print(
                 f"   ⏸️  Rebalance skipped: overweight "
-                f"({len(self.portfolio.holdings)}/{self.max_positions})"
+                f"({open_n}/{self.max_positions})"
             )
             return False
 
@@ -1541,8 +1547,8 @@ class IntelligentTrader:
         binance = BinanceFetcher()
         recommender = RecommendationEngine()
 
-        # Get current holdings
-        current_holdings = set(self.portfolio.holdings.keys())
+        # Usable lots only — junk keys must not look like held names / full slots.
+        current_holdings = set(self.portfolio.usable_open_symbols())
 
         # Get top N opportunities (where N = max_positions)
         top_opportunities = [
@@ -1654,14 +1660,14 @@ class IntelligentTrader:
             for opp in top_opportunities:
                 symbol = opp['symbol']
 
-                if len(self.portfolio.holdings) >= self.max_positions:
+                if self.portfolio.usable_open_count() >= self.max_positions:
                     print(
                         f"   📊 Max positions reached ({self.max_positions}), "
                         f"stopping rebalance buys"
                     )
                     break
 
-                if symbol in self.portfolio.holdings:
+                if symbol in current_holdings:
                     continue
 
                 if symbol not in missing_opportunities:
@@ -1674,7 +1680,7 @@ class IntelligentTrader:
 
                 if is_crypto_symbol(str(symbol)):
                     slot_ok, slot_why = crypto_slot_available(
-                        self.portfolio.holdings.keys(),
+                        current_holdings,
                         max_crypto=self.max_crypto_positions,
                     )
                     if not slot_ok:
@@ -1795,6 +1801,7 @@ class IntelligentTrader:
 
                             if result["success"]:
                                 print(f"   📥 {symbol}: Added new opportunity ({opp['strategy']}) - €{result['transaction']['total_cost']:,.2f}")
+                                current_holdings.add(str(symbol))
                                 # Track entry time and persist
                                 self.position_entry_times[symbol] = time.time()
                                 self.persistence.save_entry_times(self.position_entry_times)
@@ -1952,14 +1959,15 @@ class IntelligentTrader:
                         f"   {i}. {opp.get('symbol')} - "
                         f"{opp.get('strategy')} - {opp.get('reasoning')}"
                     )
+            open_n = self.portfolio.usable_open_count()
             if result.posture == "overweight":
                 print(
-                    f"\n⏸️  Book overweight ({len(self.portfolio.holdings)}/{self.max_positions}) — "
+                    f"\n⏸️  Book overweight ({open_n}/{self.max_positions}) — "
                     f"exits only (TP/SL). No new buys or scan rotation until at/under cap."
                 )
             elif result.posture == "at_cap":
                 print(
-                    f"\n📊 Book at cap ({len(self.portfolio.holdings)}/{self.max_positions}) — "
+                    f"\n📊 Book at cap ({open_n}/{self.max_positions}) — "
                     f"no new entries; rotation only if exit_policy allows."
                 )
             if result.ran_rebalance:
@@ -1972,7 +1980,7 @@ class IntelligentTrader:
             print(f"\n💰 Portfolio Summary:")
             print(f"   Version: {__version__}")
             print(f"   Cash: €{self.portfolio.cash:,.2f}")
-            print(f"   Holdings: {len(self.portfolio.holdings)} positions")
+            print(f"   Holdings: {open_n} positions")
             print(f"   Total Value: €{portfolio_value:,.2f}")
             print(f"   Return: {total_return:+.2f}%")
             print(f"   Total Fees Paid: €{self.portfolio.total_fees_paid:,.2f}")

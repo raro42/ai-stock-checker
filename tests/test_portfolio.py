@@ -256,3 +256,30 @@ def test_portfolio_mtm_refuses_bool_marks():
     pos = p.get_position("AAPL", 110.0)
     assert pos is not None
     assert abs(pos["profit_loss"] - 100.0) < 1e-6
+
+
+def test_usable_open_count_refuses_bool_gap_lots():
+    """xang1234 refuse-shadow: len(holdings) must not invent book-cap / calm slots."""
+    from stock_checker.portfolio import usable_open_symbols_from_maps
+
+    p = Portfolio(
+        initial_cash=10_000.0,
+        commission_rate=0.0,
+        commission_min_eur=0.0,
+        fee_preset="binance_like",
+        enable_risk_management=False,
+    )
+    p.buy("AAPL", price=100.0, quantity=10, timestamp="t1")
+    # Corrupt junk keys — True qty / bool avg / missing avg
+    p.holdings["JUNK"] = True
+    p.avg_buy_price["JUNK"] = 50.0
+    p.holdings["GAP"] = 5.0
+    p.avg_buy_price["GAP"] = True
+    p.holdings["MISS"] = 2.0
+    # no avg for MISS
+    assert len(p.holdings) == 4
+    assert p.usable_open_count() == 1
+    assert p.usable_open_symbols() == ["AAPL"]
+    assert usable_open_symbols_from_maps(p.holdings, p.avg_buy_price) == ["AAPL"]
+    assert usable_open_symbols_from_maps(None, {}) == []
+    assert usable_open_symbols_from_maps({}, None) == []

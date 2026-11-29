@@ -7,12 +7,19 @@ from stock_checker.trader_cycle import run_one_cycle
 
 
 class _FakePortfolio:
-    def __init__(self, holdings=None):
+    def __init__(self, holdings=None, *, usable_count=None):
         self.holdings = dict(holdings or {})
         self.cash = 50_000.0
         self.initial_cash = 100_000.0
         self.total_fees_paid = 0.0
         self.transactions = []
+        # When set, posture uses usable count (bool/gap invent refuse peer).
+        self._usable_count = usable_count
+
+    def usable_open_count(self):
+        if self._usable_count is not None:
+            return int(self._usable_count)
+        return len(self.holdings)
 
     def get_total_value(self):
         return self.cash
@@ -93,6 +100,29 @@ def test_cycle_at_cap_rebalance_only():
     assert r.ran_entries is False
     assert r.ran_rebalance is True
     assert "entries" not in t.calls
+
+
+def test_cycle_usable_count_refuses_junk_overweight_invent():
+    """Six junk keys + one real lot must not invent overweight / skip entries."""
+    t = _FakeTrader(
+        holdings={
+            "AAPL": 1,
+            "J1": True,
+            "J2": True,
+            "J3": True,
+            "J4": True,
+            "J5": True,
+            "J6": True,
+        },
+        max_positions=5,
+        opportunities=[{"symbol": "ETH-USD"}],
+        should_scan=False,
+    )
+    t.portfolio._usable_count = 1  # only AAPL is usable
+    r = run_one_cycle(t)
+    assert r.posture == "open"
+    assert r.ran_entries is True
+    assert "entries" in t.calls
 
 
 def test_soft_entry_gates_block_on_regime():
