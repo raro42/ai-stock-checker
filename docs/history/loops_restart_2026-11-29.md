@@ -19,10 +19,14 @@
 
 The experiment metrics in that snippet (val_score ~4.3, walk-forward mixed, `beats_buy_hold_spy_walkforward: false`, `reverted`) are a normal **keep/revert** reject — not the reason the loop stopped.
 
-## Fix applied
+## Mistake + correction
 
-- `./scripts/ensure_overnight_loops.sh` — started watchdog, improve, ollama autoresearch, github watch, morning briefing.
-- Reinstalled `com.raro42.ai-stock-checker.overnight-loops` LaunchAgent.
-- Autoresearch is day-idle again until tonight 23:00 Berlin (`sleeping ~36880s` as of restart).
+I briefly restarted loops + Docker **on this MacBook (`tunix`)**. Wrong host.
 
-Paper desk on zeitfenster is separate from this Mac overnight research loop.
+Live stack moved off the Mac (see [amvara3_move_2026-10-03.md](amvara3_move_2026-10-03.md) · desk `stock.zeitfenster.de`).
+
+**Corrected 2026-11-29:** stopped Mac loops, `docker compose down`, removed
+`com.raro42.ai-stock-checker.overnight-loops` LaunchAgent. Do not run overnight
+keepalive on the laptop.
+
+Overnight improve / Ollama autoresearch belong on the **server**, not `tunix`.
