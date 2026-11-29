@@ -198,6 +198,28 @@ def test_chart_mark_coverage_refuses_bool_qty(tmp_path: Path):
     assert cov.get("line") == "price coverage none · 0/1"
 
 
+def test_chart_mark_coverage_refuses_bool_avg(tmp_path: Path):
+    """Bool/gap avg must not invent an open lot into price-coverage 0/2.
+
+    xang1234 refuse-shadow + tradermonty #655/#916: qty-only mark coverage
+    previously counted BAD with avg=True beside AAPL (price-panel /
+    crypto-policy / open-slot already reuse _usable_open_symbols).
+    """
+    from openbb_backend.charts import _mark_coverage_from_data
+
+    portfolio = {
+        "cash": 10_000.0,
+        "holdings": {"BAD": 1, "AAPL": 10},
+        "avg_buy_price": {"BAD": True, "AAPL": 100.0},
+    }
+    cov = _mark_coverage_from_data(tmp_path, portfolio)
+    assert cov.get("ready") is True
+    assert cov.get("open") == 1
+    assert cov.get("marked") == 0
+    assert cov.get("severity") == "none"
+    assert cov.get("line") == "price coverage none · 0/1"
+
+
 def test_chart_from_buy_and_unrealized_refuse_bool_lot(tmp_path: Path, monkeypatch):
     """Bool qty·avg must not invent from-buy panels or unrealized lots."""
     monkeypatch.setenv("DESK_CHART_LIVE", "0")

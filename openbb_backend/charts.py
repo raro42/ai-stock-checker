@@ -2128,21 +2128,15 @@ def _mark_coverage_from_data(
 ) -> dict[str, Any]:
     """Scan-price coverage (display only). Charts skip live quotes."""
     from openbb_backend.desk import _prices_from_scan, build_mark_coverage
-    from stock_checker.portfolio import long_only_quantity_ok
 
-    holdings_raw = portfolio.get("holdings") or {}
+    # Usable qty·avg only — qty-only previously invented coverage 0/1 from
+    # bool/gap avg (price-panel / crypto-policy / open-slot peers).
     opp, _pin = _load_opportunities(data_dir)
     prices = _prices_from_scan(opp)
     rows: list[dict[str, Any]] = []
-    if isinstance(holdings_raw, dict):
-        for sym, qty in holdings_raw.items():
-            # xang1234 refuse-shadow + tradermonty #655/#916: bool/gap qty
-            # must not invent an open lot via _finite(True)→1 into coverage
-            # (Overview long_only peer; book-risk / next-buy qty refuse).
-            if not long_only_quantity_ok(qty):
-                continue
-            px = prices.get(str(sym))
-            rows.append({"marked": px is not None and px > 0})
+    for sym in _usable_open_symbols(portfolio):
+        px = prices.get(sym)
+        rows.append({"marked": px is not None and px > 0})
     return build_mark_coverage(rows)
 
 
