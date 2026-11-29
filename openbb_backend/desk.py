@@ -40682,20 +40682,28 @@ def load_desk_snapshot(
             }
         )
 
-    equity_cost = cash + cost
-    equity_mtm = cash + market_value
-    if any(r["marked"] for r in rows):
-        equity = equity_mtm
+    # xang1234 #772 + OpenBB portfolio_markdown: bool/gap cash → never invent
+    # holdings-only equity as the book total (strip still shows cash €0).
+    if cash_readable:
+        equity_cost: float | None = cash + cost
+        equity_mtm = cash + market_value
+        if any(r["marked"] for r in rows):
+            equity: float | None = equity_mtm
+        else:
+            equity = equity_cost
+            mark_source = "cost"
     else:
-        equity = equity_cost
-        mark_source = "cost"
+        equity_cost = None
+        equity = None
 
     # Claim honesty: missing/bool/≤0 start capital → ret_pct None (n/a), never
     # invent calm +0.00% vs start (CLI history summary peer).
     # xang1234 refuse-shadow: open lots with only cost-fallback marks → ret_pct
     # None too — cash+cost ≈ start invents calm +0.00% vs start beside unrealized
     # n/a (cost book ≠ authoritative MTM). Empty / cash-only books still compute.
-    if initial is not None and initial > 0.0:
+    # Unreadable cash → ret None too (never invent −100% wiped book from €0 cash
+    # coerce, or % vs start from holdings-only equity).
+    if cash_readable and equity is not None and initial is not None and initial > 0.0:
         if rows and not any(r["marked"] for r in rows):
             ret_pct = None
         else:
@@ -40723,7 +40731,7 @@ def load_desk_snapshot(
         unrealized_pct = None
     # xang1234 #772 + Charts allocation: bool/gap cash → strip still €0, but
     # never invent calm 100% of book / 100% deployed from holdings-only equity.
-    if cash_readable:
+    if cash_readable and equity is not None:
         deployed_pct: float | None = (
             ((equity - cash) / equity * 100) if equity else 0.0
         )
@@ -41412,9 +41420,11 @@ def load_desk_snapshot(
     last_sl = latest_stop_loss_sell(ledger)
     post_sl_sym = last_sl[0] if last_sl else None
     post_sl_epoch = last_sl[1] if last_sl else None
+    # Pass None cash/equity when unreadable — never invent next-buy from
+    # coerced €0 cash + holdings-only equity (Charts next-buy peer).
     entry_size = suggest_entry_notional(
-        cash=cash,
-        equity=equity,
+        cash=cash if cash_readable else None,  # type: ignore[arg-type]
+        equity=equity,  # type: ignore[arg-type]
         open_positions=len(rows),
         max_positions=max_pos,
         position_size=0.10,

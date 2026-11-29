@@ -27,7 +27,14 @@ def test_weight_pct_none_when_cash_bool(tmp_path: Path) -> None:
     )
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     assert snap["cash"] == 0.0
+    # OpenBB markdown peer: never invent holdings-only equity / −100% ret /
+    # next-buy from coerced €0 cash.
+    assert snap["equity"] is None
+    assert snap["equity_cost"] is None
+    assert snap["ret_pct"] is None
     assert snap["deployed_pct"] is None
+    entry = snap.get("entry_size") or {}
+    assert entry.get("capped_by") == "unreadable"
     assert snap["holdings"]
     row = snap["holdings"][0]
     assert row["symbol"] == "AAPL"
@@ -45,6 +52,27 @@ def test_weight_pct_none_when_cash_bool(tmp_path: Path) -> None:
     conc = snap.get("concentration_glance") or {}
     assert conc.get("largest_pct") is None
     assert conc.get("warn") is True
+
+
+def test_equity_none_empty_book_when_cash_bool(tmp_path: Path) -> None:
+    """Bool cash + empty book → equity/ret n/a (never invent −100% wiped)."""
+    _write_book(
+        tmp_path,
+        {
+            "cash": True,
+            "initial_cash": 100_000,
+            "holdings": {},
+            "avg_buy_price": {},
+            "total_fees_paid": 0,
+        },
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["cash"] == 0.0
+    assert snap["equity"] is None
+    assert snap["ret_pct"] is None
+    assert snap["positions"] == 0
+    entry = snap.get("entry_size") or {}
+    assert entry.get("capped_by") == "unreadable"
 
 
 def test_weight_pct_computes_when_cash_zero_readable(tmp_path: Path) -> None:
