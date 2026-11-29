@@ -4706,9 +4706,9 @@ def pretrade_status(
     Lightweight desk checklist: PASS / WARN / FAIL.
 
     FAIL only for hard daily-loss halt. WARN for fee burn, post-SL cooldown,
-    UTC-day loss, or unreadable start capital / day P&L (never invent calm PASS
-    when halt-% or day clear cannot be claimed — daily-loss / fee-burn start n/a
-    peers; xang1234/portfolio AI).
+    UTC-day loss, or unreadable start capital / day P&L / fees (never invent
+    calm PASS when halt-% · day clear · fee drag cannot be claimed — daily-loss
+    / fee-burn fees·start n/a peers; xang1234/portfolio AI).
     """
     import time as _time
 
@@ -4731,6 +4731,7 @@ def pretrade_status(
     try:
         from stock_checker.fee_burn import fee_burn_warning
 
+        # High burn *or* unreadable fees/start (fee-burn glance n/a peers).
         burn = fee_burn_warning(str(data_dir))
         if burn:
             notes.append(burn)

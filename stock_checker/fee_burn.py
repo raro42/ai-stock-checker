@@ -48,6 +48,11 @@ def fee_burn_facts(
     Return fee drag vs start capital when both are positive.
 
     Used by the desk glance (always) and the startup/pretrade warning (when high).
+
+    Present-but-unreadable fees/start (bool/gap) return ``unreadable`` so
+    pretrade/calm never invent quiet no-burn while Overview fee-burn glance
+    already warns fees/start n/a (xang1234/portfolio AI empty-vs-missing).
+    Absent ``total_fees_paid`` stays honest empty (no facts).
     """
     path = Path(data_dir) / "portfolio.json"
     if not path.exists():
@@ -57,13 +62,35 @@ def fee_burn_facts(
     except (json.JSONDecodeError, OSError):
         return None
 
+    thr = _coerce_fee_burn_pct(fee_pct_of_capital)
     # tradermonty #700/#655 + xang1234/portfolio AI: refuse bool/gap invents.
-    initial = _coerce_fee_burn_money(p.get("initial_cash"))
+    # Absent key / null = honest €0 (no burn). Present bool/NaN = unreadable.
+    if "total_fees_paid" not in p or p.get("total_fees_paid") is None:
+        return None
     fees = _coerce_fee_burn_money(p.get("total_fees_paid"))
-    if initial is None or fees is None or initial <= 0 or fees <= 0:
+    if fees is None:
+        return {
+            "unreadable": "fees",
+            "fees": None,
+            "initial": None,
+            "ratio": 0.0,
+            "threshold": thr,
+            "high": False,
+        }
+    if fees <= 0:
         return None
 
-    thr = _coerce_fee_burn_pct(fee_pct_of_capital)
+    initial = _coerce_fee_burn_money(p.get("initial_cash"))
+    if initial is None or initial <= 0:
+        return {
+            "unreadable": "start",
+            "fees": fees,
+            "initial": None,
+            "ratio": 0.0,
+            "threshold": thr,
+            "high": False,
+        }
+
     ratio = fees / initial
     return {
         "fees": fees,
@@ -80,10 +107,18 @@ def fee_burn_warning(
     fee_pct_of_capital: object = DEFAULT_FEE_BURN_PCT,
 ) -> Optional[str]:
     """
-    Return a warning string if fees paid exceed fee_pct_of_capital of initial cash.
+    Return a warning string if fees paid exceed fee_pct_of_capital of initial cash,
+    or when fees/start are present but unreadable (never invent calm quiet).
     """
     facts = fee_burn_facts(data_dir, fee_pct_of_capital=fee_pct_of_capital)
-    if not facts or not facts["high"]:
+    if not facts:
+        return None
+    unread = facts.get("unreadable")
+    if unread == "fees":
+        return "fees unreadable"
+    if unread == "start":
+        return "fee-burn start capital unreadable"
+    if not facts["high"]:
         return None
 
     fees = float(facts["fees"])

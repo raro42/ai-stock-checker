@@ -214,6 +214,36 @@ def test_pretrade_status_warn_when_day_pnl_unreadable(tmp_path: Path) -> None:
     assert any("UTC day P&L unreadable" in n for n in notes)
 
 
+def test_pretrade_status_warn_when_fees_unreadable(tmp_path: Path) -> None:
+    """Bool fees in portfolio → WARN (never invent calm PASS · ok)."""
+    import json
+
+    from stock_checker.risk_halts import pretrade_status
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps({"initial_cash": 100_000, "total_fees_paid": True})
+    )
+    level, notes = pretrade_status(tmp_path, initial_cash=100_000.0)
+    assert level == "WARN"
+    assert any("fees unreadable" in n for n in notes)
+
+
+def test_pretrade_status_warn_when_fee_burn_start_unreadable(
+    tmp_path: Path,
+) -> None:
+    """Known fees + bool/null start in portfolio → WARN (fee-burn glance peer)."""
+    import json
+
+    from stock_checker.risk_halts import pretrade_status
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps({"initial_cash": True, "total_fees_paid": 250})
+    )
+    level, notes = pretrade_status(tmp_path, initial_cash=100_000.0)
+    assert level == "WARN"
+    assert any("fee-burn start capital unreadable" in n for n in notes)
+
+
 def test_pretrade_status_warn_on_cooldown(tmp_path: Path) -> None:
     from stock_checker.risk_halts import pretrade_status
 

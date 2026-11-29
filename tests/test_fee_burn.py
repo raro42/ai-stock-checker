@@ -42,14 +42,36 @@ def test_fee_burn_quiet_below_threshold(tmp_path):
 
 
 def test_fee_burn_refuses_bool_invent(tmp_path):
-    """tradermonty #700/#655: True→€1 must not invent fee burn."""
+    """tradermonty #700/#655: True→€1 must not invent fee burn ratio."""
     p = tmp_path / "portfolio.json"
     p.write_text(json.dumps({"initial_cash": True, "total_fees_paid": True}))
+    both = fee_burn_facts(str(tmp_path))
+    assert both is not None
+    assert both.get("unreadable") == "fees"
+    assert both["high"] is False
+    assert fee_burn_warning(str(tmp_path)) == "fees unreadable"
+    p.write_text(json.dumps({"initial_cash": 10_000, "total_fees_paid": True}))
+    fees_bad = fee_burn_facts(str(tmp_path))
+    assert fees_bad is not None
+    assert fees_bad.get("unreadable") == "fees"
+    assert fee_burn_warning(str(tmp_path)) == "fees unreadable"
+    # Null fees key value = honest empty (no facts); missing start + fees
+    # still unreadable-start when fees are real.
+    p.write_text(json.dumps({"initial_cash": None, "total_fees_paid": 250}))
+    start_bad = fee_burn_facts(str(tmp_path))
+    assert start_bad is not None
+    assert start_bad.get("unreadable") == "start"
+    assert start_bad["fees"] == 250
+    assert fee_burn_warning(str(tmp_path)) == "fee-burn start capital unreadable"
+
+
+def test_fee_burn_absent_fees_still_quiet(tmp_path):
+    """Missing total_fees_paid ≠ unreadable — honest €0 no-drag."""
+    p = tmp_path / "portfolio.json"
+    p.write_text(json.dumps({"initial_cash": 10_000}))
     assert fee_burn_facts(str(tmp_path)) is None
     assert fee_burn_warning(str(tmp_path)) is None
-    p.write_text(json.dumps({"initial_cash": 10_000, "total_fees_paid": True}))
-    assert fee_burn_facts(str(tmp_path)) is None
-    p.write_text(json.dumps({"initial_cash": None, "total_fees_paid": 250}))
+    p.write_text(json.dumps({"initial_cash": 10_000, "total_fees_paid": 0}))
     assert fee_burn_facts(str(tmp_path)) is None
 
 
