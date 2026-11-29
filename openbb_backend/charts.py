@@ -2170,17 +2170,14 @@ def _listed_fund_overlap_glance_from_portfolio(
     """Same-theme ETF/ETC doubles from open holdings (display only)."""
     from openbb_backend.desk import build_listed_fund_overlap_glance
 
-    from stock_checker.portfolio import long_only_quantity_ok
+    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
 
     holdings_raw = portfolio.get("holdings") or {}
     symbols: list[str] = []
     if isinstance(holdings_raw, dict):
-        # Bool/gap qty must not invent a theme-double name (mark-coverage peer).
-        symbols = [
-            str(s)
-            for s, qty in holdings_raw.items()
-            if str(s).strip() and long_only_quantity_ok(qty)
-        ]
+        # Usable qty·avg only — bool/gap avg must not invent a theme-double
+        # name (open-slot / mark-coverage / Overview rows peer).
+        symbols = _usable_open_symbols(portfolio)
     elif isinstance(holdings_raw, list):
         for row in holdings_raw:
             if isinstance(row, dict):
@@ -2191,7 +2188,12 @@ def _listed_fund_overlap_glance_from_portfolio(
                     qty = row.get("quantity", row.get("qty"))
                     if not long_only_quantity_ok(qty):
                         continue
-                symbols.append(sym)
+                # Avg/price when present — bool must not invent a fund name.
+                for key in ("avg_buy_price", "avg", "price", "cost"):
+                    if key in row and not fill_price_ok(row.get(key)):
+                        break
+                else:
+                    symbols.append(sym)
             else:
                 sym = str(row or "").strip()
                 if sym:

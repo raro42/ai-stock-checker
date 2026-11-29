@@ -311,6 +311,41 @@ def test_chart_open_slots_refuse_bool_avg_invent(tmp_path: Path, monkeypatch):
     assert "AAPL" in (lock.get("line") or "")
 
 
+def test_chart_listed_fund_overlap_refuses_bool_avg(tmp_path: Path):
+    """Bool/gap avg must not invent a same-theme fund double.
+
+    xang1234 refuse-shadow + tradermonty #655/#916: qty-only listed-fund
+    helper previously counted GLD with avg=True beside 4GLD.DE as gold
+    overlap (open-slot / Overview usable rows already refuse).
+    """
+    from openbb_backend.charts import _listed_fund_overlap_glance_from_portfolio
+
+    # Real gold pair + junk avg on GLD → must stay silent (sole 4GLD.DE).
+    portfolio = {
+        "cash": 10_000.0,
+        "holdings": {"GLD": 2, "4GLD.DE": 3, "AAPL": 10},
+        "avg_buy_price": {"GLD": True, "4GLD.DE": 50.0, "AAPL": 100.0},
+    }
+    glance = _listed_fund_overlap_glance_from_portfolio(portfolio)
+    assert glance.get("ready") is False
+    line = str(glance.get("line") or "")
+    assert "gold" not in line.lower()
+    assert "GLD" not in line
+
+    # Readable avg on both gold names → overlap speaks.
+    ok = {
+        "cash": 10_000.0,
+        "holdings": {"GLD": 2, "4GLD.DE": 3},
+        "avg_buy_price": {"GLD": 180.0, "4GLD.DE": 50.0},
+    }
+    spoke = _listed_fund_overlap_glance_from_portfolio(ok)
+    assert spoke.get("ready") is True
+    spoke_line = str(spoke.get("line") or "")
+    assert "gold" in spoke_line.lower()
+    assert "GLD" in spoke_line
+    assert "4GLD.DE" in spoke_line
+
+
 def test_chart_adapters_and_bar_lean_refuse_bool(tmp_path: Path):
     """tradermonty #700/#655: Charts must not invent True→1 counts / slots / hours."""
     import json
