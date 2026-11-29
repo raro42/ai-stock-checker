@@ -13,8 +13,12 @@ from openbb_backend.desk import (
 def test_fee_burn_glance_empty() -> None:
     assert build_fee_burn_glance(None, None)["ready"] is False
     assert build_fee_burn_glance(0, 10_000)["ready"] is False
-    assert build_fee_burn_glance(50, 0)["ready"] is False
     assert build_fee_burn_glance(-1, 10_000)["ready"] is False
+    # Known fees + bad start → warn start n/a (not silent empty).
+    g0 = build_fee_burn_glance(50, 0)
+    assert g0["ready"] is True
+    assert g0["tone"] == "warn"
+    assert "start n/a" in g0["line"]
 
 
 def test_fee_burn_glance_warn_when_fees_unreadable() -> None:
@@ -31,10 +35,28 @@ def test_fee_burn_glance_warn_when_fees_unreadable() -> None:
     assert "quiet" not in g["line"]
 
 
+def test_fee_burn_glance_warn_when_start_unreadable() -> None:
+    """Known fees + None/bool start → warn start n/a (never invent calm empty)."""
+    g = build_fee_burn_glance(50.0, None)
+    assert g["ready"] is True
+    assert g["tone"] == "warn"
+    assert g["fees"] == 50.0
+    assert g["initial"] is None
+    assert g["high"] is False
+    assert g["line"] == "start n/a · unreadable"
+    assert "quiet" not in g["line"]
+    assert "0.0%" not in g["line"]
+    # Bool start with known fees — speak warn (never True→€1 seed %).
+    g2 = build_fee_burn_glance(50.0, True)  # type: ignore[arg-type]
+    assert g2["ready"] is True
+    assert g2["tone"] == "warn"
+    assert "start n/a" in g2["line"]
+    assert g2["initial"] is None
+
+
 def test_fee_burn_glance_refuses_bool_fees_capital_realized() -> None:
     """tradermonty #700/#655: True→€1 fees / €1 start / €1 P&L must not invent."""
     assert build_fee_burn_glance(True, 10_000.0)["ready"] is False  # type: ignore[arg-type]
-    assert build_fee_burn_glance(50.0, True)["ready"] is False  # type: ignore[arg-type]
     assert build_fee_burn_glance(False, 10_000.0)["ready"] is False  # type: ignore[arg-type]
     # Damaged realized stays silent (no invent fees>P&L from True→€1).
     g = build_fee_burn_glance(50.0, 10_000.0, realized_pnl=True)  # type: ignore[arg-type]

@@ -35649,11 +35649,33 @@ def build_fee_burn_glance(
     # None fees = desk unreadable (fees_readable=False) — never invent calm
     # €0 / 0% of start; speak warn (daily-loss P&L n/a peer). Honest 0 still
     # arrives as 0.0 and stays empty (no drag to show).
-    if initial is None or not _finite_signed(initial):
-        return empty
+    # None/bool/≤0 start with known fees → warn start n/a (never invent calm
+    # empty / 0% of invented €0 seed — fees n/a peer; xang1234/portfolio AI).
+    fee_v: float | None = None
+    if fees is not None and _finite_signed(fees):
+        cand = float(fees)  # type: ignore[arg-type]
+        if cand > 0.0:
+            fee_v = cand
+    init_ok = (
+        initial is not None
+        and _finite_signed(initial)
+        and float(initial) > 0.0  # type: ignore[arg-type]
+    )
+    if not init_ok:
+        if fee_v is None:
+            return empty
+        return {
+            "ready": True,
+            "tone": "warn",
+            "line": _clip_fee_burn_line("start n/a · unreadable", line_n),
+            "fees": fee_v,
+            "initial": None,
+            "ratio": 0.0,
+            "high": False,
+            "realized": None,
+            "fees_gt_realized": False,
+        }
     init_v = float(initial)  # type: ignore[arg-type]
-    if init_v <= 0:
-        return empty
     if fees is None:
         return {
             "ready": True,
@@ -35666,10 +35688,7 @@ def build_fee_burn_glance(
             "realized": None,
             "fees_gt_realized": False,
         }
-    if not _finite_signed(fees):
-        return empty
-    fee_v = float(fees)  # type: ignore[arg-type]
-    if fee_v <= 0:
+    if fee_v is None:
         return empty
     realized_v: float | None
     if realized_pnl is None:

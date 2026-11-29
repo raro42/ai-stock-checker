@@ -2554,7 +2554,8 @@ def _fee_burn_glance_from_portfolio(
 
     # tradermonty #700/#655 / xang1234: bool/gap fees·start must not invent €0
     # quiet burn (desk fees_readable=False → None fees → warn n/a). Absent
-    # fees field → honest 0.0 (no drag). Missing/bool start → None (empty).
+    # fees field → honest 0.0 (no drag). Missing/bool start → None (fee-burn
+    # speaks start n/a when fees known — never invent calm empty / 0% seed).
     raw_fees = portfolio.get("total_fees_paid")
     if raw_fees is None:
         fees: float | None = 0.0

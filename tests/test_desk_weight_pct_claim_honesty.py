@@ -206,6 +206,42 @@ def test_fees_readable_when_honest_zero(tmp_path: Path) -> None:
     assert snap["fees_readable"] is True
 
 
+def test_fee_burn_start_na_when_initial_unreadable(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Fee-burn must not invent calm empty when start is bool and fees known."""
+    from openbb_backend import main as backend
+    from starlette.testclient import TestClient
+
+    _write_book(
+        tmp_path,
+        {
+            "cash": 90_000,
+            "initial_cash": True,
+            "holdings": {},
+            "avg_buy_price": {},
+            "total_fees_paid": 50.0,
+        },
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    client = TestClient(backend.app)
+    overview = client.get("/desk")
+    assert overview.status_code == 200
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    fb = snap.get("fee_burn_glance") or {}
+    assert fb.get("ready") is True
+    assert fb.get("tone") == "warn"
+    assert fb.get("fees") == 50.0
+    assert fb.get("initial") is None
+    assert "start n/a · unreadable" in str(fb.get("line") or "")
+    assert "start n/a · unreadable" in overview.text
+    assert "quiet" not in str(fb.get("line") or "")
+    breadth = client.get("/desk/breadth")
+    assert breadth.status_code == 200
+    assert "start n/a · unreadable" in breadth.text
+
+
 def test_realized_none_when_all_sell_pnl_unreadable(tmp_path: Path) -> None:
     """Sells with only bool/gap P&L → realized n/a (never invent +€0.00)."""
     _write_book(
