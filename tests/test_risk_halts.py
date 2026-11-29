@@ -43,6 +43,52 @@ def test_realized_pnl_refuses_bool_and_gap(tmp_path: Path) -> None:
     assert realized_pnl_for_utc_day(tmp_path, day=day) == -100.0
 
 
+def test_realized_pnl_none_when_every_day_sell_unreadable(tmp_path: Path) -> None:
+    """Sells that day with only bool/gap P&L → None (never invent calm €0 clear)."""
+    import json
+
+    day = "2026-08-28"
+    rows = [
+        {"type": "SELL", "timestamp": "2026-08-28 14:00:00", "profit_loss": True},
+        {"type": "SELL", "timestamp": "2026-08-28 15:00:00", "profit_loss": None},
+        {"type": "SELL", "timestamp": "2026-08-27 12:00:00", "profit_loss": -999.0},
+    ]
+    (tmp_path / "trades.jsonl").write_text(
+        "".join(json.dumps(r) + "\n" for r in rows)
+    )
+    assert realized_pnl_for_utc_day(tmp_path, day=day) is None
+
+
+def test_realized_pnl_zero_when_no_sells_that_day(tmp_path: Path) -> None:
+    """No closes that UTC day → honest €0 (unreadable ≠ empty day)."""
+    (tmp_path / "trades.jsonl").write_text(
+        '{"type":"SELL","timestamp":"2026-08-27 12:00:00","profit_loss":-50.0}\n'
+    )
+    assert realized_pnl_for_utc_day(tmp_path, day="2026-08-28") == 0.0
+
+
+def test_daily_loss_halt_fail_open_when_pnl_unreadable(tmp_path: Path) -> None:
+    """All-day sells unreadable → fail-open (never invent calm €0 → ok)."""
+    import json
+
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "type": "SELL",
+                "timestamp": "2026-08-28 10:00:00",
+                "profit_loss": True,
+            }
+        )
+        + "\n"
+    )
+    block, why, pnl = daily_loss_halt(
+        tmp_path, initial_cash=100_000.0, threshold_pct=2.0, day="2026-08-28"
+    )
+    assert block is False
+    assert why == "pnl unreadable"
+    assert pnl == 0.0
+
+
 def test_daily_loss_halt_triggers(tmp_path: Path) -> None:
     (tmp_path / "trades.jsonl").write_text(
         '{"type":"SELL","timestamp":"2026-08-28 10:00:00","profit_loss":-2100.0}\n'

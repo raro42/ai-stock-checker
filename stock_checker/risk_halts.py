@@ -162,26 +162,37 @@ def iter_trades(data_dir: Path | str) -> Iterable[dict[str, Any]]:
             yield row
 
 
-def realized_pnl_for_utc_day(data_dir: Path | str, day: Optional[str] = None) -> float:
+def realized_pnl_for_utc_day(
+    data_dir: Path | str, day: Optional[str] = None
+) -> float | None:
     """Sum SELL profit_loss for the given UTC day (default today).
 
     tradermonty #700/#655 / xang1234 / portfolio AI: bool/gap/NaN P&L must not
     invent ``True→+€1`` / flat ``or 0`` into the daily-loss sample.
+
+    No sells that day → ``0.0``. Sells exist but every P&L unreadable → ``None``
+    (never invent a calm clear €0 day — Overview realized n/a peer).
     """
     from stock_checker.technical_indicators import _finite_signed
 
     target = day or utc_day_key()
-    total = 0.0
+    parts: list[float] = []
+    saw_sell = False
     for row in iter_trades(data_dir):
         if str(row.get("type") or "").upper() != "SELL":
             continue
         if _parse_trade_day(str(row.get("timestamp") or "")) != target:
             continue
+        saw_sell = True
         pl = row.get("profit_loss")
         if not _finite_signed(pl):
             continue
-        total += float(pl)  # type: ignore[arg-type]
-    return total
+        parts.append(float(pl))  # type: ignore[arg-type]
+    if not saw_sell:
+        return 0.0
+    if parts:
+        return sum(parts)
+    return None
 
 
 def daily_loss_halt(
@@ -212,6 +223,9 @@ def daily_loss_halt(
         return False, "halt off", 0.0
 
     pnl = realized_pnl_for_utc_day(data_dir, day=day)
+    # All-day sells unreadable → fail-open (never invent calm €0 → clear).
+    if pnl is None:
+        return False, "pnl unreadable", 0.0
     limit = -capital * (thr / 100.0)
     if pnl <= limit:
         return (

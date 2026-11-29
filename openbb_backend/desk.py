@@ -34168,9 +34168,27 @@ def build_daily_loss_glance(
         "ratio": 0.0,
     }
     # tradermonty #700/#655: refuse bool — True→€1 PnL / €1 capital / 1% halt.
+    # None = sells that day exist but every P&L unreadable (Overview realized
+    # n/a peer) — never invent calm €0 clear; speak warn instead.
     if realized_pnl is None:
-        pnl_v = 0.0
-    elif _finite_signed(realized_pnl):
+        if initial is None or not _finite_signed(initial):
+            return empty
+        init_v = float(initial)  # type: ignore[arg-type]
+        if init_v <= 0:
+            return empty
+        return {
+            "ready": True,
+            "tone": "warn",
+            "line": _clip_daily_loss_line(
+                "UTC day n/a · P&L unreadable", line_n
+            ),
+            "pnl": None,
+            "initial": init_v,
+            "threshold_pct": abs(float(DEFAULT_DAILY_LOSS_PCT)),
+            "halted": False,
+            "ratio": 0.0,
+        }
+    if _finite_signed(realized_pnl):
         pnl_v = float(realized_pnl)  # type: ignore[arg-type]
     else:
         return empty

@@ -30,6 +30,56 @@ def test_daily_loss_glance_refuses_bool_pnl_capital_threshold() -> None:
     assert "−2%" in g["line"] or "-2%" in g["line"]
 
 
+def test_daily_loss_glance_warn_when_pnl_unreadable() -> None:
+    """None P&L → warn n/a (never invent calm €0.00 · clear)."""
+    g = build_daily_loss_glance(None, 100_000.0)
+    assert g["ready"] is True
+    assert g["tone"] == "warn"
+    assert g["pnl"] is None
+    assert g["halted"] is False
+    assert "n/a" in g["line"]
+    assert "unreadable" in g["line"]
+    assert "€0.00" not in g["line"]
+    assert "clear" not in g["line"]
+
+
+def test_daily_loss_glance_snapshot_warn_when_day_sells_unreadable(
+    tmp_path,
+) -> None:
+    """Snapshot Day loss speaks n/a when every UTC-day sell P&L is bool."""
+    import json
+    from datetime import datetime, timezone
+
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    (tmp_path / "portfolio.json").write_text(
+        '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
+        '"total_fees_paid": 0}',
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "type": "SELL",
+                "timestamp": f"{day} 10:00:00",
+                "symbol": "BAD",
+                "quantity": 1,
+                "price": 10,
+                "commission": 1,
+                "profit_loss": True,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    g = snap["daily_loss_glance"]
+    assert g["ready"] is True
+    assert g["tone"] == "warn"
+    assert g["pnl"] is None
+    assert "unreadable" in g["line"]
+    assert "clear" not in g["line"]
+
+
 def test_daily_loss_glance_clear() -> None:
     g = build_daily_loss_glance(50.0, 100_000.0)
     assert g["ready"] is True
