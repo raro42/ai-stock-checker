@@ -43,3 +43,9 @@ Cut **v0.3.0** (minor) after CHANGELOG move + green pytest — not a daily tag s
 - Prefer: make current universe *trade* (gates tuned for P&L) before new asset classes.
 
 Priority order for money: **personalities Mode B (2–3) > release v0.3.0 > bonds/new markets**.
+
+## Shipped same day
+
+1. Mode B: `momentum` + `defensive` follow-scan (compose profile `personalities`).
+2. Release **v0.3.0**.
+3. Listed fund/metal scan sleeve (`strategy=fund`); bonds still out.

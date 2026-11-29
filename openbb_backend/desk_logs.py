@@ -14,6 +14,8 @@ from stock_checker.technical_indicators import coerce_nonneg_int
 # Relative to DATA_DIR. Only these names are exposed to the browser.
 LOG_SOURCES: Dict[str, str] = {
     "trader": "logs/trader.log",
+    "trader-momentum": "accounts/momentum/logs/trader-momentum.log",
+    "trader-defensive": "accounts/defensive/logs/trader-defensive.log",
     "watchdog": "run_watchdog_loop.log",
     "watchdog_detail": "watchdog/watchdog.log",
     "ollama": "run_ollama_autoresearch_loop.log",

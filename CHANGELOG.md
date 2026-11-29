@@ -7,8 +7,15 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ## [Unreleased]
 
+## [v0.3.0] - 2026-11-29
+
+Personality race + fund/metal sleeve + overdue desk ship after the cash freeze unlock.
+
 ### Added
 
+- **Mode B trader personalities:** `momentum` and `defensive` follow the lead scan archive (`ASC_ACCOUNT` · `ASC_FOLLOW_SCAN` · `ASC_SHARED_DATA`); seed via `scripts/seed_trader_personalities.py`; compose profile `personalities` (`trader-momentum` / `trader-defensive`). Control stays on host `intelligent-trader`. See [docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md).
+- Dedicated **listed fund / metal ETC scan sleeve** (`strategy=fund`) so `GLD` / `SLV` / `4GLD.DE` / ETFs can enter without breakout AI-BUY rules. Bonds stay out of scope.
+- Lead scanner always pins `archive/opportunities_latest.json` (Mode B followers + desk).
 - Linux overnight keep-alive: systemd timer `ai-stock-checker-overnight-loops` every 15m + boot (`./scripts/install_overnight_keepalive.sh`). Ollama loop/watchdog stay optional when `AI_MODE=off`.
 - Paper scan includes a short ETF and metal ETC list: `VWCE.DE`, `SXR8.DE`, `SPY`, `4GLD.DE`, `XAD6.DE`, `GLD`, `SLV`. No leveraged funds. These names skip the earnings blackout. Metal notes: [docs/history/metals_invest_2026-09-20.md](docs/history/metals_invest_2026-09-20.md).
 
@@ -78,12 +85,8 @@ August paper book paid tuition to breakouts. This release stops confusing activi
 - Desk auto-refresh slowed to 5 minutes; chart legends and brand chrome tightened.
 - Ideas filled with scan candidates, watch status, and shipped transfers.
 
-### Fixed
-
-- Breadth 500 from stale uvicorn after template hot-reload.
-- Overlapping relative-price chart legend.
-
-[Unreleased]: https://github.com/raro42/ai-stock-checker/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/raro42/ai-stock-checker/compare/v0.3.0...HEAD
+[v0.3.0]: https://github.com/raro42/ai-stock-checker/releases/tag/v0.3.0
 [v0.2.2]: https://github.com/raro42/ai-stock-checker/releases/tag/v0.2.2
 [v0.2.1]: https://github.com/raro42/ai-stock-checker/releases/tag/v0.2.1
 [v0.2.0]: https://github.com/raro42/ai-stock-checker/releases/tag/v0.2.0

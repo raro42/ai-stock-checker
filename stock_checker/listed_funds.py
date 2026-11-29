@@ -1,7 +1,9 @@
 """Curated ETFs and metal ETCs for the paper scan.
 
-Not the full fund market. No leveraged or inverse lines.
+Not the full fund market. No bonds. No leveraged or inverse lines.
 .DE names use the Xetra session. US names use US cash hours.
+The scanner adds a dedicated ``fund`` sleeve so metals/ETFs are not
+breakout-only.
 
 ``theme`` groups overlapping exposure (tradermonty theme-detector merge
 duplicate ETF holdings) so the desk can speak same-theme doubles without

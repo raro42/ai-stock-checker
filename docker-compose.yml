@@ -88,6 +88,76 @@ services:
       --reload
       --reload-dir /app/openbb_backend
 
+  # Mode B personality race — follow shared scan; separate ledgers.
+  # Seed first: python3 scripts/seed_trader_personalities.py --data-dir data
+  trader-momentum:
+    build: .
+    container_name: trader-momentum
+    profiles:
+      - personalities
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./stock_checker:/app/stock_checker
+      - ./data:/data
+    env_file:
+      - .env
+    environment:
+      - PYTHONUNBUFFERED=1
+      - DATA_DIR=/data
+      - ASC_ACCOUNT=momentum
+      - ASC_SHARED_DATA=/data
+      - ASC_FOLLOW_SCAN=1
+      - OLLAMA_HOST=${OLLAMA_HOST:-http://host.docker.internal:11434}
+      - LLM_BACKEND=${LLM_BACKEND:-ollama}
+      - AI_MODEL=${AI_MODEL:-gemma4:latest}
+    restart: unless-stopped
+    command: >
+      python3 -u -m stock_checker.intelligent_trader
+      --capital 100000
+      --scan-interval 900
+      --trade-interval 300
+      --max-positions 5
+      --position-size 0.10
+      --min-hold-time 86400
+      --ai-mode validate
+      --ai-model ${AI_MODEL:-gemma4:latest}
+      --top-crypto-count 1
+
+  trader-defensive:
+    build: .
+    container_name: trader-defensive
+    profiles:
+      - personalities
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./stock_checker:/app/stock_checker
+      - ./data:/data
+    env_file:
+      - .env
+    environment:
+      - PYTHONUNBUFFERED=1
+      - DATA_DIR=/data
+      - ASC_ACCOUNT=defensive
+      - ASC_SHARED_DATA=/data
+      - ASC_FOLLOW_SCAN=1
+      - OLLAMA_HOST=${OLLAMA_HOST:-http://host.docker.internal:11434}
+      - LLM_BACKEND=${LLM_BACKEND:-ollama}
+      - AI_MODEL=${AI_MODEL:-gemma4:latest}
+    restart: unless-stopped
+    command: >
+      python3 -u -m stock_checker.intelligent_trader
+      --capital 100000
+      --scan-interval 900
+      --trade-interval 300
+      --max-positions 5
+      --position-size 0.10
+      --min-hold-time 86400
+      --ai-mode validate
+      --ai-model ${AI_MODEL:-gemma4:latest}
+      --top-crypto-count 1
+
   # Monitor-only (signals, no trades)
   monitor:
     build: .

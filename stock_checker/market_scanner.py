@@ -317,11 +317,16 @@ class MarketScanner:
     - Sector rotation (which sectors are hot)
     """
 
-    def __init__(self, top_crypto_count: int = DEFAULT_TOP_CRYPTO_COUNT):
+    def __init__(
+        self,
+        top_crypto_count: int = DEFAULT_TOP_CRYPTO_COUNT,
+        data_dir: str = "/data",
+    ):
         self.binance = BinanceFetcher()
         self.stock_fetcher = StockFetcher()
         # Universe batch knobs already refuse bool; scanner strip was still open.
         self.top_crypto_count = _coerce_top_crypto_count(top_crypto_count)
+        self.data_dir = str(data_dir or "/data")
 
         # Import CoinMarketCap fetcher
         try:
@@ -339,11 +344,11 @@ class MarketScanner:
         ]
 
         # Initialize persistent stock universe manager
-        self.universe_manager = StockUniverseManager(data_dir="/data")
+        self.universe_manager = StockUniverseManager(data_dir=self.data_dir)
         
         # Initialize persistence for symbol tracking
         from .persistence import DataPersistence
-        self.persistence = DataPersistence(data_dir="/data")
+        self.persistence = DataPersistence(data_dir=self.data_dir)
         self._last_stock_scan_pulse: dict = {}
 
     def is_weekend(self) -> bool:
@@ -622,6 +627,74 @@ class MarketScanner:
         print(f"{'='*70}\n")
         sys.stdout.flush()
         return out
+
+    def scan_listed_funds(self) -> List[Dict]:
+        """Scan curated ETF / metal ETC list for a fund sleeve (not breakout-only)."""
+        import sys
+
+        from stock_checker.listed_funds import LISTED_FUND_SEED, listed_fund_theme_label
+
+        print(f"\n{'='*70}")
+        print("🪙  LISTED FUNDS / METALS SCAN")
+        print(f"{'='*70}")
+
+        rows: List[Dict] = []
+        for symbol, meta in LISTED_FUND_SEED.items():
+            sector = str((meta or {}).get("sector") or "etf")
+            theme = str((meta or {}).get("theme") or "")
+            try:
+                data = self.stock_fetcher.get_stock_info(symbol)
+            except Exception as exc:
+                print(f"   {symbol}: skip ({safe_exc_text(exc, limit=60)})")
+                continue
+            if not isinstance(data, dict):
+                continue
+            price = coerce_scan_price(data.get("current_price"))
+            if price is None:
+                print(f"   {symbol}: no price")
+                continue
+            high = coerce_scan_price(data.get("52_week_high"))
+            pct = None
+            if high is not None and high > 0:
+                pct = ((price - high) / high) * 100.0
+            chg = coerce_signed_pct(data.get("daily_change_pct"))
+            if chg is None:
+                chg = coerce_signed_pct(data.get("change_pct"))
+            # Mild momentum band so funds can compete without dominating breakouts.
+            score = 28.0 + (float(chg) if chg is not None else 0.0)
+            if pct is not None:
+                score += max(-5.0, min(0.0, float(pct))) * 0.2
+            theme_label = listed_fund_theme_label(theme) or theme or sector
+            chg_bit = f"{chg:+.2f}% 24h" if chg is not None else "chg n/a"
+            pct_bit = f"{pct:+.2f}% from 52w high" if pct is not None else "high n/a"
+            row = {
+                "symbol": symbol,
+                "name": data.get("name") or symbol,
+                "asset_class": "metal" if sector == "metal" else "etf",
+                "sector": sector,
+                "theme": theme,
+                "price": price,
+                "pct_from_high": pct,
+                "daily_change_pct": chg,
+                "score": score,
+                "reasoning": f"{theme_label} fund · {chg_bit} · {pct_bit}",
+            }
+            from stock_checker.atr_risk import note_from_day_range
+
+            vol = coerce_signed_pct(data.get("volatility"))
+            risk = note_from_day_range(entry=price, volatility_pct=vol)
+            row["risk_note"] = risk.get("summary") or ""
+            row["risk_rr"] = risk.get("rr")
+            row["risk_rr_ok"] = risk.get("rr_ok")
+            row["risk_pct"] = risk.get("risk_pct")
+            rows.append(row)
+            print(f"   {symbol}: {row['reasoning']} · score {score:.1f}")
+            self.persistence.track_scanned_symbol(symbol, "fund")
+            sys.stdout.flush()
+
+        rows.sort(key=lambda r: float(r.get("score") or 0.0), reverse=True)
+        print(f"{'='*70}\n")
+        return rows
 
     def scan_stock_breakouts(self, sector: str = None) -> List[Dict]:
         """
@@ -1127,6 +1200,7 @@ class MarketScanner:
 
         # Scan stocks
         breakouts = self.scan_stock_breakouts()
+        listed_funds = self.scan_listed_funds()
 
         # Generate recommendations
         recommendations = []
@@ -1177,6 +1251,27 @@ class MarketScanner:
             })
             stock_rank += 1
 
+        # Curated ETF / metal ETC sleeve — not breakout AI BUY; strategy=fund.
+        for fund in listed_funds[:2]:
+            recommendations.append({
+                "rank": stock_rank,
+                "symbol": fund["symbol"],
+                "name": fund.get("name") or fund["symbol"],
+                "asset_class": fund.get("asset_class") or "fund",
+                "strategy": "fund",
+                "score": fund.get("score"),
+                "pct_from_high": fund.get("pct_from_high"),
+                "change_24h": fund.get("daily_change_pct"),
+                "reasoning": fund.get("reasoning") or "listed fund",
+                "risk_note": fund.get("risk_note") or "",
+                "risk_rr": fund.get("risk_rr"),
+                "risk_rr_ok": fund.get("risk_rr_ok"),
+                "risk_pct": fund.get("risk_pct"),
+                "sector": fund.get("sector") or "",
+                "theme": fund.get("theme") or "",
+            })
+            stock_rank += 1
+
         # Crypto risk notes (volatility as ATR%)
         from stock_checker.atr_risk import note_from_day_range
 
@@ -1212,13 +1307,13 @@ class MarketScanner:
         results = {
             'crypto_leaders': filter_ranked_opportunities(crypto_leaders),
             'stock_breakouts': filter_ranked_opportunities(breakouts),
+            'listed_funds': filter_ranked_opportunities(listed_funds),
             'recommendations': recommendations,
             'scan_time': datetime.now().isoformat(),
             'stock_scan_pulse': getattr(self, "_last_stock_scan_pulse", {}) or {},
         }
         
-        # Auto-save to archive when market is closed
-        if self.is_market_closed():
-            self.save_opportunities_to_archive(results)
-        
+        # Always pin latest for Mode B followers + desk (was weekend/closed-only).
+        self.save_opportunities_to_archive(results, data_dir=self.data_dir)
+
         return results

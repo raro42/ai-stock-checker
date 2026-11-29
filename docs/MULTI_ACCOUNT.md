@@ -48,9 +48,31 @@ Desk: [local](http://127.0.0.1:7779/desk) · [shared](https://stock.zeitfenster.
 - Compose anti-churn floors, fee preset default, crypto policy, promote-off Window A protocol
 - One `intelligent-trader` process on the host ledger friends choose to autopaper (legacy root or a dedicated mount in Mode B)
 
-## Mode B (optional later)
+## Mode B — personality race (shipped 2026-11-29)
 
-`ASC_ACCOUNT=anna` + `DATA_DIR=…/accounts/anna` per container. Shared archive must stay on host `data/` so dual traders do not fight pin/heal. Do not start without an explicit follow-up.
+Separate ledgers + **one lead scanner**. Challengers follow the shared archive.
+
+| Book | Role | Gates |
+|------|------|--------|
+| Legacy root (`intelligent-trader`) | **control** — lead scan + live Ops | Shared Ops / unlock |
+| `accounts/momentum/` | Challenger — chase | multi-role off · regime off · RS off · breadth off |
+| `accounts/defensive/` | Challenger — flat in risk-off | multi-role on · regime on · RS on · breadth on |
+
+```bash
+# Seed €100k ledgers + personality trader_config.json
+python3 scripts/seed_trader_personalities.py --data-dir data
+
+# Lead (already default) + challengers
+docker compose up -d --build intelligent-trader openbb-backend
+docker compose --profile personalities up -d --build trader-momentum trader-defensive
+
+# Race board
+python3 scripts/paper_leaderboard.py
+# Desk: /desk?account=momentum  ·  /desk?account=defensive
+```
+
+Env for challengers: `ASC_ACCOUNT=<id>` · `ASC_SHARED_DATA=/data` · `ASC_FOLLOW_SCAN=1`.
+Ledger + personality config live under `data/accounts/<id>/`. Scan archive stays on host `data/archive/` (lead writes; followers load).
 
 ## Non-goals (v1)
 

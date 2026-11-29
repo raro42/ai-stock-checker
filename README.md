@@ -112,7 +112,7 @@ No secret sauce. No “proprietary neural alpha.” Just a few rude filters betw
 | Gate | What it actually does |
 |------|------------------------|
 | **Junk filter** | Stables, leveraged carnival tickets, and known noise stay in the lobby (`symbol_filters.py`) |
-| **Universe** | Curated US shares + **German Xetra (`.DE`)** shares + a short **ETF / metal ETC** list (`listed_funds.py`: `VWCE.DE`, `SXR8.DE`, `SPY`, `4GLD.DE`, `XAD6.DE`, `GLD`, `SLV`). No leveraged funds. Yahoo movers stay US-screen oriented |
+| **Universe** | Curated US shares + **German Xetra (`.DE`)** shares + a short **ETF / metal ETC** list (`listed_funds.py`: `VWCE.DE`, `SXR8.DE`, `SPY`, `4GLD.DE`, `XAD6.DE`, `GLD`, `SLV`) with a dedicated **fund scan sleeve** (not breakout-only). No bonds / no leveraged funds. Yahoo movers stay US-screen oriented |
 | **Session hours** | US equities: RTH 09:30–16:00 ET. German `.DE`: Xetra ~09:00–17:30 Europe/Berlin. Crypto 24/7 |
 | **Crypto live policy** | Buys **and live scan**: **BTC/ETH only**, max **1** crypto slot, exits **±10%**. Stocks: **TP +8% / SL −5%**, rotate only at **≥+5%**. Full alt scans are not part of the live paper path (`crypto_policy.py` / `exit_policy.py`) |
 | **Earnings blackout** | No new stock entries within ~2d before / 1d after Yahoo earnings on the **America/New_York date** (not UTC). Curated ETFs and metal ETCs skip this (no company earnings). **Empty or bad Yahoo → allow (suspect)** / missing calendar → allow (fail-open), not a silent waiver (`earnings_guard.py`) |
@@ -181,7 +181,7 @@ We cut tagged releases when the desk or trader meaningfully changes — screensh
 | [IMPROVEMENT.md](IMPROVEMENT.md) | Backlog |
 | [MODELS.md](MODELS.md) | Ollama **or** cheap cloud LLMs (Groq / OpenRouter / DeepSeek) |
 | [docs/LAYA.md](docs/LAYA.md) | LAYA/JEV: code shipped, **off by default**; opt-in advisory only (not a gate) — [GitHub #3](https://github.com/raro42/ai-stock-checker/issues/3) |
-| [docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md) | Multi-account paper books **Mode A** (switcher + leaderboard + `--account` reset) — [GitHub #4](https://github.com/raro42/ai-stock-checker/issues/4) |
+| [docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md) | Multi-account paper books **Mode A** (switcher + leaderboard) + **Mode B** personality race (`momentum` / `defensive` follow-scan) |
 | [GIT.md](GIT.md) | Commit / push ASAP |
 
 ---

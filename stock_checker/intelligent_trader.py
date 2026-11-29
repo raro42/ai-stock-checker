@@ -265,8 +265,18 @@ class IntelligentTrader:
 
         self.top_crypto_count = top_c
         self.max_crypto_positions = int(DEFAULT_MAX_CRYPTO_POSITIONS)
-        self.scanner = MarketScanner(top_crypto_count=self.top_crypto_count)
-        self.persistence = DataPersistence()
+        from .trader_personalities import resolve_trader_paths
+
+        paths = resolve_trader_paths()
+        self.trader_paths = paths
+        self.shared_dir = paths.shared_dir
+        self.follow_scan = bool(paths.follow_scan)
+        self.personality = paths.personality
+        self.scanner = MarketScanner(
+            top_crypto_count=self.top_crypto_count,
+            data_dir=str(paths.shared_dir),
+        )
+        self.persistence = DataPersistence(data_dir=str(paths.ledger_dir))
         rate, min_eur = rates_for_preset(DEFAULT_FEE_PRESET)
         self.portfolio = Portfolio(
             cash,
@@ -320,6 +330,12 @@ class IntelligentTrader:
             print(f"   Loaded {len(self.position_exit_times)} exit cooldowns from disk")
 
         print(f"🤖 Intelligent Trader initialized")
+        print(f"   Personality: {self.personality}")
+        if self.trader_paths.account_id:
+            print(f"   Account: {self.trader_paths.account_id}")
+            print(f"   Ledger: {self.persistence.data_dir}")
+            print(f"   Shared: {self.shared_dir}")
+            print(f"   Follow scan: {'on' if self.follow_scan else 'off'}")
         print(f"   Capital: €{cash:,.2f}")
         print(f"   Max positions: {max_pos}")
         print(f"   Position size: {size*100}%")
@@ -650,6 +666,8 @@ class IntelligentTrader:
     def scan_markets(self) -> List[Dict]:
         """
         Run comprehensive market scan and return ranked opportunities.
+
+        Follow-scan personalities reuse the lead archive (no second Yahoo war).
         """
         print(f"\n{'='*70}")
         print(f"🔍  SCANNING MARKETS - {datetime.now().strftime('%H:%M:%S')}")
@@ -657,9 +675,26 @@ class IntelligentTrader:
 
         self.refresh_market_regime()
 
-        results = self.scanner.identify_best_opportunities()
+        if self.follow_scan:
+            from .trader_personalities import load_shared_scan_results
 
-        opportunities = results['recommendations']
+            results = load_shared_scan_results(self.shared_dir) or {}
+            if not results:
+                print(
+                    f"   ⏸️  Follow-scan: no shared archive yet under "
+                    f"{self.shared_dir}/archive — waiting for lead trader"
+                )
+                self.current_opportunities = []
+                self.last_scan_time = time.time()
+                return self.current_opportunities
+            print(
+                f"   📥 Follow-scan: loaded shared opportunities "
+                f"({len(results.get('recommendations') or [])} names)"
+            )
+        else:
+            results = self.scanner.identify_best_opportunities()
+
+        opportunities = list(results.get("recommendations") or [])
         self._last_scan_results = results
 
         if self.promote_experiment_strategy and opportunities:
@@ -1955,7 +1990,17 @@ def main():
 
     from .runtime_log import install_runtime_log
 
-    install_runtime_log("trader", data_dir=Path(os.getenv("DATA_DIR", "/data")))
+    from .trader_personalities import resolve_trader_paths
+
+    _boot_paths = resolve_trader_paths()
+    install_runtime_log(
+        "trader"
+        if not _boot_paths.account_id
+        else f"trader-{_boot_paths.account_id}",
+        data_dir=_boot_paths.ledger_dir
+        if _boot_paths.account_id
+        else Path(os.getenv("DATA_DIR", "/data")),
+    )
 
     parser = argparse.ArgumentParser(description="Intelligent trading with continuous market analysis")
     parser.add_argument("--capital", type=float, default=10000.0, help="Initial capital")
