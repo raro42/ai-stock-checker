@@ -133,9 +133,9 @@ def test_allocation_refuses_invalid_holdings_values(tmp_path: Path, monkeypatch)
     by_sym = {r["symbol"]: r for r in rows}
     assert "BAD" not in by_sym
     assert by_sym["AAPL"]["value"] == 1000.0
-    # Bool cash → omit CASH (book-risk / next-buy peer); never invent €0 / 0%.
+    # Bool cash → omit CASH; absolute € stays; never invent 100% of book.
     assert "CASH" not in by_sym
-    assert abs(by_sym["AAPL"]["weight_pct"] - 100.0) < 1e-6
+    assert by_sym["AAPL"]["weight_pct"] is None
 
 
 def test_allocation_honest_zero_cash_still_charts(tmp_path: Path, monkeypatch):

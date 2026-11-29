@@ -482,6 +482,16 @@
       mount.innerHTML = "<p class='empty'>No allocation to chart.</p>";
       return;
     }
+    // xang1234 #772 incomplete-denom: null weight_pct = cash unreadable —
+    // do not invent a full-book pie from holdings-only €.
+    var weightsOk = data.every(function (d) {
+      return d.weight_pct != null && d.weight_pct !== "" && isFinite(+d.weight_pct);
+    });
+    if (!weightsOk) {
+      mount.innerHTML =
+        "<p class='empty'>Cash unreadable · allocation % n/a.</p>";
+      return;
+    }
     var width = mount.clientWidth || 640;
     var height = 300;
     var radius = Math.min(width, height) / 2 - 8;
@@ -520,7 +530,8 @@
 
     paths.append("title").text(function (d) {
       var n = d.data.name ? " — " + d.data.name : "";
-      return d.data.symbol + n + ": €" + d3.format(",.2f")(d.data.value) + " (" + d.data.weight_pct + "%)";
+      var w = allocWeightLabel(d.data.weight_pct);
+      return d.data.symbol + n + ": €" + d3.format(",.2f")(d.data.value) + " (" + w + ")";
     });
 
     paths
@@ -570,8 +581,16 @@
       .text(function (d) {
         var label = d.name ? d.symbol + " · " + d.name : d.symbol;
         if (label.length > 28) label = label.slice(0, 27) + "…";
-        return label + "  " + d.weight_pct + "%";
+        return label + "  " + allocWeightLabel(d.weight_pct);
       });
+  }
+
+  function allocWeightLabel(value) {
+    // Refuse null — do not invent calm 0% / "None%" when cash unreadable.
+    if (value == null || value === "") return "n/a";
+    var n = +value;
+    if (!isFinite(n)) return "n/a";
+    return n + "%";
   }
 
   function pctLabel(value) {

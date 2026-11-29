@@ -362,8 +362,9 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
     # xang1234 refuse-shadow + tradermonty #655/#916: bool/gap cash must not
     # invent a calm €0 CASH sleeve / 0% (book-risk / next-buy peer). Snapshot
     # still maps absent cash → €0 for Overview; Charts reads the ledger.
-    # Honest ``cash=0`` still charts. Equity from readable cash + holdings only
-    # — never invent €1 divisor or a fake cash slice.
+    # Honest ``cash=0`` still charts. Equity denom needs readable cash —
+    # holdings-only ÷ invested invents calm 100% ownership when cash is
+    # damaged (xang1234 #772 incomplete-denom / portfolio AI count≠share).
     portfolio = _load_json(data_dir / "portfolio.json", {})
     cash = _curve_cash(
         portfolio.get("cash") if isinstance(portfolio, dict) else None
@@ -380,11 +381,13 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
             }
         )
         equity = cash + invested
+        if equity > 0.0:
+            for r in rows:
+                r["weight_pct"] = round(r["value"] / equity * 100.0, 2)
     else:
-        equity = invested
-    if equity > 0.0:
+        # Absolute sleeve € stay; weight_pct stays None (never invent 100%).
         for r in rows:
-            r["weight_pct"] = round(r["value"] / equity * 100.0, 2)
+            r["weight_pct"] = None
     rows.sort(key=lambda r: r["value"], reverse=True)
     return rows
 
