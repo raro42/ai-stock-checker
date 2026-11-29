@@ -1771,20 +1771,17 @@ def build_from_buy_panels(
     from openbb_backend.desk import _coerce_entry_ts, _prices_from_scan
 
     marks = _prices_from_scan(opportunities)
-    symbols = [str(s) for s in holdings.keys() if s][:sym_cap]
+    # Usable qty·avg first — bare holdings.keys()[:cap] let bool/gap lots
+    # consume the panel budget and hide real open names (price-panel /
+    # mark-coverage / open-slot peers).
+    symbols = _usable_open_symbols(portfolio)[:sym_cap]
     names = resolve_symbol_names(symbols, data_dir, live=False)
     panels: list[dict[str, Any]] = []
 
-    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
-
     for sym in symbols:
-        # xang1234 refuse-shadow + tradermonty #655/#916: bool/gap qty·avg
-        # must not invent a from-buy panel via _finite(True)→€1 / 1 share
-        # (mark-coverage / book-risk / unrealized open-lot peers).
-        qty_raw = holdings.get(sym)
-        buy_raw = avg.get(sym)
-        if not long_only_quantity_ok(qty_raw) or not fill_price_ok(buy_raw):
-            continue
+        qty_raw = holdings.get(sym) if isinstance(holdings, dict) else None
+        buy_raw = avg.get(sym) if isinstance(avg, dict) else None
+        # Already filtered by _usable_open_symbols; re-read for typed floats.
         buy_price = float(buy_raw)  # type: ignore[arg-type]
         qty = float(qty_raw)  # type: ignore[arg-type]
         entry_ts = _coerce_entry_ts(entry_times.get(sym)) or 0.0

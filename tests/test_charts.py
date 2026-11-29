@@ -240,6 +240,50 @@ def test_chart_from_buy_and_unrealized_refuse_bool_lot(tmp_path: Path, monkeypat
     assert build_unrealized_curve(tmp_path, live=False) == []
 
 
+def test_chart_from_buy_cap_skips_bool_lots(tmp_path: Path, monkeypatch):
+    """Bool/gap lots must not consume from-buy symbol cap over real opens.
+
+    xang1234 refuse-shadow + tradermonty #655/#916: holdings.keys()[:cap]
+    previously burned the panel budget on junk before usable qty·avg peers
+    (price-panel / mark-coverage / open-slot already usable-first).
+    """
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    from openbb_backend.charts import FROM_BUY_PANEL_SYMBOLS_CAP, build_from_buy_panels
+
+    junk = {f"J{i}": True for i in range(FROM_BUY_PANEL_SYMBOLS_CAP)}
+    junk_avg = {f"J{i}": 10.0 for i in range(FROM_BUY_PANEL_SYMBOLS_CAP)}
+    holdings = {**junk, "AAPL": 10}
+    avg = {**junk_avg, "AAPL": 100.0}
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "cash": 10_000.0,
+                "initial_cash": 10_000.0,
+                "holdings": holdings,
+                "avg_buy_price": avg,
+            }
+        )
+    )
+    (tmp_path / "entry_times.json").write_text("{}")
+    (tmp_path / "opportunities_latest.json").write_text("{}")
+
+    def _fake_hist(sym, *_a, **_k):
+        if sym != "AAPL":
+            return []
+        return [
+            {"t": "2026-11-01T00:00:00Z", "close": 100.0},
+            {"t": "2026-11-02T00:00:00Z", "close": 110.0},
+        ]
+
+    monkeypatch.setattr(
+        "openbb_backend.charts.fetch_price_history", _fake_hist
+    )
+    panels = build_from_buy_panels(tmp_path, live=False)
+    assert len(panels) == 1
+    assert panels[0]["symbol"] == "AAPL"
+    assert panels[0]["change_pct"] == 10.0
+
+
 def test_chart_book_risk_readable_cash_still_speaks_pct(tmp_path: Path):
     """Honest cash=0 + open lot still speaks cash 0% (not unreadable)."""
     from openbb_backend.charts import _book_risk_report_from_portfolio
