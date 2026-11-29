@@ -222,8 +222,11 @@ def test_portfolio_widgets_refuse_invalid_invents(tmp_path: Path, monkeypatch):
 
     md = backend.portfolio_markdown().body.decode()
     assert "**Initial capital:** n/a" in md  # missing seed — not invent €0.00
-    assert "(n/a)" in md  # ret% also n/a when start capital missing
-    assert "**Cash:** €0.00" in md
+    # xang1234 #772: bool cash → Cash/Approx equity n/a (not invent €0 +
+    # holdings-only equity as a complete book).
+    assert "**Cash:** n/a" in md
+    assert "**Approx equity:** n/a" in md
+    assert "**Cash:** €0.00" not in md
     assert "**Fees paid:** €0.00" in md
     assert "**Holdings (cost basis):** €100.00" in md
     assert "**Positions:** 1" in md

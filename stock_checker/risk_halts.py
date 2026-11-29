@@ -4374,8 +4374,9 @@ def book_risk_report(
         max_n = int(max_positions)  # type: ignore[arg-type]
         cap_pct = abs(float(max_name_pct))  # type: ignore[arg-type]
     except (TypeError, ValueError):
-        # cash_pct None — never invent calm empty-wallet 0% from bool/gap
-        # (Charts `_finite`→€0 peer; template speaks n/a).
+        # cash_pct / largest / sleeve mix None — never invent calm empty-wallet
+        # 0% / 0% largest from bool/gap (Charts `_finite`→€0 + Overview weight%
+        # peer; xang1234 #772 incomplete-denom; template speaks n/a).
         return {
             "cash_pct": None,
             "slots": "0/5",
@@ -4383,9 +4384,9 @@ def book_risk_report(
             "max_positions": 5,
             "posture": "open",
             "largest_symbol": "",
-            "largest_pct": 0.0,
-            "equity_pct": 0.0,
-            "crypto_pct": 0.0,
+            "largest_pct": None,
+            "equity_pct": None,
+            "crypto_pct": None,
             "concentration_warn": False,
             "note": "unreadable book inputs",
             **empty_marks,

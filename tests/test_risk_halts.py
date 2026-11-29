@@ -335,7 +335,7 @@ def test_book_risk_report_refuses_bool_mv_and_mark_pct() -> None:
     assert bad["concentration_warn"] is False
     assert "largest n/a · mv unreadable" in bad["note"]
 
-    # Bool cash/equity → unreadable book inputs (not €1 book / calm cash 0%).
+    # Bool cash/equity → unreadable book inputs (not €1 book / calm 0% largest).
     junk = book_risk_report(
         cash=True,  # type: ignore[arg-type]
         equity=100_000,
@@ -343,7 +343,9 @@ def test_book_risk_report_refuses_bool_mv_and_mark_pct() -> None:
     )
     assert junk["note"] == "unreadable book inputs"
     assert junk["cash_pct"] is None
-    assert junk["largest_pct"] == 0.0
+    assert junk["largest_pct"] is None
+    assert junk["equity_pct"] is None
+    assert junk["crypto_pct"] is None
 
     # Bool unrealized_pct → unmarked (—), not invent +1.0%.
     marks = sleeve_mark_returns(

@@ -682,6 +682,10 @@ def portfolio_markdown(
 
     tradermonty #700/#655 + xang1234/portfolio AI: refuse bool/gap cash·fees·
     lots·P&L so OpenBB widgets cannot invent €1 book / flat +€1 realized.
+
+    xang1234 #772 incomplete-denom: bool/gap cash → Cash/Approx equity ``n/a``
+    (never invent calm €0 cash + holdings-only equity as a complete book;
+    Overview weight%/Charts allocation peer). Honest ``cash=0`` still sums.
     """
     _check_key(x_api_key)
     portfolio = _load_json(DATA_DIR / "portfolio.json", {})
@@ -696,8 +700,7 @@ def portfolio_markdown(
         if pl is not None:
             realized += pl
     cash = _coerce_desk_cash(portfolio.get("cash"))
-    if cash is None:
-        cash = 0.0
+    cash_readable = cash is not None
     # Claim honesty: missing/bool start capital stays None — never invent €0
     # seed or calm +0.00% return (desk Overview ret_pct peer).
     initial = _coerce_desk_cash(portfolio.get("initial_cash"))
@@ -717,34 +720,45 @@ def portfolio_markdown(
             continue
         cost += float(q) * float(buy_raw)
         n_pos += 1
-    approx_equity = cash + cost
-    if initial is not None and initial > 0.0:
-        initial_s = f"€{initial:,.2f}"
-        # xang1234 refuse-shadow: this widget is cost-only — open lots have no
-        # live/scan marks here. cash+cost ≈ start invents calm +0.00% vs start
-        # beside an honest cost book (desk Overview ret_pct peer). Cash-only
-        # books still compute.
-        if n_pos > 0:
-            ret_s = "n/a"
+    if cash_readable:
+        cash_s = f"€{cash:,.2f}"
+        approx_equity = float(cash) + cost
+        if initial is not None and initial > 0.0:
+            initial_s = f"€{initial:,.2f}"
+            # xang1234 refuse-shadow: this widget is cost-only — open lots have
+            # no live/scan marks here. cash+cost ≈ start invents calm +0.00%
+            # vs start beside an honest cost book (desk Overview ret_pct peer).
+            # Cash-only books still compute.
+            if n_pos > 0:
+                ret_s = "n/a"
+            else:
+                ret_s = f"{((approx_equity / initial) - 1) * 100:+.2f}%"
         else:
-            ret_s = f"{((approx_equity / initial) - 1) * 100:+.2f}%"
+            ret_s = "n/a"
+            initial_s = "n/a"
+        approx_line = f"€{approx_equity:,.2f} ({ret_s})"
     else:
-        ret_s = "n/a"
-        initial_s = "n/a"
+        cash_s = "n/a"
+        # Incomplete denom — never invent holdings-only equity or % vs start.
+        if initial is not None and initial > 0.0:
+            initial_s = f"€{initial:,.2f}"
+        else:
+            initial_s = "n/a"
+        approx_line = "n/a"
 
     md = f"""# Paper Portfolio
 
 - **Initial capital:** {initial_s}
-- **Cash:** €{cash:,.2f}
+- **Cash:** {cash_s}
 - **Holdings (cost basis):** €{cost:,.2f}
-- **Approx equity:** €{approx_equity:,.2f} ({ret_s})
+- **Approx equity:** {approx_line}
 - **Positions:** {n_pos}
 - **Fees paid:** €{fees:,.2f}
 - **Realized P&L (sells):** €{realized:,.2f}
 - **Trades logged:** {len(trades)}
 - **Updated:** {portfolio.get("last_updated", "n/a")}
 
-> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only.
+> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable.
 """
     return PlainTextResponse(md)
 
