@@ -167,14 +167,26 @@ def test_overview_html_fees_na_when_unreadable(
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     assert snap["fees_readable"] is False
     assert snap["fees"] == 0.0
-    assert ">n/a<" in overview.text or "Fees" in overview.text
-    assert "€0.00" not in overview.text.split("Fees", 1)[-1][:80]
+    # Fee-burn glance peer: speak n/a (never invent calm €0 / 0% of start).
+    fb = snap.get("fee_burn_glance") or {}
+    assert fb.get("ready") is True
+    assert fb.get("tone") == "warn"
+    assert fb.get("fees") is None
+    assert "unreadable" in str(fb.get("line") or "")
+    assert "fees n/a · unreadable" in overview.text
+    # Overview Fees strip (not the fee-burn glance sub which also says Fees).
+    fees_strip = overview.text.split('class="k">Fees</span>', 1)
+    assert len(fees_strip) == 2
+    assert "n/a" in fees_strip[1][:80]
+    assert "€0.00" not in fees_strip[1][:80]
     breadth = client.get("/desk/breadth")
     assert breadth.status_code == 200
-    assert "Fee drag" in breadth.text
-    drag = breadth.text.split("Fee drag", 1)[-1][:120]
-    assert "n/a" in drag
-    assert "€0.00" not in drag
+    assert "fees n/a · unreadable" in breadth.text
+    # Breadth Cash strip Fee drag (glance sub also says "Fee drag").
+    drag_parts = breadth.text.split('class="k">Fee drag</span>', 1)
+    assert len(drag_parts) == 2
+    assert "n/a" in drag_parts[1][:120]
+    assert "€0.00" not in drag_parts[1][:120]
 
 
 def test_fees_readable_when_honest_zero(tmp_path: Path) -> None:

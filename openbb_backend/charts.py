@@ -2552,13 +2552,15 @@ def _fee_burn_glance_from_portfolio(
     """Fee-drag % of start + vs realized sell P&L (display only)."""
     from openbb_backend.desk import build_fee_burn_glance
 
-    # tradermonty #700/#655: bool/gap fees·start / sell P&L must not invent €1.
-    fees = _curve_cash(portfolio.get("total_fees_paid"))
-    if fees is None:
-        fees = 0.0
+    # tradermonty #700/#655 / xang1234: bool/gap fees·start must not invent €0
+    # quiet burn (desk fees_readable=False → None fees → warn n/a). Absent
+    # fees field → honest 0.0 (no drag). Missing/bool start → None (empty).
+    raw_fees = portfolio.get("total_fees_paid")
+    if raw_fees is None:
+        fees: float | None = 0.0
+    else:
+        fees = _curve_cash(raw_fees)
     initial = _curve_cash(portfolio.get("initial_cash"))
-    if initial is None:
-        initial = 0.0
     trades = _load_jsonl(data_dir / "trades.jsonl")
     sells = [
         t

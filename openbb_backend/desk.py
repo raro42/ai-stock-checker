@@ -35646,16 +35646,30 @@ def build_fee_burn_glance(
         "fees_gt_realized": False,
     }
     # tradermonty #700/#655: refuse bool — True→€1 fees / €1 start / flat €1 P&L.
-    if fees is None:
-        fee_v = 0.0
-    elif _finite_signed(fees):
-        fee_v = float(fees)  # type: ignore[arg-type]
-    else:
-        return empty
+    # None fees = desk unreadable (fees_readable=False) — never invent calm
+    # €0 / 0% of start; speak warn (daily-loss P&L n/a peer). Honest 0 still
+    # arrives as 0.0 and stays empty (no drag to show).
     if initial is None or not _finite_signed(initial):
         return empty
     init_v = float(initial)  # type: ignore[arg-type]
-    if fee_v <= 0 or init_v <= 0:
+    if init_v <= 0:
+        return empty
+    if fees is None:
+        return {
+            "ready": True,
+            "tone": "warn",
+            "line": _clip_fee_burn_line("fees n/a · unreadable", line_n),
+            "fees": None,
+            "initial": init_v,
+            "ratio": 0.0,
+            "high": False,
+            "realized": None,
+            "fees_gt_realized": False,
+        }
+    if not _finite_signed(fees):
+        return empty
+    fee_v = float(fees)  # type: ignore[arg-type]
+    if fee_v <= 0:
         return empty
     realized_v: float | None
     if realized_pnl is None:

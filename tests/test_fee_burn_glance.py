@@ -17,6 +17,20 @@ def test_fee_burn_glance_empty() -> None:
     assert build_fee_burn_glance(-1, 10_000)["ready"] is False
 
 
+def test_fee_burn_glance_warn_when_fees_unreadable() -> None:
+    """None fees + known start → warn n/a (never invent calm €0 / 0% start)."""
+    g = build_fee_burn_glance(None, 10_000.0)
+    assert g["ready"] is True
+    assert g["tone"] == "warn"
+    assert g["fees"] is None
+    assert g["high"] is False
+    assert "n/a" in g["line"]
+    assert "unreadable" in g["line"]
+    assert "€0.00" not in g["line"]
+    assert "0.0%" not in g["line"]
+    assert "quiet" not in g["line"]
+
+
 def test_fee_burn_glance_refuses_bool_fees_capital_realized() -> None:
     """tradermonty #700/#655: True→€1 fees / €1 start / €1 P&L must not invent."""
     assert build_fee_burn_glance(True, 10_000.0)["ready"] is False  # type: ignore[arg-type]
