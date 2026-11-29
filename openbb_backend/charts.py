@@ -2422,15 +2422,9 @@ def _crypto_policy_glance_from_portfolio(portfolio: dict[str, Any]) -> dict[str,
     """Live crypto slot line from portfolio holdings (display only)."""
     from openbb_backend.desk import build_crypto_policy_glance
 
-    holdings_raw = portfolio.get("holdings") or {}
-    rows: list[dict[str, Any]] = []
-    if isinstance(holdings_raw, dict):
-        for sym in holdings_raw.keys():
-            s = str(sym or "").strip()
-            if s:
-                rows.append({"symbol": s})
-    elif isinstance(holdings_raw, list):
-        rows = [r for r in holdings_raw if isinstance(r, dict)]
+    # Usable qty·avg only — bare keys invent crypto slot full from bool/gap
+    # lots (open-slot / listed-fund / Overview peer).
+    rows = [{"symbol": sym} for sym in _usable_open_symbols(portfolio)]
     return build_crypto_policy_glance(rows)
 
 

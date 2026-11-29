@@ -122,12 +122,47 @@ def test_crypto_policy_glance_empty_book() -> None:
 
 def test_crypto_policy_glance_from_portfolio_dict() -> None:
     g = _crypto_policy_glance_from_portfolio(
-        {"holdings": {"AAPL": 1.0, "ETH-USD": 0.5}}
+        {
+            "holdings": {"AAPL": 1.0, "ETH-USD": 0.5},
+            "avg_buy_price": {"AAPL": 100.0, "ETH-USD": 2000.0},
+        }
     )
     assert g["ready"] is True
     assert g["tone"] == "full"
     assert g["count"] == 1
     assert "ETH-USD" in g["line"]
+
+
+def test_crypto_policy_glance_from_portfolio_refuses_bool_avg() -> None:
+    """Bool/gap avg must not invent a crypto slot-full on Charts.
+
+    xang1234 refuse-shadow + tradermonty #655/#916: bare holdings keys
+    previously counted BTC-USD with avg=True as a live crypto slot
+    (open-slot / listed-fund / Overview usable rows already refuse).
+    """
+    # Junk crypto avg + real equity → slot must stay open (not invent full).
+    g = _crypto_policy_glance_from_portfolio(
+        {
+            "holdings": {"AAPL": 10.0, "BTC-USD": 0.01},
+            "avg_buy_price": {"AAPL": 100.0, "BTC-USD": True},
+        }
+    )
+    assert g["ready"] is True
+    assert g["tone"] == "open"
+    assert g["count"] == 0
+    assert "slot open 0/1" in g["line"]
+    assert "BTC-USD" not in g["line"]
+
+    # Bool qty invents True→1 share into the crypto slot — refuse.
+    g2 = _crypto_policy_glance_from_portfolio(
+        {
+            "holdings": {"ETH-USD": True},
+            "avg_buy_price": {"ETH-USD": 2000.0},
+        }
+    )
+    assert g2["count"] == 0
+    assert g2["tone"] == "open"
+    assert "ETH-USD" not in g2["line"]
 
 
 def test_clip_crypto_policy_line_refuses_bool_ceiling() -> None:
