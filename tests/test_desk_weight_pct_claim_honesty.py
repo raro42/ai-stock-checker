@@ -27,6 +27,7 @@ def test_weight_pct_none_when_cash_bool(tmp_path: Path) -> None:
     )
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     assert snap["cash"] == 0.0
+    assert snap["cash_readable"] is False
     # OpenBB markdown peer: never invent holdings-only equity / −100% ret /
     # next-buy from coerced €0 cash.
     assert snap["equity"] is None
@@ -59,7 +60,7 @@ def test_weight_pct_none_when_cash_bool(tmp_path: Path) -> None:
     nb = snap.get("next_buy_glance") or {}
     assert nb.get("capped_by") == "unreadable"
     assert nb.get("tone") == "warn"
-    assert "unreadable" in str(nb.get("line") or "").lower()
+    assert str(nb.get("line") or "") == "Next buy n/a · cash unreadable"
 
 
 def test_equity_none_empty_book_when_cash_bool(tmp_path: Path) -> None:
@@ -76,6 +77,7 @@ def test_equity_none_empty_book_when_cash_bool(tmp_path: Path) -> None:
     )
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     assert snap["cash"] == 0.0
+    assert snap["cash_readable"] is False
     assert snap["equity"] is None
     assert snap["ret_pct"] is None
     assert snap["positions"] == 0
@@ -97,6 +99,7 @@ def test_weight_pct_computes_when_cash_zero_readable(tmp_path: Path) -> None:
     )
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     assert snap["cash"] == 0.0
+    assert snap["cash_readable"] is True
     assert snap["deployed_pct"] is not None
     assert abs(float(snap["deployed_pct"]) - 100.0) < 1e-6
     row = snap["holdings"][0]
@@ -105,6 +108,38 @@ def test_weight_pct_computes_when_cash_zero_readable(tmp_path: Path) -> None:
     es = snap.get("entry_size") or {}
     assert es.get("capped_by") == "no_cash"
     assert es.get("eur") == 0.0
+
+
+def test_overview_html_cash_na_when_unreadable(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Hero/Breadth must not invent cash €0 beside equity n/a."""
+    from openbb_backend import main as backend
+    from starlette.testclient import TestClient
+
+    _write_book(
+        tmp_path,
+        {
+            "cash": True,
+            "initial_cash": 100_000,
+            "holdings": {"AAPL": 10},
+            "avg_buy_price": {"AAPL": 100.0},
+            "total_fees_paid": 0,
+        },
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    client = TestClient(backend.app)
+    overview = client.get("/desk")
+    assert overview.status_code == 200
+    assert "cash n/a" in overview.text
+    assert "cash €0.00" not in overview.text
+    assert "Next buy n/a · cash unreadable" in overview.text
+    assert "No new buy size" not in overview.text
+    breadth = client.get("/desk/breadth")
+    assert breadth.status_code == 200
+    assert "Next buy n/a · cash unreadable" in breadth.text
+    assert "Cash" in breadth.text
 
 
 def test_weight_pct_split_when_cash_and_holding(tmp_path: Path) -> None:

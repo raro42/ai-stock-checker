@@ -61,8 +61,8 @@ def test_next_buy_glance_unreadable_cash_warns() -> None:
     assert g["ready"] is True
     assert g["tone"] == "warn"
     assert g["capped_by"] == "unreadable"
-    assert "unreadable" in g["line"].lower()
-    assert g["line"].startswith("No new buy")
+    assert g["line"] == "Next buy n/a · cash unreadable"
+    assert not g["line"].startswith("No new buy")
 
 
 def test_next_buy_glance_book_full() -> None:

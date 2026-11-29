@@ -36115,14 +36115,14 @@ def build_next_buy_glance(
         if note:
             line = f"{line} · {note}"
         tone = "warn" if capped_by == "concentration" else "open"
+    elif capped_by == "unreadable":
+        # Unreadable cash ≠ empty wallet — never "No new buy" (Overview cash
+        # n/a / Conc cash-gap peer).
+        line = "Next buy n/a · cash unreadable"
+        tone = "warn"
     else:
         line = f"No new buy · {note}" if note else "No new buy"
-        # Unreadable cash ≠ empty wallet (Charts next-buy / Conc cash-gap peer).
-        tone = (
-            "warn"
-            if capped_by in {"book_full", "no_cash", "unreadable"}
-            else "flat"
-        )
+        tone = "warn" if capped_by in {"book_full", "no_cash"} else "flat"
     # (min-hold-lock / improve-tick peers — truncate was still bare [:95]+…).
     line = _clip_next_buy_line(line, line_n)
     return {
@@ -41608,6 +41608,9 @@ def load_desk_snapshot(
         "portfolio_updated": portfolio.get("last_updated") or "",
         "initial": initial,
         "cash": cash,
+        # Strip still €0 when unreadable; templates speak cash n/a (Overview
+        # equity n/a peer — never invent empty-wallet €0 beside equity n/a).
+        "cash_readable": cash_readable,
         "fees": fees,
         "commission_rate_pct": commission_rate * 100,
         "commission_min_eur": commission_min_eur,

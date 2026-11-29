@@ -69,7 +69,7 @@
   {% endif %}
   <p class="ret {% if snap.ret_pct is none %}{% elif snap.ret_pct >= 0 %}up{% else %}down{% endif %}">
     {% if snap.ret_pct is none %}n/a vs start{% else %}{{ "%+.2f"|format(snap.ret_pct) }}% vs start{% endif %}{% if snap.book_age_label %} · {{ snap.book_age_label }}{% endif %}
-    · cash €{{ "{:,.2f}".format(snap.cash) }}
+    · cash {% if snap.cash_readable %}€{{ "{:,.2f}".format(snap.cash) }}{% else %}n/a{% endif %}
     · deployed {% if snap.deployed_pct is none %}n/a{% else %}{{ "%.0f"|format(snap.deployed_pct) }}%{% endif %}
   </p>
   <p class="mode">{{ snap.weekend_hint }}</p>
@@ -122,7 +122,9 @@
     <span class="pretrade-notes">{{ snap.pretrade_notes|join("; ") }}</span>
   </p>
   <p class="pretrade-size">
-    {% if snap.entry_size.eur > 0 %}
+    {% if snap.entry_size.capped_by == "unreadable" %}
+    Next buy n/a · cash unreadable
+    {% elif snap.entry_size.eur > 0 %}
     Next buy ~€{{ "{:,.0f}".format(snap.entry_size.eur) }}
     <span class="meta">{{ snap.entry_size.note }}</span>
     {% else %}

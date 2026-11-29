@@ -639,6 +639,7 @@ def test_desk_snapshot_refuses_invalid_holdings_cash(tmp_path: Path, monkeypatch
     symbols = {h["symbol"] for h in snap["holdings"]}
     assert symbols == {"AAPL"}
     assert snap["cash"] == 0.0
+    assert snap["cash_readable"] is False
     assert snap["initial"] is None  # bool seed → None, not invent €0.00
     assert snap["ret_pct"] is None
     assert snap["fees"] == 0.0

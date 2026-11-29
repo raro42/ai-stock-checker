@@ -204,7 +204,7 @@ def test_chart_next_buy_and_book_risk_refuse_bool_cash(tmp_path: Path):
     assert float(next_buy.get("eur") or 0) == 0.0
     # Bool cash → unreadable (never invent calm €0 → "no cash").
     assert next_buy.get("capped_by") == "unreadable"
-    assert "unreadable" in str(next_buy.get("line") or "").lower()
+    assert str(next_buy.get("line") or "") == "Next buy n/a · cash unreadable"
 
 
 def test_chart_mark_coverage_refuses_bool_qty(tmp_path: Path):
