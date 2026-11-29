@@ -1685,8 +1685,9 @@ def build_price_panels(
         PRICE_PANEL_SYMBOLS_CAP,
     )
     portfolio = _load_json(data_dir / "portfolio.json", {})
-    holds_raw = portfolio.get("holdings")
-    holdings = list(holds_raw.keys()) if isinstance(holds_raw, dict) else []
+    # Usable qty·avg only — bare holdings keys invent relative-price panels
+    # from bool/gap lots (crypto-policy / listed-fund / open-slot peers).
+    holdings = _usable_open_symbols(portfolio)
     # Also include top scan breakouts for color
     opp, _pin = _load_opportunities(data_dir)
     breakouts = opp.get("stock_breakouts")

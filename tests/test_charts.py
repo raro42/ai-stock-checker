@@ -311,6 +311,53 @@ def test_chart_open_slots_refuse_bool_avg_invent(tmp_path: Path, monkeypatch):
     assert "AAPL" in (lock.get("line") or "")
 
 
+def test_price_panels_refuse_bool_avg_holdings(tmp_path: Path, monkeypatch):
+    """Bool/gap qty·avg must not invent a relative-price panel.
+
+    xang1234 refuse-shadow + tradermonty #655/#916: bare holdings.keys()
+    previously charted BAD with avg=True beside AAPL (crypto-policy /
+    listed-fund / open-slot already reuse _usable_open_symbols).
+    """
+    from openbb_backend.charts import build_price_panels
+
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 90000,
+                "holdings": {"AAPL": 5, "BAD": 1},
+                "avg_buy_price": {"AAPL": 100.0, "BAD": True},
+            }
+        )
+    )
+    (tmp_path / "archive").mkdir(parents=True)
+    (tmp_path / "archive" / "opportunities_latest.json").write_text("{}")
+    cache = tmp_path / "chart_bars"
+    cache.mkdir()
+    for sym, closes in (
+        ("AAPL", (100.0, 105.0)),
+        ("BAD", (10.0, 11.0)),
+    ):
+        (cache / f"{sym}.json").write_text(
+            json.dumps(
+                {
+                    "symbol": sym,
+                    "interval": "1d",
+                    "fetched_at": 9e12,
+                    "points": [
+                        {"t": "2026-10-01T00:00:00Z", "close": closes[0]},
+                        {"t": "2026-10-02T00:00:00Z", "close": closes[1]},
+                    ],
+                }
+            )
+        )
+    panels = build_price_panels(tmp_path, live=False)
+    symbols = [p["symbol"] for p in panels]
+    assert symbols == ["AAPL"]
+    assert "BAD" not in symbols
+
+
 def test_chart_listed_fund_overlap_refuses_bool_avg(tmp_path: Path):
     """Bool/gap avg must not invent a same-theme fund double.
 
