@@ -1087,7 +1087,9 @@ class IntelligentTrader:
         current_time = time.time()
         api_urls = []  # Collect URLs for reference section
 
-        for symbol in self.portfolio.holdings.keys():
+        # Usable qty·avg only — bool/gap junk must not invent console rows
+        # or waste mark fetches (book-cap / exit-path peer).
+        for symbol in self.portfolio.usable_open_symbols():
             try:
                 quantity = self.portfolio.holdings[symbol]
                 avg_buy = self.portfolio.avg_buy_price[symbol]
@@ -1157,7 +1159,9 @@ class IntelligentTrader:
         fetcher = StockFetcher()
         binance = BinanceFetcher()
 
-        holdings = list(self.portfolio.holdings.keys())
+        # Usable qty·avg only — bool/gap junk must not enter TP/SL/trim marks
+        # or invent exit attempts (book-cap / crypto-slot peer).
+        holdings = list(self.portfolio.usable_open_symbols())
         marks: List[Dict] = []
         now = time.time()
 
@@ -1271,7 +1275,9 @@ class IntelligentTrader:
             and trim_budget > 0
         ):
             trim_budget -= 1
-            still = [m for m in marks if m["symbol"] in self.portfolio.holdings]
+            # Re-read usable each trim — sold names must drop (not a stale set).
+            open_now = set(self.portfolio.usable_open_symbols())
+            still = [m for m in marks if m["symbol"] in open_now]
             pick, why = pick_overweight_trim_candidate(
                 still, min_hold_seconds=float(self.min_hold_time)
             )
