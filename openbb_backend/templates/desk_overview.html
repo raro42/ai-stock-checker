@@ -106,7 +106,7 @@
   </div>
   <div>
     <span class="k">Fees</span>
-    <span class="v">€{{ "{:,.2f}".format(snap.fees) }}</span>
+    <span class="v">{% if snap.fees_readable %}€{{ "{:,.2f}".format(snap.fees) }}{% else %}n/a{% endif %}</span>
   </div>
   <div>
     <span class="k" title="Executed paper buys / sells">Buys / Sells</span>

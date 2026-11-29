@@ -40565,9 +40565,16 @@ def load_desk_snapshot(
     cash_readable = cash_raw is not None
     cash = 0.0 if cash_raw is None else cash_raw
     initial = _coerce_desk_cash(portfolio.get("initial_cash"))
-    fees = _coerce_desk_cash(portfolio.get("total_fees_paid"))
-    if fees is None:
+    # Absent fees → honest €0 (no drag yet). Bool/gap/NaN → unreadable;
+    # strip still 0 internally, templates speak n/a (cash n/a peer).
+    raw_fees = portfolio.get("total_fees_paid")
+    if raw_fees is None:
+        fees_readable = True
         fees = 0.0
+    else:
+        fees_raw = _coerce_desk_cash(raw_fees)
+        fees_readable = fees_raw is not None
+        fees = 0.0 if fees_raw is None else fees_raw
     from stock_checker.technical_indicators import _finite_signed
     from stock_checker.trader_config import load_trader_config
 
@@ -41612,6 +41619,7 @@ def load_desk_snapshot(
         # equity n/a peer — never invent empty-wallet €0 beside equity n/a).
         "cash_readable": cash_readable,
         "fees": fees,
+        "fees_readable": fees_readable,
         "commission_rate_pct": commission_rate * 100,
         "commission_min_eur": commission_min_eur,
         "fee_preset": fee_preset,
@@ -41711,7 +41719,7 @@ def load_desk_snapshot(
         ),
         "fee_allowance_glance": build_fee_allowance_glance(runtime),
         "fee_burn_glance": build_fee_burn_glance(
-            fees,
+            fees if fees_readable else None,
             initial,
             realized_pnl=realized if sells else None,
         ),

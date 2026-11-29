@@ -227,7 +227,8 @@ def test_portfolio_widgets_refuse_invalid_invents(tmp_path: Path, monkeypatch):
     assert "**Cash:** n/a" in md
     assert "**Approx equity:** n/a" in md
     assert "**Cash:** €0.00" not in md
-    assert "**Fees paid:** €0.00" in md
+    assert "**Fees paid:** n/a" in md
+    assert "**Fees paid:** €0.00" not in md
     assert "**Holdings (cost basis):** €100.00" in md
     assert "**Positions:** 1" in md
     assert "**Realized P&L (sells):** €5.50" in md
@@ -643,6 +644,7 @@ def test_desk_snapshot_refuses_invalid_holdings_cash(tmp_path: Path, monkeypatch
     assert snap["initial"] is None  # bool seed → None, not invent €0.00
     assert snap["ret_pct"] is None
     assert snap["fees"] == 0.0
+    assert snap["fees_readable"] is False
     aapl = snap["holdings"][0]
     assert aapl["quantity"] == 10.0
     assert aapl["avg_buy"] == 100.0

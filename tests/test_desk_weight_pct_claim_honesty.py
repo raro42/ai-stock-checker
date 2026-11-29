@@ -142,6 +142,58 @@ def test_overview_html_cash_na_when_unreadable(
     assert "Cash" in breadth.text
 
 
+def test_overview_html_fees_na_when_unreadable(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Fees strip must not invent €0.00 when total_fees_paid is bool."""
+    from openbb_backend import main as backend
+    from starlette.testclient import TestClient
+
+    _write_book(
+        tmp_path,
+        {
+            "cash": 90_000,
+            "initial_cash": 100_000,
+            "holdings": {"AAPL": 10},
+            "avg_buy_price": {"AAPL": 100.0},
+            "total_fees_paid": True,
+        },
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    client = TestClient(backend.app)
+    overview = client.get("/desk")
+    assert overview.status_code == 200
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["fees_readable"] is False
+    assert snap["fees"] == 0.0
+    assert ">n/a<" in overview.text or "Fees" in overview.text
+    assert "€0.00" not in overview.text.split("Fees", 1)[-1][:80]
+    breadth = client.get("/desk/breadth")
+    assert breadth.status_code == 200
+    assert "Fee drag" in breadth.text
+    drag = breadth.text.split("Fee drag", 1)[-1][:120]
+    assert "n/a" in drag
+    assert "€0.00" not in drag
+
+
+def test_fees_readable_when_honest_zero(tmp_path: Path) -> None:
+    """Honest fees=0 still speaks €0 — unreadable ≠ no fee drag."""
+    _write_book(
+        tmp_path,
+        {
+            "cash": 100_000,
+            "initial_cash": 100_000,
+            "holdings": {},
+            "avg_buy_price": {},
+            "total_fees_paid": 0,
+        },
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["fees"] == 0.0
+    assert snap["fees_readable"] is True
+
+
 def test_weight_pct_split_when_cash_and_holding(tmp_path: Path) -> None:
     _write_book(
         tmp_path,

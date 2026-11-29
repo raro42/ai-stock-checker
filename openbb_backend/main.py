@@ -691,9 +691,12 @@ def portfolio_markdown(
     portfolio = _load_json(DATA_DIR / "portfolio.json", {})
     trades = _load_trades(5000)
     sells = [t for t in trades if t.get("type") == "SELL"]
-    fees = _coerce_desk_cash(portfolio.get("total_fees_paid"))
-    if fees is None:
-        fees = 0.0
+    raw_fees = portfolio.get("total_fees_paid")
+    if raw_fees is None:
+        fees_s = "€0.00"
+    else:
+        fees = _coerce_desk_cash(raw_fees)
+        fees_s = f"€{fees:,.2f}" if fees is not None else "n/a"
     realized = 0.0
     for t in sells:
         pl = _curve_signed(t.get("profit_loss"))
@@ -753,12 +756,12 @@ def portfolio_markdown(
 - **Holdings (cost basis):** €{cost:,.2f}
 - **Approx equity:** {approx_line}
 - **Positions:** {n_pos}
-- **Fees paid:** €{fees:,.2f}
+- **Fees paid:** {fees_s}
 - **Realized P&L (sells):** €{realized:,.2f}
 - **Trades logged:** {len(trades)}
 - **Updated:** {portfolio.get("last_updated", "n/a")}
 
-> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable.
+> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable.
 """
     return PlainTextResponse(md)
 

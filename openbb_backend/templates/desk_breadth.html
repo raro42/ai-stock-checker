@@ -354,7 +354,7 @@
   </div>
   <div>
     <span class="k">Fee drag</span>
-    <span class="v">€{{ "{:,.2f}".format(snap.fees) }}</span>
+    <span class="v">{% if snap.fees_readable %}€{{ "{:,.2f}".format(snap.fees) }}{% else %}n/a{% endif %}</span>
   </div>
 </section>
 
