@@ -41497,6 +41497,8 @@ def load_desk_snapshot(
         max_pos = max(1, int(raw_max_pos))  # type: ignore[arg-type]
     else:
         max_pos = 5
+    # None/bool start → 0.0 → pretrade WARN start capital unreadable
+    # (never invent calm PASS · ok — daily-loss / fee-burn start n/a peers).
     pretrade_level, pretrade_notes = pretrade_status(
         ledger,
         initial_cash=initial if initial is not None else 0.0,

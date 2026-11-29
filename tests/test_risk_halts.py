@@ -175,6 +175,45 @@ def test_pretrade_status_fail_on_daily_halt(tmp_path: Path) -> None:
     assert any("daily loss" in n for n in notes)
 
 
+def test_pretrade_status_warn_when_start_capital_unreadable(
+    tmp_path: Path,
+) -> None:
+    """Unreadable/≤0 start → WARN (never invent calm PASS · ok)."""
+    from stock_checker.risk_halts import pretrade_status
+
+    level, notes = pretrade_status(tmp_path, initial_cash=0.0)
+    assert level == "WARN"
+    assert any("start capital unreadable" in n for n in notes)
+
+    level_bool, notes_bool = pretrade_status(
+        tmp_path, initial_cash=True  # type: ignore[arg-type]
+    )
+    assert level_bool == "WARN"
+    assert any("start capital unreadable" in n for n in notes_bool)
+
+
+def test_pretrade_status_warn_when_day_pnl_unreadable(tmp_path: Path) -> None:
+    """All-day sells unreadable → WARN (never invent calm PASS · ok)."""
+    import json
+
+    from stock_checker.risk_halts import pretrade_status, utc_day_key
+
+    day = utc_day_key()
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "type": "SELL",
+                "timestamp": f"{day} 10:00:00",
+                "profit_loss": True,
+            }
+        )
+        + "\n"
+    )
+    level, notes = pretrade_status(tmp_path, initial_cash=100_000.0)
+    assert level == "WARN"
+    assert any("UTC day P&L unreadable" in n for n in notes)
+
+
 def test_pretrade_status_warn_on_cooldown(tmp_path: Path) -> None:
     from stock_checker.risk_halts import pretrade_status
 

@@ -4705,7 +4705,10 @@ def pretrade_status(
     """
     Lightweight desk checklist: PASS / WARN / FAIL.
 
-    FAIL only for hard daily-loss halt. WARN for fee burn or active post-SL cooldown.
+    FAIL only for hard daily-loss halt. WARN for fee burn, post-SL cooldown,
+    UTC-day loss, or unreadable start capital / day P&L (never invent calm PASS
+    when halt-% or day clear cannot be claimed — daily-loss / fee-burn start n/a
+    peers; xang1234/portfolio AI).
     """
     import time as _time
 
@@ -4714,7 +4717,14 @@ def pretrade_status(
     halt, why, pnl = daily_loss_halt(data_dir, initial_cash=initial_cash)
     if halt:
         return "FAIL", [why]
-    if pnl < 0:
+    # daily_loss_halt fail-opens with why + pnl=0; do not treat that as calm ok.
+    if why == "no capital":
+        notes.append("start capital unreadable")
+        level = "WARN"
+    elif why == "pnl unreadable":
+        notes.append("UTC day P&L unreadable")
+        level = "WARN"
+    elif pnl < 0:
         notes.append(f"UTC day realized €{pnl:,.2f}")
         level = "WARN"
 
