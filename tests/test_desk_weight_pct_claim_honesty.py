@@ -35,6 +35,16 @@ def test_weight_pct_none_when_cash_bool(tmp_path: Path) -> None:
     assert row["weight_bar_pct"] is None
     # Absolute sleeve € still speaks.
     assert row["market_value"] == 1000.0
+    # Conc peer: never invent cash 0% / largest 100% from holdings-only equity.
+    br = snap["book_risk"]
+    assert br["cash_pct"] is None
+    assert br["largest_pct"] is None
+    assert br["largest_symbol"] == "AAPL"
+    assert br["open_positions"] == 1
+    assert "cash unreadable" in br["note"]
+    conc = snap.get("concentration_glance") or {}
+    assert conc.get("largest_pct") is None
+    assert conc.get("warn") is True
 
 
 def test_weight_pct_computes_when_cash_zero_readable(tmp_path: Path) -> None:

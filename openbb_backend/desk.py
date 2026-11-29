@@ -41468,9 +41468,11 @@ def load_desk_snapshot(
                 # Prefer has-vol when the name appears on multiple lists.
                 if sym not in scan_has_vol or has_vol:
                     scan_has_vol[sym] = has_vol
+    # xang1234 #772: strip still shows €0 cash when unreadable, but Conc must
+    # not invent cash 0% / largest 100% from holdings-only equity (weight% peer).
     book_risk = book_risk_report(
-        cash=cash,
-        equity=equity,
+        cash=cash if cash_readable else None,
+        equity=equity if cash_readable else None,
         holdings=rows,
         max_positions=max_pos,
         min_hold_seconds=min_hold_s,

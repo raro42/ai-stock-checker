@@ -4358,25 +4358,20 @@ def book_risk_report(
     }
     from stock_checker.technical_indicators import _finite_signed
 
+    # Cap/slots refuse stays hard — True→1% / True→1 slot invents packaging.
+    # Cash/equity can be incomplete without wiping open-lot counts (desk strip
+    # still shows €0 cash when unreadable; Conc must not invent 100% largest
+    # from holdings-only equity — xang1234 #772 incomplete-denom).
     try:
-        # Refuse bool cash/equity/slots — ``float(True)==1.0`` / ``int(True)→1``
-        # invent a €1 book or a fake 1-slot cap (tradermonty #700/#655).
         if (
-            not _finite_signed(cash)
-            or not _finite_signed(equity)
-            or not _finite_signed(max_name_pct)
+            not _finite_signed(max_name_pct)
             or isinstance(max_positions, bool)
             or not _finite_signed(max_positions)
         ):
-            raise TypeError("unreadable book money")
-        cash_f = float(cash)  # type: ignore[arg-type]
-        equity_f = float(equity)  # type: ignore[arg-type]
+            raise TypeError("unreadable book knobs")
         max_n = int(max_positions)  # type: ignore[arg-type]
         cap_pct = abs(float(max_name_pct))  # type: ignore[arg-type]
     except (TypeError, ValueError):
-        # cash_pct / largest / sleeve mix None — never invent calm empty-wallet
-        # 0% / 0% largest from bool/gap (Charts `_finite`→€0 + Overview weight%
-        # peer; xang1234 #772 incomplete-denom; template speaks n/a).
         return {
             "cash_pct": None,
             "slots": "0/5",
@@ -4392,6 +4387,16 @@ def book_risk_report(
             **empty_marks,
         }
 
+    money_ok = bool(_finite_signed(cash) and _finite_signed(equity))
+    cash_f: float | None
+    equity_f: float | None
+    if money_ok:
+        cash_f = float(cash)  # type: ignore[arg-type]
+        equity_f = float(equity)  # type: ignore[arg-type]
+    else:
+        cash_f = None
+        equity_f = None
+
     if max_n < 1:
         max_n = 1
     hold_s: float | None = None
@@ -4403,10 +4408,15 @@ def book_risk_report(
     rows = [h for h in holdings if isinstance(h, dict)]
     open_n = len(rows)
     posture = book_action_mode(open_n, max_n)
-    cash_pct = (cash_f / equity_f * 100.0) if equity_f > 0 else 0.0
+    cash_pct: float | None
+    if money_ok and cash_f is not None and equity_f is not None:
+        cash_pct = (cash_f / equity_f * 100.0) if equity_f > 0 else 0.0
+    else:
+        cash_pct = None
 
     largest_symbol = ""
-    largest_pct: float | None = 0.0
+    largest_pct: float | None = 0.0 if money_ok else None
+    largest_mv: float | None = None
     equity_mv = 0.0
     crypto_mv = 0.0
     readable_mv_n = 0
@@ -4424,10 +4434,17 @@ def book_risk_report(
             crypto_mv += mv
         else:
             equity_mv += mv
-        w = (mv / equity_f * 100.0) if equity_f > 0 else 0.0
-        if largest_pct is None or w > largest_pct:
-            largest_pct = w
-            largest_symbol = sym
+        if money_ok and equity_f is not None and equity_f > 0:
+            w: float | None = mv / equity_f * 100.0
+            if largest_pct is None or w > largest_pct:
+                largest_pct = w
+                largest_symbol = sym
+        else:
+            # Incomplete denom — name the fattest absolute sleeve, never invent %.
+            if largest_mv is None or mv > largest_mv:
+                largest_mv = mv
+                largest_symbol = sym
+            largest_pct = None
 
     # Open lots with no readable MV ≠ empty book / flat 0% largest.
     if open_n > 0 and readable_mv_n == 0:
@@ -4435,12 +4452,13 @@ def book_risk_report(
         largest_pct = None
 
     invested = equity_mv + crypto_mv
+    # Sleeve mix is of invested MV only (no cash) — still honest when cash gaps.
     if invested > 0:
-        eq_share = equity_mv / invested * 100.0
-        cr_share = crypto_mv / invested * 100.0
+        eq_share: float | None = equity_mv / invested * 100.0
+        cr_share: float | None = crypto_mv / invested * 100.0
     else:
-        eq_share = 0.0
-        cr_share = 0.0
+        eq_share = 0.0 if money_ok else None
+        cr_share = 0.0 if money_ok else None
 
     marks = sleeve_mark_returns(rows)
     tenure = tenure_mark_returns(rows)
@@ -4471,8 +4489,11 @@ def book_risk_report(
     entry_buy_score = entry_buy_score_mark_returns(rows, trades)
     entry_buy_strat = entry_buy_strategy_mark_returns(rows, trades)
     entry_buy_size = entry_buy_size_mark_returns(rows, trades)
+    # Entry-conc needs a complete equity denom — None/gap → helper skips bands.
     entry_conc = entry_concentration_mark_returns(
-        rows, equity=equity_f, max_name_pct=cap_pct
+        rows,
+        equity=equity_f if money_ok and equity_f is not None else None,  # type: ignore[arg-type]
+        max_name_pct=cap_pct,
     )
     scan = scan_mark_returns(rows, scan_symbols)
     scan_list = scan_list_mark_returns(
@@ -4497,9 +4518,19 @@ def book_risk_report(
     if largest_symbol and largest_pct is not None:
         bits.append(f"largest {largest_symbol} {largest_pct:.0f}%")
     elif open_n > 0 and largest_pct is None:
-        bits.append("largest n/a · mv unreadable")
-    bits.append(f"cash {cash_pct:.0f}%")
-    if invested > 0:
+        if not money_ok:
+            bits.append(
+                f"largest {largest_symbol} n/a · cash unreadable"
+                if largest_symbol
+                else "largest n/a · cash unreadable"
+            )
+        else:
+            bits.append("largest n/a · mv unreadable")
+    if cash_pct is not None:
+        bits.append(f"cash {cash_pct:.0f}%")
+    else:
+        bits.append("cash n/a")
+    if invested > 0 and eq_share is not None and cr_share is not None:
         bits.append(f"mix equity {eq_share:.0f}% / crypto {cr_share:.0f}%")
     if marks.get("sleeve_marks_bit"):
         bits.append(str(marks["sleeve_marks_bit"]))
@@ -4507,7 +4538,7 @@ def book_risk_report(
         bits.append(f"≥{cap_pct:g}% name weight")
 
     return {
-        "cash_pct": round(cash_pct, 1),
+        "cash_pct": round(cash_pct, 1) if cash_pct is not None else None,
         "slots": f"{open_n}/{max_n}",
         "open_positions": open_n,
         "max_positions": max_n,
@@ -4516,8 +4547,8 @@ def book_risk_report(
         "largest_pct": (
             round(largest_pct, 1) if largest_pct is not None else None
         ),
-        "equity_pct": round(eq_share, 1),
-        "crypto_pct": round(cr_share, 1),
+        "equity_pct": round(eq_share, 1) if eq_share is not None else None,
+        "crypto_pct": round(cr_share, 1) if cr_share is not None else None,
         "concentration_warn": concentration_warn,
         "note": " · ".join(bits),
         **marks,
