@@ -40553,10 +40553,12 @@ def load_desk_snapshot(
 
     # tradermonty #700/#655: bool/gap cash·initial·fees must not invent €1 book.
     # Keep initial None when missing — do not invent €0 seed (ret_pct would
-    # speak calm +0.00% vs start). Cash/fees still display as €0 when absent.
-    cash = _coerce_desk_cash(portfolio.get("cash"))
-    if cash is None:
-        cash = 0.0
+    # speak calm +0.00% vs start). Cash/fees still display as €0 when absent
+    # for strip equity; weight%/deployed still refuse unreadable cash
+    # (Charts allocation weight_pct peer — xang1234 #772 incomplete-denom).
+    cash_raw = _coerce_desk_cash(portfolio.get("cash"))
+    cash_readable = cash_raw is not None
+    cash = 0.0 if cash_raw is None else cash_raw
     initial = _coerce_desk_cash(portfolio.get("initial_cash"))
     fees = _coerce_desk_cash(portfolio.get("total_fees_paid"))
     if fees is None:
@@ -40719,12 +40721,23 @@ def load_desk_snapshot(
     else:
         unrealized_total = None
         unrealized_pct = None
-    deployed_pct = ((equity - cash) / equity * 100) if equity else 0.0
+    # xang1234 #772 + Charts allocation: bool/gap cash → strip still €0, but
+    # never invent calm 100% of book / 100% deployed from holdings-only equity.
+    if cash_readable:
+        deployed_pct: float | None = (
+            ((equity - cash) / equity * 100) if equity else 0.0
+        )
+    else:
+        deployed_pct = None
 
     for r in rows:
-        w = (r["market_value"] / equity * 100) if equity else 0.0
-        r["weight_pct"] = w
-        r["weight_bar_pct"] = min(max(w, 0.0), 100.0)
+        if cash_readable and equity:
+            w = r["market_value"] / equity * 100
+            r["weight_pct"] = w
+            r["weight_bar_pct"] = min(max(w, 0.0), 100.0)
+        else:
+            r["weight_pct"] = None
+            r["weight_bar_pct"] = None
     rows.sort(key=lambda r: r["market_value"], reverse=True)
 
     # Stuck capital (A15): past min-hold and underwater — visible, not silent.

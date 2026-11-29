@@ -674,8 +674,8 @@
       </div>
       <div class="hold-spark" data-symbol="{{ h.symbol }}" role="img"
            aria-label="{{ h.symbol }} path since buy versus average cost"></div>
-      <div class="bar" aria-hidden="true"><i style="width: {{ '%.1f'|format(h.weight_bar_pct) }}%"></i></div>
-      <span class="weight">{{ "%.1f"|format(h.weight_pct) }}% of book</span>
+      <div class="bar" aria-hidden="true"><i style="width: {% if h.weight_bar_pct is none %}0{% else %}{{ '%.1f'|format(h.weight_bar_pct) }}{% endif %}%"></i></div>
+      <span class="weight">{% if h.weight_pct is none %}n/a of book{% else %}{{ "%.1f"|format(h.weight_pct) }}% of book{% endif %}</span>
     </li>
     {% endfor %}
   </ul>
