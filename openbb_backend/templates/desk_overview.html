@@ -102,7 +102,7 @@
   </div>
   <div>
     <span class="k">Realized</span>
-    <span class="v">€{{ "{:+,.2f}".format(snap.realized) }}</span>
+    <span class="v">{% if snap.realized is none %}n/a{% else %}€{{ "{:+,.2f}".format(snap.realized) }}{% endif %}</span>
   </div>
   <div>
     <span class="k">Fees</span>

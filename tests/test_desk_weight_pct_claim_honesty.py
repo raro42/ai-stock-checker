@@ -194,6 +194,115 @@ def test_fees_readable_when_honest_zero(tmp_path: Path) -> None:
     assert snap["fees_readable"] is True
 
 
+def test_realized_none_when_all_sell_pnl_unreadable(tmp_path: Path) -> None:
+    """Sells with only bool/gap P&L → realized n/a (never invent +€0.00)."""
+    _write_book(
+        tmp_path,
+        {
+            "cash": 100_000,
+            "initial_cash": 100_000,
+            "holdings": {},
+            "avg_buy_price": {},
+            "total_fees_paid": 12.0,
+        },
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "timestamp": "2026-11-29 10:00:00",
+                        "type": "SELL",
+                        "symbol": "BAD",
+                        "quantity": 1,
+                        "price": 10,
+                        "commission": 1,
+                        "profit_loss": True,
+                    }
+                ),
+                json.dumps(
+                    {
+                        "timestamp": "2026-11-29 11:00:00",
+                        "type": "SELL",
+                        "symbol": "GAP",
+                        "quantity": 1,
+                        "price": 10,
+                        "commission": 1,
+                        "profit_loss": None,
+                    }
+                ),
+            ]
+        )
+        + "\n"
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["sell_count"] == 2
+    assert snap["realized"] is None
+    # Fee-burn must not invent fees>P&L vs calm €0 closed book.
+    fb = snap.get("fee_burn_glance") or {}
+    assert fb.get("realized") is None
+    assert fb.get("fees_gt_realized") is False
+
+
+def test_realized_zero_when_no_sells(tmp_path: Path) -> None:
+    """No closes → honest €0 realized (unreadable ≠ empty ledger)."""
+    _write_book(
+        tmp_path,
+        {
+            "cash": 100_000,
+            "initial_cash": 100_000,
+            "holdings": {},
+            "avg_buy_price": {},
+            "total_fees_paid": 0,
+        },
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["sell_count"] == 0
+    assert snap["realized"] == 0.0
+
+
+def test_overview_html_realized_na_when_unreadable(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Overview Realized strip must speak n/a when every sell P&L is bool."""
+    from openbb_backend import main as backend
+    from starlette.testclient import TestClient
+
+    _write_book(
+        tmp_path,
+        {
+            "cash": 100_000,
+            "initial_cash": 100_000,
+            "holdings": {},
+            "avg_buy_price": {},
+            "total_fees_paid": 0,
+        },
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-11-29 10:00:00",
+                "type": "SELL",
+                "symbol": "BAD",
+                "quantity": 1,
+                "price": 10,
+                "commission": 1,
+                "profit_loss": True,
+            }
+        )
+        + "\n"
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    client = TestClient(backend.app)
+    overview = client.get("/desk")
+    assert overview.status_code == 200
+    block = overview.text.split("Realized", 1)[-1][:80]
+    assert "n/a" in block
+    assert "€+0.00" not in block
+    assert "€0.00" not in block
+
+
 def test_weight_pct_split_when_cash_and_holding(tmp_path: Path) -> None:
     _write_book(
         tmp_path,

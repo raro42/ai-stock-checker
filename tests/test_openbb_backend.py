@@ -235,6 +235,45 @@ def test_portfolio_widgets_refuse_invalid_invents(tmp_path: Path, monkeypatch):
     assert "€1.00" not in md  # True must not invent €1 anywhere
 
 
+def test_portfolio_markdown_realized_na_when_all_sell_pnl_unreadable(
+    tmp_path: Path, monkeypatch
+):
+    """All-bool sell P&L → realized n/a (never invent calm €0.00 closed book)."""
+    from openbb_backend import main as backend
+
+    data = tmp_path
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "cash": 100_000,
+                "initial_cash": 100_000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-11-29 10:00:00",
+                "type": "SELL",
+                "symbol": "BAD",
+                "quantity": 1,
+                "price": 10,
+                "commission": 1,
+                "profit_loss": True,
+            }
+        )
+        + "\n"
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    md = backend.portfolio_markdown().body.decode()
+    assert "**Realized P&L (sells):** n/a" in md
+    assert "**Realized P&L (sells):** €0.00" not in md
+
+
 def test_portfolio_markdown_refuses_cost_shadow_ret(tmp_path: Path, monkeypatch):
     """xang1234 refuse-shadow: cost-only open lots must not invent % vs start.
 

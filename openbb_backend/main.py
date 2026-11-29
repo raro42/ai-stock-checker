@@ -697,11 +697,19 @@ def portfolio_markdown(
     else:
         fees = _coerce_desk_cash(raw_fees)
         fees_s = f"€{fees:,.2f}" if fees is not None else "n/a"
-    realized = 0.0
+    # Charts fee-burn / Overview peer: sells with only bool/gap P&L → n/a
+    # (never invent calm +€0.00 closed book). No sells → honest €0.
+    realized_parts: list[float] = []
     for t in sells:
         pl = _curve_signed(t.get("profit_loss"))
         if pl is not None:
-            realized += pl
+            realized_parts.append(pl)
+    if not sells:
+        realized_s = "€0.00"
+    elif realized_parts:
+        realized_s = f"€{sum(realized_parts):,.2f}"
+    else:
+        realized_s = "n/a"
     cash = _coerce_desk_cash(portfolio.get("cash"))
     cash_readable = cash is not None
     # Claim honesty: missing/bool start capital stays None — never invent €0
@@ -757,11 +765,11 @@ def portfolio_markdown(
 - **Approx equity:** {approx_line}
 - **Positions:** {n_pos}
 - **Fees paid:** {fees_s}
-- **Realized P&L (sells):** €{realized:,.2f}
+- **Realized P&L (sells):** {realized_s}
 - **Trades logged:** {len(trades)}
 - **Updated:** {portfolio.get("last_updated", "n/a")}
 
-> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable.
+> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable.
 """
     return PlainTextResponse(md)
 

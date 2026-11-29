@@ -40795,11 +40795,19 @@ def load_desk_snapshot(
     sells = [t for t in trades if t.get("type") == "SELL"]
     buys = [t for t in trades if t.get("type") == "BUY"]
     # Refuse bool/gap/NaN P&L — parity with realized_pnl_for_utc_day / Charts.
-    realized = 0.0
+    # No sells → honest €0. Sells exist but every P&L unreadable → None (never
+    # invent calm +€0.00 / fees>P&L vs a flat zero book — Charts fee-burn peer).
+    realized_parts: list[float] = []
     for t in sells:
         pl = _fill_signed(t.get("profit_loss"))
         if pl is not None:
-            realized += pl
+            realized_parts.append(pl)
+    if not sells:
+        realized: float | None = 0.0
+    elif realized_parts:
+        realized = sum(realized_parts)
+    else:
+        realized = None
 
     # Object rows only — string/null slots ≠ usable scan chunks (xang1234 #498).
     # Strip ceilings refuse bool (pulse still uses full *_raw_all).
