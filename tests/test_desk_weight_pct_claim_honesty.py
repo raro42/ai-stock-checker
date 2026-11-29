@@ -52,6 +52,14 @@ def test_weight_pct_none_when_cash_bool(tmp_path: Path) -> None:
     conc = snap.get("concentration_glance") or {}
     assert conc.get("largest_pct") is None
     assert conc.get("warn") is True
+    # Next-buy peer: never invent calm ``no cash`` from strip €0 cash.
+    es = snap.get("entry_size") or {}
+    assert es.get("capped_by") == "unreadable"
+    assert es.get("eur") == 0.0
+    nb = snap.get("next_buy_glance") or {}
+    assert nb.get("capped_by") == "unreadable"
+    assert nb.get("tone") == "warn"
+    assert "unreadable" in str(nb.get("line") or "").lower()
 
 
 def test_equity_none_empty_book_when_cash_bool(tmp_path: Path) -> None:
@@ -94,6 +102,9 @@ def test_weight_pct_computes_when_cash_zero_readable(tmp_path: Path) -> None:
     row = snap["holdings"][0]
     assert abs(float(row["weight_pct"]) - 100.0) < 1e-6
     assert abs(float(row["weight_bar_pct"]) - 100.0) < 1e-6
+    es = snap.get("entry_size") or {}
+    assert es.get("capped_by") == "no_cash"
+    assert es.get("eur") == 0.0
 
 
 def test_weight_pct_split_when_cash_and_holding(tmp_path: Path) -> None:

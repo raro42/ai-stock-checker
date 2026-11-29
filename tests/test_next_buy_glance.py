@@ -48,6 +48,23 @@ def test_next_buy_glance_concentration_warn() -> None:
     assert "Next buy ~€500" in g["line"]
 
 
+def test_next_buy_glance_unreadable_cash_warns() -> None:
+    """Unreadable book ≠ empty wallet — warn, never calm no-cash."""
+    g = build_next_buy_glance(
+        {
+            "eur": 0.0,
+            "slots_open": 0,
+            "capped_by": "unreadable",
+            "note": "unreadable book inputs",
+        }
+    )
+    assert g["ready"] is True
+    assert g["tone"] == "warn"
+    assert g["capped_by"] == "unreadable"
+    assert "unreadable" in g["line"].lower()
+    assert g["line"].startswith("No new buy")
+
+
 def test_next_buy_glance_book_full() -> None:
     g = build_next_buy_glance(
         {

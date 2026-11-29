@@ -36117,7 +36117,12 @@ def build_next_buy_glance(
         tone = "warn" if capped_by == "concentration" else "open"
     else:
         line = f"No new buy · {note}" if note else "No new buy"
-        tone = "warn" if capped_by in {"book_full", "no_cash"} else "flat"
+        # Unreadable cash ≠ empty wallet (Charts next-buy / Conc cash-gap peer).
+        tone = (
+            "warn"
+            if capped_by in {"book_full", "no_cash", "unreadable"}
+            else "flat"
+        )
     # (min-hold-lock / improve-tick peers — truncate was still bare [:95]+…).
     line = _clip_next_buy_line(line, line_n)
     return {
@@ -41424,7 +41429,7 @@ def load_desk_snapshot(
     # coerced €0 cash + holdings-only equity (Charts next-buy peer).
     entry_size = suggest_entry_notional(
         cash=cash if cash_readable else None,  # type: ignore[arg-type]
-        equity=equity,  # type: ignore[arg-type]
+        equity=equity if cash_readable else None,  # type: ignore[arg-type]
         open_positions=len(rows),
         max_positions=max_pos,
         position_size=0.10,
