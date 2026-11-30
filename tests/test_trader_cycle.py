@@ -125,6 +125,24 @@ def test_cycle_usable_count_refuses_junk_overweight_invent():
     assert "entries" in t.calls
 
 
+def test_cycle_junk_only_skips_display_and_exits():
+    """Bool/gap-only holdings must not invent display/exit phases."""
+    t = _FakeTrader(
+        holdings={"J1": True, "J2": True, "J3": True},
+        max_positions=5,
+        opportunities=[{"symbol": "ETH-USD"}],
+        should_scan=False,
+    )
+    t.portfolio._usable_count = 0
+    r = run_one_cycle(t)
+    assert r.posture == "open"
+    assert r.ran_exits is False
+    assert "display" not in t.calls
+    assert "exits" not in t.calls
+    assert r.ran_entries is True
+    assert "entries" in t.calls
+
+
 def test_soft_entry_gates_block_on_regime():
     from stock_checker.entry_gates import soft_entry_gates_ok
     from stock_checker.market_regime import REGIME_OFF

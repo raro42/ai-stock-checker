@@ -55,13 +55,14 @@ def run_one_cycle(trader: CycleTrader, *, force_scan: bool = False) -> CycleResu
         result.scanned = True
         result.phases.append("scan")
 
-    # Usable qty·avg only — bool/gap junk keys must not invent exits/posture.
+    # Usable qty·avg only — bool/gap junk keys must not invent exits/posture
+    # or burn display/exit phases on a junk-only book (open_n==0).
     open_n = (
         trader.portfolio.usable_open_count()
         if hasattr(trader.portfolio, "usable_open_count")
         else len(trader.portfolio.holdings or {})
     )
-    if open_n > 0 or trader.portfolio.holdings:
+    if open_n > 0:
         trader.display_position_details()
         result.phases.append("display")
         trader.check_existing_positions()
