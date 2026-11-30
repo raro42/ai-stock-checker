@@ -21,11 +21,26 @@ from stock_checker.technical_indicators import coerce_score, _valid_close, _vali
 PROMOTED_SOURCE = "stock_checker.experiment_strategy"
 
 
+_PROMOTE_ENV_TRUE = frozenset({"1", "true", "yes", "on"})
+_PROMOTE_ENV_FALSE = frozenset({"0", "false", "no", "off", ""})
+
+
 def promote_enabled_from_env(default: bool = False) -> bool:
+    """Env promote toggle; junk keeps ``default`` (never invent on).
+
+    xang1234 refuse-shadow + portfolio AI: ``PROMOTE_EXPERIMENT_STRATEGY=garbage``
+    must not invent compose-adjacent promote-on (A3 stays off until unlock).
+    Mirrors ``trader_config._as_bool`` token rules (no import cycle).
+    """
     raw = os.getenv("PROMOTE_EXPERIMENT_STRATEGY")
     if raw is None:
         return default
-    return str(raw).strip().lower() not in {"0", "false", "no", "off", ""}
+    s = str(raw).strip().lower()
+    if s in _PROMOTE_ENV_FALSE:
+        return False
+    if s in _PROMOTE_ENV_TRUE:
+        return True
+    return default
 
 
 def bars_from_closes(

@@ -50,12 +50,35 @@ def config_path(data_dir: Path | str) -> Path:
     return Path(data_dir) / "trader_config.json"
 
 
+_BOOL_TRUE = frozenset({"1", "true", "yes", "on"})
+_BOOL_FALSE = frozenset({"0", "false", "no", "off", ""})
+
+
 def _as_bool(value: Any, default: bool) -> bool:
+    """Parse Ops/env gate toggles; junk keeps ``default`` (never invent on).
+
+    xang1234 refuse-shadow + tradermonty #700/#655 + portfolio AI: bare
+    ``bool("garbage")`` / ``str not in false-set`` used to invent ``True``
+    (including promote-on). Only real bools, 0/1, and known tokens count.
+    """
     if value is None:
         return default
     if isinstance(value, bool):
         return value
-    return str(value).strip().lower() not in {"0", "false", "no", "off", ""}
+    if isinstance(value, (dict, list, tuple, set)):
+        return default
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if value == 0 or value == 0.0:
+            return False
+        if value == 1 or value == 1.0:
+            return True
+        return default
+    s = str(value).strip().lower()
+    if s in _BOOL_FALSE:
+        return False
+    if s in _BOOL_TRUE:
+        return True
+    return default
 
 
 def _coerce_ai_model_chars(

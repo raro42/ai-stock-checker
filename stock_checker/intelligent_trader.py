@@ -1905,13 +1905,23 @@ class IntelligentTrader:
         from .trader_config import load_trader_config
         import os
 
+        from .trader_config import _as_bool
+
         cfg = load_trader_config(self.persistence.data_dir)
         new_mode = str(cfg.get("ai_mode") or "off")
         new_model = str(cfg.get("ai_model") or "gemma4:latest")
-        multi = bool(cfg.get("ai_multi_role", True))
-        regime = bool(cfg.get("regime_gate", True))
-        rs_gate = bool(cfg.get("rs_gate", True))
-        breadth_gate = bool(cfg.get("breadth_gate", True))
+        # xang1234 refuse-shadow: bare bool() invents on from junk; keep
+        # prior gate attrs when cfg toggle is unreadable.
+        multi = _as_bool(cfg.get("ai_multi_role"), True)
+        regime = _as_bool(
+            cfg.get("regime_gate"), bool(getattr(self, "_regime_enabled", True))
+        )
+        rs_gate = _as_bool(
+            cfg.get("rs_gate"), bool(getattr(self, "_rs_enabled", True))
+        )
+        breadth_gate = _as_bool(
+            cfg.get("breadth_gate"), bool(getattr(self, "_breadth_enabled", True))
+        )
         from .technical_indicators import _finite_signed
 
         fee_preset = str(cfg.get("fee_preset") or DEFAULT_FEE_PRESET)
@@ -1990,7 +2000,10 @@ class IntelligentTrader:
         self.max_positions = new_max
         self.min_hold_time = new_hold_s
 
-        promote = bool(cfg.get("promote_experiment_strategy", False))
+        promote = _as_bool(
+            cfg.get("promote_experiment_strategy"),
+            bool(getattr(self, "promote_experiment_strategy", False)),
+        )
         if promote != self.promote_experiment_strategy:
             print(
                 f"   📐 Promote champion filter: "
