@@ -10,7 +10,7 @@ from typing import Dict, List, Mapping, Optional, Tuple
 import pytz
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from .binance_fetcher import BinanceFetcher
-from .entry_slots import STOCK_BREAKOUT_SCORE_BASE
+from .entry_slots import STOCK_BREAKOUT_SCORE_BASE, score_sort_key
 from .fetcher import StockFetcher
 from .secret_redact import redact_secrets, safe_exc_text
 from .stock_universe_manager import StockUniverseManager
@@ -700,7 +700,9 @@ class MarketScanner:
             self.persistence.track_scanned_symbol(symbol, "fund")
             sys.stdout.flush()
 
-        rows.sort(key=lambda r: float(r.get("score") or 0.0), reverse=True)
+        # Never float(score or 0): None/False→mid-pack 0, True→1.0 invents
+        # fund sleeve rank (crypto majors already use coerce_score sort keys).
+        rows.sort(key=score_sort_key, reverse=True)
         print(f"{'='*70}\n")
         return rows
 
