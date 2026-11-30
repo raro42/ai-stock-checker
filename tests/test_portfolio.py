@@ -283,3 +283,26 @@ def test_usable_open_count_refuses_bool_gap_lots():
     assert usable_open_symbols_from_maps(p.holdings, p.avg_buy_price) == ["AAPL"]
     assert usable_open_symbols_from_maps(None, {}) == []
     assert usable_open_symbols_from_maps({}, None) == []
+
+
+def test_unsupported_short_refuses_bool_gap_invent():
+    """Bool/gap qty must not invent short refuse or inflate readable book size."""
+    from stock_checker.portfolio import (
+        readable_book_symbol_count,
+        unsupported_short_symbols,
+    )
+
+    holdings = {
+        "AAPL": 10,
+        "TSLA": -3,
+        "ZERO": 0,
+        "JUNK": True,
+        "GAP": False,
+        "BAD": "x",
+        "NAN": float("nan"),
+    }
+    assert unsupported_short_symbols(holdings) == ["TSLA", "ZERO"]
+    # Finite numeric only: AAPL + TSLA + ZERO (not bool/gap/NaN).
+    assert readable_book_symbol_count(holdings) == 3
+    assert readable_book_symbol_count(None) == 0
+    assert unsupported_short_symbols(None) == []

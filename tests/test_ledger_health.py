@@ -306,6 +306,41 @@ def test_ledger_short_holdings_refuse(tmp_path: Path) -> None:
     assert "lead" in g["lean_meta"]
 
 
+def test_ledger_short_refuse_skips_bool_gap_qty(tmp_path: Path) -> None:
+    """xang1234 refuse-shadow: bool/gap qty must not invent short refuse / n_book."""
+    import json
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "cash": 1000,
+                "holdings": {
+                    "AAPL": 10,
+                    "TSLA": -3,
+                    "JUNK": True,
+                    "GAP": False,
+                    "BAD": "x",
+                },
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text('{"type":"BUY","symbol":"AAPL"}\n')
+    g = build_ledger_health(tmp_path)
+    assert g["severity"] == "bad"
+    assert g["short_count"] == 1
+    assert g["short_symbols"] == ["TSLA"]
+    assert "JUNK" not in g["line"]
+    assert "GAP" not in g["line"]
+    assert "1 short refuse" in g["line"]
+    # Finite book = AAPL + TSLA only (bool/gap excluded).
+    assert g["n_book"] == 2
+    assert g["short_share_pct"] == 50
+    assert g["short_share_severity"] == "hot"
+    assert "hot · 50%" in g["line"]
+    assert g["n_long"] == 1
+    assert g["long_share_pct"] == 50
+
+
 def test_ledger_short_refuse_share_quiet(tmp_path: Path) -> None:
     """Quiet share when shorts are a small slice of the holding map."""
     import json

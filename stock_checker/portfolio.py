@@ -91,8 +91,22 @@ def marked_lot_value(quantity: Any, price: Any) -> Optional[float]:
     return float(quantity) * float(price)
 
 
+def _finite_holdings_qty(quantity: Any) -> Optional[float]:
+    """Finite numeric qty, or None for bool/gap/NaN (never ``True→1``)."""
+    if isinstance(quantity, bool) or not isinstance(quantity, numbers.Real):
+        return None
+    q = float(quantity)
+    if not math.isfinite(q):
+        return None
+    return q
+
+
 def unsupported_short_symbols(holdings: Any) -> List[str]:
-    """Symbols with non-positive qty in a holdings map (corrupt / short ledger)."""
+    """Symbols with finite non-positive qty (corrupt / short ledger).
+
+    Bool/gap/NaN qty is unreadable — not an inventable short refuse via
+    ``not long_only_quantity_ok`` (xang1234 refuse-shadow + portfolio AI).
+    """
     if not isinstance(holdings, dict):
         return []
     out: List[str] = []
@@ -100,10 +114,28 @@ def unsupported_short_symbols(holdings: Any) -> List[str]:
         name = str(sym or "").strip()
         if not name:
             continue
-        if long_only_quantity_ok(qty):
+        q = _finite_holdings_qty(qty)
+        if q is None or q > 0:
             continue
         out.append(name.upper())
     return sorted(set(out))
+
+
+def readable_book_symbol_count(holdings: Any) -> int:
+    """Finite-numeric holding slots (long or ≤0). Bool/gap invent 0 book size."""
+    if not isinstance(holdings, dict):
+        return 0
+    n = 0
+    seen: set[str] = set()
+    for sym, qty in holdings.items():
+        name = str(sym or "").strip().upper()
+        if not name or name in seen:
+            continue
+        if _finite_holdings_qty(qty) is None:
+            continue
+        seen.add(name)
+        n += 1
+    return n
 
 
 def usable_open_symbols_from_maps(

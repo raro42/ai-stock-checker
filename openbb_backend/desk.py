@@ -3756,7 +3756,10 @@ def build_ledger_health(
     first) so lead name alone does not hide magnitude or which share owns
     quieter. Missing both files stays silent. Not an entry gate.
     """
-    from stock_checker.portfolio import unsupported_short_symbols
+    from stock_checker.portfolio import (
+        readable_book_symbol_count,
+        unsupported_short_symbols,
+    )
 
     empty = {
         "ready": False,
@@ -3860,14 +3863,9 @@ def build_ledger_health(
     if port_state == "ok" and isinstance(port_doc, dict):
         holdings = port_doc.get("holdings")
         short_syms = unsupported_short_symbols(holdings)
-        if isinstance(holdings, dict):
-            n_book = len(
-                {
-                    str(sym or "").strip().upper()
-                    for sym in holdings
-                    if str(sym or "").strip()
-                }
-            )
+        # Finite-numeric qty only — bool/gap junk must not invent book slots
+        # or dilute short-share % (xang1234 refuse-shadow + portfolio AI).
+        n_book = readable_book_symbol_count(holdings)
         if short_syms:
             severity = "bad"
             n = len(short_syms)
