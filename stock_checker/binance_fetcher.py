@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import numbers
-from typing import Dict, Optional, List
+from typing import Dict, List, Mapping, Optional
 import requests
 
 from .secret_redact import safe_exc_text
@@ -35,6 +35,22 @@ def _coerce_binance_limit(
     if n is None or n < 1:
         n = int(default)
     return min(n, int(ceiling))
+
+
+def trending_score_sort_key(row: Mapping[str, object]) -> float:
+    """Readable ``trending_score`` first; bool/gap/NaN sort last (never invent True→1).
+
+    ``get_trending_coins`` used to bare-sort ``x["trending_score"]`` — ``True``
+    ranks as 1 and steals the strip from honest flat 0 / quiet names (parity
+    with equity movers ``abs_change_pct_sort_key`` / breakout near-high coerce).
+    xang1234 screener + portfolio AI claim honesty: unreadable → last, not invented.
+    """
+    if not isinstance(row, Mapping):
+        return float("-inf")
+    raw = row.get("trending_score")
+    if not _finite_signed(raw):
+        return float("-inf")
+    return float(raw)  # type: ignore[arg-type]
 
 
 def _coerce_binance_min_volume(
@@ -995,8 +1011,8 @@ class BinanceFetcher:
                     "low_24h": fields["low_24h"],
                 })
 
-            # Sort by trending score (highest first)
-            trending.sort(key=lambda x: x["trending_score"], reverse=True)
+            # Sort by trending score (highest first); bool/gap → last
+            trending.sort(key=trending_score_sort_key, reverse=True)
 
             return trending[:top_n]
             

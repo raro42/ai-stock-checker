@@ -8,7 +8,24 @@ from stock_checker.binance_fetcher import (
     BinanceFetcher,
     _coerce_binance_limit,
     _coerce_binance_min_volume,
+    trending_score_sort_key,
 )
+
+
+def test_trending_score_sort_key_refuses_bool_gap() -> None:
+    """True→1 / None / NaN must sort last — never steal the strip from flat 0."""
+    rows = [
+        {"symbol": "BOOL", "trending_score": True},
+        {"symbol": "GAP", "trending_score": None},
+        {"symbol": "FLAT", "trending_score": 0.0},
+        {"symbol": "HOT", "trending_score": 12.5},
+        {"symbol": "MISS"},
+    ]
+    ranked = sorted(rows, key=trending_score_sort_key, reverse=True)
+    assert [r["symbol"] for r in ranked[:2]] == ["HOT", "FLAT"]
+    assert trending_score_sort_key({"trending_score": True}) == float("-inf")
+    assert trending_score_sort_key({"trending_score": False}) == float("-inf")
+    assert trending_score_sort_key(None) == float("-inf")  # type: ignore[arg-type]
 
 
 def test_coerce_binance_min_volume_refuses_bool() -> None:
