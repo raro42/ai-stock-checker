@@ -1956,30 +1956,39 @@ class IntelligentTrader:
             )
 
         raw_max = cfg.get("max_positions")
-        # bool is an int subclass — int(True)==1 must not invent a 1-slot book.
+        # tradermonty #700/#655 + xang1234/portfolio AI: bool cfg or a corrupted
+        # attr must not invent a 1-slot book — ``int(True)==1`` /
+        # ``max(1, min(12, True))→1`` / bare ``self.max_positions`` fallback.
+        prev_max = self._max_positions_n()
         if isinstance(raw_max, bool) or raw_max is None:
-            new_max = self.max_positions
+            new_max = prev_max
         else:
             try:
                 new_max = int(raw_max)
             except (TypeError, ValueError):
-                new_max = self.max_positions
+                new_max = prev_max
+            else:
+                new_max = _coerce_trader_slots(new_max, prev_max)
         new_max = max(1, min(12, new_max))
         raw_hold = cfg.get("min_hold_hours")
+        # Bool/gap hold must not invent the 4h floor via ``True/3600 → max(4,…)``.
+        prev_hold_s = int(self._min_hold_seconds())
         if _finite_signed(raw_hold):
             new_hold_h = float(raw_hold)  # type: ignore[arg-type]
         else:
-            new_hold_h = self.min_hold_time / 3600.0
+            new_hold_h = prev_hold_s / 3600.0
         new_hold_h = max(4.0, min(168.0, new_hold_h))
         new_hold_s = int(new_hold_h * 3600)
-        size_changed = new_max != self.max_positions or new_hold_s != self.min_hold_time
+        size_changed = new_max != prev_max or new_hold_s != prev_hold_s
         if size_changed:
             print(
-                f"   📦 Book limits: max_positions {self.max_positions}→{new_max} · "
-                f"min_hold {self.min_hold_time/3600:.0f}h→{new_hold_h:.0f}h"
+                f"   📦 Book limits: max_positions {prev_max}→{new_max} · "
+                f"min_hold {prev_hold_s/3600:.0f}h→{new_hold_h:.0f}h"
             )
-            self.max_positions = new_max
-            self.min_hold_time = new_hold_s
+        # Always write coerced values — heals bool/gap attrs even when knobs
+        # are unchanged vs the helper defaults (silent True→1 invent otherwise).
+        self.max_positions = new_max
+        self.min_hold_time = new_hold_s
 
         promote = bool(cfg.get("promote_experiment_strategy", False))
         if promote != self.promote_experiment_strategy:
