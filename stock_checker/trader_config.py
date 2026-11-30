@@ -14,15 +14,16 @@ from pathlib import Path
 from typing import Any, Optional
 
 from stock_checker.fees import (
+    ALLOWED_FEE_PRESET_KEYS,
     DEFAULT_FEE_PRESET,
-    FEE_PRESETS,
+    coerce_fee_preset,
     free_legs_for_preset,
     rates_for_preset,
 )
 from stock_checker.promoted_strategy import promote_enabled_from_env
 
 ALLOWED_AI_MODES = frozenset({"off", "validate", "full"})
-ALLOWED_FEE_PRESETS = frozenset(FEE_PRESETS.keys()) | frozenset({"custom"})
+ALLOWED_FEE_PRESETS = ALLOWED_FEE_PRESET_KEYS
 
 # Instruct/general defaults — never suggest coder models for trade gates.
 DEFAULT_AI_MODEL = "gemma4:latest"
@@ -118,11 +119,7 @@ def _env_defaults() -> dict[str, Any]:
     if mode not in ALLOWED_AI_MODES:
         mode = "off"
     model = _coerce_ai_model(os.getenv("AI_MODEL"), DEFAULT_AI_MODEL)
-    fee_preset = (
-        os.getenv("FEE_PRESET") or DEFAULT_FEE_PRESET
-    ).strip().lower() or DEFAULT_FEE_PRESET
-    if fee_preset not in ALLOWED_FEE_PRESETS:
-        fee_preset = DEFAULT_FEE_PRESET
+    fee_preset = coerce_fee_preset(os.getenv("FEE_PRESET"), DEFAULT_FEE_PRESET)
     rate, min_eur = rates_for_preset(fee_preset)
     try:
         max_pos = int(os.getenv("MAX_POSITIONS") or DEFAULTS["max_positions"])
@@ -160,7 +157,8 @@ def normalize_config(
     """Merge raw over base (or env defaults) and clamp to allowed values."""
     out = dict(base if base is not None else _env_defaults())
     if not isinstance(raw, dict):
-        preset = str(out.get("fee_preset") or DEFAULT_FEE_PRESET)
+        preset = coerce_fee_preset(out.get("fee_preset"))
+        out["fee_preset"] = preset
         rate, min_eur = rates_for_preset(preset)
         out["commission_rate"] = rate
         out["commission_min_eur"] = min_eur
@@ -194,9 +192,11 @@ def normalize_config(
         )
 
     if "fee_preset" in raw:
-        preset = str(raw.get("fee_preset") or "").strip().lower()
-        if preset in ALLOWED_FEE_PRESETS:
-            out["fee_preset"] = preset
+        # Bool/int/gap/junk keep prior schedule — never invent label "True" / "1".
+        prior = coerce_fee_preset(out.get("fee_preset"))
+        out["fee_preset"] = coerce_fee_preset(raw.get("fee_preset"), prior)
+    else:
+        out["fee_preset"] = coerce_fee_preset(out.get("fee_preset"))
 
     # Custom numeric overrides only when preset is custom.
     # tradermonty #700/#655: refuse bool — float(True)→1.0 / float(False)→0.0
@@ -217,7 +217,8 @@ def normalize_config(
                 if 0 <= m <= 50:
                     out["commission_min_eur"] = m
     else:
-        preset = str(out.get("fee_preset") or DEFAULT_FEE_PRESET)
+        preset = coerce_fee_preset(out.get("fee_preset"))
+        out["fee_preset"] = preset
         rate, min_eur = rates_for_preset(preset)
         out["commission_rate"] = rate
         out["commission_min_eur"] = min_eur
@@ -1014,7 +1015,7 @@ def config_precedence_status(
 
 def disk_config_payload(cfg: dict[str, Any]) -> dict[str, Any]:
     """Canonical on-disk shape for ``trader_config.json`` (no secrets)."""
-    fee_preset = str(cfg.get("fee_preset") or DEFAULT_FEE_PRESET)
+    fee_preset = coerce_fee_preset(cfg.get("fee_preset"))
     return {
         "ai_mode": cfg["ai_mode"],
         "ai_model": cfg["ai_model"],

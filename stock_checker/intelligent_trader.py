@@ -83,7 +83,12 @@ from .crypto_policy import (
     crypto_slot_available,
     is_crypto_symbol,
 )
-from .fees import DEFAULT_FEE_PRESET, free_legs_for_preset, rates_for_preset
+from .fees import (
+    DEFAULT_FEE_PRESET,
+    coerce_fee_preset,
+    free_legs_for_preset,
+    rates_for_preset,
+)
 from .trader_config import DEFAULTS as TRADER_DEFAULTS
 from .trade_context import buy_note_from_opportunity, sell_note_from_exit
 from . import __version__
@@ -1934,7 +1939,7 @@ class IntelligentTrader:
         )
         from .technical_indicators import _finite_signed
 
-        fee_preset = str(cfg.get("fee_preset") or DEFAULT_FEE_PRESET)
+        fee_preset = coerce_fee_preset(cfg.get("fee_preset"))
         preset_rate, preset_min = rates_for_preset(fee_preset)
         raw_fee_rate = cfg.get("commission_rate")
         raw_fee_min = cfg.get("commission_min_eur")

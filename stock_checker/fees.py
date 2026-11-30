@@ -50,6 +50,29 @@ FEE_PRESETS: dict[str, dict[str, Any]] = {
 
 DEFAULT_FEE_PRESET = "revolut_standard"
 
+# Named schedules Ops/desk may speak — ``custom`` is Ops numeric override.
+ALLOWED_FEE_PRESET_KEYS = frozenset(FEE_PRESETS.keys()) | frozenset({"custom"})
+
+
+def coerce_fee_preset(
+    value: object, default: str = DEFAULT_FEE_PRESET
+) -> str:
+    """Known fee schedule name, or ``default`` when bool/gap/junk.
+
+    xang1234 refuse-shadow + tradermonty #700/#655 + portfolio AI: ``True`` /
+    ``1`` / containers / ``"garbage"`` must not invent a desk fee label while
+    ``rates_for_preset`` silently falls back to Revolut Standard (requested≠
+    usable — AI_MODEL peer after soft-gate refuse left fee_preset ``str()`` open).
+    """
+    if value is None or isinstance(value, bool):
+        return default if default in ALLOWED_FEE_PRESET_KEYS else DEFAULT_FEE_PRESET
+    if isinstance(value, (dict, list, tuple, set, int, float, bytes)):
+        return default if default in ALLOWED_FEE_PRESET_KEYS else DEFAULT_FEE_PRESET
+    key = str(value).strip().lower()
+    if key in ALLOWED_FEE_PRESET_KEYS:
+        return key
+    return default if default in ALLOWED_FEE_PRESET_KEYS else DEFAULT_FEE_PRESET
+
 
 def _coerce_fee_money(value: object) -> float | None:
     """Finite €/rate, or None when bool/gap/NaN (never ``True→€1`` / ``True→100%``)."""
@@ -92,17 +115,18 @@ def calc_commission(
     return fee
 
 
-def _preset_spec(preset: str) -> dict[str, Any]:
-    key = (preset or DEFAULT_FEE_PRESET).strip().lower()
+def _preset_spec(preset: object) -> dict[str, Any]:
+    key = coerce_fee_preset(preset)
+    # ``custom`` has no named rates row — desk uses explicit commission_* knobs.
     return FEE_PRESETS.get(key) or FEE_PRESETS[DEFAULT_FEE_PRESET]
 
 
-def rates_for_preset(preset: str) -> tuple[float, float]:
+def rates_for_preset(preset: object) -> tuple[float, float]:
     spec = _preset_spec(preset)
     return float(spec["commission_rate"]), float(spec["commission_min_eur"])
 
 
-def free_legs_for_preset(preset: str) -> int:
+def free_legs_for_preset(preset: object) -> int:
     return _coerce_fee_count(_preset_spec(preset).get("free_legs_per_month"))
 
 

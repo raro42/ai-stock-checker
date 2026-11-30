@@ -9,6 +9,7 @@ from .fees import (
     REVOLUT_STANDARD_MIN_EUR,
     REVOLUT_STANDARD_RATE,
     FeeAllowanceLedger,
+    coerce_fee_preset,
     free_legs_for_preset,
     rates_for_preset,
 )
@@ -182,7 +183,7 @@ class Portfolio:
             fee_preset: Named preset label stored for Ops/desk honesty
         """
         self.persistence = persistence
-        self.fee_preset = fee_preset or DEFAULT_FEE_PRESET
+        self.fee_preset = coerce_fee_preset(fee_preset)
         # tradermonty #700/#655 + xang1234/portfolio AI: coerce ctor knobs first so
         # True→€1 cash / True→100% rate / True→€1 min cannot seed a new book —
         # and so load fallbacks are never bool either.
@@ -206,8 +207,8 @@ class Portfolio:
                 self.commission_min_eur = _coerce_portfolio_min_eur(
                     loaded.get("commission_min_eur", min0), min0
                 )
-                self.fee_preset = str(
-                    loaded.get("fee_preset") or self.fee_preset
+                self.fee_preset = coerce_fee_preset(
+                    loaded.get("fee_preset"), self.fee_preset
                 )
                 self.holdings = loaded["holdings"]
                 self.avg_buy_price = loaded["avg_buy_price"]
@@ -293,23 +294,26 @@ class Portfolio:
             return
         self.commission_rate = float(rate)  # type: ignore[arg-type]
         self.commission_min_eur = max(0.0, float(min_eur))  # type: ignore[arg-type]
-        self.fee_preset = str(preset or "custom")
+        self.fee_preset = coerce_fee_preset(preset, "custom")
         if free_legs_per_month is not None:
             # tradermonty #700/#655: refuse bool — int(True)→1 invents a free leg.
             n = coerce_nonneg_int(free_legs_per_month)
             self._fee_allowance.free_legs_per_month = 0 if n is None else n
-        elif preset != "custom":
-            self._fee_allowance.free_legs_per_month = free_legs_for_preset(preset)
+        elif self.fee_preset != "custom":
+            self._fee_allowance.free_legs_per_month = free_legs_for_preset(
+                self.fee_preset
+            )
         if persist and self.persistence:
             self._save_state()
 
-    def apply_fee_preset(self, preset: str, *, persist: bool = True) -> None:
-        rate, min_eur = rates_for_preset(preset)
+    def apply_fee_preset(self, preset: object, *, persist: bool = True) -> None:
+        key = coerce_fee_preset(preset)
+        rate, min_eur = rates_for_preset(key)
         self.set_fee_schedule(
             rate=rate,
             min_eur=min_eur,
-            preset=preset,
-            free_legs_per_month=free_legs_for_preset(preset),
+            preset=key,
+            free_legs_per_month=free_legs_for_preset(key),
             persist=persist,
         )
     def _lot_money(self, symbol: str, quantity: Any, mark: Any) -> float:
