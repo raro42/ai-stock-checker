@@ -474,8 +474,9 @@ class MarketScanner:
                 continue
             ranked.append(row)
 
-        # Sort by score
-        ranked.sort(key=lambda x: x['score'], reverse=True)
+        # Sort by score — coerce key (parity with post-deep re-sort). Never
+        # bare x['score']: True→1.0 / missing invents deep-analysis top-N.
+        ranked.sort(key=_crypto_rank_score, reverse=True)
         if skipped:
             print(f"   Filtered out {skipped} non-tradeable symbols (stables/leveraged/noise)")
         if skipped_unreadable:

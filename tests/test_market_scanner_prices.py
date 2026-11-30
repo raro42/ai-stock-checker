@@ -8,6 +8,7 @@ import pytest
 
 from stock_checker.market_scanner import (
     MarketScanner,
+    _crypto_rank_score,
     breakout_from_high,
     coerce_scan_price,
     coerce_signed_pct,
@@ -222,6 +223,28 @@ def test_scan_live_crypto_majors_refuses_invented_zero_volume(monkeypatch) -> No
     assert row["volume_usdt"] == pytest.approx(80_000_000.0)
     assert row["volume_24h"] is None
     assert row["score"] > 1.5
+
+
+def test_crypto_pre_deep_rank_refuses_bool_gap_invent():
+    """xang1234 + portfolio AI: pre-deep top-N never bare x['score'].
+
+    True→1.0 / missing invent used to outrank an honest flat 0 into the
+    deep-analysis strip (post-deep re-sort already used _crypto_rank_score).
+    """
+    rows = [
+        {"symbol": "JUNK", "score": True},
+        {"symbol": "GAP", "score": None},
+        {"symbol": "FLAT", "score": 0.0},
+        {"symbol": "ETH", "score": 12.5},
+        {"symbol": "BAD", "score": False},
+    ]
+    ranked = sorted(rows, key=_crypto_rank_score, reverse=True)
+    assert [r["symbol"] for r in ranked[:2]] == ["ETH", "FLAT"]
+    # Bare score key puts True ahead of honest flat 0.
+    invent = sorted(rows, key=lambda x: x["score"] or 0.0, reverse=True)
+    assert invent[1]["symbol"] == "JUNK"
+    invent_syms = [r["symbol"] for r in invent]
+    assert invent_syms.index("JUNK") < invent_syms.index("FLAT")
 
 
 def test_finalize_crypto_momentum_score_refuses_bool_bonuses():
