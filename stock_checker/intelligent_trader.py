@@ -1902,14 +1902,24 @@ class IntelligentTrader:
 
         AI mode/model, regime gate, and RS gate can change without recreating the container.
         """
-        from .trader_config import load_trader_config
         import os
 
-        from .trader_config import _as_bool
+        from .trader_config import (
+            ALLOWED_AI_MODES,
+            DEFAULT_AI_MODEL,
+            _as_bool,
+            _coerce_ai_model,
+            load_trader_config,
+        )
 
         cfg = load_trader_config(self.persistence.data_dir)
-        new_mode = str(cfg.get("ai_mode") or "off")
-        new_model = str(cfg.get("ai_model") or "gemma4:latest")
+        raw_mode = str(cfg.get("ai_mode") or "off").strip().lower()
+        new_mode = raw_mode if raw_mode in ALLOWED_AI_MODES else "off"
+        # Bool/gap/coder must not invent model tag "True" / "1" on hot-reload.
+        new_model = _coerce_ai_model(
+            cfg.get("ai_model"),
+            str(getattr(self, "ai_model", None) or DEFAULT_AI_MODEL),
+        )
         # xang1234 refuse-shadow: bare bool() invents on from junk; keep
         # prior gate attrs when cfg toggle is unreadable.
         multi = _as_bool(cfg.get("ai_multi_role"), True)

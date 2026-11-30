@@ -83,11 +83,41 @@ def _clip_ai_model(text: object, n: object = None) -> str:
     return str(text or "").strip()[:ceiling]
 
 
+# Env/JSON boolish cells that must not invent an Ollama tag (AI_MODEL=true).
+_BOOLISH_AI_MODEL = frozenset(
+    {"true", "false", "yes", "no", "on", "off", "1", "0", ""}
+)
+
+
+def _coerce_ai_model(
+    value: object,
+    default: str = DEFAULT_AI_MODEL,
+    *,
+    ai_model_n: object = None,
+) -> str:
+    """Usable instruct-model tag, or ``default`` when bool/gap/coder/junk.
+
+    xang1234 refuse-shadow + tradermonty #700/#655 + portfolio AI: ``True`` /
+    ``1`` / containers used to become model tags via ``str(True)→"True"`` /
+    ``str(1)→"1"`` after soft-gate env refuse left Ops/env ``AI_MODEL`` open;
+    coder names stay refused (AGENTS instruct-only).
+    """
+    if value is None or isinstance(value, bool):
+        return _clip_ai_model(default, ai_model_n)
+    if isinstance(value, (dict, list, tuple, set, int, float, bytes)):
+        return _clip_ai_model(default, ai_model_n)
+    model = str(value).strip()
+    lowered = model.lower()
+    if not model or lowered in _BOOLISH_AI_MODEL or "coder" in lowered:
+        return _clip_ai_model(default, ai_model_n)
+    return _clip_ai_model(model, ai_model_n)
+
+
 def _env_defaults() -> dict[str, Any]:
     mode = (os.getenv("AI_MODE") or DEFAULTS["ai_mode"]).strip().lower() or "off"
     if mode not in ALLOWED_AI_MODES:
         mode = "off"
-    model = (os.getenv("AI_MODEL") or DEFAULT_AI_MODEL).strip() or DEFAULT_AI_MODEL
+    model = _coerce_ai_model(os.getenv("AI_MODEL"), DEFAULT_AI_MODEL)
     fee_preset = (
         os.getenv("FEE_PRESET") or DEFAULT_FEE_PRESET
     ).strip().lower() or DEFAULT_FEE_PRESET
@@ -104,7 +134,7 @@ def _env_defaults() -> dict[str, Any]:
         min_hold_h = float(DEFAULTS["min_hold_hours"])
     return {
         "ai_mode": mode,
-        "ai_model": _clip_ai_model(model),
+        "ai_model": model,
         "ai_multi_role": _as_bool(os.getenv("AI_MULTI_ROLE"), True),
         "regime_gate": _as_bool(os.getenv("REGIME_GATE"), True),
         "rs_gate": _as_bool(os.getenv("RS_GATE"), True),
@@ -143,13 +173,11 @@ def normalize_config(
             out["ai_mode"] = mode
 
     if "ai_model" in raw:
-        model = str(raw.get("ai_model") or "").strip()
-        # Block obvious coder defaults for trade decisions.
-        # True→1 must not invent a one-char tag via model[:True]
-        # (LAYA / AI-mode glance peers — Ops persist was still bare [:80]).
-        lowered = model.lower()
-        if model and "coder" not in lowered:
-            out["ai_model"] = _clip_ai_model(model, ai_model_n)
+        # Bool/int/gap/coder keep prior model — never invent "True" / "1".
+        prior = str(out.get("ai_model") or DEFAULT_AI_MODEL)
+        out["ai_model"] = _coerce_ai_model(
+            raw.get("ai_model"), prior, ai_model_n=ai_model_n
+        )
 
     if "ai_multi_role" in raw:
         out["ai_multi_role"] = _as_bool(raw.get("ai_multi_role"), out["ai_multi_role"])
