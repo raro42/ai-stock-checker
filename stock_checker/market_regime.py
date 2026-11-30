@@ -9,7 +9,6 @@ Does not change autoresearch / promote rules.
 from __future__ import annotations
 
 import json
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional, Sequence, Tuple
@@ -41,13 +40,13 @@ REGIME_WEAK_ANALOGUE_FRAC = 0.005
 
 
 def regime_gate_enabled() -> bool:
-    """REGIME_GATE=0 disables the soft entry filter (default on)."""
-    return os.getenv("REGIME_GATE", "1").strip().lower() not in {
-        "0",
-        "false",
-        "no",
-        "off",
-    }
+    """REGIME_GATE=0 disables the soft entry filter (default on).
+
+    Junk env keeps default on (xang1234 refuse-shadow / Ops ``_as_bool``).
+    """
+    from stock_checker.env_bool import env_bool
+
+    return env_bool("REGIME_GATE", True)
 
 
 def _finite(x: float) -> bool:

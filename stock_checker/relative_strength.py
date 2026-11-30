@@ -39,13 +39,13 @@ def _coerce_rs_lookback(lookback: object) -> Optional[int]:
 
 
 def rs_gate_enabled() -> bool:
-    """RS_GATE=0 disables the soft entry filter (default on)."""
-    return os.getenv("RS_GATE", "1").strip().lower() not in {
-        "0",
-        "false",
-        "no",
-        "off",
-    }
+    """RS_GATE=0 disables the soft entry filter (default on).
+
+    Junk env keeps default on (xang1234 refuse-shadow / Ops ``_as_bool``).
+    """
+    from stock_checker.env_bool import env_bool
+
+    return env_bool("RS_GATE", True)
 
 
 def rs_lookback() -> int:

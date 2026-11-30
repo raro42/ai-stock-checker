@@ -106,10 +106,10 @@ Transport = Callable[[str, dict[str, Any], dict[str, str], float], dict[str, Any
 
 
 def _env_truthy(name: str, default: bool = False) -> bool:
-    raw = os.getenv(name)
-    if raw is None:
-        return default
-    return raw.strip().lower() not in {"0", "false", "no", "off", ""}
+    """Junk keeps ``default`` — never invent LAYA advisory-on from garbage."""
+    from stock_checker.env_bool import env_bool
+
+    return env_bool(name, default)
 
 
 def laya_base_url() -> str:

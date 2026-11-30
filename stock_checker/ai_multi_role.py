@@ -6,7 +6,6 @@ One local LLM call simulates bull / bear / risk officers, then a gated consensus
 from __future__ import annotations
 
 import json
-import os
 import re
 from typing import Any
 
@@ -52,7 +51,10 @@ def _clip(
 
 
 def multi_role_enabled() -> bool:
-    return os.getenv("AI_MULTI_ROLE", "1").strip().lower() not in {"0", "false", "no", "off"}
+    """AI_MULTI_ROLE=0 disables debate (default on); junk keeps default."""
+    from stock_checker.env_bool import env_bool
+
+    return env_bool("AI_MULTI_ROLE", True)
 
 
 def build_multi_role_prompt(stock_data: dict) -> str:

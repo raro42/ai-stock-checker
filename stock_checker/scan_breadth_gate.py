@@ -30,13 +30,13 @@ def _pulse_count(value: object) -> int:
 
 
 def breadth_gate_enabled() -> bool:
-    """BREADTH_GATE=0 disables (default on)."""
-    return os.getenv("BREADTH_GATE", "1").strip().lower() not in {
-        "0",
-        "false",
-        "no",
-        "off",
-    }
+    """BREADTH_GATE=0 disables (default on).
+
+    Junk env keeps default on (xang1234 refuse-shadow / Ops ``_as_bool``).
+    """
+    from stock_checker.env_bool import env_bool
+
+    return env_bool("BREADTH_GATE", True)
 
 
 def min_advance_ratio() -> float:

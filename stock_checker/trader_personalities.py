@@ -73,10 +73,10 @@ class TraderPaths:
 
 
 def _env_bool(name: str, default: bool = False) -> bool:
-    raw = os.getenv(name)
-    if raw is None:
-        return default
-    return str(raw).strip().lower() not in {"0", "false", "no", "off", ""}
+    """Junk keeps ``default`` (never invent Mode-B follow-scan on)."""
+    from stock_checker.env_bool import env_bool
+
+    return env_bool(name, default)
 
 
 def resolve_trader_paths(
