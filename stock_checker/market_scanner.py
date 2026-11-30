@@ -108,11 +108,19 @@ def stock_pulse_side(day_chg: object) -> Optional[str]:
 def breakout_from_high(
     price: object, high_52w: object
 ) -> Optional[Tuple[float, float, float]]:
-    """Return ``(price, high_52w, pct_from_high)`` or None when either mark is unusable."""
+    """Return ``(price, high_52w, pct_from_high)`` or None when either mark is unusable.
+
+    tradermonty #936 + xang1234/portfolio AI: a print above the claimed 52w high
+    is a post-breakout / stale-high pair — never invent ``+N% from high`` (you
+    cannot sit above a true high). Heal the high to the print and speak at-high
+    ``0%`` so breakout detection still fires without a dishonest depth claim.
+    """
     px = coerce_scan_price(price)
     hi = coerce_scan_price(high_52w)
     if px is None or hi is None:
         return None
+    if px > hi:
+        hi = px
     return px, hi, ((px - hi) / hi) * 100.0
 
 
@@ -653,10 +661,10 @@ class MarketScanner:
             if price is None:
                 print(f"   {symbol}: no price")
                 continue
-            high = coerce_scan_price(data.get("52_week_high"))
-            pct = None
-            if high is not None and high > 0:
-                pct = ((price - high) / high) * 100.0
+            # Reuse breakout_from_high so stale high (print > claimed) speaks
+            # at-high 0% — never invent +N% from high (tradermonty #936).
+            broke = breakout_from_high(price, data.get("52_week_high"))
+            pct = broke[2] if broke is not None else None
             chg = coerce_signed_pct(data.get("daily_change_pct"))
             if chg is None:
                 chg = coerce_signed_pct(data.get("change_pct"))

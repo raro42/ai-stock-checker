@@ -61,6 +61,13 @@ def test_breakout_from_high_refuses_bool_and_gap():
     assert breakout_from_high(95.0, None) is None
 
 
+def test_breakout_from_high_heals_post_breakout_stale_high():
+    """tradermonty #936: print > claimed high → at-high 0%, never +N% invent."""
+    assert breakout_from_high(105.0, 100.0) == (105.0, 105.0, 0.0)
+    assert breakout_from_high(100.0, 100.0) == (100.0, 100.0, 0.0)
+    assert breakout_from_high(99.0, 100.0) == (99.0, 100.0, -1.0)
+
+
 def test_day_range_pct_refuses_invalid_no_invent_flat():
     """Missing high/low must not invent 0% vol via last-print fallback."""
     assert day_range_pct(110.0, 100.0) == 10.0
