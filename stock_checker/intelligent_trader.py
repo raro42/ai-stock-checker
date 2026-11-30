@@ -374,21 +374,28 @@ class IntelligentTrader:
                 if _finite_signed(raw_cash)
                 else 0.0
             )
-            raw_block = getattr(self, "_buy_block_until", None)
-            block_until = 0.0
-            if _finite_signed(raw_block):
-                ts = float(raw_block)  # type: ignore[arg-type]
-                if ts > 0:
-                    block_until = ts
             level, notes = pretrade_status(
                 str(self.persistence.data_dir),
                 initial_cash=initial,
-                buy_block_until=block_until,
+                buy_block_until=self._buy_block_until_ts(),
             )
             if level != "PASS":
                 print(f"   🧭 Pre-trade gate: {level} — {'; '.join(notes)}")
         except Exception:  # noqa: BLE001
             pass
+
+    def _buy_block_until_ts(self) -> float:
+        """Post-SL buy-block epoch, or 0 when unset/bool/gap.
+
+        tradermonty #700/#655 + xang1234/portfolio AI: ``float(True or 0)`` /
+        ``float("bad")`` must not invent epoch-1 clear or crash the entry
+        pause (parity with ``begin_trade_cycle`` pretrade coerce).
+        """
+        raw = getattr(self, "_buy_block_until", None)
+        if not _finite_signed(raw):
+            return 0.0
+        ts = float(raw)  # type: ignore[arg-type]
+        return ts if ts > 0 else 0.0
 
     def _post_stop_cooldown_seconds(self) -> float:
         """Block new buys after SL: ≥4h (floor) / ≥1 trade interval (anti refill).
@@ -408,8 +415,9 @@ class IntelligentTrader:
             )
             return True
         now = time.time()
-        if now < float(getattr(self, "_buy_block_until", 0.0) or 0.0):
-            left = int(self._buy_block_until - now)
+        until = self._buy_block_until_ts()
+        if now < until:
+            left = int(until - now)
             print(
                 f"   ⏸️  New buys paused ({left}s left) "
                 f"(post stop-loss cooldown — anti revenge refill)"
@@ -454,7 +462,7 @@ class IntelligentTrader:
         """Extend buy block past this cycle so the next tick cannot refill."""
         self._cycle_had_stop_loss = True
         until = time.time() + self._post_stop_cooldown_seconds()
-        self._buy_block_until = max(float(getattr(self, "_buy_block_until", 0.0) or 0.0), until)
+        self._buy_block_until = max(self._buy_block_until_ts(), until)
 
     def _scan_entry_allowed(self, opportunity: dict) -> Tuple[bool, str, float]:
         from .entry_guards import scan_entry_guards
