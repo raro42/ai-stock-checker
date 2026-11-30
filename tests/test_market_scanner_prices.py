@@ -14,6 +14,7 @@ from stock_checker.market_scanner import (
     coerce_signed_pct,
     day_range_pct,
     finalize_crypto_momentum_score,
+    pct_from_high_sort_key,
     rank_crypto_from_ticker,
     stock_pulse_side,
 )
@@ -245,6 +246,27 @@ def test_crypto_pre_deep_rank_refuses_bool_gap_invent():
     assert invent[1]["symbol"] == "JUNK"
     invent_syms = [r["symbol"] for r in invent]
     assert invent_syms.index("JUNK") < invent_syms.index("FLAT")
+
+
+def test_breakout_pct_from_high_sort_refuses_bool_gap_invent():
+    """xang1234 + portfolio AI: breakout top-N never bare pct_from_high.
+
+    True→+1% / missing invent used to outrank honest −1% near-high into the
+    top-3 stock sleeve (identify_best takes breakouts[:3] after this sort).
+    """
+    rows = [
+        {"symbol": "JUNK", "pct_from_high": True},
+        {"symbol": "GAP", "pct_from_high": None},
+        {"symbol": "NEAR", "pct_from_high": -1.0},
+        {"symbol": "AT", "pct_from_high": 0.0},
+        {"symbol": "BAD", "pct_from_high": False},
+    ]
+    ranked = sorted(rows, key=pct_from_high_sort_key, reverse=True)
+    assert [r["symbol"] for r in ranked[:2]] == ["AT", "NEAR"]
+    # Bare pct key puts True ahead of honest near-high.
+    invent = sorted(rows, key=lambda x: x["pct_from_high"] or 0.0, reverse=True)
+    invent_syms = [r["symbol"] for r in invent]
+    assert invent_syms.index("JUNK") < invent_syms.index("NEAR")
 
 
 def test_finalize_crypto_momentum_score_refuses_bool_bonuses():

@@ -89,6 +89,18 @@ def coerce_signed_pct(value: object) -> Optional[float]:
     return float(value)
 
 
+def pct_from_high_sort_key(row: Mapping[str, object]) -> float:
+    """Readable near-high % first; bool/gap/NaN sort last (never invent True→1%).
+
+    Stock breakout proximity used to bare-sort ``pct_from_high`` — ``True``
+    ranks as +1% and steals the top-3 sleeve from honest −5..0 near-highs
+    (parity with ``score_sort_key`` / crypto pre-deep coerce). staskh
+    unlisted-strike skip-quietly adapted as unreadable → last, not invented.
+    """
+    pct = coerce_signed_pct(row.get("pct_from_high"))
+    return pct if pct is not None else float("-inf")
+
+
 def stock_pulse_side(day_chg: object) -> Optional[str]:
     """Scan-batch A/D bucket: ``up`` / ``down`` / ``flat``, or None when % unavailable.
 
@@ -860,8 +872,8 @@ class MarketScanner:
                 self.persistence.track_scanned_symbol(symbol, "paper")
                 continue
 
-        # Sort by proximity to highs
-        breakouts.sort(key=lambda x: x['pct_from_high'], reverse=True)
+        # Sort by proximity to highs — never bare pct (True→+1% invents rank).
+        breakouts.sort(key=pct_from_high_sort_key, reverse=True)
 
         # Stash batch A/D for identify_best_opportunities / desk Breadth.
         self._last_stock_scan_pulse = {
