@@ -5,7 +5,11 @@ import math
 
 import pytest
 
-from stock_checker.technical_indicators import TechnicalIndicators, daily_pct_change
+from stock_checker.technical_indicators import (
+    TechnicalIndicators,
+    daily_pct_change,
+    week_range_position,
+)
 
 
 def test_daily_pct_change_healthy():
@@ -32,6 +36,31 @@ def test_daily_pct_change_healthy():
 def test_daily_pct_change_invalid_is_unavailable(price, prev):
     """tradermonty #798/#655: bad marks ≠ invented flat +0.00."""
     assert daily_pct_change(price, prev) is None
+
+
+def test_week_range_position_heals_stale_high_low():
+    """tradermonty #936 + xang1234: never invent >100% / <0% of range."""
+    assert week_range_position(110.0, 120.0, 80.0) == (
+        110.0,
+        120.0,
+        80.0,
+        pytest.approx(75.0),
+    )
+    assert week_range_position(130.0, 120.0, 80.0) == (
+        130.0,
+        130.0,
+        80.0,
+        pytest.approx(100.0),
+    )
+    assert week_range_position(70.0, 120.0, 80.0) == (
+        70.0,
+        120.0,
+        70.0,
+        pytest.approx(0.0),
+    )
+    assert week_range_position(True, 120.0, 80.0) is None
+    assert week_range_position(100.0, True, 80.0) is None
+    assert week_range_position(100.0, 120.0, math.nan) is None
 
 
 def test_rsi_insufficient_data_returns_none():

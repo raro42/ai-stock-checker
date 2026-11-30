@@ -14,6 +14,7 @@ from stock_checker.technical_indicators import (
     _valid_volume,
     coerce_score,
     daily_pct_change,
+    week_range_position,
 )
 
 
@@ -158,18 +159,17 @@ class AIRecommender:
         daily = daily_pct_change(current_price, prev_close)
         daily_bit = f"{daily:+.2f}%" if daily is not None else "n/a"
 
+        # Heal stale high/low so position never invents >100% / <0% of range
+        # (parity with breakout_from_high post-breakout heal).
         range_bit = "n/a"
-        if (
-            _valid_close(current_price)
-            and _valid_close(week_52_high)
-            and _valid_close(week_52_low)
-        ):
-            span = float(week_52_high) - float(week_52_low)
-            if span > 0:
-                range_bit = (
-                    f"{((float(current_price) - float(week_52_low)) / span) * 100.0:.1f}%"
-                    f" of range"
-                )
+        high_bit = _money_bit(week_52_high)
+        low_bit = _money_bit(week_52_low)
+        healed = week_range_position(current_price, week_52_high, week_52_low)
+        if healed is not None:
+            _px, hi, lo, pct = healed
+            high_bit = f"${hi:,.2f}"
+            low_bit = f"${lo:,.2f}"
+            range_bit = f"{pct:.1f}% of range"
 
         # Build prompt with conditional fields
         prompt_lines = [
@@ -179,8 +179,8 @@ class AIRecommender:
             f"Current Price: {_money_bit(current_price)}",
             f"Previous Close: {_money_bit(prev_close)}",
             f"Daily Change: {daily_bit}",
-            f"52-Week High: {_money_bit(week_52_high)}",
-            f"52-Week Low: {_money_bit(week_52_low)}",
+            f"52-Week High: {high_bit}",
+            f"52-Week Low: {low_bit}",
             f"52-Week Position: {range_bit}",
         ]
 
@@ -424,17 +424,14 @@ class AIRecommender:
             return f"{float(raw):.2f}%"
 
         range_bit = "n/a"
-        if (
-            _valid_close(current_price)
-            and _valid_close(week_52_high)
-            and _valid_close(week_52_low)
-        ):
-            span = float(week_52_high) - float(week_52_low)
-            if span > 0:
-                range_bit = (
-                    f"{((float(current_price) - float(week_52_low)) / span) * 100.0:.1f}%"
-                    f" of range"
-                )
+        high_bit = _money_bit(week_52_high)
+        low_bit = _money_bit(week_52_low)
+        healed = week_range_position(current_price, week_52_high, week_52_low)
+        if healed is not None:
+            _px, hi, lo, pct = healed
+            high_bit = f"${hi:,.2f}"
+            low_bit = f"${lo:,.2f}"
+            range_bit = f"{pct:.1f}% of range"
 
         prompt = f"""You are a cryptocurrency trading advisor. Analyze Bitcoin and provide a recommendation.
 
@@ -444,8 +441,8 @@ Current Price: {_money_bit(current_price)}
 7-Day Change: {_pct_bit(btc_data.get("change_7d"))}
 30-Day Change: {_pct_bit(btc_data.get("change_30d"))}
 30-Day Volatility: {_vol_bit(btc_data.get("volatility_30d"))}
-52-Week High: {_money_bit(week_52_high)}
-52-Week Low: {_money_bit(week_52_low)}
+52-Week High: {high_bit}
+52-Week Low: {low_bit}
 52-Week Position: {range_bit}
 
 Based on this data, provide a trading recommendation following this EXACT format:

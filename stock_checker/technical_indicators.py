@@ -33,6 +33,33 @@ def daily_pct_change(price: object, prev: object) -> Optional[float]:
     return ((p - q) / q) * 100.0
 
 
+def week_range_position(
+    price: object, high_52w: object, low_52w: object
+) -> Optional[tuple[float, float, float, float]]:
+    """Return ``(price, high, low, pct_of_range)`` in ``[0, 100]``, or None.
+
+    tradermonty #936 + xang1234/portfolio AI after ``breakout_from_high`` heal:
+    a print above the claimed 52w high (or below the claimed low) is a stale
+    range — never invent ``>100%`` / ``<0% of range`` for AI prompts. Heal the
+    bound to the print so High/Low stay consistent with position.
+    """
+    if not (
+        _valid_close(price) and _valid_close(high_52w) and _valid_close(low_52w)
+    ):
+        return None
+    px, hi, lo = float(price), float(high_52w), float(low_52w)
+    if px > hi:
+        hi = px
+    if px < lo:
+        lo = px
+    if lo > hi:
+        return None
+    span = hi - lo
+    if span <= 0:
+        return px, hi, lo, 100.0
+    return px, hi, lo, ((px - lo) / span) * 100.0
+
+
 def _finite_signed(value: object) -> bool:
     """Finite real (may be ≤0); never bool — ``float(True)`` is 1.0."""
     if isinstance(value, bool) or not isinstance(value, numbers.Real):

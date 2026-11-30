@@ -83,6 +83,37 @@ def test_trading_prompt_daily_change_refuses_missing_or_bool():
     assert "52-Week Position: 75.0% of range" in ok
 
 
+def test_trading_prompt_heals_stale_52w_range_position():
+    """tradermonty #936 + xang1234: never invent >100% / <0% of range."""
+    rec = _parser()
+    above = rec._build_trading_prompt(
+        {
+            "symbol": "NVDA",
+            "current_price": 130.0,
+            "previous_close": 120.0,
+            "52_week_high": 120.0,
+            "52_week_low": 80.0,
+        }
+    )
+    assert "52-Week High: $130.00" in above
+    assert "52-Week Low: $80.00" in above
+    assert "52-Week Position: 100.0% of range" in above
+    assert "125." not in above  # no invented >100%
+
+    below = rec._build_trading_prompt(
+        {
+            "symbol": "XYZ",
+            "current_price": 70.0,
+            "previous_close": 75.0,
+            "52_week_high": 120.0,
+            "52_week_low": 80.0,
+        }
+    )
+    assert "52-Week High: $120.00" in below
+    assert "52-Week Low: $70.00" in below
+    assert "52-Week Position: 0.0% of range" in below
+
+
 def test_trading_prompt_pe_volume_refuse_bool():
     """tradermonty #700/#655: bool P/E/volume must not invent 1.00 / True prints."""
     rec = _parser()
@@ -163,6 +194,16 @@ def test_bitcoin_prompt_refuses_missing_or_bool():
     assert "52-Week High: $60,000.00" in ok
     assert "52-Week Low: $40,000.00" in ok
     assert "52-Week Position: 50.0% of range" in ok
+
+    above = rec._build_bitcoin_prompt(
+        {
+            "current_price": 65_000.0,
+            "52_week_high": 60_000.0,
+            "52_week_low": 40_000.0,
+        }
+    )
+    assert "52-Week High: $65,000.00" in above
+    assert "52-Week Position: 100.0% of range" in above
 
 
 def test_parse_json_response():
