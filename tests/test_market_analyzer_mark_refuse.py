@@ -2,8 +2,29 @@
 
 from __future__ import annotations
 
-from stock_checker.market_analyzer import MarketAnalyzer
+from stock_checker.market_analyzer import MarketAnalyzer, abs_change_pct_sort_key
 from stock_checker.recommender import RecommendationEngine
+
+
+def test_abs_change_pct_sort_refuses_bool_gap_invent() -> None:
+    """xang1234 + portfolio AI: movers top-N never bare abs(change_pct).
+
+    True→1% / missing invent used to outrank honest flat 0 into the CLI/
+    monitor movers strip (parity with breakout pct_from_high_sort_key).
+    """
+    rows = [
+        {"symbol": "JUNK", "change_pct": True},
+        {"symbol": "GAP", "change_pct": None},
+        {"symbol": "FLAT", "change_pct": 0.0},
+        {"symbol": "HOT", "change_pct": -4.5},
+        {"symbol": "BAD", "change_pct": False},
+    ]
+    ranked = sorted(rows, key=abs_change_pct_sort_key, reverse=True)
+    assert [r["symbol"] for r in ranked[:2]] == ["HOT", "FLAT"]
+    # Bare abs(key) puts True ahead of honest flat 0.
+    invent = sorted(rows, key=lambda x: abs(x["change_pct"] or 0.0), reverse=True)
+    invent_syms = [r["symbol"] for r in invent]
+    assert invent_syms.index("JUNK") < invent_syms.index("FLAT")
 
 
 def test_get_top_movers_skips_bool_closes(monkeypatch) -> None:

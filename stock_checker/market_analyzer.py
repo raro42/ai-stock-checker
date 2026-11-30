@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Mapping, Optional
 from datetime import datetime
 
 from stock_checker.secret_redact import safe_exc_text
@@ -30,6 +30,22 @@ def _coerce_movers_limit(value: object, default: int = DEFAULT_TOP_MOVERS_LIMIT)
     if n is None or n < 1:
         return int(default)
     return n
+
+
+def abs_change_pct_sort_key(row: Mapping[str, object]) -> float:
+    """Readable ``|change_pct|`` first; bool/gap/NaN sort last (never invent True→1%).
+
+    S&P movers used to bare-sort ``abs(x["change_pct"])`` — ``True`` ranks as
+    1% magnitude and steals the top strip from honest flat 0 / quiet names
+    (parity with ``pct_from_high_sort_key`` / score coerce). xang1234 screener
+    + portfolio AI claim honesty: unreadable → last, not invented.
+    """
+    if not isinstance(row, Mapping):
+        return float("-inf")
+    raw = row.get("change_pct")
+    if not _finite_signed(raw):
+        return float("-inf")
+    return abs(float(raw))  # type: ignore[arg-type]
 
 
 def _info_money(raw: object) -> Optional[float]:
@@ -130,8 +146,9 @@ class MarketAnalyzer:
                 # Skip stocks that fail to fetch (incl. history timeout)
                 continue
 
-        # Sort by absolute percentage change
-        movers.sort(key=lambda x: abs(x["change_pct"]), reverse=True)
+        # Sort by |change_pct| — coerce key (parity with breakout near-high /
+        # score sorts). Never bare abs(x["change_pct"]): True→1% invents top.
+        movers.sort(key=abs_change_pct_sort_key, reverse=True)
 
         return movers[:limit]
 
