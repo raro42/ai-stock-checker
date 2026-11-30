@@ -32,6 +32,11 @@ DECISION_FILE = "laya_decisions.json"
 DECISION_CAP = 40
 _DEFAULT_REASON_CHARS = 120
 _DEFAULT_MODEL_CHARS = 80
+DEFAULT_LAYA_MODEL = "systemone"
+# Env/JSON boolish cells that must not invent an advisory model tag.
+_BOOLISH_LAYA_MODEL = frozenset(
+    {"true", "false", "yes", "no", "on", "off", "1", "0", ""}
+)
 
 
 def _coerce_decision_cap(
@@ -129,9 +134,32 @@ def laya_api_key() -> str:
     return ""
 
 
+def coerce_laya_model(
+    value: object, default: str = DEFAULT_LAYA_MODEL
+) -> str:
+    """Usable LAYA/JEV model tag, or ``default`` when bool/gap/boolish/junk.
+
+    xang1234 refuse-shadow + tradermonty #700/#655 + portfolio AI + QuantDinger/JEV:
+    ``LAYA_MODEL=True`` / ``1`` / containers used to become spoken tags via bare
+    ``.strip()`` after Ops ``AI_MODEL`` / ``fee_preset`` refuse left the advisory
+    model cell open (requested≠usable on Overview LAYA glance).
+    """
+    prior = str(default or DEFAULT_LAYA_MODEL).strip() or DEFAULT_LAYA_MODEL
+    if value is None or isinstance(value, bool):
+        return prior
+    if isinstance(value, (dict, list, tuple, set, int, float, bytes)):
+        return prior
+    model = str(value).strip()
+    lowered = model.lower()
+    if not model or lowered in _BOOLISH_LAYA_MODEL:
+        return prior
+    return model[:_DEFAULT_MODEL_CHARS]
+
+
 def laya_model() -> str:
-    return (os.getenv("LAYA_MODEL") or os.getenv("JEV_MODEL") or "systemone").strip() or (
-        "systemone"
+    return coerce_laya_model(
+        os.getenv("LAYA_MODEL") or os.getenv("JEV_MODEL"),
+        DEFAULT_LAYA_MODEL,
     )
 
 

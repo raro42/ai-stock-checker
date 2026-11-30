@@ -205,12 +205,17 @@ def resolve_llm_backend() -> str:
 
 def make_analyzer(model: Optional[str] = None):
     """Factory: local Ollama or OpenAI-compatible cloud."""
+    from stock_checker.trader_config import DEFAULT_AI_MODEL, _coerce_ai_model
+
     backend = resolve_llm_backend()
-    model_name = (
-        model
-        or os.getenv("AI_MODEL")
-        or ("llama-3.1-8b-instant" if backend == "openai" else "gemma4:latest")
+    fallback = (
+        "llama-3.1-8b-instant" if backend == "openai" else DEFAULT_AI_MODEL
     )
+    # xang1234 refuse-shadow + tradermonty #700/#655: bool/boolish AI_MODEL or a
+    # True ctor arg must not invent Ollama/cloud tag ``True`` / ``1`` after Ops
+    # coerce left the analyzer factory on bare ``model or getenv``.
+    raw = model if model not in (None, "") else os.getenv("AI_MODEL")
+    model_name = _coerce_ai_model(raw, fallback)
     if backend == "openai":
         base = (
             os.getenv("OPENAI_BASE_URL")
