@@ -57,11 +57,19 @@ def run_one_cycle(trader: CycleTrader, *, force_scan: bool = False) -> CycleResu
 
     # Usable qty·avg only — bool/gap junk keys must not invent exits/posture
     # or burn display/exit phases on a junk-only book (open_n==0).
-    open_n = (
-        trader.portfolio.usable_open_count()
-        if hasattr(trader.portfolio, "usable_open_count")
-        else len(trader.portfolio.holdings or {})
-    )
+    # Legacy duck types without usable_open_count must not fall back to
+    # len(holdings) (True qty invents overweight / exit phases).
+    if hasattr(trader.portfolio, "usable_open_count"):
+        open_n = trader.portfolio.usable_open_count()
+    else:
+        from stock_checker.portfolio import usable_open_symbols_from_maps
+
+        open_n = len(
+            usable_open_symbols_from_maps(
+                getattr(trader.portfolio, "holdings", None),
+                getattr(trader.portfolio, "avg_buy_price", None),
+            )
+        )
     if open_n > 0:
         trader.display_position_details()
         result.phases.append("display")

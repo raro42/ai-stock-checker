@@ -285,6 +285,31 @@ def test_usable_open_count_refuses_bool_gap_lots():
     assert usable_open_symbols_from_maps({}, None) == []
 
 
+def test_summary_and_stop_loss_skip_bool_gap_lots():
+    """Usable-open only — junk keys must not invent summary rows or stop hits."""
+    p = Portfolio(
+        initial_cash=10_000.0,
+        commission_rate=0.0,
+        commission_min_eur=0.0,
+        fee_preset="binance_like",
+        enable_risk_management=True,
+    )
+    p.buy("AAPL", price=100.0, quantity=10, timestamp="t1")
+    p.set_position_stop_loss("AAPL", 100.0)
+    # Corrupt junk + a planted RiskManager stop that must stay silent.
+    p.holdings["JUNK"] = True
+    p.avg_buy_price["JUNK"] = 50.0
+    assert p.risk_manager is not None
+    p.risk_manager.stop_losses["JUNK"] = 40.0
+
+    summary = p.get_summary({"AAPL": 110.0, "JUNK": 1.0})
+    assert [pos["symbol"] for pos in summary["positions"]] == ["AAPL"]
+
+    # Both marks below planted stops — only usable AAPL may trigger.
+    triggered = p.check_stop_losses({"AAPL": 50.0, "JUNK": 1.0})
+    assert triggered == ["AAPL"]
+
+
 def test_unsupported_short_refuses_bool_gap_invent():
     """Bool/gap qty must not invent short refuse or inflate readable book size."""
     from stock_checker.portfolio import (

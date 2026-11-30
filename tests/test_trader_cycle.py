@@ -143,6 +143,36 @@ def test_cycle_junk_only_skips_display_and_exits():
     assert "entries" in t.calls
 
 
+def test_cycle_legacy_portfolio_refuses_len_holdings_invent():
+    """Duck types without usable_open_count must not fall back to len(holdings)."""
+
+    class _LegacyPortfolio:
+        def __init__(self):
+            # Six bool junk keys would invent overweight via len(holdings).
+            self.holdings = {f"J{i}": True for i in range(6)}
+            self.avg_buy_price = {f"J{i}": 1.0 for i in range(6)}
+            self.cash = 50_000.0
+            self.initial_cash = 100_000.0
+            self.total_fees_paid = 0.0
+            self.transactions = []
+
+        def get_total_value(self):
+            return self.cash
+
+    t = _FakeTrader(
+        holdings={},
+        max_positions=5,
+        opportunities=[{"symbol": "ETH-USD"}],
+        should_scan=False,
+    )
+    t.portfolio = _LegacyPortfolio()
+    r = run_one_cycle(t)
+    assert r.posture == "open"
+    assert r.ran_exits is False
+    assert "display" not in t.calls
+    assert r.ran_entries is True
+
+
 def test_soft_entry_gates_block_on_regime():
     from stock_checker.entry_gates import soft_entry_gates_ok
     from stock_checker.market_regime import REGIME_OFF

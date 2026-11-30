@@ -597,8 +597,10 @@ class Portfolio:
         total_return = total_value - self.initial_cash
         total_return_pct = (total_return / self.initial_cash) * 100
 
+        # Usable qty·avg only — bare holdings.keys() let bool/gap junk burn
+        # summary loops (exit / book-cap refuse peer).
         positions = []
-        for symbol in self.holdings.keys():
+        for symbol in self.usable_open_symbols():
             if symbol in current_prices:
                 pos = self.get_position(symbol, current_prices[symbol])
                 if pos:
@@ -633,8 +635,10 @@ class Portfolio:
         if not self.risk_manager:
             return []
 
+        # Usable qty·avg only — bool/gap junk keys must not invent stop hits
+        # via bare holdings.keys() (A10 display RiskManager; exit-path peer).
         triggered = []
-        for symbol in list(self.holdings.keys()):
+        for symbol in self.usable_open_symbols():
             if symbol in current_prices:
                 if self.risk_manager.check_stop_loss(symbol, current_prices[symbol]):
                     triggered.append(symbol)
