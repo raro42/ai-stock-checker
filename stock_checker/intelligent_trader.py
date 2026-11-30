@@ -403,9 +403,7 @@ class IntelligentTrader:
         tradermonty #700/#655: refuse bool trade_interval — True→1s must not
         invent a thin post-SL cooldown (floor still ≥4h via max).
         """
-        n = coerce_nonneg_int(getattr(self, "trade_interval", None))
-        interval = n if n is not None and n > 0 else _DEFAULT_TRADE_INTERVAL_SEC
-        return float(max(interval, 4 * 3600))
+        return float(max(self._trade_interval_seconds(), 4 * 3600))
 
     def _min_hold_seconds(self) -> float:
         """Min-hold / rebuy cooldown seconds; default when bool/gap.
@@ -425,6 +423,38 @@ class IntelligentTrader:
         return _coerce_trader_slots(
             getattr(self, "max_positions", None),
             _DEFAULT_MAX_POSITIONS,
+        )
+
+    def _scan_interval_seconds(self) -> float:
+        """Scan cadence seconds; default when bool/gap (never ``True→1s`` spin)."""
+        return float(
+            _coerce_trader_seconds(
+                getattr(self, "scan_interval", None),
+                _DEFAULT_SCAN_INTERVAL_SEC,
+            )
+        )
+
+    def _trade_interval_seconds(self) -> float:
+        """Trade-check cadence seconds; default when bool/gap (never ``True→1s``)."""
+        return float(
+            _coerce_trader_seconds(
+                getattr(self, "trade_interval", None),
+                _DEFAULT_TRADE_INTERVAL_SEC,
+            )
+        )
+
+    def _position_size_frac(self) -> float:
+        """Cash slice per entry; default when bool/gap (never ``True→100%``)."""
+        return _coerce_trader_frac(
+            getattr(self, "position_size", None),
+            _DEFAULT_POSITION_SIZE,
+        )
+
+    def _max_crypto_n(self) -> int:
+        """Live crypto slot cap; default when bool/gap (never ``True→1`` invent)."""
+        return _coerce_trader_slots(
+            getattr(self, "max_crypto_positions", None),
+            int(DEFAULT_MAX_CRYPTO_POSITIONS),
         )
 
     def _entries_blocked_this_cycle(self) -> bool:
@@ -518,8 +548,19 @@ class IntelligentTrader:
         return self.portfolio.sell(symbol, price, quantity, timestamp, context=ctx)
 
     def should_scan(self) -> bool:
-        """Check if it's time for a new market scan."""
-        return (time.time() - self.last_scan_time) >= self.scan_interval
+        """Check if it's time for a new market scan.
+
+        tradermonty #700/#655 + xang1234/portfolio AI: bool/gap ``scan_interval``
+        or ``last_scan_time`` must not invent a 1s spin (``True→1``).
+        """
+        raw_last = getattr(self, "last_scan_time", None)
+        if not _finite_signed(raw_last):
+            last_ts = 0.0
+        else:
+            last_ts = float(raw_last)  # type: ignore[arg-type]
+            if last_ts < 0.0:
+                last_ts = 0.0
+        return (time.time() - last_ts) >= self._scan_interval_seconds()
 
     def refresh_market_regime(self) -> None:
         """
@@ -1398,7 +1439,7 @@ class IntelligentTrader:
             if is_crypto_symbol(str(symbol)):
                 slot_ok, slot_why = crypto_slot_available(
                     usable,
-                    max_crypto=self.max_crypto_positions,
+                    max_crypto=self._max_crypto_n(),
                 )
                 if not slot_ok:
                     print(f"   ⏸️  Skipping {symbol}: {slot_why}")
@@ -1486,7 +1527,7 @@ class IntelligentTrader:
 
                 # Calculate investment amount (position_size % of portfolio)
                 investment_amount = (
-                    self.portfolio.cash * self.position_size * size_mult
+                    self.portfolio.cash * self._position_size_frac() * size_mult
                 )
 
                 # Calculate shares to buy
@@ -1692,7 +1733,7 @@ class IntelligentTrader:
                 print(f"   ⚠️ Error selling {symbol}: {safe_exc_text(e, limit=50)}")
 
         # Buy missing opportunities if we have cash and room under max_positions
-        if available_pct >= self.position_size and not self._entries_blocked_this_cycle():
+        if available_pct >= self._position_size_frac() and not self._entries_blocked_this_cycle():
             for opp in top_opportunities:
                 symbol = opp['symbol']
 
@@ -1717,7 +1758,7 @@ class IntelligentTrader:
                 if is_crypto_symbol(str(symbol)):
                     slot_ok, slot_why = crypto_slot_available(
                         current_holdings,
-                        max_crypto=self.max_crypto_positions,
+                        max_crypto=self._max_crypto_n(),
                     )
                     if not slot_ok:
                         print(f"   ⏸️  Skipping {symbol}: {slot_why}")
@@ -1804,7 +1845,7 @@ class IntelligentTrader:
                         # Calculate position size
                         portfolio_value = self.portfolio.get_total_value()
                         max_investment = (
-                            portfolio_value * self.position_size * size_mult
+                            portfolio_value * self._position_size_frac() * size_mult
                         )
                         quantity = max_investment / price
 
@@ -1847,7 +1888,7 @@ class IntelligentTrader:
                                 portfolio_value = self.portfolio.get_total_value()
                                 available_pct = self.portfolio.cash / portfolio_value
 
-                                if available_pct < self.position_size:
+                                if available_pct < self._position_size_frac():
                                     break
 
                 except Exception as e:
@@ -2024,8 +2065,9 @@ class IntelligentTrader:
             print(f"   Total Trades: {len(self.portfolio.transactions)}")
 
             # Sleep until next trade interval
-            print(f"\n💤 Sleeping for {self.trade_interval}s...")
-            time.sleep(self.trade_interval)
+            sleep_s = self._trade_interval_seconds()
+            print(f"\n💤 Sleeping for {sleep_s:.0f}s...")
+            time.sleep(sleep_s)
 
 
 def main():
