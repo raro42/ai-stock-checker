@@ -376,6 +376,7 @@ async def desk_config_put(
     """
     from stock_checker.ops_audit import (
         audited_ops_action,
+        ops_save_audit_stamp_bit,
         ops_save_body_detail,
         record_ops_skipped,
     )
@@ -537,18 +538,30 @@ async def desk_config_put(
         raise HTTPException(status_code=503, detail=fail_msg)
     # FinRobot + portfolio AI: toast speaks ownership + · agree (stamp=open
     # match). Warn-only named own_sfx hid calm legacy confirm and named agree.
+    # xang1234 incomplete-publish: also speak · ok when the accepted stamp
+    # landed (last-action accepted · ok parity) or · thin when write ok but
+    # stamp miss (quiet Saved hid hanging pending · hang glance).
     toast_own = ops_save_ownership_toast_bit(ops_own) or ops_own_bit
+    audit_outcome = str(audit.get("outcome") or "accepted")
+    stamp_recorded = bool(audit.get("outcome_recorded"))
+    stamp_bit = ops_save_audit_stamp_bit(
+        outcome=audit_outcome, recorded=stamp_recorded
+    )
     own_sfx = f" · {toast_own}" if toast_own else ""
-    note = f"Saved{own_sfx}. Trader applies on the next loop iteration (~trade interval)."
+    stamp_sfx = f" · {stamp_bit}" if stamp_bit else ""
+    note = (
+        f"Saved{own_sfx}{stamp_sfx}. "
+        "Trader applies on the next loop iteration (~trade interval)."
+    )
     if impact:
         if session_bit:
             note = (
-                f"Saved ({impact} · {session_bit}{own_sfx}). "
+                f"Saved ({impact} · {session_bit}{own_sfx}{stamp_sfx}). "
                 "Trader applies on the next loop iteration (~trade interval)."
             )
         else:
             note = (
-                f"Saved ({impact}{own_sfx}). "
+                f"Saved ({impact}{own_sfx}{stamp_sfx}). "
                 "Trader applies on the next loop iteration (~trade interval)."
             )
     return {
@@ -556,8 +569,9 @@ async def desk_config_put(
         "source": "file",
         "ok": True,
         "action_id": audit.get("action_id") or "",
-        "audit_outcome": audit.get("outcome") or "accepted",
-        "audit_outcome_recorded": bool(audit.get("outcome_recorded")),
+        "audit_outcome": audit_outcome,
+        "audit_outcome_recorded": stamp_recorded,
+        "audit_stamp_bit": stamp_bit,
         "changed": changed,
         "changed_bit": impact,
         "changed_impact_severity": severity,

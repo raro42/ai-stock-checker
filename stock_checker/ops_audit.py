@@ -302,6 +302,30 @@ def last_ops_action(
     return None
 
 
+def ops_save_audit_stamp_bit(
+    *,
+    outcome: str | None,
+    recorded: bool | None,
+) -> str:
+    """Save toast mood for the accepted audit stamp (display only).
+
+    Last-action already speaks ``accepted · ok``. The Save JSON/toast used to
+    say bare ``audited`` (or stay quiet) — friends could not tell whether the
+    glance would show a terminal stamp. When ``outcome=accepted`` and the
+    accepted row landed, speak ``ok`` (toast↔glance mood parity after hang /
+    skip / fail / accepted · ok). When the config write succeeded but the
+    accepted stamp did not record, speak ``thin`` so a quiet ``Saved`` cannot
+    hide a hanging ``pending · hang`` glance (xang1234 scoreboard-replay
+    empty/partial fail + portfolio AI speak-both-sides incomplete-publish).
+    Non-accepted outcomes stay silent (hang/skip/fail toasts own those moods).
+    """
+    if str(outcome or "").strip() != "accepted":
+        return ""
+    if recorded is False:
+        return "thin"
+    return "ok"
+
+
 def ops_skip_reason_label(row: dict[str, Any] | None) -> str:
     """Compact why for a ``skipped`` row (xang1234 #599/#623 skip-says-why).
 

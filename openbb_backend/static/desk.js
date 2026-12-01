@@ -108,12 +108,21 @@
             setStatus(String(detail), "is-err");
             return;
           }
-          var auditBit =
-            result.data.audit_outcome === "accepted"
-              ? " · audited"
-              : result.data.action_id
-                ? " · audit " + String(result.data.audit_outcome || "?")
-                : "";
+          // xang1234 incomplete-publish + FinRobot/portfolio AI: toast · ok
+          // matches last-action accepted · ok; stamp miss speaks · thin (not
+          // bare · audited, which hid hanging pending · hang on glance).
+          var stamp =
+            result.data.audit_stamp_bit ||
+            (result.data.audit_outcome === "accepted"
+              ? result.data.audit_outcome_recorded === false
+                ? "thin"
+                : "ok"
+              : "");
+          var auditBit = stamp
+            ? " · " + String(stamp)
+            : result.data.action_id
+              ? " · audit " + String(result.data.audit_outcome || "?")
+              : "";
           // xang1234 #636: speak which knobs this Save affected (not bare AI mode).
           var impactBit =
             result.data.changed_bit
@@ -131,7 +140,7 @@
               ownBit +
               auditBit +
               " · applies on next trader loop",
-            "is-ok"
+            stamp === "thin" ? "is-err" : "is-ok"
           );
         });
     }

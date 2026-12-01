@@ -1089,6 +1089,9 @@ def test_desk_config_api_put(tmp_path: Path, monkeypatch):
     assert abs(ok.json()["commission_rate"] - 0.0025) < 1e-9
     assert ok.json().get("audit_outcome") == "accepted"
     assert ok.json().get("action_id")
+    assert ok.json().get("audit_outcome_recorded") is True
+    assert ok.json().get("audit_stamp_bit") == "ok"
+    assert " · ok" in str(ok.json().get("note") or "")
     # xang1234 #636: Save response + glance speak which knobs moved.
     assert isinstance(ok.json().get("changed"), list)
     assert ok.json().get("changed")
@@ -1406,6 +1409,8 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
     legacy_body = legacy_put.json()
     assert legacy_body.get("ops_shared_ownership_bit") == "ops shared · agree"
     assert "ops shared · agree" in str(legacy_body.get("note") or "")
+    assert legacy_body.get("audit_stamp_bit") == "ok"
+    assert " · ok" in str(legacy_body.get("note") or "")
     # Static Ops Save must not drop ?account= (surface≠mutation stamp).
     desk_js = (
         Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "desk.js"
@@ -1413,6 +1418,10 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
     assert "function opsConfigUrl(" in desk_js
     assert 'params.get("account")' in desk_js
     assert "ops_shared_ownership_bit" in desk_js
+    # Toast · ok / · thin (not bare · audited) — last-action accepted · ok parity.
+    assert "audit_stamp_bit" in desk_js
+    assert '" · audited"' not in desk_js
+    assert 'stamp === "thin"' in desk_js
 
 
 def test_desk_ops_soft_allow_lead_row_tag(tmp_path: Path, monkeypatch):

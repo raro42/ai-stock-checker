@@ -382,6 +382,19 @@ def test_format_last_ops_action_bit_accepted_speaks_ok():
     assert "accepted · ok" in bit
 
 
+def test_ops_save_audit_stamp_bit_ok_vs_thin():
+    """xang1234 incomplete-publish: toast · ok / · thin for accepted stamp."""
+    from stock_checker.ops_audit import ops_save_audit_stamp_bit
+
+    assert ops_save_audit_stamp_bit(outcome="accepted", recorded=True) == "ok"
+    assert ops_save_audit_stamp_bit(outcome="accepted", recorded=None) == "ok"
+    assert ops_save_audit_stamp_bit(outcome="accepted", recorded=False) == "thin"
+    assert ops_save_audit_stamp_bit(outcome="error", recorded=True) == ""
+    assert ops_save_audit_stamp_bit(outcome="skipped", recorded=False) == ""
+    assert ops_save_audit_stamp_bit(outcome="requested", recorded=True) == ""
+    assert ops_save_audit_stamp_bit(outcome="", recorded=True) == ""
+
+
 def test_format_last_ops_action_bit_error_says_why():
     """xang1234 #621 + toast · fail: error mood + optional write-fail why."""
     now = datetime(2026, 10, 14, 5, 0, 0, tzinfo=timezone.utc)
