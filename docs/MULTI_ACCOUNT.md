@@ -22,7 +22,7 @@ Goal: friends compete with separate paper portfolios and see how books evolve, w
 | Missing share | When any named shell is missing, Overview + CLI + `/desk/api/leaderboard` also speak ownership `N missing · hot|quiet · P%` of named books (hot ≥50% · quiet ≤25%; legacy excluded) so absolute `N missing` ≠ most of the race |
 | Missing vs ready | When missing share already spoke, a lean fold also speaks `vs N ready · strong|thin · P%` (strong ≥75% · thin <50%; primary strip stays absolute+share) so missing% alone does not hide usable race peers; fold may also speak ownership lead/size (named `missing|ready` sides), severity lean, share Δ, `Δ lead · missing|ready`, and `Δ lead size · N×` (+ named `%` sides) when those meters fire |
 | Shared market state | Scan archives, soft-allow, Yahoo rings, Ops knobs on `DATA_DIR` root |
-| Ops ownership | Ops page + `GET /desk/api/config` speak `ops shared` / `ops shared · viewing <id>` (warn when a named book is open) — Save always hits shared `trader_config.json`, not `accounts/<id>/` (FinRobot task-ownership adapted; no login) |
+| Ops ownership | Ops page + `GET /desk/api/config` speak `ops shared` / `ops shared · viewing <id>` (warn when a named book is open) — Save always hits shared `trader_config.json`, not `accounts/<id>/`; Ops JS keeps `?account=` on dry-run/Save so audit `viewing` matches the open surface; Save/dry-run JSON + toast speak `ops_scope=shared` + ownership bit (FinRobot task-ownership adapted; no login) |
 | Trader | Still one `intelligent-trader` on the shared host book (Mode A) |
 
 `<id>`: lowercase `[a-z][a-z0-9_-]{0,31}` (e.g. `anna`, `ben`, `desk`).

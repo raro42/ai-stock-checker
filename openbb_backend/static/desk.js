@@ -72,9 +72,29 @@
         });
     }
 
+    // FinRobot task-ownership: keep Mode A ?account= on Save/dry-run so audit
+    // viewing matches the open Ops surface (mutation scope stays shared root).
+    function opsConfigUrl(extraQuery) {
+      var params = new URLSearchParams(window.location.search || "");
+      var account = String(params.get("account") || "").trim();
+      var q = new URLSearchParams();
+      if (account) {
+        q.set("account", account);
+      }
+      if (extraQuery) {
+        Object.keys(extraQuery).forEach(function (key) {
+          if (extraQuery[key] != null && extraQuery[key] !== "") {
+            q.set(key, String(extraQuery[key]));
+          }
+        });
+      }
+      var qs = q.toString();
+      return qs ? "/desk/api/config?" + qs : "/desk/api/config";
+    }
+
     function putConfig(body) {
       setStatus("Saving…", null);
-      return fetch("/desk/api/config", {
+      return fetch(opsConfigUrl(), {
         method: "PUT",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify(body),
@@ -99,10 +119,16 @@
             result.data.changed_bit
               ? " · " + String(result.data.changed_bit)
               : "";
+          // FinRobot ownership: named ?account= Save still hits shared knobs.
+          var ownBit =
+            result.data.ops_shared_ownership_bit
+              ? " · " + String(result.data.ops_shared_ownership_bit)
+              : "";
           setStatus(
             "Saved · AI " +
               result.data.ai_mode +
               impactBit +
+              ownBit +
               auditBit +
               " · applies on next trader loop",
             "is-ok"
@@ -119,7 +145,7 @@
       setStatus("Checking Save impact…", null);
 
       // xang1234 #636: dry-run first; hot book/fee/promote asks confirm before write.
-      fetch("/desk/api/config?dry_run=1", {
+      fetch(opsConfigUrl({ dry_run: "1" }), {
         method: "PUT",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify(body),

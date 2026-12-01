@@ -421,6 +421,12 @@ async def desk_config_put(
     session_bit = format_config_save_session_bit(open_cash)
     confirm = format_config_save_confirm(changed, open_cash=open_cash)
 
+    from stock_checker.paper_accounts import ops_shared_ownership
+
+    ops_own = ops_shared_ownership(viewing=_desk_account_id(request))
+    ops_own_bit = str(ops_own.get("bit") or "ops shared")
+    ops_own_warn = bool(ops_own.get("warn"))
+
     # xang1234 #636: preview impact before Run/Save — no audit noise on dry-run.
     if dry_run:
         return {
@@ -434,6 +440,9 @@ async def desk_config_put(
             "open_cash": open_cash,
             "session_bit": session_bit,
             "mid_session": bool(session_bit),
+            "ops_scope": "shared",
+            "ops_shared_ownership_bit": ops_own_bit,
+            "ops_shared_ownership_warn": ops_own_warn,
             "note": (
                 confirm
                 or (
@@ -468,9 +477,6 @@ async def desk_config_put(
         detail["open_cash"] = open_cash
     # FinRobot task-ownership: stamp which Mode A surface initiated the
     # shared Save (viewing ≠ mutation scope; always ops_scope=shared).
-    from stock_checker.paper_accounts import ops_shared_ownership
-
-    ops_own = ops_shared_ownership(viewing=_desk_account_id(request))
     view_bit = ops_own.get("viewing")
     if view_bit:
         detail["viewing"] = view_bit
@@ -495,16 +501,17 @@ async def desk_config_put(
             status_code=503,
             detail="Ops audit unavailable — config not saved",
         )
-    note = "Saved. Trader applies on the next loop iteration (~trade interval)."
+    own_sfx = f" · {ops_own_bit}" if ops_own_warn else ""
+    note = f"Saved{own_sfx}. Trader applies on the next loop iteration (~trade interval)."
     if impact:
         if session_bit:
             note = (
-                f"Saved ({impact} · {session_bit}). "
+                f"Saved ({impact} · {session_bit}{own_sfx}). "
                 "Trader applies on the next loop iteration (~trade interval)."
             )
         else:
             note = (
-                f"Saved ({impact}). "
+                f"Saved ({impact}{own_sfx}). "
                 "Trader applies on the next loop iteration (~trade interval)."
             )
     return {
@@ -520,6 +527,9 @@ async def desk_config_put(
         "open_cash": open_cash,
         "session_bit": session_bit,
         "mid_session": bool(session_bit),
+        "ops_scope": "shared",
+        "ops_shared_ownership_bit": ops_own_bit,
+        "ops_shared_ownership_warn": ops_own_warn,
         "note": note,
     }
 

@@ -1331,17 +1331,39 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
     assert body.get("ops_shared_ownership_bit") == "ops shared · viewing anna"
     assert body.get("ops_shared_ownership_warn") is True
     # Save still hits shared trader_config; audit stamps viewing + ops_scope.
+    # Response also speaks ownership so the toast cannot look per-ledger.
     put = client.put(
         "/desk/api/config?account=anna",
         json={"ai_mode": "validate", "ai_model": "gemma4:latest"},
     )
     assert put.status_code == 200, put.text
+    put_body = put.json()
+    assert put_body.get("ops_scope") == "shared"
+    assert put_body.get("ops_shared_ownership_bit") == "ops shared · viewing anna"
+    assert put_body.get("ops_shared_ownership_warn") is True
+    assert "ops shared · viewing anna" in str(put_body.get("note") or "")
+    dry = client.put(
+        "/desk/api/config?account=anna&dry_run=1",
+        json={"ai_mode": "off", "ai_model": "gemma4:latest"},
+    )
+    assert dry.status_code == 200, dry.text
+    dry_body = dry.json()
+    assert dry_body.get("ops_scope") == "shared"
+    assert dry_body.get("ops_shared_ownership_bit") == "ops shared · viewing anna"
+    assert dry_body.get("ops_shared_ownership_warn") is True
     from stock_checker.ops_audit import last_ops_action
 
     last = last_ops_action(tmp_path, kind="config")
     detail = (last or {}).get("detail") or {}
     assert detail.get("ops_scope") == "shared"
     assert detail.get("viewing") == "anna"
+    # Static Ops Save must not drop ?account= (surface≠mutation stamp).
+    desk_js = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "desk.js"
+    ).read_text(encoding="utf-8")
+    assert "function opsConfigUrl(" in desk_js
+    assert 'params.get("account")' in desk_js
+    assert "ops_shared_ownership_bit" in desk_js
 
 
 def test_desk_ops_soft_allow_lead_row_tag(tmp_path: Path, monkeypatch):
