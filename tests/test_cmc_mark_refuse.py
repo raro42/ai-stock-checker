@@ -141,6 +141,88 @@ def test_get_top_movers_isolates_bool_prints(monkeypatch) -> None:
     assert out["losers"][0]["change_24h"] == pytest.approx(-6.0)
 
 
+def test_get_top_movers_local_sort_ignores_api_order(monkeypatch) -> None:
+    """Listing API desc order ≠ coldest losers first — local sort keys fix that."""
+    payload = {
+        "data": {
+            "cryptoCurrencyList": [
+                # Deliberately scrambled vs honest gainers/losers rank.
+                {
+                    "symbol": "MILD_UP",
+                    "name": "MildUp",
+                    "quotes": [
+                        {
+                            "price": 1.0,
+                            "percentChange24h": 6.0,
+                            "volume24h": 1,
+                            "marketCap": 1,
+                        }
+                    ],
+                },
+                {
+                    "symbol": "HOT",
+                    "name": "Hot",
+                    "quotes": [
+                        {
+                            "price": 2.0,
+                            "percentChange24h": 20.0,
+                            "volume24h": 1,
+                            "marketCap": 1,
+                        }
+                    ],
+                },
+                {
+                    "symbol": "MILD_DN",
+                    "name": "MildDn",
+                    "quotes": [
+                        {
+                            "price": 3.0,
+                            "percentChange24h": -6.0,
+                            "volume24h": 1,
+                            "marketCap": 1,
+                        }
+                    ],
+                },
+                {
+                    "symbol": "COLD",
+                    "name": "Cold",
+                    "quotes": [
+                        {
+                            "price": 4.0,
+                            "percentChange24h": -18.0,
+                            "volume24h": 1,
+                            "marketCap": 1,
+                        }
+                    ],
+                },
+                {
+                    "symbol": "FLATISH",
+                    "name": "Flatish",
+                    "quotes": [
+                        {
+                            "price": 5.0,
+                            "percentChange24h": 1.0,
+                            "volume24h": 1,
+                            "marketCap": 1,
+                        }
+                    ],
+                },
+            ]
+        }
+    }
+    resp = MagicMock()
+    resp.raise_for_status = MagicMock()
+    resp.json = MagicMock(return_value=payload)
+    session = MagicMock()
+    session.get = MagicMock(return_value=resp)
+
+    fetcher = CoinMarketCapFetcher()
+    fetcher.session = session
+    out = fetcher.get_top_movers()
+    assert [c["symbol"] for c in out["gainers"]] == ["HOT", "MILD_UP"]
+    assert [c["symbol"] for c in out["losers"]] == ["COLD", "MILD_DN"]
+
+
 def test_get_trending_isolates_bool_prints(monkeypatch) -> None:
     payload = {
         "data": {

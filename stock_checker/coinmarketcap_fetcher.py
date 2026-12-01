@@ -268,6 +268,12 @@ class CoinMarketCapFetcher:
                     elif coin_data['change_24h'] < -5.0:  # Significant losers
                         losers.append(coin_data)
 
+            # API may return percent_change_24h desc overall, but losers are not
+            # coldest-first inside their bucket — and hand-mutated rows must not
+            # invent True→±1% rank (parity with spotlight sort keys).
+            gainers.sort(key=change_24h_gainer_sort_key, reverse=True)
+            losers.sort(key=change_24h_loser_sort_key)
+
             slice_n = DEFAULT_TOP_MOVERS_SLICE
             return {
                 'gainers': gainers[:slice_n],
