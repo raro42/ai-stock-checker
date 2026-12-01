@@ -413,6 +413,30 @@ def test_pending_thin_matches_toast_thin_mood():
     assert "no outcome" not in glance
 
 
+def test_stamp_miss_ownership_thin_not_agree():
+    """Stamp miss: ownership · thin (not · agree) matches toast incomplete-publish."""
+    from stock_checker.paper_accounts import (
+        ops_save_ownership_thin_bit,
+        ops_save_ownership_toast_bit,
+        ops_shared_ownership,
+    )
+
+    toast = ops_save_audit_stamp_bit(outcome="accepted", recorded=False)
+    assert toast == "thin"
+    own = ops_shared_ownership(viewing=None)
+    thin_own = ops_save_ownership_thin_bit(own)
+    agree_own = ops_save_ownership_toast_bit(own)
+    assert thin_own == "ops shared · thin"
+    assert agree_own == "ops shared · agree"
+    # agree · thin clash must not ship on stamp miss.
+    assert "agree" not in thin_own
+    assert thin_own.endswith(" · thin")
+    named = ops_shared_ownership(viewing="anna")
+    assert ops_save_ownership_thin_bit(named) == (
+        "ops shared · viewing anna · thin"
+    )
+
+
 def test_format_last_ops_action_bit_error_says_why():
     """xang1234 #621 + toast · fail: error mood + optional write-fail why."""
     now = datetime(2026, 10, 14, 5, 0, 0, tzinfo=timezone.utc)

@@ -111,6 +111,8 @@
           // xang1234 incomplete-publish + FinRobot/portfolio AI: toast · ok
           // matches last-action accepted · ok; stamp miss speaks · thin (not
           // bare · audited, which hid hanging pending · hang on glance).
+          // Server ownership bit already carries · thin on stamp miss — do
+          // not append · thin again beside · agree (agree · thin clash).
           var stamp =
             result.data.audit_stamp_bit ||
             (result.data.audit_outcome === "accepted"
@@ -118,11 +120,6 @@
                 ? "thin"
                 : "ok"
               : "");
-          var auditBit = stamp
-            ? " · " + String(stamp)
-            : result.data.action_id
-              ? " · audit " + String(result.data.audit_outcome || "?")
-              : "";
           // xang1234 #636: speak which knobs this Save affected (not bare AI mode).
           var impactBit =
             result.data.changed_bit
@@ -133,6 +130,16 @@
             result.data.ops_shared_ownership_bit
               ? " · " + String(result.data.ops_shared_ownership_bit)
               : "";
+          var ownHasThin = ownBit.indexOf(" · thin") >= 0;
+          var auditBit = "";
+          if (stamp === "ok") {
+            auditBit = " · ok";
+          } else if (stamp === "thin" && !ownHasThin) {
+            auditBit = " · thin";
+          } else if (!stamp && result.data.action_id) {
+            auditBit =
+              " · audit " + String(result.data.audit_outcome || "?");
+          }
           setStatus(
             "Saved · AI " +
               result.data.ai_mode +

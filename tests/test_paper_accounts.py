@@ -43,6 +43,7 @@ from stock_checker.paper_accounts import (
     ops_save_ownership_hang_bit,
     ops_save_ownership_preview_bit,
     ops_save_ownership_skip_bit,
+    ops_save_ownership_thin_bit,
     ops_save_ownership_toast_bit,
     ops_shared_ownership,
     shared_desk_pin,
@@ -104,7 +105,7 @@ def test_ops_shared_ownership() -> None:
     assert desk["viewing"] == "desk"
 
     # Dry-run · preview; skip · skip; hang · hang; fail · fail; Save · agree;
-    # pin stays absolute.
+    # stamp-miss · thin; pin stays absolute.
     assert ops_save_ownership_preview_bit(legacy) == "ops shared · preview"
     assert (
         ops_save_ownership_preview_bit(named)
@@ -149,6 +150,20 @@ def test_ops_shared_ownership() -> None:
     assert ops_save_ownership_toast_bit(None) == ""
     assert ops_save_ownership_toast_bit({"bit": "ops shared · agree"}) == (
         "ops shared · agree"
+    )
+    assert ops_save_ownership_thin_bit(legacy) == "ops shared · thin"
+    assert (
+        ops_save_ownership_thin_bit(named)
+        == "ops shared · viewing anna · thin"
+    )
+    assert ops_save_ownership_thin_bit(None) == ""
+    assert ops_save_ownership_thin_bit({"bit": "ops shared · thin"}) == (
+        "ops shared · thin"
+    )
+    # Stamp-miss must not look stamp=open (agree · thin clash).
+    assert "agree" not in ops_save_ownership_thin_bit(legacy)
+    assert ops_save_ownership_thin_bit(legacy) != ops_save_ownership_toast_bit(
+        legacy
     )
 
 

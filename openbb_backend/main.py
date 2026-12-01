@@ -432,6 +432,7 @@ async def desk_config_put(
         ops_save_ownership_hang_bit,
         ops_save_ownership_preview_bit,
         ops_save_ownership_skip_bit,
+        ops_save_ownership_thin_bit,
         ops_save_ownership_toast_bit,
         ops_shared_ownership,
     )
@@ -541,14 +542,21 @@ async def desk_config_put(
     # xang1234 incomplete-publish: also speak · ok when the accepted stamp
     # landed (last-action accepted · ok parity) or · thin when write ok but
     # stamp miss (quiet Saved hid hanging pending · hang glance).
-    toast_own = ops_save_ownership_toast_bit(ops_own) or ops_own_bit
+    # Stamp-miss must not keep · agree beside · thin (agree claims stamp=open).
     audit_outcome = str(audit.get("outcome") or "accepted")
     stamp_recorded = bool(audit.get("outcome_recorded"))
     stamp_bit = ops_save_audit_stamp_bit(
         outcome=audit_outcome, recorded=stamp_recorded
     )
-    own_sfx = f" · {toast_own}" if toast_own else ""
-    stamp_sfx = f" · {stamp_bit}" if stamp_bit else ""
+    if stamp_bit == "thin":
+        toast_own = ops_save_ownership_thin_bit(ops_own) or ops_own_bit
+        own_sfx = f" · {toast_own}" if toast_own else " · thin"
+        # Ownership already carries · thin (hang/skip/fail mood parity).
+        stamp_sfx = ""
+    else:
+        toast_own = ops_save_ownership_toast_bit(ops_own) or ops_own_bit
+        own_sfx = f" · {toast_own}" if toast_own else ""
+        stamp_sfx = f" · {stamp_bit}" if stamp_bit else ""
     note = (
         f"Saved{own_sfx}{stamp_sfx}. "
         "Trader applies on the next loop iteration (~trade interval)."

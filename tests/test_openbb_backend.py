@@ -1422,6 +1422,49 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
     assert "audit_stamp_bit" in desk_js
     assert '" · audited"' not in desk_js
     assert 'stamp === "thin"' in desk_js
+    # Stamp-miss ownership · thin must not double-append · thin beside agree.
+    assert "ownHasThin" in desk_js
+
+
+def test_desk_config_api_put_stamp_miss_ownership_thin(
+    tmp_path: Path, monkeypatch
+):
+    """Stamp miss: Save toast ownership · thin (not · agree · thin clash)."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+
+    def _thin_audit(data_dir, *, kind, detail, act):
+        saved = act()
+        return saved, {
+            "blocked": False,
+            "action_id": "thin-test",
+            "outcome": "accepted",
+            "outcome_recorded": False,
+        }
+
+    monkeypatch.setattr(
+        "stock_checker.ops_audit.audited_ops_action", _thin_audit
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    put = client.put(
+        "/desk/api/config?account=anna",
+        json={"ai_mode": "validate", "ai_model": "gemma4:latest"},
+    )
+    assert put.status_code == 200, put.text
+    body = put.json()
+    assert body.get("audit_stamp_bit") == "thin"
+    assert body.get("audit_outcome_recorded") is False
+    assert body.get("ops_shared_ownership_bit") == (
+        "ops shared · viewing anna · thin"
+    )
+    note = str(body.get("note") or "")
+    assert "ops shared · viewing anna · thin" in note
+    assert "agree" not in note
+    # Ownership already carries · thin — note must not speak · agree · thin.
+    assert " · thin · thin" not in note
 
 
 def test_desk_ops_soft_allow_lead_row_tag(tmp_path: Path, monkeypatch):

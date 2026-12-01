@@ -386,13 +386,26 @@ def ops_save_ownership_toast_bit(ops_own: Mapping[str, Any] | None) -> str:
 
     Pin stays absolute ``ops shared`` / ``ops shared · viewing <id>``. Dry-run
     speaks ``· preview``. Skipped no-op speaks ``· skip``. Hang/fail speak
-    ``· hang`` / ``· fail``. After a write that stamped the open surface, also
-    speak ``· agree`` so last-action ``shared · via · agree`` / bare
-    ``shared · agree`` is not hidden behind warn-only named toast (FinRobot +
-    portfolio AI speak-both-sides after last-action agree left Save status
-    clash-only).
+    ``· hang`` / ``· fail``. Stamp-miss Save speaks ``· thin`` (not agree).
+    After a write that stamped the open surface, also speak ``· agree`` so
+    last-action ``shared · via · agree`` / bare ``shared · agree`` is not
+    hidden behind warn-only named toast (FinRobot + portfolio AI
+    speak-both-sides after last-action agree left Save status clash-only).
     """
     return _ops_ownership_sfx_bit(ops_own, sfx="agree")
+
+
+def ops_save_ownership_thin_bit(ops_own: Mapping[str, Any] | None) -> str:
+    """Stamp-miss Ops Save toast bit — ownership + ``· thin`` (incomplete publish).
+
+    Pin stays absolute. Dry-run ``· preview`` · skip ``· skip`` · hang ``· hang`` ·
+    fail ``· fail`` · stamped Save ``· agree``. When config wrote but the
+    accepted audit stamp did not land, speak ``· thin`` — never ``· agree`` —
+    so quiet ownership cannot look stamp=open while last-action stays
+    ``pending · hang · thin`` (xang1234 #812 incomplete-publish + FinRobot /
+    portfolio AI speak-both-sides after Save toast ``· agree · thin`` clash).
+    """
+    return _ops_ownership_sfx_bit(ops_own, sfx="thin")
 
 
 def shared_desk_pin(
