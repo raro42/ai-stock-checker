@@ -69,7 +69,7 @@ def test_append_and_load_roundtrip(tmp_path: Path):
     assert last is not None
     assert last["outcome"] == "accepted"
     bit = format_last_ops_action_bit(last)
-    assert bit.startswith("last config · accepted ·")
+    assert bit.startswith("last config · accepted · ok ·")
     assert "fresh" in bit or "aging" in bit or "stale" in bit
     assert "T" not in bit.split(" · ")[-1]  # age band, not raw ISO
 
@@ -265,7 +265,7 @@ def test_format_last_ops_action_bit_accepted_speaks_changed_impact():
     assert ops_changed_impact_bit(row) == "Δ hot · AI · hold"
     assert ops_changed_impact_warn(row) is True
     bit = format_last_ops_action_bit(row, now=now)
-    assert bit.startswith("last config · accepted · Δ hot · AI · hold ·")
+    assert bit.startswith("last config · accepted · ok · Δ hot · AI · hold ·")
     assert "1h fresh" in bit
     # FinRobot ownership: stamped shared · via after outcome, before Δ.
     owned = {
@@ -280,7 +280,7 @@ def test_format_last_ops_action_bit_accepted_speaks_changed_impact():
     }
     owned_bit = format_last_ops_action_bit(owned, now=now)
     assert owned_bit.startswith(
-        "last config · accepted · shared · via anna · Δ hot · AI · hold ·"
+        "last config · accepted · ok · shared · via anna · Δ hot · AI · hold ·"
     )
     # Mid-session after hot Δ when open_cash was recorded at Save time.
     mid_row = {
@@ -339,7 +339,7 @@ def test_format_last_ops_action_bit_accepted_speaks_changed_impact():
         now=now,
     )
     assert "Δ" not in bare
-    assert bare.startswith("last config · accepted ·")
+    assert bare.startswith("last config · accepted · ok ·")
     assert ops_changed_impact_warn(
         {
             "kind": "config",
@@ -365,6 +365,21 @@ def test_safe_detail_keeps_changed_key_list(tmp_path: Path):
     assert accepted["detail"]["changed"] == ["ai_mode", "rs_gate"]
     bit = format_last_ops_action_bit(accepted)
     assert "Δ quiet · AI · RS" in bit
+
+
+def test_format_last_ops_action_bit_accepted_speaks_ok():
+    """FinRobot + portfolio AI: accepted · ok after hang/skip/fail moods."""
+    now = datetime(2026, 10, 14, 5, 0, 0, tzinfo=timezone.utc)
+    bit = format_last_ops_action_bit(
+        {
+            "kind": "config",
+            "outcome": "accepted",
+            "at": "2026-10-14T04:00:00Z",
+        },
+        now=now,
+    )
+    assert bit == "last config · accepted · ok · 1h fresh"
+    assert "accepted · ok" in bit
 
 
 def test_format_last_ops_action_bit_error_says_why():
@@ -457,7 +472,7 @@ def test_format_last_ops_action_bit_pending_for_hanging_requested():
         },
         now=now,
     )
-    assert accepted == "last config · accepted · 29s fresh"
+    assert accepted == "last config · accepted · ok · 29s fresh"
 
 
 def test_ops_outcome_age_line_fresh_aging_stale():
@@ -488,7 +503,7 @@ def test_ops_outcome_age_line_fresh_aging_stale():
             },
             now=now,
         )
-        == "last config · accepted · 8d stale"
+        == "last config · accepted · ok · 8d stale"
     )
 
 
@@ -513,7 +528,7 @@ def test_ops_outcome_vs_file_clash_when_bands_disagree():
     assert not ops_outcome_vs_file_warn("agree · file fresh")
     assert (
         format_last_ops_action_bit(accepted, now=now, config_mtime=same)
-        == "last config · accepted · 3h fresh · agree · file fresh"
+        == "last config · accepted · ok · 3h fresh · agree · file fresh"
     )
     # File stale while audit fresh → dual-clock clash + … + share Δ + share vs Δ align.
     stale_file = now - timedelta(hours=OPS_OUTCOME_AGING_HOURS + 24)
@@ -528,7 +543,7 @@ def test_ops_outcome_vs_file_clash_when_bands_disagree():
     )
     assert (
         format_last_ops_action_bit(accepted, now=now, config_mtime=stale_file)
-        == "last config · accepted · 3h fresh · clash · audit fresh · file stale · audit newer · wide · sides · 3h · 8d · sides Δ wide · 7d · audit 2% · file 98% · sides share Δ wide · -96pp · sides share vs Δ align · wide"
+        == "last config · accepted · ok · 3h fresh · clash · audit fresh · file stale · audit newer · wide · sides · 3h · 8d · sides Δ wide · 7d · audit 2% · file 98% · sides share Δ wide · -96pp · sides share vs Δ align · wide"
     )
     # Aging file vs fresh audit — thin age Δ + wide share Δ (crossed) stays silent on share vs Δ.
     aging_file = now - timedelta(hours=OPS_OUTCOME_FRESH_HOURS + 2)
@@ -543,7 +558,7 @@ def test_ops_outcome_vs_file_clash_when_bands_disagree():
     )
     assert (
         format_last_ops_action_bit(accepted, now=now, config_mtime=aging_file)
-        == "last config · accepted · 3h fresh · clash · audit fresh · file aging · audit newer · thin · sides · 3h · 26h · sides Δ thin · 23h · audit 10% · file 90% · sides share Δ wide · -80pp"
+        == "last config · accepted · ok · 3h fresh · clash · audit fresh · file aging · audit newer · thin · sides · 3h · 26h · sides Δ thin · 23h · audit 10% · file 90% · sides share Δ wide · -80pp"
     )
     # Mid age-|Δ| (24h..7d) keeps sides + share + share Δ — no sides Δ; share vs Δ clash × mid.
     mid_file = now - timedelta(hours=OPS_OUTCOME_FRESH_HOURS + 48)
@@ -623,7 +638,7 @@ def test_ops_outcome_vs_file_clash_when_bands_disagree():
         format_last_ops_action_bit(
             stale_accepted, now=now, config_mtime=stale_file
         )
-        == "last config · accepted · 8d stale · agree · file stale"
+        == "last config · accepted · ok · 8d stale · agree · file stale"
     )
     # Hanging requested never speaks file clash (refuse / no-outcome cover it).
     pending = {

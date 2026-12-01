@@ -896,7 +896,7 @@ def format_last_ops_action_bit(
     config_mtime: datetime | None = None,
     viewing: str | None = None,
 ) -> str:
-    """Compact Ops honesty line: ``last config · accepted · 3h fresh``.
+    """Compact Ops honesty line: ``last config · accepted · ok · 3h fresh``.
 
     A hanging ``requested`` row (no accepted/error yet) speaks
     ``pending · hang`` when still inside the refuse window (same mood as the
@@ -922,6 +922,11 @@ def format_last_ops_action_bit(
     recorded — bare ``error`` / reason-only hid toast↔glance failure mood after
     ``pending · hang`` / ``skipped · skip`` (xang1234 #621 + FinRobot /
     portfolio AI speak-both-sides).
+
+    An ``accepted`` row speaks ``accepted · ok`` (same calm mood as Save JSON
+    ``ok: true`` / ``Saved`` toast) so hang/skip/fail mood words are not
+    adverse-only on the glance (FinRobot / portfolio AI speak-both-sides after
+    ``error · fail`` left success bare).
 
     An ``accepted`` / hanging ``requested`` row with ``detail.changed`` speaks
     compact ``Δ AI · hold`` after the outcome (xang1234 #636 explain what a
@@ -984,6 +989,10 @@ def format_last_ops_action_bit(
         # Align with Save toast · fail (hang/skip mood parity).
         why = ops_error_reason_label(row)
         outcome = f"error · fail · {why}" if why else "error · fail"
+    elif outcome == "accepted":
+        # Align with Save ok:true / Saved toast (speak-both-sides after
+        # hang/skip/fail mood words).
+        outcome = "accepted · ok"
     impact = ""
     session = ""
     if raw_outcome in {"accepted", "requested"}:

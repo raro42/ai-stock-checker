@@ -1099,7 +1099,7 @@ def test_desk_config_api_put(tmp_path: Path, monkeypatch):
     assert got.status_code == 200
     assert got.json()["ai_mode"] == "validate"
     last_ops = str(got.json().get("last_ops_action") or "")
-    assert "last config · accepted" in last_ops
+    assert "last config · accepted · ok" in last_ops
     assert "Δ " in last_ops
 
 
