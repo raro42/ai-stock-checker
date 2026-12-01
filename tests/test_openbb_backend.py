@@ -1352,8 +1352,14 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
     assert dry.status_code == 200, dry.text
     dry_body = dry.json()
     assert dry_body.get("ops_scope") == "shared"
-    assert dry_body.get("ops_shared_ownership_bit") == "ops shared · viewing anna"
+    # Dry-run speaks · preview (pin absolute; Save · agree) — nothing stamped.
+    assert dry_body.get("ops_shared_ownership_bit") == (
+        "ops shared · viewing anna · preview"
+    )
     assert dry_body.get("ops_shared_ownership_warn") is True
+    assert "ops shared · viewing anna · preview" in str(
+        dry_body.get("note") or ""
+    )
     from stock_checker.ops_audit import last_ops_action
 
     last = last_ops_action(tmp_path, kind="config")

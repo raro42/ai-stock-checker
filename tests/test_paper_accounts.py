@@ -39,6 +39,7 @@ from stock_checker.paper_accounts import (
     ledger_summary,
     list_account_ids,
     normalize_account_id,
+    ops_save_ownership_preview_bit,
     ops_save_ownership_toast_bit,
     ops_shared_ownership,
     shared_desk_pin,
@@ -99,7 +100,16 @@ def test_ops_shared_ownership() -> None:
     assert desk["warn"] is True
     assert desk["viewing"] == "desk"
 
-    # Successful Save toast speaks · agree (stamp=open); pin stays absolute.
+    # Dry-run speaks · preview; Save speaks · agree; pin stays absolute.
+    assert ops_save_ownership_preview_bit(legacy) == "ops shared · preview"
+    assert (
+        ops_save_ownership_preview_bit(named)
+        == "ops shared · viewing anna · preview"
+    )
+    assert ops_save_ownership_preview_bit(None) == ""
+    assert ops_save_ownership_preview_bit(
+        {"bit": "ops shared · preview"}
+    ) == ("ops shared · preview")
     assert ops_save_ownership_toast_bit(legacy) == "ops shared · agree"
     assert (
         ops_save_ownership_toast_bit(named)

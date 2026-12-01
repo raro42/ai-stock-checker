@@ -427,6 +427,7 @@ async def desk_config_put(
     confirm = format_config_save_confirm(changed, open_cash=open_cash)
 
     from stock_checker.paper_accounts import (
+        ops_save_ownership_preview_bit,
         ops_save_ownership_toast_bit,
         ops_shared_ownership,
     )
@@ -436,8 +437,17 @@ async def desk_config_put(
     ops_own_warn = bool(ops_own.get("warn"))
 
     # xang1234 #636: preview impact before Run/Save — no audit noise on dry-run.
-    # Dry-run keeps absolute ownership (no · agree — nothing stamped yet).
+    # Dry-run speaks · preview (pin absolute; Save · agree) so nothing-stamped
+    # is not mistaken for either side (FinRobot + portfolio AI).
     if dry_run:
+        preview_own = ops_save_ownership_preview_bit(ops_own) or ops_own_bit
+        own_sfx = f" · {preview_own}" if preview_own else ""
+        if confirm:
+            note = f"{confirm}{own_sfx}"
+        elif impact:
+            note = f"Quiet Save ({impact}) — no confirm.{own_sfx}"
+        else:
+            note = f"No config changes — save would skip.{own_sfx}"
         return {
             "ok": True,
             "dry_run": True,
@@ -450,16 +460,9 @@ async def desk_config_put(
             "session_bit": session_bit,
             "mid_session": bool(session_bit),
             "ops_scope": "shared",
-            "ops_shared_ownership_bit": ops_own_bit,
+            "ops_shared_ownership_bit": preview_own,
             "ops_shared_ownership_warn": ops_own_warn,
-            "note": (
-                confirm
-                or (
-                    f"Quiet Save ({impact}) — no confirm."
-                    if impact
-                    else "No config changes — save would skip."
-                )
-            ),
+            "note": note,
         }
 
     # xang1234 #623: refuse before audit/write when Save would only skip;

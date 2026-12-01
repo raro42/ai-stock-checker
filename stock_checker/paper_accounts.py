@@ -320,23 +320,44 @@ def ops_shared_ownership(*, viewing: str | None = None) -> dict[str, Any]:
     }
 
 
-def ops_save_ownership_toast_bit(ops_own: Mapping[str, Any] | None) -> str:
-    """Successful Ops Save toast bit — ownership + stamp=open ``· agree``.
-
-    Pin / dry-run keep absolute ``ops shared`` / ``ops shared · viewing <id>``.
-    After a write that stamped the open surface, also speak ``· agree`` so
-    last-action ``shared · via · agree`` / bare ``shared · agree`` is not
-    hidden behind warn-only named toast (FinRobot + portfolio AI
-    speak-both-sides after last-action agree left Save status clash-only).
-    """
+def _ops_ownership_sfx_bit(
+    ops_own: Mapping[str, Any] | None, *, sfx: str
+) -> str:
+    """Append a calm ownership mood suffix; refuse double-append / empty."""
     if not isinstance(ops_own, Mapping):
         return ""
     bit = str(ops_own.get("bit") or "").strip()
     if not bit:
         return ""
-    if bit.endswith(" · agree"):
+    tail = f" · {sfx}"
+    if bit.endswith(tail):
         return bit
-    return f"{bit} · agree"
+    return f"{bit}{tail}"
+
+
+def ops_save_ownership_preview_bit(ops_own: Mapping[str, Any] | None) -> str:
+    """Dry-run Ops Save bit — ownership + ``· preview`` (nothing stamped yet).
+
+    Pin stays absolute ``ops shared`` / ``ops shared · viewing <id>``. Successful
+    Save speaks ``· agree``. Dry-run must not look like either — bare absolute
+    hid that this response is a preview (FinRobot + portfolio AI
+    speak-both-sides after Save toast ``· agree`` left dry-run clash-only with
+    the pin).
+    """
+    return _ops_ownership_sfx_bit(ops_own, sfx="preview")
+
+
+def ops_save_ownership_toast_bit(ops_own: Mapping[str, Any] | None) -> str:
+    """Successful Ops Save toast bit — ownership + stamp=open ``· agree``.
+
+    Pin stays absolute ``ops shared`` / ``ops shared · viewing <id>``. Dry-run
+    speaks ``· preview``. After a write that stamped the open surface, also
+    speak ``· agree`` so last-action ``shared · via · agree`` / bare
+    ``shared · agree`` is not hidden behind warn-only named toast (FinRobot +
+    portfolio AI speak-both-sides after last-action agree left Save status
+    clash-only).
+    """
+    return _ops_ownership_sfx_bit(ops_own, sfx="agree")
 
 
 def shared_desk_pin(
