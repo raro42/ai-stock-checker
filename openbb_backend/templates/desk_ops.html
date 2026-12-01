@@ -375,6 +375,8 @@
 <section class="block system" aria-labelledby="cfg-h">
   <h2 id="cfg-h">Trader config</h2>
   <p class="sub">Saved to <code>data/trader_config.json</code>. The paper trader hot-reloads each loop — AI, fees, book limits, promote filter. Scan/trade intervals still come from compose.</p>
+  <p class="ops-ownership{% if snap.ops_shared_ownership_warn %} warn{% endif %}"
+     title="FinRobot task-ownership adapted: Mode A ledgers are separate, but Ops Save always hits shared root trader_config.json — open ?account= does not own these knobs.">{{ snap.ops_shared_ownership_bit }}</p>
 
   <form id="ops-config" class="ops-form" data-ops-config>
     <div class="ops-grid">

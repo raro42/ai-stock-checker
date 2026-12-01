@@ -287,6 +287,39 @@ def _shared_desk_vs_open_sfx(status: str, view_ledger: str, *, ledger_spoke: boo
     return ""
 
 
+def ops_shared_ownership(*, viewing: str | None = None) -> dict[str, Any]:
+    """Mode A Ops knobs are shared — not owned by the open ``?account=`` ledger.
+
+    FinRobot equity web app task-ownership (fd81630): callers must not confuse
+    surface context with mutation scope. Here there is **no login**; Ops Save
+    always writes root ``data/trader_config.json`` (and audit under shared
+    ``data/``). When a named book is open, speak ``ops shared · viewing <id>``
+    (warn) so friends do not think Save is per-account. Legacy / no-view stay
+    calm ``ops shared``. Display / audit honesty only — not a new entry gate.
+    """
+    if viewing is None:
+        return {
+            "bit": "ops shared",
+            "warn": False,
+            "viewing": None,
+            "scope": "shared",
+        }
+    aid = normalize_account_id(viewing)
+    if not aid:
+        return {
+            "bit": "ops shared",
+            "warn": False,
+            "viewing": "legacy",
+            "scope": "shared",
+        }
+    return {
+        "bit": f"ops shared · viewing {aid}",
+        "warn": True,
+        "viewing": aid,
+        "scope": "shared",
+    }
+
+
 def shared_desk_pin(
     data_dir: Path | str,
     *,

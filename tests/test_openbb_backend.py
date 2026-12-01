@@ -1298,6 +1298,50 @@ def test_desk_ops_has_config_form(tmp_path: Path, monkeypatch):
     assert "ops-book-risk-h" in resp.text
     assert "book limits" in resp.text
     assert "not a calibrated market-top probability" in resp.text
+    assert "ops shared" in resp.text
+    assert "ops-ownership" in resp.text
+    cfg = client.get("/desk/api/config")
+    assert cfg.status_code == 200
+    assert cfg.json().get("ops_shared_ownership_bit") == "ops shared"
+    assert cfg.json().get("ops_shared_ownership_warn") is False
+
+
+def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
+    """FinRobot ownership: named ?account= warns that Ops Save stays shared."""
+    from stock_checker.paper_accounts import ensure_account_ledger
+
+    _seed_portfolio(tmp_path)
+    ensure_account_ledger(tmp_path, "anna")
+    (tmp_path / "accounts" / "anna" / "portfolio.json").write_text(
+        (tmp_path / "portfolio.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    resp = client.get("/desk/ops?account=anna")
+    assert resp.status_code == 200
+    assert "ops shared · viewing anna" in resp.text
+    assert "ops-ownership warn" in resp.text
+    cfg = client.get("/desk/api/config?account=anna")
+    assert cfg.status_code == 200
+    body = cfg.json()
+    assert body.get("ops_shared_ownership_bit") == "ops shared · viewing anna"
+    assert body.get("ops_shared_ownership_warn") is True
+    # Save still hits shared trader_config; audit stamps viewing + ops_scope.
+    put = client.put(
+        "/desk/api/config?account=anna",
+        json={"ai_mode": "validate", "ai_model": "gemma4:latest"},
+    )
+    assert put.status_code == 200, put.text
+    from stock_checker.ops_audit import last_ops_action
+
+    last = last_ops_action(tmp_path, kind="config")
+    detail = (last or {}).get("detail") or {}
+    assert detail.get("ops_scope") == "shared"
+    assert detail.get("viewing") == "anna"
 
 
 def test_desk_ops_soft_allow_lead_row_tag(tmp_path: Path, monkeypatch):

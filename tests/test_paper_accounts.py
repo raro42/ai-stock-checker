@@ -39,6 +39,7 @@ from stock_checker.paper_accounts import (
     ledger_summary,
     list_account_ids,
     normalize_account_id,
+    ops_shared_ownership,
     shared_desk_pin,
 )
 
@@ -70,6 +71,32 @@ def test_ledger_dir_and_ensure(tmp_path: Path) -> None:
     )
     assert account_label("") == "paper · legacy root"
     assert account_label("", missing=True) == "paper · legacy root"
+
+
+def test_ops_shared_ownership() -> None:
+    """FinRobot task-ownership: named ?account= does not own Ops Save scope."""
+    none = ops_shared_ownership()
+    assert none["bit"] == "ops shared"
+    assert none["warn"] is False
+    assert none["viewing"] is None
+    assert none["scope"] == "shared"
+
+    legacy = ops_shared_ownership(viewing="")
+    assert legacy["bit"] == "ops shared"
+    assert legacy["warn"] is False
+    assert legacy["viewing"] == "legacy"
+    assert legacy["scope"] == "shared"
+
+    named = ops_shared_ownership(viewing="Anna")
+    assert named["bit"] == "ops shared · viewing anna"
+    assert named["warn"] is True
+    assert named["viewing"] == "anna"
+    assert named["scope"] == "shared"
+
+    desk = ops_shared_ownership(viewing="desk")
+    assert desk["bit"] == "ops shared · viewing desk"
+    assert desk["warn"] is True
+    assert desk["viewing"] == "desk"
 
 
 def test_shared_desk_pin(tmp_path: Path) -> None:

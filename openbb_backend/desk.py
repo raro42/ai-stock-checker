@@ -40509,6 +40509,7 @@ def load_desk_snapshot(
         leaderboard_missing_share,
         ledger_dir,
         normalize_account_id,
+        ops_shared_ownership,
         shared_desk_pin,
     )
 
@@ -41652,6 +41653,7 @@ def load_desk_snapshot(
     leaderboard_rows = build_leaderboard(root)
     leaderboard_missing = leaderboard_missing_share(leaderboard_rows)
     desk_pin = shared_desk_pin(root, viewing=account_id)
+    ops_own = ops_shared_ownership(viewing=account_id)
 
     snap = {
         "brand": "AI Stock Checker",
@@ -41672,6 +41674,10 @@ def load_desk_snapshot(
         "shared_desk_pin_status": str(desk_pin.get("status") or ""),
         "shared_desk_pin_viewing": str(desk_pin.get("viewing") or ""),
         "shared_desk_pin_desk_vs_open": str(desk_pin.get("desk_vs_open") or ""),
+        "ops_shared_ownership": ops_own,
+        "ops_shared_ownership_bit": str(ops_own.get("bit") or ""),
+        "ops_shared_ownership_warn": bool(ops_own.get("warn")),
+        "ops_shared_ownership_viewing": str(ops_own.get("viewing") or ""),
         "leaderboard": leaderboard_rows,
         "leaderboard_missing": leaderboard_missing,
         "leaderboard_missing_bit": str(leaderboard_missing.get("bit") or ""),

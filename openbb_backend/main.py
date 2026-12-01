@@ -289,7 +289,7 @@ def paper_desk_leaderboard():
 
 
 @app.get("/desk/api/config")
-def desk_config_get():
+def desk_config_get(request: Request):
     """Editable trader knobs (no secrets)."""
     from stock_checker.ops_audit import (
         format_last_ops_action_bit,
@@ -299,12 +299,15 @@ def desk_config_get():
         ops_outcome_vs_file_warn,
         trader_config_mtime_utc,
     )
+    from stock_checker.paper_accounts import ops_shared_ownership
     from stock_checker.trader_config import config_precedence_status, load_trader_config
 
     cfg = load_trader_config(DATA_DIR)
     prec = config_precedence_status(DATA_DIR)
     last_save = last_ops_action(DATA_DIR, kind="config")
     cfg_mtime = trader_config_mtime_utc(DATA_DIR)
+    # FinRobot task-ownership adapted: open ?account= ≠ Ops mutation scope.
+    ops_own = ops_shared_ownership(viewing=_desk_account_id(request))
     return {
         **cfg,
         "source": str(prec.get("source") or "env"),
@@ -337,10 +340,14 @@ def desk_config_get():
             ops_outcome_vs_file_clash(last_save, config_mtime=cfg_mtime)
         ),
         "last_ops_impact_warn": ops_changed_impact_warn(last_save),
+        "ops_shared_ownership": ops_own,
+        "ops_shared_ownership_bit": str(ops_own.get("bit") or ""),
+        "ops_shared_ownership_warn": bool(ops_own.get("warn")),
         "note": (
             "Saved Ops row wins over compose/env for keys present in "
             "data/trader_config.json; intelligent-trader hot-reloads each loop. "
-            "Config saves audit-before-act (requested row before write)."
+            "Config saves audit-before-act (requested row before write). "
+            "Mode A: Ops knobs stay shared — open ?account= does not own Save."
         ),
     }
 
@@ -459,6 +466,15 @@ async def desk_config_put(
     detail["changed"] = changed
     if open_cash:
         detail["open_cash"] = open_cash
+    # FinRobot task-ownership: stamp which Mode A surface initiated the
+    # shared Save (viewing ≠ mutation scope; always ops_scope=shared).
+    from stock_checker.paper_accounts import ops_shared_ownership
+
+    ops_own = ops_shared_ownership(viewing=_desk_account_id(request))
+    view_bit = ops_own.get("viewing")
+    if view_bit:
+        detail["viewing"] = view_bit
+    detail["ops_scope"] = "shared"
 
     saved, audit = audited_ops_action(
         DATA_DIR,

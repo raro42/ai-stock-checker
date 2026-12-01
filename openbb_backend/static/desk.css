@@ -3271,6 +3271,18 @@ a:active {
 }
 
 /* Ops — editable trader knobs (interaction surface, not a card stack) */
+.ops-ownership {
+  margin: 0.35rem 0 0.75rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.88rem;
+  line-height: 1.35;
+  color: var(--muted, #5c6b5a);
+}
+
+.ops-ownership.warn {
+  color: var(--down);
+}
+
 .ops-form {
   margin: 1rem 0 1.5rem;
   padding: 0;
