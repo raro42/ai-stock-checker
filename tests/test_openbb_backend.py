@@ -1132,6 +1132,16 @@ def test_desk_config_api_put_refuses_pending_in_flight(tmp_path: Path, monkeypat
     assert refused.status_code == 409
     detail = str(refused.json().get("detail") or "")
     assert "in flight" in detail.lower()
+    # Hang toast speaks · hang (preview/skip/agree parity; shared ownership).
+    assert "ops shared · hang" in detail
+    named = client.put(
+        "/desk/api/config?account=anna",
+        json={"ai_mode": "validate", "fee_preset": "revolut_standard"},
+    )
+    assert named.status_code == 409
+    assert "ops shared · viewing anna · hang" in str(
+        named.json().get("detail") or ""
+    )
     # Prior saved row must remain (no silent overwrite).
     from stock_checker.trader_config import load_trader_config
 

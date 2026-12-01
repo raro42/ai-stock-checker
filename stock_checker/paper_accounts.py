@@ -359,15 +359,38 @@ def ops_save_ownership_skip_bit(ops_own: Mapping[str, Any] | None) -> str:
     return _ops_ownership_sfx_bit(ops_own, sfx="skip")
 
 
+def ops_save_ownership_hang_bit(ops_own: Mapping[str, Any] | None) -> str:
+    """Pending in-flight Ops Save bit — ownership + ``· hang`` (nothing written).
+
+    Pin stays absolute. Dry-run ``· preview`` · skip ``· skip`` · Save ``· agree``.
+    Fresh hanging ``requested`` audit refuses with 409; bare ``in flight`` hid
+    that the blocked Save still targets shared Ops (FinRobot + portfolio AI
+    speak-both-sides after skip/preview/agree left hang clash-only).
+    """
+    return _ops_ownership_sfx_bit(ops_own, sfx="hang")
+
+
+def ops_save_ownership_fail_bit(ops_own: Mapping[str, Any] | None) -> str:
+    """Audit-unavailable Ops Save bit — ownership + ``· fail`` (nothing written).
+
+    Pin stays absolute. Dry-run ``· preview`` · skip ``· skip`` · hang ``· hang`` ·
+    Save ``· agree``. Bare ``Ops audit unavailable`` hid shared mutation scope
+    on the 503 toast (FinRobot + portfolio AI speak-both-sides after hang left
+    fail clash-only).
+    """
+    return _ops_ownership_sfx_bit(ops_own, sfx="fail")
+
+
 def ops_save_ownership_toast_bit(ops_own: Mapping[str, Any] | None) -> str:
     """Successful Ops Save toast bit — ownership + stamp=open ``· agree``.
 
     Pin stays absolute ``ops shared`` / ``ops shared · viewing <id>``. Dry-run
-    speaks ``· preview``. Skipped no-op speaks ``· skip``. After a write that
-    stamped the open surface, also speak ``· agree`` so last-action
-    ``shared · via · agree`` / bare ``shared · agree`` is not hidden behind
-    warn-only named toast (FinRobot + portfolio AI speak-both-sides after
-    last-action agree left Save status clash-only).
+    speaks ``· preview``. Skipped no-op speaks ``· skip``. Hang/fail speak
+    ``· hang`` / ``· fail``. After a write that stamped the open surface, also
+    speak ``· agree`` so last-action ``shared · via · agree`` / bare
+    ``shared · agree`` is not hidden behind warn-only named toast (FinRobot +
+    portfolio AI speak-both-sides after last-action agree left Save status
+    clash-only).
     """
     return _ops_ownership_sfx_bit(ops_own, sfx="agree")
 

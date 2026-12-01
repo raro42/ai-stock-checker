@@ -427,6 +427,8 @@ async def desk_config_put(
     confirm = format_config_save_confirm(changed, open_cash=open_cash)
 
     from stock_checker.paper_accounts import (
+        ops_save_ownership_fail_bit,
+        ops_save_ownership_hang_bit,
         ops_save_ownership_preview_bit,
         ops_save_ownership_skip_bit,
         ops_save_ownership_toast_bit,
@@ -516,17 +518,22 @@ async def desk_config_put(
     )
     if audit.get("blocked") or saved is None:
         if audit.get("reason") == "pending_in_flight":
-            raise HTTPException(
-                status_code=409,
-                detail=(
-                    "Ops config save already in flight — wait for the pending "
-                    "audit outcome, then retry"
-                ),
+            # FinRobot + portfolio AI: hang toast speaks · hang (preview/skip/
+            # agree parity; bare "in flight" hid shared ownership).
+            hang_own = ops_save_ownership_hang_bit(ops_own) or ops_own_bit
+            hang_msg = (
+                "Ops config save already in flight — wait for the pending "
+                "audit outcome, then retry"
             )
-        raise HTTPException(
-            status_code=503,
-            detail="Ops audit unavailable — config not saved",
-        )
+            if hang_own:
+                hang_msg = f"{hang_msg} · {hang_own}"
+            raise HTTPException(status_code=409, detail=hang_msg)
+        # FinRobot + portfolio AI: fail toast speaks · fail (hang parity).
+        fail_own = ops_save_ownership_fail_bit(ops_own) or ops_own_bit
+        fail_msg = "Ops audit unavailable — config not saved"
+        if fail_own:
+            fail_msg = f"{fail_msg} · {fail_own}"
+        raise HTTPException(status_code=503, detail=fail_msg)
     # FinRobot + portfolio AI: toast speaks ownership + · agree (stamp=open
     # match). Warn-only named own_sfx hid calm legacy confirm and named agree.
     toast_own = ops_save_ownership_toast_bit(ops_own) or ops_own_bit

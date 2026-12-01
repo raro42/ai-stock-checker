@@ -39,6 +39,8 @@ from stock_checker.paper_accounts import (
     ledger_summary,
     list_account_ids,
     normalize_account_id,
+    ops_save_ownership_fail_bit,
+    ops_save_ownership_hang_bit,
     ops_save_ownership_preview_bit,
     ops_save_ownership_skip_bit,
     ops_save_ownership_toast_bit,
@@ -101,7 +103,8 @@ def test_ops_shared_ownership() -> None:
     assert desk["warn"] is True
     assert desk["viewing"] == "desk"
 
-    # Dry-run · preview; skip · skip; Save · agree; pin stays absolute.
+    # Dry-run · preview; skip · skip; hang · hang; fail · fail; Save · agree;
+    # pin stays absolute.
     assert ops_save_ownership_preview_bit(legacy) == "ops shared · preview"
     assert (
         ops_save_ownership_preview_bit(named)
@@ -119,6 +122,24 @@ def test_ops_shared_ownership() -> None:
     assert ops_save_ownership_skip_bit(None) == ""
     assert ops_save_ownership_skip_bit({"bit": "ops shared · skip"}) == (
         "ops shared · skip"
+    )
+    assert ops_save_ownership_hang_bit(legacy) == "ops shared · hang"
+    assert (
+        ops_save_ownership_hang_bit(named)
+        == "ops shared · viewing anna · hang"
+    )
+    assert ops_save_ownership_hang_bit(None) == ""
+    assert ops_save_ownership_hang_bit({"bit": "ops shared · hang"}) == (
+        "ops shared · hang"
+    )
+    assert ops_save_ownership_fail_bit(legacy) == "ops shared · fail"
+    assert (
+        ops_save_ownership_fail_bit(named)
+        == "ops shared · viewing anna · fail"
+    )
+    assert ops_save_ownership_fail_bit(None) == ""
+    assert ops_save_ownership_fail_bit({"bit": "ops shared · fail"}) == (
+        "ops shared · fail"
     )
     assert ops_save_ownership_toast_bit(legacy) == "ops shared · agree"
     assert (
