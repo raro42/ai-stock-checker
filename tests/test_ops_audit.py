@@ -193,10 +193,18 @@ def test_ops_save_scope_bit_open_viewing_clash():
     # Bool open viewing never invents now id.
     assert ops_save_scope_bit(row, viewing=True) == "shared · via anna"  # type: ignore[arg-type]
     assert ops_save_scope_warn(row, viewing=True) is False  # type: ignore[arg-type]
-    # Shared without via stays absolute even when open is named.
+    # Bare shared (no via) + named open — speak · now (legacy stamp ≠ this book).
     bare = {"detail": {"ops_scope": "shared"}}
-    assert ops_save_scope_bit(bare, viewing="anna") == "shared"
-    assert ops_save_scope_warn(bare, viewing="anna") is False
+    assert ops_save_scope_bit(bare, viewing="anna") == "shared · now anna"
+    assert ops_save_scope_warn(bare, viewing="anna") is True
+    # Bare shared + legacy open stays calm absolute shared.
+    assert ops_save_scope_bit(bare, viewing="") == "shared"
+    assert ops_save_scope_warn(bare, viewing="") is False
+    assert ops_save_scope_bit(bare, viewing="legacy") == "shared"
+    assert ops_save_scope_warn(bare, viewing="legacy") is False
+    # Bool open on bare shared never invents now id.
+    assert ops_save_scope_bit(bare, viewing=True) == "shared"  # type: ignore[arg-type]
+    assert ops_save_scope_warn(bare, viewing=True) is False  # type: ignore[arg-type]
     # Glance line picks up · now when viewing is passed.
     now = datetime(2026, 10, 15, 6, 0, 0, tzinfo=timezone.utc)
     bit = format_last_ops_action_bit(
@@ -210,6 +218,17 @@ def test_ops_save_scope_bit_open_viewing_clash():
         viewing="bob",
     )
     assert "shared · via anna · now bob" in bit
+    bare_bit = format_last_ops_action_bit(
+        {
+            "kind": "config",
+            "outcome": "accepted",
+            "at": "2026-10-15T05:00:00Z",
+            "detail": {"ops_scope": "shared"},
+        },
+        now=now,
+        viewing="anna",
+    )
+    assert "shared · now anna" in bare_bit
 
 
 def test_format_last_ops_action_bit_accepted_speaks_changed_impact():

@@ -820,6 +820,11 @@ def ops_save_scope_bit(
     the audit ``via`` id, also speak ``· now <id|legacy>`` so a Save stamped
     on another book is not read as the current open ledger (FinRobot
     surface≠mutation + xang1234/portfolio AI speak-both-sides).
+
+    Bare ``shared`` (no via — legacy / pre-stamp Save) while a named book is
+    open also speaks ``· now <id>`` so absolute shared does not hide that the
+    stamp never named this Mode A surface (FinRobot + portfolio AI after
+    via≠open still hid missing-via vs named open).
     """
     if not isinstance(row, dict):
         return ""
@@ -831,9 +836,9 @@ def ops_save_scope_bit(
         return ""
     via = _ops_scope_viewing_id(detail.get("viewing"))
     bit = f"shared · via {via}" if via else "shared"
-    if viewing is None or not via:
+    if viewing is None:
         return bit
-    # Open surface context — compare only when audit already named a via.
+    # Open surface context.
     now_id = _ops_scope_viewing_id(viewing)
     # Explicit legacy open ("" / "legacy") vs named via → speak now legacy.
     if viewing == "" or (
@@ -841,10 +846,15 @@ def ops_save_scope_bit(
     ):
         now_label = "legacy"
     elif now_id is None:
-        # Bool/junk open viewing — keep absolute via (no invented now id).
+        # Bool/junk open viewing — keep absolute scope (no invented now id).
         return bit
     else:
         now_label = now_id
+    if not via:
+        # Bare shared (legacy Save) — clash only when open is a named book.
+        if now_label == "legacy":
+            return bit
+        return f"{bit} · now {now_label}"
     if now_label == via:
         return bit
     return f"{bit} · now {now_label}"
@@ -855,11 +865,12 @@ def ops_save_scope_warn(
     *,
     viewing: str | None = None,
 ) -> bool:
-    """True when last-action scope speaks a via≠open clash (``· now …``).
+    """True when last-action scope speaks a via≠open / bare≠named clash.
 
-    Absolute ``shared · via <id>`` while still on that book stays clay — the
-    Ops ownership pin already warns for the open named surface. Clash warns
-    so friends do not treat another book's Save stamp as this book's.
+    Absolute ``shared · via <id>`` while still on that book stays calm — the
+    Ops ownership pin already warns for the open named surface. ``· now …``
+    warns so friends do not treat another book's Save stamp (or a legacy
+    bare ``shared`` stamp) as this named book's.
     """
     bit = ops_save_scope_bit(row, viewing=viewing)
     return " · now " in bit
@@ -905,7 +916,9 @@ def format_last_ops_action_bit(
     Save while viewing a named Mode A book is not read as a per-ledger
     mutation on the last-action glance. When ``viewing`` (open desk
     ``?account=``) differs from audit ``via``, also speak ``· now <id|legacy>``
-    so another book's Save stamp is not read as this open ledger.
+    so another book's Save stamp is not read as this open ledger. Bare
+    ``shared`` (no via) while a named book is open also speaks ``· now <id>``
+    so a legacy stamp does not look like it named this Mode A surface.
 
     Parseable stamps speak compact relative age + freshness band instead of
     raw ISO (RyanJHamby/xang1234 + Ops saved-row age parity — bare ``…Z``
