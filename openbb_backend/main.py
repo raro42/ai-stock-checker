@@ -428,6 +428,7 @@ async def desk_config_put(
 
     from stock_checker.paper_accounts import (
         ops_save_ownership_preview_bit,
+        ops_save_ownership_skip_bit,
         ops_save_ownership_toast_bit,
         ops_shared_ownership,
     )
@@ -437,8 +438,8 @@ async def desk_config_put(
     ops_own_warn = bool(ops_own.get("warn"))
 
     # xang1234 #636: preview impact before Run/Save — no audit noise on dry-run.
-    # Dry-run speaks · preview (pin absolute; Save · agree) so nothing-stamped
-    # is not mistaken for either side (FinRobot + portfolio AI).
+    # Dry-run speaks · preview (pin absolute; Save · agree; skip · skip) so
+    # nothing-stamped is not mistaken for write/refuse (FinRobot + portfolio AI).
     if dry_run:
         preview_own = ops_save_ownership_preview_bit(ops_own) or ops_own_bit
         own_sfx = f" · {preview_own}" if preview_own else ""
@@ -483,9 +484,15 @@ async def desk_config_put(
             reason="no-op",
             detail=skip_detail,
         )
+        # FinRobot + portfolio AI: refuse toast speaks · skip (audit already
+        # stamps shared; bare "save skipped" hid ownership vs · preview/· agree).
+        skip_own = ops_save_ownership_skip_bit(ops_own) or ops_own_bit
+        skip_msg = "No config changes — save skipped"
+        if skip_own:
+            skip_msg = f"{skip_msg} · {skip_own}"
         raise HTTPException(
             status_code=409,
-            detail="No config changes — save skipped",
+            detail=skip_msg,
         )
 
     # xang1234 #636: persist which knobs this Save affects (glance Δ + toast).

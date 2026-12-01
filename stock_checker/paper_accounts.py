@@ -339,23 +339,35 @@ def ops_save_ownership_preview_bit(ops_own: Mapping[str, Any] | None) -> str:
     """Dry-run Ops Save bit — ownership + ``· preview`` (nothing stamped yet).
 
     Pin stays absolute ``ops shared`` / ``ops shared · viewing <id>``. Successful
-    Save speaks ``· agree``. Dry-run must not look like either — bare absolute
-    hid that this response is a preview (FinRobot + portfolio AI
-    speak-both-sides after Save toast ``· agree`` left dry-run clash-only with
-    the pin).
+    Save speaks ``· agree``. Skipped no-op speaks ``· skip``. Dry-run must not
+    look like any of those — bare absolute hid that this response is a preview
+    (FinRobot + portfolio AI speak-both-sides after Save toast ``· agree`` left
+    dry-run clash-only with the pin).
     """
     return _ops_ownership_sfx_bit(ops_own, sfx="preview")
+
+
+def ops_save_ownership_skip_bit(ops_own: Mapping[str, Any] | None) -> str:
+    """Skipped no-op Ops Save bit — ownership + ``· skip`` (nothing written).
+
+    Pin stays absolute. Dry-run speaks ``· preview``. Successful Save speaks
+    ``· agree``. Audit already stamps shared scope on refuse, but the HTTP 409
+    detail was bare ``save skipped`` — friends saw no ownership mood beside
+    preview/agree (FinRobot + portfolio AI speak-both-sides after dry-run
+    ``· preview`` left the refuse toast clash-only).
+    """
+    return _ops_ownership_sfx_bit(ops_own, sfx="skip")
 
 
 def ops_save_ownership_toast_bit(ops_own: Mapping[str, Any] | None) -> str:
     """Successful Ops Save toast bit — ownership + stamp=open ``· agree``.
 
     Pin stays absolute ``ops shared`` / ``ops shared · viewing <id>``. Dry-run
-    speaks ``· preview``. After a write that stamped the open surface, also
-    speak ``· agree`` so last-action ``shared · via · agree`` / bare
-    ``shared · agree`` is not hidden behind warn-only named toast (FinRobot +
-    portfolio AI speak-both-sides after last-action agree left Save status
-    clash-only).
+    speaks ``· preview``. Skipped no-op speaks ``· skip``. After a write that
+    stamped the open surface, also speak ``· agree`` so last-action
+    ``shared · via · agree`` / bare ``shared · agree`` is not hidden behind
+    warn-only named toast (FinRobot + portfolio AI speak-both-sides after
+    last-action agree left Save status clash-only).
     """
     return _ops_ownership_sfx_bit(ops_own, sfx="agree")
 

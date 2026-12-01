@@ -1377,6 +1377,10 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
         json={"ai_mode": "validate", "ai_model": "gemma4:latest"},
     )
     assert skip.status_code == 409, skip.text
+    # Refuse toast speaks · skip (preview/agree parity; audit already stamped).
+    assert "ops shared · viewing anna · skip" in str(
+        skip.json().get("detail") or ""
+    )
     skipped = last_ops_action(tmp_path, kind="config")
     skip_detail = (skipped or {}).get("detail") or {}
     assert (skipped or {}).get("outcome") == "skipped"
