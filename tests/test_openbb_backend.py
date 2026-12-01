@@ -1357,6 +1357,21 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
     detail = (last or {}).get("detail") or {}
     assert detail.get("ops_scope") == "shared"
     assert detail.get("viewing") == "anna"
+    from stock_checker.ops_audit import format_last_ops_action_bit
+
+    assert "shared · via anna" in format_last_ops_action_bit(last)
+    # Skipped no-op also stamps ownership (surface≠mutation on refuse path).
+    skip = client.put(
+        "/desk/api/config?account=anna",
+        json={"ai_mode": "validate", "ai_model": "gemma4:latest"},
+    )
+    assert skip.status_code == 409, skip.text
+    skipped = last_ops_action(tmp_path, kind="config")
+    skip_detail = (skipped or {}).get("detail") or {}
+    assert (skipped or {}).get("outcome") == "skipped"
+    assert skip_detail.get("ops_scope") == "shared"
+    assert skip_detail.get("viewing") == "anna"
+    assert "shared · via anna" in format_last_ops_action_bit(skipped)
     # Static Ops Save must not drop ?account= (surface≠mutation stamp).
     desk_js = (
         Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "desk.js"

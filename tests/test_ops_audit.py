@@ -18,6 +18,7 @@ from stock_checker.ops_audit import (
     audited_ops_action,
     format_last_ops_action_bit,
     last_ops_action,
+    ops_save_scope_bit,
     load_ops_actions,
     ops_actions_path,
     ops_error_reason_from_exc,
@@ -142,6 +143,34 @@ def test_ops_error_reason_from_exc_families():
     assert ops_error_reason_from_exc(RuntimeError("x")) == "act-fail"
 
 
+def test_ops_save_scope_bit_finrobot_ownership():
+    """FinRobot: stamped shared scope speaks; bool viewing never invents an id."""
+    assert ops_save_scope_bit(None) == ""
+    assert ops_save_scope_bit({"detail": {"ai_mode": "off"}}) == ""
+    assert (
+        ops_save_scope_bit({"detail": {"ops_scope": "shared"}}) == "shared"
+    )
+    assert (
+        ops_save_scope_bit(
+            {"detail": {"ops_scope": "shared", "viewing": "legacy"}}
+        )
+        == "shared"
+    )
+    assert (
+        ops_save_scope_bit(
+            {"detail": {"ops_scope": "shared", "viewing": "anna"}}
+        )
+        == "shared · via anna"
+    )
+    # True→"true" must not invent a Mode A account id.
+    assert (
+        ops_save_scope_bit(
+            {"detail": {"ops_scope": "shared", "viewing": True}}
+        )
+        == "shared"
+    )
+
+
 def test_format_last_ops_action_bit_accepted_speaks_changed_impact():
     """xang1234 #636: bare accepted hid which knobs the Save moved."""
     from stock_checker.ops_audit import (
@@ -163,6 +192,21 @@ def test_format_last_ops_action_bit_accepted_speaks_changed_impact():
     bit = format_last_ops_action_bit(row, now=now)
     assert bit.startswith("last config · accepted · Δ hot · AI · hold ·")
     assert "1h fresh" in bit
+    # FinRobot ownership: stamped shared · via after outcome, before Δ.
+    owned = {
+        "kind": "config",
+        "outcome": "accepted",
+        "at": "2026-10-15T05:00:00Z",
+        "detail": {
+            "changed": ["ai_mode", "min_hold_hours"],
+            "ops_scope": "shared",
+            "viewing": "anna",
+        },
+    }
+    owned_bit = format_last_ops_action_bit(owned, now=now)
+    assert owned_bit.startswith(
+        "last config · accepted · shared · via anna · Δ hot · AI · hold ·"
+    )
     # Mid-session after hot Δ when open_cash was recorded at Save time.
     mid_row = {
         "kind": "config",

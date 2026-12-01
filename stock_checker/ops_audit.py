@@ -786,6 +786,39 @@ def ops_outcome_age_line(
     return f"{_ops_age_short(age_sec)} {band}"
 
 
+def ops_save_scope_bit(row: dict[str, Any] | None) -> str:
+    """FinRobot task-ownership: speak shared Save scope from audit detail.
+
+    Mode A ``?account=`` surfaces stamp ``ops_scope=shared`` (+ optional
+    ``viewing``) so last-action glance cannot look like a per-ledger mutation.
+    Named viewing speaks ``shared · via <id>``; legacy / absent viewing stay
+    calm ``shared``. Rows without the stamp stay silent (fail-open). Bool /
+    non-string ``viewing`` never invents a Mode A id (``True→\"true\"``).
+    """
+    if not isinstance(row, dict):
+        return ""
+    detail = row.get("detail")
+    if not isinstance(detail, dict):
+        return ""
+    scope = str(detail.get("ops_scope") or "").strip().lower()
+    if scope != "shared":
+        return ""
+    raw = detail.get("viewing")
+    if raw is None:
+        return "shared"
+    # Refuse bool invent — True must not look like a Mode A account id.
+    if isinstance(raw, bool) or not isinstance(raw, str):
+        return "shared"
+    text = raw.strip().lower()
+    if not text or text == "legacy":
+        return "shared"
+    from stock_checker.paper_accounts import ACCOUNT_ID_RE
+
+    if not ACCOUNT_ID_RE.fullmatch(text):
+        return "shared"
+    return f"shared · via {text}"
+
+
 def format_last_ops_action_bit(
     row: dict[str, Any] | None,
     *,
@@ -819,6 +852,11 @@ def format_last_ops_action_bit(
     also speak ``mid session · US open · half cash · vs 1 closed · 50%`` after Δ
     (xang1234 #636 when-to-run — hot Save during cash RTH ≠ a quiet overnight
     tweak; half/all cash ownership + vs closed after venue names).
+
+    When ``detail.ops_scope=shared`` is stamped, also speak ``shared`` /
+    ``shared · via <id>`` after the outcome (FinRobot task-ownership) so a
+    Save while viewing a named Mode A book is not read as a per-ledger
+    mutation on the last-action glance.
 
     Parseable stamps speak compact relative age + freshness band instead of
     raw ISO (RyanJHamby/xang1234 + Ops saved-row age parity — bare ``…Z``
@@ -869,6 +907,9 @@ def format_last_ops_action_bit(
             row, config_mtime=config_mtime, now=now
         )
     parts = [f"last {kind}", outcome]
+    scope = ops_save_scope_bit(row)
+    if scope:
+        parts.append(scope)
     if impact:
         parts.append(impact)
         if session:

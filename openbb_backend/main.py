@@ -457,12 +457,19 @@ async def desk_config_put(
     # record why so glance speaks ``skipped · no-op`` (#599 skip-says-why).
     # True→1 must not invent a one-key strip via sorted(body)[:True]
     # (_safe_detail changed-items peer — HTTP Save was still bare [:16]).
+    # FinRobot task-ownership: stamp viewing + ops_scope on skipped too so
+    # last-action glance cannot look like a per-ledger no-op refuse.
     if not changed:
+        skip_detail = ops_save_body_detail(body)
+        view_bit = ops_own.get("viewing")
+        if view_bit:
+            skip_detail["viewing"] = view_bit
+        skip_detail["ops_scope"] = "shared"
         record_ops_skipped(
             DATA_DIR,
             kind="config",
             reason="no-op",
-            detail=ops_save_body_detail(body),
+            detail=skip_detail,
         )
         raise HTTPException(
             status_code=409,
