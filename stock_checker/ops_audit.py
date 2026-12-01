@@ -830,6 +830,11 @@ def ops_save_scope_bit(
     clash-only ``· now`` does not hide the calm match (FinRobot + portfolio AI
     speak-both-sides after via≠open / bare · now; soft-allow last-vs-lead
     ``agree`` parity). No open ``viewing`` keeps absolute ``shared · via``.
+
+    Bare ``shared`` (no via) while open is legacy also speaks ``· agree`` so
+    via=open agree parity is not dropped when the stamp never named a Mode A
+    book and the open surface is still the root ledger (FinRobot + portfolio AI
+    speak-both-sides after via=open ``· agree`` left bare+legacy match silent).
     """
     if not isinstance(row, dict):
         return ""
@@ -856,9 +861,9 @@ def ops_save_scope_bit(
     else:
         now_label = now_id
     if not via:
-        # Bare shared (legacy Save) — clash only when open is a named book.
+        # Bare shared (legacy Save) — agree when open is legacy; clash on named.
         if now_label == "legacy":
-            return bit
+            return f"{bit} · agree"
         return f"{bit} · now {now_label}"
     if now_label == via:
         return f"{bit} · agree"
@@ -872,10 +877,10 @@ def ops_save_scope_warn(
 ) -> bool:
     """True when last-action scope speaks a via≠open / bare≠named clash.
 
-    Absolute ``shared · via <id> · agree`` while still on that book stays calm —
-    the Ops ownership pin already warns for the open named surface. ``· now …``
-    warns so friends do not treat another book's Save stamp (or a legacy
-    bare ``shared`` stamp) as this named book's.
+    Absolute ``shared · via <id> · agree`` / bare ``shared · agree`` (legacy
+    open) stay calm — the Ops ownership pin already warns for the open named
+    surface. ``· now …`` warns so friends do not treat another book's Save
+    stamp (or a legacy bare ``shared`` stamp) as this named book's.
     """
     bit = ops_save_scope_bit(row, viewing=viewing)
     return " · now " in bit

@@ -199,12 +199,12 @@ def test_ops_save_scope_bit_open_viewing_clash():
     bare = {"detail": {"ops_scope": "shared"}}
     assert ops_save_scope_bit(bare, viewing="anna") == "shared · now anna"
     assert ops_save_scope_warn(bare, viewing="anna") is True
-    # Bare shared + legacy open stays calm absolute shared.
-    assert ops_save_scope_bit(bare, viewing="") == "shared"
+    # Bare shared + legacy open — speak · agree (match; clash-only hid calm).
+    assert ops_save_scope_bit(bare, viewing="") == "shared · agree"
     assert ops_save_scope_warn(bare, viewing="") is False
-    assert ops_save_scope_bit(bare, viewing="legacy") == "shared"
+    assert ops_save_scope_bit(bare, viewing="legacy") == "shared · agree"
     assert ops_save_scope_warn(bare, viewing="legacy") is False
-    # Bool open on bare shared never invents now id.
+    # Bool open on bare shared never invents now id / agree.
     assert ops_save_scope_bit(bare, viewing=True) == "shared"  # type: ignore[arg-type]
     assert ops_save_scope_warn(bare, viewing=True) is False  # type: ignore[arg-type]
     # No open viewing context — absolute via (agree needs an open surface).
