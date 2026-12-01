@@ -896,10 +896,14 @@ def format_last_ops_action_bit(
 ) -> str:
     """Compact Ops honesty line: ``last config · accepted · 3h fresh``.
 
-    A hanging ``requested`` row (no accepted/error yet) speaks ``pending`` when
-    still inside the refuse window, or ``stale pending`` when aged out — so a
+    A hanging ``requested`` row (no accepted/error yet) speaks
+    ``pending · hang`` when still inside the refuse window (same mood as the
+    Save 409 toast ``· hang``), or ``stale pending`` when aged out — so a
     crash leftover is not read as a live in-flight Save (xang1234 #613/#628
-    outcome pairing + RyanJHamby/xang1234 fresh|stale age triad).
+    outcome pairing + RyanJHamby/xang1234 fresh|stale age triad + FinRobot /
+    portfolio AI speak-both-sides after toast ``· hang`` left last-action as
+    bare ``pending``). Unparseable stamps stay plain ``pending`` (fail-open;
+    not treated as in-flight refuse).
 
     When the Ops file is newer than that hanging request, also speak
     ``no outcome`` (xang1234 #630 no-worker-for-queue adapted) — the save
@@ -957,7 +961,13 @@ def format_last_ops_action_bit(
         band = ops_pending_freshness_band(
             row, now=now, refuse_seconds=refuse_seconds
         )
-        outcome = "stale pending" if band == "stale" else "pending"
+        if band == "stale":
+            outcome = "stale pending"
+        elif band == "fresh":
+            # Align with Save toast · hang (live refuse window only).
+            outcome = "pending · hang"
+        else:
+            outcome = "pending"
         if ops_pending_no_outcome(row, config_mtime=config_mtime):
             outcome = f"{outcome} · no outcome"
     elif outcome == "skipped":

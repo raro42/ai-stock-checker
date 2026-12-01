@@ -430,9 +430,24 @@ def test_format_last_ops_action_bit_pending_for_hanging_requested():
         },
         now=now,
     )
-    assert bit == "last config · pending · 30s fresh"
+    # Fresh refuse window shares Save toast · hang mood (not bare pending).
+    assert bit == "last config · pending · hang · 30s fresh"
     assert "requested" not in bit
     assert "stale" not in bit
+    # Shared ownership + hang mood together (toast · hang ↔ last-action).
+    owned = format_last_ops_action_bit(
+        {
+            "kind": "config",
+            "outcome": "requested",
+            "at": "2026-10-13T20:00:00Z",
+            "detail": {"ops_scope": "shared", "viewing": "desk"},
+        },
+        now=now,
+        viewing="desk",
+    )
+    assert owned.startswith(
+        "last config · pending · hang · shared · via desk · agree ·"
+    )
     accepted = format_last_ops_action_bit(
         {
             "kind": "config",
@@ -618,7 +633,7 @@ def test_ops_outcome_vs_file_clash_when_bands_disagree():
     assert ops_outcome_vs_file_clash(pending, config_mtime=stale_file, now=now) == ""
     assert (
         format_last_ops_action_bit(pending, now=now, config_mtime=stale_file)
-        == "last config · pending · 30s fresh"
+        == "last config · pending · hang · 30s fresh"
     )
     # Missing mtime / unparseable stay silent (fail-open).
     assert ops_outcome_vs_file_clash(accepted, config_mtime=None, now=now) == ""
@@ -774,7 +789,7 @@ def test_format_last_ops_action_bit_pending_no_outcome_when_file_newer():
     fresh_bit = format_last_ops_action_bit(
         fresh_row, now=now, config_mtime=fresh_stamp + timedelta(seconds=1)
     )
-    assert fresh_bit == "last config · pending · no outcome · 30s fresh"
+    assert fresh_bit == "last config · pending · hang · no outcome · 30s fresh"
 
 
 def test_trader_config_mtime_utc_roundtrip(tmp_path: Path):
@@ -820,8 +835,8 @@ def test_aged_pending_does_not_block_forever(tmp_path: Path):
 def test_fresh_pending_no_outcome_does_not_block_save(tmp_path: Path):
     """xang1234 #630: hanging request + newer Ops file must not brick Save.
 
-    Speak still shows pending · no outcome; refuse window fail-opens so friends
-    can retry without waiting for an accepted stamp that will not arrive.
+    Speak still shows pending · hang · no outcome; refuse window fail-opens so
+    friends can retry without waiting for an accepted stamp that will not arrive.
     """
     from stock_checker.trader_config import config_path
 
