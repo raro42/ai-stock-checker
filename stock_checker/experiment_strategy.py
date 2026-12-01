@@ -15,7 +15,7 @@ from typing import Dict, List, Optional, Sequence
 from stock_checker.technical_indicators import _valid_close, _valid_volume
 
 
-# idea: Increasing the Medium SMA reference period from 50 to 60. This makes the structural stack (S>M) and the associated trend confirmation significantly slower and more stable, filtering out short-term noise in favor of deeper, longer-term structural alignment.
+# idea: Require structural degradation (Medium SMA declining) in addition to the price break for exit confirmation. This prevents premature selling during normal pullbacks below the Long SMA.
 # ----------------------------------------------------------------------------
 # --- hyperparameters the agent may tune ---
 SHORT_SMA = 20  # Core entry trigger (Increased from 15 for more stable trend confirmation)
@@ -160,7 +160,8 @@ def generate_signals(
 ) -> Dict[str, str]:
     """Multi-SMA + volume + vol/SPY filters + relative strength vs SPY. 
        Entry uses Short > Medium structural stack AND Short > Momentum SMA confirms strength AND Medium SMA is rising. 
-       Exit uses structural price confirmation (Price < LONG_SMA) AND confirms weakness relative to the short-term trend spread."""
+       Exit uses structural confirmation (Medium SMA declining) combined with price weakness.
+    """
     signals: Dict[str, str] = {}
     
     # Determine minimum required data length for all checks
@@ -176,7 +177,6 @@ def generate_signals(
     )
 
     # --- SPY Filters (Market Context) ---
-    # Bad SPY prints → skip SPY filters (fail-open); do not invent uptrend/RS from bool/gap.
     spy_ok = True
     spy_ret = 0.0
     if "SPY" in bars_by_symbol and index >= need:
@@ -250,11 +250,12 @@ def generate_signals(
             signals[symbol] = "BUY"
 
         # --- EXIT LOGIC (SELL) ---
+        # New logic: Requires price below LONG_SMA AND structural degradation (Medium SMA declining)
         elif (
-            current_close < sma_l
-            and in_pos
-            and current_close
-            < (sma_s - (sma_m - sma_s)) * EXIT_PRICE_CONFIRMATION_MULTIPLIER
+            in_pos
+            and current_close < sma_l
+            and sma_m < sma_m_prev # NEW: Structural confirmation of weakness (Medium SMA reversing)
+            and current_close < (sma_s - (sma_m - sma_s)) * EXIT_PRICE_CONFIRMATION_MULTIPLIER
         ):
             signals[symbol] = "SELL"
 
