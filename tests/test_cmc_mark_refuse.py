@@ -12,7 +12,32 @@ from stock_checker.coinmarketcap_fetcher import (
     _coerce_cmc_signed_pct,
     _coerce_cmc_volume,
     _parse_cmc_coin,
+    change_24h_gainer_sort_key,
+    change_24h_loser_sort_key,
 )
+
+
+def test_change_24h_sort_keys_refuse_bool_gap() -> None:
+    """True→1% / None / NaN must sort last — never steal gainers/losers strips."""
+    rows = [
+        {"symbol": "BOOL", "change_24h": True},
+        {"symbol": "GAP", "change_24h": None},
+        {"symbol": "FLAT", "change_24h": 0.0},
+        {"symbol": "HOT", "change_24h": 12.5},
+        {"symbol": "COLD", "change_24h": -8.0},
+        {"symbol": "MISS"},
+    ]
+    gainers = sorted(rows, key=change_24h_gainer_sort_key, reverse=True)
+    assert [r["symbol"] for r in gainers[:3]] == ["HOT", "FLAT", "COLD"]
+    assert change_24h_gainer_sort_key({"change_24h": True}) == float("-inf")
+    assert change_24h_gainer_sort_key({"change_24h": False}) == float("-inf")
+    assert change_24h_gainer_sort_key(None) == float("-inf")  # type: ignore[arg-type]
+
+    losers = sorted(rows, key=change_24h_loser_sort_key)
+    assert [r["symbol"] for r in losers[:3]] == ["COLD", "FLAT", "HOT"]
+    assert change_24h_loser_sort_key({"change_24h": True}) == float("inf")
+    assert change_24h_loser_sort_key({"change_24h": None}) == float("inf")
+    assert change_24h_loser_sort_key(None) == float("inf")  # type: ignore[arg-type]
 
 
 def test_coerce_cmc_mark_refuses_bool_gap() -> None:

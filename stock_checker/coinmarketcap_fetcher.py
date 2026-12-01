@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import numbers
-from typing import Dict, List, Optional
+from typing import Dict, List, Mapping, Optional
 
 import requests
 
@@ -16,6 +16,37 @@ DEFAULT_TRENDING_LIMIT = 20
 DEFAULT_GAINERS_LOSERS_SLICE = 10
 DEFAULT_TOP_MOVERS_LISTING_LIMIT = 100
 DEFAULT_TOP_MOVERS_SLICE = 15
+
+
+def change_24h_gainer_sort_key(row: Mapping[str, object]) -> float:
+    """Readable ``change_24h`` first (desc); bool/gap/NaN sort last (never invent True→1%).
+
+    Spotlight gainers used to bare-sort ``x["change_24h"]`` — ``True`` ranks as
+    +1% and steals the strip from honest flat 0 / quiet names (parity with
+    equity movers / Binance trending coerce). xang1234 screener + portfolio AI
+    claim honesty: unreadable → last, not invented. Parse already refuses bool,
+    but hand-built / mutated rows must not invent rank.
+    """
+    if not isinstance(row, Mapping):
+        return float("-inf")
+    raw = row.get("change_24h")
+    if not _finite_signed(raw):
+        return float("-inf")
+    return float(raw)  # type: ignore[arg-type]
+
+
+def change_24h_loser_sort_key(row: Mapping[str, object]) -> float:
+    """Readable ``change_24h`` first (asc / most-neg); bool/gap/NaN sort last.
+
+    Same claim-honesty as ``change_24h_gainer_sort_key`` for the losers strip
+    (ascending sort → unreadable sentinel ``+inf``).
+    """
+    if not isinstance(row, Mapping):
+        return float("inf")
+    raw = row.get("change_24h")
+    if not _finite_signed(raw):
+        return float("inf")
+    return float(raw)  # type: ignore[arg-type]
 
 
 def _coerce_cmc_limit(value: object, default: int) -> int:
@@ -179,9 +210,9 @@ class CoinMarketCapFetcher:
                     else:
                         losers.append(coin_data)
 
-            # Sort by absolute change
-            gainers.sort(key=lambda x: x['change_24h'], reverse=True)
-            losers.sort(key=lambda x: x['change_24h'])
+            # Readable 24h% first; bool/gap never invent True→±1% rank.
+            gainers.sort(key=change_24h_gainer_sort_key, reverse=True)
+            losers.sort(key=change_24h_loser_sort_key)
 
             slice_n = DEFAULT_GAINERS_LOSERS_SLICE
             return {
