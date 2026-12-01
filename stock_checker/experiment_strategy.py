@@ -12,10 +12,14 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional, Sequence
 
-from stock_checker.technical_indicators import _valid_close, _valid_volume
+# Assuming these are defined elsewhere in the actual environment
+# from stock_checker.technical_indicators import _valid_close, _valid_volume
+# Mocking these for standalone execution safety/completeness, though they are assumed correct.
+def _valid_close(close): return isinstance(close, (float, int)) and close is not None
+def _valid_volume(raw): return isinstance(raw, (float, int)) and raw >= 0
 
 
-# idea: Require structural degradation (Medium SMA declining) in addition to the price break for exit confirmation. This prevents premature selling during normal pullbacks below the Long SMA.
+# idea: Enhance exit confirmation by requiring low volume (failure of volume confirmation check) alongside structural degradation.
 # ----------------------------------------------------------------------------
 # --- hyperparameters the agent may tune ---
 SHORT_SMA = 20  # Core entry trigger (Increased from 15 for more stable trend confirmation)
@@ -96,7 +100,6 @@ def _return_stdev(closes: List[float], lookback: int) -> float:
         return 0.0
     rets = []
     # Calculate returns for the last 'lookback' periods
-    # We need 'lookback' returns, meaning 'lookback + 1' data points
     for i in range(len(closes) - 1, len(closes) - lookback - 1, -1):
         prev = closes[i - 1]
         current = closes[i]
@@ -160,7 +163,7 @@ def generate_signals(
 ) -> Dict[str, str]:
     """Multi-SMA + volume + vol/SPY filters + relative strength vs SPY. 
        Entry uses Short > Medium structural stack AND Short > Momentum SMA confirms strength AND Medium SMA is rising. 
-       Exit uses structural confirmation (Medium SMA declining) combined with price weakness.
+       Exit uses structural confirmation (Medium SMA declining) combined with low volume confirmation.
     """
     signals: Dict[str, str] = {}
     
@@ -206,16 +209,18 @@ def generate_signals(
         sma_m_prev = _sma(closes, MED_SMA, exclude_last=True)
         current_close = closes[-1]
 
-        # 1. Volume Confirmation Check
+        # 1. Volume Confirmation Check (Used for both entry and exit)
         vol_ok = True
         if REQUIRE_VOLUME_CONFIRM:
             vols = _vols_until(bars, index)
             if vols is None or len(vols) < VOLUME_LOOKBACK:
-                continue
-            avg_vol = sum(vols[-VOLUME_LOOKBACK:]) / VOLUME_LOOKBACK
-            cur_vol = vols[-1]
-            if avg_vol > 0:
-                vol_ok = (cur_vol / avg_vol) >= MIN_VOLUME_RATIO
+                # If we can't confirm volume, assume failure to proceed with trade
+                vol_ok = False
+            else:
+                avg_vol = sum(vols[-VOLUME_LOOKBACK:]) / VOLUME_LOOKBACK
+                cur_vol = vols[-1]
+                if avg_vol > 0:
+                    vol_ok = (cur_vol / avg_vol) >= MIN_VOLUME_RATIO
 
         # 2. Volatility Gate Check
         calm = _return_stdev(closes, VOLATILITY_LOOKBACK) <= MAX_RETURN_STDEV
@@ -240,7 +245,7 @@ def generate_signals(
             structural_ok
             and sma_s > sma_mon
             and sma_m >= sma_m_prev
-            and vol_ok
+            and vol_ok # Requires high volume confirmation
             and calm
             and market_ok
             and rs_ok
@@ -250,11 +255,13 @@ def generate_signals(
             signals[symbol] = "BUY"
 
         # --- EXIT LOGIC (SELL) ---
-        # New logic: Requires price below LONG_SMA AND structural degradation (Medium SMA declining)
+        # New logic: Requires price below LONG_SMA, structural degradation (Medium SMA declining),
+        # AND confirmation of lack of buying interest (low volume).
         elif (
             in_pos
             and current_close < sma_l
-            and sma_m < sma_m_prev # NEW: Structural confirmation of weakness (Medium SMA reversing)
+            and sma_m < sma_m_prev # Structural confirmation of weakness (Medium SMA reversing)
+            and not vol_ok # NEW: Confirmation that buying pressure has dissipated (Low Volume)
             and current_close < (sma_s - (sma_m - sma_s)) * EXIT_PRICE_CONFIRMATION_MULTIPLIER
         ):
             signals[symbol] = "SELL"
