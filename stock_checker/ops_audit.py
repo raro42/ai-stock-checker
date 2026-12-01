@@ -917,9 +917,11 @@ def format_last_ops_action_bit(
     preflight (xang1234 #599/#623 skip-says-why + FinRobot / portfolio AI
     speak-both-sides after ``pending · hang`` left skip toast↔glance open).
 
-    An ``error`` row speaks ``error · write-fail`` (or another compact reason)
-    when recorded — bare ``error`` hid why Save failed after reload
-    (xang1234 #621 show jobs request failures adapted).
+    An ``error`` row speaks ``error · fail`` (same mood word as the Save 503
+    toast ``· fail``) and ``error · fail · write-fail`` when a compact why is
+    recorded — bare ``error`` / reason-only hid toast↔glance failure mood after
+    ``pending · hang`` / ``skipped · skip`` (xang1234 #621 + FinRobot /
+    portfolio AI speak-both-sides).
 
     An ``accepted`` / hanging ``requested`` row with ``detail.changed`` speaks
     compact ``Δ AI · hold`` after the outcome (xang1234 #636 explain what a
@@ -979,9 +981,9 @@ def format_last_ops_action_bit(
         if why:
             outcome = f"skipped · {why}"
     elif outcome == "error":
+        # Align with Save toast · fail (hang/skip mood parity).
         why = ops_error_reason_label(row)
-        if why:
-            outcome = f"error · {why}"
+        outcome = f"error · fail · {why}" if why else "error · fail"
     impact = ""
     session = ""
     if raw_outcome in {"accepted", "requested"}:
@@ -1088,8 +1090,9 @@ def audited_ops_action(
     try:
         result = act()
     except Exception as exc:
-        # xang1234 #621: persist a compact why so glance speaks error · …
-        # after reload (toast alone disappears). Message text stays out.
+        # xang1234 #621: persist a compact why so glance speaks
+        # error · fail · write-fail after reload (toast alone disappears).
+        # Message text stays out.
         append_ops_action(
             data_dir,
             {

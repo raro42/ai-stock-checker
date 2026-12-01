@@ -131,7 +131,7 @@ def test_audited_records_error_and_reraises(tmp_path: Path):
     assert events[1].get("reason") == "act-fail"
     assert "disk" not in json.dumps(events[1])
     bit = format_last_ops_action_bit(events[1])
-    assert bit.startswith("last config · error · act-fail ·")
+    assert bit.startswith("last config · error · fail · act-fail ·")
     assert "fresh" in bit or "aging" in bit or "stale" in bit
 
 
@@ -368,7 +368,7 @@ def test_safe_detail_keeps_changed_key_list(tmp_path: Path):
 
 
 def test_format_last_ops_action_bit_error_says_why():
-    """xang1234 #621: bare error hid write-fail vs act-fail after reload."""
+    """xang1234 #621 + toast · fail: error mood + optional write-fail why."""
     now = datetime(2026, 10, 14, 5, 0, 0, tzinfo=timezone.utc)
     bit = format_last_ops_action_bit(
         {
@@ -379,11 +379,12 @@ def test_format_last_ops_action_bit_error_says_why():
         },
         now=now,
     )
-    assert bit == "last config · error · write-fail · 1h fresh"
+    assert bit == "last config · error · fail · write-fail · 1h fresh"
     assert ops_error_reason_label(
         {"outcome": "error", "reason": "write_fail"}
     ) == "write-fail"
-    # Legacy rows without reason stay bare error (fail-open; do not invent why).
+    # Legacy rows without reason still speak · fail mood (toast parity);
+    # do not invent a write-fail/act-fail why.
     bare = format_last_ops_action_bit(
         {
             "kind": "config",
@@ -392,7 +393,7 @@ def test_format_last_ops_action_bit_error_says_why():
         },
         now=now,
     )
-    assert bare == "last config · error · 1h fresh"
+    assert bare == "last config · error · fail · 1h fresh"
     assert "write-fail" not in bare
     assert ops_error_reason_label({"outcome": "accepted", "reason": "act-fail"}) == ""
 
