@@ -3310,6 +3310,33 @@ def build_screener_opportunity_counts(
     }
 
 
+def holdings_market_value_sort_key(
+    row: Mapping[str, Any] | object,
+) -> tuple[int, float]:
+    """Marked MTM first by € desc; cost-shadow unmarked last.
+
+    Overview used to bare-sort ``market_value`` while unmarked lots fill MV
+    from cost. A fat cost-shadow sleeve then steals the top of the book strip
+    from a smaller marked print (xang1234 refuse-shadow + portfolio AI / Mode A
+    ``equity_cost_sort_key`` missing-last peer). Cost still fills equity —
+    rank must not invent dual/authoritative size from avg.
+    """
+    if not isinstance(row, Mapping):
+        return (1, 0.0)
+    mv_raw = row.get("market_value")
+    from stock_checker.technical_indicators import _finite_signed
+
+    if mv_raw is None or not _finite_signed(mv_raw):
+        mv = 0.0
+    else:
+        mv = float(mv_raw)  # type: ignore[arg-type]
+    # Unmarked / missing marked flag → with cost-shadow peers (never invent
+    # dual size ahead of a real scan/live print).
+    if not row.get("marked"):
+        return (1, -mv)
+    return (0, -mv)
+
+
 def build_mark_coverage(
     rows: Sequence[Mapping[str, Any]] | None,
 ) -> dict[str, Any]:
@@ -40826,7 +40853,9 @@ def load_desk_snapshot(
         else:
             r["weight_pct"] = None
             r["weight_bar_pct"] = None
-    rows.sort(key=lambda r: r["market_value"], reverse=True)
+    # Marked MTM before cost-shadow — bare market_value let fat unmarked
+    # cost steal the strip from smaller dual prints (refuse-shadow).
+    rows.sort(key=holdings_market_value_sort_key)
 
     # Stuck capital (A15): past min-hold and underwater — visible, not silent.
     # Min-hold lock: which lots still cannot rotate/trim (portfolio AI honesty).

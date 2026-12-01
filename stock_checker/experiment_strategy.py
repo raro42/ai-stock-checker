@@ -12,11 +12,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional, Sequence
 
-# Assuming these are defined elsewhere in the actual environment
-# from stock_checker.technical_indicators import _valid_close, _valid_volume
-# Mocking these for standalone execution safety/completeness, though they are assumed correct.
-def _valid_close(close): return isinstance(close, (float, int)) and close is not None
-def _valid_volume(raw): return isinstance(raw, (float, int)) and raw >= 0
+from stock_checker.technical_indicators import _valid_close, _valid_volume
 
 
 # idea: Enhance exit confirmation by requiring low volume (failure of volume confirmation check) alongside structural degradation.

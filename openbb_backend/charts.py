@@ -338,18 +338,25 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
         price_fetcher=lambda _s: {},
     )
     # Prefer MTM values from snapshot holdings (refuse bool/gap invent).
+    # Carry marked so cost-shadow sleeves sort after dual prints (Overview
+    # holdings_market_value_sort_key peer — fat unmarked cost ≠ top sleeve).
+    from openbb_backend.desk import holdings_market_value_sort_key
+
     rows: list[dict[str, Any]] = []
     for h in snap.get("holdings") or []:
         mv = _curve_cash(h.get("market_value"))
         if mv is None:
             continue
+        mv_r = round(mv, 2)
         rows.append(
             {
                 "symbol": h["symbol"],
                 "name": h.get("name") or "",
-                "value": round(mv, 2),
+                "value": mv_r,
                 "weight_pct": 0.0,  # filled from total below
                 "kind": h.get("kind") or "stock",
+                "marked": bool(h.get("marked")),
+                "market_value": mv_r,
             }
         )
     # xang1234 refuse-shadow + tradermonty #655/#916: bool/gap cash must not
@@ -364,13 +371,18 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
     )
     invested = sum(r["value"] for r in rows)
     if cash is not None:
+        cash_r = round(cash, 2)
+        # Cash is a real print (not cost-shadow) — marked so it can still
+        # lead the allocation strip by €; only unmarked lots sort last.
         rows.append(
             {
                 "symbol": "CASH",
                 "name": "Cash",
-                "value": round(cash, 2),
+                "value": cash_r,
                 "weight_pct": 0.0,
                 "kind": "cash",
+                "marked": True,
+                "market_value": cash_r,
             }
         )
         equity = cash + invested
@@ -381,7 +393,7 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
         # Absolute sleeve € stay; weight_pct stays None (never invent 100%).
         for r in rows:
             r["weight_pct"] = None
-    rows.sort(key=lambda r: r["value"], reverse=True)
+    rows.sort(key=holdings_market_value_sort_key)
     return rows
 
 
