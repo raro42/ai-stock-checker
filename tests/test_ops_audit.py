@@ -19,6 +19,7 @@ from stock_checker.ops_audit import (
     format_last_ops_action_bit,
     last_ops_action,
     ops_save_scope_bit,
+    ops_save_scope_warn,
     load_ops_actions,
     ops_actions_path,
     ops_error_reason_from_exc,
@@ -169,6 +170,46 @@ def test_ops_save_scope_bit_finrobot_ownership():
         )
         == "shared"
     )
+
+
+def test_ops_save_scope_bit_open_viewing_clash():
+    """FinRobot surface≠mutation: audit via ≠ open ?account= speaks · now."""
+    row = {"detail": {"ops_scope": "shared", "viewing": "anna"}}
+    # Same open book — absolute via, no clash warn.
+    assert ops_save_scope_bit(row, viewing="anna") == "shared · via anna"
+    assert ops_save_scope_warn(row, viewing="anna") is False
+    # Switched named book — speak both sides + warn.
+    assert (
+        ops_save_scope_bit(row, viewing="bob")
+        == "shared · via anna · now bob"
+    )
+    assert ops_save_scope_warn(row, viewing="bob") is True
+    # Open legacy root while Save was via anna.
+    assert (
+        ops_save_scope_bit(row, viewing="")
+        == "shared · via anna · now legacy"
+    )
+    assert ops_save_scope_warn(row, viewing="") is True
+    # Bool open viewing never invents now id.
+    assert ops_save_scope_bit(row, viewing=True) == "shared · via anna"  # type: ignore[arg-type]
+    assert ops_save_scope_warn(row, viewing=True) is False  # type: ignore[arg-type]
+    # Shared without via stays absolute even when open is named.
+    bare = {"detail": {"ops_scope": "shared"}}
+    assert ops_save_scope_bit(bare, viewing="anna") == "shared"
+    assert ops_save_scope_warn(bare, viewing="anna") is False
+    # Glance line picks up · now when viewing is passed.
+    now = datetime(2026, 10, 15, 6, 0, 0, tzinfo=timezone.utc)
+    bit = format_last_ops_action_bit(
+        {
+            "kind": "config",
+            "outcome": "accepted",
+            "at": "2026-10-15T05:00:00Z",
+            "detail": {"ops_scope": "shared", "viewing": "anna"},
+        },
+        now=now,
+        viewing="bob",
+    )
+    assert "shared · via anna · now bob" in bit
 
 
 def test_format_last_ops_action_bit_accepted_speaks_changed_impact():

@@ -786,7 +786,28 @@ def ops_outcome_age_line(
     return f"{_ops_age_short(age_sec)} {band}"
 
 
-def ops_save_scope_bit(row: dict[str, Any] | None) -> str:
+def _ops_scope_viewing_id(raw: object) -> str | None:
+    """Named Mode A id from audit/open viewing, or None for legacy/bool/junk."""
+    if raw is None:
+        return None
+    # Refuse bool invent — True must not look like a Mode A account id.
+    if isinstance(raw, bool) or not isinstance(raw, str):
+        return None
+    text = raw.strip().lower()
+    if not text or text == "legacy":
+        return None
+    from stock_checker.paper_accounts import ACCOUNT_ID_RE
+
+    if not ACCOUNT_ID_RE.fullmatch(text):
+        return None
+    return text
+
+
+def ops_save_scope_bit(
+    row: dict[str, Any] | None,
+    *,
+    viewing: str | None = None,
+) -> str:
     """FinRobot task-ownership: speak shared Save scope from audit detail.
 
     Mode A ``?account=`` surfaces stamp ``ops_scope=shared`` (+ optional
@@ -794,6 +815,11 @@ def ops_save_scope_bit(row: dict[str, Any] | None) -> str:
     Named viewing speaks ``shared · via <id>``; legacy / absent viewing stay
     calm ``shared``. Rows without the stamp stay silent (fail-open). Bool /
     non-string ``viewing`` never invents a Mode A id (``True→\"true\"``).
+
+    When the open desk surface is passed as ``viewing`` and it differs from
+    the audit ``via`` id, also speak ``· now <id|legacy>`` so a Save stamped
+    on another book is not read as the current open ledger (FinRobot
+    surface≠mutation + xang1234/portfolio AI speak-both-sides).
     """
     if not isinstance(row, dict):
         return ""
@@ -803,20 +829,40 @@ def ops_save_scope_bit(row: dict[str, Any] | None) -> str:
     scope = str(detail.get("ops_scope") or "").strip().lower()
     if scope != "shared":
         return ""
-    raw = detail.get("viewing")
-    if raw is None:
-        return "shared"
-    # Refuse bool invent — True must not look like a Mode A account id.
-    if isinstance(raw, bool) or not isinstance(raw, str):
-        return "shared"
-    text = raw.strip().lower()
-    if not text or text == "legacy":
-        return "shared"
-    from stock_checker.paper_accounts import ACCOUNT_ID_RE
+    via = _ops_scope_viewing_id(detail.get("viewing"))
+    bit = f"shared · via {via}" if via else "shared"
+    if viewing is None or not via:
+        return bit
+    # Open surface context — compare only when audit already named a via.
+    now_id = _ops_scope_viewing_id(viewing)
+    # Explicit legacy open ("" / "legacy") vs named via → speak now legacy.
+    if viewing == "" or (
+        isinstance(viewing, str) and viewing.strip().lower() == "legacy"
+    ):
+        now_label = "legacy"
+    elif now_id is None:
+        # Bool/junk open viewing — keep absolute via (no invented now id).
+        return bit
+    else:
+        now_label = now_id
+    if now_label == via:
+        return bit
+    return f"{bit} · now {now_label}"
 
-    if not ACCOUNT_ID_RE.fullmatch(text):
-        return "shared"
-    return f"shared · via {text}"
+
+def ops_save_scope_warn(
+    row: dict[str, Any] | None,
+    *,
+    viewing: str | None = None,
+) -> bool:
+    """True when last-action scope speaks a via≠open clash (``· now …``).
+
+    Absolute ``shared · via <id>`` while still on that book stays clay — the
+    Ops ownership pin already warns for the open named surface. Clash warns
+    so friends do not treat another book's Save stamp as this book's.
+    """
+    bit = ops_save_scope_bit(row, viewing=viewing)
+    return " · now " in bit
 
 
 def format_last_ops_action_bit(
@@ -825,6 +871,7 @@ def format_last_ops_action_bit(
     now: datetime | None = None,
     refuse_seconds: int = OPS_PENDING_REFUSE_SECONDS,
     config_mtime: datetime | None = None,
+    viewing: str | None = None,
 ) -> str:
     """Compact Ops honesty line: ``last config · accepted · 3h fresh``.
 
@@ -856,7 +903,9 @@ def format_last_ops_action_bit(
     When ``detail.ops_scope=shared`` is stamped, also speak ``shared`` /
     ``shared · via <id>`` after the outcome (FinRobot task-ownership) so a
     Save while viewing a named Mode A book is not read as a per-ledger
-    mutation on the last-action glance.
+    mutation on the last-action glance. When ``viewing`` (open desk
+    ``?account=``) differs from audit ``via``, also speak ``· now <id|legacy>``
+    so another book's Save stamp is not read as this open ledger.
 
     Parseable stamps speak compact relative age + freshness band instead of
     raw ISO (RyanJHamby/xang1234 + Ops saved-row age parity — bare ``…Z``
@@ -907,7 +956,7 @@ def format_last_ops_action_bit(
             row, config_mtime=config_mtime, now=now
         )
     parts = [f"last {kind}", outcome]
-    scope = ops_save_scope_bit(row)
+    scope = ops_save_scope_bit(row, viewing=viewing)
     if scope:
         parts.append(scope)
     if impact:

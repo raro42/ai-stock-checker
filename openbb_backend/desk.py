@@ -37258,7 +37258,7 @@ def _regime_analogue_label(snap: dict[str, Any], sleeve: str) -> str:
     )
 
 
-def _trader_runtime_view() -> dict[str, Any]:
+def _trader_runtime_view(*, viewing: str | None = None) -> dict[str, Any]:
     """Read-only + editable trader/desk knobs for Ops — never include API keys."""
     from stock_checker import __version__
     from stock_checker.ops_audit import (
@@ -37267,6 +37267,7 @@ def _trader_runtime_view() -> dict[str, Any]:
         ops_changed_impact_warn,
         ops_outcome_vs_file_clash,
         ops_outcome_vs_file_warn,
+        ops_save_scope_warn,
         trader_config_mtime_utc,
     )
     from stock_checker.runtime_pin import runtime_pin_status
@@ -37452,7 +37453,7 @@ def _trader_runtime_view() -> dict[str, Any]:
         # #630: hanging requested + newer Ops file → speak ``no outcome``.
         # Audit vs file agree/clash: speak-both-sides; clash warns (not clay).
         "last_ops_action": format_last_ops_action_bit(
-            last_config_audit, config_mtime=cfg_mtime
+            last_config_audit, config_mtime=cfg_mtime, viewing=viewing
         ),
         "last_ops_outcome": str((last_config_audit or {}).get("outcome") or ""),
         "last_ops_impact_warn": ops_changed_impact_warn(last_config_audit),
@@ -37460,6 +37461,9 @@ def _trader_runtime_view() -> dict[str, Any]:
             ops_outcome_vs_file_clash(
                 last_config_audit, config_mtime=cfg_mtime
             )
+        ),
+        "last_ops_scope_warn": ops_save_scope_warn(
+            last_config_audit, viewing=viewing
         ),
         "ollama_host": (os.getenv("OLLAMA_HOST") or "").strip() or "—",
     }
@@ -41604,7 +41608,7 @@ def load_desk_snapshot(
     matrix_meta, matrix_warn = book_matrix_fold_meta(book_risk)
     book_risk["matrix_meta"] = matrix_meta
     book_risk["matrix_warn"] = matrix_warn
-    runtime = _trader_runtime_view()
+    runtime = _trader_runtime_view(viewing=account_id)
     # tradermonty #700/#655: refuse bool — True→1m invents fake scan freshness.
     scan_interval_sec = _coerce_scan_interval_min_to_sec(
         runtime.get("scan_interval_min")

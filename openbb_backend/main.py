@@ -297,6 +297,7 @@ def desk_config_get(request: Request):
         ops_changed_impact_warn,
         ops_outcome_vs_file_clash,
         ops_outcome_vs_file_warn,
+        ops_save_scope_warn,
         trader_config_mtime_utc,
     )
     from stock_checker.paper_accounts import ops_shared_ownership
@@ -307,7 +308,8 @@ def desk_config_get(request: Request):
     last_save = last_ops_action(DATA_DIR, kind="config")
     cfg_mtime = trader_config_mtime_utc(DATA_DIR)
     # FinRobot task-ownership adapted: open ?account= ≠ Ops mutation scope.
-    ops_own = ops_shared_ownership(viewing=_desk_account_id(request))
+    view_id = _desk_account_id(request)
+    ops_own = ops_shared_ownership(viewing=view_id)
     return {
         **cfg,
         "source": str(prec.get("source") or "env"),
@@ -332,7 +334,7 @@ def desk_config_get(request: Request):
         "confirms": list(prec.get("confirms") or []),
         "env_fallbacks": list(prec.get("env_fallbacks") or []),
         "last_ops_action": format_last_ops_action_bit(
-            last_save, config_mtime=cfg_mtime
+            last_save, config_mtime=cfg_mtime, viewing=view_id
         ),
         "last_ops_action_id": str((last_save or {}).get("action_id") or ""),
         "last_ops_outcome": str((last_save or {}).get("outcome") or ""),
@@ -340,6 +342,9 @@ def desk_config_get(request: Request):
             ops_outcome_vs_file_clash(last_save, config_mtime=cfg_mtime)
         ),
         "last_ops_impact_warn": ops_changed_impact_warn(last_save),
+        "last_ops_scope_warn": ops_save_scope_warn(
+            last_save, viewing=view_id
+        ),
         "ops_shared_ownership": ops_own,
         "ops_shared_ownership_bit": str(ops_own.get("bit") or ""),
         "ops_shared_ownership_warn": bool(ops_own.get("warn")),
