@@ -70,15 +70,18 @@ ai_mode() {
 }
 
 check_ollama() {
-  if curl -sf --max-time 3 "http://127.0.0.1:11434/api/tags" >/dev/null; then
-    log "OK: ollama reachable"
+  # Loopback-only lied when the amvara8 tunnel binds docker0 (172.17.0.1).
+  ollama_base="$(python3 -m stock_checker.ollama_endpoint 2>/dev/null || true)"
+  if [[ -n "${ollama_base}" ]]; then
+    log "OK: ollama reachable (${ollama_base})"
+    export OLLAMA_HOST="${ollama_base}"
     return
   fi
   if [[ "$(ai_mode)" == "off" ]]; then
     log "WARN: ollama not reachable (AI_MODE=off — skip)"
     return
   fi
-  mark_agent "ollama not reachable at 127.0.0.1:11434 — start ollama serve"
+  mark_agent "ollama not reachable (127.0.0.1 / docker0 :11434) — start ollama serve or amvara8 tunnel"
 }
 
 check_openbb_http() {
@@ -99,10 +102,12 @@ check_openbb_http() {
 ensure_ollama_loop() {
   # Keep the supervisor process up 24/7; the loop itself sleeps outside
   # 23:00–05:00 Europe/Berlin and will not run experiments during the day.
-  if ! curl -sf --max-time 2 "http://127.0.0.1:11434/api/tags" >/dev/null; then
+  ollama_base="$(python3 -m stock_checker.ollama_endpoint 2>/dev/null || true)"
+  if [[ -z "${ollama_base}" ]]; then
     log "SKIP: ollama autoresearch loop (ollama not reachable)"
     return
   fi
+  export OLLAMA_HOST="${ollama_base}"
   if pgrep -f 'run_ollama_autoresearch_loop.sh' >/dev/null 2>&1; then
     win="$(python3 -m stock_checker.autoresearch_schedule in_window 2>/dev/null || echo 0)"
     if [[ "$win" == "1" ]]; then
@@ -112,8 +117,9 @@ ensure_ollama_loop() {
     fi
     return
   fi
-  log "RESTART: ollama autoresearch loop"
+  log "RESTART: ollama autoresearch loop (OLLAMA_HOST=${OLLAMA_HOST})"
   nohup env \
+    OLLAMA_HOST="${OLLAMA_HOST}" \
     OLLAMA_AUTOSEARCH_PUSH=1 \
     OLLAMA_AUTOSEARCH_TZ="${OLLAMA_AUTOSEARCH_TZ:-Europe/Berlin}" \
     OLLAMA_AUTOSEARCH_NIGHT_START="${OLLAMA_AUTOSEARCH_NIGHT_START:-23}" \

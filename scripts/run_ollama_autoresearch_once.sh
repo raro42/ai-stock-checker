@@ -4,6 +4,10 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# Prefer an already-exported host; else resolve loopback / docker0 tunnel.
+if [[ -z "${OLLAMA_HOST:-}" ]]; then
+  OLLAMA_HOST="$(python3 -m stock_checker.ollama_endpoint 2>/dev/null || true)"
+fi
 export OLLAMA_HOST="${OLLAMA_HOST:-http://127.0.0.1:11434}"
 export OLLAMA_AUTOSEARCH_MODEL="${OLLAMA_AUTOSEARCH_MODEL:-gemma4:latest}"
 # Push keeps automatically when set (optional)

@@ -47,12 +47,14 @@ ai_mode="$(
     grep -E '^AI_MODE=' .env | tail -1 | cut -d= -f2- | tr -d "\"'"
   fi
 )"
-if curl -sf --max-time 3 http://127.0.0.1:11434/api/tags >/dev/null; then
-  ok "ollama :11434"
+# Probe loopback + docker0 tunnel bind (amvara8) — not 127.0.0.1 alone.
+ollama_base="$(python3 -m stock_checker.ollama_endpoint 2>/dev/null || true)"
+if [[ -n "${ollama_base}" ]]; then
+  ok "ollama ${ollama_base}"
 elif [[ "${ai_mode}" == "off" ]]; then
   echo "WARN ollama not reachable (AI_MODE=off — optional)"
 else
-  bad "ollama not reachable — ollama serve"
+  bad "ollama not reachable — ollama serve / amvara8 tunnel"
 fi
 
 if pgrep -f 'run_ollama_autoresearch_loop.sh' >/dev/null 2>&1; then

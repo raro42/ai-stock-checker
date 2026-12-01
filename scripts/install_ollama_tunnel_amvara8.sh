@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Install a durable SSH tunnel: amvara8 Ollama → local 127.0.0.1:11434.
+# Install a durable SSH tunnel: amvara8 Ollama → local docker0 :11434
+# (e.g. 172.17.0.1:11434) so containers reach host.docker.internal.
 # For hosts without local Ollama (e.g. amvara3 paper desk).
 # Requires: ssh Host "amvara8" that can reach the Ollama box (root SSH config is fine).
+# Host healthcheck/watchdog probe docker0 via stock_checker.ollama_endpoint.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

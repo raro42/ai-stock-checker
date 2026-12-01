@@ -17,8 +17,13 @@ if command -v docker >/dev/null 2>&1; then
   docker compose up -d intelligent-trader openbb-backend >/dev/null 2>&1 || echo "WARN: docker compose up failed"
 fi
 
+# Resolve usable host Ollama (loopback or docker0 tunnel) — not 127.0.0.1 alone.
+ollama_base="$(python3 -m stock_checker.ollama_endpoint 2>/dev/null || true)"
+if [[ -n "${ollama_base}" ]]; then
+  export OLLAMA_HOST="${ollama_base}"
+fi
 ollama_up() {
-  curl -sf --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null 2>&1
+  [[ -n "${ollama_base}" ]]
 }
 
 for s in run_watchdog_loop run_github_watch_loop run_improve_loop run_ollama_autoresearch_loop run_morning_briefing_loop; do
@@ -32,6 +37,7 @@ for s in run_watchdog_loop run_github_watch_loop run_improve_loop run_ollama_aut
   fi
   if [ "$s" = "run_ollama_autoresearch_loop" ]; then
     nohup env \
+      OLLAMA_HOST="${OLLAMA_HOST}" \
       OLLAMA_AUTOSEARCH_PUSH=1 \
       OLLAMA_AUTOSEARCH_TZ="$OLLAMA_AUTOSEARCH_TZ" \
       OLLAMA_AUTOSEARCH_NIGHT_START="$OLLAMA_AUTOSEARCH_NIGHT_START" \

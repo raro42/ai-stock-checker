@@ -62,11 +62,15 @@ OLLAMA_AUTOSEARCH_MODEL=gemma4:latest
 ### Remote Ollama on amvara8 (desk on amvara3)
 
 amvara3 has no GPU Ollama. amvara8 does. Public `:11434` is firewalled.
-On amvara3, tunnel it over SSH, then use the same `OLLAMA_HOST`:
+On amvara3, tunnel it over SSH (binds **docker0** `172.17.0.1:11434`, not loopback).
+Compose keeps `OLLAMA_HOST=http://host.docker.internal:11434`. Host
+healthcheck/watchdog/autoresearch resolve via `python3 -m stock_checker.ollama_endpoint`
+(loopback → docker0).
 
 ```bash
 sudo ./scripts/install_ollama_tunnel_amvara8.sh
 # needs root SSH Host "amvara8" that can curl 127.0.0.1:11434 there
+curl -sS -m 5 http://172.17.0.1:11434/api/tags | head -c 120
 ```
 
 See [docs/history/ollama_amvara8_tunnel_2026-11-18.md](docs/history/ollama_amvara8_tunnel_2026-11-18.md).
