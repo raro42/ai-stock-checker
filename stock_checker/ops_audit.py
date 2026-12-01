@@ -143,7 +143,7 @@ def pending_ops_in_flight(
     Fresh hangings whose Ops file is already newer than the request also
     return ``None`` (xang1234 #630 no-worker-for-queue: do not keep Run/Save
     blocked waiting for an accepted stamp that will not arrive — glance still
-    speaks ``pending · no outcome``).
+    speaks ``pending · hang · thin`` / toast ``· thin`` incomplete-publish).
     """
     last = last_ops_action(data_dir, kind=kind)
     if not isinstance(last, dict):
@@ -214,8 +214,9 @@ def ops_pending_no_outcome(
     xang1234 #630: a queued job with no responding worker looks live forever.
     Here a hanging request whose outcome writer never answered while
     ``trader_config.json`` already moved looks forever-pending — speak
-    ``no outcome`` so friends do not wait for an accepted stamp that will
-    not arrive. Missing / unparseable clocks fail-open (False).
+    ``thin`` (Save toast ``· thin`` incomplete-publish mood) so friends do
+    not wait for an accepted stamp that will not arrive. Missing /
+    unparseable clocks fail-open (False).
     """
     if not isinstance(row, dict):
         return False
@@ -698,7 +699,7 @@ def ops_outcome_vs_file_clash(
     """``clash · audit fresh · file stale · … · sides share Δ wide · -96pp · sides share vs Δ align · wide``.
 
     Missing clocks / hanging ``requested`` stay silent (pending already has
-    refuse-window + ``no outcome``). Same band speaks ``agree`` — silent
+    refuse-window + ``thin`` incomplete-publish). Same band speaks ``agree`` — silent
     match hid that stamp and mtime still line up (portfolio AI speak-both-
     sides after clash-only). Disagree names **both** clocks
     ``clash · audit … · file …`` — file-only hid which audit band disagreed
@@ -932,8 +933,11 @@ def format_last_ops_action_bit(
     not treated as in-flight refuse).
 
     When the Ops file is newer than that hanging request, also speak
-    ``no outcome`` (xang1234 #630 no-worker-for-queue adapted) — the save
-    likely landed without an accepted stamp, so waiting forever is wrong.
+    ``thin`` (same mood word as Save toast ``· thin`` after stamp miss —
+    xang1234 #630 no-worker-for-queue + #812 incomplete-publish adapted) —
+    the save likely landed without an accepted stamp, so waiting forever is
+    wrong; bare ``no outcome`` hid toast↔glance mood parity after
+    ``accepted · ok`` / hang / skip / fail.
 
     A ``skipped`` row speaks ``skipped · skip`` (or another compact reason)
     when the refuse recorded a no-change why — same mood word as the Save
@@ -1004,7 +1008,8 @@ def format_last_ops_action_bit(
         else:
             outcome = "pending"
         if ops_pending_no_outcome(row, config_mtime=config_mtime):
-            outcome = f"{outcome} · no outcome"
+            # Align with Save toast · thin (stamp miss / incomplete-publish).
+            outcome = f"{outcome} · thin"
     elif outcome == "skipped":
         why = ops_skip_reason_label(row)
         if why:

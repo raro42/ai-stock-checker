@@ -37450,7 +37450,8 @@ def _trader_runtime_view(*, viewing: str | None = None) -> dict[str, Any]:
         "config_confirm_n": _sample_count(cfg_prec.get("confirm_n")),
         "config_env_fallback_n": _sample_count(cfg_prec.get("env_fallback_n")),
         # xang1234 #613/#628: last audited config save (requested before write).
-        # #630: hanging requested + newer Ops file → speak ``no outcome``.
+        # #630/#812: hanging requested + newer Ops file → speak ``· thin``
+        # (Save toast incomplete-publish mood parity; was bare ``no outcome``).
         # Audit vs file agree/clash: speak-both-sides; clash warns (not clay).
         "last_ops_action": format_last_ops_action_bit(
             last_config_audit, config_mtime=cfg_mtime, viewing=viewing

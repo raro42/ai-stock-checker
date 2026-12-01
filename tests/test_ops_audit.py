@@ -18,6 +18,7 @@ from stock_checker.ops_audit import (
     audited_ops_action,
     format_last_ops_action_bit,
     last_ops_action,
+    ops_save_audit_stamp_bit,
     ops_save_scope_bit,
     ops_save_scope_warn,
     load_ops_actions,
@@ -384,8 +385,6 @@ def test_format_last_ops_action_bit_accepted_speaks_ok():
 
 def test_ops_save_audit_stamp_bit_ok_vs_thin():
     """xang1234 incomplete-publish: toast · ok / · thin for accepted stamp."""
-    from stock_checker.ops_audit import ops_save_audit_stamp_bit
-
     assert ops_save_audit_stamp_bit(outcome="accepted", recorded=True) == "ok"
     assert ops_save_audit_stamp_bit(outcome="accepted", recorded=None) == "ok"
     assert ops_save_audit_stamp_bit(outcome="accepted", recorded=False) == "thin"
@@ -393,6 +392,25 @@ def test_ops_save_audit_stamp_bit_ok_vs_thin():
     assert ops_save_audit_stamp_bit(outcome="skipped", recorded=False) == ""
     assert ops_save_audit_stamp_bit(outcome="requested", recorded=True) == ""
     assert ops_save_audit_stamp_bit(outcome="", recorded=True) == ""
+
+
+def test_pending_thin_matches_toast_thin_mood():
+    """Toast · thin and glance pending · thin share one incomplete-publish word."""
+    now = datetime(2026, 12, 1, 20, 0, 0, tzinfo=timezone.utc)
+    stamp = now - timedelta(seconds=20)
+    row = {
+        "kind": "config",
+        "outcome": "requested",
+        "at": stamp.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    toast = ops_save_audit_stamp_bit(outcome="accepted", recorded=False)
+    glance = format_last_ops_action_bit(
+        row, now=now, config_mtime=stamp + timedelta(seconds=2)
+    )
+    assert toast == "thin"
+    assert " · thin" in glance
+    assert "pending · hang · thin" in glance
+    assert "no outcome" not in glance
 
 
 def test_format_last_ops_action_bit_error_says_why():
@@ -811,12 +829,13 @@ def test_format_last_ops_action_bit_pending_no_outcome_when_file_newer():
     # Fractional mtime in the same second must not count as newer.
     assert ops_pending_no_outcome(row, config_mtime=same_second) is False
     bit = format_last_ops_action_bit(row, now=now, config_mtime=newer)
-    # 150s → 2m wall age; refuse-window stale; no outcome when file newer.
-    assert bit == "last config · stale pending · no outcome · 2m fresh"
+    # 150s → 2m wall age; refuse-window stale; · thin when file newer
+    # (Save toast · thin incomplete-publish mood parity).
+    assert bit == "last config · stale pending · thin · 2m fresh"
     # Older / missing file stays bare stale pending (fail-open; do not invent orphan).
     bare = format_last_ops_action_bit(row, now=now, config_mtime=older)
     assert bare == "last config · stale pending · 2m fresh"
-    assert "no outcome" not in bare
+    assert " · thin" not in bare
     # Fresh in-flight with file already newer still speaks (outcome writer dead mid-flight).
     fresh_stamp = now - timedelta(seconds=30)
     fresh_row = {
@@ -827,7 +846,7 @@ def test_format_last_ops_action_bit_pending_no_outcome_when_file_newer():
     fresh_bit = format_last_ops_action_bit(
         fresh_row, now=now, config_mtime=fresh_stamp + timedelta(seconds=1)
     )
-    assert fresh_bit == "last config · pending · hang · no outcome · 30s fresh"
+    assert fresh_bit == "last config · pending · hang · thin · 30s fresh"
 
 
 def test_trader_config_mtime_utc_roundtrip(tmp_path: Path):
@@ -873,8 +892,9 @@ def test_aged_pending_does_not_block_forever(tmp_path: Path):
 def test_fresh_pending_no_outcome_does_not_block_save(tmp_path: Path):
     """xang1234 #630: hanging request + newer Ops file must not brick Save.
 
-    Speak still shows pending · hang · no outcome; refuse window fail-opens so
-    friends can retry without waiting for an accepted stamp that will not arrive.
+    Speak still shows pending · hang · thin (Save toast · thin parity); refuse
+    window fail-opens so friends can retry without waiting for an accepted
+    stamp that will not arrive.
     """
     from stock_checker.trader_config import config_path
 
