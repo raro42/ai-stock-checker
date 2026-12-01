@@ -1273,7 +1273,7 @@ def test_desk_config_api_put_refuses_noop(tmp_path: Path, monkeypatch):
     assert [e["outcome"] for e in load_ops_actions(tmp_path)] == ["skipped"]
     from stock_checker.ops_audit import format_last_ops_action_bit
 
-    assert "skipped · no-op" in format_last_ops_action_bit(last)
+    assert "skipped · skip" in format_last_ops_action_bit(last)
 
 
 def test_desk_ops_has_config_form(tmp_path: Path, monkeypatch):

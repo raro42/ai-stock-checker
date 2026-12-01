@@ -719,9 +719,10 @@ def test_record_ops_skipped_speaks_on_glance(tmp_path: Path):
     assert last is not None
     assert last["outcome"] == "skipped"
     assert last.get("reason") == "no-op"
-    assert ops_skip_reason_label(last) == "no-op"
+    # Glance mood matches Save toast · skip (audit reason stays no-op).
+    assert ops_skip_reason_label(last) == "skip"
     bit = format_last_ops_action_bit(last)
-    assert bit.startswith("last config · skipped · no-op ·")
+    assert bit.startswith("last config · skipped · skip ·")
     assert "fresh" in bit or "aging" in bit or "stale" in bit
     events = load_ops_actions(tmp_path)
     assert len(events) == 1
@@ -740,7 +741,14 @@ def test_format_last_ops_action_bit_skipped_says_why():
         },
         now=now,
     )
-    assert bit == "last config · skipped · no-op · 1h fresh"
+    # Toast · skip mood word (not bare no-op) after pending · hang parity.
+    assert bit == "last config · skipped · skip · 1h fresh"
+    assert ops_skip_reason_label(
+        {"outcome": "skipped", "reason": "no-op"}
+    ) == "skip"
+    assert ops_skip_reason_label(
+        {"outcome": "skipped", "reason": "skip"}
+    ) == "skip"
     # Legacy rows without reason stay bare skipped (fail-open; do not invent why).
     bare = format_last_ops_action_bit(
         {
@@ -751,6 +759,7 @@ def test_format_last_ops_action_bit_skipped_says_why():
         now=now,
     )
     assert bare == "last config · skipped · 1h fresh"
+    assert "skipped · skip" not in bare
     assert "no-op" not in bare
     assert ops_skip_reason_label({"outcome": "accepted", "reason": "no-op"}) == ""
 

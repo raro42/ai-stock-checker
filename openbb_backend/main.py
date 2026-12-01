@@ -469,7 +469,8 @@ async def desk_config_put(
         }
 
     # xang1234 #623: refuse before audit/write when Save would only skip;
-    # record why so glance speaks ``skipped · no-op`` (#599 skip-says-why).
+    # record why so glance speaks ``skipped · skip`` (#599 skip-says-why;
+    # toast · skip mood parity after pending · hang).
     # True→1 must not invent a one-key strip via sorted(body)[:True]
     # (_safe_detail changed-items peer — HTTP Save was still bare [:16]).
     # FinRobot task-ownership: stamp viewing + ops_scope on skipped too so

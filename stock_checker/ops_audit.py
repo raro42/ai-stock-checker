@@ -306,8 +306,10 @@ def ops_skip_reason_label(row: dict[str, Any] | None) -> str:
     """Compact why for a ``skipped`` row (xang1234 #599/#623 skip-says-why).
 
     Bare ``skipped`` hid whether Ops refused a no-op Save vs some other
-    preflight. Unknown / empty reasons stay silent so the glance does not
-    invent a cause.
+    preflight. Intentional no-change speaks glance mood ``skip`` (same word as
+    the Save 409 toast ``· skip``) so toast↔last-action do not diverge after
+    ``pending · hang`` aligned the hang path. Unknown / empty reasons stay
+    silent so the glance does not invent a cause.
     """
     if not isinstance(row, dict):
         return ""
@@ -318,8 +320,8 @@ def ops_skip_reason_label(row: dict[str, Any] | None) -> str:
         detail = row.get("detail")
         if isinstance(detail, dict):
             raw = str(detail.get("reason") or "").strip().lower().replace("_", "-")
-    if raw in ("no-op", "noop", "no-change", "nochange"):
-        return "no-op"
+    if raw in ("no-op", "noop", "no-change", "nochange", "skip"):
+        return "skip"
     if raw and len(raw) <= 24 and all(c.isalnum() or c in "-." for c in raw):
         return raw
     return ""
@@ -909,9 +911,11 @@ def format_last_ops_action_bit(
     ``no outcome`` (xang1234 #630 no-worker-for-queue adapted) — the save
     likely landed without an accepted stamp, so waiting forever is wrong.
 
-    A ``skipped`` row speaks ``skipped · no-op`` (or another compact reason)
-    when the refuse recorded why — bare ``skipped`` hid intentional no-op
-    vs other preflight (xang1234 #599/#623 skip-says-why).
+    A ``skipped`` row speaks ``skipped · skip`` (or another compact reason)
+    when the refuse recorded a no-change why — same mood word as the Save
+    409 toast ``· skip``; bare ``skipped`` hid intentional no-op vs other
+    preflight (xang1234 #599/#623 skip-says-why + FinRobot / portfolio AI
+    speak-both-sides after ``pending · hang`` left skip toast↔glance open).
 
     An ``error`` row speaks ``error · write-fail`` (or another compact reason)
     when recorded — bare ``error`` hid why Save failed after reload
@@ -1020,7 +1024,7 @@ def record_ops_skipped(
 
     Used when Ops refuses a mutation that would only no-op (xang1234 #623
     refuse-before-queue when the run would only skip). Glance speaks
-    ``last … · skipped · no-op`` so friends see the refuse was intentional
+    ``last … · skipped · skip`` so friends see the refuse was intentional
     and why (xang1234 #599/#623 skip-says-why).
     """
     kind_s = str(kind or "").strip() or "ops"
