@@ -825,6 +825,11 @@ def ops_save_scope_bit(
     open also speaks ``· now <id>`` so absolute shared does not hide that the
     stamp never named this Mode A surface (FinRobot + portfolio AI after
     via≠open still hid missing-via vs named open).
+
+    When audit ``via`` matches the open surface, also speak ``· agree`` so
+    clash-only ``· now`` does not hide the calm match (FinRobot + portfolio AI
+    speak-both-sides after via≠open / bare · now; soft-allow last-vs-lead
+    ``agree`` parity). No open ``viewing`` keeps absolute ``shared · via``.
     """
     if not isinstance(row, dict):
         return ""
@@ -856,7 +861,7 @@ def ops_save_scope_bit(
             return bit
         return f"{bit} · now {now_label}"
     if now_label == via:
-        return bit
+        return f"{bit} · agree"
     return f"{bit} · now {now_label}"
 
 
@@ -867,8 +872,8 @@ def ops_save_scope_warn(
 ) -> bool:
     """True when last-action scope speaks a via≠open / bare≠named clash.
 
-    Absolute ``shared · via <id>`` while still on that book stays calm — the
-    Ops ownership pin already warns for the open named surface. ``· now …``
+    Absolute ``shared · via <id> · agree`` while still on that book stays calm —
+    the Ops ownership pin already warns for the open named surface. ``· now …``
     warns so friends do not treat another book's Save stamp (or a legacy
     bare ``shared`` stamp) as this named book's.
     """
@@ -916,7 +921,8 @@ def format_last_ops_action_bit(
     Save while viewing a named Mode A book is not read as a per-ledger
     mutation on the last-action glance. When ``viewing`` (open desk
     ``?account=``) differs from audit ``via``, also speak ``· now <id|legacy>``
-    so another book's Save stamp is not read as this open ledger. Bare
+    so another book's Save stamp is not read as this open ledger; when it
+    matches, speak ``· agree`` (clash-only hid the calm match). Bare
     ``shared`` (no via) while a named book is open also speaks ``· now <id>``
     so a legacy stamp does not look like it named this Mode A surface.
 

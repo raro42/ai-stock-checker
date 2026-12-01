@@ -173,10 +173,12 @@ def test_ops_save_scope_bit_finrobot_ownership():
 
 
 def test_ops_save_scope_bit_open_viewing_clash():
-    """FinRobot surface≠mutation: audit via ≠ open ?account= speaks · now."""
+    """FinRobot surface≠mutation: via≠open · now; via=open · agree."""
     row = {"detail": {"ops_scope": "shared", "viewing": "anna"}}
-    # Same open book — absolute via, no clash warn.
-    assert ops_save_scope_bit(row, viewing="anna") == "shared · via anna"
+    # Same open book — speak agree (clash-only hid calm match); no warn.
+    assert (
+        ops_save_scope_bit(row, viewing="anna") == "shared · via anna · agree"
+    )
     assert ops_save_scope_warn(row, viewing="anna") is False
     # Switched named book — speak both sides + warn.
     assert (
@@ -190,7 +192,7 @@ def test_ops_save_scope_bit_open_viewing_clash():
         == "shared · via anna · now legacy"
     )
     assert ops_save_scope_warn(row, viewing="") is True
-    # Bool open viewing never invents now id.
+    # Bool open viewing never invents now id (absolute via, no agree without open).
     assert ops_save_scope_bit(row, viewing=True) == "shared · via anna"  # type: ignore[arg-type]
     assert ops_save_scope_warn(row, viewing=True) is False  # type: ignore[arg-type]
     # Bare shared (no via) + named open — speak · now (legacy stamp ≠ this book).
@@ -205,6 +207,8 @@ def test_ops_save_scope_bit_open_viewing_clash():
     # Bool open on bare shared never invents now id.
     assert ops_save_scope_bit(bare, viewing=True) == "shared"  # type: ignore[arg-type]
     assert ops_save_scope_warn(bare, viewing=True) is False  # type: ignore[arg-type]
+    # No open viewing context — absolute via (agree needs an open surface).
+    assert ops_save_scope_bit(row) == "shared · via anna"
     # Glance line picks up · now when viewing is passed.
     now = datetime(2026, 10, 15, 6, 0, 0, tzinfo=timezone.utc)
     bit = format_last_ops_action_bit(
@@ -218,6 +222,17 @@ def test_ops_save_scope_bit_open_viewing_clash():
         viewing="bob",
     )
     assert "shared · via anna · now bob" in bit
+    agree_bit = format_last_ops_action_bit(
+        {
+            "kind": "config",
+            "outcome": "accepted",
+            "at": "2026-10-15T05:00:00Z",
+            "detail": {"ops_scope": "shared", "viewing": "anna"},
+        },
+        now=now,
+        viewing="anna",
+    )
+    assert "shared · via anna · agree" in agree_bit
     bare_bit = format_last_ops_action_bit(
         {
             "kind": "config",
