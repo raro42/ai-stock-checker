@@ -1339,9 +1339,12 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
     assert put.status_code == 200, put.text
     put_body = put.json()
     assert put_body.get("ops_scope") == "shared"
-    assert put_body.get("ops_shared_ownership_bit") == "ops shared · viewing anna"
+    # Successful Save toast speaks stamp=open · agree (pin/dry-run stay absolute).
+    assert put_body.get("ops_shared_ownership_bit") == (
+        "ops shared · viewing anna · agree"
+    )
     assert put_body.get("ops_shared_ownership_warn") is True
-    assert "ops shared · viewing anna" in str(put_body.get("note") or "")
+    assert "ops shared · viewing anna · agree" in str(put_body.get("note") or "")
     dry = client.put(
         "/desk/api/config?account=anna&dry_run=1",
         json={"ai_mode": "off", "ai_model": "gemma4:latest"},
@@ -1359,7 +1362,9 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
     assert detail.get("viewing") == "anna"
     from stock_checker.ops_audit import format_last_ops_action_bit
 
-    assert "shared · via anna" in format_last_ops_action_bit(last)
+    assert "shared · via anna · agree" in format_last_ops_action_bit(
+        last, viewing="anna"
+    )
     # Skipped no-op also stamps ownership (surface≠mutation on refuse path).
     skip = client.put(
         "/desk/api/config?account=anna",
@@ -1372,6 +1377,15 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
     assert skip_detail.get("ops_scope") == "shared"
     assert skip_detail.get("viewing") == "anna"
     assert "shared · via anna" in format_last_ops_action_bit(skipped)
+    # Legacy Save toast also speaks · agree (warn-only named hid calm confirm).
+    legacy_put = client.put(
+        "/desk/api/config",
+        json={"ai_mode": "off", "ai_model": "gemma4:latest"},
+    )
+    assert legacy_put.status_code == 200, legacy_put.text
+    legacy_body = legacy_put.json()
+    assert legacy_body.get("ops_shared_ownership_bit") == "ops shared · agree"
+    assert "ops shared · agree" in str(legacy_body.get("note") or "")
     # Static Ops Save must not drop ?account= (surface≠mutation stamp).
     desk_js = (
         Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "desk.js"

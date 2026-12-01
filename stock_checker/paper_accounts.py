@@ -320,6 +320,25 @@ def ops_shared_ownership(*, viewing: str | None = None) -> dict[str, Any]:
     }
 
 
+def ops_save_ownership_toast_bit(ops_own: Mapping[str, Any] | None) -> str:
+    """Successful Ops Save toast bit — ownership + stamp=open ``· agree``.
+
+    Pin / dry-run keep absolute ``ops shared`` / ``ops shared · viewing <id>``.
+    After a write that stamped the open surface, also speak ``· agree`` so
+    last-action ``shared · via · agree`` / bare ``shared · agree`` is not
+    hidden behind warn-only named toast (FinRobot + portfolio AI
+    speak-both-sides after last-action agree left Save status clash-only).
+    """
+    if not isinstance(ops_own, Mapping):
+        return ""
+    bit = str(ops_own.get("bit") or "").strip()
+    if not bit:
+        return ""
+    if bit.endswith(" · agree"):
+        return bit
+    return f"{bit} · agree"
+
+
 def shared_desk_pin(
     data_dir: Path | str,
     *,

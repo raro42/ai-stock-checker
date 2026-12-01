@@ -426,13 +426,17 @@ async def desk_config_put(
     session_bit = format_config_save_session_bit(open_cash)
     confirm = format_config_save_confirm(changed, open_cash=open_cash)
 
-    from stock_checker.paper_accounts import ops_shared_ownership
+    from stock_checker.paper_accounts import (
+        ops_save_ownership_toast_bit,
+        ops_shared_ownership,
+    )
 
     ops_own = ops_shared_ownership(viewing=_desk_account_id(request))
     ops_own_bit = str(ops_own.get("bit") or "ops shared")
     ops_own_warn = bool(ops_own.get("warn"))
 
     # xang1234 #636: preview impact before Run/Save — no audit noise on dry-run.
+    # Dry-run keeps absolute ownership (no · agree — nothing stamped yet).
     if dry_run:
         return {
             "ok": True,
@@ -513,7 +517,10 @@ async def desk_config_put(
             status_code=503,
             detail="Ops audit unavailable — config not saved",
         )
-    own_sfx = f" · {ops_own_bit}" if ops_own_warn else ""
+    # FinRobot + portfolio AI: toast speaks ownership + · agree (stamp=open
+    # match). Warn-only named own_sfx hid calm legacy confirm and named agree.
+    toast_own = ops_save_ownership_toast_bit(ops_own) or ops_own_bit
+    own_sfx = f" · {toast_own}" if toast_own else ""
     note = f"Saved{own_sfx}. Trader applies on the next loop iteration (~trade interval)."
     if impact:
         if session_bit:
@@ -540,7 +547,7 @@ async def desk_config_put(
         "session_bit": session_bit,
         "mid_session": bool(session_bit),
         "ops_scope": "shared",
-        "ops_shared_ownership_bit": ops_own_bit,
+        "ops_shared_ownership_bit": toast_own,
         "ops_shared_ownership_warn": ops_own_warn,
         "note": note,
     }
