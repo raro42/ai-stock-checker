@@ -7,6 +7,8 @@ import argparse
 from pathlib import Path
 
 from stock_checker.paper_accounts import (
+    _coerce_ledger_money,
+    _coerce_race_count,
     build_leaderboard,
     leaderboard_missing_share,
     shared_desk_pin,
@@ -42,12 +44,18 @@ def main() -> None:
                 f"{kind} ledger"
             )
             continue
+        # Never float(… or 0) / int(… or 0): True→€1 / 1-pos invents race print.
+        eq = _coerce_ledger_money(row.get("equity_cost"))
+        cash = _coerce_ledger_money(row.get("cash"))
+        fees = _coerce_ledger_money(row.get("fees"), missing_ok=True)
+        pos = _coerce_race_count(row.get("open_positions"))
+        eq_s = f"€{eq:>10,.2f}" if eq is not None else f"{'n/a':>12}"
+        cash_s = f"€{cash:>10,.2f}" if cash is not None else f"{'n/a':>12}"
+        fees_s = f"€{fees:>8,.2f}" if fees is not None else f"{'n/a':>10}"
         print(
             f"{i:>2}  {aid:<16}  "
-            f"€{float(row.get('equity_cost') or 0):>10,.2f}  "
-            f"€{float(row.get('cash') or 0):>10,.2f}  "
-            f"€{float(row.get('fees') or 0):>8,.2f}  "
-            f"{int(row.get('open_positions') or 0):>3}  "
+            f"{eq_s}  {cash_s}  {fees_s}  "
+            f"{pos:>3}  "
             f"{row.get('last_trade_age') or '—'}"
         )
     share = leaderboard_missing_share(rows)

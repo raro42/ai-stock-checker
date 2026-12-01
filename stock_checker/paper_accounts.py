@@ -11,7 +11,7 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 ACCOUNT_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 MAX_ACCOUNTS = 8
@@ -533,6 +533,24 @@ def ledger_summary(
     }
 
 
+def equity_cost_sort_key(row: Mapping[str, object] | object) -> tuple[int, float]:
+    """Ready books by cost-basis equity desc; missing/unreadable last.
+
+    Mode A used to bare-sort ``-float(equity_cost or 0)`` — ``True`` ranks as
+    €1 and steals the race board from honest flat €0 / quiet names (parity with
+    CMC/movers coerce-sort). xang1234 screener + portfolio AI claim honesty:
+    bool/gap/NaN → with missing shells, not invented mid-pack.
+    """
+    if not isinstance(row, Mapping):
+        return (1, 0.0)
+    if row.get("missing"):
+        return (1, 0.0)
+    eq = _coerce_ledger_money(row.get("equity_cost"))
+    if eq is None:
+        return (1, 0.0)
+    return (0, -eq)
+
+
 def build_leaderboard(
     data_dir: Path | str,
     *,
@@ -545,12 +563,7 @@ def build_leaderboard(
     rows = [ledger_summary(data_dir, "", now=now)]
     for aid in list_account_ids(data_dir):
         rows.append(ledger_summary(data_dir, aid, now=now))
-    rows.sort(
-        key=lambda r: (
-            1 if r.get("missing") else 0,
-            -float(r.get("equity_cost") or 0),
-        )
-    )
+    rows.sort(key=equity_cost_sort_key)
     return rows
 
 

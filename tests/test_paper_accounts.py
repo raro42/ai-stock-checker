@@ -16,6 +16,7 @@ from stock_checker.paper_accounts import (
     account_ledger_status,
     account_switcher_options,
     build_leaderboard,
+    equity_cost_sort_key,
     ensure_account_ledger,
     leaderboard_absent_vs_damaged_delta,
     leaderboard_absent_vs_damaged_delta_lead,
@@ -1001,3 +1002,39 @@ def test_leaderboard_cost_basis(tmp_path: Path) -> None:
     legacy_only = leaderboard_missing_share([rows[1]])
     assert legacy_only["bit"] == ""
     assert legacy_only["lean"] == ""
+
+
+def test_equity_cost_sort_key_refuses_bool_invent() -> None:
+    """True→€1 must not steal the race board from honest flat €0 books."""
+    honest_zero = {"missing": False, "equity_cost": 0.0, "account_id": "zero"}
+    honest_fat = {"missing": False, "equity_cost": 100_000.0, "account_id": "fat"}
+    invent_true = {"missing": False, "equity_cost": True, "account_id": "bool"}
+    invent_none = {"missing": False, "equity_cost": None, "account_id": "gap"}
+    missing = {"missing": True, "equity_cost": 0.0, "account_id": "shell"}
+
+    # Bare float(or 0) would rank True ahead of honest €0 (−1 < −0).
+    invent_rank = sorted(
+        [honest_zero, invent_true],
+        key=lambda r: (
+            1 if r.get("missing") else 0,
+            -float(r.get("equity_cost") or 0),
+        ),
+    )
+    assert [r["account_id"] for r in invent_rank] == ["bool", "zero"]
+
+    honest = sorted(
+        [honest_zero, honest_fat, invent_true, invent_none, missing],
+        key=equity_cost_sort_key,
+    )
+    assert [r["account_id"] for r in honest] == [
+        "fat",
+        "zero",
+        "bool",
+        "gap",
+        "shell",
+    ]
+    assert equity_cost_sort_key(invent_true) == (1, 0.0)
+    assert equity_cost_sort_key({"missing": False, "equity_cost": float("nan")}) == (
+        1,
+        0.0,
+    )
