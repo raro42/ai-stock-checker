@@ -105,8 +105,8 @@
     <span class="v">{% if snap.realized is none %}n/a{% else %}€{{ "{:+,.2f}".format(snap.realized) }}{% endif %}</span>
   </div>
   <div>
-    <span class="k">Fees</span>
-    <span class="v">{% if snap.fees_readable %}€{{ "{:,.2f}".format(snap.fees) }}{% else %}n/a{% endif %}</span>
+    <span class="k" title="Paper fees paid · share of start capital">Fees</span>
+    <span class="v">{% if snap.fees_bit %}{{ snap.fees_bit }}{% else %}n/a{% endif %}</span>
   </div>
   <div>
     <span class="k" title="Executed paper buys / sells">Buys / Sells</span>

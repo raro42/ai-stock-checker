@@ -35914,6 +35914,29 @@ def deployed_bit(
 cash_of_book_bit = deployed_bit
 
 
+def fees_of_start_bit(
+    eur: float | None,
+    pct: float | None = None,
+) -> str:
+    """Overview/Breadth fees — ``€N · P%`` of start when both readable.
+
+    Bare fees € hid drag share after cash €·% (portfolio AI fee-burn /
+    speak-both-sides; fee_burn glance already has % of start). Empty when
+    both unreadable (template speaks ``n/a``). Cents + one-decimal % (fee
+    drag is often <1% of seed). Never invent calm €0 / 0% from unreadable
+    fees/start. Display only; not a gate.
+    """
+    e = _fill_signed(eur)
+    p = _fill_signed(pct)
+    if e is not None and p is not None:
+        return f"€{e:,.2f} · {p:.1f}%"
+    if e is not None:
+        return f"€{e:,.2f}"
+    if p is not None:
+        return f"{p:.1f}%"
+    return ""
+
+
 def _stuck_capital_bit(row: Mapping[str, Any]) -> str:
     """One stuck name chip — € · % when both readable, else €/%/``n/a``.
 
@@ -41036,6 +41059,25 @@ def load_desk_snapshot(
         cash_of_book_eur = None
         cash_of_book_pct = None
 
+    # Fee strip: bare € hid % of start after cash/deployed €·%.
+    # Absent fees → honest €0; bool/gap fees stay unreadable (n/a).
+    # Missing/≤0 start → € only (never invent 0% of invented seed).
+    if fees_readable:
+        fees_of_start_eur: float | None = float(fees)
+        if (
+            initial is not None
+            and _finite_signed(initial)
+            and float(initial) > 0.0
+        ):
+            fees_of_start_pct: float | None = (
+                fees_of_start_eur / float(initial) * 100.0
+            )
+        else:
+            fees_of_start_pct = None
+    else:
+        fees_of_start_eur = None
+        fees_of_start_pct = None
+
     for r in rows:
         if cash_readable and equity:
             w = r["market_value"] / equity * 100
@@ -41929,6 +41971,9 @@ def load_desk_snapshot(
         "cash_readable": cash_readable,
         "fees": fees,
         "fees_readable": fees_readable,
+        "fees_of_start_eur": fees_of_start_eur,
+        "fees_of_start_pct": fees_of_start_pct,
+        "fees_bit": fees_of_start_bit(fees_of_start_eur, fees_of_start_pct),
         "commission_rate_pct": commission_rate * 100,
         "commission_min_eur": commission_min_eur,
         "fee_preset": fee_preset,

@@ -5,7 +5,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from openbb_backend.desk import cash_of_book_bit, deployed_bit, load_desk_snapshot
+from openbb_backend.desk import (
+    cash_of_book_bit,
+    deployed_bit,
+    fees_of_start_bit,
+    load_desk_snapshot,
+)
 
 
 def _write_book(tmp: Path, portfolio: dict) -> None:
@@ -29,6 +34,16 @@ def test_cash_of_book_bit_euro_beside_pct() -> None:
     assert cash_of_book_bit(0.0, 0.0) == "€0 · 0%"
     assert cash_of_book_bit(None, 40.0) == "40%"
     assert cash_of_book_bit(True, True) == ""  # type: ignore[arg-type]
+
+
+def test_fees_of_start_bit_euro_beside_pct() -> None:
+    """Fees use cents + one-decimal % of start (fee-burn peer)."""
+    assert fees_of_start_bit(1_655.61, 1.65561) == "€1,655.61 · 1.7%"
+    assert fees_of_start_bit(0.0, 0.0) == "€0.00 · 0.0%"
+    assert fees_of_start_bit(50.0) == "€50.00"
+    assert fees_of_start_bit(None, 2.0) == "2.0%"
+    assert fees_of_start_bit(None, None) == ""
+    assert fees_of_start_bit(True, True) == ""  # type: ignore[arg-type]
 
 
 def test_weight_pct_none_when_cash_bool(tmp_path: Path) -> None:
@@ -195,6 +210,9 @@ def test_overview_html_fees_na_when_unreadable(
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     assert snap["fees_readable"] is False
     assert snap["fees"] == 0.0
+    assert snap["fees_of_start_eur"] is None
+    assert snap["fees_of_start_pct"] is None
+    assert snap["fees_bit"] == ""
     # Fee-burn glance peer: speak n/a (never invent calm €0 / 0% of start).
     fb = snap.get("fee_burn_glance") or {}
     assert fb.get("ready") is True
@@ -203,7 +221,7 @@ def test_overview_html_fees_na_when_unreadable(
     assert "unreadable" in str(fb.get("line") or "")
     assert "fees n/a · unreadable" in overview.text
     # Overview Fees strip (not the fee-burn glance sub which also says Fees).
-    fees_strip = overview.text.split('class="k">Fees</span>', 1)
+    fees_strip = overview.text.split(">Fees</span>", 1)
     assert len(fees_strip) == 2
     assert "n/a" in fees_strip[1][:80]
     assert "€0.00" not in fees_strip[1][:80]
@@ -211,14 +229,14 @@ def test_overview_html_fees_na_when_unreadable(
     assert breadth.status_code == 200
     assert "fees n/a · unreadable" in breadth.text
     # Breadth Cash strip Fee drag (glance sub also says "Fee drag").
-    drag_parts = breadth.text.split('class="k">Fee drag</span>', 1)
+    drag_parts = breadth.text.split(">Fee drag</span>", 1)
     assert len(drag_parts) == 2
     assert "n/a" in drag_parts[1][:120]
     assert "€0.00" not in drag_parts[1][:120]
 
 
 def test_fees_readable_when_honest_zero(tmp_path: Path) -> None:
-    """Honest fees=0 still speaks €0 — unreadable ≠ no fee drag."""
+    """Honest fees=0 still speaks €0 · 0% — unreadable ≠ no fee drag."""
     _write_book(
         tmp_path,
         {
@@ -232,6 +250,46 @@ def test_fees_readable_when_honest_zero(tmp_path: Path) -> None:
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     assert snap["fees"] == 0.0
     assert snap["fees_readable"] is True
+    assert snap["fees_of_start_eur"] == 0.0
+    assert abs(float(snap["fees_of_start_pct"]) - 0.0) < 1e-6
+    assert snap["fees_bit"] == "€0.00 · 0.0%"
+
+
+def test_fees_of_start_euro_beside_pct(tmp_path: Path) -> None:
+    """Known fees + start → strip speaks € · % of seed (cash €·% peer)."""
+    _write_book(
+        tmp_path,
+        {
+            "cash": 90_000,
+            "initial_cash": 100_000,
+            "holdings": {},
+            "avg_buy_price": {},
+            "total_fees_paid": 1_655.61,
+        },
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["fees_of_start_eur"] == 1_655.61
+    assert abs(float(snap["fees_of_start_pct"]) - 1.65561) < 1e-6
+    assert snap["fees_bit"] == "€1,655.61 · 1.7%"
+
+
+def test_fees_of_start_euro_only_when_initial_unreadable(tmp_path: Path) -> None:
+    """Bool start → € only on strip; never invent calm 0% of seed."""
+    _write_book(
+        tmp_path,
+        {
+            "cash": 90_000,
+            "initial_cash": True,
+            "holdings": {},
+            "avg_buy_price": {},
+            "total_fees_paid": 50.0,
+        },
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["fees_readable"] is True
+    assert snap["fees_of_start_eur"] == 50.0
+    assert snap["fees_of_start_pct"] is None
+    assert snap["fees_bit"] == "€50.00"
 
 
 def test_fee_burn_start_na_when_initial_unreadable(
