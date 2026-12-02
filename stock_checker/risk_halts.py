@@ -4395,7 +4395,9 @@ def book_risk_report(
             "max_positions": 5,
             "posture": "open",
             "largest_symbol": "",
+            "largest_eur": None,
             "largest_pct": None,
+            "largest_bit": "",
             "equity_pct": None,
             "crypto_pct": None,
             "concentration_warn": False,
@@ -4445,6 +4447,7 @@ def book_risk_report(
 
     largest_symbol = ""
     largest_pct: float | None = 0.0 if money_ok else None
+    largest_eur: float | None = None
     largest_mv: float | None = None
     equity_mv = 0.0
     crypto_mv = 0.0
@@ -4468,17 +4471,36 @@ def book_risk_report(
             if largest_pct is None or w > largest_pct:
                 largest_pct = w
                 largest_symbol = sym
+                largest_eur = mv
         else:
             # Incomplete denom — name the fattest absolute sleeve, never invent %.
             if largest_mv is None or mv > largest_mv:
                 largest_mv = mv
                 largest_symbol = sym
+                largest_eur = mv
             largest_pct = None
 
     # Open lots with no readable MV ≠ empty book / flat 0% largest.
     if open_n > 0 and readable_mv_n == 0:
         largest_symbol = ""
         largest_pct = None
+        largest_eur = None
+
+    # Cash-bit peer — bare largest % hid sleeve € on the Book strip
+    # (portfolio AI count≠€ / speak-both-sides). Display only; not a gate.
+    if largest_symbol:
+        if largest_eur is not None and largest_pct is not None:
+            largest_bit = (
+                f"{largest_symbol} €{largest_eur:,.0f} · {largest_pct:.0f}%"
+            )
+        elif largest_eur is not None:
+            largest_bit = f"{largest_symbol} €{largest_eur:,.0f}"
+        elif largest_pct is not None:
+            largest_bit = f"{largest_symbol} {largest_pct:.0f}%"
+        else:
+            largest_bit = f"{largest_symbol} n/a"
+    else:
+        largest_bit = ""
 
     invested = equity_mv + crypto_mv
     # Sleeve mix is of invested MV only (no cash) — still honest when cash gaps.
@@ -4544,15 +4566,14 @@ def book_risk_report(
         and largest_pct >= cap_pct
     )
     bits = [f"{open_n}/{max_n} slots · {posture}"]
-    if largest_symbol and largest_pct is not None:
-        bits.append(f"largest {largest_symbol} {largest_pct:.0f}%")
-    elif open_n > 0 and largest_pct is None:
+    if largest_bit:
+        if largest_pct is None and not money_ok:
+            bits.append(f"largest {largest_bit} · cash unreadable")
+        else:
+            bits.append(f"largest {largest_bit}")
+    elif open_n > 0:
         if not money_ok:
-            bits.append(
-                f"largest {largest_symbol} n/a · cash unreadable"
-                if largest_symbol
-                else "largest n/a · cash unreadable"
-            )
+            bits.append("largest n/a · cash unreadable")
         else:
             bits.append("largest n/a · mv unreadable")
     if cash_bit:
@@ -4575,9 +4596,13 @@ def book_risk_report(
         "max_positions": max_n,
         "posture": posture,
         "largest_symbol": largest_symbol,
+        "largest_eur": (
+            round(largest_eur, 2) if largest_eur is not None else None
+        ),
         "largest_pct": (
             round(largest_pct, 1) if largest_pct is not None else None
         ),
+        "largest_bit": largest_bit,
         "equity_pct": round(eq_share, 1) if eq_share is not None else None,
         "crypto_pct": round(cr_share, 1) if cr_share is not None else None,
         "concentration_warn": concentration_warn,

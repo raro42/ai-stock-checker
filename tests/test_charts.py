@@ -388,6 +388,8 @@ def test_chart_next_buy_and_book_risk_refuse_bool_cash(tmp_path: Path):
     assert risk.get("cash_pct") is None
     assert risk.get("cash_bit") == ""
     assert risk.get("largest_pct") is None
+    assert risk.get("largest_eur") is None
+    assert risk.get("largest_bit") == ""
     assert risk.get("largest_symbol") == ""
     assert "cash n/a" in str(risk.get("note") or "")
     next_buy = _next_buy_glance_from_portfolio(tmp_path, portfolio)
@@ -557,6 +559,9 @@ def test_chart_book_risk_readable_cash_still_speaks_pct(tmp_path: Path):
     assert risk.get("cash_bit") == "€0 · 0%"
     assert risk.get("open_positions") == 1
     assert risk.get("largest_symbol") == "AAPL"
+    assert risk.get("largest_eur") == 1000.0
+    assert risk.get("largest_pct") == 100.0
+    assert risk.get("largest_bit") == "AAPL €1,000 · 100%"
 
 
 def test_chart_next_buy_refuses_bool_avg_as_open_slot(tmp_path: Path):

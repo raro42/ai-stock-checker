@@ -33,11 +33,7 @@
     <li>
       <span class="k">Largest</span>
       <span class="v {% if snap.book_risk.concentration_warn %}warn{% endif %}">
-        {% if snap.book_risk.largest_symbol and snap.book_risk.largest_pct is none %}
-        {{ snap.book_risk.largest_symbol }} n/a
-        {% elif snap.book_risk.largest_symbol %}
-        {{ snap.book_risk.largest_symbol }} {{ "%.0f"|format(snap.book_risk.largest_pct) }}%
-        {% else %}—{% endif %}
+        {% if snap.book_risk.largest_bit %}{{ snap.book_risk.largest_bit }}{% else %}—{% endif %}
       </span>
     </li>
     <li>

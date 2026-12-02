@@ -100,6 +100,8 @@ def test_weight_pct_none_when_cash_bool(tmp_path: Path) -> None:
     assert br["cash_bit"] == ""
     assert br["largest_pct"] is None
     assert br["largest_symbol"] == "AAPL"
+    assert br["largest_eur"] == 1000.0
+    assert br["largest_bit"] == "AAPL €1,000"
     assert br["open_positions"] == 1
     assert "cash unreadable" in br["note"]
     conc = snap.get("concentration_glance") or {}
@@ -230,6 +232,42 @@ def test_book_html_cash_euro_beside_pct(tmp_path: Path, monkeypatch) -> None:
     book = client.get("/desk/book")
     assert book.status_code == 200
     assert "€50,000 · 50%" in book.text
+
+
+def test_book_html_largest_euro_beside_pct(tmp_path: Path, monkeypatch) -> None:
+    """Book risk Largest strip speaks SYM €·% (Cash bit peer)."""
+    from openbb_backend import main as backend
+    from openbb_backend.desk import load_desk_snapshot
+    from starlette.testclient import TestClient
+
+    _write_book(
+        tmp_path,
+        {
+            "cash": 50_000,
+            "initial_cash": 100_000,
+            "holdings": {"AAPL": 10},
+            "avg_buy_price": {"AAPL": 5000.0},
+            "total_fees_paid": 0,
+        },
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    br = snap["book_risk"]
+    assert br["largest_symbol"] == "AAPL"
+    assert br["largest_eur"] == 50_000.0
+    assert abs(float(br["largest_pct"]) - 50.0) < 1e-6
+    assert br["largest_bit"] == "AAPL €50,000 · 50%"
+    conc = snap.get("concentration_glance") or {}
+    assert conc.get("largest_eur") == 50_000.0
+    assert "AAPL €50,000 · 50%" in str(conc.get("line") or "")
+    client = TestClient(backend.app)
+    book = client.get("/desk/book")
+    assert book.status_code == 200
+    assert "AAPL €50,000 · 50%" in book.text
+    overview = client.get("/desk")
+    assert overview.status_code == 200
+    assert "AAPL €50,000 · 50%" in overview.text
 
 
 def test_overview_html_fees_na_when_unreadable(
@@ -673,5 +711,9 @@ def test_weight_pct_split_when_cash_and_holding(tmp_path: Path) -> None:
     assert abs(float(br["cash_pct"]) - 50.0) < 1e-6
     assert br["cash_bit"] == "€50,000 · 50%"
     assert "cash €50,000 · 50%" in br["note"]
+    assert br["largest_eur"] == 50_000.0
+    assert abs(float(br["largest_pct"]) - 50.0) < 1e-6
+    assert br["largest_bit"] == "AAPL €50,000 · 50%"
+    assert "largest AAPL €50,000 · 50%" in br["note"]
     row = snap["holdings"][0]
     assert abs(float(row["weight_pct"]) - 50.0) < 1e-6

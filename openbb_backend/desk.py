@@ -8063,6 +8063,7 @@ def build_concentration_glance(
         "tone": "flat",
         "line": "",
         "symbol": "",
+        "largest_eur": None,
         "largest_pct": 0.0,
         "cap_pct": 0.0,
         "headroom_pp": 0.0,
@@ -8081,6 +8082,7 @@ def build_concentration_glance(
             "tone": "off",
             "line": "concentration cap off",
             "symbol": "",
+            "largest_eur": None,
             "largest_pct": 0.0,
             "cap_pct": 0.0,
             "headroom_pp": 0.0,
@@ -8098,6 +8100,12 @@ def build_concentration_glance(
     else:
         pct_v = float(raw_pct)
         pct = pct_v if pct_v >= 0.0 else None
+    raw_eur = book_risk.get("largest_eur")
+    eur: float | None
+    if raw_eur is None or not _finite_signed(raw_eur):
+        eur = None
+    else:
+        eur = float(raw_eur)
     cap_txt = f"{cap:g}"
     # Refuse bool open count — True→1 invents "mv unreadable" vs empty book.
     raw_open = book_risk.get("open_positions")
@@ -8122,6 +8130,7 @@ def build_concentration_glance(
             "tone": "warn",
             "line": line,
             "symbol": "",
+            "largest_eur": None,
             "largest_pct": None,
             "cap_pct": cap,
             "headroom_pp": None,
@@ -8133,20 +8142,30 @@ def build_concentration_glance(
             "tone": "clear",
             "line": f"no open names · entry cap {cap_txt}% equity",
             "symbol": "",
+            "largest_eur": None,
             "largest_pct": 0.0,
             "cap_pct": cap,
             "headroom_pp": cap,
             "warn": False,
         }
     if pct is None:
-        line = _clip_concentration_line(
-            f"{sym} n/a · cap {cap_txt}% · pct unreadable", line_n
-        )
+        # Book largest_bit peer — speak sleeve € when % denom is missing
+        # (portfolio AI count≠€ / speak-both-sides).
+        if eur is not None:
+            line = _clip_concentration_line(
+                f"{sym} €{eur:,.0f} · n/a · cap {cap_txt}% · pct unreadable",
+                line_n,
+            )
+        else:
+            line = _clip_concentration_line(
+                f"{sym} n/a · cap {cap_txt}% · pct unreadable", line_n
+            )
         return {
             "ready": True,
             "tone": "warn",
             "line": line,
             "symbol": sym,
+            "largest_eur": round(eur, 2) if eur is not None else None,
             "largest_pct": None,
             "cap_pct": cap,
             "headroom_pp": None,
@@ -8154,12 +8173,17 @@ def build_concentration_glance(
         }
     warn = bool(book_risk.get("concentration_warn")) or pct >= cap
     headroom = max(0.0, cap - pct)
+    name_bit = (
+        f"{sym} €{eur:,.0f} · {pct:.0f}%"
+        if eur is not None
+        else f"{sym} {pct:.0f}%"
+    )
     if warn:
-        line = f"WARN · {sym} {pct:.0f}% ≥ {cap_txt}% entry cap"
+        line = f"WARN · {name_bit} ≥ {cap_txt}% entry cap"
         tone = "warn"
     else:
         hr = f"{headroom:.0f}"
-        line = f"{sym} {pct:.0f}% · cap {cap_txt}% · {hr}pp headroom"
+        line = f"{name_bit} · cap {cap_txt}% · {hr}pp headroom"
         tone = "clear"
     line = _clip_concentration_line(line, line_n)
     return {
@@ -8167,6 +8191,7 @@ def build_concentration_glance(
         "tone": tone,
         "line": line,
         "symbol": sym,
+        "largest_eur": round(eur, 2) if eur is not None else None,
         "largest_pct": round(pct, 1),
         "cap_pct": cap,
         "headroom_pp": round(headroom, 1),

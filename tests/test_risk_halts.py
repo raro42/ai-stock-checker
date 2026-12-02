@@ -355,7 +355,10 @@ def test_book_risk_report_mix_and_warn() -> None:
     assert out["cash_bit"] == "€20,000 · 20%"
     assert "cash €20,000 · 20%" in out["note"]
     assert out["largest_symbol"] == "JPM"
+    assert out["largest_eur"] == 40_000.0
     assert out["largest_pct"] == 40.0
+    assert out["largest_bit"] == "JPM €40,000 · 40%"
+    assert "largest JPM €40,000 · 40%" in out["note"]
     assert out["concentration_warn"] is True
     assert out["equity_pct"] == 68.8  # 55k / 80k
     assert out["crypto_pct"] == 31.2
@@ -433,7 +436,9 @@ def test_book_risk_report_refuses_bool_mv_and_mark_pct() -> None:
         ],
     )
     assert out["largest_symbol"] == "AAPL"
+    assert out["largest_eur"] == 10_000.0
     assert out["largest_pct"] == 10.0
+    assert out["largest_bit"] == "AAPL €10,000 · 10%"
     assert out["concentration_warn"] is False
     assert out["open_positions"] == 3
 
@@ -449,13 +454,16 @@ def test_book_risk_report_refuses_bool_mv_and_mark_pct() -> None:
     )
     assert bad["open_positions"] == 2
     assert bad["largest_symbol"] == ""
+    assert bad["largest_eur"] is None
     assert bad["largest_pct"] is None
+    assert bad["largest_bit"] == ""
     assert bad["concentration_warn"] is False
     assert "largest n/a · mv unreadable" in bad["note"]
 
     # Bool cash/equity → % n/a, but open lots still count (not wipe → 0 open /
     # invent calm empty book). Never invent cash 0% / largest 100% from a
     # holdings-only denom (xang1234 #772 incomplete-denom / desk strip €0 peer).
+    # Absolute sleeve € still speaks when denom is missing (count≠€).
     junk = book_risk_report(
         cash=True,  # type: ignore[arg-type]
         equity=100_000,
@@ -466,10 +474,12 @@ def test_book_risk_report_refuses_bool_mv_and_mark_pct() -> None:
     assert junk["cash_pct"] is None
     assert junk["cash_bit"] == ""
     assert junk["largest_pct"] is None
+    assert junk["largest_eur"] == 10_000.0
     assert junk["largest_symbol"] == "AAPL"
+    assert junk["largest_bit"] == "AAPL €10,000"
     assert junk["open_positions"] == 1
     assert junk["slots"] == "1/5"
-    assert "cash unreadable" in junk["note"]
+    assert "largest AAPL €10,000 · cash unreadable" in junk["note"]
     assert junk["concentration_warn"] is False
     # Sleeve mix of invested MV still honest (no cash in denom).
     assert junk["equity_pct"] == 100.0

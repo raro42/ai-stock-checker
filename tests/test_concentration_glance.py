@@ -59,12 +59,58 @@ def test_concentration_glance_headroom() -> None:
     assert g["headroom_pp"] == 12.0
     assert "AAPL" in g["line"]
     assert "12pp headroom" in g["line"]
+    # Missing largest_eur → bare % (no invent €0).
+    assert g["largest_eur"] is None
+    assert "€" not in g["line"]
+
+
+def test_concentration_glance_euro_beside_pct() -> None:
+    """Book largest_bit peer — Conc speaks sleeve € beside % when readable."""
+    g = build_concentration_glance(
+        {
+            "largest_symbol": "aapl",
+            "largest_eur": 18_000.0,
+            "largest_pct": 18.0,
+            "concentration_warn": False,
+        }
+    )
+    assert g["ready"] is True
+    assert g["tone"] == "clear"
+    assert g["largest_eur"] == 18_000.0
+    assert g["line"] == "AAPL €18,000 · 18% · cap 30% · 12pp headroom"
+    # Bool/gap eur refused — never invent True→€1.
+    bare = build_concentration_glance(
+        {
+            "largest_symbol": "AAPL",
+            "largest_eur": True,
+            "largest_pct": 18.0,
+            "concentration_warn": False,
+        }
+    )
+    assert bare["largest_eur"] is None
+    assert "€" not in bare["line"]
+    assert "AAPL 18%" in bare["line"]
+    # % missing but € readable — speak absolute sleeve, not bare n/a.
+    gap = build_concentration_glance(
+        {
+            "largest_symbol": "AAPL",
+            "largest_eur": 10_000.0,
+            "largest_pct": None,
+            "open_positions": 1,
+            "concentration_warn": False,
+        }
+    )
+    assert gap["tone"] == "warn"
+    assert gap["largest_eur"] == 10_000.0
+    assert "AAPL €10,000 · n/a" in gap["line"]
+    assert "pct unreadable" in gap["line"]
 
 
 def test_concentration_glance_warn() -> None:
     g = build_concentration_glance(
         {
             "largest_symbol": "JPM",
+            "largest_eur": 40_000.0,
             "largest_pct": 40.0,
             "concentration_warn": True,
         }
@@ -73,8 +119,9 @@ def test_concentration_glance_warn() -> None:
     assert g["tone"] == "warn"
     assert g["warn"] is True
     assert "WARN" in g["line"]
-    assert "JPM" in g["line"]
+    assert "JPM €40,000 · 40%" in g["line"]
     assert "30%" in g["line"]
+    assert g["largest_eur"] == 40_000.0
     assert g["headroom_pp"] == 0.0
 
 
