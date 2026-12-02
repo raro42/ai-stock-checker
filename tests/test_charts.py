@@ -207,6 +207,101 @@ def test_allocation_speaks_unrealized_euro_beside_pct(tmp_path: Path, monkeypatc
     assert by_sym["CASH"]["unrealized_move"] == "n/a"
 
 
+def test_allocation_open_pnl_eur_sums_and_refuses_bool() -> None:
+    """Book open € = sum of readable marked sleeves; bool/cash/cost-shadow out."""
+    from openbb_backend.charts import (
+        allocation_open_pnl_bit,
+        allocation_open_pnl_eur,
+    )
+
+    assert allocation_open_pnl_eur(None) is None
+    assert allocation_open_pnl_eur([]) is None
+    # Cost-shadow + cash never invent calm €0 book open.
+    assert (
+        allocation_open_pnl_eur(
+            [
+                {
+                    "symbol": "AAPL",
+                    "marked": False,
+                    "unrealized": 0.0,
+                },
+                {
+                    "symbol": "CASH",
+                    "marked": True,
+                    "unrealized": None,
+                },
+            ]
+        )
+        is None
+    )
+    assert allocation_open_pnl_bit(None) == ""
+    # Fat mild + tiny deep — book total speaks −€300 (not sleeve % alone).
+    total = allocation_open_pnl_eur(
+        [
+            {
+                "symbol": "MSFT",
+                "marked": True,
+                "unrealized": -400.0,
+            },
+            {
+                "symbol": "AAPL",
+                "marked": True,
+                "unrealized": 100.0,
+            },
+            {
+                "symbol": "CASH",
+                "marked": True,
+                "unrealized": None,
+            },
+            {
+                "symbol": "BAD",
+                "marked": True,
+                "unrealized": True,  # bool invent refuse
+            },
+        ]
+    )
+    assert total == -300.0
+    assert allocation_open_pnl_bit(total) == "€-300"
+
+
+def test_allocation_open_pnl_from_build(tmp_path: Path, monkeypatch):
+    """build_allocation rows feed open-book total (Charts pie center peer)."""
+    from openbb_backend.charts import (
+        allocation_open_pnl_bit,
+        allocation_open_pnl_eur,
+        build_allocation,
+    )
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 50_000,
+                "holdings": {"AAPL": 10, "MSFT": 100},
+                "avg_buy_price": {"AAPL": 100.0, "MSFT": 200.0},
+                "total_fees_paid": 0,
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text("")
+    (tmp_path / "archive").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "stock_breakouts": [
+                    {"symbol": "AAPL", "price": 110.0, "score": 50},
+                    {"symbol": "MSFT", "price": 196.0, "score": 40},
+                ],
+            }
+        )
+    )
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    rows = build_allocation(tmp_path)
+    # AAPL +€100 · MSFT −€400 → book open −€300 (stuck total € peer).
+    assert allocation_open_pnl_eur(rows) == -300.0
+    assert allocation_open_pnl_bit(allocation_open_pnl_eur(rows)) == "€-300"
+
+
 def test_chart_finite_refuses_bool_invent():
     """tradermonty #700/#655: True→1.0 must not invent closes/qty/cash/marks."""
     import math

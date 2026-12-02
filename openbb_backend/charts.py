@@ -419,6 +419,42 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
     return rows
 
 
+def allocation_open_pnl_eur(
+    rows: list[dict[str, Any]] | list[Any] | None,
+) -> float | None:
+    """Sum readable marked unrealized € on allocation sleeves.
+
+    Per-sleeve €·% + weight alone hid book-level open P&L when many slices
+    shared the legend (stuck-capital total € peer + portfolio AI count≠€).
+    Cash / cost-shadow / bool/gap stay out — never invent calm €0. Not a gate.
+    """
+    from openbb_backend.desk import _fill_signed
+
+    if not isinstance(rows, list) or not rows:
+        return None
+    total = 0.0
+    any_ok = False
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        # Cash / cost-shadow carry None — skip. Marked only.
+        if row.get("symbol") == "CASH" or not row.get("marked"):
+            continue
+        eur = _fill_signed(row.get("unrealized"))
+        if eur is None:
+            continue
+        total += float(eur)
+        any_ok = True
+    return total if any_ok else None
+
+
+def allocation_open_pnl_bit(total: float | None) -> str:
+    """Compact open-book € bit for Charts pie center; empty when unreadable."""
+    if total is None:
+        return ""
+    return f"€{total:,.0f}"
+
+
 def _safe_chart_cache_token(raw: str) -> str | None:
     """Basename token for chart_bars — reject empty / escape / junk.
 
@@ -2873,11 +2909,17 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
         concentration_glance, listed_fund_overlap_glance
     )
 
+    allocation_rows = build_allocation(data_dir)
+    allocation_open = allocation_open_pnl_eur(allocation_rows)
     payload = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "equity": build_equity_curve(data_dir),
         "unrealized": build_unrealized_curve(data_dir),
-        "allocation": build_allocation(data_dir),
+        "allocation": allocation_rows,
+        # Book open P&L beside slice count — weight + per-sleeve €·% still hid
+        # aggregate trap size (stuck-capital total € peer).
+        "allocation_open_pnl": allocation_open,
+        "allocation_open_pnl_bit": allocation_open_pnl_bit(allocation_open),
         "prices": price_panels,
         "price_bars_glance": chart_price_bars_glance(price_panels),
         "from_buy": build_from_buy_panels(data_dir),

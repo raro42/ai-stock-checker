@@ -476,7 +476,7 @@
     appendRangeCaption(mount, data[0].t, data[data.length - 1].t);
   }
 
-  function drawAllocation(mount, rows) {
+  function drawAllocation(mount, rows, openPnlBit) {
     var data = (rows || []).filter(function (d) { return +d.value > 0; });
     if (!data.length) {
       mount.innerHTML = "<p class='empty'>No allocation to chart.</p>";
@@ -500,7 +500,12 @@
       .append("svg")
       .attr("viewBox", "0 0 " + width + " " + height)
       .attr("role", "img")
-      .attr("aria-label", "Portfolio allocation");
+      .attr(
+        "aria-label",
+        openPnlBit
+          ? "Portfolio allocation · open " + openPnlBit
+          : "Portfolio allocation"
+      );
 
     var g = svg
       .append("g")
@@ -559,12 +564,16 @@
       .attr("font-family", "Georgia, serif")
       .attr("font-size", 18)
       .text("Book");
+    // Slice count alone hid book open P&L (stuck-capital total € peer —
+    // per-sleeve €·% still clipped fat mild traps past the legend).
+    var sliceLine = data.length + " slices";
+    if (openPnlBit) sliceLine += " · " + openPnlBit;
     g.append("text")
       .attr("text-anchor", "middle")
       .attr("dy", "1.2em")
       .attr("fill", cssVar("--muted", "#9aafa0"))
       .attr("font-size", 12)
-      .text(data.length + " slices");
+      .text(sliceLine);
 
     var legend = svg
       .append("g")
@@ -3920,7 +3929,12 @@
       ),
       payload.unrealized || []
     );
-    drawAllocation(section("Allocation", "ch-alloc"), payload.allocation);
+    drawAllocation(
+      section("Allocation", "ch-alloc"),
+      payload.allocation,
+      // Prefer server bit (never invent €0 from bool rows in the browser).
+      payload.allocation_open_pnl_bit || ""
+    );
     drawPrices(
       section(
         "Since your buy (avg cost = 100)",
