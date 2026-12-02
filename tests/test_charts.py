@@ -2346,7 +2346,7 @@ def test_from_buy_panel_sort_refuses_bool_and_cost_shadow() -> None:
     Bool invent True→1% must not steal rank from honest flat 0 / quiet marks;
     cost-shadow None sorts last (holdings mark-sort refuse-shadow peer).
     """
-    from stock_checker.market_analyzer import abs_change_pct_sort_key
+    from openbb_backend.charts import from_buy_move_sort_key
 
     rows = [
         {"symbol": "JUNK", "change_pct": True},
@@ -2355,7 +2355,7 @@ def test_from_buy_panel_sort_refuses_bool_and_cost_shadow() -> None:
         {"symbol": "HOT", "change_pct": -4.5},
         {"symbol": "BAD", "change_pct": False},
     ]
-    ranked = sorted(rows, key=abs_change_pct_sort_key, reverse=True)
+    ranked = sorted(rows, key=from_buy_move_sort_key)
     assert [r["symbol"] for r in ranked] == [
         "HOT",
         "FLAT",
@@ -2369,6 +2369,90 @@ def test_from_buy_panel_sort_refuses_bool_and_cost_shadow() -> None:
     )
     assert invent[0]["symbol"] == "HOT"
     assert invent[1]["symbol"] == "JUNK"
+
+
+def test_from_buy_panel_sort_euro_before_pct() -> None:
+    """portfolio AI count≠€: fat mild −€ beats tiny deep −% on from-buy.
+
+    Stuck-capital €-worst peer — % alone hid fat mild sleeves past the panel
+    cap. Bool/gap qty·last·buy must not invent True→€1 mid-pack.
+    """
+    from openbb_backend.charts import (
+        from_buy_move_sort_key,
+        from_buy_unrealized_eur,
+    )
+
+    rows = [
+        {
+            "symbol": "TINY",
+            "quantity": 1.0,
+            "buy_price": 100.0,
+            "last": 85.0,
+            "change_pct": -15.0,
+        },
+        {
+            "symbol": "JUNK",
+            "quantity": True,
+            "buy_price": 100.0,
+            "last": True,
+            "change_pct": True,
+        },
+        {
+            "symbol": "FAT",
+            "quantity": 1200.0,
+            "buy_price": 100.0,
+            "last": 98.0,
+            "change_pct": -2.0,
+        },
+        {
+            "symbol": "MID",
+            "quantity": 100.0,
+            "buy_price": 100.0,
+            "last": 96.0,
+            "change_pct": -4.0,
+        },
+        {
+            "symbol": "PCTONLY",
+            "quantity": None,
+            "buy_price": 100.0,
+            "last": None,
+            "change_pct": -12.0,
+        },
+        {
+            "symbol": "SHADOW",
+            "quantity": 50.0,
+            "buy_price": 100.0,
+            "last": None,
+            "change_pct": None,
+        },
+    ]
+    for r in rows:
+        r["unrealized"] = from_buy_unrealized_eur(r)
+
+    assert rows[0]["unrealized"] == -15.0
+    assert rows[2]["unrealized"] == -2400.0
+    assert rows[3]["unrealized"] == -400.0
+    assert rows[1]["unrealized"] is None
+    assert rows[4]["unrealized"] is None
+    assert rows[5]["unrealized"] is None
+
+    ranked = sorted(rows, key=from_buy_move_sort_key)
+    assert [r["symbol"] for r in ranked] == [
+        "FAT",
+        "MID",
+        "TINY",
+        "PCTONLY",
+        "JUNK",
+        "SHADOW",
+    ]
+    # Bare |%| sort would put TINY (−15%) ahead of FAT (−€2400 / −2%).
+    invent_pct = sorted(
+        rows,
+        key=lambda r: abs(r["change_pct"] or 0.0),
+        reverse=True,
+    )
+    assert invent_pct[0]["symbol"] == "TINY"
+    assert invent_pct[1]["symbol"] == "PCTONLY"
 
 
 def test_from_buy_panel_scan_mark_still_computes_change_pct(

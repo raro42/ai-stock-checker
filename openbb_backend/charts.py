@@ -1761,6 +1761,58 @@ def build_price_panels(
     return panels
 
 
+def from_buy_unrealized_eur(row: object) -> float | None:
+    """Signed € vs avg buy when qty·last·buy are readable; else None.
+
+    portfolio AI count≠€ after % sort: never invent ``True→€1`` via
+    ``float(True)`` on qty/last/buy. Cost-shadow ``last=None`` stays None.
+    """
+    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
+
+    if not isinstance(row, dict):
+        return None
+    qty = row.get("quantity")
+    last = row.get("last")
+    buy = row.get("buy_price")
+    if not long_only_quantity_ok(qty):
+        return None
+    if not fill_price_ok(last) or not fill_price_ok(buy):
+        return None
+    return float(qty) * (float(last) - float(buy))  # type: ignore[arg-type]
+
+
+def from_buy_move_sort_key(
+    row: object,
+) -> tuple[int, float, float]:
+    """Largest |€| move first; % fallback; cost-shadow / bool last.
+
+    % alone let a tiny −15% sleeve own the Charts from-buy strip while a
+    mild −2% fat book (€−thousands) hid past the panel cap (stuck-capital
+    €-worst peer + portfolio AI count≠€). Never invent ``True→€1`` /
+    ``True→1%`` mid-pack. Not a gate.
+    """
+    from openbb_backend.desk import _coerce_desk_signed_pct
+
+    if not isinstance(row, dict):
+        return (2, 0.0, 0.0)
+    eur = from_buy_unrealized_eur(row)
+    if eur is None:
+        # Panel may already carry signed € (tests / Overview peers).
+        from openbb_backend.desk import _fill_signed
+
+        eur = _fill_signed(row.get("unrealized"))
+    pct = _coerce_desk_signed_pct(row.get("change_pct"))
+    if eur is not None:
+        return (
+            0,
+            -abs(float(eur)),
+            -abs(float(pct)) if pct is not None else 0.0,
+        )
+    if pct is not None:
+        return (1, -abs(float(pct)), 0.0)
+    return (2, 0.0, 0.0)
+
+
 def build_from_buy_panels(
     data_dir: Path,
     *,
@@ -1902,28 +1954,28 @@ def build_from_buy_panels(
         change_pct: float | None = (
             round(last["rebased"] - 100, 2) if marked else None
         )
-        panels.append(
-            {
-                "symbol": sym,
-                "name": display_name(sym, names) or sym,
-                "buy_price": round(buy_price, 6),
-                "bought_at": buy_iso,
-                "quantity": qty,
-                "points": indexed,
-                "interval": interval,
-                "last": last["close"] if marked else None,
-                "first_t": first_t,
-                "last_t": last_t,
-                "span_hours": round(span_hours, 2),
-                "change_pct": change_pct,
-                "note": "Rebased to your avg buy (100). No forecast.",
-            }
-        )
-    # Equity movers peer: bare abs(change_pct) let True→1% steal the strip;
-    # cost-shadow None must sort last (refuse-shadow), not invent mid-pack.
-    from stock_checker.market_analyzer import abs_change_pct_sort_key
-
-    panels.sort(key=abs_change_pct_sort_key, reverse=True)
+        last_close = last["close"] if marked else None
+        panel = {
+            "symbol": sym,
+            "name": display_name(sym, names) or sym,
+            "buy_price": round(buy_price, 6),
+            "bought_at": buy_iso,
+            "quantity": qty,
+            "points": indexed,
+            "interval": interval,
+            "last": last_close,
+            "first_t": first_t,
+            "last_t": last_t,
+            "span_hours": round(span_hours, 2),
+            "change_pct": change_pct,
+            "note": "Rebased to your avg buy (100). No forecast.",
+        }
+        # Signed € when marked — sort authority (count≠€); cost-shadow None.
+        panel["unrealized"] = from_buy_unrealized_eur(panel)
+        panels.append(panel)
+    # Largest |€| first; % fallback; cost-shadow / bool last (stuck €-worst
+    # peer). Bare abs(change_pct) hid fat mild sleeves past the panel cap.
+    panels.sort(key=from_buy_move_sort_key)
     return panels
 
 
