@@ -35891,12 +35891,13 @@ def deployed_bit(
     eur: float | None,
     pct: float | None = None,
 ) -> str:
-    """Overview/Breadth deployed — ``€N · P%`` when both readable.
+    """Overview/Breadth deployed or cash-of-book — ``€N · P%`` when both readable.
 
     Bare deployed % hid euro exposure after ret €·% (portfolio AI count≠€ /
-    speak-both-sides). Empty when both unreadable (template speaks ``n/a``).
-    Unsigned weight-style % (not ±). Never invent calm €0 / 0% from
-    unreadable cash. Display only; not a gate.
+    speak-both-sides). Cash reuses the same unsigned weight-style bit so
+    deployed alone does not hide the idle sleeve. Empty when both unreadable
+    (template speaks ``n/a``). Unsigned weight-style % (not ±). Never invent
+    calm €0 / 0% from unreadable cash. Display only; not a gate.
     """
     e = _fill_signed(eur)
     p = _fill_signed(pct)
@@ -35907,6 +35908,10 @@ def deployed_bit(
     if p is not None:
         return f"{p:.0f}%"
     return ""
+
+
+# Alias — same unsigned €·% shape for cash share of book.
+cash_of_book_bit = deployed_bit
 
 
 def _stuck_capital_bit(row: Mapping[str, Any]) -> str:
@@ -41021,9 +41026,15 @@ def load_desk_snapshot(
         deployed_pct: float | None = (
             (deployed_eur / equity * 100) if equity else 0.0
         )
+        cash_of_book_eur: float | None = float(cash)
+        cash_of_book_pct: float | None = (
+            (cash_of_book_eur / equity * 100) if equity else 0.0
+        )
     else:
         deployed_eur = None
         deployed_pct = None
+        cash_of_book_eur = None
+        cash_of_book_pct = None
 
     for r in rows:
         if cash_readable and equity:
@@ -41936,6 +41947,9 @@ def load_desk_snapshot(
         "deployed_pct": deployed_pct,
         "deployed_eur": deployed_eur,
         "deployed_bit": deployed_bit(deployed_eur, deployed_pct),
+        "cash_of_book_eur": cash_of_book_eur,
+        "cash_of_book_pct": cash_of_book_pct,
+        "cash_bit": cash_of_book_bit(cash_of_book_eur, cash_of_book_pct),
         "positions": len(rows),
         "holdings": rows,
         "stuck_underwater": stuck,

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from openbb_backend.desk import deployed_bit, load_desk_snapshot
+from openbb_backend.desk import cash_of_book_bit, deployed_bit, load_desk_snapshot
 
 
 def _write_book(tmp: Path, portfolio: dict) -> None:
@@ -21,6 +21,14 @@ def test_deployed_bit_euro_beside_pct() -> None:
     assert deployed_bit(None, 26.0) == "26%"
     assert deployed_bit(None, None) == ""
     assert deployed_bit(True, True) == ""  # type: ignore[arg-type]
+
+
+def test_cash_of_book_bit_euro_beside_pct() -> None:
+    """Cash share reuses unsigned €·% shape (speak-both-sides vs deployed)."""
+    assert cash_of_book_bit(50_000.0, 50.0) == "€50,000 · 50%"
+    assert cash_of_book_bit(0.0, 0.0) == "€0 · 0%"
+    assert cash_of_book_bit(None, 40.0) == "40%"
+    assert cash_of_book_bit(True, True) == ""  # type: ignore[arg-type]
 
 
 def test_weight_pct_none_when_cash_bool(tmp_path: Path) -> None:
@@ -46,6 +54,9 @@ def test_weight_pct_none_when_cash_bool(tmp_path: Path) -> None:
     assert snap["deployed_pct"] is None
     assert snap["deployed_eur"] is None
     assert snap["deployed_bit"] == ""
+    assert snap["cash_of_book_eur"] is None
+    assert snap["cash_of_book_pct"] is None
+    assert snap["cash_bit"] == ""
     entry = snap.get("entry_size") or {}
     assert entry.get("capped_by") == "unreadable"
     assert snap["holdings"]
@@ -116,6 +127,9 @@ def test_weight_pct_computes_when_cash_zero_readable(tmp_path: Path) -> None:
     assert abs(float(snap["deployed_pct"]) - 100.0) < 1e-6
     assert snap["deployed_eur"] == 1000.0
     assert snap["deployed_bit"] == "€1,000 · 100%"
+    assert snap["cash_of_book_eur"] == 0.0
+    assert abs(float(snap["cash_of_book_pct"]) - 0.0) < 1e-6
+    assert snap["cash_bit"] == "€0 · 0%"
     row = snap["holdings"][0]
     assert abs(float(row["weight_pct"]) - 100.0) < 1e-6
     assert abs(float(row["weight_bar_pct"]) - 100.0) < 1e-6
@@ -422,5 +436,8 @@ def test_weight_pct_split_when_cash_and_holding(tmp_path: Path) -> None:
     assert abs(float(snap["deployed_pct"]) - 50.0) < 1e-6
     assert snap["deployed_eur"] == 50_000.0
     assert snap["deployed_bit"] == "€50,000 · 50%"
+    assert snap["cash_of_book_eur"] == 50_000.0
+    assert abs(float(snap["cash_of_book_pct"]) - 50.0) < 1e-6
+    assert snap["cash_bit"] == "€50,000 · 50%"
     row = snap["holdings"][0]
     assert abs(float(row["weight_pct"]) - 50.0) < 1e-6

@@ -346,7 +346,7 @@
   </div>
   <div>
     <span class="k">Cash</span>
-    <span class="v">{% if snap.cash_readable %}€{{ "{:,.0f}".format(snap.cash) }}{% else %}n/a{% endif %}</span>
+    <span class="v">{% if snap.cash_bit %}{{ snap.cash_bit }}{% else %}n/a{% endif %}</span>
   </div>
   <div>
     <span class="k">Positions</span>
