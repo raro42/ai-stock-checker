@@ -1,0 +1,82 @@
+"""Holdings under-MV chip speaks € · % (stuck / from-buy peer; never invent)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from openbb_backend.desk import holdings_unrealized_move_bit, load_desk_snapshot
+
+
+def test_holdings_unrealized_move_bit_euro_beside_pct() -> None:
+    assert (
+        holdings_unrealized_move_bit(
+            {"unrealized": -2400.0, "unrealized_pct": -2.0}
+        )
+        == "€-2,400 · -2.0%"
+    )
+    assert (
+        holdings_unrealized_move_bit(
+            {"unrealized": 100.0, "unrealized_pct": 10.0}
+        )
+        == "€100 · +10.0%"
+    )
+
+
+def test_holdings_unrealized_move_bit_fallbacks() -> None:
+    assert holdings_unrealized_move_bit({"unrealized": -90.0}) == "€-90"
+    assert holdings_unrealized_move_bit({"unrealized_pct": -3.2}) == "-3.2%"
+    assert holdings_unrealized_move_bit({}) == "n/a"
+    assert holdings_unrealized_move_bit("bad") == "n/a"
+    # Refuse bool invent of calm ±€0 / ±0%.
+    assert (
+        holdings_unrealized_move_bit(
+            {"unrealized": True, "unrealized_pct": True}
+        )
+        == "n/a"
+    )
+
+
+def _write_book(tmp: Path, portfolio: dict, opportunities: dict | None = None) -> None:
+    (tmp / "portfolio.json").write_text(json.dumps(portfolio))
+    (tmp / "trades.jsonl").write_text("")
+    if opportunities is not None:
+        arch = tmp / "archive"
+        arch.mkdir(parents=True, exist_ok=True)
+        (arch / "opportunities_latest.json").write_text(json.dumps(opportunities))
+
+
+def test_snapshot_holdings_preformat_move_bit(tmp_path: Path) -> None:
+    _write_book(
+        tmp_path,
+        {
+            "cash": 50_000,
+            "initial_cash": 100_000,
+            "holdings": {"AAPL": 10},
+            "avg_buy_price": {"AAPL": 100.0},
+            "total_fees_paid": 0,
+        },
+        opportunities={
+            "stock_breakouts": [
+                {"symbol": "AAPL", "price": 110.0, "score": 50},
+            ],
+        },
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    row = snap["holdings"][0]
+    assert row["unrealized_move"] == "€100 · +10.0%"
+
+
+def test_snapshot_cost_shadow_move_bit_na(tmp_path: Path) -> None:
+    _write_book(
+        tmp_path,
+        {
+            "cash": 50_000,
+            "initial_cash": 100_000,
+            "holdings": {"AAPL": 10},
+            "avg_buy_price": {"AAPL": 100.0},
+            "total_fees_paid": 0,
+        },
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["holdings"][0]["unrealized_move"] == "n/a"

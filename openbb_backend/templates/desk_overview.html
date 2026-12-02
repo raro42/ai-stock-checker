@@ -462,7 +462,7 @@
         </span>
         <span class="amt {% if h.unrealized is none %}{% elif h.unrealized >= 0 %}up{% else %}down{% endif %}">
           €{{ "{:,.2f}".format(h.market_value) }}
-          <small>{% if h.unrealized_pct is none %}n/a{% else %}{{ "%+.1f"|format(h.unrealized_pct) }}%{% endif %}</small>
+          <small>{{ h.unrealized_move }}</small>
         </span>
       </div>
       <div class="bar" aria-hidden="true"><i style="width: {% if h.weight_bar_pct is none %}0{% else %}{{ '%.1f'|format(h.weight_bar_pct) }}{% endif %}%"></i></div>

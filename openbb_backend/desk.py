@@ -35848,6 +35848,26 @@ def stuck_capital_sort_key(
     return (2, 0.0, 0.0)
 
 
+def holdings_unrealized_move_bit(row: Mapping[str, Any] | object) -> str:
+    """Top holdings / Book strip under MV — € · % when both readable.
+
+    MV + %-only small hid fat mild sleeves vs tiny deep % (portfolio AI
+    count≠€ / speak-both-sides; stuck + Charts from-buy €·% peer). Cost-shadow
+    / bool/gap → ``n/a`` (never invent ±€0 / ±0%). Display only; not a gate.
+    """
+    if not isinstance(row, Mapping):
+        return "n/a"
+    eur = _fill_signed(row.get("unrealized"))
+    pct = _coerce_desk_signed_pct(row.get("unrealized_pct"))
+    if eur is not None and pct is not None:
+        return f"€{eur:,.0f} · {pct:+.1f}%"
+    if eur is not None:
+        return f"€{eur:,.0f}"
+    if pct is not None:
+        return f"{pct:+.1f}%"
+    return "n/a"
+
+
 def _stuck_capital_bit(row: Mapping[str, Any]) -> str:
     """One stuck name chip — € · % when both readable, else €/%/``n/a``.
 
@@ -40875,31 +40895,32 @@ def load_desk_snapshot(
             unreal_pct = None
         entry_ts = _coerce_entry_ts(entry_times.get(symbol))
         held_s = (now - entry_ts) if entry_ts else None
-        rows.append(
-            {
-                "symbol": symbol,
-                "quantity": q,
-                "avg_buy": buy,
-                "cost_basis": basis,
-                "last": last,
-                "market_value": mv,
-                "unrealized": unreal,
-                "unrealized_pct": unreal_pct,
-                "marked": marked,
-                "kind": "crypto" if "-USD" in str(symbol) else "stock",
-                "held": _fmt_hold(held_s) if held_s is not None else "—",
-                "held_seconds": held_s,
-                "bought_at": (
-                    datetime.fromtimestamp(entry_ts, tz=timezone.utc).strftime(
-                        "%Y-%m-%dT%H:%M:%SZ"
-                    )
-                    if entry_ts
-                    else ""
-                ),
-                "weight_pct": 0.0,
-                "weight_bar_pct": 0.0,
-            }
-        )
+        hold_row = {
+            "symbol": symbol,
+            "quantity": q,
+            "avg_buy": buy,
+            "cost_basis": basis,
+            "last": last,
+            "market_value": mv,
+            "unrealized": unreal,
+            "unrealized_pct": unreal_pct,
+            "marked": marked,
+            "kind": "crypto" if "-USD" in str(symbol) else "stock",
+            "held": _fmt_hold(held_s) if held_s is not None else "—",
+            "held_seconds": held_s,
+            "bought_at": (
+                datetime.fromtimestamp(entry_ts, tz=timezone.utc).strftime(
+                    "%Y-%m-%dT%H:%M:%SZ"
+                )
+                if entry_ts
+                else ""
+            ),
+            "weight_pct": 0.0,
+            "weight_bar_pct": 0.0,
+        }
+        # Preformat under-MV chip so templates cannot invent %-only / True→€1.
+        hold_row["unrealized_move"] = holdings_unrealized_move_bit(hold_row)
+        rows.append(hold_row)
 
     # xang1234 #772 + OpenBB portfolio_markdown: bool/gap cash → never invent
     # holdings-only equity as the book total (strip still shows cash €0).
