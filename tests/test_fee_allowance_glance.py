@@ -19,6 +19,10 @@ def test_fee_allowance_glance_empty() -> None:
     assert g["tone"] == "none"
     assert g["crypto_modeled"] is False
     assert "crypto fees not modeled" in g["line"]
+    # Empty runtime still defaults Revolut Std paid schedule (coerce_fee_preset).
+    assert g["paid_min_eur"] == 1.0
+    assert g["paid_rate_pct"] == 0.25
+    assert "≥€1 · 0.25%" in g["line"]
 
 
 def test_fee_allowance_glance_refuses_bool_counts() -> None:
@@ -38,6 +42,7 @@ def test_fee_allowance_glance_refuses_bool_counts() -> None:
     assert g["remaining"] == 0
     assert g["used"] == 0
     assert "no free legs" in g["line"]
+    assert "≥€1 · 0.25%" in g["line"]
 
 
 def test_fee_allowance_glance_open() -> None:
@@ -54,8 +59,11 @@ def test_fee_allowance_glance_open() -> None:
     assert g["tone"] == "open"
     assert g["remaining"] == 1
     assert g["free_legs"] == 1
+    assert g["paid_min_eur"] == 1.0
+    assert g["paid_rate_pct"] == 0.25
     assert "1/1 free left" in g["line"]
     assert "2026-09" in g["line"]
+    assert "then ≥€1 · 0.25%" in g["line"]
     assert "Revolut Std" in g["line"]
     assert "crypto not modeled" in g["line"]
 
@@ -73,9 +81,80 @@ def test_fee_allowance_glance_spent() -> None:
     assert g["ready"] is True
     assert g["tone"] == "spent"
     assert g["remaining"] == 0
+    assert g["paid_min_eur"] == 1.0
+    assert g["paid_rate_pct"] == 0.25
     assert "0/3 free left" in g["line"]
-    assert "then paid legs" in g["line"]
+    # Spent must speak paid €·% — bare "paid legs" hid the schedule.
+    assert "then paid ≥€1 · 0.25%" in g["line"]
+    assert "paid legs" not in g["line"]
     assert "crypto fees not modeled" in g["line"]
+
+
+def test_fee_allowance_glance_ultra_paid_rate() -> None:
+    g = build_fee_allowance_glance(
+        {
+            "fee_preset": "revolut_ultra",
+            "free_legs_per_month": 10,
+            "fee_allowance_remaining": 0,
+            "fee_allowance_used": 10,
+            "fee_allowance_month": "2026-09",
+        }
+    )
+    assert g["tone"] == "spent"
+    assert g["paid_rate_pct"] == 0.12
+    assert g["paid_min_eur"] == 1.0
+    assert "then paid ≥€1 · 0.12%" in g["line"]
+
+
+def test_fee_allowance_glance_spot_like_no_floor() -> None:
+    g = build_fee_allowance_glance(
+        {
+            "fee_preset": "binance_like",
+            "free_legs_per_month": 0,
+            "fee_allowance_used": 0,
+        }
+    )
+    assert g["tone"] == "none"
+    assert g["paid_min_eur"] == 0.0
+    assert g["paid_rate_pct"] == 0.1
+    assert "≥€" not in g["line"]
+    assert "0.1%" in g["line"]
+    assert "Spot-like" in g["line"]
+
+
+def test_fee_allowance_glance_custom_paid_schedule() -> None:
+    g = build_fee_allowance_glance(
+        {
+            "fee_preset": "custom",
+            "commission_rate": 0.002,
+            "commission_min_eur": 2.0,
+            "free_legs_per_month": 1,
+            "fee_allowance_remaining": 0,
+            "fee_allowance_used": 1,
+            "fee_allowance_month": "2026-09",
+        }
+    )
+    assert g["tone"] == "spent"
+    assert g["paid_rate_pct"] == 0.2
+    assert g["paid_min_eur"] == 2.0
+    assert "then paid ≥€2 · 0.2%" in g["line"]
+
+
+def test_fee_allowance_glance_custom_refuses_bool_rates() -> None:
+    """True→€1 / True→100% must not invent a custom paid schedule."""
+    g = build_fee_allowance_glance(
+        {
+            "fee_preset": "custom",
+            "commission_rate": True,
+            "commission_min_eur": True,
+            "free_legs_per_month": 0,
+        }
+    )
+    assert g["tone"] == "none"
+    assert g["paid_rate"] is None
+    assert g["paid_min_eur"] is None
+    assert "≥€" not in g["line"]
+    assert "Custom" in g["line"]
 
 
 def test_fee_allowance_glance_derives_remaining() -> None:
@@ -91,6 +170,7 @@ def test_fee_allowance_glance_derives_remaining() -> None:
     assert g["tone"] == "open"
     assert g["remaining"] == 8
     assert "8/10 free left" in g["line"]
+    assert "then ≥€1 · 0.12%" in g["line"]
 
 
 def test_fee_allowance_glance_in_snapshot(tmp_path) -> None:

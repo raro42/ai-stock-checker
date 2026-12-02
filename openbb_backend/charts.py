@@ -2797,6 +2797,8 @@ def _fee_allowance_glance_from_data(data_dir: Path) -> dict[str, Any]:
     return build_fee_allowance_glance(
         {
             "fee_preset": cfg.get("fee_preset") or "revolut_standard",
+            "commission_rate": cfg.get("commission_rate"),
+            "commission_min_eur": cfg.get("commission_min_eur"),
             "free_legs_per_month": free_raw,
             "fee_allowance_used": used_raw,
             "fee_allowance_month": current_month,

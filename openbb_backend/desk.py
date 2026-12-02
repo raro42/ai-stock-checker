@@ -30955,6 +30955,16 @@ _FEE_PRESET_SHORT: dict[str, str] = {
     "custom": "Custom fees",
 }
 
+# Allowance glance name without embedded rate — paid €·% speaks beside
+# free-leg counts (fee-burn peer; short label still used by book-limits).
+_FEE_PRESET_NAME: dict[str, str] = {
+    "revolut_standard": "Revolut Std",
+    "revolut_plus": "Revolut Plus",
+    "revolut_ultra": "Revolut Ultra",
+    "binance_like": "Spot-like",
+    "custom": "Custom",
+}
+
 
 
 # AI-roles glance line ceiling — bare ``line[:95]+…`` lied when bool
@@ -35664,6 +35674,43 @@ def _clip_fee_allowance_line(text: object, n: object = None) -> str:
     return s[: ceiling - 1] + "…"
 
 
+def _fee_allowance_paid_schedule(
+    runtime: dict[str, Any],
+) -> tuple[float | None, float | None, str]:
+    """Paid-leg rate + floor after free quota (display only).
+
+    Named presets use ``rates_for_preset``; ``custom`` reads Ops
+    ``commission_rate`` / ``commission_min_eur`` (bool/gap refuse). Bare
+    free-leg counts hid ≥€1 · 0.25% after fee-burn warn·headroom €·%
+    (portfolio AI fee-burn / speak-both-sides). Not a gate.
+    """
+    from stock_checker.fees import (
+        _coerce_fee_money,
+        coerce_fee_preset,
+        rates_for_preset,
+    )
+
+    preset = coerce_fee_preset(runtime.get("fee_preset") or "revolut_standard")
+    if preset == "custom":
+        rate = _coerce_fee_money(runtime.get("commission_rate"))
+        floor = _coerce_fee_money(runtime.get("commission_min_eur"))
+        if rate is None:
+            return None, None, ""
+        if floor is None:
+            floor = 0.0
+        if rate < 0:
+            return None, None, ""
+    else:
+        rate, floor = rates_for_preset(preset)
+    rate_pct = float(rate) * 100.0
+    rate_txt = f"{rate_pct:g}%"
+    if float(floor) > 0:
+        bit = f"≥€{float(floor):g} · {rate_txt}"
+    else:
+        bit = rate_txt
+    return float(rate), float(floor), bit
+
+
 def build_fee_allowance_glance(
     runtime: dict[str, Any] | None,
     *,
@@ -35672,8 +35719,9 @@ def build_fee_allowance_glance(
     """Revolut-like free legs left this month (portfolio AI; display only).
 
     Ops already lists allowance facts. Overview shows remaining free fills
-    before churn burns the quota. Crypto fee schedules stay unmodeled
-    (fees.py). Not a new entry gate.
+    before churn burns the quota, plus the paid-leg €·% schedule that starts
+    when free legs are gone (fee-burn peer). Crypto fee schedules stay
+    unmodeled (fees.py). Not a new entry gate.
     """
     empty: dict[str, Any] = {
         "ready": False,
@@ -35684,6 +35732,9 @@ def build_fee_allowance_glance(
         "used": 0,
         "month": "",
         "fee_preset": "",
+        "paid_rate": None,
+        "paid_rate_pct": None,
+        "paid_min_eur": None,
         "crypto_modeled": False,
     }
     if not isinstance(runtime, dict):
@@ -35697,25 +35748,33 @@ def build_fee_allowance_glance(
     elif free > 0:
         remaining = min(remaining, free)
     month = str(runtime.get("fee_allowance_month") or "").strip()
-    preset = str(runtime.get("fee_preset") or "").strip().lower()
-    fee_label = _FEE_PRESET_SHORT.get(preset) or (
+    from stock_checker.fees import coerce_fee_preset
+
+    preset = coerce_fee_preset(runtime.get("fee_preset") or "revolut_standard")
+    fee_name = _FEE_PRESET_NAME.get(preset) or (
         preset if preset else "fees unset"
     )
+    paid_rate, paid_min, paid_bit = _fee_allowance_paid_schedule(runtime)
     if free <= 0:
         tone = "none"
-        line = f"no free legs · {fee_label} · crypto fees not modeled"
+        paid_sfx = f" · {paid_bit}" if paid_bit else ""
+        line = f"no free legs{paid_sfx} · {fee_name} · crypto fees not modeled"
     elif remaining <= 0:
         tone = "spent"
         month_bit = f"{month} · " if month else ""
+        # Spent used to drop the schedule ("then paid legs") — free count
+        # alone hid ≥€1 · 0.25% that starts on the next fill.
+        paid_sfx = f"paid {paid_bit}" if paid_bit else "paid legs"
         line = (
-            f"0/{free} free left · {month_bit}then paid legs · "
+            f"0/{free} free left · {month_bit}then {paid_sfx} · "
             f"crypto fees not modeled"
         )
     else:
         tone = "open"
         month_bit = f" · {month}" if month else ""
+        then_bit = f"{paid_bit} · {fee_name}" if paid_bit else fee_name
         line = (
-            f"{remaining}/{free} free left{month_bit} · then {fee_label} · "
+            f"{remaining}/{free} free left{month_bit} · then {then_bit} · "
             f"crypto not modeled"
         )
     # FinRobot + tradermonty #700/#655: refuse bool line clip —
@@ -35731,6 +35790,11 @@ def build_fee_allowance_glance(
         "used": used,
         "month": month,
         "fee_preset": preset or "revolut_standard",
+        "paid_rate": paid_rate,
+        "paid_rate_pct": (
+            round(paid_rate * 100.0, 4) if paid_rate is not None else None
+        ),
+        "paid_min_eur": paid_min,
         "crypto_modeled": False,
     }
 
