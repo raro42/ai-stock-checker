@@ -35849,19 +35849,28 @@ def stuck_capital_sort_key(
 
 
 def _stuck_capital_bit(row: Mapping[str, Any]) -> str:
-    """One stuck name chip — € when readable, else %, else ``n/a``.
+    """One stuck name chip — € · % when both readable, else €/%/``n/a``.
 
     Sort authority is €; speaking % alone hid fat mild traps (count≠€).
+    € alone hid sleeve depth on Overview/glance (Charts from-buy €·% peer).
     Refuse bool/gap invent of calm ±€0 / ±0.0%.
     """
     sym = str(row.get("symbol") or "").strip()
     eur = _fill_signed(row.get("unrealized"))
+    pct = _coerce_desk_signed_pct(row.get("unrealized_pct"))
+    if eur is not None and pct is not None:
+        return f"{sym} €{eur:,.0f} · {pct:+.1f}%"
     if eur is not None:
         return f"{sym} €{eur:,.0f}"
-    pct = _coerce_desk_signed_pct(row.get("unrealized_pct"))
     if pct is None:
         return f"{sym} n/a"
     return f"{sym} {pct:+.1f}%"
+
+
+def _stuck_capital_list_chip(row: Mapping[str, Any]) -> str:
+    """Overview stuck header chip — move bit + held age (display only)."""
+    held = str(row.get("held") or "").strip() or "?"
+    return f"{_stuck_capital_bit(row)} ({held})"
 
 
 def build_stuck_capital_glance(
@@ -40913,15 +40922,16 @@ def load_desk_snapshot(
             continue
         # € may be missing while % spoke — sort falls back to % (count≠€).
         eur = _fill_signed(r.get("unrealized"))
-        stuck.append(
-            {
-                "symbol": r["symbol"],
-                "unrealized": eur,
-                "unrealized_pct": pct,
-                "held": r["held"],
-                "held_seconds": held_ok,
-            }
-        )
+        stuck_row = {
+            "symbol": r["symbol"],
+            "unrealized": eur,
+            "unrealized_pct": pct,
+            "held": r["held"],
+            "held_seconds": held_ok,
+        }
+        # Preformat chip so Overview cannot invent %-only / True→1% mid-strip.
+        stuck_row["chip"] = _stuck_capital_list_chip(stuck_row)
+        stuck.append(stuck_row)
     # Worst € trap first — % alone hid fat mild sleeves on Overview stuck list.
     stuck.sort(key=stuck_capital_sort_key)
 

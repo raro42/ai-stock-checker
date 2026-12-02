@@ -83,7 +83,7 @@
     "portfolio.json and trades.jsonl parse check. A bad line no longer hides the book. Not a gate."
   ) }}
   {% if snap.stuck_note %}
-  <p class="marks stuck">{{ snap.stuck_note }}{% for s in snap.stuck_underwater[:5] %} · {{ s.symbol }} {{ "%+.1f"|format(s.unrealized_pct) }}% ({{ s.held }}){% endfor %}</p>
+  <p class="marks stuck">{{ snap.stuck_note }}{% for s in snap.stuck_underwater[:5] %} · {{ s.chip }}{% endfor %}</p>
   {% endif %}
 </header>
 

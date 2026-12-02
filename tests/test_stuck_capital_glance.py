@@ -10,6 +10,7 @@ from openbb_backend.desk import (
     _coerce_stuck_capital_line_chars,
     _coerce_stuck_capital_name_cap,
     _stuck_capital_bit,
+    _stuck_capital_list_chip,
     build_stuck_capital_glance,
     stuck_capital_sort_key,
 )
@@ -37,7 +38,7 @@ def test_stuck_capital_glance_one() -> None:
     assert g["count"] == 1
     assert g["symbols"] == ["EXPE"]
     assert "1 past min-hold underwater" in g["line"]
-    assert "EXPE €-420" in g["line"]
+    assert "EXPE €-420 · -3.2%" in g["line"]
 
 
 def test_stuck_capital_glance_refuses_bool_pct() -> None:
@@ -65,7 +66,7 @@ def test_stuck_capital_glance_refuses_bool_pct() -> None:
     assert g["count"] == 3
     # Readable € trap first; bool/NaN n/a last (never True→€1 / True→1% mid-pack).
     assert g["symbols"][0] == "OK"
-    assert "OK €-250" in g["line"]
+    assert "OK €-250 · -2.5%" in g["line"]
     assert "BOOL n/a" in g["line"]
     assert "NAN n/a" in g["line"]
     assert "+0.0%" not in g["line"]
@@ -137,6 +138,45 @@ def test_stuck_capital_bit_pct_fallback() -> None:
     assert (
         _stuck_capital_bit({"symbol": "BOOL", "unrealized": True, "unrealized_pct": True})
         == "BOOL n/a"
+    )
+
+
+def test_stuck_capital_bit_euro_beside_pct() -> None:
+    """portfolio AI speak-both-sides: € alone hid sleeve depth (Charts peer)."""
+    assert (
+        _stuck_capital_bit(
+            {"symbol": "FAT", "unrealized": -2400.0, "unrealized_pct": -2.0}
+        )
+        == "FAT €-2,400 · -2.0%"
+    )
+    # € without % still speaks euro (pct gap ≠ invent 0%).
+    assert (
+        _stuck_capital_bit({"symbol": "EURONLY", "unrealized": -90.0})
+        == "EURONLY €-90"
+    )
+
+
+def test_stuck_capital_list_chip_includes_held() -> None:
+    """Overview header chips reuse move bit + held (not %-only format)."""
+    assert (
+        _stuck_capital_list_chip(
+            {
+                "symbol": "EXPE",
+                "unrealized": -420.0,
+                "unrealized_pct": -3.2,
+                "held": "1.2d",
+            }
+        )
+        == "EXPE €-420 · -3.2% (1.2d)"
+    )
+    assert (
+        _stuck_capital_list_chip(
+            {"symbol": "ONLY", "unrealized_pct": -3.2, "held": "2d"}
+        )
+        == "ONLY -3.2% (2d)"
+    )
+    assert (
+        _stuck_capital_list_chip({"symbol": "GAP", "held": ""}) == "GAP n/a (?)"
     )
 
 
