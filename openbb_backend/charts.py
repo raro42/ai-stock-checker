@@ -2657,6 +2657,8 @@ def _stuck_capital_glance_from_data(data_dir: Path) -> dict[str, Any]:
         last = _coerce_desk_mark(marks.get(str(sym)))
         if last is None or buy <= 0:
             continue
+        basis = q * buy
+        unreal = (q * last) - basis
         unreal_pct = ((last - buy) / buy) * 100.0
         entry_ts = _coerce_entry_ts(entry_times.get(sym))
         if not entry_ts:
@@ -2666,6 +2668,7 @@ def _stuck_capital_glance_from_data(data_dir: Path) -> dict[str, Any]:
             stuck.append(
                 {
                     "symbol": str(sym),
+                    "unrealized": unreal,
                     "unrealized_pct": unreal_pct,
                     "held": _fmt_hold(held_s),
                     "held_seconds": held_s,

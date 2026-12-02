@@ -35829,20 +35829,39 @@ def _clip_stuck_capital_line(text: object, n: object = None) -> str:
 
 def stuck_capital_sort_key(
     row: Mapping[str, Any] | object,
-) -> tuple[int, float]:
-    """Most underwater first; bool/gap ``unrealized_pct`` last.
+) -> tuple[int, float, float]:
+    """Most underwater € first; % fallback; bool/gap last.
 
-    Glance used to keep holdings / MV order then ``rows[:bit_cap]`` — a mild
-    −0.1% sleeve could own the strip while a deep −15% trap hid in ``+N more``
-    (xang1234 screener severity + portfolio AI risk UX). Never invent
-    ``True→1%`` mid-pack via bare float sort. Not a gate.
+    % alone let a tiny −15% sleeve own the strip while a mild −2% on a fat
+    book (€−thousands) hid in ``+N more`` (portfolio AI count≠€ + xang1234
+    severity after % worst-first). Never invent ``True→€1`` / ``True→1%``
+    mid-pack via bare float sort. Not a gate.
     """
     if not isinstance(row, Mapping):
-        return (1, 0.0)
+        return (2, 0.0, 0.0)
+    eur = _fill_signed(row.get("unrealized"))
+    pct = _coerce_desk_signed_pct(row.get("unrealized_pct"))
+    if eur is not None:
+        return (0, float(eur), float(pct) if pct is not None else 0.0)
+    if pct is not None:
+        return (1, float(pct), 0.0)
+    return (2, 0.0, 0.0)
+
+
+def _stuck_capital_bit(row: Mapping[str, Any]) -> str:
+    """One stuck name chip — € when readable, else %, else ``n/a``.
+
+    Sort authority is €; speaking % alone hid fat mild traps (count≠€).
+    Refuse bool/gap invent of calm ±€0 / ±0.0%.
+    """
+    sym = str(row.get("symbol") or "").strip()
+    eur = _fill_signed(row.get("unrealized"))
+    if eur is not None:
+        return f"{sym} €{eur:,.0f}"
     pct = _coerce_desk_signed_pct(row.get("unrealized_pct"))
     if pct is None:
-        return (1, 0.0)
-    return (0, float(pct))
+        return f"{sym} n/a"
+    return f"{sym} {pct:+.1f}%"
 
 
 def build_stuck_capital_glance(
@@ -35870,7 +35889,7 @@ def build_stuck_capital_glance(
     if not rows:
         return empty
     count = len(rows)
-    # Worst underwater first — holdings/MV order hid deep traps past bit_cap.
+    # Worst € trap first — % order hid fat mild sleeves past bit_cap.
     rows.sort(key=stuck_capital_sort_key)
     # True→1 must not invent a one-name strip via rows[:True] / symbols[:True]
     # (Hours / inventory name-cap peers — stuck was bare [:3] / [:5]).
@@ -35883,15 +35902,7 @@ def build_stuck_capital_glance(
         STUCK_CAPITAL_GLANCE_SYMBOLS_CAP,
     )
     symbols = [str(r.get("symbol") or "").strip() for r in rows][:sym_cap]
-    bits: list[str] = []
-    for r in rows[:bit_cap]:
-        sym = str(r.get("symbol") or "").strip()
-        # Refuse bool/gap/NaN — never invent flat ±0.0% (tradermonty #700/#655).
-        pct = _coerce_desk_signed_pct(r.get("unrealized_pct"))
-        if pct is None:
-            bits.append(f"{sym} n/a")
-        else:
-            bits.append(f"{sym} {pct:+.1f}%")
+    bits = [_stuck_capital_bit(r) for r in rows[:bit_cap]]
     line = f"{count} past min-hold underwater"
     if bits:
         line = f"{line} · {' · '.join(bits)}"
@@ -40900,15 +40911,18 @@ def load_desk_snapshot(
         pct = _coerce_desk_signed_pct(r.get("unrealized_pct"))
         if pct is None or pct >= 0:
             continue
+        # € may be missing while % spoke — sort falls back to % (count≠€).
+        eur = _fill_signed(r.get("unrealized"))
         stuck.append(
             {
                 "symbol": r["symbol"],
+                "unrealized": eur,
                 "unrealized_pct": pct,
                 "held": r["held"],
                 "held_seconds": held_ok,
             }
         )
-    # Worst underwater first — MV order hid deep traps on Overview stuck list.
+    # Worst € trap first — % alone hid fat mild sleeves on Overview stuck list.
     stuck.sort(key=stuck_capital_sort_key)
 
     sells = [t for t in trades if t.get("type") == "SELL"]

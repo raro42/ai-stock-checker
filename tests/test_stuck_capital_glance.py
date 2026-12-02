@@ -9,6 +9,7 @@ from openbb_backend.desk import (
     _clip_stuck_capital_line,
     _coerce_stuck_capital_line_chars,
     _coerce_stuck_capital_name_cap,
+    _stuck_capital_bit,
     build_stuck_capital_glance,
     stuck_capital_sort_key,
 )
@@ -22,68 +23,121 @@ def test_stuck_capital_glance_empty() -> None:
 
 def test_stuck_capital_glance_one() -> None:
     g = build_stuck_capital_glance(
-        [{"symbol": "EXPE", "unrealized_pct": -3.2, "held": "1.2d"}]
+        [
+            {
+                "symbol": "EXPE",
+                "unrealized": -420.0,
+                "unrealized_pct": -3.2,
+                "held": "1.2d",
+            }
+        ]
     )
     assert g["ready"] is True
     assert g["tone"] == "warn"
     assert g["count"] == 1
     assert g["symbols"] == ["EXPE"]
     assert "1 past min-hold underwater" in g["line"]
-    assert "EXPE -3.2%" in g["line"]
+    assert "EXPE €-420" in g["line"]
 
 
 def test_stuck_capital_glance_refuses_bool_pct() -> None:
-    """Bool/NaN unrealized_pct must not invent flat ±0.0% on the stuck line."""
+    """Bool/NaN unrealized must not invent calm ±€0 / ±0.0% on the stuck line."""
     import math
 
     g = build_stuck_capital_glance(
         [
-            {"symbol": "BOOL", "unrealized_pct": True, "held": "2d"},
-            {"symbol": "NAN", "unrealized_pct": math.nan, "held": "2d"},
-            {"symbol": "OK", "unrealized_pct": -2.5, "held": "2d"},
+            {"symbol": "BOOL", "unrealized": True, "unrealized_pct": True, "held": "2d"},
+            {
+                "symbol": "NAN",
+                "unrealized": math.nan,
+                "unrealized_pct": math.nan,
+                "held": "2d",
+            },
+            {
+                "symbol": "OK",
+                "unrealized": -250.0,
+                "unrealized_pct": -2.5,
+                "held": "2d",
+            },
         ]
     )
     assert g["ready"] is True
     assert g["count"] == 3
-    # Readable underwater first; bool/NaN n/a last (never True→1% mid-pack).
+    # Readable € trap first; bool/NaN n/a last (never True→€1 / True→1% mid-pack).
     assert g["symbols"][0] == "OK"
-    assert "OK -2.5%" in g["line"]
+    assert "OK €-250" in g["line"]
     assert "BOOL n/a" in g["line"]
     assert "NAN n/a" in g["line"]
     assert "+0.0%" not in g["line"]
     assert "True" not in g["line"]
 
 
-def test_stuck_capital_sort_worst_first() -> None:
-    """xang1234 + portfolio AI: deep traps before mild / bool invent."""
+def test_stuck_capital_sort_euro_before_pct() -> None:
+    """portfolio AI count≠€: fat mild −€ beats tiny deep −% on the strip."""
     rows = [
-        {"symbol": "MILD", "unrealized_pct": -0.5},
-        {"symbol": "JUNK", "unrealized_pct": True},
-        {"symbol": "DEEP", "unrealized_pct": -15.0},
-        {"symbol": "MID", "unrealized_pct": -4.0},
-        {"symbol": "GAP", "unrealized_pct": None},
+        {
+            "symbol": "TINY",
+            "unrealized": -15.0,
+            "unrealized_pct": -15.0,
+        },
+        {
+            "symbol": "JUNK",
+            "unrealized": True,
+            "unrealized_pct": True,
+        },
+        {
+            "symbol": "FAT",
+            "unrealized": -2400.0,
+            "unrealized_pct": -2.0,
+        },
+        {
+            "symbol": "MID",
+            "unrealized": -400.0,
+            "unrealized_pct": -4.0,
+        },
+        {
+            "symbol": "PCTONLY",
+            "unrealized": None,
+            "unrealized_pct": -12.0,
+        },
+        {"symbol": "GAP", "unrealized": None, "unrealized_pct": None},
     ]
     ranked = sorted(rows, key=stuck_capital_sort_key)
     assert [r["symbol"] for r in ranked] == [
-        "DEEP",
+        "FAT",
         "MID",
-        "MILD",
+        "TINY",
+        "PCTONLY",
         "JUNK",
         "GAP",
     ]
-    # Bare float(or 0) would rank True→1 ahead of honest underwater.
-    invent = sorted(
-        rows, key=lambda r: float(r.get("unrealized_pct") or 0.0)
+    # Bare % sort would put TINY (−15%) ahead of FAT (−€2400 / −2%).
+    invent_pct = sorted(
+        rows,
+        key=lambda r: float(r.get("unrealized_pct") or 0.0),
     )
-    assert invent[0]["symbol"] == "DEEP"
-    assert invent[-1]["symbol"] == "JUNK"
+    assert invent_pct[0]["symbol"] == "TINY"
+    assert invent_pct[1]["symbol"] == "PCTONLY"
 
     g = build_stuck_capital_glance(rows, bit_n=2, symbols_n=2)
-    assert g["symbols"] == ["DEEP", "MID"]
-    assert "DEEP -15.0%" in g["line"]
-    assert "MID -4.0%" in g["line"]
-    assert "MILD" not in g["line"]
-    assert "+3 more" in g["line"]
+    assert g["symbols"] == ["FAT", "MID"]
+    assert "FAT €-2,400" in g["line"]
+    assert "MID €-400" in g["line"]
+    assert "TINY" not in g["line"]
+    assert "+4 more" in g["line"]
+
+
+def test_stuck_capital_bit_pct_fallback() -> None:
+    """When € is missing, speak % (never invent €0 from gap)."""
+    assert (
+        _stuck_capital_bit({"symbol": "ONLY", "unrealized_pct": -3.2})
+        == "ONLY -3.2%"
+    )
+    assert _stuck_capital_bit({"symbol": "GAP"}) == "GAP n/a"
+    assert (
+        _stuck_capital_bit({"symbol": "BOOL", "unrealized": True, "unrealized_pct": True})
+        == "BOOL n/a"
+    )
 
 
 def test_stuck_capital_glance_refuses_bool_name_cap() -> None:
@@ -104,20 +158,25 @@ def test_stuck_capital_glance_refuses_bool_name_cap() -> None:
         == STUCK_CAPITAL_GLANCE_SYMBOLS_CAP
     )
 
+    # Larger € loss as i grows — S4 −€500 before S0 −€100.
     stuck = [
-        {"symbol": f"S{i}", "unrealized_pct": -1.0 * (i + 1)} for i in range(5)
+        {
+            "symbol": f"S{i}",
+            "unrealized": -100.0 * (i + 1),
+            "unrealized_pct": -1.0 * (i + 1),
+        }
+        for i in range(5)
     ]
     g_true = build_stuck_capital_glance(stuck, bit_n=True, symbols_n=True)
     assert g_true["ready"] is True
     assert g_true["count"] == 5
     assert len(g_true["symbols"]) == STUCK_CAPITAL_GLANCE_SYMBOLS_CAP
-    # Worst-first: S4 −5% · S3 −4% · S2 −3% (not mild S0 first).
     assert g_true["symbols"] == ["S4", "S3", "S2", "S1", "S0"][
         : STUCK_CAPITAL_GLANCE_SYMBOLS_CAP
     ]
-    assert "S4 -5.0%" in g_true["line"]
-    assert "S3 -4.0%" in g_true["line"]
-    assert "S2 -3.0%" in g_true["line"]
+    assert "S4 €-500" in g_true["line"]
+    assert "S3 €-400" in g_true["line"]
+    assert "S2 €-300" in g_true["line"]
     assert "+2 more" in g_true["line"]
     assert "S0" not in g_true["line"]
     # Without refuse, bit_n=True → rows[:1] + "+4 more".
@@ -125,27 +184,32 @@ def test_stuck_capital_glance_refuses_bool_name_cap() -> None:
 
     g_false = build_stuck_capital_glance(stuck, bit_n=False, symbols_n=False)
     assert len(g_false["symbols"]) == STUCK_CAPITAL_GLANCE_SYMBOLS_CAP
-    assert "S4 -5.0%" in g_false["line"]
+    assert "S4 €-500" in g_false["line"]
     assert "+2 more" in g_false["line"]
 
     g_short = build_stuck_capital_glance(stuck, bit_n=2, symbols_n=2)
     assert g_short["symbols"] == ["S4", "S3"]
-    assert "S4 -5.0%" in g_short["line"]
-    assert "S3 -4.0%" in g_short["line"]
+    assert "S4 €-500" in g_short["line"]
+    assert "S3 €-400" in g_short["line"]
     assert "S2" not in g_short["line"]
     assert "+3 more" in g_short["line"]
 
 
 def test_stuck_capital_glance_truncates_extra() -> None:
     stuck = [
-        {"symbol": f"S{i}", "unrealized_pct": -1.0 * (i + 1)} for i in range(5)
+        {
+            "symbol": f"S{i}",
+            "unrealized": -100.0 * (i + 1),
+            "unrealized_pct": -1.0 * (i + 1),
+        }
+        for i in range(5)
     ]
     g = build_stuck_capital_glance(stuck)
     assert g["ready"] is True
     assert g["count"] == 5
-    assert "S4 -5.0%" in g["line"]
-    assert "S3 -4.0%" in g["line"]
-    assert "S2 -3.0%" in g["line"]
+    assert "S4 €-500" in g["line"]
+    assert "S3 €-400" in g["line"]
+    assert "S2 €-300" in g["line"]
     assert "+2 more" in g["line"]
     assert "S0" not in g["line"]
     assert len(g["line"]) <= 96
@@ -155,6 +219,7 @@ def test_stuck_capital_glance_line_cap() -> None:
     stuck = [
         {
             "symbol": "VERYLONGSYMBOLNAME",
+            "unrealized": -12345.0,
             "unrealized_pct": -12.345,
         }
         for _ in range(4)
@@ -188,6 +253,7 @@ def test_stuck_capital_glance_refuses_bool_line_ceiling() -> None:
     stuck = [
         {
             "symbol": "VERYLONGSYMBOLNAME",
+            "unrealized": -12345.0,
             "unrealized_pct": -12.345,
         }
         for _ in range(4)
