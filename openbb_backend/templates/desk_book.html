@@ -39,9 +39,7 @@
     <li>
       <span class="k">Mix</span>
       <span class="v">
-        {% if snap.book_risk.equity_pct or snap.book_risk.crypto_pct %}
-        eq {{ "%.0f"|format(snap.book_risk.equity_pct) }}% / cr {{ "%.0f"|format(snap.book_risk.crypto_pct) }}%
-        {% else %}—{% endif %}
+        {% if snap.book_risk.mix_bit %}{{ snap.book_risk.mix_bit }}{% else %}—{% endif %}
       </span>
     </li>
     <li>

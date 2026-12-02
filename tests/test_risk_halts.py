@@ -360,8 +360,12 @@ def test_book_risk_report_mix_and_warn() -> None:
     assert out["largest_bit"] == "JPM €40,000 · 40%"
     assert "largest JPM €40,000 · 40%" in out["note"]
     assert out["concentration_warn"] is True
+    assert out["equity_eur"] == 55_000.0
+    assert out["crypto_eur"] == 25_000.0
     assert out["equity_pct"] == 68.8  # 55k / 80k
     assert out["crypto_pct"] == 31.2
+    assert out["mix_bit"] == "eq €55,000 · 69% / cr €25,000 · 31%"
+    assert "mix eq €55,000 · 69% / cr €25,000 · 31%" in out["note"]
     # Cost-only rows: missing marks are — not 0 (Group Matrix honesty)
     assert out["sleeve_marks_ready"] is True
     assert out["equity_mark_label"] == "—×2"
@@ -482,8 +486,12 @@ def test_book_risk_report_refuses_bool_mv_and_mark_pct() -> None:
     assert "largest AAPL €10,000 · cash unreadable" in junk["note"]
     assert junk["concentration_warn"] is False
     # Sleeve mix of invested MV still honest (no cash in denom).
+    assert junk["equity_eur"] == 10_000.0
+    assert junk["crypto_eur"] == 0.0
     assert junk["equity_pct"] == 100.0
     assert junk["crypto_pct"] == 0.0
+    assert junk["mix_bit"] == "eq €10,000 · 100% / cr €0 · 0%"
+    assert "mix eq €10,000 · 100% / cr €0 · 0%" in junk["note"]
 
     # Bool unrealized_pct → unmarked (—), not invent +1.0%.
     marks = sleeve_mark_returns(

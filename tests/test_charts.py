@@ -562,6 +562,9 @@ def test_chart_book_risk_readable_cash_still_speaks_pct(tmp_path: Path):
     assert risk.get("largest_eur") == 1000.0
     assert risk.get("largest_pct") == 100.0
     assert risk.get("largest_bit") == "AAPL €1,000 · 100%"
+    assert risk.get("equity_eur") == 1000.0
+    assert risk.get("crypto_eur") == 0.0
+    assert risk.get("mix_bit") == "eq €1,000 · 100% / cr €0 · 0%"
 
 
 def test_chart_next_buy_refuses_bool_avg_as_open_slot(tmp_path: Path):

@@ -4398,8 +4398,11 @@ def book_risk_report(
             "largest_eur": None,
             "largest_pct": None,
             "largest_bit": "",
+            "equity_eur": None,
+            "crypto_eur": None,
             "equity_pct": None,
             "crypto_pct": None,
+            "mix_bit": "",
             "concentration_warn": False,
             "note": "unreadable book inputs",
             **empty_marks,
@@ -4507,9 +4510,23 @@ def book_risk_report(
     if invested > 0:
         eq_share: float | None = equity_mv / invested * 100.0
         cr_share: float | None = crypto_mv / invested * 100.0
+        equity_eur: float | None = equity_mv
+        crypto_eur: float | None = crypto_mv
     else:
         eq_share = 0.0 if money_ok else None
         cr_share = 0.0 if money_ok else None
+        equity_eur = 0.0 if money_ok else None
+        crypto_eur = 0.0 if money_ok else None
+
+    # Cash/Largest peer — bare mix % hid sleeve euros on the Book strip
+    # (portfolio AI count≠€ / speak-both-sides). Display only; not a gate.
+    if invested > 0 and eq_share is not None and cr_share is not None:
+        mix_bit = (
+            f"eq €{equity_mv:,.0f} · {eq_share:.0f}% / "
+            f"cr €{crypto_mv:,.0f} · {cr_share:.0f}%"
+        )
+    else:
+        mix_bit = ""
 
     marks = sleeve_mark_returns(rows)
     tenure = tenure_mark_returns(rows)
@@ -4580,8 +4597,8 @@ def book_risk_report(
         bits.append(f"cash {cash_bit}")
     else:
         bits.append("cash n/a")
-    if invested > 0 and eq_share is not None and cr_share is not None:
-        bits.append(f"mix equity {eq_share:.0f}% / crypto {cr_share:.0f}%")
+    if mix_bit:
+        bits.append(f"mix {mix_bit}")
     if marks.get("sleeve_marks_bit"):
         bits.append(str(marks["sleeve_marks_bit"]))
     if concentration_warn:
@@ -4603,8 +4620,15 @@ def book_risk_report(
             round(largest_pct, 1) if largest_pct is not None else None
         ),
         "largest_bit": largest_bit,
+        "equity_eur": (
+            round(equity_eur, 2) if equity_eur is not None else None
+        ),
+        "crypto_eur": (
+            round(crypto_eur, 2) if crypto_eur is not None else None
+        ),
         "equity_pct": round(eq_share, 1) if eq_share is not None else None,
         "crypto_pct": round(cr_share, 1) if cr_share is not None else None,
+        "mix_bit": mix_bit,
         "concentration_warn": concentration_warn,
         "note": " · ".join(bits),
         **marks,

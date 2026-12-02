@@ -205,10 +205,13 @@ def test_overview_html_cash_na_when_unreadable(
     assert "Cash" in breadth.text
     book = client.get("/desk/book")
     assert book.status_code == 200
-    # Book risk Cash strip uses cash_bit (empty → n/a), never bare 0%.
-    risk = book.text.split("Risk metrics", 1)[-1][:400]
-    assert ">n/a<" in risk or "n/a" in risk
-    assert "€0 · 0%" not in risk
+    # Book risk Cash strip uses cash_bit (empty → n/a), never invent calm €0.
+    # Mix may still speak `cr €0 · 0%` of invested — that is not cash.
+    risk = book.text.split("Risk metrics", 1)[-1][:500]
+    cash_cell = risk.split(">Cash<", 1)[-1].split("</li>", 1)[0]
+    assert "n/a" in cash_cell
+    assert "€0 · 0%" not in cash_cell
+    assert "cash n/a" in book.text
 
 
 def test_book_html_cash_euro_beside_pct(tmp_path: Path, monkeypatch) -> None:
@@ -268,6 +271,38 @@ def test_book_html_largest_euro_beside_pct(tmp_path: Path, monkeypatch) -> None:
     overview = client.get("/desk")
     assert overview.status_code == 200
     assert "AAPL €50,000 · 50%" in overview.text
+
+
+def test_book_html_mix_euro_beside_pct(tmp_path: Path, monkeypatch) -> None:
+    """Book risk Mix strip speaks eq/cr €·% (Cash/Largest peer)."""
+    from openbb_backend import main as backend
+    from openbb_backend.desk import load_desk_snapshot
+    from starlette.testclient import TestClient
+
+    _write_book(
+        tmp_path,
+        {
+            "cash": 20_000,
+            "initial_cash": 100_000,
+            "holdings": {"AAPL": 10, "BTC-USD": 1},
+            "avg_buy_price": {"AAPL": 5500.0, "BTC-USD": 25_000.0},
+            "total_fees_paid": 0,
+        },
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    br = snap["book_risk"]
+    assert br["equity_eur"] == 55_000.0
+    assert br["crypto_eur"] == 25_000.0
+    assert abs(float(br["equity_pct"]) - 68.8) < 0.1
+    assert abs(float(br["crypto_pct"]) - 31.2) < 0.1
+    assert br["mix_bit"] == "eq €55,000 · 69% / cr €25,000 · 31%"
+    assert "mix eq €55,000 · 69% / cr €25,000 · 31%" in br["note"]
+    client = TestClient(backend.app)
+    book = client.get("/desk/book")
+    assert book.status_code == 200
+    assert "eq €55,000 · 69% / cr €25,000 · 31%" in book.text
 
 
 def test_overview_html_fees_na_when_unreadable(
@@ -715,5 +750,11 @@ def test_weight_pct_split_when_cash_and_holding(tmp_path: Path) -> None:
     assert abs(float(br["largest_pct"]) - 50.0) < 1e-6
     assert br["largest_bit"] == "AAPL €50,000 · 50%"
     assert "largest AAPL €50,000 · 50%" in br["note"]
+    assert br["equity_eur"] == 50_000.0
+    assert br["crypto_eur"] == 0.0
+    assert abs(float(br["equity_pct"]) - 100.0) < 1e-6
+    assert abs(float(br["crypto_pct"]) - 0.0) < 1e-6
+    assert br["mix_bit"] == "eq €50,000 · 100% / cr €0 · 0%"
+    assert "mix eq €50,000 · 100% / cr €0 · 0%" in br["note"]
     row = snap["holdings"][0]
     assert abs(float(row["weight_pct"]) - 50.0) < 1e-6
