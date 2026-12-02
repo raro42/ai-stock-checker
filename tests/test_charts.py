@@ -302,6 +302,37 @@ def test_allocation_open_pnl_from_build(tmp_path: Path, monkeypatch):
     assert allocation_open_pnl_bit(allocation_open_pnl_eur(rows)) == "€-300"
 
 
+def test_unrealized_now_bit_speaks_euro_beside_pct() -> None:
+    """Newest readable path point → € · %; bool/gap / empty stay silent."""
+    from openbb_backend.charts import unrealized_now_bit
+
+    assert unrealized_now_bit(None) == ""
+    assert unrealized_now_bit([]) == ""
+    # Cost-shadow / bool never invent calm ±€0 / ±0%.
+    assert (
+        unrealized_now_bit(
+            [
+                {"unrealized": None, "unrealized_pct": None},
+                {"unrealized": True, "unrealized_pct": True},
+            ]
+        )
+        == ""
+    )
+    # Walk newest→oldest — trailing gap still yields prior marked.
+    assert (
+        unrealized_now_bit(
+            [
+                {"unrealized": 50.0, "unrealized_pct": 1.0},
+                {"unrealized": -2400.0, "unrealized_pct": -2.0},
+                {"unrealized": None, "unrealized_pct": None},
+            ]
+        )
+        == "€-2,400 · -2.0%"
+    )
+    assert unrealized_now_bit([{"unrealized": -90.0}]) == "€-90"
+    assert unrealized_now_bit([{"unrealized_pct": -3.2}]) == "-3.2%"
+
+
 def test_chart_finite_refuses_bool_invent():
     """tradermonty #700/#655: True→1.0 must not invent closes/qty/cash/marks."""
     import math

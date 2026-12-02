@@ -455,6 +455,39 @@ def allocation_open_pnl_bit(total: float | None) -> str:
     return f"€{total:,.0f}"
 
 
+def unrealized_now_bit(
+    points: list[dict[str, Any]] | list[Any] | None,
+) -> str:
+    """Last readable open-book € · % on the unrealized path (display only).
+
+    Allocation pie speaks book open € at center; the unrealized path was
+    hover-tip only so friends comparing charts missed current open P&L
+    (portfolio AI count≠€ / speak-both-sides + holdings move peer). Walk
+    newest→oldest for a marked point; bool/gap refuse; never invent calm
+    ±€0 / ±0%. Not a gate.
+    """
+    from openbb_backend.desk import (
+        _coerce_desk_signed_pct,
+        _fill_signed,
+        holdings_unrealized_move_bit,
+    )
+
+    if not isinstance(points, list) or not points:
+        return ""
+    for row in reversed(points):
+        if not isinstance(row, dict):
+            continue
+        eur = _fill_signed(row.get("unrealized"))
+        pct = _coerce_desk_signed_pct(row.get("unrealized_pct"))
+        if eur is None and pct is None:
+            continue
+        bit = holdings_unrealized_move_bit(
+            {"unrealized": eur, "unrealized_pct": pct}
+        )
+        return "" if bit == "n/a" else bit
+    return ""
+
+
 def _safe_chart_cache_token(raw: str) -> str | None:
     """Basename token for chart_bars — reject empty / escape / junk.
 
@@ -2911,10 +2944,14 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
 
     allocation_rows = build_allocation(data_dir)
     allocation_open = allocation_open_pnl_eur(allocation_rows)
+    unrealized_rows = build_unrealized_curve(data_dir)
     payload = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "equity": build_equity_curve(data_dir),
-        "unrealized": build_unrealized_curve(data_dir),
+        "unrealized": unrealized_rows,
+        # Path tip alone hid current open €·% vs Allocation pie center
+        # (holdings / stuck / allocation open-book peers).
+        "unrealized_now_bit": unrealized_now_bit(unrealized_rows),
         "allocation": allocation_rows,
         # Book open P&L beside slice count — weight + per-sleeve €·% still hid
         # aggregate trap size (stuck-capital total € peer).

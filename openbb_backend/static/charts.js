@@ -281,7 +281,7 @@
     return isFinite(n) ? n : null;
   }
 
-  function drawUnrealized(mount, series) {
+  function drawUnrealized(mount, series, nowBit) {
     if (!series || series.length < 2) {
       mount.innerHTML =
         "<p class='empty'>Need a few marks after fills to chart unrealized P&amp;L.</p>";
@@ -321,12 +321,18 @@
     tip.setAttribute("role", "status");
     mount.appendChild(tip);
 
+    var nowLabel = nowBit && String(nowBit).trim() ? String(nowBit).trim() : "";
     var svg = d3
       .select(mount)
       .append("svg")
       .attr("viewBox", "0 0 " + width + " " + height)
       .attr("role", "img")
-      .attr("aria-label", "Unrealized paper P and L over time");
+      .attr(
+        "aria-label",
+        nowLabel
+          ? "Unrealized paper P and L over time · now " + nowLabel
+          : "Unrealized paper P and L over time"
+      );
 
     var x = d3
       .scaleTime()
@@ -473,6 +479,14 @@
         tip.hidden = true;
       });
 
+    // Allocation pie speaks open € at center; path was hover-only — speak
+    // current open €·% under the chart (server bit; never invent in browser).
+    if (nowLabel) {
+      var nowCap = document.createElement("p");
+      nowCap.className = "chart-range";
+      nowCap.textContent = "now " + nowLabel;
+      mount.appendChild(nowCap);
+    }
     appendRangeCaption(mount, data[0].t, data[data.length - 1].t);
   }
 
@@ -3925,9 +3939,11 @@
       section(
         "Unrealized P&L",
         "ch-unreal",
-        "Open-book mark minus cost basis over time (€ and % in the tip). No forecast."
+        "Open-book mark minus cost basis over time (€ and % under the chart + tip). No forecast."
       ),
-      payload.unrealized || []
+      payload.unrealized || [],
+      // Prefer server bit (never invent €0 / ±0% from bool rows in the browser).
+      payload.unrealized_now_bit || ""
     );
     drawAllocation(
       section("Allocation", "ch-alloc"),
