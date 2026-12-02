@@ -82,8 +82,14 @@ def test_fee_burn_glance_quiet() -> None:
     assert g["tone"] == "quiet"
     assert g["high"] is False
     assert g["fees_gt_realized"] is False
+    assert g["limit_eur"] == 200.0
+    assert g["headroom_eur"] == 150.0
+    assert g["headroom_pp"] == 1.5
+    assert g["threshold_pct"] == 2.0
     assert "€50.00" in g["line"]
     assert "0.5%" in g["line"]
+    assert "warn €200 · 2%" in g["line"]
+    assert "€150 · 1.5pp left" in g["line"]
     assert "quiet" in g["line"]
     assert "P&L" not in g["line"]
 
@@ -93,7 +99,11 @@ def test_fee_burn_glance_warn() -> None:
     assert g["ready"] is True
     assert g["tone"] == "warn"
     assert g["high"] is True
+    assert g["limit_eur"] == 200.0
+    assert g["headroom_eur"] == 0.0
+    assert g["headroom_pp"] == 0.0
     assert "2.5%" in g["line"]
+    assert "≥ €200 · 2%" in g["line"] or ">= €200 · 2%" in g["line"]
     assert "high" in g["line"]
 
 
@@ -102,6 +112,8 @@ def test_fee_burn_glance_threshold_edge() -> None:
     assert g["ready"] is True
     assert g["high"] is True
     assert g["tone"] == "warn"
+    assert g["limit_eur"] == 200.0
+    assert g["headroom_eur"] == 0.0
 
 
 def test_fee_burn_glance_vs_realized_quiet() -> None:
@@ -111,7 +123,9 @@ def test_fee_burn_glance_vs_realized_quiet() -> None:
     assert g["high"] is False
     assert g["fees_gt_realized"] is False
     assert g["realized"] == 120.0
+    assert g["headroom_eur"] == 150.0
     assert "vs €120.00 P&L" in g["line"]
+    assert "warn €200 · 2%" in g["line"]
     assert "quiet" in g["line"]
 
 
@@ -122,8 +136,13 @@ def test_fee_burn_glance_fees_eat_realized() -> None:
     assert g["tone"] == "warn"
     assert g["high"] is True
     assert g["fees_gt_realized"] is True
+    assert g["limit_eur"] == 200.0
+    assert g["headroom_eur"] == 120.0
+    assert g["headroom_pp"] == 1.2
     assert "fees>P&L" in g["line"]
     assert "vs €40.00 P&L" in g["line"]
+    assert "warn €200 · 2%" in g["line"]
+    assert "€120 · 1.2pp left" in g["line"]
 
 
 def test_fee_burn_glance_fees_vs_zero_realized_after_sells() -> None:
@@ -132,6 +151,7 @@ def test_fee_burn_glance_fees_vs_zero_realized_after_sells() -> None:
     assert g["fees_gt_realized"] is True
     assert g["tone"] == "warn"
     assert "fees>P&L" in g["line"]
+    assert g["headroom_eur"] == 150.0
 
 
 def test_clip_fee_burn_line_refuses_bool_ceiling() -> None:

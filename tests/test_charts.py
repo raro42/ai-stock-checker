@@ -1087,7 +1087,10 @@ def test_chart_payload_fee_burn_glance(tmp_path: Path, monkeypatch):
     assert glance["ready"] is True
     assert glance["tone"] == "warn"
     assert glance["high"] is True
+    assert glance["limit_eur"] == 200.0
+    assert glance["headroom_eur"] == 0.0
     assert "2.5%" in glance["line"]
+    assert "≥ €200 · 2%" in glance["line"] or ">= €200 · 2%" in glance["line"]
     assert "high" in glance["line"]
 
 

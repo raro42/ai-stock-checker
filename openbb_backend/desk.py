@@ -35781,9 +35781,10 @@ def build_fee_burn_glance(
 ) -> dict[str, Any]:
     """Compact fee-drag line (portfolio AI / summarize_trades honesty; display only).
 
-    Overview strip shows raw fees; this line adds % of start capital and, when
-    known, fees vs realized sell P&L so friends see churn eat edge before the
-    2% pretrade WARN. Not an entry gate.
+    Overview strip shows raw fees; this line adds % of start, the euro warn
+    ceiling / remaining headroom (daily-loss peer), and when known fees vs
+    realized sell P&L so friends see churn eat edge before the 2% pretrade
+    WARN. Not an entry gate.
     """
     from stock_checker.technical_indicators import _finite_signed
 
@@ -35794,6 +35795,10 @@ def build_fee_burn_glance(
         "fees": 0.0,
         "initial": 0.0,
         "ratio": 0.0,
+        "threshold_pct": 0.0,
+        "limit_eur": None,
+        "headroom_eur": None,
+        "headroom_pp": None,
         "high": False,
         "realized": None,
         "fees_gt_realized": False,
@@ -35824,6 +35829,10 @@ def build_fee_burn_glance(
             "fees": fee_v,
             "initial": None,
             "ratio": 0.0,
+            "threshold_pct": 0.0,
+            "limit_eur": None,
+            "headroom_eur": None,
+            "headroom_pp": None,
             "high": False,
             "realized": None,
             "fees_gt_realized": False,
@@ -35837,6 +35846,10 @@ def build_fee_burn_glance(
             "fees": None,
             "initial": init_v,
             "ratio": 0.0,
+            "threshold_pct": 0.0,
+            "limit_eur": None,
+            "headroom_eur": None,
+            "headroom_pp": None,
             "high": False,
             "realized": None,
             "fees_gt_realized": False,
@@ -35854,23 +35867,39 @@ def build_fee_burn_glance(
     from stock_checker.fee_burn import _coerce_fee_burn_pct
 
     thr = _coerce_fee_burn_pct(threshold)
+    thr_pct = thr * 100.0
+    # Daily-loss peer: bare 2% hid euro warn ceiling / remaining room
+    # (portfolio AI count≠€ / speak-both-sides after daily-loss halt·headroom).
+    limit_eur = init_v * thr
+    burn_pct = ratio * 100.0
+    headroom_pp = max(0.0, thr_pct - burn_pct)
+    headroom_eur = max(0.0, limit_eur - fee_v)
+    warn_bit = f"€{limit_eur:,.0f} · {thr_pct:g}%"
     fees_gt = bool(realized_v is not None and fee_v > realized_v)
-    high = ratio >= thr or fees_gt
+    over_thr = ratio >= thr
+    high = over_thr or fees_gt
     tone = "warn" if high else "quiet"
-    if fees_gt and ratio < thr:
+    if fees_gt and not over_thr:
         status = "fees>P&L"
-    elif high:
+    elif over_thr:
         status = "high"
+        headroom_eur = 0.0
+        headroom_pp = 0.0
     else:
         status = "quiet"
-    if realized_v is None:
+    vs_bit = (
+        f" · vs €{realized_v:,.2f} P&L" if realized_v is not None else ""
+    )
+    if over_thr:
         line = (
-            f"€{fee_v:,.2f} fees · {ratio * 100:.1f}% of €{init_v:,.0f} start · {status}"
+            f"€{fee_v:,.2f} fees · {burn_pct:.1f}% start{vs_bit} · "
+            f"≥ {warn_bit} · {status}"
         )
     else:
+        hr_pp = f"{headroom_pp:.1f}".rstrip("0").rstrip(".")
         line = (
-            f"€{fee_v:,.2f} fees · {ratio * 100:.1f}% start · "
-            f"vs €{realized_v:,.2f} P&L · {status}"
+            f"€{fee_v:,.2f} fees · {burn_pct:.1f}% start{vs_bit} · "
+            f"warn {warn_bit} · €{headroom_eur:,.0f} · {hr_pp}pp left · {status}"
         )
     # FinRobot + tradermonty #700/#655: refuse bool line clip —
     # True→1 invents a one-char strip; False→0 must not wipe
@@ -35883,6 +35912,10 @@ def build_fee_burn_glance(
         "fees": fee_v,
         "initial": init_v,
         "ratio": ratio,
+        "threshold_pct": round(thr_pct, 4),
+        "limit_eur": round(limit_eur, 2),
+        "headroom_eur": round(headroom_eur, 2),
+        "headroom_pp": round(headroom_pp, 1),
         "high": high,
         "realized": realized_v,
         "fees_gt_realized": fees_gt,
