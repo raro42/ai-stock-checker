@@ -52,6 +52,8 @@ def test_daily_loss_glance_refuses_bool_pnl_capital_threshold() -> None:
     assert g["ready"] is True
     assert g["tone"] == "clear"
     assert g["threshold_pct"] == 2.0
+    assert g["limit_eur"] == 2_000.0
+    assert "−€2,000" in g["line"] or "-€2,000" in g["line"]
     assert "−2%" in g["line"] or "-2%" in g["line"]
 
 
@@ -62,6 +64,7 @@ def test_daily_loss_glance_warn_when_pnl_unreadable() -> None:
     assert g["tone"] == "warn"
     assert g["pnl"] is None
     assert g["halted"] is False
+    assert g["limit_eur"] is None
     assert "n/a" in g["line"]
     assert "unreadable" in g["line"]
     assert "€0.00" not in g["line"]
@@ -110,7 +113,12 @@ def test_daily_loss_glance_clear() -> None:
     assert g["ready"] is True
     assert g["tone"] == "clear"
     assert g["halted"] is False
+    assert g["limit_eur"] == 2_000.0
+    assert g["headroom_eur"] == 2_000.0
+    assert g["headroom_pp"] == 2.0
     assert "clear" in g["line"]
+    assert "−€2,000" in g["line"] or "-€2,000" in g["line"]
+    assert "€2,000 · 2pp left" in g["line"]
     assert "−2%" in g["line"] or "-2%" in g["line"]
 
 
@@ -119,8 +127,13 @@ def test_daily_loss_glance_warn_under_halt() -> None:
     assert g["ready"] is True
     assert g["tone"] == "warn"
     assert g["halted"] is False
+    assert g["limit_eur"] == 2_000.0
+    assert g["headroom_eur"] == 1_200.0
+    assert g["headroom_pp"] == 1.2
     assert "UTC day" in g["line"]
-    assert "halt at" in g["line"]
+    assert "halt" in g["line"]
+    assert "−€2,000" in g["line"] or "-€2,000" in g["line"]
+    assert "€1,200 · 1.2pp left" in g["line"]
 
 
 def test_daily_loss_glance_halted() -> None:
@@ -128,8 +141,12 @@ def test_daily_loss_glance_halted() -> None:
     assert g["ready"] is True
     assert g["tone"] == "halt"
     assert g["halted"] is True
+    assert g["limit_eur"] == 2_000.0
+    assert g["headroom_eur"] == 0.0
+    assert g["headroom_pp"] == 0.0
     assert "HALT" in g["line"]
     assert "buys blocked" in g["line"]
+    assert "−€2,000" in g["line"] or "-€2,000" in g["line"]
 
 
 def test_daily_loss_glance_off() -> None:
@@ -137,6 +154,7 @@ def test_daily_loss_glance_off() -> None:
     assert g["ready"] is True
     assert g["tone"] == "off"
     assert "off" in g["line"]
+    assert g["limit_eur"] is None
 
 
 def test_daily_loss_glance_in_snapshot(tmp_path) -> None:
@@ -150,7 +168,9 @@ def test_daily_loss_glance_in_snapshot(tmp_path) -> None:
     g = snap["daily_loss_glance"]
     assert g["ready"] is True
     assert g["tone"] == "clear"
-    assert "halt at" in g["line"]
+    assert "halt" in g["line"]
+    assert "−€2,000" in g["line"] or "-€2,000" in g["line"]
+    assert g["limit_eur"] == 2_000.0
 
 
 def test_daily_loss_glance_in_chart_payload(tmp_path) -> None:
@@ -164,7 +184,8 @@ def test_daily_loss_glance_in_chart_payload(tmp_path) -> None:
     g = payload["daily_loss_glance"]
     assert g["ready"] is True
     assert g["tone"] == "clear"
-    assert "halt at" in g["line"]
+    assert "halt" in g["line"]
+    assert "−€2,000" in g["line"] or "-€2,000" in g["line"]
 
 
 def test_clip_daily_loss_line_refuses_bool_ceiling() -> None:

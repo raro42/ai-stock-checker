@@ -34275,6 +34275,9 @@ def build_daily_loss_glance(
         "pnl": 0.0,
         "initial": 0.0,
         "threshold_pct": 0.0,
+        "limit_eur": None,
+        "headroom_eur": None,
+        "headroom_pp": None,
         "halted": False,
         "ratio": 0.0,
     }
@@ -34302,6 +34305,9 @@ def build_daily_loss_glance(
             "pnl": None,
             "initial": init_v,
             "threshold_pct": abs(float(DEFAULT_DAILY_LOSS_PCT)),
+            "limit_eur": None,
+            "headroom_eur": None,
+            "headroom_pp": None,
             "halted": False,
             "ratio": 0.0,
         }
@@ -34317,6 +34323,9 @@ def build_daily_loss_glance(
             "pnl": pnl_v,
             "initial": None,
             "threshold_pct": abs(float(DEFAULT_DAILY_LOSS_PCT)),
+            "limit_eur": None,
+            "headroom_eur": None,
+            "headroom_pp": None,
             "halted": False,
             "ratio": 0.0,
         }
@@ -34335,26 +34344,43 @@ def build_daily_loss_glance(
             "pnl": pnl_v,
             "initial": init_v,
             "threshold_pct": 0.0,
+            "limit_eur": None,
+            "headroom_eur": None,
+            "headroom_pp": None,
             "halted": False,
             "ratio": 0.0,
         }
     limit = -init_v * (thr / 100.0)
+    limit_eur = abs(limit)
     ratio = pnl_v / init_v
     halted = pnl_v <= limit
+    # Conc glance peer: bare −2% hid euro ceiling / remaining room
+    # (portfolio AI count≠€ / speak-both-sides after Conc cap·headroom).
+    loss_pct = max(0.0, -ratio * 100.0)
+    headroom_pp = max(0.0, thr - loss_pct)
+    headroom_eur = max(0.0, limit_eur - max(0.0, -pnl_v))
+    halt_bit = f"−€{limit_eur:,.0f} · −{thr:g}%"
     if halted:
         tone = "halt"
         line = (
-            f"HALT · UTC day €{pnl_v:,.2f} · ≤ −{thr:g}% of start — buys blocked"
+            f"HALT · UTC day €{pnl_v:,.2f} · ≤ {halt_bit} of start — buys blocked"
         )
+        headroom_eur = 0.0
+        headroom_pp = 0.0
     elif pnl_v < 0:
         tone = "warn"
+        hr_pp = f"{headroom_pp:.1f}".rstrip("0").rstrip(".")
         line = (
             f"UTC day €{pnl_v:,.2f} · {abs(ratio) * 100:.1f}% of start · "
-            f"halt at −{thr:g}%"
+            f"halt {halt_bit} · €{headroom_eur:,.0f} · {hr_pp}pp left"
         )
     else:
         tone = "clear"
-        line = f"UTC day €{pnl_v:,.2f} · halt at −{thr:g}% of start · clear"
+        hr_pp = f"{headroom_pp:.1f}".rstrip("0").rstrip(".")
+        line = (
+            f"UTC day €{pnl_v:,.2f} · halt {halt_bit} of start · "
+            f"€{headroom_eur:,.0f} · {hr_pp}pp left · clear"
+        )
     # FinRobot + tradermonty #700/#655: refuse bool line clip —
     # True→1 invents a one-char strip; False→0 must not wipe
     # (post-SL / crypto-policy peers — truncate was still bare [:95]+…).
@@ -34366,6 +34392,9 @@ def build_daily_loss_glance(
         "pnl": pnl_v,
         "initial": init_v,
         "threshold_pct": thr,
+        "limit_eur": round(limit_eur, 2),
+        "headroom_eur": round(headroom_eur, 2),
+        "headroom_pp": round(headroom_pp, 1),
         "halted": halted,
         "ratio": ratio,
     }
