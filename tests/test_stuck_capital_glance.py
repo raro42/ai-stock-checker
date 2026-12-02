@@ -12,7 +12,9 @@ from openbb_backend.desk import (
     _stuck_capital_bit,
     _stuck_capital_list_chip,
     build_stuck_capital_glance,
+    build_stuck_capital_note,
     stuck_capital_sort_key,
+    stuck_capital_total_eur,
 )
 
 
@@ -37,7 +39,8 @@ def test_stuck_capital_glance_one() -> None:
     assert g["tone"] == "warn"
     assert g["count"] == 1
     assert g["symbols"] == ["EXPE"]
-    assert "1 past min-hold underwater" in g["line"]
+    assert g["total_eur"] == -420.0
+    assert "1 past min-hold underwater · €-420" in g["line"]
     assert "EXPE €-420 · -3.2%" in g["line"]
 
 
@@ -122,10 +125,71 @@ def test_stuck_capital_sort_euro_before_pct() -> None:
 
     g = build_stuck_capital_glance(rows, bit_n=2, symbols_n=2)
     assert g["symbols"] == ["FAT", "MID"]
+    # Book total includes clipped TINY (−€15) — count/+N alone hid trap size.
+    assert g["total_eur"] == -2815.0
+    assert "6 past min-hold underwater · €-2,815" in g["line"]
     assert "FAT €-2,400" in g["line"]
     assert "MID €-400" in g["line"]
     assert "TINY" not in g["line"]
     assert "+4 more" in g["line"]
+
+
+def test_stuck_capital_total_eur_refuses_bool_and_sums() -> None:
+    """portfolio AI count≠€: bool/gap never invent €0; readable sleeves sum."""
+    assert stuck_capital_total_eur(None) is None
+    assert stuck_capital_total_eur([]) is None
+    assert (
+        stuck_capital_total_eur(
+            [
+                {"symbol": "BOOL", "unrealized": True},
+                {"symbol": "GAP", "unrealized": None},
+            ]
+        )
+        is None
+    )
+    assert (
+        stuck_capital_total_eur(
+            [
+                {"symbol": "FAT", "unrealized": -2400.0},
+                {"symbol": "BOOL", "unrealized": True},
+                {"symbol": "MID", "unrealized": -400.0},
+            ]
+        )
+        == -2800.0
+    )
+
+
+def test_stuck_capital_note_speaks_total_eur() -> None:
+    """Overview stuck_note speaks book trap € beside name count."""
+    assert build_stuck_capital_note(None) == ""
+    assert build_stuck_capital_note([]) == ""
+    note = build_stuck_capital_note(
+        [
+            {
+                "symbol": "FAT",
+                "unrealized": -2400.0,
+                "unrealized_pct": -2.0,
+                "held": "2d",
+            },
+            {
+                "symbol": "MID",
+                "unrealized": -400.0,
+                "unrealized_pct": -4.0,
+                "held": "1d",
+            },
+        ]
+    )
+    assert (
+        note
+        == "2 name(s) past min-hold and underwater · €-2,800 — capital trapped until TP/SL/trim"
+    )
+    # All unreadable → count only (never invent €0).
+    assert (
+        build_stuck_capital_note(
+            [{"symbol": "GAP", "unrealized": None, "unrealized_pct": -3.0}]
+        )
+        == "1 name(s) past min-hold and underwater — capital trapped until TP/SL/trim"
+    )
 
 
 def test_stuck_capital_bit_pct_fallback() -> None:
@@ -214,10 +278,13 @@ def test_stuck_capital_glance_refuses_bool_name_cap() -> None:
     assert g_true["symbols"] == ["S4", "S3", "S2", "S1", "S0"][
         : STUCK_CAPITAL_GLANCE_SYMBOLS_CAP
     ]
+    assert g_true["total_eur"] == -1500.0
+    assert "€-1,500" in g_true["line"]
     assert "S4 €-500" in g_true["line"]
     assert "S3 €-400" in g_true["line"]
-    assert "S2 €-300" in g_true["line"]
-    assert "+2 more" in g_true["line"]
+    # Fit-aware: total € keeps head+``+N more``; third name chip drops (was +2).
+    assert "S2 €-300" not in g_true["line"]
+    assert "+3 more" in g_true["line"]
     assert "S0" not in g_true["line"]
     # Without refuse, bit_n=True → rows[:1] + "+4 more".
     assert "+4 more" not in g_true["line"]
@@ -225,7 +292,7 @@ def test_stuck_capital_glance_refuses_bool_name_cap() -> None:
     g_false = build_stuck_capital_glance(stuck, bit_n=False, symbols_n=False)
     assert len(g_false["symbols"]) == STUCK_CAPITAL_GLANCE_SYMBOLS_CAP
     assert "S4 €-500" in g_false["line"]
-    assert "+2 more" in g_false["line"]
+    assert "+3 more" in g_false["line"]
 
     g_short = build_stuck_capital_glance(stuck, bit_n=2, symbols_n=2)
     assert g_short["symbols"] == ["S4", "S3"]
@@ -247,10 +314,13 @@ def test_stuck_capital_glance_truncates_extra() -> None:
     g = build_stuck_capital_glance(stuck)
     assert g["ready"] is True
     assert g["count"] == 5
+    assert g["total_eur"] == -1500.0
+    assert "€-1,500" in g["line"]
     assert "S4 €-500" in g["line"]
     assert "S3 €-400" in g["line"]
-    assert "S2 €-300" in g["line"]
-    assert "+2 more" in g["line"]
+    # Book total + €·% chips: keep ``+N more`` over a third name (was S2/+2).
+    assert "S2 €-300" not in g["line"]
+    assert "+3 more" in g["line"]
     assert "S0" not in g["line"]
     assert len(g["line"]) <= 96
 

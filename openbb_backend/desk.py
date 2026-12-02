@@ -35873,6 +35873,51 @@ def _stuck_capital_list_chip(row: Mapping[str, Any]) -> str:
     return f"{_stuck_capital_bit(row)} ({held})"
 
 
+def stuck_capital_total_eur(
+    stuck: list[Mapping[str, Any]] | list[dict[str, Any]] | None,
+) -> float | None:
+    """Sum readable stuck unrealized €; None when every sleeve is gap/bool.
+
+    Count + per-name chips alone hid book-level trap size when ``+N more``
+    clipped names (portfolio AI count≠€ after €·% speak). Never invent
+    ``True→€1`` / calm €0 from unreadable rows. Not a gate.
+    """
+    if not isinstance(stuck, list) or not stuck:
+        return None
+    total = 0.0
+    any_ok = False
+    for row in stuck:
+        if not isinstance(row, Mapping):
+            continue
+        eur = _fill_signed(row.get("unrealized"))
+        if eur is None:
+            continue
+        total += float(eur)
+        any_ok = True
+    return total if any_ok else None
+
+
+def _stuck_capital_total_bit(total: float | None) -> str:
+    """Compact book-trap € bit (display only); empty when unreadable."""
+    if total is None:
+        return ""
+    return f"€{total:,.0f}"
+
+
+def build_stuck_capital_note(stuck: list[dict[str, Any]] | None) -> str:
+    """Overview stuck header note — count · total € when readable."""
+    if not isinstance(stuck, list) or not stuck:
+        return ""
+    n = len(stuck)
+    note = (
+        f"{n} name(s) past min-hold and underwater"
+    )
+    total_bit = _stuck_capital_total_bit(stuck_capital_total_eur(stuck))
+    if total_bit:
+        note = f"{note} · {total_bit}"
+    return f"{note} — capital trapped until TP/SL/trim"
+
+
 def build_stuck_capital_glance(
     stuck: list[dict[str, Any]] | None,
     *,
@@ -35891,6 +35936,7 @@ def build_stuck_capital_glance(
         "line": "",
         "count": 0,
         "symbols": [],
+        "total_eur": None,
     }
     if not isinstance(stuck, list) or not stuck:
         return empty
@@ -35898,6 +35944,7 @@ def build_stuck_capital_glance(
     if not rows:
         return empty
     count = len(rows)
+    total_eur = stuck_capital_total_eur(rows)
     # Worst € trap first — % order hid fat mild sleeves past bit_cap.
     rows.sort(key=stuck_capital_sort_key)
     # True→1 must not invent a one-name strip via rows[:True] / symbols[:True]
@@ -35912,14 +35959,38 @@ def build_stuck_capital_glance(
     )
     symbols = [str(r.get("symbol") or "").strip() for r in rows][:sym_cap]
     bits = [_stuck_capital_bit(r) for r in rows[:bit_cap]]
-    line = f"{count} past min-hold underwater"
-    if bits:
-        line = f"{line} · {' · '.join(bits)}"
-    if count > bit_cap:
-        line = f"{line} · +{count - bit_cap} more"
+    head = f"{count} past min-hold underwater"
+    total_bit = _stuck_capital_total_bit(total_eur)
+    if total_bit:
+        # Book total before name chips — +N more hid fat sleeves past bit_cap.
+        head = f"{head} · {total_bit}"
+    # Prefer keeping head (count·€) + ``+N more`` over trailing name chips
+    # when the 96-char ceiling bites — bare join+clip used to eat ``+N more``
+    # after total € grew the line (portfolio AI count≠€ honesty).
+    # ``+N`` counts names not shown (space-dropped bits count as more).
+    ceiling = _coerce_stuck_capital_line_chars(
+        STUCK_CAPITAL_LINE_CHARS if line_n is None else line_n
+    )
+    kept: list[str] = []
+    for bit in bits:
+        trial_bits = kept + [bit]
+        trial_extra = count - len(trial_bits)
+        trial_tail = f" · +{trial_extra} more" if trial_extra > 0 else ""
+        trial = f"{head} · {' · '.join(trial_bits)}{trial_tail}"
+        if len(trial) <= ceiling:
+            kept = trial_bits
+            continue
+        break
+    extra = count - len(kept)
+    tail = f" · +{extra} more" if extra > 0 else ""
+    if kept:
+        line = f"{head} · {' · '.join(kept)}{tail}"
+    else:
+        line = f"{head}{tail}"
     # FinRobot + tradermonty #700/#655: refuse bool line clip —
     # True→1 invents a one-char strip; False→0 must not wipe
     # (fee-allowance / fee-burn peers — truncate was still bare [:95]+…).
+    # Fit-aware keep usually stays ≤ceiling; clip remains a hard backstop.
     line = _clip_stuck_capital_line(line, line_n)
     return {
         "ready": True,
@@ -35927,6 +35998,7 @@ def build_stuck_capital_glance(
         "line": line,
         "count": count,
         "symbols": symbols,
+        "total_eur": total_eur,
     }
 
 
@@ -41795,11 +41867,7 @@ def load_desk_snapshot(
         "positions": len(rows),
         "holdings": rows,
         "stuck_underwater": stuck,
-        "stuck_note": (
-            f"{len(stuck)} name(s) past min-hold and underwater — capital trapped until TP/SL/trim"
-            if stuck
-            else ""
-        ),
+        "stuck_note": build_stuck_capital_note(stuck),
         "pretrade_level": pretrade_level,
         "pretrade_notes": pretrade_notes,
         "pretrade_glance": build_pretrade_glance(pretrade_level, pretrade_notes),
