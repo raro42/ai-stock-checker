@@ -95,7 +95,9 @@ def test_weight_pct_none_when_cash_bool(tmp_path: Path) -> None:
     assert row["market_value"] == 1000.0
     # Conc peer: never invent cash 0% / largest 100% from holdings-only equity.
     br = snap["book_risk"]
+    assert br["cash_eur"] is None
     assert br["cash_pct"] is None
+    assert br["cash_bit"] == ""
     assert br["largest_pct"] is None
     assert br["largest_symbol"] == "AAPL"
     assert br["open_positions"] == 1
@@ -157,6 +159,10 @@ def test_weight_pct_computes_when_cash_zero_readable(tmp_path: Path) -> None:
     assert snap["cash_of_book_eur"] == 0.0
     assert abs(float(snap["cash_of_book_pct"]) - 0.0) < 1e-6
     assert snap["cash_bit"] == "€0 · 0%"
+    br = snap["book_risk"]
+    assert br["cash_eur"] == 0.0
+    assert abs(float(br["cash_pct"]) - 0.0) < 1e-6
+    assert br["cash_bit"] == "€0 · 0%"
     row = snap["holdings"][0]
     assert abs(float(row["weight_pct"]) - 100.0) < 1e-6
     assert abs(float(row["weight_bar_pct"]) - 100.0) < 1e-6
@@ -168,7 +174,7 @@ def test_weight_pct_computes_when_cash_zero_readable(tmp_path: Path) -> None:
 def test_overview_html_cash_na_when_unreadable(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """Hero/Breadth must not invent cash €0 beside equity n/a."""
+    """Hero/Breadth/Book must not invent cash €0 beside equity n/a."""
     from openbb_backend import main as backend
     from starlette.testclient import TestClient
 
@@ -195,6 +201,35 @@ def test_overview_html_cash_na_when_unreadable(
     assert breadth.status_code == 200
     assert "Next buy n/a · cash unreadable" in breadth.text
     assert "Cash" in breadth.text
+    book = client.get("/desk/book")
+    assert book.status_code == 200
+    # Book risk Cash strip uses cash_bit (empty → n/a), never bare 0%.
+    risk = book.text.split("Risk metrics", 1)[-1][:400]
+    assert ">n/a<" in risk or "n/a" in risk
+    assert "€0 · 0%" not in risk
+
+
+def test_book_html_cash_euro_beside_pct(tmp_path: Path, monkeypatch) -> None:
+    """Book risk Cash strip speaks €·% (Overview cash_bit parity)."""
+    from openbb_backend import main as backend
+    from starlette.testclient import TestClient
+
+    _write_book(
+        tmp_path,
+        {
+            "cash": 50_000,
+            "initial_cash": 100_000,
+            "holdings": {"AAPL": 10},
+            "avg_buy_price": {"AAPL": 5000.0},
+            "total_fees_paid": 0,
+        },
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    client = TestClient(backend.app)
+    book = client.get("/desk/book")
+    assert book.status_code == 200
+    assert "€50,000 · 50%" in book.text
 
 
 def test_overview_html_fees_na_when_unreadable(
@@ -633,5 +668,10 @@ def test_weight_pct_split_when_cash_and_holding(tmp_path: Path) -> None:
     assert snap["cash_of_book_eur"] == 50_000.0
     assert abs(float(snap["cash_of_book_pct"]) - 50.0) < 1e-6
     assert snap["cash_bit"] == "€50,000 · 50%"
+    br = snap["book_risk"]
+    assert br["cash_eur"] == 50_000.0
+    assert abs(float(br["cash_pct"]) - 50.0) < 1e-6
+    assert br["cash_bit"] == "€50,000 · 50%"
+    assert "cash €50,000 · 50%" in br["note"]
     row = snap["holdings"][0]
     assert abs(float(row["weight_pct"]) - 50.0) < 1e-6

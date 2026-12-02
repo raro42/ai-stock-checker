@@ -384,7 +384,9 @@ def test_chart_next_buy_and_book_risk_refuse_bool_cash(tmp_path: Path):
     risk = _book_risk_report_from_portfolio(tmp_path, portfolio)
     # Bool cash → unreadable (never invent calm empty-wallet cash 0% /
     # holdings-only 100% largest — xang1234 #772 incomplete-denom).
+    assert risk.get("cash_eur") is None
     assert risk.get("cash_pct") is None
+    assert risk.get("cash_bit") == ""
     assert risk.get("largest_pct") is None
     assert risk.get("largest_symbol") == ""
     assert "cash n/a" in str(risk.get("note") or "")
@@ -550,7 +552,9 @@ def test_chart_book_risk_readable_cash_still_speaks_pct(tmp_path: Path):
     }
     (tmp_path / "trader_config.json").write_text(json.dumps({"max_positions": 5}))
     risk = _book_risk_report_from_portfolio(tmp_path, portfolio)
+    assert risk.get("cash_eur") == 0.0
     assert risk.get("cash_pct") == 0.0
+    assert risk.get("cash_bit") == "€0 · 0%"
     assert risk.get("open_positions") == 1
     assert risk.get("largest_symbol") == "AAPL"
 

@@ -4387,7 +4387,9 @@ def book_risk_report(
         cap_pct = abs(float(max_name_pct))  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return {
+            "cash_eur": None,
             "cash_pct": None,
+            "cash_bit": "",
             "slots": "0/5",
             "open_positions": 0,
             "max_positions": 5,
@@ -4423,10 +4425,23 @@ def book_risk_report(
     open_n = len(rows)
     posture = book_action_mode(open_n, max_n)
     cash_pct: float | None
+    cash_eur: float | None
     if money_ok and cash_f is not None and equity_f is not None:
+        cash_eur = cash_f
         cash_pct = (cash_f / equity_f * 100.0) if equity_f > 0 else 0.0
     else:
+        cash_eur = None
         cash_pct = None
+    # Overview cash_bit peer — bare % hid idle € on the Book strip
+    # (portfolio AI count≠€ / speak-both-sides). Display only; not a gate.
+    if cash_eur is not None and cash_pct is not None:
+        cash_bit = f"€{cash_eur:,.0f} · {cash_pct:.0f}%"
+    elif cash_eur is not None:
+        cash_bit = f"€{cash_eur:,.0f}"
+    elif cash_pct is not None:
+        cash_bit = f"{cash_pct:.0f}%"
+    else:
+        cash_bit = ""
 
     largest_symbol = ""
     largest_pct: float | None = 0.0 if money_ok else None
@@ -4540,8 +4555,8 @@ def book_risk_report(
             )
         else:
             bits.append("largest n/a · mv unreadable")
-    if cash_pct is not None:
-        bits.append(f"cash {cash_pct:.0f}%")
+    if cash_bit:
+        bits.append(f"cash {cash_bit}")
     else:
         bits.append("cash n/a")
     if invested > 0 and eq_share is not None and cr_share is not None:
@@ -4552,7 +4567,9 @@ def book_risk_report(
         bits.append(f"≥{cap_pct:g}% name weight")
 
     return {
+        "cash_eur": round(cash_eur, 2) if cash_eur is not None else None,
         "cash_pct": round(cash_pct, 1) if cash_pct is not None else None,
+        "cash_bit": cash_bit,
         "slots": f"{open_n}/{max_n}",
         "open_positions": open_n,
         "max_positions": max_n,

@@ -350,7 +350,10 @@ def test_book_risk_report_mix_and_warn() -> None:
     )
     assert out["slots"] == "3/5"
     assert out["posture"] == "open"
+    assert out["cash_eur"] == 20_000.0
     assert out["cash_pct"] == 20.0
+    assert out["cash_bit"] == "€20,000 · 20%"
+    assert "cash €20,000 · 20%" in out["note"]
     assert out["largest_symbol"] == "JPM"
     assert out["largest_pct"] == 40.0
     assert out["concentration_warn"] is True
@@ -459,7 +462,9 @@ def test_book_risk_report_refuses_bool_mv_and_mark_pct() -> None:
         holdings=[{"symbol": "AAPL", "market_value": 10_000, "kind": "stock"}],
         max_positions=5,
     )
+    assert junk["cash_eur"] is None
     assert junk["cash_pct"] is None
+    assert junk["cash_bit"] == ""
     assert junk["largest_pct"] is None
     assert junk["largest_symbol"] == "AAPL"
     assert junk["open_positions"] == 1
@@ -3637,7 +3642,10 @@ def test_book_risk_report_empty_book() -> None:
     assert out["posture"] == "open"
     assert out["largest_symbol"] == ""
     assert out["concentration_warn"] is False
+    assert out["cash_eur"] == 100_000.0
     assert out["cash_pct"] == 100.0
+    assert out["cash_bit"] == "€100,000 · 100%"
+    assert "cash €100,000 · 100%" in out["note"]
     assert out["sleeve_marks_ready"] is False
     assert out["sleeve_marks_bit"] == ""
     assert out["tenure_marks_ready"] is False
