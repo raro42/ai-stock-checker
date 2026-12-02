@@ -10,6 +10,7 @@ from openbb_backend.desk import (
     deployed_bit,
     fees_of_start_bit,
     load_desk_snapshot,
+    realized_of_start_bit,
 )
 
 
@@ -44,6 +45,17 @@ def test_fees_of_start_bit_euro_beside_pct() -> None:
     assert fees_of_start_bit(None, 2.0) == "2.0%"
     assert fees_of_start_bit(None, None) == ""
     assert fees_of_start_bit(True, True) == ""  # type: ignore[arg-type]
+
+
+def test_realized_of_start_bit_euro_beside_pct() -> None:
+    """Realized uses signed cents + one-decimal % of start (fees peer)."""
+    assert realized_of_start_bit(250.5, 0.2505) == "€+250.50 · +0.3%"
+    assert realized_of_start_bit(-80.25, -0.08025) == "€-80.25 · -0.1%"
+    assert realized_of_start_bit(0.0, 0.0) == "€+0.00 · +0.0%"
+    assert realized_of_start_bit(50.0) == "€+50.00"
+    assert realized_of_start_bit(None, 2.0) == "+2.0%"
+    assert realized_of_start_bit(None, None) == ""
+    assert realized_of_start_bit(True, True) == ""  # type: ignore[arg-type]
 
 
 def test_weight_pct_none_when_cash_bool(tmp_path: Path) -> None:
@@ -253,6 +265,130 @@ def test_fees_readable_when_honest_zero(tmp_path: Path) -> None:
     assert snap["fees_of_start_eur"] == 0.0
     assert abs(float(snap["fees_of_start_pct"]) - 0.0) < 1e-6
     assert snap["fees_bit"] == "€0.00 · 0.0%"
+    # No sells → honest ±€0 · ±0% of start (not bare €).
+    assert snap["realized"] == 0.0
+    assert snap["realized_of_start_eur"] == 0.0
+    assert abs(float(snap["realized_of_start_pct"]) - 0.0) < 1e-6
+    assert snap["realized_bit"] == "€+0.00 · +0.0%"
+
+
+def test_realized_of_start_euro_beside_pct(tmp_path: Path) -> None:
+    """Known sells + start → Realized strip speaks € · % of seed (fees peer)."""
+    _write_book(
+        tmp_path,
+        {
+            "cash": 90_000,
+            "initial_cash": 100_000,
+            "holdings": {},
+            "avg_buy_price": {},
+            "total_fees_paid": 0,
+        },
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "type": "SELL",
+                        "symbol": "AAPL",
+                        "profit_loss": 250.5,
+                        "timestamp": "2026-12-01T12:00:00+00:00",
+                    }
+                ),
+                json.dumps(
+                    {
+                        "type": "SELL",
+                        "symbol": "MSFT",
+                        "profit_loss": -50.0,
+                        "timestamp": "2026-12-01T13:00:00+00:00",
+                    }
+                ),
+            ]
+        )
+        + "\n"
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert abs(float(snap["realized"]) - 200.5) < 1e-9
+    assert snap["realized_of_start_eur"] == 200.5
+    assert abs(float(snap["realized_of_start_pct"]) - 0.2005) < 1e-6
+    assert snap["realized_bit"] == "€+200.50 · +0.2%"
+
+
+def test_realized_of_start_euro_only_when_initial_unreadable(
+    tmp_path: Path,
+) -> None:
+    """Bool start → € only on Realized; never invent calm ±0% of seed."""
+    _write_book(
+        tmp_path,
+        {
+            "cash": 90_000,
+            "initial_cash": True,
+            "holdings": {},
+            "avg_buy_price": {},
+            "total_fees_paid": 0,
+        },
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "type": "SELL",
+                "symbol": "AAPL",
+                "profit_loss": 50.0,
+                "timestamp": "2026-12-01T12:00:00+00:00",
+            }
+        )
+        + "\n"
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["realized"] == 50.0
+    assert snap["realized_of_start_eur"] == 50.0
+    assert snap["realized_of_start_pct"] is None
+    assert snap["realized_bit"] == "€+50.00"
+
+
+def test_realized_na_when_sell_pnl_unreadable(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Sells with bool P&L → Realized n/a (never invent calm ±€0 / ±0%)."""
+    from openbb_backend import main as backend
+    from starlette.testclient import TestClient
+
+    _write_book(
+        tmp_path,
+        {
+            "cash": 90_000,
+            "initial_cash": 100_000,
+            "holdings": {},
+            "avg_buy_price": {},
+            "total_fees_paid": 0,
+        },
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "type": "SELL",
+                "symbol": "AAPL",
+                "profit_loss": True,
+                "timestamp": "2026-12-01T12:00:00+00:00",
+            }
+        )
+        + "\n"
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["realized"] is None
+    assert snap["realized_of_start_eur"] is None
+    assert snap["realized_of_start_pct"] is None
+    assert snap["realized_bit"] == ""
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    client = TestClient(backend.app)
+    overview = client.get("/desk")
+    assert overview.status_code == 200
+    realized_strip = overview.text.split(">Realized</span>", 1)
+    assert len(realized_strip) == 2
+    assert "n/a" in realized_strip[1][:80]
+    assert "€+0.00" not in realized_strip[1][:80]
+    assert "€0.00" not in realized_strip[1][:80]
 
 
 def test_fees_of_start_euro_beside_pct(tmp_path: Path) -> None:

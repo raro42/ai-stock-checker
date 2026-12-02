@@ -101,8 +101,8 @@
          aria-label="Unrealized P and L sparkline since first fill"></div>
   </div>
   <div>
-    <span class="k">Realized</span>
-    <span class="v">{% if snap.realized is none %}n/a{% else %}€{{ "{:+,.2f}".format(snap.realized) }}{% endif %}</span>
+    <span class="k" title="Closed-round P&amp;L · share of start capital">Realized</span>
+    <span class="v {% if snap.realized is none %}{% elif snap.realized >= 0 %}up{% else %}down{% endif %}">{% if snap.realized_bit %}{{ snap.realized_bit }}{% else %}n/a{% endif %}</span>
   </div>
   <div>
     <span class="k" title="Paper fees paid · share of start capital">Fees</span>
@@ -420,7 +420,7 @@
   "overview-fee-burn-h",
   "/desk/ops#ops-fee-preset",
   "Ops fees →",
-  "Fee drag vs start and realized P&L — strip shows €; line adds % and fees>P&L. High before chasing adds."
+  "Fee drag vs start and realized P&L — strip shows €·% of start; line adds fees>P&L. High before chasing adds."
 ) }}
 
 {{ stuck_capital_glance(

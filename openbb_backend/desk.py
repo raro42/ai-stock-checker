@@ -35937,6 +35937,29 @@ def fees_of_start_bit(
     return ""
 
 
+def realized_of_start_bit(
+    eur: float | None,
+    pct: float | None = None,
+) -> str:
+    """Overview Realized — ``€±N · ±P%`` of start when both readable.
+
+    Bare realized € hid close-edge share after fees €·% (portfolio AI
+    fee-burn / speak-both-sides; fee_burn already compares fees vs realized
+    €). Empty when both unreadable (template speaks ``n/a``). Signed cents +
+    one-decimal % (peer fees strip; closes can be loss). Never invent calm
+    ±€0 / ±0% from unreadable sells/start. Display only; not a gate.
+    """
+    e = _fill_signed(eur)
+    p = _fill_signed(pct)
+    if e is not None and p is not None:
+        return f"€{e:+,.2f} · {p:+.1f}%"
+    if e is not None:
+        return f"€{e:+,.2f}"
+    if p is not None:
+        return f"{p:+.1f}%"
+    return ""
+
+
 def _stuck_capital_bit(row: Mapping[str, Any]) -> str:
     """One stuck name chip — € · % when both readable, else €/%/``n/a``.
 
@@ -41145,6 +41168,25 @@ def load_desk_snapshot(
     else:
         realized = None
 
+    # Realized strip: bare € hid % of start after fees €·%.
+    # No sells → honest ±€0; sells with every P&L unreadable → n/a.
+    # Missing/≤0 start → € only (never invent ±0% of invented seed).
+    if realized is not None:
+        realized_of_start_eur: float | None = float(realized)
+        if (
+            initial is not None
+            and _finite_signed(initial)
+            and float(initial) > 0.0
+        ):
+            realized_of_start_pct: float | None = (
+                realized_of_start_eur / float(initial) * 100.0
+            )
+        else:
+            realized_of_start_pct = None
+    else:
+        realized_of_start_eur = None
+        realized_of_start_pct = None
+
     # Object rows only — string/null slots ≠ usable scan chunks (xang1234 #498).
     # Strip ceilings refuse bool (pulse still uses full *_raw_all).
     recs_raw = scan_list_rows(opportunities.get("recommendations"))[:recs_cap]
@@ -42086,6 +42128,11 @@ def load_desk_snapshot(
         ),
         "postmortem_glance": build_postmortem_glance(postmortems),
         "realized": realized,
+        "realized_of_start_eur": realized_of_start_eur,
+        "realized_of_start_pct": realized_of_start_pct,
+        "realized_bit": realized_of_start_bit(
+            realized_of_start_eur, realized_of_start_pct
+        ),
         "trade_count": len(trades),
         "buy_count": len(buys),
         "sell_count": len(sells),
