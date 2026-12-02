@@ -8065,7 +8065,10 @@ def build_concentration_glance(
         "symbol": "",
         "largest_eur": None,
         "largest_pct": 0.0,
+        "book_eur": None,
+        "cap_eur": None,
         "cap_pct": 0.0,
+        "headroom_eur": None,
         "headroom_pp": 0.0,
         "warn": False,
     }
@@ -8084,7 +8087,10 @@ def build_concentration_glance(
             "symbol": "",
             "largest_eur": None,
             "largest_pct": 0.0,
+            "book_eur": None,
+            "cap_eur": None,
             "cap_pct": 0.0,
+            "headroom_eur": None,
             "headroom_pp": 0.0,
             "warn": False,
         }
@@ -8106,7 +8112,34 @@ def build_concentration_glance(
         eur = None
     else:
         eur = float(raw_eur)
-    cap_txt = f"{cap:g}"
+
+    # Book € denom for cap/headroom €·% (Mix/Largest peer). Prefer explicit
+    # book_eur; else infer from largest sleeve when both €+% readable.
+    # Never invent True→€1 / calm €0 book (tradermonty #700/#655).
+    book_eur: float | None = None
+    raw_book = book_risk.get("book_eur")
+    if raw_book is not None and _finite_signed(raw_book):
+        book_cand = float(raw_book)
+        if book_cand > 0.0:
+            book_eur = book_cand
+    if (
+        book_eur is None
+        and eur is not None
+        and pct is not None
+        and pct > 0.0
+    ):
+        book_eur = eur / (pct / 100.0)
+
+    cap_eur: float | None = (
+        book_eur * (cap / 100.0) if book_eur is not None else None
+    )
+    if cap_eur is not None:
+        cap_bit = f"cap €{cap_eur:,.0f} · {cap:g}%"
+        entry_cap_bit = f"entry cap €{cap_eur:,.0f} · {cap:g}%"
+    else:
+        cap_bit = f"cap {cap:g}%"
+        entry_cap_bit = f"entry cap {cap:g}% equity"
+
     # Refuse bool open count — True→1 invents "mv unreadable" vs empty book.
     raw_open = book_risk.get("open_positions")
     if isinstance(raw_open, bool) or raw_open is None:
@@ -8123,7 +8156,7 @@ def build_concentration_glance(
         # True→1 must not invent a one-char Conc strip via line[:True]
         # (book-risk / pretrade peers — truncate was still bare [:95]+…).
         line = _clip_concentration_line(
-            f"n/a · cap {cap_txt}% · mv unreadable", line_n
+            f"n/a · {cap_bit} · mv unreadable", line_n
         )
         return {
             "ready": True,
@@ -8132,7 +8165,10 @@ def build_concentration_glance(
             "symbol": "",
             "largest_eur": None,
             "largest_pct": None,
+            "book_eur": round(book_eur, 2) if book_eur is not None else None,
+            "cap_eur": round(cap_eur, 2) if cap_eur is not None else None,
             "cap_pct": cap,
+            "headroom_eur": None,
             "headroom_pp": None,
             "warn": True,
         }
@@ -8140,11 +8176,16 @@ def build_concentration_glance(
         return {
             "ready": True,
             "tone": "clear",
-            "line": f"no open names · entry cap {cap_txt}% equity",
+            "line": f"no open names · {entry_cap_bit}",
             "symbol": "",
             "largest_eur": None,
             "largest_pct": 0.0,
+            "book_eur": round(book_eur, 2) if book_eur is not None else None,
+            "cap_eur": round(cap_eur, 2) if cap_eur is not None else None,
             "cap_pct": cap,
+            "headroom_eur": (
+                round(cap_eur, 2) if cap_eur is not None else None
+            ),
             "headroom_pp": cap,
             "warn": False,
         }
@@ -8153,12 +8194,12 @@ def build_concentration_glance(
         # (portfolio AI count≠€ / speak-both-sides).
         if eur is not None:
             line = _clip_concentration_line(
-                f"{sym} €{eur:,.0f} · n/a · cap {cap_txt}% · pct unreadable",
+                f"{sym} €{eur:,.0f} · n/a · {cap_bit} · pct unreadable",
                 line_n,
             )
         else:
             line = _clip_concentration_line(
-                f"{sym} n/a · cap {cap_txt}% · pct unreadable", line_n
+                f"{sym} n/a · {cap_bit} · pct unreadable", line_n
             )
         return {
             "ready": True,
@@ -8167,23 +8208,38 @@ def build_concentration_glance(
             "symbol": sym,
             "largest_eur": round(eur, 2) if eur is not None else None,
             "largest_pct": None,
+            "book_eur": round(book_eur, 2) if book_eur is not None else None,
+            "cap_eur": round(cap_eur, 2) if cap_eur is not None else None,
             "cap_pct": cap,
+            "headroom_eur": None,
             "headroom_pp": None,
             "warn": True,
         }
     warn = bool(book_risk.get("concentration_warn")) or pct >= cap
     headroom = max(0.0, cap - pct)
+    headroom_eur: float | None = (
+        book_eur * (headroom / 100.0) if book_eur is not None else None
+    )
     name_bit = (
         f"{sym} €{eur:,.0f} · {pct:.0f}%"
         if eur is not None
         else f"{sym} {pct:.0f}%"
     )
     if warn:
-        line = f"WARN · {name_bit} ≥ {cap_txt}% entry cap"
+        if cap_eur is not None:
+            line = f"WARN · {name_bit} ≥ €{cap_eur:,.0f} · {cap:g}% entry cap"
+        else:
+            line = f"WARN · {name_bit} ≥ {cap:g}% entry cap"
         tone = "warn"
     else:
         hr = f"{headroom:.0f}"
-        line = f"{name_bit} · cap {cap_txt}% · {hr}pp headroom"
+        if headroom_eur is not None:
+            line = (
+                f"{name_bit} · {cap_bit} · "
+                f"€{headroom_eur:,.0f} · {hr}pp headroom"
+            )
+        else:
+            line = f"{name_bit} · {cap_bit} · {hr}pp headroom"
         tone = "clear"
     line = _clip_concentration_line(line, line_n)
     return {
@@ -8193,7 +8249,12 @@ def build_concentration_glance(
         "symbol": sym,
         "largest_eur": round(eur, 2) if eur is not None else None,
         "largest_pct": round(pct, 1),
+        "book_eur": round(book_eur, 2) if book_eur is not None else None,
+        "cap_eur": round(cap_eur, 2) if cap_eur is not None else None,
         "cap_pct": cap,
+        "headroom_eur": (
+            round(headroom_eur, 2) if headroom_eur is not None else None
+        ),
         "headroom_pp": round(headroom, 1),
         "warn": warn,
     }

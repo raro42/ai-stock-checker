@@ -42,6 +42,21 @@ def test_concentration_glance_no_names() -> None:
     assert "no open names" in g["line"]
     assert "30%" in g["line"]
     assert g["headroom_pp"] == 30.0
+    assert g["cap_eur"] is None
+    # With book_eur — speak entry cap €·% (Largest/Mix peer).
+    with_book = build_concentration_glance(
+        {
+            "largest_symbol": "",
+            "largest_pct": 0.0,
+            "book_eur": 100_000.0,
+            "concentration_warn": False,
+            "posture": "open",
+            "slots": "0/5",
+        }
+    )
+    assert with_book["cap_eur"] == 30_000.0
+    assert with_book["headroom_eur"] == 30_000.0
+    assert "entry cap €30,000 · 30%" in with_book["line"]
 
 
 def test_concentration_glance_headroom() -> None:
@@ -77,8 +92,29 @@ def test_concentration_glance_euro_beside_pct() -> None:
     assert g["ready"] is True
     assert g["tone"] == "clear"
     assert g["largest_eur"] == 18_000.0
-    assert g["line"] == "AAPL €18,000 · 18% · cap 30% · 12pp headroom"
-    # Bool/gap eur refused — never invent True→€1.
+    # Sleeve €+% infer book €100k → cap/headroom €·% (Mix peer).
+    assert g["book_eur"] == 100_000.0
+    assert g["cap_eur"] == 30_000.0
+    assert g["headroom_eur"] == 12_000.0
+    assert g["line"] == (
+        "AAPL €18,000 · 18% · cap €30,000 · 30% · €12,000 · 12pp headroom"
+    )
+    # Explicit book_eur wins over sleeve infer.
+    pinned = build_concentration_glance(
+        {
+            "largest_symbol": "AAPL",
+            "largest_eur": 18_000.0,
+            "largest_pct": 18.0,
+            "book_eur": 200_000.0,
+            "concentration_warn": False,
+        }
+    )
+    assert pinned["book_eur"] == 200_000.0
+    assert pinned["cap_eur"] == 60_000.0
+    assert pinned["headroom_eur"] == 24_000.0
+    assert "cap €60,000 · 30%" in pinned["line"]
+    assert "€24,000 · 12pp headroom" in pinned["line"]
+    # Bool/gap eur refused — never invent True→€1; bare % stays (no book infer).
     bare = build_concentration_glance(
         {
             "largest_symbol": "AAPL",
@@ -88,8 +124,11 @@ def test_concentration_glance_euro_beside_pct() -> None:
         }
     )
     assert bare["largest_eur"] is None
+    assert bare["book_eur"] is None
+    assert bare["cap_eur"] is None
     assert "€" not in bare["line"]
     assert "AAPL 18%" in bare["line"]
+    assert "cap 30%" in bare["line"]
     # % missing but € readable — speak absolute sleeve, not bare n/a.
     gap = build_concentration_glance(
         {
@@ -120,9 +159,12 @@ def test_concentration_glance_warn() -> None:
     assert g["warn"] is True
     assert "WARN" in g["line"]
     assert "JPM €40,000 · 40%" in g["line"]
-    assert "30%" in g["line"]
+    assert "≥ €30,000 · 30% entry cap" in g["line"]
     assert g["largest_eur"] == 40_000.0
+    assert g["book_eur"] == 100_000.0
+    assert g["cap_eur"] == 30_000.0
     assert g["headroom_pp"] == 0.0
+    assert g["headroom_eur"] == 0.0
 
 
 def test_concentration_glance_refuses_bool_and_nan() -> None:
@@ -267,9 +309,12 @@ def test_concentration_glance_in_snapshot(tmp_path) -> None:
     )
     (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
     snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["book_risk"]["book_eur"] == 100_000.0
     g = snap["concentration_glance"]
     assert g["ready"] is True
-    assert "cap" in g["line"].lower() or "30%" in g["line"]
+    assert g["book_eur"] == 100_000.0
+    assert g["cap_eur"] == 30_000.0
+    assert "entry cap €30,000 · 30%" in g["line"]
 
 
 def test_concentration_glance_in_chart_payload(tmp_path) -> None:
@@ -283,4 +328,5 @@ def test_concentration_glance_in_chart_payload(tmp_path) -> None:
     (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
     g = load_chart_payload(tmp_path)["concentration_glance"]
     assert g["ready"] is True
-    assert "cap" in g["line"].lower() or "30%" in g["line"]
+    assert g["cap_eur"] == 30_000.0
+    assert "entry cap €30,000 · 30%" in g["line"]

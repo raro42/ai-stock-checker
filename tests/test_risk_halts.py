@@ -354,6 +354,7 @@ def test_book_risk_report_mix_and_warn() -> None:
     assert out["cash_pct"] == 20.0
     assert out["cash_bit"] == "€20,000 · 20%"
     assert "cash €20,000 · 20%" in out["note"]
+    assert out["book_eur"] == 100_000.0
     assert out["largest_symbol"] == "JPM"
     assert out["largest_eur"] == 40_000.0
     assert out["largest_pct"] == 40.0

@@ -4390,6 +4390,7 @@ def book_risk_report(
             "cash_eur": None,
             "cash_pct": None,
             "cash_bit": "",
+            "book_eur": None,
             "slots": "0/5",
             "open_positions": 0,
             "max_positions": 5,
@@ -4604,10 +4605,17 @@ def book_risk_report(
     if concentration_warn:
         bits.append(f"≥{cap_pct:g}% name weight")
 
+    # Conc glance peer — bare cap % / headroom pp hid € ceiling of book
+    # (portfolio AI count≠€ / speak-both-sides). Display only; not a gate.
+    book_eur: float | None = (
+        float(equity_f) if money_ok and equity_f is not None else None
+    )
+
     return {
         "cash_eur": round(cash_eur, 2) if cash_eur is not None else None,
         "cash_pct": round(cash_pct, 1) if cash_pct is not None else None,
         "cash_bit": cash_bit,
+        "book_eur": round(book_eur, 2) if book_eur is not None else None,
         "slots": f"{open_n}/{max_n}",
         "open_positions": open_n,
         "max_positions": max_n,
