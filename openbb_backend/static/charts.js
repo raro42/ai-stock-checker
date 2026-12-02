@@ -601,6 +601,17 @@
     return (n >= 0 ? "+" : "") + n.toFixed(2) + "%";
   }
 
+  function fromBuyMoveLabel(panel) {
+    // portfolio AI count≠€ after from-buy €-magnitude sort: % alone hid a fat
+    // mild sleeve behind a tiny deep % on the Charts legend / hold sparks.
+    // Relative-price panels (no unrealized) stay % only. Cost-shadow /
+    // bool/gap € refuse invent via coerceEuro → null.
+    var eur = coerceEuro(panel && panel.unrealized);
+    var pct = pctLabel(panel && panel.change_pct);
+    if (eur != null) return euroLabel(eur) + " · " + pct;
+    return pct;
+  }
+
   function formatDay(d) {
     try {
       return d3.utcFormat("%Y-%m-%d")(d);
@@ -667,9 +678,10 @@
       li.dataset.symbol = p.symbol;
       li.tabIndex = 0;
       li.setAttribute("role", "button");
+      var moveBit = fromBuyMoveLabel(p);
       li.setAttribute(
         "aria-label",
-        "Highlight " + p.symbol + ", " + pctLabel(p.change_pct)
+        "Highlight " + p.symbol + ", " + moveBit
       );
       var swatch = document.createElement("span");
       swatch.className = "chart-legend-swatch";
@@ -683,7 +695,7 @@
       if (p.bar_freshness === "stale" || p.bar_freshness === "aging") {
         barBit = " · bars " + p.bar_freshness;
       }
-      label.textContent = p.symbol + " " + pctLabel(p.change_pct) + barBit;
+      label.textContent = p.symbol + " " + moveBit + barBit;
       var barTitle = "";
       if (p.last_bar) {
         barTitle =
@@ -692,17 +704,11 @@
           (p.bar_age_label ? " · " + p.bar_age_label : "") +
           (p.bar_freshness ? " · " + p.bar_freshness : "");
       }
-      label.title =
-        p.symbol + nameBit + " · " + pctLabel(p.change_pct) + barTitle;
+      label.title = p.symbol + nameBit + " · " + moveBit + barTitle;
       if (barBit) {
         li.setAttribute(
           "aria-label",
-          "Highlight " +
-            p.symbol +
-            ", " +
-            pctLabel(p.change_pct) +
-            ", bars " +
-            p.bar_freshness
+          "Highlight " + p.symbol + ", " + moveBit + ", bars " + p.bar_freshness
         );
       }
       li.appendChild(swatch);
@@ -1109,7 +1115,7 @@
           " · " +
           range +
           " · " +
-          pctLabel(panel.change_pct) +
+          fromBuyMoveLabel(panel) +
           " vs avg cost (100)";
         el.title = tipLine;
         el.setAttribute(

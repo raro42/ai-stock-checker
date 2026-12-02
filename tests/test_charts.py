@@ -2455,6 +2455,27 @@ def test_from_buy_panel_sort_euro_before_pct() -> None:
     assert invent_pct[1]["symbol"] == "PCTONLY"
 
 
+def test_charts_js_from_buy_move_label_speaks_euro() -> None:
+    """Legend / hold-spark must speak €·% after €-magnitude sort (count≠€).
+
+    % alone on the strip hid fat mild sleeves that already own sort order.
+    Relative-price panels (no unrealized) stay pctLabel-only via coerceEuro null.
+    """
+    src = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text()
+    assert "function fromBuyMoveLabel(panel)" in src
+    assert "euroLabel(eur) + \" · \" + pct" in src
+    assert "fromBuyMoveLabel(p)" in src
+    assert "fromBuyMoveLabel(panel)" in src
+    # Must not leave legend / spark titles on bare pctLabel alone for from-buy.
+    assert 'label.textContent = p.symbol + " " + pctLabel(p.change_pct)' not in src
+    assert "pctLabel(panel.change_pct) +\n          \" vs avg cost (100)\"" not in src
+
+
 def test_from_buy_panel_scan_mark_still_computes_change_pct(
     tmp_path: Path, monkeypatch
 ) -> None:
