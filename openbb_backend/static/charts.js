@@ -531,7 +531,17 @@
     paths.append("title").text(function (d) {
       var n = d.data.name ? " — " + d.data.name : "";
       var w = allocWeightLabel(d.data.weight_pct);
-      return d.data.symbol + n + ": €" + d3.format(",.2f")(d.data.value) + " (" + w + ")";
+      var move = allocMoveLabel(d.data);
+      var base =
+        d.data.symbol +
+        n +
+        ": €" +
+        d3.format(",.2f")(d.data.value) +
+        " (" +
+        w +
+        ")";
+      // Weight alone hid fat mild open P&L vs tiny deep % (holdings / from-buy peer).
+      return move && move !== "n/a" ? base + " · " + move : base;
     });
 
     paths
@@ -580,8 +590,13 @@
       .attr("font-size", 12)
       .text(function (d) {
         var label = d.name ? d.symbol + " · " + d.name : d.symbol;
-        if (label.length > 28) label = label.slice(0, 27) + "…";
-        return label + "  " + allocWeightLabel(d.weight_pct);
+        if (label.length > 22) label = label.slice(0, 21) + "…";
+        var line = label + "  " + allocWeightLabel(d.weight_pct);
+        var move = allocMoveLabel(d);
+        // Weight-only legend hid fat mild sleeves vs tiny deep % (portfolio AI
+        // count≠€ / holdings + from-buy €·% peer). Cash / cost-shadow stay quiet.
+        if (move && move !== "n/a") line += " · " + move;
+        return line;
       });
   }
 
@@ -591,6 +606,22 @@
     var n = +value;
     if (!isFinite(n)) return "n/a";
     return n + "%";
+  }
+
+  function allocMoveLabel(row) {
+    // Prefer server preformat (holdings_unrealized_move_bit) so bool invent
+    // cannot happen in the browser; else coerce € · % like fromBuyMoveLabel.
+    if (row && row.unrealized_move != null && row.unrealized_move !== "") {
+      return String(row.unrealized_move);
+    }
+    var eur = coerceEuro(row && row.unrealized);
+    if (eur == null) {
+      var pctOnly = pctLabel(row && row.unrealized_pct);
+      return pctOnly === "n/a" ? "n/a" : pctOnly;
+    }
+    var pct = pctLabel(row && row.unrealized_pct);
+    if (pct === "n/a") return euroLabel(eur);
+    return euroLabel(eur) + " · " + pct;
   }
 
   function pctLabel(value) {

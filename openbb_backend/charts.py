@@ -340,7 +340,14 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
     # Prefer MTM values from snapshot holdings (refuse bool/gap invent).
     # Carry marked so cost-shadow sleeves sort after dual prints (Overview
     # holdings_market_value_sort_key peer — fat unmarked cost ≠ top sleeve).
-    from openbb_backend.desk import holdings_market_value_sort_key
+    # Carry unrealized €/% so Charts legend can speak weight + move (holdings
+    # / from-buy €·% peer — weight-only hid fat mild sleeves vs tiny deep %).
+    from openbb_backend.desk import (
+        _coerce_desk_signed_pct,
+        _fill_signed,
+        holdings_market_value_sort_key,
+        holdings_unrealized_move_bit,
+    )
 
     rows: list[dict[str, Any]] = []
     for h in snap.get("holdings") or []:
@@ -348,6 +355,14 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
         if mv is None:
             continue
         mv_r = round(mv, 2)
+        # Marked € only — cost-shadow / bool/gap stay None (never invent ±€0).
+        eur = _fill_signed(h.get("unrealized")) if h.get("marked") else None
+        pct = (
+            _coerce_desk_signed_pct(h.get("unrealized_pct"))
+            if h.get("marked")
+            else None
+        )
+        move_src = {"unrealized": eur, "unrealized_pct": pct}
         rows.append(
             {
                 "symbol": h["symbol"],
@@ -357,6 +372,9 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
                 "kind": h.get("kind") or "stock",
                 "marked": bool(h.get("marked")),
                 "market_value": mv_r,
+                "unrealized": eur,
+                "unrealized_pct": pct,
+                "unrealized_move": holdings_unrealized_move_bit(move_src),
             }
         )
     # xang1234 refuse-shadow + tradermonty #655/#916: bool/gap cash must not
@@ -383,6 +401,10 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
                 "kind": "cash",
                 "marked": True,
                 "market_value": cash_r,
+                # Cash has no open P&L — weight-only (never invent ±€0 move).
+                "unrealized": None,
+                "unrealized_pct": None,
+                "unrealized_move": "n/a",
             }
         )
         equity = cash + invested

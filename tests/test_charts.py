@@ -162,6 +162,49 @@ def test_allocation_honest_zero_cash_still_charts(tmp_path: Path, monkeypatch):
     assert by_sym["CASH"]["value"] == 0.0
     assert by_sym["CASH"]["weight_pct"] == 0.0
     assert abs(by_sym["AAPL"]["weight_pct"] - 100.0) < 1e-6
+    # Cost-shadow → move n/a (never invent calm ±€0 beside weight).
+    assert by_sym["AAPL"]["unrealized"] is None
+    assert by_sym["AAPL"]["unrealized_move"] == "n/a"
+    assert by_sym["CASH"]["unrealized_move"] == "n/a"
+
+
+def test_allocation_speaks_unrealized_euro_beside_pct(tmp_path: Path, monkeypatch):
+    """Marked sleeves carry € · % so Charts legend is not weight-only."""
+    from openbb_backend.charts import build_allocation
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 50_000,
+                "holdings": {"AAPL": 10, "MSFT": 100},
+                "avg_buy_price": {"AAPL": 100.0, "MSFT": 200.0},
+                "total_fees_paid": 0,
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text("")
+    (tmp_path / "archive").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "stock_breakouts": [
+                    {"symbol": "AAPL", "price": 110.0, "score": 50},
+                    {"symbol": "MSFT", "price": 196.0, "score": 40},
+                ],
+            }
+        )
+    )
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    rows = build_allocation(tmp_path)
+    by_sym = {r["symbol"]: r for r in rows}
+    # Fat mild MSFT (−€400 / −2%) must speak beside weight, not % alone.
+    assert by_sym["MSFT"]["unrealized"] == -400.0
+    assert by_sym["MSFT"]["unrealized_pct"] == -2.0
+    assert by_sym["MSFT"]["unrealized_move"] == "€-400 · -2.0%"
+    assert by_sym["AAPL"]["unrealized_move"] == "€100 · +10.0%"
+    assert by_sym["CASH"]["unrealized"] is None
+    assert by_sym["CASH"]["unrealized_move"] == "n/a"
 
 
 def test_chart_finite_refuses_bool_invent():
