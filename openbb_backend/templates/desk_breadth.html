@@ -342,7 +342,7 @@
 <section class="strip" aria-label="Exposure meters">
   <div>
     <span class="k">Deployed</span>
-    <span class="v">{% if snap.deployed_pct is none %}n/a{% else %}{{ "%.0f"|format(snap.deployed_pct) }}%{% endif %}</span>
+    <span class="v">{% if snap.deployed_bit %}{{ snap.deployed_bit }}{% else %}n/a{% endif %}</span>
   </div>
   <div>
     <span class="k">Cash</span>

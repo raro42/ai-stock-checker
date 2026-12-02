@@ -35887,6 +35887,28 @@ def ret_vs_start_bit(
     return f"{bit} vs start"
 
 
+def deployed_bit(
+    eur: float | None,
+    pct: float | None = None,
+) -> str:
+    """Overview/Breadth deployed — ``€N · P%`` when both readable.
+
+    Bare deployed % hid euro exposure after ret €·% (portfolio AI count≠€ /
+    speak-both-sides). Empty when both unreadable (template speaks ``n/a``).
+    Unsigned weight-style % (not ±). Never invent calm €0 / 0% from
+    unreadable cash. Display only; not a gate.
+    """
+    e = _fill_signed(eur)
+    p = _fill_signed(pct)
+    if e is not None and p is not None:
+        return f"€{e:,.0f} · {p:.0f}%"
+    if e is not None:
+        return f"€{e:,.0f}"
+    if p is not None:
+        return f"{p:.0f}%"
+    return ""
+
+
 def _stuck_capital_bit(row: Mapping[str, Any]) -> str:
     """One stuck name chip — € · % when both readable, else €/%/``n/a``.
 
@@ -40995,10 +41017,12 @@ def load_desk_snapshot(
     # xang1234 #772 + Charts allocation: bool/gap cash → strip still €0, but
     # never invent calm 100% of book / 100% deployed from holdings-only equity.
     if cash_readable and equity is not None:
+        deployed_eur: float | None = float(equity) - float(cash)
         deployed_pct: float | None = (
-            ((equity - cash) / equity * 100) if equity else 0.0
+            (deployed_eur / equity * 100) if equity else 0.0
         )
     else:
+        deployed_eur = None
         deployed_pct = None
 
     for r in rows:
@@ -41910,6 +41934,8 @@ def load_desk_snapshot(
         "unrealized_total": unrealized_total,
         "unrealized_pct": unrealized_pct,
         "deployed_pct": deployed_pct,
+        "deployed_eur": deployed_eur,
+        "deployed_bit": deployed_bit(deployed_eur, deployed_pct),
         "positions": len(rows),
         "holdings": rows,
         "stuck_underwater": stuck,
