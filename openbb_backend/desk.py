@@ -35827,6 +35827,24 @@ def _clip_stuck_capital_line(text: object, n: object = None) -> str:
     return s[: ceiling - 1] + "…"
 
 
+def stuck_capital_sort_key(
+    row: Mapping[str, Any] | object,
+) -> tuple[int, float]:
+    """Most underwater first; bool/gap ``unrealized_pct`` last.
+
+    Glance used to keep holdings / MV order then ``rows[:bit_cap]`` — a mild
+    −0.1% sleeve could own the strip while a deep −15% trap hid in ``+N more``
+    (xang1234 screener severity + portfolio AI risk UX). Never invent
+    ``True→1%`` mid-pack via bare float sort. Not a gate.
+    """
+    if not isinstance(row, Mapping):
+        return (1, 0.0)
+    pct = _coerce_desk_signed_pct(row.get("unrealized_pct"))
+    if pct is None:
+        return (1, 0.0)
+    return (0, float(pct))
+
+
 def build_stuck_capital_glance(
     stuck: list[dict[str, Any]] | None,
     *,
@@ -35852,6 +35870,8 @@ def build_stuck_capital_glance(
     if not rows:
         return empty
     count = len(rows)
+    # Worst underwater first — holdings/MV order hid deep traps past bit_cap.
+    rows.sort(key=stuck_capital_sort_key)
     # True→1 must not invent a one-name strip via rows[:True] / symbols[:True]
     # (Hours / inventory name-cap peers — stuck was bare [:3] / [:5]).
     bit_cap = _coerce_stuck_capital_name_cap(
@@ -40888,6 +40908,8 @@ def load_desk_snapshot(
                 "held_seconds": held_ok,
             }
         )
+    # Worst underwater first — MV order hid deep traps on Overview stuck list.
+    stuck.sort(key=stuck_capital_sort_key)
 
     sells = [t for t in trades if t.get("type") == "SELL"]
     buys = [t for t in trades if t.get("type") == "BUY"]
