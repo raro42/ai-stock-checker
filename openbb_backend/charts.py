@@ -363,6 +363,11 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
             else None
         )
         move_src = {"unrealized": eur, "unrealized_pct": pct}
+        # Marked cost for open-book % (Overview unrealized_pct peer) —
+        # €-only pie center hid book depth vs sleeve €·%.
+        cost = (
+            _fill_signed(h.get("cost_basis")) if h.get("marked") else None
+        )
         rows.append(
             {
                 "symbol": h["symbol"],
@@ -372,6 +377,7 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
                 "kind": h.get("kind") or "stock",
                 "marked": bool(h.get("marked")),
                 "market_value": mv_r,
+                "cost_basis": cost,
                 "unrealized": eur,
                 "unrealized_pct": pct,
                 "unrealized_move": holdings_unrealized_move_bit(move_src),
@@ -401,6 +407,7 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
                 "kind": "cash",
                 "marked": True,
                 "market_value": cash_r,
+                "cost_basis": None,
                 # Cash has no open P&L — weight-only (never invent ±€0 move).
                 "unrealized": None,
                 "unrealized_pct": None,
@@ -428,12 +435,37 @@ def allocation_open_pnl_eur(
     shared the legend (stuck-capital total € peer + portfolio AI count≠€).
     Cash / cost-shadow / bool/gap stay out — never invent calm €0. Not a gate.
     """
+    eur, _pct = allocation_open_pnl_pair(rows)
+    return eur
+
+
+def allocation_open_pnl_pct(
+    rows: list[dict[str, Any]] | list[Any] | None,
+) -> float | None:
+    """Marked open € ÷ marked cost % (Overview unrealized_pct peer).
+
+    Pie-center € alone hid book depth while sleeves spoke €·%. Not a gate.
+    """
+    _eur, pct = allocation_open_pnl_pair(rows)
+    return pct
+
+
+def allocation_open_pnl_pair(
+    rows: list[dict[str, Any]] | list[Any] | None,
+) -> tuple[float | None, float | None]:
+    """Marked open € + % of marked cost; bool/cash/cost-shadow out.
+
+    % needs positive readable cost on at least one included sleeve —
+    never invent calm ±0% from €-only rows. Not a gate.
+    """
     from openbb_backend.desk import _fill_signed
 
     if not isinstance(rows, list) or not rows:
-        return None
+        return None, None
     total = 0.0
+    cost_sum = 0.0
     any_ok = False
+    any_cost = False
     for row in rows:
         if not isinstance(row, dict):
             continue
@@ -445,14 +477,32 @@ def allocation_open_pnl_eur(
             continue
         total += float(eur)
         any_ok = True
-    return total if any_ok else None
+        cost = _fill_signed(row.get("cost_basis"))
+        if cost is not None and float(cost) > 0.0:
+            cost_sum += float(cost)
+            any_cost = True
+    if not any_ok:
+        return None, None
+    pct = (total / cost_sum * 100.0) if any_cost else None
+    return total, pct
 
 
-def allocation_open_pnl_bit(total: float | None) -> str:
-    """Compact open-book € bit for Charts pie center; empty when unreadable."""
-    if total is None:
+def allocation_open_pnl_bit(
+    total: float | None, pct: float | None = None
+) -> str:
+    """Open-book € · % for Charts pie center; empty when unreadable.
+
+    € alone hid book depth after per-sleeve / unrealized-now €·%
+    (portfolio AI count≠€ / speak-both-sides). Never invent calm ±€0 / ±0%.
+    """
+    from openbb_backend.desk import holdings_unrealized_move_bit
+
+    if total is None and pct is None:
         return ""
-    return f"€{total:,.0f}"
+    bit = holdings_unrealized_move_bit(
+        {"unrealized": total, "unrealized_pct": pct}
+    )
+    return "" if bit == "n/a" else bit
 
 
 def unrealized_now_bit(
@@ -2943,7 +2993,9 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
     )
 
     allocation_rows = build_allocation(data_dir)
-    allocation_open = allocation_open_pnl_eur(allocation_rows)
+    allocation_open, allocation_open_pct = allocation_open_pnl_pair(
+        allocation_rows
+    )
     unrealized_rows = build_unrealized_curve(data_dir)
     payload = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -2954,9 +3006,13 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
         "unrealized_now_bit": unrealized_now_bit(unrealized_rows),
         "allocation": allocation_rows,
         # Book open P&L beside slice count — weight + per-sleeve €·% still hid
-        # aggregate trap size (stuck-capital total € peer).
+        # aggregate trap size (stuck-capital total € peer). € alone hid
+        # book depth vs sleeve / unrealized-now €·% (speak-both-sides).
         "allocation_open_pnl": allocation_open,
-        "allocation_open_pnl_bit": allocation_open_pnl_bit(allocation_open),
+        "allocation_open_pnl_pct": allocation_open_pct,
+        "allocation_open_pnl_bit": allocation_open_pnl_bit(
+            allocation_open, allocation_open_pct
+        ),
         "prices": price_panels,
         "price_bars_glance": chart_price_bars_glance(price_panels),
         "from_buy": build_from_buy_panels(data_dir),

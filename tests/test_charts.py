@@ -212,10 +212,13 @@ def test_allocation_open_pnl_eur_sums_and_refuses_bool() -> None:
     from openbb_backend.charts import (
         allocation_open_pnl_bit,
         allocation_open_pnl_eur,
+        allocation_open_pnl_pair,
+        allocation_open_pnl_pct,
     )
 
     assert allocation_open_pnl_eur(None) is None
     assert allocation_open_pnl_eur([]) is None
+    assert allocation_open_pnl_pct(None) is None
     # Cost-shadow + cash never invent calm €0 book open.
     assert (
         allocation_open_pnl_eur(
@@ -236,39 +239,48 @@ def test_allocation_open_pnl_eur_sums_and_refuses_bool() -> None:
     )
     assert allocation_open_pnl_bit(None) == ""
     # Fat mild + tiny deep — book total speaks −€300 (not sleeve % alone).
-    total = allocation_open_pnl_eur(
-        [
-            {
-                "symbol": "MSFT",
-                "marked": True,
-                "unrealized": -400.0,
-            },
-            {
-                "symbol": "AAPL",
-                "marked": True,
-                "unrealized": 100.0,
-            },
-            {
-                "symbol": "CASH",
-                "marked": True,
-                "unrealized": None,
-            },
-            {
-                "symbol": "BAD",
-                "marked": True,
-                "unrealized": True,  # bool invent refuse
-            },
-        ]
-    )
+    rows = [
+        {
+            "symbol": "MSFT",
+            "marked": True,
+            "unrealized": -400.0,
+            "cost_basis": 20_000.0,
+        },
+        {
+            "symbol": "AAPL",
+            "marked": True,
+            "unrealized": 100.0,
+            "cost_basis": 1_000.0,
+        },
+        {
+            "symbol": "CASH",
+            "marked": True,
+            "unrealized": None,
+        },
+        {
+            "symbol": "BAD",
+            "marked": True,
+            "unrealized": True,  # bool invent refuse
+        },
+    ]
+    total, pct = allocation_open_pnl_pair(rows)
     assert total == -300.0
-    assert allocation_open_pnl_bit(total) == "€-300"
+    # −€300 / €21k cost → ≈ −1.4286%
+    assert pct is not None and abs(pct - (-300.0 / 21_000.0 * 100)) < 1e-9
+    assert allocation_open_pnl_bit(total, pct) == "€-300 · -1.4%"
+    # € alone still ok when cost missing (never invent ±0%).
+    assert allocation_open_pnl_bit(-90.0) == "€-90"
+    assert allocation_open_pnl_pct(
+        [{"symbol": "X", "marked": True, "unrealized": -90.0}]
+    ) is None
 
 
 def test_allocation_open_pnl_from_build(tmp_path: Path, monkeypatch):
-    """build_allocation rows feed open-book total (Charts pie center peer)."""
+    """build_allocation rows feed open-book € · % (Charts pie center peer)."""
     from openbb_backend.charts import (
         allocation_open_pnl_bit,
         allocation_open_pnl_eur,
+        allocation_open_pnl_pair,
         build_allocation,
     )
 
@@ -298,8 +310,15 @@ def test_allocation_open_pnl_from_build(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("DESK_LIVE_MARKS", "0")
     rows = build_allocation(tmp_path)
     # AAPL +€100 · MSFT −€400 → book open −€300 (stuck total € peer).
+    # Cost €1k + €20k → −1.4% (Overview unrealized_pct peer).
+    eur, pct = allocation_open_pnl_pair(rows)
+    assert eur == -300.0
     assert allocation_open_pnl_eur(rows) == -300.0
-    assert allocation_open_pnl_bit(allocation_open_pnl_eur(rows)) == "€-300"
+    assert pct is not None and abs(pct - (-300.0 / 21_000.0 * 100)) < 1e-9
+    assert allocation_open_pnl_bit(eur, pct) == "€-300 · -1.4%"
+    assert rows[0].get("cost_basis") is not None or any(
+        r.get("symbol") == "AAPL" and r.get("cost_basis") == 1000.0 for r in rows
+    )
 
 
 def test_unrealized_now_bit_speaks_euro_beside_pct() -> None:

@@ -580,6 +580,7 @@
       .text("Book");
     // Slice count alone hid book open P&L (stuck-capital total € peer —
     // per-sleeve €·% still clipped fat mild traps past the legend).
+    // Server bit is € · % when cost readable (never invent ±0% in browser).
     var sliceLine = data.length + " slices";
     if (openPnlBit) sliceLine += " · " + openPnlBit;
     g.append("text")
