@@ -68,7 +68,7 @@
   <p class="account-missing-note">€0 here is not a reset book — <code>portfolio.json</code> is missing. Create with <code>python3 scripts/reset_paper_portfolio.py --account {{ snap.account_id }}</code>.</p>
   {% endif %}
   <p class="ret {% if snap.ret_pct is none %}{% elif snap.ret_pct >= 0 %}up{% else %}down{% endif %}">
-    {% if snap.ret_pct is none %}n/a vs start{% else %}{{ "%+.2f"|format(snap.ret_pct) }}% vs start{% endif %}{% if snap.book_age_label %} · {{ snap.book_age_label }}{% endif %}
+    {% if snap.ret_vs_start_bit %}{{ snap.ret_vs_start_bit }}{% else %}n/a vs start{% endif %}{% if snap.book_age_label %} · {{ snap.book_age_label }}{% endif %}
     · cash {% if snap.cash_readable %}€{{ "{:,.2f}".format(snap.cash) }}{% else %}n/a{% endif %}
     · deployed {% if snap.deployed_pct is none %}n/a{% else %}{{ "%.0f"|format(snap.deployed_pct) }}%{% endif %}
   </p>

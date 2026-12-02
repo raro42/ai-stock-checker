@@ -35868,6 +35868,25 @@ def holdings_unrealized_move_bit(row: Mapping[str, Any] | object) -> str:
     return "n/a"
 
 
+def ret_vs_start_bit(
+    eur: float | None,
+    pct: float | None = None,
+) -> str:
+    """Overview hero return — ``€N · ±P% vs start`` when both readable.
+
+    Absolute equity + %-only hid euro P&L depth vs start (Charts open-book
+    €·% / holdings move peer + portfolio AI count≠€ / speak-both-sides).
+    Empty when both unreadable (template speaks ``n/a vs start``). Never
+    invent calm ±€0 / ±0%. Display only; not a gate.
+    """
+    bit = holdings_unrealized_move_bit(
+        {"unrealized": eur, "unrealized_pct": pct}
+    )
+    if bit == "n/a":
+        return ""
+    return f"{bit} vs start"
+
+
 def _stuck_capital_bit(row: Mapping[str, Any]) -> str:
     """One stuck name chip — € · % when both readable, else €/%/``n/a``.
 
@@ -40946,10 +40965,14 @@ def load_desk_snapshot(
     if cash_readable and equity is not None and initial is not None and initial > 0.0:
         if rows and not any(r["marked"] for r in rows):
             ret_pct = None
+            ret_eur: float | None = None
         else:
             ret_pct = ((equity / initial) - 1) * 100
+            # Euro P&L vs start — %-only hid book depth (open-book €·% peer).
+            ret_eur = float(equity) - float(initial)
     else:
         ret_pct = None
+        ret_eur = None
     # Empty book → honest €0 / 0%. Open lots with only cost-shadow marks → None
     # (never invent calm +€0.00 / +0.00% when dual/live marks never arrived).
     # xang1234 #772 off-high gap: unmarked lots drop out of the €/% figures —
@@ -41879,6 +41902,8 @@ def load_desk_snapshot(
         "equity": equity,
         "equity_cost": equity_cost,
         "ret_pct": ret_pct,
+        "ret_eur": ret_eur,
+        "ret_vs_start_bit": ret_vs_start_bit(ret_eur, ret_pct),
         "book_start": age["book_start"],
         "book_age_days": age["book_age_days"],
         "book_age_label": age["book_age_label"],
