@@ -1919,10 +1919,11 @@ def build_from_buy_panels(
                 "note": "Rebased to your avg buy (100). No forecast.",
             }
         )
-    panels.sort(
-        key=lambda p: abs(p["change_pct"]) if p["change_pct"] is not None else -1.0,
-        reverse=True,
-    )
+    # Equity movers peer: bare abs(change_pct) let True→1% steal the strip;
+    # cost-shadow None must sort last (refuse-shadow), not invent mid-pack.
+    from stock_checker.market_analyzer import abs_change_pct_sort_key
+
+    panels.sort(key=abs_change_pct_sort_key, reverse=True)
     return panels
 
 

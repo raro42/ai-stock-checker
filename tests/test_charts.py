@@ -2340,6 +2340,37 @@ def test_from_buy_panel_refuses_cost_shadow_change_pct(
     assert aapl["last"] is None
 
 
+def test_from_buy_panel_sort_refuses_bool_and_cost_shadow() -> None:
+    """xang1234 + portfolio AI: from-buy strip never bare abs(change_pct).
+
+    Bool invent True→1% must not steal rank from honest flat 0 / quiet marks;
+    cost-shadow None sorts last (holdings mark-sort refuse-shadow peer).
+    """
+    from stock_checker.market_analyzer import abs_change_pct_sort_key
+
+    rows = [
+        {"symbol": "JUNK", "change_pct": True},
+        {"symbol": "SHADOW", "change_pct": None},
+        {"symbol": "FLAT", "change_pct": 0.0},
+        {"symbol": "HOT", "change_pct": -4.5},
+        {"symbol": "BAD", "change_pct": False},
+    ]
+    ranked = sorted(rows, key=abs_change_pct_sort_key, reverse=True)
+    assert [r["symbol"] for r in ranked] == [
+        "HOT",
+        "FLAT",
+        "JUNK",
+        "SHADOW",
+        "BAD",
+    ]
+    # Bare abs(or 0) would put JUNK/BAD ahead of FLAT via True→1 / False→0.
+    invent = sorted(
+        rows, key=lambda x: abs(x["change_pct"] or 0.0), reverse=True
+    )
+    assert invent[0]["symbol"] == "HOT"
+    assert invent[1]["symbol"] == "JUNK"
+
+
 def test_from_buy_panel_scan_mark_still_computes_change_pct(
     tmp_path: Path, monkeypatch
 ) -> None:
