@@ -14,6 +14,7 @@ from openbb_backend.desk import (
     apply_min_hold_lock_fields,
     build_min_hold_lock_glance,
     min_hold_locked_eur,
+    min_hold_of_open_pct,
 )
 
 
@@ -73,7 +74,9 @@ def test_min_hold_lock_glance_all_unlocked_free_eur() -> None:
     assert g["locked"] == 0
     assert g["locked_eur"] is None
     assert g["free_eur"] == 62_000.0
-    assert "€62,000 free" in g["line"]
+    assert g["open_eur"] == 62_000.0
+    assert g["free_pct"] == 100.0
+    assert "€62,000 · 100% free" in g["line"]
     assert "rotate/trim OK" in g["line"]
 
 
@@ -139,11 +142,24 @@ def test_min_hold_lock_glance_locked_eur() -> None:
     assert g["locked"] == 2
     assert g["locked_eur"] == 20_450.0
     assert g["free_eur"] == 50_000.0
-    assert "€20,450 locked" in g["line"]
-    assert "€50,000 free" in g["line"]
+    assert g["open_eur"] == 70_450.0
+    assert g["locked_pct"] == 100.0 * 20_450.0 / 70_450.0
+    assert g["free_pct"] == 100.0 * 50_000.0 / 70_450.0
+    assert "€20,450 · 29% locked" in g["line"]
+    assert "€50,000 · 71% free" in g["line"]
     assert "2/3 in min-hold lock" in g["line"]
     # Past-unlock MSFT MV must not enter the locked sum.
     assert "€70" not in g["line"]
+
+
+def test_min_hold_of_open_pct_refuses_bool() -> None:
+    """True→1% must not invent lock share of open book."""
+    assert min_hold_of_open_pct(None, 100.0) is None
+    assert min_hold_of_open_pct(50.0, None) is None
+    assert min_hold_of_open_pct(50.0, 0.0) is None
+    assert min_hold_of_open_pct(True, 100.0) is None
+    assert min_hold_of_open_pct(50.0, True) is None
+    assert min_hold_of_open_pct(25.0, 100.0) == 25.0
 
 
 def test_min_hold_locked_eur_refuses_bool() -> None:
@@ -157,8 +173,10 @@ def test_min_hold_locked_eur_refuses_bool() -> None:
     assert min_hold_locked_eur([{"market_value": 100.0}, {"market_value": True}]) == 100.0
     assert _min_hold_locked_eur_bit(None) == ""
     assert _min_hold_locked_eur_bit(1234.5) == "€1,234 locked"
+    assert _min_hold_locked_eur_bit(1234.5, 40.0) == "€1,234 · 40% locked"
     assert _min_hold_free_eur_bit(None) == ""
     assert _min_hold_free_eur_bit(1234.5) == "€1,234 free"
+    assert _min_hold_free_eur_bit(1234.5, 60.0) == "€1,234 · 60% free"
 
     g = build_min_hold_lock_glance(
         [
@@ -188,8 +206,9 @@ def test_min_hold_locked_eur_refuses_bool() -> None:
     assert g["locked"] == 2
     assert g["locked_eur"] == 9_999.0
     assert g["free_eur"] == 4_321.0
-    assert "€9,999 locked" in g["line"]
-    assert "€4,321 free" in g["line"]
+    assert g["open_eur"] == 14_320.0
+    assert "€9,999 · 70% locked" in g["line"]
+    assert "€4,321 · 30% free" in g["line"]
     assert "True" not in g["line"]
 
 

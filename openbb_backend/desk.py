@@ -36578,18 +36578,53 @@ def min_hold_locked_eur(
     return total if any_ok else None
 
 
-def _min_hold_locked_eur_bit(total: float | None) -> str:
-    """Compact locked-capital € bit (display only); empty when unreadable."""
-    if total is None:
-        return ""
-    return f"€{total:,.0f} locked"
+def min_hold_of_open_pct(
+    part_eur: float | None,
+    open_eur: float | None,
+) -> float | None:
+    """Part ÷ timed open-book MV as %; None when bool/gap/≤0 denom.
+
+    Bare locked/free € hid share of open capital (portfolio AI count≠€ /
+    speak-both-sides after cash/deployed €·%). Never invent ``True→1%``.
+    Display only; not a gate.
+    """
+    part = _fill_signed(part_eur)
+    open_mv = _fill_signed(open_eur)
+    if part is None or open_mv is None or open_mv <= 0:
+        return None
+    return 100.0 * float(part) / float(open_mv)
 
 
-def _min_hold_free_eur_bit(total: float | None) -> str:
-    """Compact past-unlock free € bit (display only); empty when unreadable."""
-    if total is None:
-        return ""
-    return f"€{total:,.0f} free"
+def _min_hold_locked_eur_bit(
+    total: float | None,
+    pct: float | None = None,
+) -> str:
+    """Compact locked-capital €·% bit (display only); empty when unreadable."""
+    e = _fill_signed(total)
+    p = _fill_signed(pct)
+    if e is not None and p is not None:
+        return f"€{e:,.0f} · {p:.0f}% locked"
+    if e is not None:
+        return f"€{e:,.0f} locked"
+    if p is not None:
+        return f"{p:.0f}% locked"
+    return ""
+
+
+def _min_hold_free_eur_bit(
+    total: float | None,
+    pct: float | None = None,
+) -> str:
+    """Compact past-unlock free €·% bit (display only); empty when unreadable."""
+    e = _fill_signed(total)
+    p = _fill_signed(pct)
+    if e is not None and p is not None:
+        return f"€{e:,.0f} · {p:.0f}% free"
+    if e is not None:
+        return f"€{e:,.0f} free"
+    if p is not None:
+        return f"{p:.0f}% free"
+    return ""
 
 
 def build_min_hold_lock_glance(
@@ -36605,10 +36640,11 @@ def build_min_hold_lock_glance(
     Warns when the earliest lot unlocks within one scan interval.
     Open lots with missing ``held_seconds`` speak ``N no entry`` (A7 + order-
     lifecycle UNKNOWN) — silent skip used to hide unproven hold age.
-    Locked lot count also speaks readable MV € so fat mild locks are not
-    quieter than tiny deep ones (portfolio AI count≠€). Past-unlock free €
-    speaks beside locked so rotate/trim OK is not count-only
-    (speak-both-sides). Anti-churn packaging honesty — not a new gate.
+    Locked lot count also speaks readable MV €·% of timed open book so fat
+    mild locks are not quieter than tiny deep ones (portfolio AI count≠€).
+    Past-unlock free €·% speaks beside locked so rotate/trim OK is not
+    count-only (speak-both-sides). Anti-churn packaging honesty — not a
+    new gate.
     """
     from stock_checker.exit_policy import _coerce_hold_seconds
     from stock_checker.technical_indicators import _finite_signed
@@ -36627,6 +36663,9 @@ def build_min_hold_lock_glance(
         "ghost": 0,
         "locked_eur": None,
         "free_eur": None,
+        "open_eur": None,
+        "locked_pct": None,
+        "free_pct": None,
         "min_hold_hours": hold_h,
         "earliest_symbol": "",
         "earliest_left": "",
@@ -36681,6 +36720,9 @@ def build_min_hold_lock_glance(
             "ghost": ghost_n,
             "locked_eur": None,
             "free_eur": None,
+            "open_eur": None,
+            "locked_pct": None,
+            "free_pct": None,
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
@@ -36691,8 +36733,10 @@ def build_min_hold_lock_glance(
     free_rows = [t for t in timed if t["past"]]
     locked_n = len(locked_rows)
     timed_n = len(timed)
+    open_eur = min_hold_locked_eur(timed)
     free_eur = min_hold_locked_eur(free_rows)
-    free_eur_bit = _min_hold_free_eur_bit(free_eur)
+    free_pct = min_hold_of_open_pct(free_eur, open_eur)
+    free_eur_bit = _min_hold_free_eur_bit(free_eur, free_pct)
     if locked_n <= 0:
         if ghost_n > 0:
             line = f"all {timed_n} past min-hold ({hold_txt})"
@@ -36716,13 +36760,17 @@ def build_min_hold_lock_glance(
             "ghost": ghost_n,
             "locked_eur": None,
             "free_eur": free_eur,
+            "open_eur": open_eur,
+            "locked_pct": None,
+            "free_pct": free_pct,
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
             "expiring_soon": False,
         }
     locked_eur = min_hold_locked_eur(locked_rows)
-    locked_eur_bit = _min_hold_locked_eur_bit(locked_eur)
+    locked_pct = min_hold_of_open_pct(locked_eur, open_eur)
+    locked_eur_bit = _min_hold_locked_eur_bit(locked_eur, locked_pct)
     locked_rows.sort(key=lambda t: t["left"])
     earliest = locked_rows[0]
     left_txt = _fmt_hold(float(earliest["left"]))
@@ -36735,7 +36783,8 @@ def build_min_hold_lock_glance(
         float(earliest["left"]), warn_seconds=warn_sec
     )
     # Count alone hid fat locked sleeves (stuck-capital total € peer);
-    # locked-only hid past-unlock capital free to rotate/trim.
+    # locked-only hid past-unlock capital free to rotate/trim; bare € hid
+    # share of timed open book (cash/deployed €·% peer).
     lock_core = f"{locked_n}/{timed_n} in min-hold lock ({hold_txt})"
     if locked_eur_bit:
         lock_core = f"{lock_core} · {locked_eur_bit}"
@@ -36768,6 +36817,9 @@ def build_min_hold_lock_glance(
         "ghost": ghost_n,
         "locked_eur": locked_eur,
         "free_eur": free_eur,
+        "open_eur": open_eur,
+        "locked_pct": locked_pct,
+        "free_pct": free_pct,
         "min_hold_hours": hold_h,
         "earliest_symbol": str(earliest["symbol"]),
         "earliest_left": left_txt,
