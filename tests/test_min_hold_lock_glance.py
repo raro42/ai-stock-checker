@@ -17,6 +17,8 @@ from openbb_backend.desk import (
     build_min_hold_lock_glance,
     min_hold_book_eur,
     min_hold_earliest_eur,
+    min_hold_earliest_of_locked_pct,
+    min_hold_earliest_share_severity,
     min_hold_free_share_severity,
     min_hold_locked_eur,
     min_hold_locked_share_severity,
@@ -230,10 +232,13 @@ def test_min_hold_lock_glance_locked_eur() -> None:
     assert "€20,450 · 29% locked" in g["line"]
     assert "€50,000 · 71% free" in g["line"]
     assert "2/3 in min-hold lock" in g["line"]
-    # BTC held longer → soonest unlock; symbol+clock alone hid its €.
+    # BTC held longer → soonest unlock; symbol+clock alone hid its €·% of lock.
     assert g["earliest_symbol"] == "BTC-USD"
     assert g["earliest_eur"] == 8_450.0
-    assert "earliest BTC-USD · €8,450 ·" in g["line"]
+    assert g["earliest_pct"] == 100.0 * 8_450.0 / 20_450.0
+    # Mid band (~41% of locked) stays silent on severity.
+    assert g["earliest_share_severity"] == ""
+    assert "earliest BTC-USD · €8,450 · 41% of lock ·" in g["line"]
     # Past-unlock MSFT MV must not enter the locked sum.
     assert "€70" not in g["line"]
 
@@ -244,15 +249,33 @@ def test_min_hold_earliest_eur() -> None:
     assert min_hold_earliest_eur({}) is None
     assert min_hold_earliest_eur({"market_value": True}) is None
     assert min_hold_earliest_eur({"market_value": 12_345.0}) == 12_345.0
+    assert min_hold_earliest_of_locked_pct(None, 100.0) is None
+    assert min_hold_earliest_of_locked_pct(50.0, None) is None
+    assert min_hold_earliest_of_locked_pct(True, 100.0) is None  # type: ignore[arg-type]
+    assert min_hold_earliest_of_locked_pct(40_000.0, 40_500.0) == (
+        100.0 * 40_000.0 / 40_500.0
+    )
+    assert min_hold_earliest_share_severity(None) == ""
+    assert min_hold_earliest_share_severity(True) == ""  # type: ignore[arg-type]
+    assert min_hold_earliest_share_severity(50.0) == "hot"
+    assert min_hold_earliest_share_severity(25.0) == "quiet"
+    assert min_hold_earliest_share_severity(40.0) == ""
     assert _min_hold_earliest_bit("BTC-USD", "10m") == "earliest BTC-USD 10m"
     assert _min_hold_earliest_bit("BTC-USD", "10m", 8_450.0) == (
         "earliest BTC-USD · €8,450 · 10m"
+    )
+    assert _min_hold_earliest_bit("BTC-USD", "10m", 8_450.0, 41.0) == (
+        "earliest BTC-USD · €8,450 · 41% of lock · 10m"
+    )
+    assert _min_hold_earliest_bit("BTC-USD", "10m", 8_450.0, 98.0, "hot") == (
+        "earliest BTC-USD · €8,450 · hot · 98% of lock · 10m"
     )
     assert _min_hold_earliest_bit("BTC-USD", "10m", True) == (  # type: ignore[arg-type]
         "earliest BTC-USD 10m"
     )
 
-    # Fat earliest vs tiny deeper lock — clock alone looked equal.
+    # Fat earliest vs tiny deeper lock — clock alone looked equal;
+    # bare € hid that unlock soon frees nearly all of the trap.
     g = build_min_hold_lock_glance(
         [
             {
@@ -271,7 +294,10 @@ def test_min_hold_earliest_eur() -> None:
     )
     assert g["earliest_symbol"] == "FAT"
     assert g["earliest_eur"] == 40_000.0
-    assert "earliest FAT · €40,000 ·" in g["line"]
+    assert g["locked_eur"] == 40_500.0
+    assert g["earliest_pct"] == 100.0 * 40_000.0 / 40_500.0
+    assert g["earliest_share_severity"] == "hot"
+    assert "earliest FAT · €40,000 · hot · 99% of lock ·" in g["line"]
     assert "True" not in g["line"]
 
     bool_earliest = build_min_hold_lock_glance(
@@ -292,9 +318,12 @@ def test_min_hold_earliest_eur() -> None:
     )
     assert bool_earliest["earliest_symbol"] == "BOOL"
     assert bool_earliest["earliest_eur"] is None
+    assert bool_earliest["earliest_pct"] is None
+    assert bool_earliest["earliest_share_severity"] == ""
     assert "earliest BOOL" in bool_earliest["line"]
-    # Bool MV must not invent True→€1 on the soonest clock.
+    # Bool MV must not invent True→€1 / True→1% on the soonest clock.
     assert "earliest BOOL · €" not in bool_earliest["line"]
+    assert "% of lock" not in bool_earliest["line"]
     assert "True" not in bool_earliest["line"]
 
 
