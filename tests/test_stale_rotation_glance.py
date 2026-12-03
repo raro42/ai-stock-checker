@@ -59,9 +59,41 @@ def test_stale_rotation_glance_line() -> None:
     assert g["require_replacement"] is True
     assert g["winners_only"] is True
     assert g["rotate_min_pct"] == float(DEFAULT_ROTATE_MIN_PROFIT_PCT)
+    assert g["ref_eur"] is None
+    assert g["rotate_min_eur"] is None
     assert "off full scan list" in g["line"]
     assert "top-N replacement" in g["line"]
     assert f"winners ≥+{float(DEFAULT_ROTATE_MIN_PROFIT_PCT):g}%" in g["line"]
+    assert "~€" not in g["line"]
+
+
+def test_stale_rotation_glance_speaks_euro_beside_pct() -> None:
+    """Bare winners % hid ~next-buy euro hurdle after loss-rotation rotate €·%."""
+    g = build_stale_rotation_glance(ref_eur=10_000)
+    assert g["ref_eur"] == 10_000.0
+    assert g["rotate_min_eur"] == 500.0
+    assert "off full scan list" in g["line"]
+    assert "top-N replacement" in g["line"]
+    assert (
+        "winners ≥+5% · ~€500" in g["line"]
+        or "winners >=+5% · ~€500" in g["line"]
+    )
+
+
+def test_stale_rotation_glance_refuses_bool_ref_eur() -> None:
+    """True→€1 must not invent rotate euros from a bool next-buy notional."""
+    g = build_stale_rotation_glance(ref_eur=True)
+    assert g["ref_eur"] is None
+    assert g["rotate_min_eur"] is None
+    assert "~€" not in g["line"]
+    g0 = build_stale_rotation_glance(ref_eur=0)
+    assert g0["ref_eur"] is None
+    assert g0["rotate_min_eur"] is None
+    assert "~€" not in g0["line"]
+    g_neg = build_stale_rotation_glance(ref_eur=-500)
+    assert g_neg["ref_eur"] is None
+    assert g_neg["rotate_min_eur"] is None
+    assert "~€" not in g_neg["line"]
 
 
 def test_stale_rotation_glance_in_snapshot(tmp_path) -> None:

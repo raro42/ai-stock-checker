@@ -28534,6 +28534,7 @@ def _clip_stale_rotation_line(text: object, n: object = None) -> str:
 
 def build_stale_rotation_glance(
     *,
+    ref_eur: object = None,
     line_n: object = None,
 ) -> dict[str, Any]:
     """Stale-name rotation honesty (tradermonty / portfolio AI; display only).
@@ -28541,14 +28542,31 @@ def build_stale_rotation_glance(
     SCHW lesson: a name is stale only when it drops off the *entire* scan
     list — not when rank noise bumps it out of top-N. Even then, sell only
     when a stronger top-N replacement exists, and only winners at the rotate
-    hurdle. Pairs with loss-rotation + rebuy-cooldown — not a new gate.
+    hurdle. When ``ref_eur`` is a readable next-buy notional, also speak the
+    rotate hurdle € so bare % does not hide euro depth after loss-rotation
+    rotate €·% (portfolio AI count≠€ / speak-both-sides).
+    Pairs with loss-rotation + rebuy-cooldown — not a new gate.
     """
     from stock_checker.exit_policy import DEFAULT_ROTATE_MIN_PROFIT_PCT
+    from stock_checker.technical_indicators import _finite_signed
 
     rot = float(DEFAULT_ROTATE_MIN_PROFIT_PCT)
-    line = (
-        f"stale · off full scan list · need top-N replacement · winners ≥+{rot:g}%"
-    )
+    # True→€1 must not invent rotate euros from bool/gap ref notional.
+    ref: float | None = None
+    if (
+        ref_eur is not None
+        and not isinstance(ref_eur, bool)
+        and _finite_signed(ref_eur)
+    ):
+        raw_ref = float(ref_eur)  # type: ignore[arg-type]
+        if raw_ref > 0:
+            ref = raw_ref
+    rot_eur = round(ref * rot / 100.0, 2) if ref is not None else None
+    if rot_eur is not None:
+        win_bit = f"winners ≥+{rot:g}% · ~€{rot_eur:,.0f}"
+    else:
+        win_bit = f"winners ≥+{rot:g}%"
+    line = f"stale · off full scan list · need top-N replacement · {win_bit}"
     # True→1 must not invent a one-char Stale strip via line[:True]
     # (loss-rotation / breakout-guard peers — truncate was still bare [:95]+…).
     line = _clip_stale_rotation_line(line, line_n)
@@ -28560,6 +28578,8 @@ def build_stale_rotation_glance(
         "require_replacement": True,
         "winners_only": True,
         "rotate_min_pct": rot,
+        "ref_eur": round(ref, 2) if ref is not None else None,
+        "rotate_min_eur": rot_eur,
     }
 
 
@@ -42445,7 +42465,9 @@ def load_desk_snapshot(
         "loss_rotation_glance": build_loss_rotation_glance(
             ref_eur=entry_size.get("eur") if isinstance(entry_size, dict) else None
         ),
-        "stale_rotation_glance": build_stale_rotation_glance(),
+        "stale_rotation_glance": build_stale_rotation_glance(
+            ref_eur=entry_size.get("eur") if isinstance(entry_size, dict) else None
+        ),
         "book_posture_glance": build_book_posture_glance(
             rows,
             max_positions=max_pos,
