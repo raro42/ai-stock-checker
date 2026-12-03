@@ -214,9 +214,11 @@ class RecommendationEngine:
             elif rp > 90:
                 score -= 3  # Potentially overextended
 
-        # P/E ratio (if available)
+        # P/E ratio (if available). tradermonty #950 + #655 + xang1234/
+        # portfolio AI: non-positive PE (loss-making / blank→0) must not invent
+        # "cheap" value (+7 via pe < 20). Same refuse as market_cap > 0.
         pe_ratio = stock_data.get("pe_ratio")
-        if _finite_signed(pe_ratio):
+        if _finite_signed(pe_ratio) and float(pe_ratio) > 0:
             had = True
             pe = float(pe_ratio)
             if pe < 20:

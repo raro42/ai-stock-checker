@@ -93,3 +93,24 @@ def test_volume_sentiment_score_ignores_bool_soft_factors():
     assert eng._calculate_volume_sentiment_score({"openbb_sentiment": -1.0}) == -2.0
     assert eng._calculate_volume_sentiment_score({"days_to_earnings": 1.0}) == -4.0
     assert eng._calculate_volume_sentiment_score({"days_to_earnings": -0.5}) == -2.0
+
+
+def test_fundamental_score_refuses_nonpositive_pe():
+    """tradermonty #950/#655: loss-making / zero PE must not invent cheap (+7)."""
+    eng = RecommendationEngine()
+    # pe < 20 used to award +7 even for pe ≤ 0 (loss-makers look "cheap").
+    assert eng._calculate_fundamental_score({"pe_ratio": -5.0}) is None
+    assert eng._calculate_fundamental_score({"pe_ratio": 0.0}) is None
+    assert eng._calculate_fundamental_score({"pe_ratio": True}) is None
+    assert eng._calculate_fundamental_score({"pe_ratio": False}) is None
+    assert eng._calculate_fundamental_score({"pe_ratio": 15.0}) == 7
+    assert eng._calculate_fundamental_score({"pe_ratio": 40.0}) == -5
+    # Mid band still counts as readable input (had) with 0 contribution.
+    assert eng._calculate_fundamental_score({"pe_ratio": 25.0}) == 0.0
+    # Positive PE beside other inputs must not be wiped by a junk sibling PE.
+    assert (
+        eng._calculate_fundamental_score(
+            {"pe_ratio": 18.0, "market_cap": 1_000_000_000.0}
+        )
+        == 12
+    )
