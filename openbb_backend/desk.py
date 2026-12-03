@@ -36847,13 +36847,42 @@ def min_hold_earliest_lock_vs_open_delta(
     return bit, delta_pp, sev, warn
 
 
+def min_hold_earliest_lock_vs_open_lean_vs_delta(
+    lean: object,
+    delta_severity: object,
+) -> tuple[str, bool]:
+    """Lean vs Δ when lock-vs-open lean already spoke.
+
+    Lean labels ≠ Δ mid silent / wide|thin confirm (portfolio AI speak-both-
+    sides + xang1234 after share Δ; Screener unique↔dup + Mode A missing↔ready
+    peer). ``lean vs Δ align · wide|thin`` when Δ spoke; ``lean vs Δ clash ·
+    lean · Δ mid`` when lean spoke and Δ stayed mid. Bool/junk refuse. Adverse
+    clash / align·hot + wide warns only. Display only; not a gate.
+    """
+    if isinstance(lean, bool) or isinstance(delta_severity, bool):
+        return "", False
+    lean_bit = str(lean or "").strip()
+    if not lean_bit:
+        return "", False
+    sev = str(delta_severity or "").strip()
+    if sev in {"wide", "thin"}:
+        bit = f"lean vs Δ align · {sev}"
+        warn = sev == "wide" and (
+            "clash" in lean_bit or lean_bit == "lock vs open align · hot"
+        )
+        return bit, warn
+    # Lean spoke + Δ mid/silent → relationships disagree.
+    return "lean vs Δ clash · lean · Δ mid", True
+
+
 def _min_hold_earliest_of_open_sfx(
     pct: float | None = None,
     severity: str = "",
     lean: str = "",
     delta: str = "",
+    lean_vs_delta: str = "",
 ) -> str:
-    """Optional ``· [hot|quiet ·] P% of open`` + lock-vs-open lean[/Δ].
+    """Optional ``· [hot|quiet ·] P% of open`` + lock-vs-open lean[/Δ[/vs]].
 
     Empty when unreadable — of-lock alone is enough when open≡locked.
     """
@@ -36863,6 +36892,7 @@ def _min_hold_earliest_of_open_sfx(
     sev = str(severity or "").strip()
     lean_bit = str(lean or "").strip()
     delta_bit = str(delta or "").strip()
+    lvd_bit = str(lean_vs_delta or "").strip()
     if sev:
         sfx = f" · {sev} · {p:.0f}% of open"
     else:
@@ -36871,6 +36901,8 @@ def _min_hold_earliest_of_open_sfx(
         sfx = f"{sfx} · {lean_bit}"
     if delta_bit:
         sfx = f"{sfx} · {delta_bit}"
+    if lvd_bit:
+        sfx = f"{sfx} · {lvd_bit}"
     return sfx
 
 
@@ -36884,6 +36916,7 @@ def _min_hold_earliest_bit(
     of_open_severity: str = "",
     lock_vs_open_lean: str = "",
     lock_vs_open_delta: str = "",
+    lock_vs_open_lean_vs_delta: str = "",
 ) -> str:
     """Soonest unlock clock + readable lot €·% of locked[/open] (display only)."""
     sym = str(symbol or "").strip() or "?"
@@ -36896,6 +36929,7 @@ def _min_hold_earliest_bit(
         of_open_severity,
         lock_vs_open_lean,
         lock_vs_open_delta,
+        lock_vs_open_lean_vs_delta,
     )
     # €·% before clock so 96-char clip keeps capital share over leftover time.
     if e is not None and p is not None:
@@ -36943,7 +36977,9 @@ def build_min_hold_lock_glance(
     also speaks €·% of timed open so of-lock heat alone does not hide a
     thin share of the whole open book. When both of-lock + of-open severity
     already spoke, lean + share Δ (of-lock%−of-open%) speak so lean labels
-    alone do not hide how far free capital dilutes the unlock.
+    alone do not hide how far free capital dilutes the unlock. When lean
+    already spoke, lean vs Δ also speaks so Δ mid silent / wide|thin confirm
+    is not hidden behind absolute ±pp alone.
     Anti-churn packaging honesty — not a new gate.
     """
     from stock_checker.exit_policy import _coerce_hold_seconds
@@ -36986,6 +37022,8 @@ def build_min_hold_lock_glance(
         "earliest_lock_vs_open_delta_pp": None,
         "earliest_lock_vs_open_delta_severity": "",
         "earliest_lock_vs_open_delta_warn": False,
+        "earliest_lock_vs_open_lean_vs_delta": "",
+        "earliest_lock_vs_open_lean_vs_delta_warn": False,
         "expiring_soon": False,
     }
     if not isinstance(holdings, list) or not holdings:
@@ -37082,6 +37120,8 @@ def build_min_hold_lock_glance(
             "earliest_lock_vs_open_delta_pp": None,
             "earliest_lock_vs_open_delta_severity": "",
             "earliest_lock_vs_open_delta_warn": False,
+            "earliest_lock_vs_open_lean_vs_delta": "",
+            "earliest_lock_vs_open_lean_vs_delta_warn": False,
             "expiring_soon": False,
         }
 
@@ -37144,6 +37184,8 @@ def build_min_hold_lock_glance(
             "earliest_lock_vs_open_delta_pp": None,
             "earliest_lock_vs_open_delta_severity": "",
             "earliest_lock_vs_open_delta_warn": False,
+            "earliest_lock_vs_open_lean_vs_delta": "",
+            "earliest_lock_vs_open_lean_vs_delta_warn": False,
             "expiring_soon": False,
         }
     locked_eur = min_hold_locked_eur(locked_rows)
@@ -37179,6 +37221,9 @@ def build_min_hold_lock_glance(
     ) = min_hold_earliest_lock_vs_open_delta(
         earliest_lean, earliest_pct, earliest_of_open_pct
     )
+    earliest_lvd, earliest_lvd_warn = min_hold_earliest_lock_vs_open_lean_vs_delta(
+        earliest_lean, earliest_delta_sev
+    )
     earliest_bit = _min_hold_earliest_bit(
         earliest["symbol"],
         left_txt,
@@ -37189,6 +37234,7 @@ def build_min_hold_lock_glance(
         earliest_of_open_sev,
         earliest_lean,
         earliest_delta,
+        earliest_lvd,
     )
     # tradermonty #700/#655: refuse bool expiry — True→1s warn invents unlocks-soon.
     if expiry_warn_seconds is None or not _finite_signed(expiry_warn_seconds):
@@ -37262,6 +37308,8 @@ def build_min_hold_lock_glance(
         "earliest_lock_vs_open_delta_pp": earliest_delta_pp,
         "earliest_lock_vs_open_delta_severity": earliest_delta_sev,
         "earliest_lock_vs_open_delta_warn": earliest_delta_warn,
+        "earliest_lock_vs_open_lean_vs_delta": earliest_lvd,
+        "earliest_lock_vs_open_lean_vs_delta_warn": earliest_lvd_warn,
         "expiring_soon": expiring,
     }
 
