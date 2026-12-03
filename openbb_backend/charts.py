@@ -3065,7 +3065,9 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
         "session_glance": build_session_glance(),
         "equity_hours_glance": build_equity_hours_glance(),
         "breakout_guard_glance": build_breakout_guard_glance(),
-        "loss_rotation_glance": build_loss_rotation_glance(),
+        "loss_rotation_glance": build_loss_rotation_glance(
+            ref_eur=next_buy_g.get("eur") if isinstance(next_buy_g, dict) else None
+        ),
         "stale_rotation_glance": build_stale_rotation_glance(),
         "book_posture_glance": _book_posture_glance_from_data(data_dir),
         "junk_filter_glance": build_junk_filter_glance(),

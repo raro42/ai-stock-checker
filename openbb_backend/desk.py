@@ -28450,20 +28450,38 @@ def _clip_loss_rotation_line(text: object, n: object = None) -> str:
 
 def build_loss_rotation_glance(
     *,
+    ref_eur: object = None,
     line_n: object = None,
 ) -> dict[str, Any]:
     """No-loss-rotation honesty (portfolio AI / tradermonty risk UX; display only).
 
     Scan rotation never sells losers to chase new names (ESP/BANK lesson).
     Winners need rotate ≥ DEFAULT_ROTATE_MIN_PROFIT_PCT; overweight trims
-    prefer winners first. Pairs with exit_policy glance — not a new gate.
+    prefer winners first. When ``ref_eur`` is a readable next-buy notional,
+    also speak the rotate hurdle € so bare % does not hide euro depth after
+    exit-policy rotate €·% (portfolio AI count≠€ / speak-both-sides).
+    Pairs with exit_policy glance — not a new gate.
     """
     from stock_checker.exit_policy import DEFAULT_ROTATE_MIN_PROFIT_PCT
+    from stock_checker.technical_indicators import _finite_signed
 
     rot = float(DEFAULT_ROTATE_MIN_PROFIT_PCT)
-    line = (
-        f"no loss-rotation · rotate winners ≥+{rot:g}% · overweight trims winners first"
-    )
+    # True→€1 must not invent rotate euros from bool/gap ref notional.
+    ref: float | None = None
+    if (
+        ref_eur is not None
+        and not isinstance(ref_eur, bool)
+        and _finite_signed(ref_eur)
+    ):
+        raw_ref = float(ref_eur)  # type: ignore[arg-type]
+        if raw_ref > 0:
+            ref = raw_ref
+    rot_eur = round(ref * rot / 100.0, 2) if ref is not None else None
+    if rot_eur is not None:
+        rot_bit = f"rotate winners ≥+{rot:g}% · ~€{rot_eur:,.0f}"
+    else:
+        rot_bit = f"rotate winners ≥+{rot:g}%"
+    line = f"no loss-rotation · {rot_bit} · overweight trims winners first"
     # True→1 must not invent a one-char Protect strip via line[:True]
     # (breakout-guard / equity-hours peers — truncate was still bare [:95]+…).
     line = _clip_loss_rotation_line(line, line_n)
@@ -28472,6 +28490,8 @@ def build_loss_rotation_glance(
         "tone": "protect",
         "line": line,
         "rotate_min_pct": rot,
+        "ref_eur": round(ref, 2) if ref is not None else None,
+        "rotate_min_eur": rot_eur,
         "loss_rotation": False,
     }
 
@@ -42422,7 +42442,9 @@ def load_desk_snapshot(
         "session_glance": build_session_glance(weekend=weekend),
         "equity_hours_glance": build_equity_hours_glance(),
         "breakout_guard_glance": build_breakout_guard_glance(),
-        "loss_rotation_glance": build_loss_rotation_glance(),
+        "loss_rotation_glance": build_loss_rotation_glance(
+            ref_eur=entry_size.get("eur") if isinstance(entry_size, dict) else None
+        ),
         "stale_rotation_glance": build_stale_rotation_glance(),
         "book_posture_glance": build_book_posture_glance(
             rows,
