@@ -17,6 +17,7 @@ from openbb_backend.desk import (
     build_min_hold_lock_glance,
     min_hold_book_eur,
     min_hold_earliest_eur,
+    min_hold_earliest_lock_vs_open_lean,
     min_hold_earliest_of_locked_pct,
     min_hold_earliest_of_open_pct,
     min_hold_earliest_of_open_share_severity,
@@ -287,8 +288,39 @@ def test_min_hold_earliest_eur() -> None:
     assert _min_hold_earliest_bit(
         "BTC-USD", "10m", 8_450.0, 41.0, "", 12.0, "quiet"
     ) == ("earliest BTC-USD · €8,450 · 41% of lock · quiet · 12% of open · 10m")
+    assert _min_hold_earliest_bit(
+        "BTC-USD",
+        "10m",
+        8_450.0,
+        100.0,
+        "hot",
+        12.0,
+        "quiet",
+        "lock vs open clash · of-lock hot · of-open quiet",
+    ) == (
+        "earliest BTC-USD · €8,450 · hot · 100% of lock · quiet · 12% of open · "
+        "lock vs open clash · of-lock hot · of-open quiet · 10m"
+    )
     assert _min_hold_earliest_bit("BTC-USD", "10m", True) == (  # type: ignore[arg-type]
         "earliest BTC-USD 10m"
+    )
+    assert min_hold_earliest_lock_vs_open_lean("", "quiet") == ("", False)
+    assert min_hold_earliest_lock_vs_open_lean("hot", "") == ("", False)
+    assert min_hold_earliest_lock_vs_open_lean("hot", "hot") == (
+        "lock vs open align · hot",
+        False,
+    )
+    assert min_hold_earliest_lock_vs_open_lean("quiet", "quiet") == (
+        "lock vs open align · quiet",
+        False,
+    )
+    assert min_hold_earliest_lock_vs_open_lean("hot", "quiet") == (
+        "lock vs open clash · of-lock hot · of-open quiet",
+        True,
+    )
+    assert min_hold_earliest_lock_vs_open_lean(True, "quiet") == (  # type: ignore[arg-type]
+        "",
+        False,
     )
 
     # Fat earliest vs tiny deeper lock — clock alone looked equal;
@@ -317,11 +349,14 @@ def test_min_hold_earliest_eur() -> None:
     assert g["earliest_share_severity"] == "hot"
     assert g["earliest_of_open_pct"] is None
     assert g["earliest_of_open_share_severity"] == ""
+    assert g["earliest_lock_vs_open_lean"] == ""
+    assert g["earliest_lock_vs_open_lean_warn"] is False
     assert "earliest FAT · €40,000 · hot · 99% of lock ·" in g["line"]
     assert "% of open" not in g["line"]
     assert "True" not in g["line"]
 
     # Of-lock heat with free capital — of-lock alone hid thin of-open share.
+    # Mid of-open (40%) stays silent → lean needs both severities.
     diluted = build_min_hold_lock_glance(
         [
             {
@@ -344,10 +379,63 @@ def test_min_hold_earliest_eur() -> None:
     assert diluted["earliest_share_severity"] == "hot"
     assert diluted["earliest_of_open_pct"] == 40.0
     assert diluted["earliest_of_open_share_severity"] == ""
+    assert diluted["earliest_lock_vs_open_lean"] == ""
     assert (
         "earliest LOCK · €40,000 · hot · 100% of lock · 40% of open ·"
         in diluted["line"]
     )
+
+    # Of-lock hot + of-open quiet — heat hid thin book share (lean clash).
+    clash = build_min_hold_lock_glance(
+        [
+            {
+                "symbol": "LOCK",
+                "held_seconds": 20 * 3600,
+                "market_value": 20_000.0,
+            },
+            {
+                "symbol": "FREE",
+                "held_seconds": 100_000,
+                "market_value": 80_000.0,
+            },
+        ],
+        min_hold_hours=24,
+        line_n=280,
+    )
+    assert clash["earliest_share_severity"] == "hot"
+    assert clash["earliest_of_open_pct"] == 20.0
+    assert clash["earliest_of_open_share_severity"] == "quiet"
+    assert clash["earliest_lock_vs_open_lean"] == (
+        "lock vs open clash · of-lock hot · of-open quiet"
+    )
+    assert clash["earliest_lock_vs_open_lean_warn"] is True
+    assert "hot · 100% of lock · quiet · 20% of open" in clash["line"]
+    assert "lock vs open clash · of-lock hot · of-open quiet" in clash["line"]
+
+    # Both hot — unlock frees most of trap and most of open book (align).
+    align = build_min_hold_lock_glance(
+        [
+            {
+                "symbol": "LOCK",
+                "held_seconds": 20 * 3600,
+                "market_value": 60_000.0,
+            },
+            {
+                "symbol": "FREE",
+                "held_seconds": 100_000,
+                "market_value": 10_000.0,
+            },
+        ],
+        min_hold_hours=24,
+        line_n=280,
+    )
+    assert align["earliest_share_severity"] == "hot"
+    assert align["earliest_of_open_pct"] == 100.0 * 60_000.0 / 70_000.0
+    assert align["earliest_of_open_share_severity"] == "hot"
+    assert align["earliest_lock_vs_open_lean"] == "lock vs open align · hot"
+    assert align["earliest_lock_vs_open_lean_warn"] is False
+    assert "hot · 100% of lock · hot · 86% of open" in align["line"]
+    assert "lock vs open align · hot" in align["line"]
 
     bool_earliest = build_min_hold_lock_glance(
         [
