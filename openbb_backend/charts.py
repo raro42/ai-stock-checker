@@ -2624,14 +2624,18 @@ def _gate_roles_glance_from_config(data_dir: Path) -> dict[str, Any]:
     )
 
 
-def _crypto_policy_glance_from_portfolio(portfolio: dict[str, Any]) -> dict[str, Any]:
+def _crypto_policy_glance_from_portfolio(
+    portfolio: dict[str, Any],
+    *,
+    ref_eur: object = None,
+) -> dict[str, Any]:
     """Live crypto slot line from portfolio holdings (display only)."""
     from openbb_backend.desk import build_crypto_policy_glance
 
     # Usable qty·avg only — bare keys invent crypto slot full from bool/gap
     # lots (open-slot / listed-fund / Overview peer).
     rows = [{"symbol": sym} for sym in _usable_open_symbols(portfolio)]
-    return build_crypto_policy_glance(rows)
+    return build_crypto_policy_glance(rows, ref_eur=ref_eur)
 
 
 def _book_limits_glance_from_config(data_dir: Path) -> dict[str, Any]:
@@ -3045,7 +3049,10 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
         "entry_gates_glance": _entry_gates_glance_from_config(data_dir),
         "calm_streak_glance": _calm_streak_glance_from_data(data_dir),
         "promote_ab_glance": _promote_ab_glance_from_data(data_dir),
-        "crypto_policy_glance": _crypto_policy_glance_from_portfolio(portfolio),
+        "crypto_policy_glance": _crypto_policy_glance_from_portfolio(
+            portfolio,
+            ref_eur=next_buy_g.get("eur") if isinstance(next_buy_g, dict) else None,
+        ),
         "exit_policy_glance": build_exit_policy_glance(
             ref_eur=next_buy_g.get("eur") if isinstance(next_buy_g, dict) else None
         ),

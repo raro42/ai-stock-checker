@@ -30,6 +30,38 @@ def test_crypto_policy_glance_slot_open() -> None:
     assert "±10%" in g["line"]
     assert g["designed_rr"] == 1.0
     assert "RR 1" in g["line"]
+    assert g["ref_eur"] is None
+    assert g["take_profit_eur"] is None
+    assert g["stop_loss_eur"] is None
+    assert "~€" not in g["line"]
+
+
+def test_crypto_policy_glance_speaks_euro_beside_pct() -> None:
+    """Bare ±10% hid ~next-buy euro payoff/risk (portfolio AI count≠€)."""
+    g = build_crypto_policy_glance([], ref_eur=10_000)
+    assert g["ready"] is True
+    assert g["ref_eur"] == 10_000.0
+    assert g["take_profit_pct"] == 10.0
+    assert g["stop_loss_pct"] == 10.0
+    assert g["take_profit_eur"] == 1_000.0
+    assert g["stop_loss_eur"] == 1_000.0
+    assert "exits ±10% · ~€1,000" in g["line"]
+    assert "RR 1" in g["line"]
+
+
+def test_crypto_policy_glance_refuses_bool_ref_eur() -> None:
+    """True→€1 must not invent crypto exit euros from a bool next-buy notional."""
+    g = build_crypto_policy_glance([], ref_eur=True)
+    assert g["ref_eur"] is None
+    assert g["take_profit_eur"] is None
+    assert g["stop_loss_eur"] is None
+    assert "~€" not in g["line"]
+    g0 = build_crypto_policy_glance([], ref_eur=0)
+    assert g0["ref_eur"] is None
+    assert "~€" not in g0["line"]
+    g_neg = build_crypto_policy_glance([], ref_eur=-500)
+    assert g_neg["ref_eur"] is None
+    assert "~€" not in g_neg["line"]
 
 
 def test_crypto_policy_glance_slot_full() -> None:

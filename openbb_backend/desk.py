@@ -34027,6 +34027,7 @@ def build_crypto_policy_glance(
     holdings: list[Any] | None,
     *,
     max_crypto: int | None = None,
+    ref_eur: object = None,
     symbols_n: object = None,
     line_n: object = None,
 ) -> dict[str, Any]:
@@ -34034,7 +34035,9 @@ def build_crypto_policy_glance(
 
     Screener may list crypto leaders for research. Live buys stay BTC/ETH only,
     max one crypto slot, wider ±10% exits (designed RR 1.0 — staskh ratio docs).
-    Not a new entry gate.
+    When ``ref_eur`` is a readable next-buy notional, also speak exit € so bare
+    ±10% does not hide payoff/risk depth after stock TP/SL €·% (portfolio AI
+    count≠€ / speak-both-sides). Not a new entry gate.
     """
     from stock_checker.crypto_policy import (
         CRYPTO_STOP_LOSS_PCT,
@@ -34054,6 +34057,9 @@ def build_crypto_policy_glance(
         "cap": 0,
         "slot_open": False,
         "symbols": [],
+        "ref_eur": None,
+        "take_profit_eur": None,
+        "stop_loss_eur": None,
     }
     if holdings is None or not isinstance(holdings, list):
         return empty
@@ -34081,6 +34087,19 @@ def build_crypto_policy_glance(
     slot_open = n < cap
     tp = float(CRYPTO_TAKE_PROFIT_PCT)
     sl = float(CRYPTO_STOP_LOSS_PCT)
+    # True→€1 must not invent example exit euros from bool/gap ref notional
+    # (exit-policy TP/SL €·% peer).
+    ref: float | None = None
+    if (
+        ref_eur is not None
+        and not isinstance(ref_eur, bool)
+        and _finite_signed(ref_eur)
+    ):
+        raw_ref = float(ref_eur)  # type: ignore[arg-type]
+        if raw_ref > 0:
+            ref = raw_ref
+    tp_eur = round(ref * tp / 100.0, 2) if ref is not None else None
+    sl_eur = round(ref * sl / 100.0, 2) if ref is not None else None
     if n > cap:
         tone = "warn"
         status = f"over cap {n}/{cap}"
@@ -34090,7 +34109,18 @@ def build_crypto_policy_glance(
     else:
         tone = "full"
         status = f"slot full {n}/{cap}"
-    exits = f"exits ±{tp:g}%" if tp == sl else f"exits +{tp:g}%/−{sl:g}%"
+    if tp == sl:
+        if tp_eur is not None:
+            exits = f"exits ±{tp:g}% · ~€{tp_eur:,.0f}"
+        else:
+            exits = f"exits ±{tp:g}%"
+    elif tp_eur is not None and sl_eur is not None:
+        exits = (
+            f"exits +{tp:g}% · ~€{tp_eur:,.0f}/"
+            f"−{sl:g}% · ~€{sl_eur:,.0f}"
+        )
+    else:
+        exits = f"exits +{tp:g}%/−{sl:g}%"
     designed_rr = round(tp / sl, 2) if sl > 0 else None
     rr_bit = f" · RR {designed_rr:g}" if designed_rr is not None else ""
     line = f"{status} · BTC/ETH only · {exits}{rr_bit}"
@@ -34109,6 +34139,11 @@ def build_crypto_policy_glance(
         "slot_open": slot_open,
         "symbols": held,
         "designed_rr": designed_rr,
+        "take_profit_pct": tp,
+        "stop_loss_pct": sl,
+        "ref_eur": round(ref, 2) if ref is not None else None,
+        "take_profit_eur": tp_eur,
+        "stop_loss_eur": sl_eur,
     }
 
 
@@ -42357,7 +42392,10 @@ def load_desk_snapshot(
             data_dir=ledger,
             open_positions=len(rows),
         ),
-        "crypto_policy_glance": build_crypto_policy_glance(rows),
+        "crypto_policy_glance": build_crypto_policy_glance(
+            rows,
+            ref_eur=entry_size.get("eur") if isinstance(entry_size, dict) else None,
+        ),
         "exit_policy_glance": build_exit_policy_glance(
             ref_eur=entry_size.get("eur") if isinstance(entry_size, dict) else None
         ),
