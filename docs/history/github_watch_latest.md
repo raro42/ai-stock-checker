@@ -1,11 +1,11 @@
-# GitHub idea watch — 2026-12-03T05:47:45Z
+# GitHub idea watch — 2026-12-03T08:08:42Z
 
 Curated external repos. Adapt **one** transferable pattern at a time; re-benchmark before adopting.
 
 - Repos watched: **15**
-- Checked this run: **1** · skipped (not due): **14**
+- Checked this run: **2** · skipped (not due): **13**
 - Repos with new activity: **0**
-- Next loop sleep: **5235s** (cadence-aware)
+- Next loop sleep: **900s** (cadence-aware)
 
 _No new commits/releases since last check._
 
@@ -22,7 +22,7 @@ _No new commits/releases since last check._
 - Watch reason: Trading skills + risk/portfolio report patterns (IBKR-heavy — ideas only, no live broker wiring)
 - Claude powered advisor system for option traders
 - Stars: 428 · pushed: 2026-11-30T19:46:03Z · branch: `main`
-- Cadence: ~88.43 commits/day (avg gap 0.3h) · recheck every 3h · next 2026-12-03T07:15:00Z
+- Cadence: ~88.43 commits/day (avg gap 0.3h) · recheck every 3h · next 2026-12-03T10:15:00Z
 - Status: **skipped** (not due yet)
 
 ### [mphinance/alpha-skills](https://github.com/mphinance/alpha-skills)
@@ -36,8 +36,8 @@ _No new commits/releases since last check._
 - Watch reason: Stock screener patterns and signals UX
 - CANSLIM & Minervini stock screener for 12 markets (US, China, HK, Japan, India, Korea, Taiwan & more). 80+ filters, StockBee-style breadth, group rankings, theme discovery and an AI research chatbot. Free daily static site + MCP server.
 - Stars: 434 · pushed: 2026-12-02T15:50:06Z · branch: `main`
-- Cadence: ~12.46 commits/day (avg gap 1.9h) · recheck every 3h · next 2026-12-03T08:02:47Z
-- Status: **skipped** (not due yet)
+- Cadence: ~12.46 commits/day (avg gap 1.9h) · recheck every 3h · next 2026-12-03T11:08:41Z
+- Status: due but `pushed_at` unchanged — no deep fetch
 
 ### [MonsterDeveloper/simple-stock-screener](https://github.com/MonsterDeveloper/simple-stock-screener)
 - Watch reason: Minimal screener — learn from simplicity
@@ -78,13 +78,13 @@ _No new commits/releases since last check._
 - Watch reason: Screener implementation variants
 - A tool that helps scanning, filtering and ranking a list of stocks 
 - Stars: 0 · pushed: 2023-08-13T19:18:50Z · branch: `main`
-- Cadence: ~17.44 commits/day (avg gap 1.4h) · recheck every 3h · next 2026-12-03T08:02:47Z
-- Status: **skipped** (not due yet)
+- Cadence: ~17.44 commits/day (avg gap 1.4h) · recheck every 3h · next 2026-12-03T11:08:41Z
+- Status: due but `pushed_at` unchanged — no deep fetch
 
 ### [ba1int/stock_screener](https://github.com/ba1int/stock_screener)
 - Watch reason: Screener implementation variants
 - Stars: 38 · pushed: 2025-04-08T10:45:11Z · branch: `main`
-- Cadence: ~3.29 commits/day (avg gap 7.3h) · recheck every 3h · next 2026-12-03T07:38:41Z
+- Cadence: ~3.29 commits/day (avg gap 7.3h) · recheck every 3h · next 2026-12-03T11:32:22Z
 - Status: **skipped** (not due yet)
 
 ### [simonchalder/Stock-Screener](https://github.com/simonchalder/Stock-Screener)
@@ -92,7 +92,7 @@ _No new commits/releases since last check._
 - Stock Screener compares company data against logical requirements to determine if a particular stock may be of interest to an investor.
 - Stars: 4 · pushed: 2021-03-21T12:59:47Z · branch: `main`
 - Cadence: ~3.43 commits/day (avg gap 7.0h) · recheck every 3h · next 2026-12-03T09:17:37Z
-- Status: due but `pushed_at` unchanged — no deep fetch
+- Status: **skipped** (not due yet)
 
 ### [m-turnergane/stock-screener](https://github.com/m-turnergane/stock-screener)
 - Watch reason: Screener implementation variants

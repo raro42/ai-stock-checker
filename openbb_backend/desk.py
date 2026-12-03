@@ -36552,6 +36552,39 @@ def _clip_min_hold_lock_line(text: object, n: object = None) -> str:
     return s[: ceiling - 1] + "…"
 
 
+def min_hold_locked_eur(
+    locked_rows: list[Mapping[str, Any]] | list[dict[str, Any]] | None,
+) -> float | None:
+    """Sum readable locked MV €; None when every sleeve is gap/bool.
+
+    Lot count alone hid how much capital sits inside min-hold (portfolio AI
+    count≠€ after stuck-capital total €). Never invent ``True→€1`` / calm €0.
+    Not a gate.
+    """
+    from stock_checker.risk_halts import _holding_money
+
+    if not isinstance(locked_rows, list) or not locked_rows:
+        return None
+    total = 0.0
+    any_ok = False
+    for row in locked_rows:
+        if not isinstance(row, Mapping):
+            continue
+        mv = _holding_money(row.get("market_value"))
+        if mv is None:
+            continue
+        total += float(mv)
+        any_ok = True
+    return total if any_ok else None
+
+
+def _min_hold_locked_eur_bit(total: float | None) -> str:
+    """Compact locked-capital € bit (display only); empty when unreadable."""
+    if total is None:
+        return ""
+    return f"€{total:,.0f} locked"
+
+
 def build_min_hold_lock_glance(
     holdings: list[dict[str, Any]] | None,
     *,
@@ -36565,6 +36598,8 @@ def build_min_hold_lock_glance(
     Warns when the earliest lot unlocks within one scan interval.
     Open lots with missing ``held_seconds`` speak ``N no entry`` (A7 + order-
     lifecycle UNKNOWN) — silent skip used to hide unproven hold age.
+    Locked lot count also speaks readable MV € so fat mild locks are not
+    quieter than tiny deep ones (portfolio AI count≠€ / speak-both-sides).
     Anti-churn packaging honesty — not a new gate.
     """
     from stock_checker.exit_policy import _coerce_hold_seconds
@@ -36582,6 +36617,7 @@ def build_min_hold_lock_glance(
         "locked": 0,
         "timed": 0,
         "ghost": 0,
+        "locked_eur": None,
         "min_hold_hours": hold_h,
         "earliest_symbol": "",
         "earliest_left": "",
@@ -36608,7 +36644,14 @@ def build_min_hold_lock_glance(
             ghost_n += 1
             continue
         left = max(0.0, hold_s - held_s)
-        timed.append({"symbol": sym, "left": left, "past": left <= 0.0})
+        timed.append(
+            {
+                "symbol": sym,
+                "left": left,
+                "past": left <= 0.0,
+                "market_value": r.get("market_value"),
+            }
+        )
     if not timed and ghost_n <= 0:
         return empty
     hold_txt = f"{hold_h:g}h" if hold_h else "min-hold"
@@ -36627,6 +36670,7 @@ def build_min_hold_lock_glance(
             "locked": 0,
             "timed": 0,
             "ghost": ghost_n,
+            "locked_eur": None,
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
@@ -36651,11 +36695,14 @@ def build_min_hold_lock_glance(
             "locked": 0,
             "timed": timed_n,
             "ghost": ghost_n,
+            "locked_eur": None,
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
             "expiring_soon": False,
         }
+    locked_eur = min_hold_locked_eur(locked_rows)
+    locked_eur_bit = _min_hold_locked_eur_bit(locked_eur)
     locked_rows.sort(key=lambda t: t["left"])
     earliest = locked_rows[0]
     left_txt = _fmt_hold(float(earliest["left"]))
@@ -36667,10 +36714,11 @@ def build_min_hold_lock_glance(
     expiring = _cooldown_expiring_soon(
         float(earliest["left"]), warn_seconds=warn_sec
     )
-    line = (
-        f"{locked_n}/{timed_n} in min-hold lock ({hold_txt}) · "
-        f"earliest {earliest['symbol']} {left_txt}"
-    )
+    # Count alone hid fat locked sleeves (stuck-capital total € peer).
+    lock_core = f"{locked_n}/{timed_n} in min-hold lock ({hold_txt})"
+    if locked_eur_bit:
+        lock_core = f"{lock_core} · {locked_eur_bit}"
+    line = f"{lock_core} · earliest {earliest['symbol']} {left_txt}"
     if expiring:
         tone = "expiring"
         line = f"{line} · unlocks soon"
@@ -36695,6 +36743,7 @@ def build_min_hold_lock_glance(
         "locked": locked_n,
         "timed": timed_n,
         "ghost": ghost_n,
+        "locked_eur": locked_eur,
         "min_hold_hours": hold_h,
         "earliest_symbol": str(earliest["symbol"]),
         "earliest_left": left_txt,
