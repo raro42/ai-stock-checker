@@ -13,7 +13,9 @@ from openbb_backend.desk import (
     _min_hold_locked_eur_bit,
     apply_min_hold_lock_fields,
     build_min_hold_lock_glance,
+    min_hold_free_share_severity,
     min_hold_locked_eur,
+    min_hold_locked_share_severity,
     min_hold_of_open_pct,
 )
 
@@ -76,7 +78,8 @@ def test_min_hold_lock_glance_all_unlocked_free_eur() -> None:
     assert g["free_eur"] == 62_000.0
     assert g["open_eur"] == 62_000.0
     assert g["free_pct"] == 100.0
-    assert "€62,000 · 100% free" in g["line"]
+    assert g["free_share_severity"] == "strong"
+    assert "€62,000 · strong · 100% free" in g["line"]
     assert "rotate/trim OK" in g["line"]
 
 
@@ -145,11 +148,52 @@ def test_min_hold_lock_glance_locked_eur() -> None:
     assert g["open_eur"] == 70_450.0
     assert g["locked_pct"] == 100.0 * 20_450.0 / 70_450.0
     assert g["free_pct"] == 100.0 * 50_000.0 / 70_450.0
+    # Mid band (29%/71%) stays silent on severity — bare % is enough.
+    assert g["locked_share_severity"] == ""
+    assert g["free_share_severity"] == ""
     assert "€20,450 · 29% locked" in g["line"]
     assert "€50,000 · 71% free" in g["line"]
     assert "2/3 in min-hold lock" in g["line"]
     # Past-unlock MSFT MV must not enter the locked sum.
     assert "€70" not in g["line"]
+
+
+def test_min_hold_lock_glance_share_severity() -> None:
+    """portfolio AI + xang1234: bare locked/free % hid trap heat vs free remainder."""
+    assert min_hold_locked_share_severity(None) == ""
+    assert min_hold_locked_share_severity(True) == ""  # type: ignore[arg-type]
+    assert min_hold_locked_share_severity(50.0) == "hot"
+    assert min_hold_locked_share_severity(25.0) == "quiet"
+    assert min_hold_locked_share_severity(40.0) == ""
+    assert min_hold_free_share_severity(None) == ""
+    assert min_hold_free_share_severity(True) == ""  # type: ignore[arg-type]
+    assert min_hold_free_share_severity(75.0) == "strong"
+    assert min_hold_free_share_severity(49.0) == "thin"
+    assert min_hold_free_share_severity(60.0) == ""
+    assert _min_hold_locked_eur_bit(1000.0, 70.0, "hot") == "€1,000 · hot · 70% locked"
+    assert _min_hold_free_eur_bit(1000.0, 30.0, "thin") == "€1,000 · thin · 30% free"
+
+    g = build_min_hold_lock_glance(
+        [
+            {
+                "symbol": "LOCK",
+                "held_seconds": 600,
+                "market_value": 70_000.0,
+            },
+            {
+                "symbol": "FREE",
+                "held_seconds": 100_000,
+                "market_value": 30_000.0,
+            },
+        ],
+        min_hold_hours=24,
+    )
+    assert g["locked_pct"] == 70.0
+    assert g["free_pct"] == 30.0
+    assert g["locked_share_severity"] == "hot"
+    assert g["free_share_severity"] == "thin"
+    assert "€70,000 · hot · 70% locked" in g["line"]
+    assert "€30,000 · thin · 30% free" in g["line"]
 
 
 def test_min_hold_of_open_pct_refuses_bool() -> None:
@@ -207,8 +251,10 @@ def test_min_hold_locked_eur_refuses_bool() -> None:
     assert g["locked_eur"] == 9_999.0
     assert g["free_eur"] == 4_321.0
     assert g["open_eur"] == 14_320.0
-    assert "€9,999 · 70% locked" in g["line"]
-    assert "€4,321 · 30% free" in g["line"]
+    assert g["locked_share_severity"] == "hot"
+    assert g["free_share_severity"] == "thin"
+    assert "€9,999 · hot · 70% locked" in g["line"]
+    assert "€4,321 · thin · 30% free" in g["line"]
     assert "True" not in g["line"]
 
 

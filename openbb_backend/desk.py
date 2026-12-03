@@ -36595,18 +36595,58 @@ def min_hold_of_open_pct(
     return 100.0 * float(part) / float(open_mv)
 
 
+# Locked share of timed open book. Hot ≥50% · quiet ≤25% (dup-waste peer);
+# mid % stays silent. Absolute €·% ≠ whether most capital is still trapped.
+MIN_HOLD_LOCKED_SHARE_HOT = 50.0
+MIN_HOLD_LOCKED_SHARE_QUIET = 25.0
+# Free share of timed open book. Strong ≥75% · thin <50% (unique-share peer);
+# mid % stays silent. Locked heat ≠ free remainder ownership.
+MIN_HOLD_FREE_SHARE_STRONG = 75.0
+MIN_HOLD_FREE_SHARE_THIN = 50.0
+
+
+def min_hold_locked_share_severity(pct: float | None) -> str:
+    """hot|quiet|"" for locked% of open; bool/gap → silent. Display only."""
+    p = _fill_signed(pct)
+    if p is None:
+        return ""
+    if float(p) >= MIN_HOLD_LOCKED_SHARE_HOT:
+        return "hot"
+    if float(p) <= MIN_HOLD_LOCKED_SHARE_QUIET:
+        return "quiet"
+    return ""
+
+
+def min_hold_free_share_severity(pct: float | None) -> str:
+    """strong|thin|"" for free% of open; bool/gap → silent. Display only."""
+    p = _fill_signed(pct)
+    if p is None:
+        return ""
+    if float(p) >= MIN_HOLD_FREE_SHARE_STRONG:
+        return "strong"
+    if float(p) < MIN_HOLD_FREE_SHARE_THIN:
+        return "thin"
+    return ""
+
+
 def _min_hold_locked_eur_bit(
     total: float | None,
     pct: float | None = None,
+    severity: str = "",
 ) -> str:
     """Compact locked-capital €·% bit (display only); empty when unreadable."""
     e = _fill_signed(total)
     p = _fill_signed(pct)
+    sev = str(severity or "").strip()
     if e is not None and p is not None:
+        if sev:
+            return f"€{e:,.0f} · {sev} · {p:.0f}% locked"
         return f"€{e:,.0f} · {p:.0f}% locked"
     if e is not None:
         return f"€{e:,.0f} locked"
     if p is not None:
+        if sev:
+            return f"{sev} · {p:.0f}% locked"
         return f"{p:.0f}% locked"
     return ""
 
@@ -36614,15 +36654,21 @@ def _min_hold_locked_eur_bit(
 def _min_hold_free_eur_bit(
     total: float | None,
     pct: float | None = None,
+    severity: str = "",
 ) -> str:
     """Compact past-unlock free €·% bit (display only); empty when unreadable."""
     e = _fill_signed(total)
     p = _fill_signed(pct)
+    sev = str(severity or "").strip()
     if e is not None and p is not None:
+        if sev:
+            return f"€{e:,.0f} · {sev} · {p:.0f}% free"
         return f"€{e:,.0f} · {p:.0f}% free"
     if e is not None:
         return f"€{e:,.0f} free"
     if p is not None:
+        if sev:
+            return f"{sev} · {p:.0f}% free"
         return f"{p:.0f}% free"
     return ""
 
@@ -36643,8 +36689,10 @@ def build_min_hold_lock_glance(
     Locked lot count also speaks readable MV €·% of timed open book so fat
     mild locks are not quieter than tiny deep ones (portfolio AI count≠€).
     Past-unlock free €·% speaks beside locked so rotate/trim OK is not
-    count-only (speak-both-sides). Anti-churn packaging honesty — not a
-    new gate.
+    count-only (speak-both-sides). Locked/free share severity
+    (hot|quiet / strong|thin) speaks when ownership leaves the mid band
+    so bare % alone does not hide trap heat. Anti-churn packaging honesty
+    — not a new gate.
     """
     from stock_checker.exit_policy import _coerce_hold_seconds
     from stock_checker.technical_indicators import _finite_signed
@@ -36666,6 +36714,8 @@ def build_min_hold_lock_glance(
         "open_eur": None,
         "locked_pct": None,
         "free_pct": None,
+        "locked_share_severity": "",
+        "free_share_severity": "",
         "min_hold_hours": hold_h,
         "earliest_symbol": "",
         "earliest_left": "",
@@ -36723,6 +36773,8 @@ def build_min_hold_lock_glance(
             "open_eur": None,
             "locked_pct": None,
             "free_pct": None,
+            "locked_share_severity": "",
+            "free_share_severity": "",
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
@@ -36736,7 +36788,8 @@ def build_min_hold_lock_glance(
     open_eur = min_hold_locked_eur(timed)
     free_eur = min_hold_locked_eur(free_rows)
     free_pct = min_hold_of_open_pct(free_eur, open_eur)
-    free_eur_bit = _min_hold_free_eur_bit(free_eur, free_pct)
+    free_sev = min_hold_free_share_severity(free_pct)
+    free_eur_bit = _min_hold_free_eur_bit(free_eur, free_pct, free_sev)
     if locked_n <= 0:
         if ghost_n > 0:
             line = f"all {timed_n} past min-hold ({hold_txt})"
@@ -36763,6 +36816,8 @@ def build_min_hold_lock_glance(
             "open_eur": open_eur,
             "locked_pct": None,
             "free_pct": free_pct,
+            "locked_share_severity": "",
+            "free_share_severity": free_sev,
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
@@ -36770,7 +36825,8 @@ def build_min_hold_lock_glance(
         }
     locked_eur = min_hold_locked_eur(locked_rows)
     locked_pct = min_hold_of_open_pct(locked_eur, open_eur)
-    locked_eur_bit = _min_hold_locked_eur_bit(locked_eur, locked_pct)
+    locked_sev = min_hold_locked_share_severity(locked_pct)
+    locked_eur_bit = _min_hold_locked_eur_bit(locked_eur, locked_pct, locked_sev)
     locked_rows.sort(key=lambda t: t["left"])
     earliest = locked_rows[0]
     left_txt = _fmt_hold(float(earliest["left"]))
@@ -36784,7 +36840,8 @@ def build_min_hold_lock_glance(
     )
     # Count alone hid fat locked sleeves (stuck-capital total € peer);
     # locked-only hid past-unlock capital free to rotate/trim; bare € hid
-    # share of timed open book (cash/deployed €·% peer).
+    # share of timed open book (cash/deployed €·% peer); bare % hid
+    # whether most open capital is still trapped (dup/unique severity peer).
     lock_core = f"{locked_n}/{timed_n} in min-hold lock ({hold_txt})"
     if locked_eur_bit:
         lock_core = f"{lock_core} · {locked_eur_bit}"
@@ -36820,6 +36877,8 @@ def build_min_hold_lock_glance(
         "open_eur": open_eur,
         "locked_pct": locked_pct,
         "free_pct": free_pct,
+        "locked_share_severity": locked_sev,
+        "free_share_severity": free_sev,
         "min_hold_hours": hold_h,
         "earliest_symbol": str(earliest["symbol"]),
         "earliest_left": left_txt,
