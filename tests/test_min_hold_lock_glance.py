@@ -25,6 +25,7 @@ from openbb_backend.desk import (
     min_hold_earliest_of_open_share_severity,
     min_hold_earliest_share_severity,
     min_hold_free_share_severity,
+    min_hold_ghost_vs_lock_delta,
     min_hold_ghost_vs_lock_lean,
     min_hold_locked_eur,
     min_hold_locked_share_severity,
@@ -146,8 +147,37 @@ def test_min_hold_ghost_vs_lock_lean() -> None:
     )
     assert min_hold_ghost_vs_lock_lean(True, "hot") == ("", False)  # type: ignore[arg-type]
     assert min_hold_ghost_vs_lock_lean("hot", True) == ("", False)  # type: ignore[arg-type]
+    # Share Δ needs lean already spoken; mid band silent; bool refuse.
+    assert min_hold_ghost_vs_lock_delta("", 50.0, 20.0) == (
+        "",
+        None,
+        "",
+        False,
+    )
+    assert min_hold_ghost_vs_lock_delta(
+        "ghost vs lock clash · ghost hot · lock quiet", 50.0, 20.0
+    ) == ("Δ wide · +30pp", 30.0, "wide", True)
+    assert min_hold_ghost_vs_lock_delta(
+        "ghost vs lock align · hot", 100.0, 86.0
+    ) == ("", None, "", False)  # mid 14pp
+    assert min_hold_ghost_vs_lock_delta(
+        "ghost vs lock align · hot", 100.0, 70.0
+    ) == ("Δ wide · +30pp", 30.0, "wide", True)
+    assert min_hold_ghost_vs_lock_delta(
+        "ghost vs lock align · quiet", 20.0, 15.0
+    ) == ("Δ thin · +5pp", 5.0, "thin", False)
+    assert min_hold_ghost_vs_lock_delta(
+        "ghost vs lock align · quiet", True, 15.0  # type: ignore[arg-type]
+    ) == ("", None, "", False)
+    assert min_hold_ghost_vs_lock_delta(True, 50.0, 20.0) == (  # type: ignore[arg-type]
+        "",
+        None,
+        "",
+        False,
+    )
 
-    # Ghost hot (50% of book) + lock quiet (20% of timed) — absolute bits hid clash.
+    # Ghost hot (50% of book) + lock quiet (20% of timed) — absolute bits hid
+    # clash; lean alone hid +30pp ownership spread.
     clash = build_min_hold_lock_glance(
         [
             {
@@ -173,11 +203,16 @@ def test_min_hold_ghost_vs_lock_lean() -> None:
         "ghost vs lock clash · ghost hot · lock quiet"
     )
     assert clash["ghost_vs_lock_lean_warn"] is True
+    assert clash["ghost_vs_lock_delta"] == "Δ wide · +30pp"
+    assert clash["ghost_vs_lock_delta_pp"] == 30.0
+    assert clash["ghost_vs_lock_delta_severity"] == "wide"
+    assert clash["ghost_vs_lock_delta_warn"] is True
     assert clash["tone"] == "warn"
     assert "ghost vs lock clash · ghost hot · lock quiet" in clash["line"]
+    assert "Δ wide · +30pp" in clash["line"]
     assert "True" not in clash["line"]
 
-    # Mid ghost (40%) stays silent → lean needs both severities.
+    # Mid ghost (40%) stays silent → lean needs both severities → Δ silent.
     mid = build_min_hold_lock_glance(
         [
             {
@@ -199,7 +234,11 @@ def test_min_hold_ghost_vs_lock_lean() -> None:
     assert mid["ghost_share_severity"] == ""  # ~40% mid
     assert mid["ghost_vs_lock_lean"] == ""
     assert mid["ghost_vs_lock_lean_warn"] is False
+    assert mid["ghost_vs_lock_delta"] == ""
+    assert mid["ghost_vs_lock_delta_warn"] is False
     assert "ghost vs lock" not in mid["line"]
+    assert "Δ wide" not in mid["line"]
+    assert "Δ thin" not in mid["line"]
 
 
 def test_min_hold_lock_glance_all_unlocked() -> None:
