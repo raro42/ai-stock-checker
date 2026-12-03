@@ -92,6 +92,71 @@ def test_book_posture_glance_overweight_next_trim_winner() -> None:
     assert g["trim_symbol"] == "A"
     assert "next trim A" in g["line"]
     assert "winner" in g["line"]
+    assert "+0.5%" in g["line"]
+    assert g["trim_unrealized"] is None
+    assert g["trim_unrealized_pct"] == 0.5
+    assert g["trim_move"] == "+0.5%"
+
+
+def test_book_posture_glance_overweight_trim_speaks_euro_beside_pct() -> None:
+    """Bare trim % hid fat mild sleeves after stuck / holdings / from-buy €·%."""
+    hold = 100_000.0
+    rows = [
+        {
+            "symbol": "FAT",
+            "held_seconds": hold,
+            "unrealized_pct": 0.5,
+            "unrealized": 1200.0,
+        },
+        {
+            "symbol": "TINY",
+            "held_seconds": hold,
+            "unrealized_pct": 8.0,
+            "unrealized": 40.0,
+        },
+        {"symbol": "S2", "held_seconds": hold, "unrealized_pct": 2.0, "unrealized": 80.0},
+        {"symbol": "S3", "held_seconds": hold, "unrealized_pct": 3.0, "unrealized": 90.0},
+        {"symbol": "S4", "held_seconds": hold, "unrealized_pct": 4.0, "unrealized": 100.0},
+        {
+            "symbol": "LOSER",
+            "held_seconds": hold,
+            "unrealized_pct": -1.0,
+            "unrealized": -50.0,
+        },
+    ]
+    g = build_book_posture_glance(rows, max_positions=5, min_hold_hours=24)
+    assert g["posture"] == "overweight"
+    assert g["trim_symbol"] == "FAT"
+    assert g["trim_unrealized"] == 1200.0
+    assert g["trim_unrealized_pct"] == 0.5
+    assert g["trim_move"] == "€1,200 · +0.5%"
+    assert "€1,200 · +0.5%" in g["line"]
+    assert "winner" in g["line"]
+
+
+def test_book_posture_glance_refuses_bool_trim_euro() -> None:
+    """True→€1 must not invent trim euros beside an honest %."""
+    hold = 100_000.0
+    rows = [
+        {
+            "symbol": "A",
+            "held_seconds": hold,
+            "unrealized_pct": 0.5,
+            "unrealized": True,
+        },
+        {"symbol": "S2", "held_seconds": hold, "unrealized_pct": 2.0},
+        {"symbol": "S3", "held_seconds": hold, "unrealized_pct": 3.0},
+        {"symbol": "S4", "held_seconds": hold, "unrealized_pct": 4.0},
+        {"symbol": "S5", "held_seconds": hold, "unrealized_pct": 5.0},
+        {"symbol": "S6", "held_seconds": hold, "unrealized_pct": -1.0},
+    ]
+    g = build_book_posture_glance(rows, max_positions=5, min_hold_hours=24)
+    assert g["trim_symbol"] == "A"
+    assert g["trim_unrealized"] is None
+    assert g["trim_unrealized_pct"] == 0.5
+    assert g["trim_move"] == "+0.5%"
+    assert "€" not in g["line"]
+    assert "+0.5%" in g["line"]
 
 
 def test_book_posture_glance_refuses_bool_pct_for_trim() -> None:

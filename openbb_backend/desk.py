@@ -28632,8 +28632,11 @@ def build_book_posture_glance(
 
     Shows open / at_cap / overweight from ``book_action_mode`` with slot count.
     When overweight and ``suggest_trim``, names the next trim from
-    ``pick_overweight_trim_candidate`` (winners first). Charts may pass
-    ``suggest_trim=False`` when marks are cost-flat. Display only — not a new gate.
+    ``pick_overweight_trim_candidate`` (winners first). When the pick has a
+    readable open €, speak ``€N · ±P%`` so bare % does not hide fat mild
+    sleeves after stuck / holdings / from-buy €·% (portfolio AI count≠€ /
+    speak-both-sides). Charts may pass ``suggest_trim=False`` when marks are
+    cost-flat. Display only — not a new gate.
     """
     from stock_checker.exit_policy import (
         _coerce_hold_seconds,
@@ -28680,9 +28683,16 @@ def build_book_posture_glance(
                 pnl_raw = r.get("profit_pct")
             # Refuse bool/NaN — never invent True→+1% or flat 0% into trim.
             pnl = _coerce_profit_pct(pnl_raw)
+            # True→€1 must not invent trim euros (holdings / stuck €·% peer).
+            eur = _fill_signed(r.get("unrealized"))
             if held_s is None or pnl is None:
                 rows.append(
-                    {"symbol": sym, "hold_seconds": 0.0, "profit_pct": None}
+                    {
+                        "symbol": sym,
+                        "hold_seconds": 0.0,
+                        "profit_pct": None,
+                        "unrealized": eur,
+                    }
                 )
                 continue
             rows.append(
@@ -28690,6 +28700,7 @@ def build_book_posture_glance(
                     "symbol": sym,
                     "hold_seconds": held_s,
                     "profit_pct": pnl,
+                    "unrealized": eur,
                 }
             )
 
@@ -28698,6 +28709,9 @@ def build_book_posture_glance(
     slots = f"{open_n}/{max_n}"
     trim_sym = ""
     trim_why = ""
+    trim_eur: float | None = None
+    trim_pct: float | None = None
+    trim_move = ""
     if posture == "open":
         tone = "open"
         line = f"live {posture} {slots} · adds OK"
@@ -28713,24 +28727,39 @@ def build_book_posture_glance(
             if pick:
                 trim_sym = str(pick)
                 trim_why = str(why or "")
-                pnl_v = next(
-                    (
-                        r["profit_pct"]
-                        for r in rows
-                        if r["symbol"] == pick and r.get("profit_pct") is not None
-                    ),
+                picked = next(
+                    (r for r in rows if r["symbol"] == pick),
                     None,
                 )
+                pnl_v = (
+                    picked.get("profit_pct")
+                    if isinstance(picked, dict)
+                    else None
+                )
+                trim_pct = (
+                    float(pnl_v)
+                    if pnl_v is not None and not isinstance(pnl_v, bool)
+                    else None
+                )
+                trim_eur = (
+                    _fill_signed(picked.get("unrealized"))
+                    if isinstance(picked, dict)
+                    else None
+                )
                 kind = "winner" if "winner" in trim_why.lower() else "worst"
-                if pnl_v is None:
+                # Reuse holdings €·% bit — bare % hid fat mild trim sleeves.
+                trim_move = holdings_unrealized_move_bit(
+                    {"unrealized": trim_eur, "unrealized_pct": trim_pct}
+                )
+                if trim_move == "n/a":
                     line = (
                         f"live overweight {slots} · next trim {trim_sym} "
-                        f"(n/a% {kind})"
+                        f"(n/a {kind})"
                     )
                 else:
                     line = (
                         f"live overweight {slots} · next trim {trim_sym} "
-                        f"({float(pnl_v):+.1f}% {kind})"
+                        f"({trim_move} {kind})"
                     )
             else:
                 trim_why = str(why or "no trim candidates past min hold")
@@ -28750,6 +28779,9 @@ def build_book_posture_glance(
         "max_positions": max_n,
         "trim_symbol": trim_sym,
         "trim_why": trim_why,
+        "trim_unrealized": trim_eur,
+        "trim_unrealized_pct": trim_pct,
+        "trim_move": trim_move,
         "modes": ("open", "at_cap", "overweight"),
         "overweight_scan_rotation": False,
         "overweight_new_buys": False,
