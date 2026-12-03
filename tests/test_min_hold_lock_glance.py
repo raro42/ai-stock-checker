@@ -10,6 +10,7 @@ from openbb_backend.desk import (
     _fmt_cooldown_left,
     _fmt_hold,
     _min_hold_free_eur_bit,
+    _min_hold_ghost_sfx,
     _min_hold_locked_eur_bit,
     apply_min_hold_lock_fields,
     build_min_hold_lock_glance,
@@ -31,9 +32,64 @@ def test_min_hold_lock_glance_all_ghost_no_entry() -> None:
     assert g["ready"] is True
     assert g["tone"] == "warn"
     assert g["ghost"] == 2
+    assert g["ghost_eur"] is None
     assert g["timed"] == 0
     assert "2 no entry" in g["line"]
     assert "hold age unknown" in g["line"]
+
+
+def test_min_hold_lock_glance_ghost_eur() -> None:
+    """portfolio AI count≠€: ghost lot count alone hid fat UNKNOWN capital."""
+    assert _min_hold_ghost_sfx(0, 1_000.0) == ""
+    assert _min_hold_ghost_sfx(2, None) == " · 2 no entry"
+    assert _min_hold_ghost_sfx(2, 12_345.0) == " · 2 no entry · €12,345"
+    assert _min_hold_ghost_sfx(1, True) == " · 1 no entry"  # type: ignore[arg-type]
+
+    g = build_min_hold_lock_glance(
+        [
+            {"symbol": "AAPL", "market_value": 12_000.0},
+            {"symbol": "MSFT", "market_value": 8_450.0},
+            {"symbol": "BOOL", "market_value": True},
+        ]
+    )
+    assert g["ready"] is True
+    assert g["tone"] == "warn"
+    assert g["ghost"] == 3
+    assert g["ghost_eur"] == 20_450.0
+    assert "3 no entry · €20,450 · hold age unknown" in g["line"]
+    assert "True" not in g["line"]
+
+    mixed = build_min_hold_lock_glance(
+        [
+            {
+                "symbol": "LOCK",
+                "held_seconds": 600,
+                "market_value": 5_000.0,
+            },
+            {"symbol": "GHOST", "market_value": 40_000.0},
+        ],
+        min_hold_hours=24,
+        line_n=160,  # default 96 clips earliest after ghost €
+    )
+    assert mixed["ghost"] == 1
+    assert mixed["ghost_eur"] == 40_000.0
+    assert "1 no entry · €40,000" in mixed["line"]
+    assert mixed["tone"] == "warn"
+    # Default ceiling still keeps ghost € before earliest (not count-only).
+    clipped = build_min_hold_lock_glance(
+        [
+            {
+                "symbol": "LOCK",
+                "held_seconds": 600,
+                "market_value": 5_000.0,
+            },
+            {"symbol": "GHOST", "market_value": 40_000.0},
+        ],
+        min_hold_hours=24,
+    )
+    assert "1 no entry" in clipped["line"]
+    assert "€40" in clipped["line"]
+    assert clipped["ghost_eur"] == 40_000.0
 
 
 def test_min_hold_lock_glance_all_unlocked() -> None:

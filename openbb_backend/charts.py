@@ -2906,6 +2906,7 @@ def _min_hold_lock_glance_from_data(data_dir: Path) -> dict[str, Any]:
     import time
 
     from openbb_backend.desk import _coerce_entry_ts, build_min_hold_lock_glance
+    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
     from stock_checker.trader_config import load_trader_config
 
     portfolio = _load_json(data_dir / "portfolio.json", {})
@@ -2921,6 +2922,8 @@ def _min_hold_lock_glance_from_data(data_dir: Path) -> dict[str, Any]:
     usable = _usable_open_symbols(portfolio)
     if not usable:
         return build_min_hold_lock_glance([], min_hold_hours=min_hold_h)
+    holdings_raw = portfolio.get("holdings") or {}
+    avg = portfolio.get("avg_buy_price") or {}
     now = time.time()
     rows: list[dict[str, Any]] = []
     for sym in usable:
@@ -2928,10 +2931,19 @@ def _min_hold_lock_glance_from_data(data_dir: Path) -> dict[str, Any]:
         # Missing/invalid stamp → held_seconds None (ghost / UNKNOWN hold age);
         # do not skip — bool True→1.0 must not invent ~1970 past-min-hold.
         held_s = max(0.0, now - entry_ts) if entry_ts else None
+        # Cost MV so locked/free/ghost € bits can speak (book-risk peer;
+        # Charts has no live marks — cost still beats count-only).
+        mv = None
+        if isinstance(holdings_raw, dict) and isinstance(avg, dict):
+            qty = holdings_raw.get(sym)
+            px = avg.get(sym)
+            if long_only_quantity_ok(qty) and fill_price_ok(px):
+                mv = float(qty) * float(px)  # type: ignore[arg-type]
         rows.append(
             {
                 "symbol": sym,
                 "held_seconds": held_s,
+                "market_value": mv,
             }
         )
     return build_min_hold_lock_glance(rows, min_hold_hours=min_hold_h)

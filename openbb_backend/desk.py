@@ -36673,6 +36673,20 @@ def _min_hold_free_eur_bit(
     return ""
 
 
+def _min_hold_ghost_sfx(ghost_n: int, ghost_eur: float | None) -> str:
+    """Count + readable ghost MV (display only); empty when no ghosts.
+
+    Lot count alone hid fat capital with UNKNOWN hold age (portfolio AI
+    count≠€ after locked/free €·%). Never invent calm €0.
+    """
+    if ghost_n <= 0:
+        return ""
+    e = _fill_signed(ghost_eur)
+    if e is not None:
+        return f" · {ghost_n} no entry · €{e:,.0f}"
+    return f" · {ghost_n} no entry"
+
+
 def build_min_hold_lock_glance(
     holdings: list[dict[str, Any]] | None,
     *,
@@ -36685,11 +36699,12 @@ def build_min_hold_lock_glance(
     Pairs with stuck-capital (underwater *after* unlock) and book-limits.
     Warns when the earliest lot unlocks within one scan interval.
     Open lots with missing ``held_seconds`` speak ``N no entry`` (A7 + order-
-    lifecycle UNKNOWN) — silent skip used to hide unproven hold age.
-    Locked lot count also speaks readable MV €·% of timed open book so fat
-    mild locks are not quieter than tiny deep ones (portfolio AI count≠€).
-    Past-unlock free €·% speaks beside locked so rotate/trim OK is not
-    count-only (speak-both-sides). Locked/free share severity
+    lifecycle UNKNOWN) — silent skip used to hide unproven hold age. Ghost
+    count also speaks readable MV € so fat UNKNOWN sleeves are not quieter
+    than tiny ones (portfolio AI count≠€). Locked lot count speaks readable
+    MV €·% of timed open book so fat mild locks are not quieter than tiny
+    deep ones. Past-unlock free €·% speaks beside locked so rotate/trim OK
+    is not count-only (speak-both-sides). Locked/free share severity
     (hot|quiet / strong|thin) speaks when ownership leaves the mid band
     so bare % alone does not hide trap heat. Anti-churn packaging honesty
     — not a new gate.
@@ -36709,6 +36724,7 @@ def build_min_hold_lock_glance(
         "locked": 0,
         "timed": 0,
         "ghost": 0,
+        "ghost_eur": None,
         "locked_eur": None,
         "free_eur": None,
         "open_eur": None,
@@ -36726,7 +36742,7 @@ def build_min_hold_lock_glance(
 
     hold_s = max(4.0, hold_h) * 3600.0 if hold_h > 0 else 0.0
     timed: list[dict[str, Any]] = []
-    ghost_n = 0
+    ghost_rows: list[dict[str, Any]] = []
     for r in holdings:
         if not isinstance(r, dict):
             continue
@@ -36735,11 +36751,15 @@ def build_min_hold_lock_glance(
             continue
         held = r.get("held_seconds")
         if held is None:
-            ghost_n += 1
+            ghost_rows.append(
+                {"symbol": sym, "market_value": r.get("market_value")}
+            )
             continue
         held_s = _coerce_hold_seconds(held)
         if held_s is None:
-            ghost_n += 1
+            ghost_rows.append(
+                {"symbol": sym, "market_value": r.get("market_value")}
+            )
             continue
         left = max(0.0, hold_s - held_s)
         timed.append(
@@ -36750,13 +36770,18 @@ def build_min_hold_lock_glance(
                 "market_value": r.get("market_value"),
             }
         )
+    ghost_n = len(ghost_rows)
     if not timed and ghost_n <= 0:
         return empty
     hold_txt = f"{hold_h:g}h" if hold_h else "min-hold"
-    ghost_sfx = f" · {ghost_n} no entry" if ghost_n > 0 else ""
+    ghost_eur = min_hold_locked_eur(ghost_rows)
+    ghost_sfx = _min_hold_ghost_sfx(ghost_n, ghost_eur)
 
     if not timed:
+        # Count-only hid fat UNKNOWN sleeves (locked € peer).
         line = f"{ghost_n} no entry · hold age unknown"
+        if ghost_eur is not None:
+            line = f"{ghost_n} no entry · €{ghost_eur:,.0f} · hold age unknown"
         # FinRobot + tradermonty #700/#655: refuse bool line clip —
         # True→1 invents a one-char strip; False→0 must not wipe
         # (improve-tick / stuck-capital peers — truncate was still bare [:95]+…).
@@ -36768,6 +36793,7 @@ def build_min_hold_lock_glance(
             "locked": 0,
             "timed": 0,
             "ghost": ghost_n,
+            "ghost_eur": ghost_eur,
             "locked_eur": None,
             "free_eur": None,
             "open_eur": None,
@@ -36811,6 +36837,7 @@ def build_min_hold_lock_glance(
             "locked": 0,
             "timed": timed_n,
             "ghost": ghost_n,
+            "ghost_eur": ghost_eur,
             "locked_eur": None,
             "free_eur": free_eur,
             "open_eur": open_eur,
@@ -36847,6 +36874,10 @@ def build_min_hold_lock_glance(
         lock_core = f"{lock_core} · {locked_eur_bit}"
     if free_eur_bit:
         lock_core = f"{lock_core} · {free_eur_bit}"
+    # Ghost € before earliest unlock — 96-char clip must not drop fat
+    # UNKNOWN capital behind the soonest-lot clock (count≠€ peer).
+    if ghost_sfx:
+        lock_core = f"{lock_core}{ghost_sfx}"
     line = f"{lock_core} · earliest {earliest['symbol']} {left_txt}"
     if expiring:
         tone = "expiring"
@@ -36856,7 +36887,6 @@ def build_min_hold_lock_glance(
     else:
         tone = "flat"
     if ghost_n > 0:
-        line = f"{line}{ghost_sfx}"
         if tone == "quiet":
             tone = "warn"
         elif tone == "flat":
@@ -36872,6 +36902,7 @@ def build_min_hold_lock_glance(
         "locked": locked_n,
         "timed": timed_n,
         "ghost": ghost_n,
+        "ghost_eur": ghost_eur,
         "locked_eur": locked_eur,
         "free_eur": free_eur,
         "open_eur": open_eur,
