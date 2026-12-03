@@ -9,12 +9,14 @@ from openbb_backend.desk import (
     _cooldown_expiring_soon,
     _fmt_cooldown_left,
     _fmt_hold,
+    _min_hold_earliest_bit,
     _min_hold_free_eur_bit,
     _min_hold_ghost_sfx,
     _min_hold_locked_eur_bit,
     apply_min_hold_lock_fields,
     build_min_hold_lock_glance,
     min_hold_book_eur,
+    min_hold_earliest_eur,
     min_hold_free_share_severity,
     min_hold_locked_eur,
     min_hold_locked_share_severity,
@@ -213,6 +215,7 @@ def test_min_hold_lock_glance_locked_eur() -> None:
             },
         ],
         min_hold_hours=24,
+        line_n=160,  # default 96 clips earliest € after locked/free €·%
     )
     assert g["ready"] is True
     assert g["locked"] == 2
@@ -227,8 +230,72 @@ def test_min_hold_lock_glance_locked_eur() -> None:
     assert "€20,450 · 29% locked" in g["line"]
     assert "€50,000 · 71% free" in g["line"]
     assert "2/3 in min-hold lock" in g["line"]
+    # BTC held longer → soonest unlock; symbol+clock alone hid its €.
+    assert g["earliest_symbol"] == "BTC-USD"
+    assert g["earliest_eur"] == 8_450.0
+    assert "earliest BTC-USD · €8,450 ·" in g["line"]
     # Past-unlock MSFT MV must not enter the locked sum.
     assert "€70" not in g["line"]
+
+
+def test_min_hold_earliest_eur() -> None:
+    """portfolio AI count≠€: earliest symbol+clock hid fat vs tiny unlock sleeves."""
+    assert min_hold_earliest_eur(None) is None
+    assert min_hold_earliest_eur({}) is None
+    assert min_hold_earliest_eur({"market_value": True}) is None
+    assert min_hold_earliest_eur({"market_value": 12_345.0}) == 12_345.0
+    assert _min_hold_earliest_bit("BTC-USD", "10m") == "earliest BTC-USD 10m"
+    assert _min_hold_earliest_bit("BTC-USD", "10m", 8_450.0) == (
+        "earliest BTC-USD · €8,450 · 10m"
+    )
+    assert _min_hold_earliest_bit("BTC-USD", "10m", True) == (  # type: ignore[arg-type]
+        "earliest BTC-USD 10m"
+    )
+
+    # Fat earliest vs tiny deeper lock — clock alone looked equal.
+    g = build_min_hold_lock_glance(
+        [
+            {
+                "symbol": "FAT",
+                "held_seconds": 20 * 3600,
+                "market_value": 40_000.0,
+            },
+            {
+                "symbol": "TINY",
+                "held_seconds": 1_200,
+                "market_value": 500.0,
+            },
+        ],
+        min_hold_hours=24,
+        line_n=160,
+    )
+    assert g["earliest_symbol"] == "FAT"
+    assert g["earliest_eur"] == 40_000.0
+    assert "earliest FAT · €40,000 ·" in g["line"]
+    assert "True" not in g["line"]
+
+    bool_earliest = build_min_hold_lock_glance(
+        [
+            {
+                "symbol": "BOOL",
+                "held_seconds": 20 * 3600,
+                "market_value": True,
+            },
+            {
+                "symbol": "OK",
+                "held_seconds": 1_200,
+                "market_value": 9_999.0,
+            },
+        ],
+        min_hold_hours=24,
+        line_n=160,
+    )
+    assert bool_earliest["earliest_symbol"] == "BOOL"
+    assert bool_earliest["earliest_eur"] is None
+    assert "earliest BOOL" in bool_earliest["line"]
+    # Bool MV must not invent True→€1 on the soonest clock.
+    assert "earliest BOOL · €" not in bool_earliest["line"]
+    assert "True" not in bool_earliest["line"]
 
 
 def test_min_hold_lock_glance_share_severity() -> None:
