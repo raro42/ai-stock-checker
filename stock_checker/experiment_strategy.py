@@ -15,7 +15,7 @@ from typing import Dict, List, Optional, Sequence
 from stock_checker.technical_indicators import _valid_close, _valid_volume
 
 
-# idea: Enhance exit confirmation by requiring low volume (failure of volume confirmation check) alongside structural degradation.
+# idea: Relax Medium SMA non-decreasing requirement in entry logic (allowing trades even if structural trend momentarily dips, provided volume/volatility confirm strength).
 # ----------------------------------------------------------------------------
 # --- hyperparameters the agent may tune ---
 SHORT_SMA = 20  # Core entry trigger (Increased from 15 for more stable trend confirmation)
@@ -158,7 +158,7 @@ def generate_signals(
     portfolio: Dict,
 ) -> Dict[str, str]:
     """Multi-SMA + volume + vol/SPY filters + relative strength vs SPY. 
-       Entry uses Short > Medium structural stack AND Short > Momentum SMA confirms strength AND Medium SMA is rising. 
+       Entry uses Short > Medium structural stack AND Short > Momentum SMA confirms strength. 
        Exit uses structural confirmation (Medium SMA declining) combined with low volume confirmation.
     """
     signals: Dict[str, str] = {}
@@ -232,15 +232,17 @@ def generate_signals(
             rs_ok = _period_return(closes, RS_LOOKBACK) >= spy_ret
 
         # --- ENTRY LOGIC (BUY) ---
+        # Structural check (Short > Medium > Long)
         if rsi_val >= MIN_STRUCTURAL_RSI_FOR_STACK:
             structural_ok = (sma_s > sma_m) and (sma_m > sma_l)
         else:
             structural_ok = sma_s > sma_m
 
+        # Relaxed Entry: Removed the requirement that Medium SMA must be non-decreasing (sma_m >= sma_m_prev).
         if (
             structural_ok
             and sma_s > sma_mon
-            and sma_m >= sma_m_prev
+            # Removed: and sma_m >= sma_m_prev 
             and vol_ok # Requires high volume confirmation
             and calm
             and market_ok
@@ -251,7 +253,7 @@ def generate_signals(
             signals[symbol] = "BUY"
 
         # --- EXIT LOGIC (SELL) ---
-        # New logic: Requires price below LONG_SMA, structural degradation (Medium SMA declining),
+        # Requires price below LONG_SMA, structural degradation (Medium SMA declining),
         # AND confirmation of lack of buying interest (low volume).
         elif (
             in_pos
