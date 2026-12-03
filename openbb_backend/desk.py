@@ -36786,6 +36786,34 @@ def min_hold_ghost_vs_lock_delta(
     return bit, delta_pp, sev, warn
 
 
+def min_hold_ghost_vs_lock_lean_vs_delta(
+    lean: object,
+    delta_severity: object,
+) -> tuple[str, bool]:
+    """Lean vs Δ when ghost-vs-lock lean already spoke.
+
+    Lean labels ≠ Δ mid silent / wide|thin confirm (portfolio AI speak-both-
+    sides + xang1234 after share Δ; earliest lock-vs-open lean vs Δ peer).
+    ``lean vs Δ align · wide|thin`` when Δ spoke; ``lean vs Δ clash · lean ·
+    Δ mid`` when lean spoke and Δ stayed mid. Bool/junk refuse. Adverse
+    clash / align·hot + wide warns only. Display only; not a gate.
+    """
+    if isinstance(lean, bool) or isinstance(delta_severity, bool):
+        return "", False
+    lean_bit = str(lean or "").strip()
+    if not lean_bit:
+        return "", False
+    sev = str(delta_severity or "").strip()
+    if sev in {"wide", "thin"}:
+        bit = f"lean vs Δ align · {sev}"
+        warn = sev == "wide" and (
+            "clash" in lean_bit or lean_bit == "ghost vs lock align · hot"
+        )
+        return bit, warn
+    # Lean spoke + Δ mid/silent → relationships disagree.
+    return "lean vs Δ clash · lean · Δ mid", True
+
+
 def min_hold_earliest_eur(row: Mapping[str, Any] | dict[str, Any] | None) -> float | None:
     """Readable MV € for the soonest unlock lot; bool/gap → None.
 
@@ -37044,9 +37072,10 @@ def build_min_hold_lock_glance(
     already spoke, lean vs Δ also speaks so Δ mid silent / wide|thin confirm
     is not hidden behind absolute ±pp alone. When both ghost + locked share
     severity already spoke, ghost vs lock lean + share Δ (ghost%−locked%)
-    also speak so UNKNOWN hold-age heat and trap heat agreement / how far
-    the ownership shares sit is not hidden behind absolute hot/quiet bits
-    alone (different denominators).
+    + lean vs Δ also speak so UNKNOWN hold-age heat and trap heat agreement /
+    how far the ownership shares sit / whether lean and Δ relationships
+    agree is not hidden behind absolute hot/quiet bits alone (different
+    denominators).
     Anti-churn packaging honesty — not a new gate.
     """
     from stock_checker.exit_policy import _coerce_hold_seconds
@@ -37073,6 +37102,8 @@ def build_min_hold_lock_glance(
         "ghost_vs_lock_delta_pp": None,
         "ghost_vs_lock_delta_severity": "",
         "ghost_vs_lock_delta_warn": False,
+        "ghost_vs_lock_lean_vs_delta": "",
+        "ghost_vs_lock_lean_vs_delta_warn": False,
         "book_eur": None,
         "locked_eur": None,
         "free_eur": None,
@@ -37177,6 +37208,8 @@ def build_min_hold_lock_glance(
             "ghost_vs_lock_delta_pp": None,
             "ghost_vs_lock_delta_severity": "",
             "ghost_vs_lock_delta_warn": False,
+            "ghost_vs_lock_lean_vs_delta": "",
+            "ghost_vs_lock_lean_vs_delta_warn": False,
             "book_eur": book_eur,
             "locked_eur": None,
             "free_eur": None,
@@ -37247,6 +37280,8 @@ def build_min_hold_lock_glance(
             "ghost_vs_lock_delta_pp": None,
             "ghost_vs_lock_delta_severity": "",
             "ghost_vs_lock_delta_warn": False,
+            "ghost_vs_lock_lean_vs_delta": "",
+            "ghost_vs_lock_lean_vs_delta_warn": False,
             "book_eur": book_eur,
             "locked_eur": None,
             "free_eur": free_eur,
@@ -37286,6 +37321,11 @@ def build_min_hold_lock_glance(
         ghost_vs_lock_delta_sev,
         ghost_vs_lock_delta_warn,
     ) = min_hold_ghost_vs_lock_delta(ghost_vs_lock, ghost_pct, locked_pct)
+    ghost_vs_lock_lvd, ghost_vs_lock_lvd_warn = (
+        min_hold_ghost_vs_lock_lean_vs_delta(
+            ghost_vs_lock, ghost_vs_lock_delta_sev
+        )
+    )
     locked_rows.sort(key=lambda t: t["left"])
     earliest = locked_rows[0]
     left_txt = _fmt_hold(float(earliest["left"]))
@@ -37351,13 +37391,16 @@ def build_min_hold_lock_glance(
     # UNKNOWN capital behind the soonest-lot clock (count≠€ peer).
     if ghost_sfx:
         lock_core = f"{lock_core}{ghost_sfx}"
-    # Ghost vs lock lean + share Δ after absolute severity bits — different
-    # denoms so hot/quiet alone hid UNKNOWN↔trap agreement / how far the
-    # ownership shares sit (speak-both-sides + count≠spread peer).
+    # Ghost vs lock lean + share Δ + lean vs Δ after absolute severity bits —
+    # different denoms so hot/quiet alone hid UNKNOWN↔trap agreement / how
+    # far the ownership shares sit / whether lean and Δ relationships agree
+    # (speak-both-sides + count≠spread peer; earliest lock-vs-open lean vs Δ).
     if ghost_vs_lock:
         lock_core = f"{lock_core} · {ghost_vs_lock}"
     if ghost_vs_lock_delta:
         lock_core = f"{lock_core} · {ghost_vs_lock_delta}"
+    if ghost_vs_lock_lvd:
+        lock_core = f"{lock_core} · {ghost_vs_lock_lvd}"
     # Symbol+clock / bare earliest € hid share of locked trap; of-lock alone
     # hid thin of-open share when free capital dilutes (ghost €·% peer).
     line = f"{lock_core} · {earliest_bit}"
@@ -37376,6 +37419,8 @@ def build_min_hold_lock_glance(
     if ghost_vs_lock_warn and tone in {"flat", "quiet"}:
         tone = "warn"
     if ghost_vs_lock_delta_warn and tone in {"flat", "quiet"}:
+        tone = "warn"
+    if ghost_vs_lock_lvd_warn and tone in {"flat", "quiet"}:
         tone = "warn"
     # FinRobot + tradermonty #700/#655: refuse bool line clip —
     # True→1 invents a one-char strip; False→0 must not wipe
@@ -37397,6 +37442,8 @@ def build_min_hold_lock_glance(
         "ghost_vs_lock_delta_pp": ghost_vs_lock_delta_pp,
         "ghost_vs_lock_delta_severity": ghost_vs_lock_delta_sev,
         "ghost_vs_lock_delta_warn": ghost_vs_lock_delta_warn,
+        "ghost_vs_lock_lean_vs_delta": ghost_vs_lock_lvd,
+        "ghost_vs_lock_lean_vs_delta_warn": ghost_vs_lock_lvd_warn,
         "book_eur": book_eur,
         "locked_eur": locked_eur,
         "free_eur": free_eur,
