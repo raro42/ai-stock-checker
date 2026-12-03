@@ -36673,18 +36673,54 @@ def _min_hold_free_eur_bit(
     return ""
 
 
-def _min_hold_ghost_sfx(ghost_n: int, ghost_eur: float | None) -> str:
-    """Count + readable ghost MV (display only); empty when no ghosts.
+def min_hold_book_eur(
+    timed_eur: float | None,
+    ghost_eur: float | None,
+) -> float | None:
+    """Timed open MV + ghost MV; None when both sides are gap/bool.
 
-    Lot count alone hid fat capital with UNKNOWN hold age (portfolio AI
-    count≠€ after locked/free €·%). Never invent calm €0.
+    Ghost absolute € alone hid UNKNOWN ownership of the full open book
+    (portfolio AI count≠€ / speak-both-sides after locked/free €·% of
+    timed-only). Never invent calm €0. Display only; not a gate.
+    """
+    t = _fill_signed(timed_eur)
+    g = _fill_signed(ghost_eur)
+    if t is None and g is None:
+        return None
+    return float(t or 0.0) + float(g or 0.0)
+
+
+def _min_hold_ghost_sfx(
+    ghost_n: int,
+    ghost_eur: float | None,
+    pct: float | None = None,
+    severity: str = "",
+) -> str:
+    """Count + readable ghost MV €·% (display only); empty when no ghosts.
+
+    Lot count alone hid fat capital with UNKNOWN hold age; bare € hid
+    share of timed+ghost open book (portfolio AI count≠€ after locked/free
+    €·%). Never invent calm €0 / True→1%.
     """
     if ghost_n <= 0:
         return ""
     e = _fill_signed(ghost_eur)
-    if e is not None:
-        return f" · {ghost_n} no entry · €{e:,.0f}"
-    return f" · {ghost_n} no entry"
+    p = _fill_signed(pct)
+    sev = str(severity or "").strip()
+    bits = [f"{ghost_n} no entry"]
+    if e is not None and p is not None:
+        if sev:
+            bits.append(f"€{e:,.0f} · {sev} · {p:.0f}%")
+        else:
+            bits.append(f"€{e:,.0f} · {p:.0f}%")
+    elif e is not None:
+        bits.append(f"€{e:,.0f}")
+    elif p is not None:
+        if sev:
+            bits.append(f"{sev} · {p:.0f}%")
+        else:
+            bits.append(f"{p:.0f}%")
+    return " · " + " · ".join(bits)
 
 
 def build_min_hold_lock_glance(
@@ -36700,14 +36736,14 @@ def build_min_hold_lock_glance(
     Warns when the earliest lot unlocks within one scan interval.
     Open lots with missing ``held_seconds`` speak ``N no entry`` (A7 + order-
     lifecycle UNKNOWN) — silent skip used to hide unproven hold age. Ghost
-    count also speaks readable MV € so fat UNKNOWN sleeves are not quieter
-    than tiny ones (portfolio AI count≠€). Locked lot count speaks readable
-    MV €·% of timed open book so fat mild locks are not quieter than tiny
-    deep ones. Past-unlock free €·% speaks beside locked so rotate/trim OK
-    is not count-only (speak-both-sides). Locked/free share severity
-    (hot|quiet / strong|thin) speaks when ownership leaves the mid band
-    so bare % alone does not hide trap heat. Anti-churn packaging honesty
-    — not a new gate.
+    count also speaks readable MV €·% of timed+ghost open book so fat
+    UNKNOWN sleeves are not quieter than tiny ones (portfolio AI count≠€).
+    Locked lot count speaks readable MV €·% of timed open book so fat mild
+    locks are not quieter than tiny deep ones. Past-unlock free €·% speaks
+    beside locked so rotate/trim OK is not count-only (speak-both-sides).
+    Locked/free/ghost share severity (hot|quiet / strong|thin) speaks when
+    ownership leaves the mid band so bare % alone does not hide trap heat.
+    Anti-churn packaging honesty — not a new gate.
     """
     from stock_checker.exit_policy import _coerce_hold_seconds
     from stock_checker.technical_indicators import _finite_signed
@@ -36725,6 +36761,9 @@ def build_min_hold_lock_glance(
         "timed": 0,
         "ghost": 0,
         "ghost_eur": None,
+        "ghost_pct": None,
+        "ghost_share_severity": "",
+        "book_eur": None,
         "locked_eur": None,
         "free_eur": None,
         "open_eur": None,
@@ -36775,12 +36814,25 @@ def build_min_hold_lock_glance(
         return empty
     hold_txt = f"{hold_h:g}h" if hold_h else "min-hold"
     ghost_eur = min_hold_locked_eur(ghost_rows)
-    ghost_sfx = _min_hold_ghost_sfx(ghost_n, ghost_eur)
 
     if not timed:
-        # Count-only hid fat UNKNOWN sleeves (locked € peer).
+        # Count-only hid fat UNKNOWN sleeves; bare € hid full-book share.
+        book_eur = min_hold_book_eur(None, ghost_eur)
+        ghost_pct = min_hold_of_open_pct(ghost_eur, book_eur)
+        ghost_sev = min_hold_locked_share_severity(ghost_pct)
         line = f"{ghost_n} no entry · hold age unknown"
-        if ghost_eur is not None:
+        if ghost_eur is not None and ghost_pct is not None:
+            if ghost_sev:
+                line = (
+                    f"{ghost_n} no entry · €{ghost_eur:,.0f} · {ghost_sev} · "
+                    f"{ghost_pct:.0f}% · hold age unknown"
+                )
+            else:
+                line = (
+                    f"{ghost_n} no entry · €{ghost_eur:,.0f} · "
+                    f"{ghost_pct:.0f}% · hold age unknown"
+                )
+        elif ghost_eur is not None:
             line = f"{ghost_n} no entry · €{ghost_eur:,.0f} · hold age unknown"
         # FinRobot + tradermonty #700/#655: refuse bool line clip —
         # True→1 invents a one-char strip; False→0 must not wipe
@@ -36794,6 +36846,9 @@ def build_min_hold_lock_glance(
             "timed": 0,
             "ghost": ghost_n,
             "ghost_eur": ghost_eur,
+            "ghost_pct": ghost_pct,
+            "ghost_share_severity": ghost_sev,
+            "book_eur": book_eur,
             "locked_eur": None,
             "free_eur": None,
             "open_eur": None,
@@ -36812,6 +36867,10 @@ def build_min_hold_lock_glance(
     locked_n = len(locked_rows)
     timed_n = len(timed)
     open_eur = min_hold_locked_eur(timed)
+    book_eur = min_hold_book_eur(open_eur, ghost_eur)
+    ghost_pct = min_hold_of_open_pct(ghost_eur, book_eur)
+    ghost_sev = min_hold_locked_share_severity(ghost_pct)
+    ghost_sfx = _min_hold_ghost_sfx(ghost_n, ghost_eur, ghost_pct, ghost_sev)
     free_eur = min_hold_locked_eur(free_rows)
     free_pct = min_hold_of_open_pct(free_eur, open_eur)
     free_sev = min_hold_free_share_severity(free_pct)
@@ -36838,6 +36897,9 @@ def build_min_hold_lock_glance(
             "timed": timed_n,
             "ghost": ghost_n,
             "ghost_eur": ghost_eur,
+            "ghost_pct": ghost_pct,
+            "ghost_share_severity": ghost_sev,
+            "book_eur": book_eur,
             "locked_eur": None,
             "free_eur": free_eur,
             "open_eur": open_eur,
@@ -36874,7 +36936,7 @@ def build_min_hold_lock_glance(
         lock_core = f"{lock_core} · {locked_eur_bit}"
     if free_eur_bit:
         lock_core = f"{lock_core} · {free_eur_bit}"
-    # Ghost € before earliest unlock — 96-char clip must not drop fat
+    # Ghost €·% before earliest unlock — 96-char clip must not drop fat
     # UNKNOWN capital behind the soonest-lot clock (count≠€ peer).
     if ghost_sfx:
         lock_core = f"{lock_core}{ghost_sfx}"
@@ -36903,6 +36965,9 @@ def build_min_hold_lock_glance(
         "timed": timed_n,
         "ghost": ghost_n,
         "ghost_eur": ghost_eur,
+        "ghost_pct": ghost_pct,
+        "ghost_share_severity": ghost_sev,
+        "book_eur": book_eur,
         "locked_eur": locked_eur,
         "free_eur": free_eur,
         "open_eur": open_eur,

@@ -14,6 +14,7 @@ from openbb_backend.desk import (
     _min_hold_locked_eur_bit,
     apply_min_hold_lock_fields,
     build_min_hold_lock_glance,
+    min_hold_book_eur,
     min_hold_free_share_severity,
     min_hold_locked_eur,
     min_hold_locked_share_severity,
@@ -43,7 +44,15 @@ def test_min_hold_lock_glance_ghost_eur() -> None:
     assert _min_hold_ghost_sfx(0, 1_000.0) == ""
     assert _min_hold_ghost_sfx(2, None) == " · 2 no entry"
     assert _min_hold_ghost_sfx(2, 12_345.0) == " · 2 no entry · €12,345"
+    assert _min_hold_ghost_sfx(2, 12_345.0, 80.0, "hot") == (
+        " · 2 no entry · €12,345 · hot · 80%"
+    )
+    assert _min_hold_ghost_sfx(2, 12_345.0, 40.0) == " · 2 no entry · €12,345 · 40%"
     assert _min_hold_ghost_sfx(1, True) == " · 1 no entry"  # type: ignore[arg-type]
+    assert min_hold_book_eur(None, None) is None
+    assert min_hold_book_eur(5_000.0, 40_000.0) == 45_000.0
+    assert min_hold_book_eur(True, 40_000.0) == 40_000.0  # type: ignore[arg-type]
+    assert min_hold_book_eur(5_000.0, False) == 5_000.0  # type: ignore[arg-type]
 
     g = build_min_hold_lock_glance(
         [
@@ -56,7 +65,10 @@ def test_min_hold_lock_glance_ghost_eur() -> None:
     assert g["tone"] == "warn"
     assert g["ghost"] == 3
     assert g["ghost_eur"] == 20_450.0
-    assert "3 no entry · €20,450 · hold age unknown" in g["line"]
+    assert g["ghost_pct"] == 100.0
+    assert g["ghost_share_severity"] == "hot"
+    assert g["book_eur"] == 20_450.0
+    assert "3 no entry · €20,450 · hot · 100% · hold age unknown" in g["line"]
     assert "True" not in g["line"]
 
     mixed = build_min_hold_lock_glance(
@@ -69,13 +81,16 @@ def test_min_hold_lock_glance_ghost_eur() -> None:
             {"symbol": "GHOST", "market_value": 40_000.0},
         ],
         min_hold_hours=24,
-        line_n=160,  # default 96 clips earliest after ghost €
+        line_n=160,  # default 96 clips earliest after ghost €·%
     )
     assert mixed["ghost"] == 1
     assert mixed["ghost_eur"] == 40_000.0
-    assert "1 no entry · €40,000" in mixed["line"]
+    assert mixed["book_eur"] == 45_000.0
+    assert mixed["ghost_pct"] == 100.0 * 40_000.0 / 45_000.0
+    assert mixed["ghost_share_severity"] == "hot"
+    assert "1 no entry · €40,000 · hot · 89%" in mixed["line"]
     assert mixed["tone"] == "warn"
-    # Default ceiling still keeps ghost € before earliest (not count-only).
+    # Default ceiling still keeps ghost €·% before earliest (not count-only).
     clipped = build_min_hold_lock_glance(
         [
             {
@@ -90,6 +105,8 @@ def test_min_hold_lock_glance_ghost_eur() -> None:
     assert "1 no entry" in clipped["line"]
     assert "€40" in clipped["line"]
     assert clipped["ghost_eur"] == 40_000.0
+    assert clipped["ghost_pct"] == 100.0 * 40_000.0 / 45_000.0
+    assert clipped["ghost_share_severity"] == "hot"
 
 
 def test_min_hold_lock_glance_all_unlocked() -> None:
