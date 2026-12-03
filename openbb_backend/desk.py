@@ -27752,28 +27752,59 @@ def _clip_exit_policy_line(text: object, n: object = None) -> str:
     return s[: ceiling - 1] + "…"
 
 
-def build_exit_policy_glance(*, line_n: object = None) -> dict[str, Any]:
+def build_exit_policy_glance(
+    *,
+    ref_eur: object = None,
+    line_n: object = None,
+) -> dict[str, Any]:
     """Compact stock exit asymmetry line (portfolio AI / exit_policy; display only).
 
     Live stock exits are TP +8% / SL −5% / rotate ≥+5%. Designed reward:risk is
     TP/SL (8:5 → 1.6) — staskh RV-ratio docs adapted: state what the ratio is.
-    Crypto uses wider bands (see crypto_policy glance). Not ATR stops; not a new
-    entry gate.
+    When ``ref_eur`` is a readable next-buy notional, also speak TP/SL € so bare
+    % bands do not hide payoff/risk depth after next-buy €·% cash (portfolio AI
+    count≠€ / speak-both-sides). Crypto uses wider bands (see crypto_policy
+    glance). Not ATR stops; not a new entry gate.
     """
     from stock_checker.exit_policy import (
         DEFAULT_ROTATE_MIN_PROFIT_PCT,
         DEFAULT_STOP_LOSS_PCT,
         DEFAULT_TAKE_PROFIT_PCT,
     )
+    from stock_checker.technical_indicators import _finite_signed
 
     tp = float(DEFAULT_TAKE_PROFIT_PCT)
     sl = float(DEFAULT_STOP_LOSS_PCT)
     rot = float(DEFAULT_ROTATE_MIN_PROFIT_PCT)
     designed_rr = round(tp / sl, 2) if sl > 0 else None
+    # True→€1 must not invent example exit euros from bool/gap ref notional.
+    ref: float | None = None
+    if (
+        ref_eur is not None
+        and not isinstance(ref_eur, bool)
+        and _finite_signed(ref_eur)
+    ):
+        raw_ref = float(ref_eur)  # type: ignore[arg-type]
+        if raw_ref > 0:
+            ref = raw_ref
+    tp_eur = round(ref * tp / 100.0, 2) if ref is not None else None
+    sl_eur = round(ref * sl / 100.0, 2) if ref is not None else None
     if designed_rr is not None:
+        if tp_eur is not None and sl_eur is not None:
+            line = (
+                f"stocks TP +{tp:g}% · ~€{tp_eur:,.0f} · "
+                f"SL −{sl:g}% · ~€{sl_eur:,.0f} · "
+                f"designed RR {designed_rr:g} · rotate ≥+{rot:g}%"
+            )
+        else:
+            line = (
+                f"stocks TP +{tp:g}% · SL −{sl:g}% · "
+                f"designed RR {designed_rr:g} · rotate ≥+{rot:g}%"
+            )
+    elif tp_eur is not None and sl_eur is not None:
         line = (
-            f"stocks TP +{tp:g}% · SL −{sl:g}% · "
-            f"designed RR {designed_rr:g} · rotate ≥+{rot:g}%"
+            f"stocks TP +{tp:g}% · ~€{tp_eur:,.0f} · "
+            f"SL −{sl:g}% · ~€{sl_eur:,.0f} · rotate ≥+{rot:g}%"
         )
     else:
         line = f"stocks TP +{tp:g}% · SL −{sl:g}% · rotate ≥+{rot:g}%"
@@ -27788,6 +27819,9 @@ def build_exit_policy_glance(*, line_n: object = None) -> dict[str, Any]:
         "stop_loss_pct": sl,
         "rotate_min_pct": rot,
         "designed_rr": designed_rr,
+        "ref_eur": round(ref, 2) if ref is not None else None,
+        "take_profit_eur": tp_eur,
+        "stop_loss_eur": sl_eur,
     }
 
 
@@ -42324,7 +42358,9 @@ def load_desk_snapshot(
             open_positions=len(rows),
         ),
         "crypto_policy_glance": build_crypto_policy_glance(rows),
-        "exit_policy_glance": build_exit_policy_glance(),
+        "exit_policy_glance": build_exit_policy_glance(
+            ref_eur=entry_size.get("eur") if isinstance(entry_size, dict) else None
+        ),
         "earnings_blackout_glance": build_earnings_blackout_glance(),
         "ai_mode_glance": build_ai_mode_glance(runtime),
         "ai_roles_glance": build_ai_roles_glance(),

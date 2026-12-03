@@ -2999,6 +2999,7 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
         allocation_rows
     )
     unrealized_rows = build_unrealized_curve(data_dir)
+    next_buy_g = _next_buy_glance_from_portfolio(data_dir, portfolio)
     payload = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "equity": build_equity_curve(data_dir),
@@ -3034,7 +3035,7 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
             archive_pin_warn=bool(archive_res.get("warn")),
         ),
         "pretrade_glance": build_pretrade_glance(pretrade_level, pretrade_notes),
-        "next_buy_glance": _next_buy_glance_from_portfolio(data_dir, portfolio),
+        "next_buy_glance": next_buy_g,
         "soft_allow_glance": _soft_allow_glance_from_data(
             data_dir,
             scan_time=scan_time,
@@ -3045,7 +3046,9 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
         "calm_streak_glance": _calm_streak_glance_from_data(data_dir),
         "promote_ab_glance": _promote_ab_glance_from_data(data_dir),
         "crypto_policy_glance": _crypto_policy_glance_from_portfolio(portfolio),
-        "exit_policy_glance": build_exit_policy_glance(),
+        "exit_policy_glance": build_exit_policy_glance(
+            ref_eur=next_buy_g.get("eur") if isinstance(next_buy_g, dict) else None
+        ),
         "earnings_blackout_glance": build_earnings_blackout_glance(),
         "ai_mode_glance": _ai_mode_glance_from_config(data_dir),
         "ai_roles_glance": build_ai_roles_glance(),
