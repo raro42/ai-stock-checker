@@ -25,6 +25,7 @@ from openbb_backend.desk import (
     min_hold_earliest_of_open_share_severity,
     min_hold_earliest_share_severity,
     min_hold_free_share_severity,
+    min_hold_ghost_vs_lock_lean,
     min_hold_locked_eur,
     min_hold_locked_share_severity,
     min_hold_of_open_pct,
@@ -97,7 +98,11 @@ def test_min_hold_lock_glance_ghost_eur() -> None:
     assert mixed["book_eur"] == 45_000.0
     assert mixed["ghost_pct"] == 100.0 * 40_000.0 / 45_000.0
     assert mixed["ghost_share_severity"] == "hot"
+    assert mixed["locked_share_severity"] == "hot"
+    assert mixed["ghost_vs_lock_lean"] == "ghost vs lock align · hot"
+    assert mixed["ghost_vs_lock_lean_warn"] is False
     assert "1 no entry · €40,000 · hot · 89%" in mixed["line"]
+    assert "ghost vs lock align · hot" in mixed["line"]
     assert mixed["tone"] == "warn"
     # Default ceiling still keeps ghost €·% before earliest (not count-only).
     clipped = build_min_hold_lock_glance(
@@ -116,6 +121,85 @@ def test_min_hold_lock_glance_ghost_eur() -> None:
     assert clipped["ghost_eur"] == 40_000.0
     assert clipped["ghost_pct"] == 100.0 * 40_000.0 / 45_000.0
     assert clipped["ghost_share_severity"] == "hot"
+    assert clipped["ghost_vs_lock_lean"] == "ghost vs lock align · hot"
+
+
+def test_min_hold_ghost_vs_lock_lean() -> None:
+    """portfolio AI + xang1234: absolute ghost/lock heat hid UNKNOWN↔trap agree."""
+    assert min_hold_ghost_vs_lock_lean("", "hot") == ("", False)
+    assert min_hold_ghost_vs_lock_lean("hot", "") == ("", False)
+    assert min_hold_ghost_vs_lock_lean("hot", "hot") == (
+        "ghost vs lock align · hot",
+        False,
+    )
+    assert min_hold_ghost_vs_lock_lean("quiet", "quiet") == (
+        "ghost vs lock align · quiet",
+        False,
+    )
+    assert min_hold_ghost_vs_lock_lean("hot", "quiet") == (
+        "ghost vs lock clash · ghost hot · lock quiet",
+        True,
+    )
+    assert min_hold_ghost_vs_lock_lean("quiet", "hot") == (
+        "ghost vs lock clash · ghost quiet · lock hot",
+        True,
+    )
+    assert min_hold_ghost_vs_lock_lean(True, "hot") == ("", False)  # type: ignore[arg-type]
+    assert min_hold_ghost_vs_lock_lean("hot", True) == ("", False)  # type: ignore[arg-type]
+
+    # Ghost hot (50% of book) + lock quiet (20% of timed) — absolute bits hid clash.
+    clash = build_min_hold_lock_glance(
+        [
+            {
+                "symbol": "LOCK",
+                "held_seconds": 600,
+                "market_value": 20_000.0,
+            },
+            {
+                "symbol": "FREE",
+                "held_seconds": 100_000,
+                "market_value": 80_000.0,
+            },
+            {"symbol": "GHOST", "market_value": 100_000.0},
+        ],
+        min_hold_hours=24,
+        line_n=280,
+    )
+    assert clash["ghost_pct"] == 50.0
+    assert clash["ghost_share_severity"] == "hot"
+    assert clash["locked_pct"] == 20.0
+    assert clash["locked_share_severity"] == "quiet"
+    assert clash["ghost_vs_lock_lean"] == (
+        "ghost vs lock clash · ghost hot · lock quiet"
+    )
+    assert clash["ghost_vs_lock_lean_warn"] is True
+    assert clash["tone"] == "warn"
+    assert "ghost vs lock clash · ghost hot · lock quiet" in clash["line"]
+    assert "True" not in clash["line"]
+
+    # Mid ghost (40%) stays silent → lean needs both severities.
+    mid = build_min_hold_lock_glance(
+        [
+            {
+                "symbol": "LOCK",
+                "held_seconds": 600,
+                "market_value": 70_000.0,
+            },
+            {
+                "symbol": "FREE",
+                "held_seconds": 100_000,
+                "market_value": 30_000.0,
+            },
+            {"symbol": "GHOST", "market_value": 66_667.0},
+        ],
+        min_hold_hours=24,
+        line_n=200,
+    )
+    assert mid["locked_share_severity"] == "hot"
+    assert mid["ghost_share_severity"] == ""  # ~40% mid
+    assert mid["ghost_vs_lock_lean"] == ""
+    assert mid["ghost_vs_lock_lean_warn"] is False
+    assert "ghost vs lock" not in mid["line"]
 
 
 def test_min_hold_lock_glance_all_unlocked() -> None:

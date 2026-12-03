@@ -36723,6 +36723,31 @@ def _min_hold_ghost_sfx(
     return " · " + " · ".join(bits)
 
 
+def min_hold_ghost_vs_lock_lean(
+    ghost_severity: object,
+    locked_severity: object,
+) -> tuple[str, bool]:
+    """Align/clash when both ghost + locked share severity already spoke.
+
+    Ghost % of timed+ghost book and locked % of timed open use different
+    denominators — absolute hot/quiet bits alone hid whether UNKNOWN
+    hold-age capital and the min-hold trap agree on ownership heat
+    (portfolio AI speak-both-sides + xang1234 severity after ghost €·% /
+    locked share severity). Mid / bool / junk on either side stays silent.
+    Clash warns only. Display only; not a gate.
+    """
+    allowed = {"hot", "quiet"}
+    if isinstance(ghost_severity, bool) or isinstance(locked_severity, bool):
+        return "", False
+    ghost = str(ghost_severity or "").strip()
+    locked = str(locked_severity or "").strip()
+    if ghost not in allowed or locked not in allowed:
+        return "", False
+    if ghost == locked:
+        return f"ghost vs lock align · {ghost}", False
+    return f"ghost vs lock clash · ghost {ghost} · lock {locked}", True
+
+
 def min_hold_earliest_eur(row: Mapping[str, Any] | dict[str, Any] | None) -> float | None:
     """Readable MV € for the soonest unlock lot; bool/gap → None.
 
@@ -36979,7 +37004,10 @@ def build_min_hold_lock_glance(
     already spoke, lean + share Δ (of-lock%−of-open%) speak so lean labels
     alone do not hide how far free capital dilutes the unlock. When lean
     already spoke, lean vs Δ also speaks so Δ mid silent / wide|thin confirm
-    is not hidden behind absolute ±pp alone.
+    is not hidden behind absolute ±pp alone. When both ghost + locked share
+    severity already spoke, ghost vs lock lean also speaks so UNKNOWN
+    hold-age heat and trap heat agreement is not hidden behind absolute
+    hot/quiet bits alone (different denominators).
     Anti-churn packaging honesty — not a new gate.
     """
     from stock_checker.exit_policy import _coerce_hold_seconds
@@ -37000,6 +37028,8 @@ def build_min_hold_lock_glance(
         "ghost_eur": None,
         "ghost_pct": None,
         "ghost_share_severity": "",
+        "ghost_vs_lock_lean": "",
+        "ghost_vs_lock_lean_warn": False,
         "book_eur": None,
         "locked_eur": None,
         "free_eur": None,
@@ -37098,6 +37128,8 @@ def build_min_hold_lock_glance(
             "ghost_eur": ghost_eur,
             "ghost_pct": ghost_pct,
             "ghost_share_severity": ghost_sev,
+            "ghost_vs_lock_lean": "",
+            "ghost_vs_lock_lean_warn": False,
             "book_eur": book_eur,
             "locked_eur": None,
             "free_eur": None,
@@ -37162,6 +37194,8 @@ def build_min_hold_lock_glance(
             "ghost_eur": ghost_eur,
             "ghost_pct": ghost_pct,
             "ghost_share_severity": ghost_sev,
+            "ghost_vs_lock_lean": "",
+            "ghost_vs_lock_lean_warn": False,
             "book_eur": book_eur,
             "locked_eur": None,
             "free_eur": free_eur,
@@ -37192,6 +37226,9 @@ def build_min_hold_lock_glance(
     locked_pct = min_hold_of_open_pct(locked_eur, open_eur)
     locked_sev = min_hold_locked_share_severity(locked_pct)
     locked_eur_bit = _min_hold_locked_eur_bit(locked_eur, locked_pct, locked_sev)
+    ghost_vs_lock, ghost_vs_lock_warn = min_hold_ghost_vs_lock_lean(
+        ghost_sev, locked_sev
+    )
     locked_rows.sort(key=lambda t: t["left"])
     earliest = locked_rows[0]
     left_txt = _fmt_hold(float(earliest["left"]))
@@ -37257,6 +37294,10 @@ def build_min_hold_lock_glance(
     # UNKNOWN capital behind the soonest-lot clock (count≠€ peer).
     if ghost_sfx:
         lock_core = f"{lock_core}{ghost_sfx}"
+    # Ghost vs lock lean after absolute severity bits — different denoms so
+    # hot/quiet alone hid UNKNOWN↔trap agreement (speak-both-sides peer).
+    if ghost_vs_lock:
+        lock_core = f"{lock_core} · {ghost_vs_lock}"
     # Symbol+clock / bare earliest € hid share of locked trap; of-lock alone
     # hid thin of-open share when free capital dilutes (ghost €·% peer).
     line = f"{lock_core} · {earliest_bit}"
@@ -37272,6 +37313,8 @@ def build_min_hold_lock_glance(
             tone = "warn"
         elif tone == "flat":
             tone = "warn"
+    if ghost_vs_lock_warn and tone in {"flat", "quiet"}:
+        tone = "warn"
     # FinRobot + tradermonty #700/#655: refuse bool line clip —
     # True→1 invents a one-char strip; False→0 must not wipe
     # (improve-tick / stuck-capital peers — truncate was still bare [:95]+…).
@@ -37286,6 +37329,8 @@ def build_min_hold_lock_glance(
         "ghost_eur": ghost_eur,
         "ghost_pct": ghost_pct,
         "ghost_share_severity": ghost_sev,
+        "ghost_vs_lock_lean": ghost_vs_lock,
+        "ghost_vs_lock_lean_warn": ghost_vs_lock_warn,
         "book_eur": book_eur,
         "locked_eur": locked_eur,
         "free_eur": free_eur,
