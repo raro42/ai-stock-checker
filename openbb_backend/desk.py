@@ -27761,10 +27761,10 @@ def build_exit_policy_glance(
 
     Live stock exits are TP +8% / SL −5% / rotate ≥+5%. Designed reward:risk is
     TP/SL (8:5 → 1.6) — staskh RV-ratio docs adapted: state what the ratio is.
-    When ``ref_eur`` is a readable next-buy notional, also speak TP/SL € so bare
-    % bands do not hide payoff/risk depth after next-buy €·% cash (portfolio AI
-    count≠€ / speak-both-sides). Crypto uses wider bands (see crypto_policy
-    glance). Not ATR stops; not a new entry gate.
+    When ``ref_eur`` is a readable next-buy notional, also speak TP/SL/rotate €
+    so bare % bands do not hide payoff/risk/hurdle depth after next-buy €·% cash
+    (portfolio AI count≠€ / speak-both-sides). Crypto uses wider bands (see
+    crypto_policy glance). Not ATR stops; not a new entry gate.
     """
     from stock_checker.exit_policy import (
         DEFAULT_ROTATE_MIN_PROFIT_PCT,
@@ -27789,25 +27789,30 @@ def build_exit_policy_glance(
             ref = raw_ref
     tp_eur = round(ref * tp / 100.0, 2) if ref is not None else None
     sl_eur = round(ref * sl / 100.0, 2) if ref is not None else None
+    rot_eur = round(ref * rot / 100.0, 2) if ref is not None else None
+    if rot_eur is not None:
+        rot_bit = f"rotate ≥+{rot:g}% · ~€{rot_eur:,.0f}"
+    else:
+        rot_bit = f"rotate ≥+{rot:g}%"
     if designed_rr is not None:
         if tp_eur is not None and sl_eur is not None:
             line = (
                 f"stocks TP +{tp:g}% · ~€{tp_eur:,.0f} · "
                 f"SL −{sl:g}% · ~€{sl_eur:,.0f} · "
-                f"designed RR {designed_rr:g} · rotate ≥+{rot:g}%"
+                f"designed RR {designed_rr:g} · {rot_bit}"
             )
         else:
             line = (
                 f"stocks TP +{tp:g}% · SL −{sl:g}% · "
-                f"designed RR {designed_rr:g} · rotate ≥+{rot:g}%"
+                f"designed RR {designed_rr:g} · {rot_bit}"
             )
     elif tp_eur is not None and sl_eur is not None:
         line = (
             f"stocks TP +{tp:g}% · ~€{tp_eur:,.0f} · "
-            f"SL −{sl:g}% · ~€{sl_eur:,.0f} · rotate ≥+{rot:g}%"
+            f"SL −{sl:g}% · ~€{sl_eur:,.0f} · {rot_bit}"
         )
     else:
-        line = f"stocks TP +{tp:g}% · SL −{sl:g}% · rotate ≥+{rot:g}%"
+        line = f"stocks TP +{tp:g}% · SL −{sl:g}% · {rot_bit}"
     # True→1 must not invent a one-char Exits strip via line[:True]
     # (calm-streak / listed-fund peers — truncate was still bare [:95]+…).
     line = _clip_exit_policy_line(line, line_n)
@@ -27822,6 +27827,7 @@ def build_exit_policy_glance(
         "ref_eur": round(ref, 2) if ref is not None else None,
         "take_profit_eur": tp_eur,
         "stop_loss_eur": sl_eur,
+        "rotate_min_eur": rot_eur,
     }
 
 

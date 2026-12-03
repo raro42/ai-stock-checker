@@ -22,6 +22,7 @@ def test_exit_policy_glance_stock_bands() -> None:
     assert g["ref_eur"] is None
     assert g["take_profit_eur"] is None
     assert g["stop_loss_eur"] is None
+    assert g["rotate_min_eur"] is None
     assert "TP +8%" in g["line"]
     assert "SL −5%" in g["line"] or "SL -5%" in g["line"]
     assert "designed RR 1.6" in g["line"]
@@ -30,15 +31,18 @@ def test_exit_policy_glance_stock_bands() -> None:
 
 
 def test_exit_policy_glance_speaks_euro_beside_pct() -> None:
-    """Bare TP/SL % hid ~next-buy euro payoff/risk (portfolio AI count≠€)."""
+    """Bare TP/SL/rotate % hid ~next-buy euro payoff/risk/hurdle (portfolio AI count≠€)."""
     g = build_exit_policy_glance(ref_eur=10_000)
     assert g["ref_eur"] == 10_000.0
     assert g["take_profit_eur"] == 800.0
     assert g["stop_loss_eur"] == 500.0
+    assert g["rotate_min_eur"] == 500.0
     assert "TP +8% · ~€800" in g["line"]
     assert "SL −5% · ~€500" in g["line"] or "SL -5% · ~€500" in g["line"]
     assert "designed RR 1.6" in g["line"]
-    assert "rotate ≥+5%" in g["line"] or "rotate >=+5%" in g["line"]
+    assert (
+        "rotate ≥+5% · ~€500" in g["line"] or "rotate >=+5% · ~€500" in g["line"]
+    )
 
 
 def test_exit_policy_glance_refuses_bool_ref_eur() -> None:
@@ -47,12 +51,15 @@ def test_exit_policy_glance_refuses_bool_ref_eur() -> None:
     assert g["ref_eur"] is None
     assert g["take_profit_eur"] is None
     assert g["stop_loss_eur"] is None
+    assert g["rotate_min_eur"] is None
     assert "~€" not in g["line"]
     g0 = build_exit_policy_glance(ref_eur=0)
     assert g0["ref_eur"] is None
+    assert g0["rotate_min_eur"] is None
     assert "~€" not in g0["line"]
     g_neg = build_exit_policy_glance(ref_eur=-500)
     assert g_neg["ref_eur"] is None
+    assert g_neg["rotate_min_eur"] is None
     assert "~€" not in g_neg["line"]
 
 
