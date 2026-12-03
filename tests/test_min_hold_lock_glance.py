@@ -9,6 +9,7 @@ from openbb_backend.desk import (
     _cooldown_expiring_soon,
     _fmt_cooldown_left,
     _fmt_hold,
+    _min_hold_free_eur_bit,
     _min_hold_locked_eur_bit,
     apply_min_hold_lock_fields,
     build_min_hold_lock_glance,
@@ -45,7 +46,34 @@ def test_min_hold_lock_glance_all_unlocked() -> None:
     assert g["locked"] == 0
     assert g["timed"] == 2
     assert g["ghost"] == 0
+    assert g["free_eur"] is None  # no MV → count-only
     assert "all 2 past min-hold" in g["line"]
+    assert "rotate/trim OK" in g["line"]
+
+
+def test_min_hold_lock_glance_all_unlocked_free_eur() -> None:
+    """portfolio AI speak-both-sides: past-unlock lot count hid free capital."""
+    g = build_min_hold_lock_glance(
+        [
+            {
+                "symbol": "AAPL",
+                "held_seconds": 90_000,
+                "market_value": 12_000.0,
+            },
+            {
+                "symbol": "MSFT",
+                "held_seconds": 100_000,
+                "market_value": 50_000.0,
+            },
+        ],
+        min_hold_hours=24,
+    )
+    assert g["ready"] is True
+    assert g["tone"] == "quiet"
+    assert g["locked"] == 0
+    assert g["locked_eur"] is None
+    assert g["free_eur"] == 62_000.0
+    assert "€62,000 free" in g["line"]
     assert "rotate/trim OK" in g["line"]
 
 
@@ -110,7 +138,9 @@ def test_min_hold_lock_glance_locked_eur() -> None:
     assert g["ready"] is True
     assert g["locked"] == 2
     assert g["locked_eur"] == 20_450.0
+    assert g["free_eur"] == 50_000.0
     assert "€20,450 locked" in g["line"]
+    assert "€50,000 free" in g["line"]
     assert "2/3 in min-hold lock" in g["line"]
     # Past-unlock MSFT MV must not enter the locked sum.
     assert "€70" not in g["line"]
@@ -127,6 +157,8 @@ def test_min_hold_locked_eur_refuses_bool() -> None:
     assert min_hold_locked_eur([{"market_value": 100.0}, {"market_value": True}]) == 100.0
     assert _min_hold_locked_eur_bit(None) == ""
     assert _min_hold_locked_eur_bit(1234.5) == "€1,234 locked"
+    assert _min_hold_free_eur_bit(None) == ""
+    assert _min_hold_free_eur_bit(1234.5) == "€1,234 free"
 
     g = build_min_hold_lock_glance(
         [
@@ -140,12 +172,24 @@ def test_min_hold_locked_eur_refuses_bool() -> None:
                 "held_seconds": 1_200,
                 "market_value": 9_999.0,
             },
+            {
+                "symbol": "FREEBOOL",
+                "held_seconds": 100_000,
+                "market_value": True,
+            },
+            {
+                "symbol": "FREE",
+                "held_seconds": 100_000,
+                "market_value": 4_321.0,
+            },
         ],
         min_hold_hours=24,
     )
     assert g["locked"] == 2
     assert g["locked_eur"] == 9_999.0
+    assert g["free_eur"] == 4_321.0
     assert "€9,999 locked" in g["line"]
+    assert "€4,321 free" in g["line"]
     assert "True" not in g["line"]
 
 

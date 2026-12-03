@@ -36555,11 +36555,11 @@ def _clip_min_hold_lock_line(text: object, n: object = None) -> str:
 def min_hold_locked_eur(
     locked_rows: list[Mapping[str, Any]] | list[dict[str, Any]] | None,
 ) -> float | None:
-    """Sum readable locked MV €; None when every sleeve is gap/bool.
+    """Sum readable sleeve MV €; None when every sleeve is gap/bool.
 
     Lot count alone hid how much capital sits inside min-hold (portfolio AI
-    count≠€ after stuck-capital total €). Never invent ``True→€1`` / calm €0.
-    Not a gate.
+    count≠€ after stuck-capital total €). Also used for past-unlock free €
+    (speak-both-sides). Never invent ``True→€1`` / calm €0. Not a gate.
     """
     from stock_checker.risk_halts import _holding_money
 
@@ -36585,6 +36585,13 @@ def _min_hold_locked_eur_bit(total: float | None) -> str:
     return f"€{total:,.0f} locked"
 
 
+def _min_hold_free_eur_bit(total: float | None) -> str:
+    """Compact past-unlock free € bit (display only); empty when unreadable."""
+    if total is None:
+        return ""
+    return f"€{total:,.0f} free"
+
+
 def build_min_hold_lock_glance(
     holdings: list[dict[str, Any]] | None,
     *,
@@ -36599,8 +36606,9 @@ def build_min_hold_lock_glance(
     Open lots with missing ``held_seconds`` speak ``N no entry`` (A7 + order-
     lifecycle UNKNOWN) — silent skip used to hide unproven hold age.
     Locked lot count also speaks readable MV € so fat mild locks are not
-    quieter than tiny deep ones (portfolio AI count≠€ / speak-both-sides).
-    Anti-churn packaging honesty — not a new gate.
+    quieter than tiny deep ones (portfolio AI count≠€). Past-unlock free €
+    speaks beside locked so rotate/trim OK is not count-only
+    (speak-both-sides). Anti-churn packaging honesty — not a new gate.
     """
     from stock_checker.exit_policy import _coerce_hold_seconds
     from stock_checker.technical_indicators import _finite_signed
@@ -36618,6 +36626,7 @@ def build_min_hold_lock_glance(
         "timed": 0,
         "ghost": 0,
         "locked_eur": None,
+        "free_eur": None,
         "min_hold_hours": hold_h,
         "earliest_symbol": "",
         "earliest_left": "",
@@ -36671,6 +36680,7 @@ def build_min_hold_lock_glance(
             "timed": 0,
             "ghost": ghost_n,
             "locked_eur": None,
+            "free_eur": None,
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
@@ -36678,14 +36688,23 @@ def build_min_hold_lock_glance(
         }
 
     locked_rows = [t for t in timed if not t["past"]]
+    free_rows = [t for t in timed if t["past"]]
     locked_n = len(locked_rows)
     timed_n = len(timed)
+    free_eur = min_hold_locked_eur(free_rows)
+    free_eur_bit = _min_hold_free_eur_bit(free_eur)
     if locked_n <= 0:
         if ghost_n > 0:
-            line = f"all {timed_n} past min-hold ({hold_txt}){ghost_sfx}"
+            line = f"all {timed_n} past min-hold ({hold_txt})"
+            if free_eur_bit:
+                line = f"{line} · {free_eur_bit}"
+            line = f"{line}{ghost_sfx}"
             tone = "warn"
         else:
-            line = f"all {timed_n} past min-hold ({hold_txt}) · rotate/trim OK"
+            line = f"all {timed_n} past min-hold ({hold_txt})"
+            if free_eur_bit:
+                line = f"{line} · {free_eur_bit}"
+            line = f"{line} · rotate/trim OK"
             tone = "quiet"
         line = _clip_min_hold_lock_line(line, line_n)
         return {
@@ -36696,6 +36715,7 @@ def build_min_hold_lock_glance(
             "timed": timed_n,
             "ghost": ghost_n,
             "locked_eur": None,
+            "free_eur": free_eur,
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
@@ -36714,10 +36734,13 @@ def build_min_hold_lock_glance(
     expiring = _cooldown_expiring_soon(
         float(earliest["left"]), warn_seconds=warn_sec
     )
-    # Count alone hid fat locked sleeves (stuck-capital total € peer).
+    # Count alone hid fat locked sleeves (stuck-capital total € peer);
+    # locked-only hid past-unlock capital free to rotate/trim.
     lock_core = f"{locked_n}/{timed_n} in min-hold lock ({hold_txt})"
     if locked_eur_bit:
         lock_core = f"{lock_core} · {locked_eur_bit}"
+    if free_eur_bit:
+        lock_core = f"{lock_core} · {free_eur_bit}"
     line = f"{lock_core} · earliest {earliest['symbol']} {left_txt}"
     if expiring:
         tone = "expiring"
@@ -36744,6 +36767,7 @@ def build_min_hold_lock_glance(
         "timed": timed_n,
         "ghost": ghost_n,
         "locked_eur": locked_eur,
+        "free_eur": free_eur,
         "min_hold_hours": hold_h,
         "earliest_symbol": str(earliest["symbol"]),
         "earliest_left": left_txt,
