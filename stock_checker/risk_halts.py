@@ -4695,6 +4695,7 @@ def suggest_entry_notional(
     unreadable = {
         "eur": 0.0,
         "cash_frac": 0.10,
+        "max_name_pct": float(DEFAULT_MAX_NAME_PCT),
         "slots_open": 0,
         "capped_by": "unreadable",
         "note": "unreadable book inputs",
@@ -4730,6 +4731,7 @@ def suggest_entry_notional(
         return {
             "eur": 0.0,
             "cash_frac": frac,
+            "max_name_pct": cap_pct,
             "slots_open": 0,
             "capped_by": "book_full",
             "note": f"book full ({open_n}/{max_n})",
@@ -4738,6 +4740,7 @@ def suggest_entry_notional(
         return {
             "eur": 0.0,
             "cash_frac": frac,
+            "max_name_pct": cap_pct,
             "slots_open": slots_open,
             "capped_by": "no_cash",
             "note": "no cash for a new entry",
@@ -4750,6 +4753,7 @@ def suggest_entry_notional(
         return {
             "eur": 0.0,
             "cash_frac": frac,
+            "max_name_pct": cap_pct,
             "slots_open": slots_open,
             "capped_by": "no_cash",
             "note": "no cash for a new entry",
@@ -4763,6 +4767,7 @@ def suggest_entry_notional(
     return {
         "eur": round(eur, 2),
         "cash_frac": frac,
+        "max_name_pct": cap_pct,
         "slots_open": slots_open,
         "capped_by": capped_by,
         "note": note,

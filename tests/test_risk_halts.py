@@ -263,6 +263,8 @@ def test_suggest_entry_notional_cash_frac() -> None:
     assert out["eur"] == 5_000.0
     assert out["capped_by"] == "cash_frac"
     assert out["slots_open"] == 3
+    assert out["cash_frac"] == 0.1
+    assert out["max_name_pct"] == 30.0
 
 
 def test_suggest_entry_notional_concentration_cap() -> None:
@@ -274,6 +276,7 @@ def test_suggest_entry_notional_concentration_cap() -> None:
     )
     assert out["eur"] == 9_000.0
     assert out["capped_by"] == "concentration"
+    assert out["max_name_pct"] == 30.0
 
 
 def test_suggest_entry_notional_book_full() -> None:

@@ -36596,16 +36596,21 @@ def build_next_buy_glance(
     *,
     line_n: object = None,
 ) -> dict[str, Any]:
-    """Compact next-buy € line (tradermonty sizer / portfolio AI; display only).
+    """Compact next-buy €·% cash line (tradermonty sizer / portfolio AI).
 
     Overview keeps the full pre-trade size block. Other screens get this glance
-    so friends see suggested notional before chasing scan names. Not a gate.
+    so friends see suggested notional beside the ~10% cash sizer — bare € hid
+    cash-share after fee-allowance paid-leg €·% (portfolio AI count≠€ /
+    speak-both-sides). Not a gate.
     """
     empty = {
         "ready": False,
         "tone": "flat",
         "line": "",
         "eur": 0.0,
+        "cash_frac": None,
+        "cash_frac_pct": None,
+        "max_name_pct": None,
         "slots_open": 0,
         "capped_by": "",
     }
@@ -36635,11 +36640,52 @@ def build_next_buy_glance(
         slots_open = 0
     else:
         slots_open = max(0, int(raw_slots))
+    # Structured cash % — free-form note alone hid sizer share beside €.
+    raw_frac = entry_size.get("cash_frac")
+    cash_frac: float | None = None
+    if (
+        raw_frac is not None
+        and not isinstance(raw_frac, bool)
+        and _finite_signed(raw_frac)
+    ):
+        cf = float(raw_frac)  # type: ignore[arg-type]
+        if cf > 0:
+            cash_frac = cf
+    cash_frac_pct = (
+        round(cash_frac * 100.0, 4) if cash_frac is not None else None
+    )
+    raw_cap = entry_size.get("max_name_pct")
+    max_name_pct: float | None = None
+    if (
+        raw_cap is not None
+        and not isinstance(raw_cap, bool)
+        and _finite_signed(raw_cap)
+    ):
+        mn = abs(float(raw_cap))  # type: ignore[arg-type]
+        if mn > 0:
+            max_name_pct = mn
     if eur > 0:
-        line = f"Next buy ~€{eur:,.0f}"
-        if note:
+        if cash_frac_pct is not None:
+            line = f"Next buy ~€{eur:,.0f} · {cash_frac_pct:g}% cash"
+        else:
+            line = f"Next buy ~€{eur:,.0f}"
+        if capped_by == "concentration":
+            if max_name_pct is not None:
+                line = f"{line} · cap {max_name_pct:g}% equity"
+            elif note:
+                line = f"{line} · {note}"
+            tone = "warn"
+        elif slots_open > 0:
+            slot_bit = (
+                f"{slots_open} slot{'s' if slots_open != 1 else ''} open"
+            )
+            line = f"{line} · {slot_bit}"
+            tone = "open"
+        elif note and cash_frac_pct is None:
             line = f"{line} · {note}"
-        tone = "warn" if capped_by == "concentration" else "open"
+            tone = "open"
+        else:
+            tone = "open"
     elif capped_by == "unreadable":
         # Unreadable cash ≠ empty wallet — never "No new buy" (Overview cash
         # n/a / Conc cash-gap peer).
@@ -36655,6 +36701,9 @@ def build_next_buy_glance(
         "tone": tone,
         "line": line,
         "eur": round(eur, 2),
+        "cash_frac": cash_frac,
+        "cash_frac_pct": cash_frac_pct,
+        "max_name_pct": max_name_pct,
         "slots_open": slots_open,
         "capped_by": capped_by,
     }

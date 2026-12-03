@@ -21,6 +21,7 @@ def test_next_buy_glance_open() -> None:
         {
             "eur": 7610.0,
             "cash_frac": 0.1,
+            "max_name_pct": 30.0,
             "slots_open": 2,
             "capped_by": "cash_frac",
             "note": "~10% of cash (2 slots open)",
@@ -29,15 +30,21 @@ def test_next_buy_glance_open() -> None:
     assert g["ready"] is True
     assert g["tone"] == "open"
     assert g["eur"] == 7610.0
+    assert g["cash_frac_pct"] == 10.0
     assert g["slots_open"] == 2
-    assert "Next buy ~€7,610" in g["line"]
+    # Bare € hid cash-share — speak €·% like fee-burn / Conc.
+    assert "Next buy ~€7,610 · 10% cash" in g["line"]
     assert "2 slots open" in g["line"]
+    # Structured bits replace the free-form note (no ~10% duplicate).
+    assert "~10%" not in g["line"]
 
 
 def test_next_buy_glance_concentration_warn() -> None:
     g = build_next_buy_glance(
         {
             "eur": 500.0,
+            "cash_frac": 0.1,
+            "max_name_pct": 30.0,
             "slots_open": 1,
             "capped_by": "concentration",
             "note": "~10% cash · capped at 30% equity",
@@ -45,7 +52,10 @@ def test_next_buy_glance_concentration_warn() -> None:
     )
     assert g["ready"] is True
     assert g["tone"] == "warn"
-    assert "Next buy ~€500" in g["line"]
+    assert g["cash_frac_pct"] == 10.0
+    assert g["max_name_pct"] == 30.0
+    assert "Next buy ~€500 · 10% cash" in g["line"]
+    assert "cap 30% equity" in g["line"]
 
 
 def test_next_buy_glance_unreadable_cash_warns() -> None:
@@ -81,10 +91,11 @@ def test_next_buy_glance_book_full() -> None:
 
 
 def test_next_buy_glance_line_cap() -> None:
+    # No cash_frac / slots → free-form note still drives the strip (clip test).
     g = build_next_buy_glance(
         {
             "eur": 1.0,
-            "slots_open": 1,
+            "slots_open": 0,
             "capped_by": "cash_frac",
             "note": "x" * 120,
         }
@@ -116,7 +127,7 @@ def test_next_buy_glance_refuses_bool_line_ceiling() -> None:
     """line_n=True must not invent a one-char strip; False must not wipe."""
     payload = {
         "eur": 1.0,
-        "slots_open": 1,
+        "slots_open": 0,
         "capped_by": "cash_frac",
         "note": "x" * 120,
     }
@@ -146,3 +157,24 @@ def test_next_buy_glance_refuses_bool_eur() -> None:
     assert g["eur"] == 0.0
     assert g["slots_open"] == 0
     assert g["line"].startswith("No new buy")
+
+
+def test_next_buy_glance_refuses_bool_cash_frac() -> None:
+    """True→100% cash / True→€1 cap must not invent sizer €·%."""
+    g = build_next_buy_glance(
+        {
+            "eur": 1000.0,
+            "cash_frac": True,
+            "max_name_pct": True,
+            "slots_open": 1,
+            "capped_by": "cash_frac",
+            "note": "fallback note",
+        }
+    )
+    assert g["ready"] is True
+    assert g["eur"] == 1000.0
+    assert g["cash_frac"] is None
+    assert g["cash_frac_pct"] is None
+    assert g["max_name_pct"] is None
+    assert g["line"] == "Next buy ~€1,000 · 1 slot open"
+    assert "%" not in g["line"]
