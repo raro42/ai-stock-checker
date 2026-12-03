@@ -36759,30 +36759,79 @@ def min_hold_earliest_share_severity(pct: float | None) -> str:
     return min_hold_locked_share_severity(pct)
 
 
+def min_hold_earliest_of_open_pct(
+    earliest_eur: float | None,
+    open_eur: float | None,
+) -> float | None:
+    """Soonest-lot MV ÷ timed open book as %; None when bool/gap/≤0 denom.
+
+    Bare of-lock % hid whether unlock soon frees a meaningful share of
+    the whole open book once free capital sits beside the trap (portfolio
+    AI count≠€ / speak-both-sides after earliest of-lock). Never invent
+    ``True→1%``. Display only; not a gate.
+    """
+    return min_hold_of_open_pct(earliest_eur, open_eur)
+
+
+def min_hold_earliest_of_open_share_severity(pct: float | None) -> str:
+    """hot|quiet|"" for earliest% of open; same bands as locked-of-open.
+
+    Of-lock heat ≠ of-open ownership when free capital dilutes the unlock
+    (dup-waste peer). Mid % stays silent. Display only; not a gate.
+    """
+    return min_hold_locked_share_severity(pct)
+
+
+def _min_hold_earliest_of_open_sfx(
+    pct: float | None = None,
+    severity: str = "",
+) -> str:
+    """Optional ``· [hot|quiet ·] P% of open`` when free capital dilutes.
+
+    Empty when unreadable — of-lock alone is enough when open≡locked.
+    """
+    p = _fill_signed(pct)
+    if p is None:
+        return ""
+    sev = str(severity or "").strip()
+    if sev:
+        return f" · {sev} · {p:.0f}% of open"
+    return f" · {p:.0f}% of open"
+
+
 def _min_hold_earliest_bit(
     symbol: object,
     left_txt: object,
     eur: float | None = None,
     pct: float | None = None,
     severity: str = "",
+    of_open_pct: float | None = None,
+    of_open_severity: str = "",
 ) -> str:
-    """Soonest unlock clock + readable lot €·% of locked (display only)."""
+    """Soonest unlock clock + readable lot €·% of locked[/open] (display only)."""
     sym = str(symbol or "").strip() or "?"
     left = str(left_txt or "").strip() or "—"
     e = _fill_signed(eur)
     p = _fill_signed(pct)
     sev = str(severity or "").strip()
+    open_sfx = _min_hold_earliest_of_open_sfx(of_open_pct, of_open_severity)
     # €·% before clock so 96-char clip keeps capital share over leftover time.
     if e is not None and p is not None:
         if sev:
-            return f"earliest {sym} · €{e:,.0f} · {sev} · {p:.0f}% of lock · {left}"
-        return f"earliest {sym} · €{e:,.0f} · {p:.0f}% of lock · {left}"
+            core = f"earliest {sym} · €{e:,.0f} · {sev} · {p:.0f}% of lock"
+        else:
+            core = f"earliest {sym} · €{e:,.0f} · {p:.0f}% of lock"
+        return f"{core}{open_sfx} · {left}"
     if e is not None:
-        return f"earliest {sym} · €{e:,.0f} · {left}"
+        return f"earliest {sym} · €{e:,.0f}{open_sfx} · {left}"
     if p is not None:
         if sev:
-            return f"earliest {sym} · {sev} · {p:.0f}% of lock · {left}"
-        return f"earliest {sym} · {p:.0f}% of lock · {left}"
+            core = f"earliest {sym} · {sev} · {p:.0f}% of lock"
+        else:
+            core = f"earliest {sym} · {p:.0f}% of lock"
+        return f"{core}{open_sfx} · {left}"
+    if open_sfx:
+        return f"earliest {sym}{open_sfx} · {left}"
     return f"earliest {sym} {left}"
 
 
@@ -36808,7 +36857,9 @@ def build_min_hold_lock_glance(
     ownership leaves the mid band so bare % alone does not hide trap heat.
     Earliest unlock also speaks readable lot €·% of locked so symbol+clock
     (or bare €) alone does not hide whether unlock soon frees most of the
-    trap or a tiny sleeve.
+    trap or a tiny sleeve. When free capital sits beside the trap, earliest
+    also speaks €·% of timed open so of-lock heat alone does not hide a
+    thin share of the whole open book.
     Anti-churn packaging honesty — not a new gate.
     """
     from stock_checker.exit_policy import _coerce_hold_seconds
@@ -36843,6 +36894,8 @@ def build_min_hold_lock_glance(
         "earliest_eur": None,
         "earliest_pct": None,
         "earliest_share_severity": "",
+        "earliest_of_open_pct": None,
+        "earliest_of_open_share_severity": "",
         "expiring_soon": False,
     }
     if not isinstance(holdings, list) or not holdings:
@@ -36931,6 +36984,8 @@ def build_min_hold_lock_glance(
             "earliest_eur": None,
             "earliest_pct": None,
             "earliest_share_severity": "",
+            "earliest_of_open_pct": None,
+            "earliest_of_open_share_severity": "",
             "expiring_soon": False,
         }
 
@@ -36985,6 +37040,8 @@ def build_min_hold_lock_glance(
             "earliest_eur": None,
             "earliest_pct": None,
             "earliest_share_severity": "",
+            "earliest_of_open_pct": None,
+            "earliest_of_open_share_severity": "",
             "expiring_soon": False,
         }
     locked_eur = min_hold_locked_eur(locked_rows)
@@ -36997,12 +37054,26 @@ def build_min_hold_lock_glance(
     earliest_eur = min_hold_earliest_eur(earliest)
     earliest_pct = min_hold_earliest_of_locked_pct(earliest_eur, locked_eur)
     earliest_sev = min_hold_earliest_share_severity(earliest_pct)
+    # Of-open only when free capital makes lock≠open denom (else redundant).
+    free_mv = _fill_signed(free_eur)
+    if free_mv is not None and free_mv > 0:
+        earliest_of_open_pct = min_hold_earliest_of_open_pct(
+            earliest_eur, open_eur
+        )
+        earliest_of_open_sev = min_hold_earliest_of_open_share_severity(
+            earliest_of_open_pct
+        )
+    else:
+        earliest_of_open_pct = None
+        earliest_of_open_sev = ""
     earliest_bit = _min_hold_earliest_bit(
         earliest["symbol"],
         left_txt,
         earliest_eur,
         earliest_pct,
         earliest_sev,
+        earliest_of_open_pct,
+        earliest_of_open_sev,
     )
     # tradermonty #700/#655: refuse bool expiry — True→1s warn invents unlocks-soon.
     if expiry_warn_seconds is None or not _finite_signed(expiry_warn_seconds):
@@ -37025,7 +37096,8 @@ def build_min_hold_lock_glance(
     # UNKNOWN capital behind the soonest-lot clock (count≠€ peer).
     if ghost_sfx:
         lock_core = f"{lock_core}{ghost_sfx}"
-    # Symbol+clock / bare earliest € hid share of locked trap (ghost €·% peer).
+    # Symbol+clock / bare earliest € hid share of locked trap; of-lock alone
+    # hid thin of-open share when free capital dilutes (ghost €·% peer).
     line = f"{lock_core} · {earliest_bit}"
     if expiring:
         tone = "expiring"
@@ -37067,6 +37139,8 @@ def build_min_hold_lock_glance(
         "earliest_eur": earliest_eur,
         "earliest_pct": earliest_pct,
         "earliest_share_severity": earliest_sev,
+        "earliest_of_open_pct": earliest_of_open_pct,
+        "earliest_of_open_share_severity": earliest_of_open_sev,
         "expiring_soon": expiring,
     }
 
