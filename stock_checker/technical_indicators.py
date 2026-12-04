@@ -78,6 +78,35 @@ def coerce_score(value: object) -> Optional[float]:
     return float(value)  # type: ignore[arg-type]
 
 
+def coerce_rsi(value: object) -> Optional[float]:
+    """Wilder RSI in ``[0, 100]``, or None when bool/gap/NaN/out-of-band.
+
+    tradermonty #655/#917/#950 + xang1234/portfolio AI: RSI is a 0–100
+    oscillator — negative / ``>100`` must not invent oversold/overbought
+    (parity with PE ``> 0`` and ``week_range_position`` ``[0, 100]``).
+    """
+    if not _finite_signed(value):
+        return None
+    v = float(value)  # type: ignore[arg-type]
+    if v < 0.0 or v > 100.0:
+        return None
+    return v
+
+
+def coerce_range_pct(value: object) -> Optional[float]:
+    """52-week range position in ``[0, 100]``, or None when out-of-band.
+
+    tradermonty #936/#950 + xang1234/portfolio AI after ``week_range_position``:
+    ``<0`` / ``>100`` must not invent cheap/overextended fundamental marks.
+    """
+    if not _finite_signed(value):
+        return None
+    v = float(value)  # type: ignore[arg-type]
+    if v < 0.0 or v > 100.0:
+        return None
+    return v
+
+
 def coerce_nonneg_int(value: object) -> Optional[int]:
     """Non-negative int, or None when bool/gap/NaN (never ``True→1`` / ``False→0``).
 
@@ -512,8 +541,8 @@ class TechnicalIndicators:
         """
         signals = {}
 
-        # RSI signals
-        rsi = TechnicalIndicators.calculate_rsi(prices)
+        # RSI signals — out-of-band refused (parity with coerce_rsi scorers)
+        rsi = coerce_rsi(TechnicalIndicators.calculate_rsi(prices))
         if rsi is not None:
             signals['rsi'] = rsi
             signals['rsi_signal'] = 'oversold' if rsi < 30 else 'overbought' if rsi > 70 else 'neutral'
@@ -575,9 +604,9 @@ class TechnicalIndicators:
         score = 0.0
         count = 0
 
-        # RSI contribution
-        if 'rsi' in signals:
-            rsi = signals['rsi']
+        # RSI contribution — out-of-band skipped (damaged bag ≠ oversold)
+        rsi = coerce_rsi(signals.get("rsi"))
+        if rsi is not None:
             if rsi < 30:
                 score += 30  # Oversold = bullish
             elif rsi > 70:

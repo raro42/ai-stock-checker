@@ -7,6 +7,8 @@ import pytest
 
 from stock_checker.technical_indicators import (
     TechnicalIndicators,
+    coerce_range_pct,
+    coerce_rsi,
     daily_pct_change,
     week_range_position,
 )
@@ -36,6 +38,21 @@ def test_daily_pct_change_healthy():
 def test_daily_pct_change_invalid_is_unavailable(price, prev):
     """tradermonty #798/#655: bad marks ≠ invented flat +0.00."""
     assert daily_pct_change(price, prev) is None
+
+
+def test_coerce_rsi_and_range_pct_band():
+    """tradermonty #655/#936/#950: oscillators outside [0,100] are unavailable."""
+    assert coerce_rsi(25.0) == 25.0
+    assert coerce_rsi(0.0) == 0.0
+    assert coerce_rsi(100.0) == 100.0
+    assert coerce_rsi(-0.1) is None
+    assert coerce_rsi(100.1) is None
+    assert coerce_rsi(True) is None
+    assert coerce_rsi(math.nan) is None
+    assert coerce_range_pct(50.0) == 50.0
+    assert coerce_range_pct(-1.0) is None
+    assert coerce_range_pct(101.0) is None
+    assert coerce_range_pct(False) is None
 
 
 def test_week_range_position_heals_stale_high_low():

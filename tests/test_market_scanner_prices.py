@@ -306,3 +306,11 @@ def test_finalize_crypto_momentum_score_refuses_bool_bonuses():
     # Real ticker score 0 still returns 0; bonus-only path still speaks.
     assert finalize_crypto_momentum_score({"score": 0.0}) == pytest.approx(0.0)
     assert finalize_crypto_momentum_score({"rsi": 35.0}) == pytest.approx(5.0)
+    # Out-of-band RSI must not invent ±5 (parity with coerce_rsi scorers).
+    assert finalize_crypto_momentum_score({"score": 10.0, "rsi": -5.0}) == pytest.approx(
+        10.0
+    )
+    assert finalize_crypto_momentum_score({"score": 10.0, "rsi": 150.0}) == pytest.approx(
+        10.0
+    )
+    assert finalize_crypto_momentum_score({"rsi": -5.0}) is None

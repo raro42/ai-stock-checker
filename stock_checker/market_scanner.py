@@ -20,6 +20,7 @@ from .technical_indicators import (
     _valid_close,
     _valid_volume,
     coerce_nonneg_int,
+    coerce_rsi,
     coerce_score,
 )
 
@@ -247,9 +248,8 @@ def finalize_crypto_momentum_score(crypto: Mapping[str, object]) -> Optional[flo
         base += float(liq) * 0.2  # type: ignore[arg-type]
 
     rsi_bonus = 0
-    rsi = crypto.get("rsi")
-    if _finite_signed(rsi):
-        rsi_v = float(rsi)  # type: ignore[arg-type]
+    rsi_v = coerce_rsi(crypto.get("rsi"))
+    if rsi_v is not None:
         if rsi_v < 40:
             rsi_bonus = 5
         elif rsi_v > 70:

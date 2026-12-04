@@ -5,6 +5,8 @@ from .technical_indicators import (
     TechnicalIndicators,
     _finite_signed,
     _valid_close,
+    coerce_range_pct,
+    coerce_rsi,
     coerce_score,
 )
 
@@ -155,11 +157,10 @@ class RecommendationEngine:
         score = 0.0
         had = False
 
-        # RSI (Relative Strength Index) — bool/NaN unavailable (True→1.0 ≠ oversold)
-        rsi = stock_data.get("rsi")
-        if _finite_signed(rsi):
+        # RSI — bool/NaN/out-of-band unavailable (True→1.0 / −5 ≠ oversold)
+        rsi_v = coerce_rsi(stock_data.get("rsi"))
+        if rsi_v is not None:
             had = True
-            rsi_v = float(rsi)
             if rsi_v < 30:
                 score += 12  # Oversold
             elif rsi_v > 70:
@@ -204,11 +205,10 @@ class RecommendationEngine:
         score = 0.0
         had = False
 
-        # 52-week position (value consideration)
-        range_position = stock_data.get("52_week_position")
-        if _finite_signed(range_position):
+        # 52-week position — out-of-band [0,100] unavailable (−10 ≠ value)
+        rp = coerce_range_pct(stock_data.get("52_week_position"))
+        if rp is not None:
             had = True
-            rp = float(range_position)
             if rp < 25:
                 score += 8  # Potential value
             elif rp > 90:
@@ -329,14 +329,14 @@ class RecommendationEngine:
         vr = btc_data.get("volume_ratio")
         if _finite_signed(vr):
             volume_ratio = float(vr)
-        rsi = btc_data.get("rsi")
+        rsi_v = coerce_rsi(btc_data.get("rsi"))
         had = (
             change_1d is not None
             or change_7d is not None
             or change_30d is not None
             or volatility is not None
             or volume_ratio is not None
-            or _finite_signed(rsi)
+            or rsi_v is not None
         )
         if not had:
             return {
@@ -379,9 +379,8 @@ class RecommendationEngine:
             elif change_30d < -20:
                 score += 4.5
 
-        # TECHNICAL FACTORS (15% weight) — bool RSI unavailable (True→1.0 ≠ oversold)
-        if _finite_signed(rsi):
-            rsi_v = float(rsi)
+        # TECHNICAL FACTORS (15% weight) — out-of-band RSI unavailable
+        if rsi_v is not None:
             if rsi_v < 30:
                 score += 4.5  # Oversold
             elif rsi_v > 70:

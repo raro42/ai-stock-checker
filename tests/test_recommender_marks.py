@@ -47,6 +47,36 @@ def test_technical_score_ignores_bool_rsi_and_marks():
     assert eng._calculate_technical_score({"rsi": 25.0}) == 12
 
 
+def test_technical_score_refuses_out_of_band_rsi():
+    """tradermonty #655/#917/#950: RSI outside [0,100] must not invent ±points."""
+    eng = RecommendationEngine()
+    # Negative / >100 used to hit oversold (+12) / overbought (−6).
+    assert eng._calculate_technical_score({"rsi": -5.0}) is None
+    assert eng._calculate_technical_score({"rsi": 150.0}) is None
+    assert eng._calculate_technical_score({"rsi": 0.0}) == 12
+    assert eng._calculate_technical_score({"rsi": 100.0}) == -6
+    # Band edges beside real SMA still contribute.
+    assert (
+        eng._calculate_technical_score(
+            {"rsi": 25.0, "current_price": 110.0, "sma_20": 105.0, "sma_50": 100.0}
+        )
+        == 17
+    )
+
+
+def test_bitcoin_recommendation_refuses_out_of_band_rsi():
+    eng = RecommendationEngine()
+    # RSI-only bag with junk oscillator → unavailable (not invent oversold).
+    bad = eng.analyze_bitcoin_recommendation({"rsi": -5.0})
+    assert bad["score"] is None
+    assert bad["action"] == "unavailable"
+    bad_hi = eng.analyze_bitcoin_recommendation({"rsi": 150.0})
+    assert bad_hi["score"] is None
+    good = eng.analyze_bitcoin_recommendation({"rsi": 25.0})
+    assert good["score"] == 4.5
+    assert good["action"] == "HOLD"
+
+
 def test_bitcoin_recommendation_ignores_bool_pct_and_rsi():
     eng = RecommendationEngine()
     # float(True)==1.0 would invent mild +0.5d momentum (+8); bool-only → unavailable
@@ -114,3 +144,17 @@ def test_fundamental_score_refuses_nonpositive_pe():
         )
         == 12
     )
+
+
+def test_fundamental_score_refuses_out_of_band_range_pct():
+    """tradermonty #936/#950: 52w position outside [0,100] must not invent value."""
+    eng = RecommendationEngine()
+    # −10 used to award +8 (rp < 25); 150 used to hit overextended (−3).
+    assert eng._calculate_fundamental_score({"52_week_position": -10.0}) is None
+    assert eng._calculate_fundamental_score({"52_week_position": 150.0}) is None
+    assert eng._calculate_fundamental_score({"52_week_position": True}) is None
+    assert eng._calculate_fundamental_score({"52_week_position": 10.0}) == 8
+    assert eng._calculate_fundamental_score({"52_week_position": 95.0}) == -3
+    assert eng._calculate_fundamental_score({"52_week_position": 50.0}) == 0.0
+    assert eng._calculate_fundamental_score({"52_week_position": 0.0}) == 8
+    assert eng._calculate_fundamental_score({"52_week_position": 100.0}) == -3
