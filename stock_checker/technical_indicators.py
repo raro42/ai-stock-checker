@@ -649,20 +649,33 @@ class TechnicalIndicators:
                 score += (50 - rsi) * 0.6  # Gradual scoring
             count += 1
 
-        # MACD contribution
-        if 'macd' in signals:
-            histogram = signals['macd']['histogram']
-            score += np.clip(histogram * 10, -30, 30)  # Scale to ±30
-            count += 1
+        # MACD contribution — bool/NaN refuse (True→+10 clip invent;
+        # parity with recommender macd_histogram _finite_signed)
+        if "macd" in signals:
+            macd_bag = signals.get("macd")
+            hist_raw = (
+                macd_bag.get("histogram") if isinstance(macd_bag, dict) else None
+            )
+            if _finite_signed(hist_raw):
+                hist = float(hist_raw)  # type: ignore[arg-type]
+                score += float(np.clip(hist * 10.0, -30.0, 30.0))
+                count += 1
 
-        # Bollinger Bands contribution
-        if 'bollinger' in signals:
-            position = signals['bollinger']['position']
-            if position < 0.2:
-                score += 20  # Near lower band = bullish
-            elif position > 0.8:
-                score -= 20  # Near upper band = bearish
-            count += 1
+        # Bollinger contribution — bool/NaN refuse (False→0 oversold +20 /
+        # True→1 overbought −20 invent; position outside [0,1] is a real
+        # outside-band print and stays readable)
+        if "bollinger" in signals:
+            bb_bag = signals.get("bollinger")
+            pos_raw = (
+                bb_bag.get("position") if isinstance(bb_bag, dict) else None
+            )
+            if _finite_signed(pos_raw):
+                position = float(pos_raw)  # type: ignore[arg-type]
+                if position < 0.2:
+                    score += 20  # Near lower band = bullish
+                elif position > 0.8:
+                    score -= 20  # Near upper band = bearish
+                count += 1
 
         # Volume contribution — negative ratio + out-of-band corr refused
         if 'volume' in signals:

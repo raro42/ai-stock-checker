@@ -103,6 +103,88 @@ def test_signal_score_refuses_out_of_band_correlation():
     assert TechnicalIndicators._calculate_signal_score(signals_bear) == pytest.approx(-15.0)
 
 
+def test_signal_score_refuses_bool_nan_macd_histogram():
+    """tradermonty #655/#900 + xang1234: bool/NaN MACD ≠ clip-invent ±score."""
+    # True*10 → +10 clipped; False*10 → 0 still counted as a calm sleeve.
+    assert (
+        TechnicalIndicators._calculate_signal_score(
+            {"macd": {"histogram": True}}
+        )
+        is None
+    )
+    assert (
+        TechnicalIndicators._calculate_signal_score(
+            {"macd": {"histogram": False}}
+        )
+        is None
+    )
+    assert (
+        TechnicalIndicators._calculate_signal_score(
+            {"macd": {"histogram": math.nan}}
+        )
+        is None
+    )
+    assert (
+        TechnicalIndicators._calculate_signal_score({"macd": "junk"}) is None
+    )
+    # Real histogram still scores (clipped ±30).
+    assert TechnicalIndicators._calculate_signal_score(
+        {"macd": {"histogram": 0.5}}
+    ) == pytest.approx(5.0)
+    assert TechnicalIndicators._calculate_signal_score(
+        {"macd": {"histogram": 10.0}}
+    ) == pytest.approx(30.0)
+    # Bool sibling must not wipe a readable RSI sleeve.
+    mixed = TechnicalIndicators._calculate_signal_score(
+        {"rsi": 25.0, "macd": {"histogram": True}}
+    )
+    assert mixed == pytest.approx(30.0)
+
+
+def test_signal_score_refuses_bool_nan_bb_position():
+    """tradermonty #655/#950 + xang1234: bool/NaN BB ≠ invent ±20 soft marks."""
+    # False→0.0 oversold (+20); True→1.0 overbought (−20).
+    assert (
+        TechnicalIndicators._calculate_signal_score(
+            {"bollinger": {"position": False}}
+        )
+        is None
+    )
+    assert (
+        TechnicalIndicators._calculate_signal_score(
+            {"bollinger": {"position": True}}
+        )
+        is None
+    )
+    assert (
+        TechnicalIndicators._calculate_signal_score(
+            {"bollinger": {"position": math.nan}}
+        )
+        is None
+    )
+    assert (
+        TechnicalIndicators._calculate_signal_score({"bollinger": "junk"})
+        is None
+    )
+    # Real band position still scores; outside [0,1] is a real outside-band print.
+    assert TechnicalIndicators._calculate_signal_score(
+        {"bollinger": {"position": 0.1}}
+    ) == pytest.approx(20.0)
+    assert TechnicalIndicators._calculate_signal_score(
+        {"bollinger": {"position": 0.9}}
+    ) == pytest.approx(-20.0)
+    assert TechnicalIndicators._calculate_signal_score(
+        {"bollinger": {"position": -0.2}}
+    ) == pytest.approx(20.0)
+    assert TechnicalIndicators._calculate_signal_score(
+        {"bollinger": {"position": 0.5}}
+    ) == pytest.approx(0.0)
+    mixed = TechnicalIndicators._calculate_signal_score(
+        {"rsi": 25.0, "bollinger": {"position": True}}
+    )
+    assert mixed == pytest.approx(30.0)
+
+
 def test_week_range_position_heals_stale_high_low():
     """tradermonty #936 + xang1234: never invent >100% / <0% of range."""
     assert week_range_position(110.0, 120.0, 80.0) == (
