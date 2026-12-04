@@ -36646,6 +36646,47 @@ def min_hold_free_share_severity(pct: float | None) -> str:
     return ""
 
 
+def min_hold_locked_vs_free_lean(
+    locked_severity: object,
+    free_severity: object,
+) -> tuple[str, bool]:
+    """Lean agreement of locked vs free share bands (display only).
+
+    Absolute ``hot|quiet`` / ``strong|thin`` bits alone hid whether trap heat
+    and free capital agree (Mode A missing↔ready / Screener unique↔dup lean +
+    portfolio AI speak-both-sides + xang1234 severity). Align when ``hot|thin``
+    or ``quiet|strong``; clash when exactly one lean spoke or the pair
+    disagrees. Adverse clash (locked hot / free thin mismatch, or sole
+    hot/thin) warns. Mid both silent. Share Δ stays deferred (locked%+free%
+    sum to 100%). Bool refuse. Display only; not a gate.
+    """
+    if isinstance(locked_severity, bool) or isinstance(free_severity, bool):
+        return "", False
+    locked = str(locked_severity or "").strip().casefold()
+    free = str(free_severity or "").strip().casefold()
+    locked_lean = locked in {"hot", "quiet"}
+    free_lean = free in {"strong", "thin"}
+    if locked_lean and free_lean:
+        matched = (locked == "hot" and free == "thin") or (
+            locked == "quiet" and free == "strong"
+        )
+        if matched:
+            return f"locked vs free align · {locked}|{free}", False
+        return (
+            f"locked vs free clash · locked {locked} · free {free}",
+            True,
+        )
+    if locked_lean != free_lean:
+        locked_label = locked if locked_lean else (locked or "ok")
+        free_label = free if free_lean else (free or "ok")
+        warn = locked == "hot" or free == "thin"
+        return (
+            f"locked vs free clash · locked {locked_label} · free {free_label}",
+            warn,
+        )
+    return "", False
+
+
 def _min_hold_locked_eur_bit(
     total: float | None,
     pct: float | None = None,
@@ -37247,6 +37288,10 @@ def build_min_hold_lock_glance(
     beside locked so rotate/trim OK is not count-only (speak-both-sides).
     Locked/free/ghost share severity (hot|quiet / strong|thin) speaks when
     ownership leaves the mid band so bare % alone does not hide trap heat.
+    When locked + free severity already spoke (or exactly one lean), locked
+    vs free lean also speaks so absolute hot/thin bits alone do not hide
+    whether trap heat and free capital agree (Mode A missing↔ready /
+    Screener unique↔dup peer; share Δ stays deferred — locked%+free%=100%).
     Earliest unlock also speaks readable lot €·% of locked so symbol+clock
     (or bare €) alone does not hide whether unlock soon frees most of the
     trap or a tiny sleeve. When free capital sits beside the trap, earliest
@@ -37301,6 +37346,8 @@ def build_min_hold_lock_glance(
         "free_pct": None,
         "locked_share_severity": "",
         "free_share_severity": "",
+        "locked_vs_free_lean": "",
+        "locked_vs_free_lean_warn": False,
         "min_hold_hours": hold_h,
         "earliest_symbol": "",
         "earliest_left": "",
@@ -37415,6 +37462,8 @@ def build_min_hold_lock_glance(
             "free_pct": None,
             "locked_share_severity": "",
             "free_share_severity": "",
+            "locked_vs_free_lean": "",
+            "locked_vs_free_lean_warn": False,
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
@@ -37495,6 +37544,8 @@ def build_min_hold_lock_glance(
             "free_pct": free_pct,
             "locked_share_severity": "",
             "free_share_severity": free_sev,
+            "locked_vs_free_lean": "",
+            "locked_vs_free_lean_warn": False,
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
@@ -37521,6 +37572,14 @@ def build_min_hold_lock_glance(
     locked_pct = min_hold_of_open_pct(locked_eur, open_eur)
     locked_sev = min_hold_locked_share_severity(locked_pct)
     locked_eur_bit = _min_hold_locked_eur_bit(locked_eur, locked_pct, locked_sev)
+    # Need both sleeve % (including free 0%) — absent free rows stay silent
+    # so clash · free ok cannot crowd earliest unlock off the 96-char glance.
+    if locked_pct is not None and free_pct is not None:
+        locked_vs_free, locked_vs_free_warn = min_hold_locked_vs_free_lean(
+            locked_sev, free_sev
+        )
+    else:
+        locked_vs_free, locked_vs_free_warn = "", False
     ghost_vs_lock, ghost_vs_lock_warn = min_hold_ghost_vs_lock_lean(
         ghost_sev, locked_sev
     )
@@ -37628,6 +37687,12 @@ def build_min_hold_lock_glance(
     # UNKNOWN capital behind the soonest-lot clock (count≠€ peer).
     if ghost_sfx:
         lock_core = f"{lock_core}{ghost_sfx}"
+    # Locked vs free lean fields always; line only on clash — align is
+    # already visible on the €·% severity bits, and speaking it would
+    # crowd ghost capital off the 96-char glance (Mode A missing↔ready /
+    # Screener unique↔dup peer; share Δ deferred — locked%+free%=100%).
+    if locked_vs_free and locked_vs_free_warn:
+        lock_core = f"{lock_core} · {locked_vs_free}"
     # Ghost vs lock lean + share Δ + lean vs Δ + Δ lead + lead size after
     # absolute severity bits — different denoms so hot/quiet alone hid
     # UNKNOWN↔trap agreement / how far the ownership shares sit / whether
@@ -37672,6 +37737,8 @@ def build_min_hold_lock_glance(
             tone = "warn"
         elif tone == "flat":
             tone = "warn"
+    if locked_vs_free_warn and tone in {"flat", "quiet"}:
+        tone = "warn"
     if ghost_vs_lock_warn and tone in {"flat", "quiet"}:
         tone = "warn"
     if ghost_vs_lock_delta_warn and tone in {"flat", "quiet"}:
@@ -37712,6 +37779,8 @@ def build_min_hold_lock_glance(
         "free_pct": free_pct,
         "locked_share_severity": locked_sev,
         "free_share_severity": free_sev,
+        "locked_vs_free_lean": locked_vs_free,
+        "locked_vs_free_lean_warn": locked_vs_free_warn,
         "min_hold_hours": hold_h,
         "earliest_symbol": str(earliest["symbol"]),
         "earliest_left": left_txt,

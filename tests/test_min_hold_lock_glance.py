@@ -34,6 +34,7 @@ from openbb_backend.desk import (
     min_hold_ghost_vs_lock_lean_vs_delta,
     min_hold_locked_eur,
     min_hold_locked_share_severity,
+    min_hold_locked_vs_free_lean,
     min_hold_of_open_pct,
 )
 
@@ -97,7 +98,7 @@ def test_min_hold_lock_glance_ghost_eur() -> None:
             {"symbol": "GHOST", "market_value": 40_000.0},
         ],
         min_hold_hours=24,
-        line_n=160,  # default 96 clips earliest after ghost €·%
+        line_n=200,  # default 96 clips earliest after ghost €·%
     )
     assert mixed["ghost"] == 1
     assert mixed["ghost_eur"] == 40_000.0
@@ -105,6 +106,9 @@ def test_min_hold_lock_glance_ghost_eur() -> None:
     assert mixed["ghost_pct"] == 100.0 * 40_000.0 / 45_000.0
     assert mixed["ghost_share_severity"] == "hot"
     assert mixed["locked_share_severity"] == "hot"
+    # No free sleeve → locked vs free lean stays silent (keep earliest/ghost).
+    assert mixed["locked_vs_free_lean"] == ""
+    assert mixed["locked_vs_free_lean_warn"] is False
     assert mixed["ghost_vs_lock_lean"] == "ghost vs lock align · hot"
     assert mixed["ghost_vs_lock_lean_warn"] is False
     assert "1 no entry · €40,000 · hot · 89%" in mixed["line"]
@@ -955,6 +959,32 @@ def test_min_hold_lock_glance_share_severity() -> None:
     assert min_hold_free_share_severity(60.0) == ""
     assert _min_hold_locked_eur_bit(1000.0, 70.0, "hot") == "€1,000 · hot · 70% locked"
     assert _min_hold_free_eur_bit(1000.0, 30.0, "thin") == "€1,000 · thin · 30% free"
+    # Mode A missing↔ready / Screener unique↔dup lean peer — severity agree.
+    assert min_hold_locked_vs_free_lean("", "") == ("", False)
+    assert min_hold_locked_vs_free_lean("", "thin") == (
+        "locked vs free clash · locked ok · free thin",
+        True,
+    )
+    assert min_hold_locked_vs_free_lean("hot", "") == (
+        "locked vs free clash · locked hot · free ok",
+        True,
+    )
+    assert min_hold_locked_vs_free_lean("hot", "thin") == (
+        "locked vs free align · hot|thin",
+        False,
+    )
+    assert min_hold_locked_vs_free_lean("quiet", "strong") == (
+        "locked vs free align · quiet|strong",
+        False,
+    )
+    assert min_hold_locked_vs_free_lean("hot", "strong") == (
+        "locked vs free clash · locked hot · free strong",
+        True,
+    )
+    assert min_hold_locked_vs_free_lean(True, "thin") == (  # type: ignore[arg-type]
+        "",
+        False,
+    )
 
     g = build_min_hold_lock_glance(
         [
@@ -975,8 +1005,38 @@ def test_min_hold_lock_glance_share_severity() -> None:
     assert g["free_pct"] == 30.0
     assert g["locked_share_severity"] == "hot"
     assert g["free_share_severity"] == "thin"
+    assert g["locked_vs_free_lean"] == "locked vs free align · hot|thin"
+    assert g["locked_vs_free_lean_warn"] is False
     assert "€70,000 · hot · 70% locked" in g["line"]
     assert "€30,000 · thin · 30% free" in g["line"]
+    # Align stays in fields only — €·% bits already speak hot|thin.
+    assert "locked vs free align" not in g["line"]
+
+    # 50/50: locked hot · free mid → one-side clash on the glance line.
+    half = build_min_hold_lock_glance(
+        [
+            {
+                "symbol": "LOCK",
+                "held_seconds": 600,
+                "market_value": 50_000.0,
+            },
+            {
+                "symbol": "FREE",
+                "held_seconds": 100_000,
+                "market_value": 50_000.0,
+            },
+        ],
+        min_hold_hours=24,
+        line_n=160,
+    )
+    assert half["locked_share_severity"] == "hot"
+    assert half["free_share_severity"] == ""
+    assert half["locked_vs_free_lean"] == (
+        "locked vs free clash · locked hot · free ok"
+    )
+    assert half["locked_vs_free_lean_warn"] is True
+    assert half["tone"] == "warn"
+    assert "locked vs free clash · locked hot · free ok" in half["line"]
 
 
 def test_min_hold_of_open_pct_refuses_bool() -> None:
