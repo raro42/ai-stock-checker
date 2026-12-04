@@ -32,6 +32,7 @@ from .technical_indicators import (
     _valid_close,
     _valid_volume,
     coerce_dividend_yield,
+    coerce_high_low_pair,
     coerce_pe,
     daily_pct_change,
 )
@@ -205,12 +206,6 @@ class StockFetcher:
                     "open": _first_valid_close(
                         info.get("open"), info.get("regularMarketOpen")
                     ),
-                    "day_high": _first_valid_close(
-                        info.get("dayHigh"), info.get("regularMarketDayHigh")
-                    ),
-                    "day_low": _first_valid_close(
-                        info.get("dayLow"), info.get("regularMarketDayLow")
-                    ),
                     "volume": _first_valid_volume(
                         info.get("volume"), info.get("regularMarketVolume")
                     ),
@@ -221,14 +216,25 @@ class StockFetcher:
                     "dividend_yield": coerce_dividend_yield(
                         info.get("dividendYield")
                     ),
-                    "52_week_high": _first_valid_close(
-                        info.get("fiftyTwoWeekHigh")
-                    ),
-                    "52_week_low": _first_valid_close(
-                        info.get("fiftyTwoWeekLow")
-                    ),
                     "source": "yfinance"
                 }
+                # Day + 52w: positive-but-scrambled high < low is not a range.
+                day_hi, day_lo = coerce_high_low_pair(
+                    _first_valid_close(
+                        info.get("dayHigh"), info.get("regularMarketDayHigh")
+                    ),
+                    _first_valid_close(
+                        info.get("dayLow"), info.get("regularMarketDayLow")
+                    ),
+                )
+                result["day_high"] = day_hi
+                result["day_low"] = day_lo
+                w_hi, w_lo = coerce_high_low_pair(
+                    _first_valid_close(info.get("fiftyTwoWeekHigh")),
+                    _first_valid_close(info.get("fiftyTwoWeekLow")),
+                )
+                result["52_week_high"] = w_hi
+                result["52_week_low"] = w_lo
 
                 # If we were using finnhub as primary and yfinance worked, switch to yfinance
                 if primary_provider == "finnhub":

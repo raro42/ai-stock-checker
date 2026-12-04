@@ -505,6 +505,19 @@ def test_atr_wilder_seed_on_short_history():
     assert atr == pytest.approx(_trailing_sma_atr(highs, lows, closes), rel=1e-9)
 
 
+def test_coerce_high_low_pair_refuses_inverted():
+    """Day/52w high < low must not invent a calm range (ATR OHLC peer)."""
+    from stock_checker.technical_indicators import coerce_high_low_pair
+
+    assert coerce_high_low_pair(120.0, 80.0) == (120.0, 80.0)
+    assert coerce_high_low_pair(100.0, 100.0) == (100.0, 100.0)  # flat ok
+    assert coerce_high_low_pair(80.0, 120.0) == (None, None)
+    assert coerce_high_low_pair(120.0, None) == (120.0, None)
+    assert coerce_high_low_pair(None, 80.0) == (None, 80.0)
+    assert coerce_high_low_pair(True, 80.0) == (None, 80.0)
+    assert coerce_high_low_pair(120.0, False) == (120.0, None)
+
+
 def test_atr_inverted_high_low_is_unavailable():
     """high < low is not a real bar — refuse ATR (xang1234 claim honesty)."""
     n = 30

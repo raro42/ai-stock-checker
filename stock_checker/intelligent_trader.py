@@ -25,7 +25,7 @@ from .fetcher import (
     _first_valid_volume,
     is_transient_network_error,
 )
-from .technical_indicators import coerce_pe
+from .technical_indicators import coerce_high_low_pair, coerce_pe
 from .secret_redact import redact_secrets, safe_exc_text
 from .market_regime import (
     CRYPTO_BENCHMARK,
@@ -147,6 +147,12 @@ def _ai_validate_apply_yahoo_info(stock_data: Dict, info: object) -> None:
         lo = _first_valid_close(info.get("fiftyTwoWeekLow"))
         if lo is not None:
             stock_data["52_week_low"] = lo
+    # Positive-but-scrambled high < low must not invent a calm 52w range.
+    w_hi, w_lo = coerce_high_low_pair(
+        stock_data.get("52_week_high"), stock_data.get("52_week_low")
+    )
+    stock_data["52_week_high"] = w_hi
+    stock_data["52_week_low"] = w_lo
     if stock_data.get("previous_close") is None:
         prev = _first_valid_close(info.get("previousClose"))
         if prev is not None:

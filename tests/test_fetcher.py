@@ -124,6 +124,38 @@ def test_yfinance_daily_change_refuses_missing_or_bool(monkeypatch):
     )
     assert absurd_yield["dividend_yield"] is None
 
+    inverted_range = _run(
+        {
+            "longName": "Apple",
+            "currentPrice": 110.0,
+            "previousClose": 100.0,
+            "dayHigh": 100.0,
+            "dayLow": 120.0,
+            "fiftyTwoWeekHigh": 80.0,
+            "fiftyTwoWeekLow": 200.0,
+        }
+    )
+    assert inverted_range["day_high"] is None
+    assert inverted_range["day_low"] is None
+    assert inverted_range["52_week_high"] is None
+    assert inverted_range["52_week_low"] is None
+
+    ok_range = _run(
+        {
+            "longName": "Apple",
+            "currentPrice": 110.0,
+            "previousClose": 100.0,
+            "dayHigh": 112.0,
+            "dayLow": 108.0,
+            "fiftyTwoWeekHigh": 200.0,
+            "fiftyTwoWeekLow": 80.0,
+        }
+    )
+    assert ok_range["day_high"] == pytest.approx(112.0)
+    assert ok_range["day_low"] == pytest.approx(108.0)
+    assert ok_range["52_week_high"] == pytest.approx(200.0)
+    assert ok_range["52_week_low"] == pytest.approx(80.0)
+
     ok_val = _run(
         {
             "longName": "Apple",

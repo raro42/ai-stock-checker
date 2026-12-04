@@ -10,6 +10,7 @@ from stock_checker.technical_indicators import (
     _finite_signed,
     _valid_close,
     _valid_volume,
+    coerce_high_low_pair,
     coerce_nonneg,
     coerce_nonneg_int,
     daily_pct_change,
@@ -196,7 +197,7 @@ class MarketAnalyzer:
             if vol_24h is None:
                 vol_24h = _info_volume(info.get("regularMarketVolume"))
 
-            return {
+            out = {
                 "symbol": "BTC-USD",
                 "name": "Bitcoin",
                 "current_price": round(current_price, 2),
@@ -208,10 +209,14 @@ class MarketAnalyzer:
                 "volatility_30d": (
                     round(volatility, 2) if volatility is not None else None
                 ),
-                "52_week_high": _info_money(info.get("fiftyTwoWeekHigh")),
-                "52_week_low": _info_money(info.get("fiftyTwoWeekLow")),
                 "historical_data": hist.tail(30).to_dict(orient="index"),
             }
+            w_hi, w_lo = coerce_high_low_pair(
+                info.get("fiftyTwoWeekHigh"), info.get("fiftyTwoWeekLow")
+            )
+            out["52_week_high"] = w_hi
+            out["52_week_low"] = w_lo
+            return out
         except Exception as e:
             raise ValueError(
                 f"Failed to fetch Bitcoin data: {safe_exc_text(e)}"

@@ -107,3 +107,23 @@ def test_ai_validate_apply_yahoo_info_pe_refuse_non_positive() -> None:
         {"trailingPE": 0.0, "forwardPE": 19.2},
     )
     assert row2["pe_ratio"] == 19.2
+
+
+def test_ai_validate_apply_yahoo_info_refuses_inverted_52w() -> None:
+    """ATR OHLC peer: scrambled high < low must not invent a calm 52w range."""
+    row = {"52_week_high": None, "52_week_low": None}
+    _ai_validate_apply_yahoo_info(
+        row,
+        {"fiftyTwoWeekHigh": 80.0, "fiftyTwoWeekLow": 200.0},
+    )
+    assert row["52_week_high"] is None
+    assert row["52_week_low"] is None
+
+    # Filling a low that inverts an existing high clears both.
+    row2 = {"52_week_high": 90.0, "52_week_low": None}
+    _ai_validate_apply_yahoo_info(
+        row2,
+        {"fiftyTwoWeekLow": 150.0},
+    )
+    assert row2["52_week_high"] is None
+    assert row2["52_week_low"] is None

@@ -110,6 +110,25 @@ def coerce_dividend_yield(value: object) -> Optional[float]:
     return v
 
 
+def coerce_high_low_pair(
+    high: object, low: object
+) -> tuple[Optional[float], Optional[float]]:
+    """Positive high/low with ``high ≥ low``, or clear both when inverted.
+
+    tradermonty ATR OHLC integrity (#655/#754) + xang1234/portfolio AI after
+    yield-band refuse: positive-but-scrambled ``high < low`` must not invent a
+    calm day/52w range into the quote bag, CLI, or AI enrich. One readable side
+    alone stays incomplete (not inverted). Equal high==low is a real flat print.
+    """
+    hi = float(high) if _valid_close(high) else None
+    lo = float(low) if _valid_close(low) else None
+    if hi is None or lo is None:
+        return hi, lo
+    if hi < lo:
+        return None, None
+    return hi, lo
+
+
 def coerce_rsi(value: object) -> Optional[float]:
     """Wilder RSI in ``[0, 100]``, or None when bool/gap/NaN/out-of-band.
 
