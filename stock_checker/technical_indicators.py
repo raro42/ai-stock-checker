@@ -124,11 +124,14 @@ def coerce_volume_ratio(value: object) -> Optional[float]:
 
 
 def coerce_correlation(value: object) -> Optional[float]:
-    """Pearson correlation in ``[-1, 1]``, or None when bool/gap/NaN/out-of-band.
+    """Pearson correlation / signed sentiment in ``[-1, 1]``, or None when
+    bool/gap/NaN/out-of-band.
 
     tradermonty #655/#900/#950 + xang1234/portfolio AI after volume_ratio
     refuse: ``|corr| > 1`` / bool must not invent high-volume bullish/bearish
-    soft marks from damaged bags. Zero is a real uncorrelated print.
+    soft marks from damaged bags. Same band for news/OpenBB sentiment —
+    clamp-to-band invents ±soft points; refuse instead. Zero is a real
+    uncorrelated / neutral print.
     """
     if not _finite_signed(value):
         return None

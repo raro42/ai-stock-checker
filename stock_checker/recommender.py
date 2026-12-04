@@ -5,6 +5,7 @@ from .technical_indicators import (
     TechnicalIndicators,
     _finite_signed,
     _valid_close,
+    coerce_correlation,
     coerce_range_pct,
     coerce_rsi,
     coerce_score,
@@ -257,10 +258,11 @@ class RecommendationEngine:
         score = 0.0
         had = False
 
-        # tradermonty #700/#655/#896/#950 + xang1234/portfolio AI: refuse
+        # tradermonty #700/#655/#896/#900/#950 + xang1234/portfolio AI: refuse
         # bool (False→0 invents thin −3) and negative ratios (same thin invent)
-        # after RSI/PE/range band refuse; True sentiment / near-earnings still
-        # refused via _finite_signed below.
+        # after RSI/PE/range band refuse; out-of-band sentiment must not clamp
+        # to ±1 (invents soft points); junk days_to_earnings outside the
+        # near-window must not invent a flat soft score via had=True alone.
         vr = coerce_volume_ratio(stock_data.get("volume_ratio"))
         if vr is not None:
             had = True
@@ -269,25 +271,24 @@ class RecommendationEngine:
             elif vr < 0.7:
                 score -= 3
 
-        news_sentiment = stock_data.get("news_sentiment")
-        if _finite_signed(news_sentiment):
+        ns = coerce_correlation(stock_data.get("news_sentiment"))
+        if ns is not None:
             had = True
-            ns = max(-1.0, min(1.0, float(news_sentiment)))  # type: ignore[arg-type]
             score += ns * 3.0
 
-        openbb_sentiment = stock_data.get("openbb_sentiment")
-        if _finite_signed(openbb_sentiment):
+        os_ = coerce_correlation(stock_data.get("openbb_sentiment"))
+        if os_ is not None:
             had = True
-            os_ = max(-1.0, min(1.0, float(openbb_sentiment)))  # type: ignore[arg-type]
             score += os_ * 2.0
 
         days_to_earn = stock_data.get("days_to_earnings")
         if _finite_signed(days_to_earn):
-            had = True
             d = float(days_to_earn)  # type: ignore[arg-type]
             if 0 <= d <= 2:
+                had = True
                 score -= 4
             elif -1 <= d < 0:
+                had = True
                 score -= 2
 
         if not had:

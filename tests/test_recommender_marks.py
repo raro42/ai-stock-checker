@@ -141,6 +141,29 @@ def test_volume_sentiment_score_refuses_negative_volume_ratio():
     )
 
 
+def test_volume_sentiment_score_refuses_out_of_band_sentiment():
+    """tradermonty #655/#900/#950: |sentiment| > 1 must not clamp-invent ±soft pts."""
+    eng = RecommendationEngine()
+    # Old clamp max(-1,min(1,x)) invented news +3 / OpenBB +2 from junk.
+    assert eng._calculate_volume_sentiment_score({"news_sentiment": 5.0}) is None
+    assert eng._calculate_volume_sentiment_score({"news_sentiment": -2.0}) is None
+    assert eng._calculate_volume_sentiment_score({"openbb_sentiment": 1.5}) is None
+    assert eng._calculate_volume_sentiment_score({"openbb_sentiment": -1.01}) is None
+    # Edges stay real; out-of-band sibling must not wipe a readable surge.
+    assert eng._calculate_volume_sentiment_score({"news_sentiment": 1.0}) == 3.0
+    assert eng._calculate_volume_sentiment_score({"openbb_sentiment": -1.0}) == -2.0
+    assert (
+        eng._calculate_volume_sentiment_score(
+            {"volume_ratio": 2.0, "news_sentiment": 99.0}
+        )
+        == 5.0
+    )
+    # Junk days_to_earnings outside the near-window ≠ flat soft invent.
+    assert eng._calculate_volume_sentiment_score({"days_to_earnings": 30.0}) is None
+    assert eng._calculate_volume_sentiment_score({"days_to_earnings": -5.0}) is None
+    assert eng._calculate_volume_sentiment_score({"days_to_earnings": 1.0}) == -4.0
+
+
 def test_bitcoin_recommendation_refuses_negative_volume_ratio():
     eng = RecommendationEngine()
     bad = eng.analyze_bitcoin_recommendation({"volume_ratio": -2.0})
