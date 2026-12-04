@@ -18,6 +18,7 @@ from openbb_backend.desk import (
     min_hold_book_eur,
     min_hold_earliest_eur,
     min_hold_earliest_lock_vs_open_delta,
+    min_hold_earliest_lock_vs_open_delta_lead,
     min_hold_earliest_lock_vs_open_lean,
     min_hold_earliest_lock_vs_open_lean_vs_delta,
     min_hold_earliest_of_locked_pct,
@@ -565,10 +566,11 @@ def test_min_hold_earliest_eur() -> None:
         "lock vs open clash · of-lock hot · of-open quiet",
         "Δ wide · +88pp",
         "lean vs Δ align · wide",
+        "of-lock",
     ) == (
         "earliest BTC-USD · €8,450 · hot · 100% of lock · quiet · 12% of open · "
         "lock vs open clash · of-lock hot · of-open quiet · Δ wide · +88pp · "
-        "lean vs Δ align · wide · 10m"
+        "lean vs Δ align · wide · Δ lead · of-lock · 10m"
     )
     assert _min_hold_earliest_bit("BTC-USD", "10m", True) == (  # type: ignore[arg-type]
         "earliest BTC-USD 10m"
@@ -643,6 +645,51 @@ def test_min_hold_earliest_eur() -> None:
     assert min_hold_earliest_lock_vs_open_lean_vs_delta(
         "lock vs open align · hot", True  # type: ignore[arg-type]
     ) == ("", False)
+    # Δ lead needs lean vs Δ align + non-zero wide|thin Δ; mid clash / 0pp /
+    # bool refuse stay silent (ghost↔lock / Mode A / Screener peers).
+    assert min_hold_earliest_lock_vs_open_delta_lead("", 30.0, "wide") == ""
+    assert (
+        min_hold_earliest_lock_vs_open_delta_lead(
+            "lean vs Δ clash · lean · Δ mid", 30.0, "wide"
+        )
+        == ""
+    )
+    assert (
+        min_hold_earliest_lock_vs_open_delta_lead(
+            "lean vs Δ align · wide", 30.0, "wide"
+        )
+        == "of-lock"
+    )
+    assert (
+        min_hold_earliest_lock_vs_open_delta_lead(
+            "lean vs Δ align · thin", -5.0, "thin"
+        )
+        == "of-open"
+    )
+    assert (
+        min_hold_earliest_lock_vs_open_delta_lead(
+            "align · wide", 30.0, "wide"
+        )
+        == "of-lock"
+    )  # Mode A short token
+    assert (
+        min_hold_earliest_lock_vs_open_delta_lead(
+            "lean vs Δ align · wide", 0.0, "wide"
+        )
+        == ""
+    )
+    assert (
+        min_hold_earliest_lock_vs_open_delta_lead(
+            "lean vs Δ align · wide", True, "wide"  # type: ignore[arg-type]
+        )
+        == ""
+    )
+    assert (
+        min_hold_earliest_lock_vs_open_delta_lead(
+            True, 30.0, "wide"  # type: ignore[arg-type]
+        )
+        == ""
+    )
 
     # Fat earliest vs tiny deeper lock — clock alone looked equal;
     # bare € hid that unlock soon frees nearly all of the trap.
@@ -678,6 +725,7 @@ def test_min_hold_earliest_eur() -> None:
     assert g["earliest_lock_vs_open_delta_warn"] is False
     assert g["earliest_lock_vs_open_lean_vs_delta"] == ""
     assert g["earliest_lock_vs_open_lean_vs_delta_warn"] is False
+    assert g["earliest_lock_vs_open_delta_lead"] == ""
     assert "earliest FAT · €40,000 · hot · 99% of lock ·" in g["line"]
     assert "% of open" not in g["line"]
     assert "True" not in g["line"]
@@ -709,6 +757,7 @@ def test_min_hold_earliest_eur() -> None:
     assert diluted["earliest_lock_vs_open_lean"] == ""
     assert diluted["earliest_lock_vs_open_delta"] == ""
     assert diluted["earliest_lock_vs_open_lean_vs_delta"] == ""
+    assert diluted["earliest_lock_vs_open_delta_lead"] == ""
     assert (
         "earliest LOCK · €40,000 · hot · 100% of lock · 40% of open ·"
         in diluted["line"]
@@ -746,10 +795,12 @@ def test_min_hold_earliest_eur() -> None:
         "lean vs Δ align · wide"
     )
     assert clash["earliest_lock_vs_open_lean_vs_delta_warn"] is True
+    assert clash["earliest_lock_vs_open_delta_lead"] == "of-lock"
     assert "hot · 100% of lock · quiet · 20% of open" in clash["line"]
     assert "lock vs open clash · of-lock hot · of-open quiet" in clash["line"]
     assert "Δ wide · +80pp" in clash["line"]
     assert "lean vs Δ align · wide" in clash["line"]
+    assert "Δ lead · of-lock" in clash["line"]
 
     # Both hot, mid Δ — unlock frees most of trap and open; lean alone ≠ Δ.
     align = build_min_hold_lock_glance(
@@ -779,10 +830,12 @@ def test_min_hold_earliest_eur() -> None:
         "lean vs Δ clash · lean · Δ mid"
     )
     assert align["earliest_lock_vs_open_lean_vs_delta_warn"] is True
+    assert align["earliest_lock_vs_open_delta_lead"] == ""
     assert "hot · 100% of lock · hot · 86% of open" in align["line"]
     assert "lock vs open align · hot" in align["line"]
     assert "lean vs Δ clash · lean · Δ mid" in align["line"]
     assert "Δ wide" not in align["line"] and "Δ thin" not in align["line"]
+    assert "Δ lead ·" not in align["line"]
 
     # Both hot + wide Δ — lean hid how far free capital still dilutes.
     align_wide = build_min_hold_lock_glance(
@@ -813,9 +866,11 @@ def test_min_hold_earliest_eur() -> None:
         "lean vs Δ align · wide"
     )
     assert align_wide["earliest_lock_vs_open_lean_vs_delta_warn"] is True
+    assert align_wide["earliest_lock_vs_open_delta_lead"] == "of-lock"
     assert "hot · 100% of lock · hot · 70% of open" in align_wide["line"]
     assert (
-        "lock vs open align · hot · Δ wide · +30pp · lean vs Δ align · wide"
+        "lock vs open align · hot · Δ wide · +30pp · lean vs Δ align · wide · "
+        "Δ lead · of-lock"
         in align_wide["line"]
     )
 
