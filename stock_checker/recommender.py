@@ -8,6 +8,7 @@ from .technical_indicators import (
     coerce_range_pct,
     coerce_rsi,
     coerce_score,
+    coerce_volume_ratio,
 )
 
 
@@ -256,13 +257,13 @@ class RecommendationEngine:
         score = 0.0
         had = False
 
-        # tradermonty #700/#655 + xang1234/portfolio AI: refuse bool —
-        # False→0 invents thin volume (−3); True→1 invents mild sentiment /
-        # near-earnings (−4) after momentum/technical marks already refused.
-        volume_ratio = stock_data.get("volume_ratio")
-        if _finite_signed(volume_ratio):
+        # tradermonty #700/#655/#896/#950 + xang1234/portfolio AI: refuse
+        # bool (False→0 invents thin −3) and negative ratios (same thin invent)
+        # after RSI/PE/range band refuse; True sentiment / near-earnings still
+        # refused via _finite_signed below.
+        vr = coerce_volume_ratio(stock_data.get("volume_ratio"))
+        if vr is not None:
             had = True
-            vr = float(volume_ratio)  # type: ignore[arg-type]
             if vr > 1.5:
                 score += 5
             elif vr < 0.7:
@@ -326,9 +327,7 @@ class RecommendationEngine:
         vol = btc_data.get("volatility_30d")
         if _finite_signed(vol):
             volatility = float(vol)
-        vr = btc_data.get("volume_ratio")
-        if _finite_signed(vr):
-            volume_ratio = float(vr)
+        volume_ratio = coerce_volume_ratio(btc_data.get("volume_ratio"))
         rsi_v = coerce_rsi(btc_data.get("rsi"))
         had = (
             change_1d is not None

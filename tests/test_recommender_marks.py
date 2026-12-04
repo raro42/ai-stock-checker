@@ -125,6 +125,32 @@ def test_volume_sentiment_score_ignores_bool_soft_factors():
     assert eng._calculate_volume_sentiment_score({"days_to_earnings": -0.5}) == -2.0
 
 
+def test_volume_sentiment_score_refuses_negative_volume_ratio():
+    """tradermonty #655/#896/#950: negative volume_ratio must not invent thin (−3)."""
+    eng = RecommendationEngine()
+    assert eng._calculate_volume_sentiment_score({"volume_ratio": -1.0}) is None
+    assert eng._calculate_volume_sentiment_score({"volume_ratio": -0.01}) is None
+    # Zero is a real quiet print → thin (−3).
+    assert eng._calculate_volume_sentiment_score({"volume_ratio": 0.0}) == -3.0
+    # Negative sibling must not wipe a readable surge.
+    assert (
+        eng._calculate_volume_sentiment_score(
+            {"volume_ratio": 2.0, "news_sentiment": 0.0}
+        )
+        == 5.0
+    )
+
+
+def test_bitcoin_recommendation_refuses_negative_volume_ratio():
+    eng = RecommendationEngine()
+    bad = eng.analyze_bitcoin_recommendation({"volume_ratio": -2.0})
+    assert bad["score"] is None
+    assert bad["action"] == "unavailable"
+    good = eng.analyze_bitcoin_recommendation({"volume_ratio": 2.0})
+    assert good["score"] == 2.25
+    assert good["action"] == "HOLD"
+
+
 def test_fundamental_score_refuses_nonpositive_pe():
     """tradermonty #950/#655: loss-making / zero PE must not invent cheap (+7)."""
     eng = RecommendationEngine()

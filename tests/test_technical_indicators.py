@@ -9,6 +9,7 @@ from stock_checker.technical_indicators import (
     TechnicalIndicators,
     coerce_range_pct,
     coerce_rsi,
+    coerce_volume_ratio,
     daily_pct_change,
     week_range_position,
 )
@@ -53,6 +54,17 @@ def test_coerce_rsi_and_range_pct_band():
     assert coerce_range_pct(-1.0) is None
     assert coerce_range_pct(101.0) is None
     assert coerce_range_pct(False) is None
+
+
+def test_coerce_volume_ratio_refuses_negative():
+    """tradermonty #655/#896/#950: negative volume_ratio must not invent thin marks."""
+    assert coerce_volume_ratio(1.5) == 1.5
+    assert coerce_volume_ratio(0.0) == 0.0
+    assert coerce_volume_ratio(-0.1) is None
+    assert coerce_volume_ratio(True) is None
+    assert coerce_volume_ratio(False) is None
+    assert coerce_volume_ratio(math.nan) is None
+    assert coerce_volume_ratio(None) is None
 
 
 def test_week_range_position_heals_stale_high_low():

@@ -107,6 +107,22 @@ def coerce_range_pct(value: object) -> Optional[float]:
     return v
 
 
+def coerce_volume_ratio(value: object) -> Optional[float]:
+    """Current÷avg volume ratio ``≥ 0``, or None when bool/gap/NaN/negative.
+
+    tradermonty #655/#896/#950 + xang1234/portfolio AI after RSI/PE/range
+    refuse: a negative ratio must not invent thin-volume soft marks
+    (``vr < 0.7`` → −3) or BTC volume confirmation from damaged bags.
+    Zero is a real quiet print.
+    """
+    if not _finite_signed(value):
+        return None
+    v = float(value)  # type: ignore[arg-type]
+    if v < 0.0:
+        return None
+    return v
+
+
 def coerce_nonneg_int(value: object) -> Optional[int]:
     """Non-negative int, or None when bool/gap/NaN (never ``True→1`` / ``False→0``).
 
@@ -630,15 +646,19 @@ class TechnicalIndicators:
                 score -= 20  # Near upper band = bearish
             count += 1
 
-        # Volume contribution
+        # Volume contribution — negative ratio refused (parity with scorers)
         if 'volume' in signals:
-            vol_ratio = signals['volume']['volume_ratio']
-            correlation = signals['volume']['price_volume_correlation']
-            if vol_ratio > 1.5 and correlation > 0:
-                score += 15  # High volume + positive correlation = bullish
-            elif vol_ratio > 1.5 and correlation < 0:
-                score -= 15  # High volume + negative correlation = bearish
-            count += 1
+            vol_ratio = coerce_volume_ratio(signals['volume'].get('volume_ratio'))
+            correlation = signals['volume'].get('price_volume_correlation')
+            if vol_ratio is not None and _finite_signed(correlation):
+                corr = float(correlation)  # type: ignore[arg-type]
+                if vol_ratio > 1.5 and corr > 0:
+                    score += 15  # High volume + positive correlation = bullish
+                elif vol_ratio > 1.5 and corr < 0:
+                    score -= 15  # High volume + negative correlation = bearish
+                count += 1
+            elif vol_ratio is not None:
+                count += 1
 
         if count == 0:
             return None
