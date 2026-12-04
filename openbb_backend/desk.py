@@ -36865,6 +36865,41 @@ def min_hold_ghost_vs_lock_delta_lead(
     return "ghost" if pp > 0 else "lock"
 
 
+def min_hold_ghost_vs_lock_delta_lead_size(
+    ghost_pct: object,
+    locked_pct: object,
+    *,
+    delta_lead: object = "",
+) -> tuple[float | None, float | None, float | None]:
+    """How many times louder owns quieter after ghost-vs-lock Δ lead.
+
+    When ``delta_lead`` already spoke (``ghost|lock``) and both shares are
+    known, ``Δ lead size · N×`` is louder%÷quieter%; zero quieter (sole
+    side) stays silent. Desk names sides ``ghost|lock N% · lock|ghost M%``
+    (louder first). Lead name ≠ magnitude (Mode A missing↔ready /
+    Screener unique↔dup / opportunity damaged↔ok Δ lead size + portfolio
+    AI count≠share + xang1234). Returns ``(size, louder_pct, quieter_pct)``
+    or ``(None, None, None)``. Bool refuse — ``True→1%`` cannot invent
+    ``Δ lead size · 1×``. Display only; not a gate.
+    """
+    if isinstance(delta_lead, bool):
+        return None, None, None
+    lead = str(delta_lead or "").strip().casefold()
+    if lead not in {"ghost", "lock"}:
+        return None, None, None
+    ghost_p = _fill_signed(ghost_pct)
+    locked_p = _fill_signed(locked_pct)
+    if ghost_p is None or locked_p is None:
+        return None, None, None
+    g = float(ghost_p)
+    lk = float(locked_p)
+    louder = max(g, lk)
+    quieter = min(g, lk)
+    if quieter <= 0:
+        return None, None, None
+    return round(louder / quieter, 2), louder, quieter
+
+
 def min_hold_earliest_eur(row: Mapping[str, Any] | dict[str, Any] | None) -> float | None:
     """Readable MV € for the soonest unlock lot; bool/gap → None.
 
@@ -37156,6 +37191,9 @@ def build_min_hold_lock_glance(
         "ghost_vs_lock_lean_vs_delta": "",
         "ghost_vs_lock_lean_vs_delta_warn": False,
         "ghost_vs_lock_delta_lead": "",
+        "ghost_vs_lock_delta_lead_size": None,
+        "ghost_vs_lock_delta_lead_size_louder_pct": None,
+        "ghost_vs_lock_delta_lead_size_quieter_pct": None,
         "book_eur": None,
         "locked_eur": None,
         "free_eur": None,
@@ -37263,6 +37301,9 @@ def build_min_hold_lock_glance(
             "ghost_vs_lock_lean_vs_delta": "",
             "ghost_vs_lock_lean_vs_delta_warn": False,
             "ghost_vs_lock_delta_lead": "",
+            "ghost_vs_lock_delta_lead_size": None,
+            "ghost_vs_lock_delta_lead_size_louder_pct": None,
+            "ghost_vs_lock_delta_lead_size_quieter_pct": None,
             "book_eur": book_eur,
             "locked_eur": None,
             "free_eur": None,
@@ -37336,6 +37377,9 @@ def build_min_hold_lock_glance(
             "ghost_vs_lock_lean_vs_delta": "",
             "ghost_vs_lock_lean_vs_delta_warn": False,
             "ghost_vs_lock_delta_lead": "",
+            "ghost_vs_lock_delta_lead_size": None,
+            "ghost_vs_lock_delta_lead_size_louder_pct": None,
+            "ghost_vs_lock_delta_lead_size_quieter_pct": None,
             "book_eur": book_eur,
             "locked_eur": None,
             "free_eur": free_eur,
@@ -37382,6 +37426,15 @@ def build_min_hold_lock_glance(
     )
     ghost_vs_lock_lead = min_hold_ghost_vs_lock_delta_lead(
         ghost_vs_lock_lvd, ghost_vs_lock_delta_pp, ghost_vs_lock_delta_sev
+    )
+    (
+        ghost_vs_lock_lead_size,
+        ghost_vs_lock_lead_louder,
+        ghost_vs_lock_lead_quieter,
+    ) = min_hold_ghost_vs_lock_delta_lead_size(
+        ghost_pct,
+        locked_pct,
+        delta_lead=ghost_vs_lock_lead,
     )
     locked_rows.sort(key=lambda t: t["left"])
     earliest = locked_rows[0]
@@ -37448,11 +37501,12 @@ def build_min_hold_lock_glance(
     # UNKNOWN capital behind the soonest-lot clock (count≠€ peer).
     if ghost_sfx:
         lock_core = f"{lock_core}{ghost_sfx}"
-    # Ghost vs lock lean + share Δ + lean vs Δ + Δ lead after absolute
-    # severity bits — different denoms so hot/quiet alone hid UNKNOWN↔trap
-    # agreement / how far the ownership shares sit / whether lean and Δ
-    # relationships agree / which sleeve owns ±pp (speak-both-sides +
-    # count≠spread peer; Mode A / Screener Δ lead after lean vs Δ).
+    # Ghost vs lock lean + share Δ + lean vs Δ + Δ lead + lead size after
+    # absolute severity bits — different denoms so hot/quiet alone hid
+    # UNKNOWN↔trap agreement / how far the ownership shares sit / whether
+    # lean and Δ relationships agree / which sleeve owns ±pp / how many
+    # times louder owns quieter (speak-both-sides + count≠spread peer;
+    # Mode A / Screener Δ lead size after Δ lead).
     if ghost_vs_lock:
         lock_core = f"{lock_core} · {ghost_vs_lock}"
     if ghost_vs_lock_delta:
@@ -37461,6 +37515,21 @@ def build_min_hold_lock_glance(
         lock_core = f"{lock_core} · {ghost_vs_lock_lvd}"
     if ghost_vs_lock_lead:
         lock_core = f"{lock_core} · Δ lead · {ghost_vs_lock_lead}"
+    if ghost_vs_lock_lead_size is not None:
+        lock_core = (
+            f"{lock_core} · Δ lead size · {ghost_vs_lock_lead_size:g}×"
+        )
+        if (
+            ghost_vs_lock_lead_louder is not None
+            and ghost_vs_lock_lead_quieter is not None
+            and ghost_vs_lock_lead in {"ghost", "lock"}
+        ):
+            other = "lock" if ghost_vs_lock_lead == "ghost" else "ghost"
+            lock_core = (
+                f"{lock_core} · Δ lead size sides · "
+                f"{ghost_vs_lock_lead} {ghost_vs_lock_lead_louder:g}% · "
+                f"{other} {ghost_vs_lock_lead_quieter:g}%"
+            )
     # Symbol+clock / bare earliest € hid share of locked trap; of-lock alone
     # hid thin of-open share when free capital dilutes (ghost €·% peer).
     line = f"{lock_core} · {earliest_bit}"
@@ -37505,6 +37574,9 @@ def build_min_hold_lock_glance(
         "ghost_vs_lock_lean_vs_delta": ghost_vs_lock_lvd,
         "ghost_vs_lock_lean_vs_delta_warn": ghost_vs_lock_lvd_warn,
         "ghost_vs_lock_delta_lead": ghost_vs_lock_lead,
+        "ghost_vs_lock_delta_lead_size": ghost_vs_lock_lead_size,
+        "ghost_vs_lock_delta_lead_size_louder_pct": ghost_vs_lock_lead_louder,
+        "ghost_vs_lock_delta_lead_size_quieter_pct": ghost_vs_lock_lead_quieter,
         "book_eur": book_eur,
         "locked_eur": locked_eur,
         "free_eur": free_eur,

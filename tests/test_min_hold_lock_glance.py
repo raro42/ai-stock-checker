@@ -27,6 +27,7 @@ from openbb_backend.desk import (
     min_hold_free_share_severity,
     min_hold_ghost_vs_lock_delta,
     min_hold_ghost_vs_lock_delta_lead,
+    min_hold_ghost_vs_lock_delta_lead_size,
     min_hold_ghost_vs_lock_lean,
     min_hold_ghost_vs_lock_lean_vs_delta,
     min_hold_locked_eur,
@@ -239,10 +240,30 @@ def test_min_hold_ghost_vs_lock_lean() -> None:
         min_hold_ghost_vs_lock_delta_lead(True, 30.0, "wide")  # type: ignore[arg-type]
         == ""
     )
+    # Δ lead size needs spoken lead + both shares; quieter≤0 / bool refuse
+    # stay silent (Mode A / Screener / opportunity peers).
+    assert min_hold_ghost_vs_lock_delta_lead_size(
+        50.0, 20.0, delta_lead=""
+    ) == (None, None, None)
+    assert min_hold_ghost_vs_lock_delta_lead_size(
+        50.0, 20.0, delta_lead="ghost"
+    ) == (2.5, 50.0, 20.0)
+    assert min_hold_ghost_vs_lock_delta_lead_size(
+        20.0, 50.0, delta_lead="lock"
+    ) == (2.5, 50.0, 20.0)
+    assert min_hold_ghost_vs_lock_delta_lead_size(
+        50.0, 0.0, delta_lead="ghost"
+    ) == (None, None, None)
+    assert min_hold_ghost_vs_lock_delta_lead_size(
+        True, 20.0, delta_lead="ghost"  # type: ignore[arg-type]
+    ) == (None, None, None)
+    assert min_hold_ghost_vs_lock_delta_lead_size(
+        50.0, 20.0, delta_lead=True  # type: ignore[arg-type]
+    ) == (None, None, None)
 
     # Ghost hot (50% of book) + lock quiet (20% of timed) — absolute bits hid
     # clash; lean alone hid +30pp; ±pp alone hid lean↔Δ agree / which sleeve
-    # owns the spread.
+    # owns the spread; lead name alone hid 2.5× magnitude.
     clash = build_min_hold_lock_glance(
         [
             {
@@ -258,7 +279,7 @@ def test_min_hold_ghost_vs_lock_lean() -> None:
             {"symbol": "GHOST", "market_value": 100_000.0},
         ],
         min_hold_hours=24,
-        line_n=320,
+        line_n=400,
     )
     assert clash["ghost_pct"] == 50.0
     assert clash["ghost_share_severity"] == "hot"
@@ -275,11 +296,16 @@ def test_min_hold_ghost_vs_lock_lean() -> None:
     assert clash["ghost_vs_lock_lean_vs_delta"] == "lean vs Δ align · wide"
     assert clash["ghost_vs_lock_lean_vs_delta_warn"] is True
     assert clash["ghost_vs_lock_delta_lead"] == "ghost"
+    assert clash["ghost_vs_lock_delta_lead_size"] == 2.5
+    assert clash["ghost_vs_lock_delta_lead_size_louder_pct"] == 50.0
+    assert clash["ghost_vs_lock_delta_lead_size_quieter_pct"] == 20.0
     assert clash["tone"] == "warn"
     assert "ghost vs lock clash · ghost hot · lock quiet" in clash["line"]
     assert "Δ wide · +30pp" in clash["line"]
     assert "lean vs Δ align · wide" in clash["line"]
     assert "Δ lead · ghost" in clash["line"]
+    assert "Δ lead size · 2.5×" in clash["line"]
+    assert "Δ lead size sides · ghost 50% · lock 20%" in clash["line"]
     assert "True" not in clash["line"]
 
     # Both hot, mid Δ — lean spoke ≠ Δ mid silent; Δ lead stays silent.
@@ -313,10 +339,12 @@ def test_min_hold_ghost_vs_lock_lean() -> None:
     )
     assert align_mid["ghost_vs_lock_lean_vs_delta_warn"] is True
     assert align_mid["ghost_vs_lock_delta_lead"] == ""
+    assert align_mid["ghost_vs_lock_delta_lead_size"] is None
     assert "ghost vs lock align · hot" in align_mid["line"]
     assert "lean vs Δ clash · lean · Δ mid" in align_mid["line"]
     assert "Δ wide" not in align_mid["line"] and "Δ thin" not in align_mid["line"]
     assert "Δ lead ·" not in align_mid["line"]
+    assert "Δ lead size" not in align_mid["line"]
 
     # Mid ghost (40%) stays silent → lean needs both severities → Δ / lvd / lead silent.
     mid = build_min_hold_lock_glance(
@@ -345,11 +373,13 @@ def test_min_hold_ghost_vs_lock_lean() -> None:
     assert mid["ghost_vs_lock_lean_vs_delta"] == ""
     assert mid["ghost_vs_lock_lean_vs_delta_warn"] is False
     assert mid["ghost_vs_lock_delta_lead"] == ""
+    assert mid["ghost_vs_lock_delta_lead_size"] is None
     assert "ghost vs lock" not in mid["line"]
     assert "lean vs Δ" not in mid["line"]
     assert "Δ wide" not in mid["line"]
     assert "Δ thin" not in mid["line"]
     assert "Δ lead ·" not in mid["line"]
+    assert "Δ lead size" not in mid["line"]
 
 
 def test_min_hold_lock_glance_all_unlocked() -> None:
