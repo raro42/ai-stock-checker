@@ -10,6 +10,7 @@ from stock_checker.technical_indicators import (
     _finite_signed,
     _valid_close,
     _valid_volume,
+    coerce_nonneg,
     coerce_nonneg_int,
     daily_pct_change,
 )
@@ -239,14 +240,15 @@ class MarketAnalyzer:
         btc_data = self.get_bitcoin_data()
 
         # Simple momentum analysis — missing %/vol stay unavailable (not flat 0).
+        # Negative vol must not invent Low risk / Strong Uptrend-Low Vol.
         change_30d = btc_data.get("change_30d")
-        volatility = btc_data.get("volatility_30d")
+        volatility = coerce_nonneg(btc_data.get("volatility_30d"))
         change_ok = _finite_signed(change_30d)
-        vol_ok = _finite_signed(volatility)
+        vol_ok = volatility is not None
 
         if not change_ok:
             momentum = "Unavailable"
-        elif vol_ok and float(change_30d) > 10 and float(volatility) < 5:
+        elif vol_ok and float(change_30d) > 10 and volatility < 5:
             momentum = "Strong Uptrend - Low Volatility"
         elif float(change_30d) > 5:
             momentum = "Moderate Uptrend"
@@ -259,9 +261,9 @@ class MarketAnalyzer:
 
         if not vol_ok:
             risk_level = "Unavailable"
-        elif float(volatility) > 10:
+        elif volatility > 10:
             risk_level = "High"
-        elif float(volatility) > 5:
+        elif volatility > 5:
             risk_level = "Moderate"
         else:
             risk_level = "Low"

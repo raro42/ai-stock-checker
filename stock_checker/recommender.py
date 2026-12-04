@@ -6,6 +6,7 @@ from .technical_indicators import (
     _finite_signed,
     _valid_close,
     coerce_correlation,
+    coerce_nonneg,
     coerce_range_pct,
     coerce_rsi,
     coerce_score,
@@ -325,9 +326,9 @@ class RecommendationEngine:
             mc = btc_data.get("change_30d")
         if _finite_signed(mc):
             change_30d = float(mc)
-        vol = btc_data.get("volatility_30d")
-        if _finite_signed(vol):
-            volatility = float(vol)
+        # Negative / bool vol must not invent calm HOLD (had=True · score 0)
+        # or a fake high-vol premium (>8 → +3) — parity with volume_ratio ≥0.
+        volatility = coerce_nonneg(btc_data.get("volatility_30d"))
         volume_ratio = coerce_volume_ratio(btc_data.get("volume_ratio"))
         rsi_v = coerce_rsi(btc_data.get("rsi"))
         had = (

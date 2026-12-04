@@ -174,6 +174,25 @@ def test_bitcoin_recommendation_refuses_negative_volume_ratio():
     assert good["action"] == "HOLD"
 
 
+def test_bitcoin_recommendation_refuses_negative_volatility():
+    """tradermonty #655/#900/#950: negative vol must not invent calm HOLD / +3 premium."""
+    eng = RecommendationEngine()
+    # Old _finite_signed(-1) → had=True · score 0 → HOLD; −9 used to miss premium.
+    bad = eng.analyze_bitcoin_recommendation({"volatility_30d": -1.0})
+    assert bad["score"] is None
+    assert bad["action"] == "unavailable"
+    bad_hot = eng.analyze_bitcoin_recommendation({"volatility_30d": -9.0})
+    assert bad_hot["score"] is None
+    assert bad_hot["action"] == "unavailable"
+    # Zero is a real quiet print (had) with no premium.
+    quiet = eng.analyze_bitcoin_recommendation({"volatility_30d": 0.0})
+    assert quiet["score"] == 0.0
+    assert quiet["action"] == "HOLD"
+    hot = eng.analyze_bitcoin_recommendation({"volatility_30d": 9.0})
+    assert hot["score"] == 3.0
+    assert hot["action"] == "HOLD"
+
+
 def test_fundamental_score_refuses_nonpositive_pe():
     """tradermonty #950/#655: loss-making / zero PE must not invent cheap (+7)."""
     eng = RecommendationEngine()

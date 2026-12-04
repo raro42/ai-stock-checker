@@ -1,11 +1,11 @@
-# GitHub idea watch — 2026-12-04T14:16:06Z
+# GitHub idea watch — 2026-12-04T15:16:53Z
 
 Curated external repos. Adapt **one** transferable pattern at a time; re-benchmark before adopting.
 
 - Repos watched: **15**
-- Checked this run: **2** · skipped (not due): **13**
+- Checked this run: **1** · skipped (not due): **14**
 - Repos with new activity: **0**
-- Next loop sleep: **945s** (cadence-aware)
+- Next loop sleep: **900s** (cadence-aware)
 
 _No new commits/releases since last check._
 
@@ -22,7 +22,7 @@ _No new commits/releases since last check._
 - Watch reason: Trading skills + risk/portfolio report patterns (IBKR-heavy — ideas only, no live broker wiring)
 - Claude powered advisor system for option traders
 - Stars: 429 · pushed: 2026-11-30T19:46:03Z · branch: `main`
-- Cadence: ~88.43 commits/day (avg gap 0.3h) · recheck every 3h · next 2026-12-04T14:31:51Z
+- Cadence: ~88.43 commits/day (avg gap 0.3h) · recheck every 3h · next 2026-12-04T17:31:51Z
 - Status: **skipped** (not due yet)
 
 ### [mphinance/alpha-skills](https://github.com/mphinance/alpha-skills)
@@ -64,35 +64,35 @@ _No new commits/releases since last check._
 - Watch reason: Value-investing agent prompts / workflow
 - AI-powered stock analysis tool that provides comprehensive fundamental research using Alpha Vantage API and advanced language models.
 - Stars: 21 · pushed: 2025-09-06T16:52:32Z · branch: `main`
-- Cadence: ~0.12 commits/day (avg gap 194.7h) · recheck every 97h · next 2026-12-04T14:35:09Z
+- Cadence: ~0.12 commits/day (avg gap 194.7h) · recheck every 97h · next 2026-12-08T16:08:01Z
 - Status: **skipped** (not due yet)
 
 ### [shubham5027/Stock-Portfolio-AI](https://github.com/shubham5027/Stock-Portfolio-AI)
 - Watch reason: Portfolio AI assistant features
 - The platform provides comprehensive insights for making informed investment decisions through various data sources and machine learning models.
 - Stars: 1 · pushed: 2025-06-11T19:57:48Z · branch: `main`
-- Cadence: ~1.38 commits/day (avg gap 17.4h) · recheck every 8h · next 2026-12-04T14:48:00Z
+- Cadence: ~1.38 commits/day (avg gap 17.4h) · recheck every 8h · next 2026-12-04T23:43:55Z
 - Status: **skipped** (not due yet)
 
 ### [d1l1x/stock-screener](https://github.com/d1l1x/stock-screener)
 - Watch reason: Screener implementation variants
 - A tool that helps scanning, filtering and ranking a list of stocks 
 - Stars: 0 · pushed: 2023-08-13T19:18:50Z · branch: `main`
-- Cadence: ~17.44 commits/day (avg gap 1.4h) · recheck every 3h · next 2026-12-04T15:05:57Z
-- Status: **skipped** (not due yet)
+- Cadence: ~17.44 commits/day (avg gap 1.4h) · recheck every 3h · next 2026-12-04T18:16:53Z
+- Status: due but `pushed_at` unchanged — no deep fetch
 
 ### [ba1int/stock_screener](https://github.com/ba1int/stock_screener)
 - Watch reason: Screener implementation variants
 - Stars: 38 · pushed: 2025-04-08T10:45:11Z · branch: `main`
 - Cadence: ~3.29 commits/day (avg gap 7.3h) · recheck every 3h · next 2026-12-04T17:54:47Z
-- Status: due but `pushed_at` unchanged — no deep fetch
+- Status: **skipped** (not due yet)
 
 ### [simonchalder/Stock-Screener](https://github.com/simonchalder/Stock-Screener)
 - Watch reason: Screener implementation variants
 - Stock Screener compares company data against logical requirements to determine if a particular stock may be of interest to an investor.
 - Stars: 4 · pushed: 2021-03-21T12:59:47Z · branch: `main`
 - Cadence: ~3.43 commits/day (avg gap 7.0h) · recheck every 3h · next 2026-12-04T17:45:58Z
-- Status: due but `pushed_at` unchanged — no deep fetch
+- Status: **skipped** (not due yet)
 
 ### [m-turnergane/stock-screener](https://github.com/m-turnergane/stock-screener)
 - Watch reason: Screener implementation variants

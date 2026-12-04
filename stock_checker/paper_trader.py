@@ -20,6 +20,7 @@ from stock_checker.secret_redact import safe_exc_text
 from stock_checker.technical_indicators import (
     _finite_signed,
     _valid_close,
+    coerce_nonneg,
     coerce_nonneg_int,
     coerce_score,
 )
@@ -51,14 +52,15 @@ def _coerce_paper_interval(
 
 
 def _paper_vol_adjustment_pct(volatility: object) -> float:
-    """Legacy auto TP/SL vol bump in percentage points, or 0 when bool/gap.
+    """Legacy auto TP/SL vol bump in percentage points, or 0 when bool/gap/neg.
 
-    ``float(True)→1.0`` must not invent +150pp targets (``vol×100×1.5``) after
-    dynamic-size vol refuse already covered the sizer path.
+    ``float(True)→1.0`` / negative vol must not invent +150pp targets
+    (``vol×100×1.5``) after dynamic-size vol refuse already covered the sizer.
     """
-    if not _finite_signed(volatility):
+    vol = coerce_nonneg(volatility)
+    if vol is None:
         return 0.0
-    return float(volatility) * 100.0 * 1.5  # type: ignore[arg-type]
+    return vol * 100.0 * 1.5
 
 
 def _paper_auto_exit_bands(volatility: object = None) -> tuple[float, float]:
@@ -216,13 +218,11 @@ class PaperTrader:
         confidence = recommendation.get("confidence", "MEDIUM")
         base_size *= confidence_multipliers.get(confidence, 0.8)
 
-        # Adjust for volatility (refuse bool — float(True)→1.0 invents 100% vol)
-        volatility = stock_data.get("volatility_30d")
-        if _finite_signed(volatility):
-            vol = float(volatility)  # type: ignore[arg-type]
-            if vol > 0.05:  # 5% daily volatility
-                vol_adjustment = max(0.4, 1.0 - (vol - 0.05) * 15)
-                base_size *= vol_adjustment
+        # Adjust for volatility (refuse bool/negative — True→1.0 / −vol invent)
+        vol = coerce_nonneg(stock_data.get("volatility_30d"))
+        if vol is not None and vol > 0.05:  # 5% daily volatility
+            vol_adjustment = max(0.4, 1.0 - (vol - 0.05) * 15)
+            base_size *= vol_adjustment
 
 
         # Adjust for market regime

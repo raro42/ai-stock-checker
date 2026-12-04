@@ -8,6 +8,7 @@ import pytest
 from stock_checker.technical_indicators import (
     TechnicalIndicators,
     coerce_correlation,
+    coerce_nonneg,
     coerce_range_pct,
     coerce_rsi,
     coerce_volume_ratio,
@@ -57,8 +58,15 @@ def test_coerce_rsi_and_range_pct_band():
     assert coerce_range_pct(False) is None
 
 
-def test_coerce_volume_ratio_refuses_negative():
-    """tradermonty #655/#896/#950: negative volume_ratio must not invent thin marks."""
+def test_coerce_nonneg_and_volume_ratio_refuses_negative():
+    """tradermonty #655/#896/#950: negative ≥0 meters must not invent soft marks."""
+    assert coerce_nonneg(1.5) == 1.5
+    assert coerce_nonneg(0.0) == 0.0
+    assert coerce_nonneg(-0.1) is None
+    assert coerce_nonneg(True) is None
+    assert coerce_nonneg(False) is None
+    assert coerce_nonneg(math.nan) is None
+    assert coerce_nonneg(None) is None
     assert coerce_volume_ratio(1.5) == 1.5
     assert coerce_volume_ratio(0.0) == 0.0
     assert coerce_volume_ratio(-0.1) is None

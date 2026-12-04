@@ -65,6 +65,9 @@ def test_dynamic_size_refuses_bool_volatility(tmp_path) -> None:
     # True→1.0 vol must not shrink size as if 100% daily vol
     sized = t.calculate_dynamic_position_size("AAPL", rec, {"volatility_30d": True})
     assert sized == t.base_position_size
+    # Negative vol must not invent a size bump/shrink either
+    neg = t.calculate_dynamic_position_size("AAPL", rec, {"volatility_30d": -0.10})
+    assert neg == t.base_position_size
     # Real high vol still shrinks
     hot = t.calculate_dynamic_position_size("AAPL", rec, {"volatility_30d": 0.10})
     assert hot < t.base_position_size
@@ -76,6 +79,7 @@ def test_paper_vol_adjustment_refuses_bool() -> None:
     assert _paper_vol_adjustment_pct(False) == 0.0
     assert _paper_vol_adjustment_pct(None) == 0.0
     assert _paper_vol_adjustment_pct("0.05") == 0.0
+    assert _paper_vol_adjustment_pct(-0.05) == 0.0
     assert _paper_vol_adjustment_pct(0.05) == 7.5
 
 

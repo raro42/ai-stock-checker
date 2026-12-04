@@ -107,6 +107,22 @@ def coerce_range_pct(value: object) -> Optional[float]:
     return v
 
 
+def coerce_nonneg(value: object) -> Optional[float]:
+    """Finite ``≥ 0``, or None when bool/gap/NaN/negative.
+
+    tradermonty #655/#900/#950 + xang1234/portfolio AI: shared refuse for
+    volume ratio, volatility %, and other non-negative meters — ``True→1`` /
+    negative damaged bags must not invent quiet/high soft marks. Zero is a
+    real quiet print.
+    """
+    if not _finite_signed(value):
+        return None
+    v = float(value)  # type: ignore[arg-type]
+    if v < 0.0:
+        return None
+    return v
+
+
 def coerce_volume_ratio(value: object) -> Optional[float]:
     """Current÷avg volume ratio ``≥ 0``, or None when bool/gap/NaN/negative.
 
@@ -115,12 +131,7 @@ def coerce_volume_ratio(value: object) -> Optional[float]:
     (``vr < 0.7`` → −3) or BTC volume confirmation from damaged bags.
     Zero is a real quiet print.
     """
-    if not _finite_signed(value):
-        return None
-    v = float(value)  # type: ignore[arg-type]
-    if v < 0.0:
-        return None
-    return v
+    return coerce_nonneg(value)
 
 
 def coerce_correlation(value: object) -> Optional[float]:

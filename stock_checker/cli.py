@@ -12,6 +12,7 @@ from stock_checker.technical_indicators import (
     _finite_signed,
     _valid_close,
     _valid_volume,
+    coerce_nonneg,
     coerce_ohlcv_bar,
 )
 
@@ -144,9 +145,10 @@ def cmd_bitcoin(args):
         print("\nAnalyzing Bitcoin...")
         data = analyzer.analyze_bitcoin_for_investment()
 
+        vol_v = coerce_nonneg(data.get("volatility_30d"))
         vol_txt = (
-            f"30-Day Volatility:  {float(data['volatility_30d']):.2f}%"
-            if _finite_signed(data.get("volatility_30d"))
+            f"30-Day Volatility:  {vol_v:.2f}%"
+            if vol_v is not None
             else "30-Day Volatility:  n/a"
         )
         lines = [

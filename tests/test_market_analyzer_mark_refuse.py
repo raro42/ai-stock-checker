@@ -194,3 +194,30 @@ def test_bitcoin_recommender_refuses_bool_change_1d() -> None:
     assert bad["score"] is None
     assert bad["action"] == "unavailable"
     assert bad["score"] == quiet["score"]
+
+
+def test_bitcoin_investment_refuses_negative_volatility(monkeypatch) -> None:
+    """tradermonty #655/#900: negative vol must not invent Low risk / Low-Vol uptrend."""
+    analyzer = MarketAnalyzer()
+
+    def _fake_btc():
+        return {
+            "symbol": "BTC-USD",
+            "name": "Bitcoin",
+            "current_price": 100.0,
+            "24h_volume": 1.0,
+            "market_cap": 1.0,
+            "change_1d": 1.0,
+            "change_7d": 2.0,
+            "change_30d": 12.0,
+            "volatility_30d": -3.0,
+            "52_week_high": 120.0,
+            "52_week_low": 80.0,
+            "historical_data": {},
+        }
+
+    monkeypatch.setattr(analyzer, "get_bitcoin_data", _fake_btc)
+    out = analyzer.analyze_bitcoin_for_investment()
+    assert out["risk_level"] == "Unavailable"
+    # Without refuse, −3 < 5 would invent Strong Uptrend - Low Volatility.
+    assert out["momentum"] == "Moderate Uptrend"

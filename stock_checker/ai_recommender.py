@@ -12,6 +12,7 @@ from stock_checker.technical_indicators import (
     _finite_signed,
     _valid_close,
     _valid_volume,
+    coerce_nonneg,
     coerce_score,
     daily_pct_change,
     week_range_position,
@@ -419,9 +420,11 @@ class AIRecommender:
             return f"${float(raw):,.2f}"
 
         def _vol_bit(raw: object) -> str:
-            if not _finite_signed(raw):
+            # Negative vol is unreadable — never prompt a calm −N% print.
+            v = coerce_nonneg(raw)
+            if v is None:
                 return "n/a"
-            return f"{float(raw):.2f}%"
+            return f"{v:.2f}%"
 
         range_bit = "n/a"
         high_bit = _money_bit(week_52_high)
