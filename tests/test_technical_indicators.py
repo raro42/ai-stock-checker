@@ -8,6 +8,7 @@ import pytest
 from stock_checker.technical_indicators import (
     TechnicalIndicators,
     coerce_correlation,
+    coerce_dividend_yield,
     coerce_nonneg,
     coerce_pe,
     coerce_range_pct,
@@ -55,6 +56,22 @@ def test_coerce_pe_requires_positive():
     assert coerce_pe(math.nan) is None
     assert coerce_pe(None) is None
     assert coerce_pe("22") is None
+
+
+def test_coerce_dividend_yield_fraction_band():
+    """tradermonty #950/#655: yield fraction outside [0,1] must not invent income."""
+    assert coerce_dividend_yield(0.0) == 0.0
+    assert coerce_dividend_yield(0.015) == 0.015
+    assert coerce_dividend_yield(1.0) == 1.0
+    assert coerce_dividend_yield(1.01) is None
+    assert coerce_dividend_yield(1.5) is None
+    assert coerce_dividend_yield(15.0) is None
+    assert coerce_dividend_yield(-0.01) is None
+    assert coerce_dividend_yield(True) is None
+    assert coerce_dividend_yield(False) is None
+    assert coerce_dividend_yield(math.nan) is None
+    assert coerce_dividend_yield(None) is None
+    assert coerce_dividend_yield("0.02") is None
 
 
 def test_coerce_rsi_and_range_pct_band():

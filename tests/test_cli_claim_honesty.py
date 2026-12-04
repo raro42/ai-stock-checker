@@ -99,8 +99,8 @@ def test_format_stock_info_pe_refuse_non_positive():
     assert "P/E Ratio:        18.5" in ok
 
 
-def test_format_stock_info_dividend_refuse_negative():
-    """Negative yield speaks n/a — 0 is a real no-dividend print."""
+def test_format_stock_info_dividend_refuse_negative_and_absurd():
+    """Negative / >100% yield speaks n/a — 0 is a real no-dividend print."""
     text = format_stock_info(
         {
             "name": "X",
@@ -110,6 +110,15 @@ def test_format_stock_info_dividend_refuse_negative():
         }
     )
     assert "Dividend Yield:   n/a" in text
+    absurd = format_stock_info(
+        {
+            "name": "X",
+            "symbol": "X",
+            "current_price": 10.0,
+            "dividend_yield": 1.5,
+        }
+    )
+    assert "Dividend Yield:   n/a" in absurd
     zero = format_stock_info(
         {
             "name": "X",

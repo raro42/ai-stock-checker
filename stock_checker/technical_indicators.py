@@ -93,6 +93,23 @@ def coerce_pe(value: object) -> Optional[float]:
     return v
 
 
+def coerce_dividend_yield(value: object) -> Optional[float]:
+    """Yahoo dividend yield fraction in ``[0, 1]``, or None when out of band.
+
+    tradermonty #950/#655 + xang1234/portfolio AI after PE/yield/cap intake:
+    Yahoo ``dividendYield`` is a fraction (0.015 = 1.5%). Negative already
+    refused via ``coerce_nonneg``; ``> 1`` (``>100%``) / percent-style prints
+    (``1.5``, ``15``) must not invent calm income into the quote bag or CLI.
+    Zero is a real no-dividend print.
+    """
+    if not _finite_signed(value):
+        return None
+    v = float(value)  # type: ignore[arg-type]
+    if v < 0.0 or v > 1.0:
+        return None
+    return v
+
+
 def coerce_rsi(value: object) -> Optional[float]:
     """Wilder RSI in ``[0, 100]``, or None when bool/gap/NaN/out-of-band.
 

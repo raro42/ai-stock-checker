@@ -99,7 +99,7 @@ def test_yfinance_daily_change_refuses_missing_or_bool(monkeypatch):
     assert ok["daily_change_pct"] == pytest.approx(10.0)
     assert ok["current_price"] == pytest.approx(110.0)
 
-    # tradermonty #950: ≤0 PE / negative yield / cap must not enter the bag.
+    # tradermonty #950: ≤0 PE / negative|absurd yield / cap must not enter the bag.
     junk_val = _run(
         {
             "longName": "Apple",
@@ -113,6 +113,16 @@ def test_yfinance_daily_change_refuses_missing_or_bool(monkeypatch):
     assert junk_val["pe_ratio"] is None
     assert junk_val["dividend_yield"] is None
     assert junk_val["market_cap"] is None
+
+    absurd_yield = _run(
+        {
+            "longName": "Apple",
+            "currentPrice": 110.0,
+            "previousClose": 100.0,
+            "dividendYield": 1.5,
+        }
+    )
+    assert absurd_yield["dividend_yield"] is None
 
     ok_val = _run(
         {

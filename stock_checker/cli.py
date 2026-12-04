@@ -11,6 +11,7 @@ from stock_checker.secret_redact import safe_exc_text
 from stock_checker.technical_indicators import (
     _finite_signed,
     _valid_close,
+    coerce_dividend_yield,
     coerce_pe,
     _valid_volume,
     coerce_nonneg,
@@ -60,8 +61,8 @@ def _fmt_pe(raw: object) -> str:
 
 
 def _fmt_dividend_yield(raw: object) -> str:
-    """Non-negative yield or n/a — never invent income from negative / True."""
-    y = coerce_nonneg(raw)
+    """Fraction yield in [0, 1] or n/a — never invent income from junk / >100%."""
+    y = coerce_dividend_yield(raw)
     return f"{y:g}" if y is not None else "n/a"
 
 
