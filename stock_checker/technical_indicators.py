@@ -123,6 +123,21 @@ def coerce_volume_ratio(value: object) -> Optional[float]:
     return v
 
 
+def coerce_correlation(value: object) -> Optional[float]:
+    """Pearson correlation in ``[-1, 1]``, or None when bool/gap/NaN/out-of-band.
+
+    tradermonty #655/#900/#950 + xang1234/portfolio AI after volume_ratio
+    refuse: ``|corr| > 1`` / bool must not invent high-volume bullish/bearish
+    soft marks from damaged bags. Zero is a real uncorrelated print.
+    """
+    if not _finite_signed(value):
+        return None
+    v = float(value)  # type: ignore[arg-type]
+    if v < -1.0 or v > 1.0:
+        return None
+    return v
+
+
 def coerce_nonneg_int(value: object) -> Optional[int]:
     """Non-negative int, or None when bool/gap/NaN (never ``True→1`` / ``False→0``).
 
@@ -646,12 +661,13 @@ class TechnicalIndicators:
                 score -= 20  # Near upper band = bearish
             count += 1
 
-        # Volume contribution — negative ratio refused (parity with scorers)
+        # Volume contribution — negative ratio + out-of-band corr refused
         if 'volume' in signals:
             vol_ratio = coerce_volume_ratio(signals['volume'].get('volume_ratio'))
-            correlation = signals['volume'].get('price_volume_correlation')
-            if vol_ratio is not None and _finite_signed(correlation):
-                corr = float(correlation)  # type: ignore[arg-type]
+            corr = coerce_correlation(
+                signals['volume'].get('price_volume_correlation')
+            )
+            if vol_ratio is not None and corr is not None:
                 if vol_ratio > 1.5 and corr > 0:
                     score += 15  # High volume + positive correlation = bullish
                 elif vol_ratio > 1.5 and corr < 0:

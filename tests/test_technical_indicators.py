@@ -7,6 +7,7 @@ import pytest
 
 from stock_checker.technical_indicators import (
     TechnicalIndicators,
+    coerce_correlation,
     coerce_range_pct,
     coerce_rsi,
     coerce_volume_ratio,
@@ -65,6 +66,41 @@ def test_coerce_volume_ratio_refuses_negative():
     assert coerce_volume_ratio(False) is None
     assert coerce_volume_ratio(math.nan) is None
     assert coerce_volume_ratio(None) is None
+
+
+def test_coerce_correlation_band():
+    """tradermonty #655/#900/#950: |corr| > 1 must not invent volume soft marks."""
+    assert coerce_correlation(0.0) == 0.0
+    assert coerce_correlation(1.0) == 1.0
+    assert coerce_correlation(-1.0) == -1.0
+    assert coerce_correlation(0.5) == 0.5
+    assert coerce_correlation(1.01) is None
+    assert coerce_correlation(-1.01) is None
+    assert coerce_correlation(True) is None
+    assert coerce_correlation(False) is None
+    assert coerce_correlation(math.nan) is None
+    assert coerce_correlation(None) is None
+
+
+def test_signal_score_refuses_out_of_band_correlation():
+    """Damaged bag corr outside [-1,1] ≠ invent ±15 high-volume soft marks."""
+    # High volume alone (no usable corr) still contributes a sleeve count
+    # but must not add the ±15 bullish/bearish confirmation.
+    signals = {
+        "volume": {"volume_ratio": 2.0, "price_volume_correlation": 2.0},
+    }
+    score = TechnicalIndicators._calculate_signal_score(signals)
+    assert score == pytest.approx(0.0)
+
+    signals_ok = {
+        "volume": {"volume_ratio": 2.0, "price_volume_correlation": 0.8},
+    }
+    assert TechnicalIndicators._calculate_signal_score(signals_ok) == pytest.approx(15.0)
+
+    signals_bear = {
+        "volume": {"volume_ratio": 2.0, "price_volume_correlation": -0.8},
+    }
+    assert TechnicalIndicators._calculate_signal_score(signals_bear) == pytest.approx(-15.0)
 
 
 def test_week_range_position_heals_stale_high_low():
