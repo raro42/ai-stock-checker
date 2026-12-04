@@ -138,6 +138,30 @@ def coerce_high_low_pair(
     return hi, lo
 
 
+def coerce_in_high_low(
+    price: object, high: object, low: object
+) -> Optional[float]:
+    """Keep ``price`` only when it sits inside a readable ``[low, high]``.
+
+    tradermonty #655/#754 + xang1234/portfolio AI after day last-vs-tape refuse:
+    day open (or any secondary print) outside the day tape must not invent a
+    calm OHLC open after close-in-range already gated ATR bars. Incomplete
+    high/low keeps a valid price (one-side tape ≠ invent). Inverted high < low
+    clears the print.
+    """
+    if not _valid_close(price):
+        return None
+    px = float(price)  # type: ignore[arg-type]
+    if not (_valid_close(high) and _valid_close(low)):
+        return px
+    hi, lo = float(high), float(low)  # type: ignore[arg-type]
+    if hi < lo:
+        return None
+    if px < lo or px > hi:
+        return None
+    return px
+
+
 def coerce_rsi(value: object) -> Optional[float]:
     """Wilder RSI in ``[0, 100]``, or None when bool/gap/NaN/out-of-band.
 
@@ -285,9 +309,12 @@ def coerce_ohlcv_bar(
     overnight / CLI Yahoo loaders after promote ``bars_from_closes`` refuse.
     Missing volume → 0 (real no-print); bool/NaN volume refuses the bar.
     """
-    if not _valid_close(open_):
-        return None
     if not _valid_ohlc_bar(high, low, close):
+        return None
+    # Open must sit inside [low, high] — close already gated; open-outside
+    # used to invent a calm bar after ATR integrity left the open free.
+    open_px = coerce_in_high_low(open_, high, low)
+    if open_px is None:
         return None
     if volume is None:
         vol = 0.0
@@ -296,7 +323,7 @@ def coerce_ohlcv_bar(
     else:
         vol = float(volume)
     bar: Dict = {
-        "open": float(open_),  # type: ignore[arg-type]
+        "open": open_px,
         "high": float(high),  # type: ignore[arg-type]
         "low": float(low),  # type: ignore[arg-type]
         "close": float(close),  # type: ignore[arg-type]

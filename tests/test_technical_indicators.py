@@ -507,7 +507,10 @@ def test_atr_wilder_seed_on_short_history():
 
 def test_coerce_high_low_pair_refuses_inverted():
     """Day/52w high < low must not invent a calm range (ATR OHLC peer)."""
-    from stock_checker.technical_indicators import coerce_high_low_pair
+    from stock_checker.technical_indicators import (
+        coerce_high_low_pair,
+        coerce_in_high_low,
+    )
 
     assert coerce_high_low_pair(120.0, 80.0) == (120.0, 80.0)
     assert coerce_high_low_pair(100.0, 100.0) == (100.0, 100.0)  # flat ok
@@ -523,6 +526,17 @@ def test_coerce_high_low_pair_refuses_inverted():
     assert coerce_high_low_pair(112.0, 108.0, price=113.0) == (None, None)
     assert coerce_high_low_pair(112.0, 108.0, price=True) == (112.0, 108.0)
     assert coerce_high_low_pair(112.0, 108.0, price=None) == (112.0, 108.0)
+
+    # Day open outside tape → clear; incomplete tape keeps a valid open.
+    assert coerce_in_high_low(110.0, 112.0, 108.0) == 110.0
+    assert coerce_in_high_low(112.0, 112.0, 108.0) == 112.0
+    assert coerce_in_high_low(107.0, 112.0, 108.0) is None
+    assert coerce_in_high_low(113.0, 112.0, 108.0) is None
+    assert coerce_in_high_low(110.0, 112.0, None) == 110.0
+    assert coerce_in_high_low(110.0, None, 108.0) == 110.0
+    assert coerce_in_high_low(110.0, 100.0, 120.0) is None  # inverted
+    assert coerce_in_high_low(True, 112.0, 108.0) is None
+    assert coerce_in_high_low(None, 112.0, 108.0) is None
 
 
 def test_atr_inverted_high_low_is_unavailable():

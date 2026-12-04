@@ -174,6 +174,34 @@ def test_yfinance_daily_change_refuses_missing_or_bool(monkeypatch):
     assert stale_day["52_week_high"] == pytest.approx(200.0)
     assert stale_day["52_week_low"] == pytest.approx(80.0)
 
+    # Open outside day tape → clear open; last + day bounds stay.
+    stale_open = _run(
+        {
+            "longName": "Apple",
+            "currentPrice": 110.0,
+            "previousClose": 100.0,
+            "open": 115.0,
+            "dayHigh": 112.0,
+            "dayLow": 108.0,
+        }
+    )
+    assert stale_open["open"] is None
+    assert stale_open["day_high"] == pytest.approx(112.0)
+    assert stale_open["day_low"] == pytest.approx(108.0)
+    assert stale_open["current_price"] == pytest.approx(110.0)
+
+    ok_open = _run(
+        {
+            "longName": "Apple",
+            "currentPrice": 110.0,
+            "previousClose": 100.0,
+            "open": 109.0,
+            "dayHigh": 112.0,
+            "dayLow": 108.0,
+        }
+    )
+    assert ok_open["open"] == pytest.approx(109.0)
+
     ok_val = _run(
         {
             "longName": "Apple",

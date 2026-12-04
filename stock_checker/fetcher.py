@@ -33,6 +33,7 @@ from .technical_indicators import (
     _valid_volume,
     coerce_dividend_yield,
     coerce_high_low_pair,
+    coerce_in_high_low,
     coerce_pe,
     daily_pct_change,
 )
@@ -197,27 +198,9 @@ class StockFetcher:
                 prev_close = _first_valid_close(info.get("previousClose"))
                 daily_change = daily_pct_change(current_price, prev_close)
 
-                result = {
-                    "symbol": symbol.upper(),
-                    "name": info.get("longName", "N/A"),
-                    "current_price": current_price,
-                    "previous_close": prev_close,
-                    "daily_change_pct": daily_change,
-                    "open": _first_valid_close(
-                        info.get("open"), info.get("regularMarketOpen")
-                    ),
-                    "volume": _first_valid_volume(
-                        info.get("volume"), info.get("regularMarketVolume")
-                    ),
-                    # Cap/PE must be >0; yield fraction in [0, 1] (0 = none).
-                    # Never store loss-making PE / absurd|negative yield / cap.
-                    "market_cap": _first_valid_close(info.get("marketCap")),
-                    "pe_ratio": coerce_pe(info.get("trailingPE")),
-                    "dividend_yield": coerce_dividend_yield(
-                        info.get("dividendYield")
-                    ),
-                    "source": "yfinance"
-                }
+                day_open = _first_valid_close(
+                    info.get("open"), info.get("regularMarketOpen")
+                )
                 # Day + 52w: inverted high < low is not a range. Day also
                 # refuses last outside [low, high] (Screener day-range peer);
                 # 52w keeps new highs/lows — do not pass price there.
@@ -230,8 +213,30 @@ class StockFetcher:
                     ),
                     price=current_price,
                 )
-                result["day_high"] = day_hi
-                result["day_low"] = day_lo
+                # Open outside the day tape must not invent a calm open after
+                # last-vs-tape refuse left the open free (OHLCV open peer).
+                day_open = coerce_in_high_low(day_open, day_hi, day_lo)
+                result = {
+                    "symbol": symbol.upper(),
+                    "name": info.get("longName", "N/A"),
+                    "current_price": current_price,
+                    "previous_close": prev_close,
+                    "daily_change_pct": daily_change,
+                    "open": day_open,
+                    "volume": _first_valid_volume(
+                        info.get("volume"), info.get("regularMarketVolume")
+                    ),
+                    # Cap/PE must be >0; yield fraction in [0, 1] (0 = none).
+                    # Never store loss-making PE / absurd|negative yield / cap.
+                    "market_cap": _first_valid_close(info.get("marketCap")),
+                    "pe_ratio": coerce_pe(info.get("trailingPE")),
+                    "dividend_yield": coerce_dividend_yield(
+                        info.get("dividendYield")
+                    ),
+                    "day_high": day_hi,
+                    "day_low": day_lo,
+                    "source": "yfinance"
+                }
                 w_hi, w_lo = coerce_high_low_pair(
                     _first_valid_close(info.get("fiftyTwoWeekHigh")),
                     _first_valid_close(info.get("fiftyTwoWeekLow")),

@@ -56,3 +56,24 @@ def test_coerce_ohlcv_bar_refuses_inverted():
         coerce_ohlcv_bar(open_=10.0, high=11.0, low=9.0, close=12.0, volume=0.0)
         is None
     )
+
+
+def test_coerce_ohlcv_bar_refuses_open_outside_range():
+    """tradermonty #655/#754: open outside [low, high] must not invent a bar."""
+    assert (
+        coerce_ohlcv_bar(open_=12.0, high=11.0, low=9.0, close=10.0, volume=0.0)
+        is None
+    )
+    assert (
+        coerce_ohlcv_bar(open_=8.0, high=11.0, low=9.0, close=10.0, volume=0.0)
+        is None
+    )
+    # Open on the bound is a real print.
+    assert (
+        coerce_ohlcv_bar(open_=11.0, high=11.0, low=9.0, close=10.0, volume=0.0)
+        is not None
+    )
+    assert (
+        coerce_ohlcv_bar(open_=9.0, high=11.0, low=9.0, close=10.0, volume=0.0)
+        is not None
+    )
