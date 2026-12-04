@@ -26,6 +26,7 @@ from openbb_backend.desk import (
     min_hold_earliest_share_severity,
     min_hold_free_share_severity,
     min_hold_ghost_vs_lock_delta,
+    min_hold_ghost_vs_lock_delta_lead,
     min_hold_ghost_vs_lock_lean,
     min_hold_ghost_vs_lock_lean_vs_delta,
     min_hold_locked_eur,
@@ -197,9 +198,51 @@ def test_min_hold_ghost_vs_lock_lean() -> None:
     assert min_hold_ghost_vs_lock_lean_vs_delta(
         "ghost vs lock align · hot", True  # type: ignore[arg-type]
     ) == ("", False)
+    # Δ lead needs lean vs Δ align + non-zero wide|thin Δ; mid clash / 0pp /
+    # bool refuse stay silent.
+    assert min_hold_ghost_vs_lock_delta_lead("", 30.0, "wide") == ""
+    assert (
+        min_hold_ghost_vs_lock_delta_lead(
+            "lean vs Δ clash · lean · Δ mid", 30.0, "wide"
+        )
+        == ""
+    )
+    assert (
+        min_hold_ghost_vs_lock_delta_lead(
+            "lean vs Δ align · wide", 30.0, "wide"
+        )
+        == "ghost"
+    )
+    assert (
+        min_hold_ghost_vs_lock_delta_lead(
+            "lean vs Δ align · thin", -5.0, "thin"
+        )
+        == "lock"
+    )
+    assert (
+        min_hold_ghost_vs_lock_delta_lead("align · wide", 30.0, "wide")
+        == "ghost"
+    )  # Mode A short token
+    assert (
+        min_hold_ghost_vs_lock_delta_lead(
+            "lean vs Δ align · wide", 0.0, "wide"
+        )
+        == ""
+    )
+    assert (
+        min_hold_ghost_vs_lock_delta_lead(
+            "lean vs Δ align · wide", True, "wide"  # type: ignore[arg-type]
+        )
+        == ""
+    )
+    assert (
+        min_hold_ghost_vs_lock_delta_lead(True, 30.0, "wide")  # type: ignore[arg-type]
+        == ""
+    )
 
     # Ghost hot (50% of book) + lock quiet (20% of timed) — absolute bits hid
-    # clash; lean alone hid +30pp; ±pp alone hid lean↔Δ agree.
+    # clash; lean alone hid +30pp; ±pp alone hid lean↔Δ agree / which sleeve
+    # owns the spread.
     clash = build_min_hold_lock_glance(
         [
             {
@@ -231,13 +274,15 @@ def test_min_hold_ghost_vs_lock_lean() -> None:
     assert clash["ghost_vs_lock_delta_warn"] is True
     assert clash["ghost_vs_lock_lean_vs_delta"] == "lean vs Δ align · wide"
     assert clash["ghost_vs_lock_lean_vs_delta_warn"] is True
+    assert clash["ghost_vs_lock_delta_lead"] == "ghost"
     assert clash["tone"] == "warn"
     assert "ghost vs lock clash · ghost hot · lock quiet" in clash["line"]
     assert "Δ wide · +30pp" in clash["line"]
     assert "lean vs Δ align · wide" in clash["line"]
+    assert "Δ lead · ghost" in clash["line"]
     assert "True" not in clash["line"]
 
-    # Both hot, mid Δ — lean spoke ≠ Δ mid silent.
+    # Both hot, mid Δ — lean spoke ≠ Δ mid silent; Δ lead stays silent.
     align_mid = build_min_hold_lock_glance(
         [
             {
@@ -267,11 +312,13 @@ def test_min_hold_ghost_vs_lock_lean() -> None:
         "lean vs Δ clash · lean · Δ mid"
     )
     assert align_mid["ghost_vs_lock_lean_vs_delta_warn"] is True
+    assert align_mid["ghost_vs_lock_delta_lead"] == ""
     assert "ghost vs lock align · hot" in align_mid["line"]
     assert "lean vs Δ clash · lean · Δ mid" in align_mid["line"]
     assert "Δ wide" not in align_mid["line"] and "Δ thin" not in align_mid["line"]
+    assert "Δ lead ·" not in align_mid["line"]
 
-    # Mid ghost (40%) stays silent → lean needs both severities → Δ / lvd silent.
+    # Mid ghost (40%) stays silent → lean needs both severities → Δ / lvd / lead silent.
     mid = build_min_hold_lock_glance(
         [
             {
@@ -297,10 +344,12 @@ def test_min_hold_ghost_vs_lock_lean() -> None:
     assert mid["ghost_vs_lock_delta_warn"] is False
     assert mid["ghost_vs_lock_lean_vs_delta"] == ""
     assert mid["ghost_vs_lock_lean_vs_delta_warn"] is False
+    assert mid["ghost_vs_lock_delta_lead"] == ""
     assert "ghost vs lock" not in mid["line"]
     assert "lean vs Δ" not in mid["line"]
     assert "Δ wide" not in mid["line"]
     assert "Δ thin" not in mid["line"]
+    assert "Δ lead ·" not in mid["line"]
 
 
 def test_min_hold_lock_glance_all_unlocked() -> None:
