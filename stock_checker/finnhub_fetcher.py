@@ -11,7 +11,12 @@ from typing import Dict, Optional
 
 import requests
 
-from .technical_indicators import _valid_close, coerce_high_low_pair, daily_pct_change
+from .technical_indicators import (
+    _valid_close,
+    coerce_high_low_pair,
+    coerce_in_high_low,
+    daily_pct_change,
+)
 
 
 def _coerce_finnhub_mark(raw: object) -> Optional[float]:
@@ -122,6 +127,11 @@ class FinnhubFetcher:
             day_hi, day_lo = coerce_high_low_pair(
                 quote.get("h"), quote.get("l"), price=current_price
             )
+            # Finnhub quote ``o`` — Yahoo open-vs-tape peer: open outside the
+            # day tape must not invent a calm open after last-vs-tape refuse.
+            day_open = coerce_in_high_low(
+                _coerce_finnhub_mark(quote.get("o")), day_hi, day_lo
+            )
             w_hi, w_lo = coerce_high_low_pair(
                 profile.get("52WeekHigh"), profile.get("52WeekLow")
             )
@@ -133,7 +143,7 @@ class FinnhubFetcher:
                 "current_price": current_price,
                 "previous_close": prev_close,
                 "daily_change_pct": daily_pct_change(current_price, prev_close),
-                "open": None,
+                "open": day_open,
                 "day_high": day_hi,
                 "day_low": day_lo,
                 "volume": None,

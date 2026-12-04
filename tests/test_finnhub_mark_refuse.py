@@ -87,7 +87,9 @@ def test_get_stock_info_keeps_real_marks(monkeypatch) -> None:
 
     def _get(url, params=None, timeout=10):
         if "quote" in url:
-            return _Resp({"c": 110.0, "pc": 100.0, "h": 112.0, "l": 99.0})
+            return _Resp(
+                {"c": 110.0, "pc": 100.0, "o": 101.0, "h": 112.0, "l": 99.0}
+            )
         return _Resp(
             {
                 "name": "Acme",
@@ -102,6 +104,7 @@ def test_get_stock_info_keeps_real_marks(monkeypatch) -> None:
     assert out["current_price"] == pytest.approx(110.0)
     assert out["previous_close"] == pytest.approx(100.0)
     assert out["daily_change_pct"] == pytest.approx(10.0)
+    assert out["open"] == pytest.approx(101.0)
     assert out["day_high"] == pytest.approx(112.0)
     assert out["day_low"] == pytest.approx(99.0)
     assert out["market_cap"] == pytest.approx(5_000_000_000.0)
@@ -128,7 +131,9 @@ def test_get_stock_info_refuses_day_range_vs_last(monkeypatch) -> None:
 
     def _get(url, params=None, timeout=10):
         if "quote" in url:
-            return _Resp({"c": 120.0, "pc": 100.0, "h": 112.0, "l": 99.0})
+            return _Resp(
+                {"c": 120.0, "pc": 100.0, "o": 101.0, "h": 112.0, "l": 99.0}
+            )
         return _Resp(
             {
                 "name": "Acme",
@@ -143,5 +148,71 @@ def test_get_stock_info_refuses_day_range_vs_last(monkeypatch) -> None:
     assert out["current_price"] == pytest.approx(120.0)
     assert out["day_high"] is None
     assert out["day_low"] is None
+    # Cleared day tape is incomplete — keep a valid open (Yahoo peer).
+    assert out["open"] == pytest.approx(101.0)
     assert out["52_week_high"] == pytest.approx(150.0)
     assert out["52_week_low"] == pytest.approx(80.0)
+
+
+def test_get_stock_info_refuses_open_outside_day_tape(monkeypatch) -> None:
+    """Finnhub quote ``o`` outside day high/low must not invent a calm open."""
+    fetcher = FinnhubFetcher.__new__(FinnhubFetcher)
+    fetcher.api_key = "test"
+    fetcher.base_url = "https://finnhub.io/api/v1"
+    monkeypatch.setattr(fetcher, "_wait_for_rate_limit", lambda: None)
+
+    class _Resp:
+        def __init__(self, payload: dict):
+            self._payload = payload
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return self._payload
+
+    def _get(url, params=None, timeout=10):
+        if "quote" in url:
+            return _Resp(
+                {
+                    "c": 110.0,
+                    "pc": 100.0,
+                    "o": 115.0,  # above day high
+                    "h": 112.0,
+                    "l": 99.0,
+                }
+            )
+        return _Resp(
+            {
+                "name": "Acme",
+                "marketCapitalization": 5_000.0,
+                "52WeekHigh": 150.0,
+                "52WeekLow": 80.0,
+            }
+        )
+
+    fetcher.session = type("S", (), {"get": staticmethod(_get)})()
+    out = fetcher.get_stock_info("ACME")
+    assert out["open"] is None
+    assert out["day_high"] == pytest.approx(112.0)
+    assert out["day_low"] == pytest.approx(99.0)
+    assert out["current_price"] == pytest.approx(110.0)
+
+    def _get_bool_open(url, params=None, timeout=10):
+        if "quote" in url:
+            return _Resp(
+                {"c": 110.0, "pc": 100.0, "o": True, "h": 112.0, "l": 99.0}
+            )
+        return _Resp(
+            {
+                "name": "Acme",
+                "marketCapitalization": 5_000.0,
+                "52WeekHigh": 150.0,
+                "52WeekLow": 80.0,
+            }
+        )
+
+    fetcher.session = type("S", (), {"get": staticmethod(_get_bool_open)})()
+    bool_out = fetcher.get_stock_info("ACME")
+    assert bool_out["open"] is None
+    assert bool_out["day_high"] == pytest.approx(112.0)
