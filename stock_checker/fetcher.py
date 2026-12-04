@@ -31,6 +31,8 @@ from .technical_indicators import (
     _finite_signed,
     _valid_close,
     _valid_volume,
+    coerce_nonneg,
+    coerce_pe,
     daily_pct_change,
 )
 
@@ -52,7 +54,11 @@ def _first_valid_volume(*candidates: object) -> Optional[float]:
 
 
 def _coerce_signed_metric(raw: object) -> Optional[float]:
-    """Finite metric (PE / yield / cap), else None — never ``float(True)``."""
+    """Finite signed metric, else None — never ``float(True)``.
+
+    Prefer ``coerce_pe`` / ``coerce_nonneg`` / ``_valid_close`` for PE /
+    yield / market cap so non-positive valuation invents never enter the bag.
+    """
     if raw is None or not _finite_signed(raw):
         return None
     return float(raw)  # type: ignore[arg-type]
@@ -207,11 +213,11 @@ class StockFetcher:
                     "volume": _first_valid_volume(
                         info.get("volume"), info.get("regularMarketVolume")
                     ),
-                    "market_cap": _coerce_signed_metric(info.get("marketCap")),
-                    "pe_ratio": _coerce_signed_metric(info.get("trailingPE")),
-                    "dividend_yield": _coerce_signed_metric(
-                        info.get("dividendYield")
-                    ),
+                    # Cap/PE must be >0; yield ≥0 (0 = no dividend). Never
+                    # store loss-making PE / negative yield / cap invents.
+                    "market_cap": _first_valid_close(info.get("marketCap")),
+                    "pe_ratio": coerce_pe(info.get("trailingPE")),
+                    "dividend_yield": coerce_nonneg(info.get("dividendYield")),
                     "52_week_high": _first_valid_close(
                         info.get("fiftyTwoWeekHigh")
                     ),

@@ -21,11 +21,11 @@ from .symbol_filters import is_tradeable_symbol
 from .earnings_guard import is_in_earnings_blackout
 from .gate_audit import log_soft_allow
 from .fetcher import (
-    _coerce_signed_metric,
     _first_valid_close,
     _first_valid_volume,
     is_transient_network_error,
 )
+from .technical_indicators import coerce_pe
 from .secret_redact import redact_secrets, safe_exc_text
 from .market_regime import (
     CRYPTO_BENCHMARK,
@@ -132,9 +132,11 @@ def _ai_validate_apply_yahoo_info(stock_data: Dict, info: object) -> None:
         if vol is not None:
             stock_data["volume"] = vol
     if stock_data.get("pe_ratio") is None:
-        pe = _coerce_signed_metric(info.get("trailingPE"))
+        # tradermonty #950 + coerce_pe: ≤0 trailing/forward must not invent
+        # cheap valuation into the AI-validate bag (display already refuses).
+        pe = coerce_pe(info.get("trailingPE"))
         if pe is None:
-            pe = _coerce_signed_metric(info.get("forwardPE"))
+            pe = coerce_pe(info.get("forwardPE"))
         if pe is not None:
             stock_data["pe_ratio"] = pe
     if stock_data.get("52_week_high") is None:

@@ -89,3 +89,21 @@ def test_ai_validate_apply_yahoo_info_ignores_bad_shapes() -> None:
     _ai_validate_apply_yahoo_info(row, None)  # type: ignore[arg-type]
     _ai_validate_apply_yahoo_info("x", {"volume": 1.0})  # type: ignore[arg-type]
     assert row["volume"] is None
+
+
+def test_ai_validate_apply_yahoo_info_pe_refuse_non_positive() -> None:
+    """tradermonty #950: ≤0 trailing/forward PE must not invent cheap bag PE."""
+    row = {"pe_ratio": None}
+    _ai_validate_apply_yahoo_info(
+        row,
+        {"trailingPE": 0.0, "forwardPE": -4.0},
+    )
+    assert row["pe_ratio"] is None
+
+    # Loss-making trailing falls through to readable forward.
+    row2 = {"pe_ratio": None}
+    _ai_validate_apply_yahoo_info(
+        row2,
+        {"trailingPE": 0.0, "forwardPE": 19.2},
+    )
+    assert row2["pe_ratio"] == 19.2

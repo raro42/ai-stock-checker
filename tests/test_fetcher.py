@@ -99,6 +99,35 @@ def test_yfinance_daily_change_refuses_missing_or_bool(monkeypatch):
     assert ok["daily_change_pct"] == pytest.approx(10.0)
     assert ok["current_price"] == pytest.approx(110.0)
 
+    # tradermonty #950: ≤0 PE / negative yield / cap must not enter the bag.
+    junk_val = _run(
+        {
+            "longName": "Apple",
+            "currentPrice": 110.0,
+            "previousClose": 100.0,
+            "trailingPE": 0.0,
+            "dividendYield": -0.01,
+            "marketCap": -1e9,
+        }
+    )
+    assert junk_val["pe_ratio"] is None
+    assert junk_val["dividend_yield"] is None
+    assert junk_val["market_cap"] is None
+
+    ok_val = _run(
+        {
+            "longName": "Apple",
+            "currentPrice": 110.0,
+            "previousClose": 100.0,
+            "trailingPE": 22.5,
+            "dividendYield": 0.0,
+            "marketCap": 2e12,
+        }
+    )
+    assert ok_val["pe_ratio"] == pytest.approx(22.5)
+    assert ok_val["dividend_yield"] == pytest.approx(0.0)
+    assert ok_val["market_cap"] == pytest.approx(2e12)
+
 
 def test_is_transient_network_error_detects_dns_and_curl():
     """DNS/curl flakes must be classified as transient (no watchdog Traceback dump)."""

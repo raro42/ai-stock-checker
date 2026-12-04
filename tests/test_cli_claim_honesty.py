@@ -99,6 +99,37 @@ def test_format_stock_info_pe_refuse_non_positive():
     assert "P/E Ratio:        18.5" in ok
 
 
+def test_format_stock_info_dividend_refuse_negative():
+    """Negative yield speaks n/a — 0 is a real no-dividend print."""
+    text = format_stock_info(
+        {
+            "name": "X",
+            "symbol": "X",
+            "current_price": 10.0,
+            "dividend_yield": -0.02,
+        }
+    )
+    assert "Dividend Yield:   n/a" in text
+    zero = format_stock_info(
+        {
+            "name": "X",
+            "symbol": "X",
+            "current_price": 10.0,
+            "dividend_yield": 0.0,
+        }
+    )
+    assert "Dividend Yield:   0" in zero
+    ok = format_stock_info(
+        {
+            "name": "X",
+            "symbol": "X",
+            "current_price": 10.0,
+            "dividend_yield": 0.015,
+        }
+    )
+    assert "Dividend Yield:   0.015" in ok
+
+
 def test_historical_summary_refuses_bool_closes(monkeypatch):
     """tradermonty #655/#798: bool closes must not invent $1 / flat %."""
     idx = pd.to_datetime(["2026-01-01", "2026-01-02"])

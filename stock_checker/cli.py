@@ -53,17 +53,16 @@ def _fmt_market_cap(raw: object) -> str:
     return f"${float(raw):,.0f}"
 
 
-def _fmt_optional_num(raw: object) -> str:
-    """Finite number or n/a (yield may be ≤0)."""
-    if not _finite_signed(raw):
-        return "n/a"
-    return str(raw)
-
-
 def _fmt_pe(raw: object) -> str:
     """Positive trailing P/E or n/a — never invent cheap from ≤0 / True."""
     pe = coerce_pe(raw)
     return f"{pe:g}" if pe is not None else "n/a"
+
+
+def _fmt_dividend_yield(raw: object) -> str:
+    """Non-negative yield or n/a — never invent income from negative / True."""
+    y = coerce_nonneg(raw)
+    return f"{y:g}" if y is not None else "n/a"
 
 
 def format_stock_info(data: dict) -> str:
@@ -79,7 +78,7 @@ def format_stock_info(data: dict) -> str:
         f"Volume:           {_fmt_volume(data.get('volume'))}",
         f"Market Cap:       {_fmt_market_cap(data.get('market_cap'))}",
         f"P/E Ratio:        {_fmt_pe(data.get('pe_ratio'))}",
-        f"Dividend Yield:   {_fmt_optional_num(data.get('dividend_yield'))}",
+        f"Dividend Yield:   {_fmt_dividend_yield(data.get('dividend_yield'))}",
         f"{'='*60}\n",
     ]
     return "\n".join(lines)
