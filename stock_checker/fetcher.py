@@ -218,7 +218,9 @@ class StockFetcher:
                     ),
                     "source": "yfinance"
                 }
-                # Day + 52w: positive-but-scrambled high < low is not a range.
+                # Day + 52w: inverted high < low is not a range. Day also
+                # refuses last outside [low, high] (Screener day-range peer);
+                # 52w keeps new highs/lows — do not pass price there.
                 day_hi, day_lo = coerce_high_low_pair(
                     _first_valid_close(
                         info.get("dayHigh"), info.get("regularMarketDayHigh")
@@ -226,6 +228,7 @@ class StockFetcher:
                     _first_valid_close(
                         info.get("dayLow"), info.get("regularMarketDayLow")
                     ),
+                    price=current_price,
                 )
                 result["day_high"] = day_hi
                 result["day_low"] = day_lo

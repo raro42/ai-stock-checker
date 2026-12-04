@@ -11,7 +11,7 @@ from typing import Dict, Optional
 
 import requests
 
-from .technical_indicators import _valid_close, daily_pct_change
+from .technical_indicators import _valid_close, coerce_high_low_pair, daily_pct_change
 
 
 def _coerce_finnhub_mark(raw: object) -> Optional[float]:
@@ -117,6 +117,14 @@ class FinnhubFetcher:
             # after MarketAnalyzer / yfinance Daily% already refused invents.
             current_price = _coerce_finnhub_mark(quote.get("c"))
             prev_close = _coerce_finnhub_mark(quote.get("pc"))
+            # Day: inverted or last outside [low, high] → clear (Yahoo peer).
+            # 52w: inverted only — new highs/lows stay.
+            day_hi, day_lo = coerce_high_low_pair(
+                quote.get("h"), quote.get("l"), price=current_price
+            )
+            w_hi, w_lo = coerce_high_low_pair(
+                profile.get("52WeekHigh"), profile.get("52WeekLow")
+            )
 
             # Map to StockFetcher format
             return {
@@ -126,8 +134,8 @@ class FinnhubFetcher:
                 "previous_close": prev_close,
                 "daily_change_pct": daily_pct_change(current_price, prev_close),
                 "open": None,
-                "day_high": _coerce_finnhub_mark(quote.get("h")),
-                "day_low": _coerce_finnhub_mark(quote.get("l")),
+                "day_high": day_hi,
+                "day_low": day_lo,
                 "volume": None,
                 # profile2 marketCapitalization is millions — normalize to dollars
                 "market_cap": finnhub_market_cap_dollars(
@@ -135,8 +143,8 @@ class FinnhubFetcher:
                 ),
                 "pe_ratio": None,
                 "dividend_yield": None,
-                "52_week_high": _coerce_finnhub_mark(profile.get("52WeekHigh")),
-                "52_week_low": _coerce_finnhub_mark(profile.get("52WeekLow")),
+                "52_week_high": w_hi,
+                "52_week_low": w_lo,
                 "source": "finnhub"
             }
 

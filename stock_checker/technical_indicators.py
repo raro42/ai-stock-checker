@@ -111,14 +111,19 @@ def coerce_dividend_yield(value: object) -> Optional[float]:
 
 
 def coerce_high_low_pair(
-    high: object, low: object
+    high: object, low: object, *, price: object = None
 ) -> tuple[Optional[float], Optional[float]]:
-    """Positive high/low with ``high ≥ low``, or clear both when inverted.
+    """Positive high/low with ``high ≥ low``, or clear both when inverted/stale.
 
     tradermonty ATR OHLC integrity (#655/#754) + xang1234/portfolio AI after
     yield-band refuse: positive-but-scrambled ``high < low`` must not invent a
     calm day/52w range into the quote bag, CLI, or AI enrich. One readable side
     alone stays incomplete (not inverted). Equal high==low is a real flat print.
+
+    Optional ``price`` (day last): when the print sits outside ``[low, high]``,
+    clear both bounds — Screener ``note_from_day_range`` already refuses entry
+    outside the day tape; intake must not keep a calm day range that contradicts
+    the last mark. Do **not** pass 52w last here (new highs/lows are real).
     """
     hi = float(high) if _valid_close(high) else None
     lo = float(low) if _valid_close(low) else None
@@ -126,6 +131,10 @@ def coerce_high_low_pair(
         return hi, lo
     if hi < lo:
         return None, None
+    if price is not None and _valid_close(price):
+        px = float(price)  # type: ignore[arg-type]
+        if px < lo or px > hi:
+            return None, None
     return hi, lo
 
 

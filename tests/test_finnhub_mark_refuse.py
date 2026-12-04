@@ -107,3 +107,41 @@ def test_get_stock_info_keeps_real_marks(monkeypatch) -> None:
     assert out["market_cap"] == pytest.approx(5_000_000_000.0)
     assert out["52_week_high"] == pytest.approx(150.0)
     assert out["52_week_low"] == pytest.approx(80.0)
+
+
+def test_get_stock_info_refuses_day_range_vs_last(monkeypatch) -> None:
+    """Last outside Finnhub day high/low must not invent a calm day tape."""
+    fetcher = FinnhubFetcher.__new__(FinnhubFetcher)
+    fetcher.api_key = "test"
+    fetcher.base_url = "https://finnhub.io/api/v1"
+    monkeypatch.setattr(fetcher, "_wait_for_rate_limit", lambda: None)
+
+    class _Resp:
+        def __init__(self, payload: dict):
+            self._payload = payload
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return self._payload
+
+    def _get(url, params=None, timeout=10):
+        if "quote" in url:
+            return _Resp({"c": 120.0, "pc": 100.0, "h": 112.0, "l": 99.0})
+        return _Resp(
+            {
+                "name": "Acme",
+                "marketCapitalization": 5_000.0,
+                "52WeekHigh": 150.0,
+                "52WeekLow": 80.0,
+            }
+        )
+
+    fetcher.session = type("S", (), {"get": staticmethod(_get)})()
+    out = fetcher.get_stock_info("ACME")
+    assert out["current_price"] == pytest.approx(120.0)
+    assert out["day_high"] is None
+    assert out["day_low"] is None
+    assert out["52_week_high"] == pytest.approx(150.0)
+    assert out["52_week_low"] == pytest.approx(80.0)

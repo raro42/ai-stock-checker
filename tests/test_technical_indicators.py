@@ -516,6 +516,13 @@ def test_coerce_high_low_pair_refuses_inverted():
     assert coerce_high_low_pair(None, 80.0) == (None, 80.0)
     assert coerce_high_low_pair(True, 80.0) == (None, 80.0)
     assert coerce_high_low_pair(120.0, False) == (120.0, None)
+    # Last outside day tape → clear (Screener note_from_day_range peer).
+    assert coerce_high_low_pair(112.0, 108.0, price=110.0) == (112.0, 108.0)
+    assert coerce_high_low_pair(112.0, 108.0, price=112.0) == (112.0, 108.0)
+    assert coerce_high_low_pair(112.0, 108.0, price=107.0) == (None, None)
+    assert coerce_high_low_pair(112.0, 108.0, price=113.0) == (None, None)
+    assert coerce_high_low_pair(112.0, 108.0, price=True) == (112.0, 108.0)
+    assert coerce_high_low_pair(112.0, 108.0, price=None) == (112.0, 108.0)
 
 
 def test_atr_inverted_high_low_is_unavailable():
