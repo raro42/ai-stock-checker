@@ -36657,8 +36657,8 @@ def min_hold_locked_vs_free_lean(
     portfolio AI speak-both-sides + xang1234 severity). Align when ``hot|thin``
     or ``quiet|strong``; clash when exactly one lean spoke or the pair
     disagrees. Adverse clash (locked hot / free thin mismatch, or sole
-    hot/thin) warns. Mid both silent. Share Δ stays deferred (locked%+free%
-    sum to 100%). Bool refuse. Display only; not a gate.
+    hot/thin) warns. Mid both silent. Share Δ ships below. Bool refuse.
+    Display only; not a gate.
     """
     if isinstance(locked_severity, bool) or isinstance(free_severity, bool):
         return "", False
@@ -36685,6 +36685,46 @@ def min_hold_locked_vs_free_lean(
             warn,
         )
     return "", False
+
+
+def min_hold_locked_vs_free_delta(
+    lean: object,
+    locked_pct: object,
+    free_pct: object,
+) -> tuple[str, float | None, str, bool]:
+    """Share Δ when locked-vs-free lean already spoke.
+
+    Lean labels ≠ how far locked% sits above/below free% (portfolio AI
+    count≠spread + xang1234 after lean; ghost↔lock / Mode A missing↔ready /
+    Screener unique↔dup share Δ peer). Even though locked%+free%=100%,
+    absolute ±pp still names how wide the ownership split is (60/40 wide ≠
+    52/48 thin). Wide ≥20pp · thin <10pp · mid silent. Bool/gap refuse.
+    Adverse clash / align·hot|thin + wide warns only. Display only; not a gate.
+    """
+    if isinstance(lean, bool):
+        return "", None, "", False
+    lean_bit = str(lean or "").strip()
+    if not lean_bit:
+        return "", None, "", False
+    locked_p = _fill_signed(locked_pct)
+    free_p = _fill_signed(free_pct)
+    if locked_p is None or free_p is None:
+        return "", None, "", False
+    delta_pp = float(locked_p) - float(free_p)
+    abs_delta = abs(delta_pp)
+    if abs_delta >= MIN_HOLD_EARLIEST_LOCK_VS_OPEN_DELTA_WIDE_PP:
+        sev = "wide"
+    elif abs_delta < MIN_HOLD_EARLIEST_LOCK_VS_OPEN_DELTA_THIN_PP:
+        sev = "thin"
+    else:
+        return "", None, "", False
+    sign = f"+{delta_pp:.0f}" if delta_pp > 0 else f"{delta_pp:.0f}"
+    bit = f"Δ {sev} · {sign}pp"
+    warn = sev == "wide" and (
+        "clash" in lean_bit
+        or lean_bit == "locked vs free align · hot|thin"
+    )
+    return bit, delta_pp, sev, warn
 
 
 def _min_hold_locked_eur_bit(
@@ -37348,6 +37388,10 @@ def build_min_hold_lock_glance(
         "free_share_severity": "",
         "locked_vs_free_lean": "",
         "locked_vs_free_lean_warn": False,
+        "locked_vs_free_delta": "",
+        "locked_vs_free_delta_pp": None,
+        "locked_vs_free_delta_severity": "",
+        "locked_vs_free_delta_warn": False,
         "min_hold_hours": hold_h,
         "earliest_symbol": "",
         "earliest_left": "",
@@ -37464,6 +37508,10 @@ def build_min_hold_lock_glance(
             "free_share_severity": "",
             "locked_vs_free_lean": "",
             "locked_vs_free_lean_warn": False,
+            "locked_vs_free_delta": "",
+            "locked_vs_free_delta_pp": None,
+            "locked_vs_free_delta_severity": "",
+            "locked_vs_free_delta_warn": False,
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
@@ -37546,6 +37594,10 @@ def build_min_hold_lock_glance(
             "free_share_severity": free_sev,
             "locked_vs_free_lean": "",
             "locked_vs_free_lean_warn": False,
+            "locked_vs_free_delta": "",
+            "locked_vs_free_delta_pp": None,
+            "locked_vs_free_delta_severity": "",
+            "locked_vs_free_delta_warn": False,
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
@@ -37578,8 +37630,20 @@ def build_min_hold_lock_glance(
         locked_vs_free, locked_vs_free_warn = min_hold_locked_vs_free_lean(
             locked_sev, free_sev
         )
+        (
+            locked_vs_free_delta,
+            locked_vs_free_delta_pp,
+            locked_vs_free_delta_sev,
+            locked_vs_free_delta_warn,
+        ) = min_hold_locked_vs_free_delta(
+            locked_vs_free, locked_pct, free_pct
+        )
     else:
         locked_vs_free, locked_vs_free_warn = "", False
+        locked_vs_free_delta = ""
+        locked_vs_free_delta_pp = None
+        locked_vs_free_delta_sev = ""
+        locked_vs_free_delta_warn = False
     ghost_vs_lock, ghost_vs_lock_warn = min_hold_ghost_vs_lock_lean(
         ghost_sev, locked_sev
     )
@@ -37687,12 +37751,14 @@ def build_min_hold_lock_glance(
     # UNKNOWN capital behind the soonest-lot clock (count≠€ peer).
     if ghost_sfx:
         lock_core = f"{lock_core}{ghost_sfx}"
-    # Locked vs free lean fields always; line only on clash — align is
-    # already visible on the €·% severity bits, and speaking it would
-    # crowd ghost capital off the 96-char glance (Mode A missing↔ready /
-    # Screener unique↔dup peer; share Δ deferred — locked%+free%=100%).
+    # Locked vs free lean + share Δ fields always; line only on warn —
+    # align / calm Δ stay field-only so €·% severity + ghost capital keep
+    # the 96-char glance (Mode A missing↔ready / Screener unique↔dup peer;
+    # locked%+free%=100% but ±pp still names 60/40 wide ≠ 52/48 thin).
     if locked_vs_free and locked_vs_free_warn:
         lock_core = f"{lock_core} · {locked_vs_free}"
+    if locked_vs_free_delta and locked_vs_free_delta_warn:
+        lock_core = f"{lock_core} · {locked_vs_free_delta}"
     # Ghost vs lock lean + share Δ + lean vs Δ + Δ lead + lead size after
     # absolute severity bits — different denoms so hot/quiet alone hid
     # UNKNOWN↔trap agreement / how far the ownership shares sit / whether
@@ -37739,6 +37805,8 @@ def build_min_hold_lock_glance(
             tone = "warn"
     if locked_vs_free_warn and tone in {"flat", "quiet"}:
         tone = "warn"
+    if locked_vs_free_delta_warn and tone in {"flat", "quiet"}:
+        tone = "warn"
     if ghost_vs_lock_warn and tone in {"flat", "quiet"}:
         tone = "warn"
     if ghost_vs_lock_delta_warn and tone in {"flat", "quiet"}:
@@ -37781,6 +37849,10 @@ def build_min_hold_lock_glance(
         "free_share_severity": free_sev,
         "locked_vs_free_lean": locked_vs_free,
         "locked_vs_free_lean_warn": locked_vs_free_warn,
+        "locked_vs_free_delta": locked_vs_free_delta,
+        "locked_vs_free_delta_pp": locked_vs_free_delta_pp,
+        "locked_vs_free_delta_severity": locked_vs_free_delta_sev,
+        "locked_vs_free_delta_warn": locked_vs_free_delta_warn,
         "min_hold_hours": hold_h,
         "earliest_symbol": str(earliest["symbol"]),
         "earliest_left": left_txt,
