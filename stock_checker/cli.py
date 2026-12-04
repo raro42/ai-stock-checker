@@ -11,6 +11,7 @@ from stock_checker.secret_redact import safe_exc_text
 from stock_checker.technical_indicators import (
     _finite_signed,
     _valid_close,
+    coerce_pe,
     _valid_volume,
     coerce_nonneg,
     coerce_ohlcv_bar,
@@ -53,10 +54,16 @@ def _fmt_market_cap(raw: object) -> str:
 
 
 def _fmt_optional_num(raw: object) -> str:
-    """Finite number or n/a (PE / yield may be ≤0)."""
+    """Finite number or n/a (yield may be ≤0)."""
     if not _finite_signed(raw):
         return "n/a"
     return str(raw)
+
+
+def _fmt_pe(raw: object) -> str:
+    """Positive trailing P/E or n/a — never invent cheap from ≤0 / True."""
+    pe = coerce_pe(raw)
+    return f"{pe:g}" if pe is not None else "n/a"
 
 
 def format_stock_info(data: dict) -> str:
@@ -71,7 +78,7 @@ def format_stock_info(data: dict) -> str:
         f"52 Week Range:    {_fmt_price(data.get('52_week_low'))} - {_fmt_price(data.get('52_week_high'))}",
         f"Volume:           {_fmt_volume(data.get('volume'))}",
         f"Market Cap:       {_fmt_market_cap(data.get('market_cap'))}",
-        f"P/E Ratio:        {_fmt_optional_num(data.get('pe_ratio'))}",
+        f"P/E Ratio:        {_fmt_pe(data.get('pe_ratio'))}",
         f"Dividend Yield:   {_fmt_optional_num(data.get('dividend_yield'))}",
         f"{'='*60}\n",
     ]

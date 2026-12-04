@@ -47,6 +47,23 @@ def test_generic_stock_prompt_money_refuse_bool():
     assert "Current Price: $1" not in text
 
 
+def test_generic_stock_prompt_pe_refuse_non_positive():
+    """tradermonty #950: ≤0 PE speaks n/a — never invent cheap valuation."""
+    for pe in (0.0, -12.0, False):
+        text = aa._generic_stock_prompt(
+            {
+                "symbol": "X",
+                "name": "X",
+                "current_price": 100.0,
+                "previous_close": 99.0,
+                "market_cap": 1_000_000_000,
+                "pe_ratio": pe,
+            }
+        )
+        assert "P/E Ratio: n/a" in text
+        assert f"P/E Ratio: {pe}" not in text
+
+
 def test_resolve_backend_explicit(monkeypatch):
     monkeypatch.setenv("LLM_BACKEND", "openai")
     assert aa.resolve_llm_backend() == "openai"

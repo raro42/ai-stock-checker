@@ -7,6 +7,7 @@ from .technical_indicators import (
     _valid_close,
     coerce_correlation,
     coerce_nonneg,
+    coerce_pe,
     coerce_range_pct,
     coerce_rsi,
     coerce_score,
@@ -220,10 +221,9 @@ class RecommendationEngine:
         # P/E ratio (if available). tradermonty #950 + #655 + xang1234/
         # portfolio AI: non-positive PE (loss-making / blank→0) must not invent
         # "cheap" value (+7 via pe < 20). Same refuse as market_cap > 0.
-        pe_ratio = stock_data.get("pe_ratio")
-        if _finite_signed(pe_ratio) and float(pe_ratio) > 0:
+        pe = coerce_pe(stock_data.get("pe_ratio"))
+        if pe is not None:
             had = True
-            pe = float(pe_ratio)
             if pe < 20:
                 score += 7
             elif pe > 35:

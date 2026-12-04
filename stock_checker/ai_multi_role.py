@@ -10,8 +10,8 @@ import re
 from typing import Any
 
 from stock_checker.technical_indicators import (
-    _finite_signed,
     _valid_close,
+    coerce_pe,
     _valid_volume,
     coerce_nonneg_int,
     coerce_score,
@@ -89,8 +89,9 @@ def build_multi_role_prompt(stock_data: dict) -> str:
         f"Price: {_money_bit(price)}  PrevClose: {_money_bit(prev)}  Daily%: {daily_bit}",
         f"52w High/Low: {_money_bit(hi)} / {_money_bit(lo)}",
     ]
-    if _finite_signed(pe):
-        lines.append(f"P/E: {float(pe):.2f}")
+    pe_v = coerce_pe(pe)
+    if pe_v is not None:
+        lines.append(f"P/E: {pe_v:.2f}")
     if _valid_volume(volume):
         lines.append(f"Volume: {float(volume):,.0f}")
     lines.extend(

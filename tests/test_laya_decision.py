@@ -100,6 +100,20 @@ def test_build_state_money_pe_volume_refuse_bool() -> None:
     assert "Volume: 2,500,000" in ok
 
 
+def test_build_state_pe_refuse_non_positive() -> None:
+    """tradermonty #950: ≤0 PE must not invent cheap valuation in LAYA state."""
+    for pe in (0.0, -8.0, False):
+        text = build_paper_entry_state(
+            {
+                "symbol": "X",
+                "current_price": 100.0,
+                "previous_close": 99.0,
+                "pe_ratio": pe,
+            }
+        )
+        assert "P/E:" not in text
+
+
 def test_parse_system_one_answers() -> None:
     parsed = parse_system_one_answers(
         {

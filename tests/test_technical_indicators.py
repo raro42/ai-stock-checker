@@ -9,6 +9,7 @@ from stock_checker.technical_indicators import (
     TechnicalIndicators,
     coerce_correlation,
     coerce_nonneg,
+    coerce_pe,
     coerce_range_pct,
     coerce_rsi,
     coerce_volume_ratio,
@@ -41,6 +42,19 @@ def test_daily_pct_change_healthy():
 def test_daily_pct_change_invalid_is_unavailable(price, prev):
     """tradermonty #798/#655: bad marks ≠ invented flat +0.00."""
     assert daily_pct_change(price, prev) is None
+
+
+def test_coerce_pe_requires_positive():
+    """tradermonty #950/#655: non-positive PE must not invent cheap valuation."""
+    assert coerce_pe(22.5) == 22.5
+    assert coerce_pe(0.01) == 0.01
+    assert coerce_pe(0.0) is None
+    assert coerce_pe(-5.0) is None
+    assert coerce_pe(True) is None
+    assert coerce_pe(False) is None
+    assert coerce_pe(math.nan) is None
+    assert coerce_pe(None) is None
+    assert coerce_pe("22") is None
 
 
 def test_coerce_rsi_and_range_pct_band():

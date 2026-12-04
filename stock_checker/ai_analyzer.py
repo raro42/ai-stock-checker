@@ -10,7 +10,7 @@ import urllib.request
 from typing import Optional
 
 from stock_checker.secret_redact import redact_secrets, safe_exc_text
-from stock_checker.technical_indicators import _finite_signed, _valid_close
+from stock_checker.technical_indicators import coerce_pe, _valid_close
 
 
 def _env_truthy(name: str, default: str = "0") -> bool:
@@ -36,7 +36,9 @@ def _generic_stock_prompt(stock_data: dict) -> str:
             return "n/a"
         return f"${float(raw):,.2f}"
 
-    pe_bit = f"{float(pe_ratio):.2f}" if _finite_signed(pe_ratio) else "n/a"
+    # Non-positive PE must not invent cheap valuation (parity with recommender).
+    pe = coerce_pe(pe_ratio)
+    pe_bit = f"{pe:.2f}" if pe is not None else "n/a"
     # Market cap is dollars (positive); bool/gap → n/a (never $True / $1).
     cap_bit = _money_bit(market_cap)
 

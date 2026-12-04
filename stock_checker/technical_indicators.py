@@ -78,6 +78,21 @@ def coerce_score(value: object) -> Optional[float]:
     return float(value)  # type: ignore[arg-type]
 
 
+def coerce_pe(value: object) -> Optional[float]:
+    """Trailing P/E ``> 0``, or None when bool/gap/NaN/non-positive.
+
+    tradermonty #950/#655 + xang1234/portfolio AI: loss-making / blank→0 PE
+    must not invent cheap valuation soft marks or AI/CLI P/E lines
+    (parity with recommender ``pe > 0`` and market_cap ``> 0``).
+    """
+    if not _finite_signed(value):
+        return None
+    v = float(value)  # type: ignore[arg-type]
+    if v <= 0.0:
+        return None
+    return v
+
+
 def coerce_rsi(value: object) -> Optional[float]:
     """Wilder RSI in ``[0, 100]``, or None when bool/gap/NaN/out-of-band.
 

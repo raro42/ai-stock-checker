@@ -23,6 +23,7 @@ from typing import Any, Callable
 from stock_checker.technical_indicators import (
     _finite_signed,
     _valid_close,
+    coerce_pe,
     _valid_volume,
     coerce_score,
     daily_pct_change,
@@ -212,8 +213,9 @@ def build_paper_entry_state(stock_data: dict[str, Any]) -> str:
         "Fees: Revolut-like ~0.25%/side · €1 min; min hold ≥24h; no loss-rotation.",
         "Live crypto buys: BTC/ETH only. Prefer HOLD over weak BUY.",
     ]
-    if _finite_signed(pe):
-        lines.append(f"P/E: {float(pe):.2f}")
+    pe_v = coerce_pe(pe)
+    if pe_v is not None:
+        lines.append(f"P/E: {pe_v:.2f}")
     if _valid_volume(volume):
         lines.append(f"Volume: {float(volume):,.0f}")
     if strategy:

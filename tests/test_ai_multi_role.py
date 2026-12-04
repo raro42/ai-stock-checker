@@ -202,3 +202,17 @@ def test_multi_role_prompt_money_pe_volume_refuse_bool():
     assert "Volume:" not in text
     assert "Price: True" not in text
     assert "P/E: True" not in text
+
+
+def test_multi_role_prompt_pe_refuse_non_positive():
+    """tradermonty #950: ≤0 PE must not invent cheap valuation in debate prompts."""
+    for pe in (0.0, -3.0, False):
+        text = build_multi_role_prompt(
+            {
+                "symbol": "X",
+                "current_price": 100.0,
+                "previous_close": 99.0,
+                "pe_ratio": pe,
+            }
+        )
+        assert "P/E:" not in text

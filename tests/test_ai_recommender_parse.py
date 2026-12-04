@@ -142,6 +142,22 @@ def test_trading_prompt_pe_volume_refuse_bool():
     assert "3. P/E ratio (valuation)" in ok
 
 
+def test_trading_prompt_pe_refuse_non_positive():
+    """tradermonty #950: ≤0 PE must not invent cheap valuation in AI prompts."""
+    rec = _parser()
+    for pe in (0.0, -5.0, False):
+        text = rec._build_trading_prompt(
+            {
+                "symbol": "AAPL",
+                "current_price": 100.0,
+                "pe_ratio": pe,
+            }
+        )
+        assert "P/E Ratio:" not in text
+        assert "3. P/E ratio" not in text
+        assert "3. Overall risk/reward" in text
+
+
 def test_bitcoin_prompt_refuses_missing_or_bool():
     """tradermonty #798/#655 + xang1234: never invent flat +0.00 / True→$1 on BTC AI."""
     rec = _parser()

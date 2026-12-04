@@ -13,6 +13,7 @@ from stock_checker.technical_indicators import (
     _valid_close,
     _valid_volume,
     coerce_nonneg,
+    coerce_pe,
     coerce_score,
     daily_pct_change,
     week_range_position,
@@ -185,9 +186,10 @@ class AIRecommender:
             f"52-Week Position: {range_bit}",
         ]
 
-        # Bool/gap P/E or volume must not invent 1.00 / 1-share prints (True→1).
-        if _finite_signed(pe_ratio):
-            prompt_lines.append(f"P/E Ratio: {float(pe_ratio):.2f}")
+        # Bool/gap/non-positive P/E or volume must not invent 1.00 / cheap / 1-share.
+        pe = coerce_pe(pe_ratio)
+        if pe is not None:
+            prompt_lines.append(f"P/E Ratio: {pe:.2f}")
 
         if _valid_volume(volume):
             vol_n = float(volume)
@@ -214,7 +216,7 @@ class AIRecommender:
             "2. Valuation position (52-week range)",
         ])
 
-        if _finite_signed(pe_ratio):
+        if pe is not None:
             prompt_lines.append("3. P/E ratio (valuation)")
             prompt_lines.append("4. Overall risk/reward")
         else:
