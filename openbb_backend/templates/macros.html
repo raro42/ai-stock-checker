@@ -36,10 +36,10 @@
 {% set pin_lean_warn = fresh.archive_pin_lean_warn|default(false) %}
 <p class="scan-fresh {{ fresh.tone }}" title="{{ fresh.scan_time }}">
   <span class="scan-fresh-tone">{{ fresh.tone }}</span>
-  {# xang1234 snapshot-first: aging/stale/unknown = last-publish paint, not live scan #}
+  {# xang1234 snapshot-first + portfolio AI: snapshot|live paint identity #}
   {% if fresh.snapshot_bit %}
   <span class="pretrade-sep" aria-hidden="true">·</span>
-  <span class="scan-fresh-snapshot warn">{{ fresh.snapshot_bit }}</span>
+  <span class="scan-fresh-snapshot{% if fresh.snapshot %} warn{% endif %}">{{ fresh.snapshot_bit }}</span>
   {% endif %}
   <span class="pretrade-sep" aria-hidden="true">·</span>
   <span class="scan-fresh-body">{{ fresh.age_label or fresh.line }}</span>

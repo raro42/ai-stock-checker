@@ -2037,10 +2037,11 @@ def build_scan_freshness(
     cascade sits in ``archive_pin_lean`` under a desk fold (MonsterDeveloper
     weight/streak lean parity — age_label alone hid keep-newest); fold
     summary ``archive_pin_lean_meta`` names spoken stages so bare quiet
-    ≠ a full ladder. Aging/stale/unknown paints also speak ``snapshot``
-    so last-publish Opportunities/Screener rows are not read as a live
-    scan bundle (xang1234 snapshot-first home.json before scan tables;
-    fresh stays silent).
+    ≠ a full ladder.     Aging/stale/unknown paints speak ``snapshot`` so last-publish
+    Opportunities/Screener rows are not read as a live scan bundle;
+    fresh within 2× interval speaks ``live`` (portfolio AI
+    speak-both-sides after snapshot-only hid the calm paint —
+    xang1234 snapshot-first home.json before scan tables).
     Not an entry gate.
     """
     pin = str(archive_pin or "").strip().casefold()
@@ -2158,13 +2159,11 @@ def build_scan_freshness(
         runner_ring = cash_print_band_size(print_meta, clock=runner_band)
         if runner_ring:
             clash = f"{clash} · runner{runner_ring}"
-    # Aging/stale age band = last-publish snapshot paint (xang1234
-    # home.json before scan bundle). Fresh within 2× interval stays silent.
+    # Aging/stale = last-publish snapshot paint; fresh = live paint
+    # (xang1234 home.json before scan bundle + portfolio AI both sides).
     snapshot = tone in {"aging", "stale"}
-    snapshot_bit = "snapshot" if snapshot else ""
-    line = f"Scan {age_label} · {tone}"
-    if snapshot_bit:
-        line = f"{line} · {snapshot_bit}"
+    snapshot_bit = "snapshot" if snapshot else "live"
+    line = f"Scan {age_label} · {tone} · {snapshot_bit}"
     if provenance_bit:
         line = f"{line} · {provenance_bit}"
     if clash:

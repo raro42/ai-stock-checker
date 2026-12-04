@@ -359,9 +359,10 @@ def test_scan_freshness_fresh() -> None:
     assert g["tone"] == "fresh"
     assert g["age_label"] == "10m ago"
     assert "fresh" in g["line"]
-    # Fresh within 2× interval is not a waiting snapshot paint.
+    # Fresh within 2× interval speaks live (speak-both-sides vs snapshot).
     assert g["snapshot"] is False
-    assert g["snapshot_bit"] == ""
+    assert g["snapshot_bit"] == "live"
+    assert "live" in g["line"]
     assert "snapshot" not in g["line"]
 
 
@@ -524,6 +525,9 @@ def test_scan_freshness_live_when_both_cash_open() -> None:
     assert g["tone"] == "fresh"
     assert g["provenance"] == "live"
     assert g["provenance_bit"] == ""
+    assert g["snapshot"] is False
+    assert g["snapshot_bit"] == "live"
+    assert "live" in g["line"]
     assert "last published" not in g["line"]
     assert "crypto live" not in g["line"]
     assert g["scan_vs_cash_clash"] == ""
