@@ -2037,7 +2037,10 @@ def build_scan_freshness(
     cascade sits in ``archive_pin_lean`` under a desk fold (MonsterDeveloper
     weight/streak lean parity — age_label alone hid keep-newest); fold
     summary ``archive_pin_lean_meta`` names spoken stages so bare quiet
-    ≠ a full ladder.
+    ≠ a full ladder. Aging/stale/unknown paints also speak ``snapshot``
+    so last-publish Opportunities/Screener rows are not read as a live
+    scan bundle (xang1234 snapshot-first home.json before scan tables;
+    fresh stays silent).
     Not an entry gate.
     """
     pin = str(archive_pin or "").strip().casefold()
@@ -2066,6 +2069,8 @@ def build_scan_freshness(
         "scan_time": "",
         "provenance": "",
         "provenance_bit": "",
+        "snapshot": False,
+        "snapshot_bit": "",
         "cash_print_us_age_sec": None,
         "cash_print_us_freshness": "",
         "cash_print_us_last_published": False,
@@ -2084,16 +2089,19 @@ def build_scan_freshness(
     raw = str(scan_time or "").strip()
     if not raw:
         if pin_bit:
+            # Pin-only paint is last-publish snapshot (no scan clock).
             return {
                 **empty,
                 "ready": True,
                 "tone": "stale",
-                "line": pin_bit,
+                "line": f"snapshot · {pin_bit}",
+                "snapshot": True,
+                "snapshot_bit": "snapshot",
             }
         return empty
     when = _parse_book_ts(raw)
     if when is None:
-        line = f"Scan {raw} · age unknown"
+        line = f"Scan {raw} · age unknown · snapshot"
         if pin_bit:
             line = f"{line} · {pin_bit}"
         return {
@@ -2102,6 +2110,8 @@ def build_scan_freshness(
             "tone": "stale" if pin_warn else "unknown",
             "line": line,
             "scan_time": raw,
+            "snapshot": True,
+            "snapshot_bit": "snapshot",
         }
     clock = now or datetime.now(timezone.utc)
     if clock.tzinfo is None:
@@ -2148,7 +2158,13 @@ def build_scan_freshness(
         runner_ring = cash_print_band_size(print_meta, clock=runner_band)
         if runner_ring:
             clash = f"{clash} · runner{runner_ring}"
+    # Aging/stale age band = last-publish snapshot paint (xang1234
+    # home.json before scan bundle). Fresh within 2× interval stays silent.
+    snapshot = tone in {"aging", "stale"}
+    snapshot_bit = "snapshot" if snapshot else ""
     line = f"Scan {age_label} · {tone}"
+    if snapshot_bit:
+        line = f"{line} · {snapshot_bit}"
     if provenance_bit:
         line = f"{line} · {provenance_bit}"
     if clash:
@@ -2172,6 +2188,8 @@ def build_scan_freshness(
         "scan_time": raw,
         "provenance": provenance,
         "provenance_bit": provenance_bit,
+        "snapshot": snapshot,
+        "snapshot_bit": snapshot_bit,
         "scan_vs_cash_clash": clash,
         "scan_vs_cash_print": cash_worst,
         "scan_vs_cash_clash_delta": clash_delta,

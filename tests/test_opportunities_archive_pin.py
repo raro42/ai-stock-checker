@@ -374,7 +374,9 @@ def test_scan_freshness_pin_only_when_no_scan_time() -> None:
     )
     assert g["ready"] is True
     assert g["tone"] == "stale"
-    assert g["line"] == "latest dangling"
+    # xang1234 snapshot-first: pin-only paint is last-publish, not live.
+    assert g["snapshot"] is True
+    assert g["line"] == "snapshot · latest dangling"
 
 
 def test_scan_freshness_speaks_stale_pin_bit() -> None:

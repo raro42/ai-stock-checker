@@ -359,6 +359,10 @@ def test_scan_freshness_fresh() -> None:
     assert g["tone"] == "fresh"
     assert g["age_label"] == "10m ago"
     assert "fresh" in g["line"]
+    # Fresh within 2× interval is not a waiting snapshot paint.
+    assert g["snapshot"] is False
+    assert g["snapshot_bit"] == ""
+    assert "snapshot" not in g["line"]
 
 
 def test_scan_freshness_aging() -> None:
@@ -370,6 +374,10 @@ def test_scan_freshness_aging() -> None:
     )
     assert g["tone"] == "aging"
     assert g["age_label"] == "1h ago"
+    # xang1234 snapshot-first: aging = last-publish paint before next scan.
+    assert g["snapshot"] is True
+    assert g["snapshot_bit"] == "snapshot"
+    assert "snapshot" in g["line"]
 
 
 def test_scan_freshness_stale() -> None:
@@ -381,6 +389,9 @@ def test_scan_freshness_stale() -> None:
     )
     assert g["tone"] == "stale"
     assert g["age_label"] == "11h ago"
+    assert g["snapshot"] is True
+    assert g["snapshot_bit"] == "snapshot"
+    assert "snapshot" in g["line"]
 
 
 def test_scan_freshness_unparsed() -> None:
@@ -390,6 +401,25 @@ def test_scan_freshness_unparsed() -> None:
     assert "age unknown" in g["line"]
     assert g["provenance"] == ""
     assert g["provenance_bit"] == ""
+    assert g["snapshot"] is True
+    assert g["snapshot_bit"] == "snapshot"
+    assert "snapshot" in g["line"]
+
+
+def test_scan_freshness_pin_only_speaks_snapshot() -> None:
+    """Pin without scan clock is last-publish snapshot (xang1234 home.json)."""
+    g = build_scan_freshness(
+        "",
+        archive_pin="missing",
+        archive_pin_bit="latest missing · healed",
+        archive_pin_warn=True,
+    )
+    assert g["ready"] is True
+    assert g["tone"] == "stale"
+    assert g["snapshot"] is True
+    assert g["snapshot_bit"] == "snapshot"
+    assert g["line"].startswith("snapshot ·")
+    assert "latest missing" in g["line"]
 
 
 def test_scan_freshness_last_published_when_cash_closed() -> None:
