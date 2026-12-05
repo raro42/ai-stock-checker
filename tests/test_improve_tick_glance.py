@@ -214,11 +214,18 @@ def test_improve_tick_stuck_bits() -> None:
         source_escalate=True,
         lock_alive=True,
     ) == ("over-limit · alive", True)
+    # Dead lockfile ≠ missing lock (xang1234 #845 abandoned pid honesty).
     assert improve_tick_stuck_bits(
         "log mtime",
         "stale",
         source_escalate=True,
         lock_alive=False,
+    ) == ("stuck · stale lock", True)
+    assert improve_tick_stuck_bits(
+        "start only",
+        "aging",
+        source_escalate=True,
+        lock_alive=None,
     ) == ("stuck", True)
     # Leftover wake heartbeat / finished end never mark stuck.
     assert improve_tick_stuck_bits(
@@ -273,6 +280,10 @@ def test_improve_tick_stuck_band_bits() -> None:
     )
     assert improve_tick_stuck_band_bits("over-limit · alive", "aging") == (
         "over-limit band · aging",
+        False,
+    )
+    assert improve_tick_stuck_band_bits("stuck · stale lock", "stale") == (
+        "stale-lock band · stale",
         False,
     )
 
@@ -435,6 +446,12 @@ def test_improve_tick_fresher_vs_stuck_bits_over_limit() -> None:
     assert improve_tick_fresher_vs_stuck_bits(
         "fresher improve · gap wide", "over-limit · alive"
     ) == ("fresher vs stuck clash · fresher improve · over-limit", True)
+
+
+def test_improve_tick_fresher_vs_stuck_bits_stale_lock() -> None:
+    assert improve_tick_fresher_vs_stuck_bits(
+        "fresher improve · gap wide", "stuck · stale lock"
+    ) == ("fresher vs stuck clash · fresher improve · stale lock", True)
 
 
 def test_improve_tick_fresher_vs_stuck_bits() -> None:
@@ -898,6 +915,32 @@ def test_improve_tick_glance_live_lock_speaks_over_limit(
     assert "stuck" not in g["line"].split(" · ")
     assert "over-limit band · aging" in g["lean"]
     assert "over-limit band" in g["lean_meta"]
+    assert g["lean_open"] is True
+    assert g["lean_meta"].startswith("confirm · hung · no result · sole")
+
+
+def test_improve_tick_glance_dead_lock_speaks_stale_lock(
+    tmp_path: Path,
+) -> None:
+    """Dead lockdir PID past aging → stuck · stale lock, not bare stuck."""
+    (tmp_path / "run_cursor_improve.log").write_text(
+        "2026-11-09T18:00Z cursor improve start\n",
+        encoding="utf-8",
+    )
+    lock = tmp_path / IMPROVE_TICK_LOCKDIR
+    lock.mkdir()
+    (lock / "pid").write_text("999999999\n", encoding="utf-8")
+    g = build_improve_tick_glance(
+        tmp_path, now=_clock("2026-11-09T20:00Z")
+    )
+    assert g["ready"] is True
+    assert g["lock_alive"] is False
+    assert g["stuck"] is True
+    assert g["stuck_bit"] == "stuck · stale lock"
+    assert "stuck · stale lock" in g["line"]
+    assert "over-limit" not in g["line"]
+    assert "stale-lock band · aging" in g["lean"]
+    assert "stale-lock band" in g["lean_meta"]
     assert g["lean_open"] is True
     assert g["lean_meta"].startswith("confirm · hung · no result · sole")
 

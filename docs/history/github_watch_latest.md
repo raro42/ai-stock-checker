@@ -1,17 +1,13 @@
-# GitHub idea watch — 2026-12-05T17:16:45Z
+# GitHub idea watch — 2026-12-05T17:38:00Z
 
 Curated external repos. Adapt **one** transferable pattern at a time; re-benchmark before adopting.
 
 - Repos watched: **15**
 - Checked this run: **1** · skipped (not due): **14**
-- Repos with new activity: **1**
-- Next loop sleep: **1274s** (cadence-aware)
+- Repos with new activity: **0**
+- Next loop sleep: **3204s** (cadence-aware)
 
-## Highlights
-
-- xang1234/stock-screener: commit cc85acc — Merge pull request #845 from xang1234/ops/robust-autorecovery
-- xang1234/stock-screener: commit 697eb04 — Address PR #845 review findings across reconciliation, publish safety, and docs
-- xang1234/stock-screener: commit f6aa882 — Check liveness before closing over-limit running task runs
+_No new commits/releases since last check._
 
 ## Per repo
 
@@ -41,11 +37,7 @@ Curated external repos. Adapt **one** transferable pattern at a time; re-benchma
 - CANSLIM & Minervini stock screener for 12 markets (US, China, HK, Japan, India, Korea, Taiwan & more). 80+ filters, StockBee-style breadth, group rankings, theme discovery and an AI research chatbot. Free daily static site + MCP server.
 - Stars: 435 · pushed: 2026-12-05T14:44:13Z · branch: `main`
 - Cadence: ~45.73 commits/day (avg gap 0.5h) · recheck every 3h · next 2026-12-05T20:16:44Z
-- Status: **updates since last run**
-- Commits:
-  - [`cc85acc`](https://github.com/xang1234/stock-screener/commit/cc85acc5d998552ee5105459bacf8a23f4d4d263) 2026-12-05 — Merge pull request #845 from xang1234/ops/robust-autorecovery
-  - [`697eb04`](https://github.com/xang1234/stock-screener/commit/697eb041021540d0ee1f7a76a268acc31de9cc6a) 2026-12-05 — Address PR #845 review findings across reconciliation, publish safety, and docs
-  - [`f6aa882`](https://github.com/xang1234/stock-screener/commit/f6aa8826c5102375f18a256e34d0704d484889bc) 2026-12-05 — Check liveness before closing over-limit running task runs
+- Status: **skipped** (not due yet)
 
 ### [MonsterDeveloper/simple-stock-screener](https://github.com/MonsterDeveloper/simple-stock-screener)
 - Watch reason: Minimal screener — learn from simplicity
@@ -79,8 +71,8 @@ Curated external repos. Adapt **one** transferable pattern at a time; re-benchma
 - Watch reason: Portfolio AI assistant features
 - The platform provides comprehensive insights for making informed investment decisions through various data sources and machine learning models.
 - Stars: 1 · pushed: 2025-06-11T19:57:48Z · branch: `main`
-- Cadence: ~1.38 commits/day (avg gap 17.4h) · recheck every 8h · next 2026-12-05T17:37:59Z
-- Status: **skipped** (not due yet)
+- Cadence: ~1.38 commits/day (avg gap 17.4h) · recheck every 8h · next 2026-12-06T02:20:03Z
+- Status: due but `pushed_at` unchanged — no deep fetch
 
 ### [d1l1x/stock-screener](https://github.com/d1l1x/stock-screener)
 - Watch reason: Screener implementation variants

@@ -35156,8 +35156,9 @@ def improve_tick_stuck_bits(
     xang1234 f6aa882 / #845: check liveness before closing over-limit running
     tasks — when the lockdir PID is still alive past aging|stale, speak
     ``over-limit · alive`` instead of bare ``stuck`` so a long healthy tick is
-    not read as a dead hung process. Dead/missing lock keep ``stuck``. Not a
-    gate.
+    not read as a dead hung process. A present pid whose process is gone speaks
+    ``stuck · stale lock`` so an abandoned lockfile is not mistaken for a
+    missing/idle lock (``stuck``). Missing lock keeps ``stuck``. Not a gate.
     """
     if not source_escalate:
         return "", False
@@ -35168,6 +35169,8 @@ def improve_tick_stuck_bits(
         return "", False
     if lock_alive is True:
         return "over-limit · alive", True
+    if lock_alive is False:
+        return "stuck · stale lock", True
     return "stuck", True
 
 
@@ -35203,10 +35206,12 @@ def improve_tick_stuck_band_bits(
     count≠share after #741 stuck alone beside age. When stuck already
     spoke, lean also names ``stuck band · aging|stale``. Live over-limit
     holders speak ``over-limit band · aging|stale`` so a healthy long tick
-    is not labeled as a dead stuck band (xang1234 f6aa882 liveness). Missing
-    stuck / unknown band silent. Sides explain only (no extra warn; stuck
-    already escalates). Lives under improve lean fold so the 96-char primary
-    clip stays short. Not a gate.
+    is not labeled as a dead stuck band (xang1234 f6aa882 liveness). Dead
+    lockfile holders speak ``stale-lock band · aging|stale`` so an abandoned
+    pid is not labeled as a missing-lock stuck band. Missing stuck / unknown
+    band silent. Sides explain only (no extra warn; stuck already escalates).
+    Lives under improve lean fold so the 96-char primary clip stays short.
+    Not a gate.
     """
     st = str(stuck_bit or "").strip()
     if not st:
@@ -35214,7 +35219,13 @@ def improve_tick_stuck_band_bits(
     band = str(freshness or "").strip().lower()
     if band not in {"aging", "stale"}:
         return "", False
-    label = "over-limit band" if "over-limit" in st.casefold() else "stuck band"
+    st_l = st.casefold()
+    if "over-limit" in st_l:
+        label = "over-limit band"
+    elif "stale lock" in st_l:
+        label = "stale-lock band"
+    else:
+        label = "stuck band"
     return f"{label} · {band}", False
 
 
@@ -35468,7 +35479,13 @@ def improve_tick_fresher_vs_stuck_bits(
     if "fresher scan" in fr_l:
         return "fresher vs stuck align", False
     if "fresher improve" in fr_l:
-        hung = "over-limit" if "over-limit" in st.casefold() else "stuck"
+        st_l = st.casefold()
+        if "over-limit" in st_l:
+            hung = "over-limit"
+        elif "stale lock" in st_l:
+            hung = "stale lock"
+        else:
+            hung = "stuck"
         return f"fresher vs stuck clash · fresher improve · {hung}", True
     return "", False
 
@@ -35594,7 +35611,7 @@ _IMPROVE_TICK_LEAN_NAME_CAP = 4
 # stage speaks ``not thin`` (b09fb49 / 1cd7968); skip ``no result`` when
 # nothing is listed (#747 nothing closed).
 _IMPROVE_TICK_LEAN_EXPLAIN_ONLY = frozenset(
-    {"stuck band", "over-limit band", "gap sides"}
+    {"stuck band", "over-limit band", "stale-lock band", "gap sides"}
 )
 
 
@@ -35714,6 +35731,8 @@ def improve_tick_lean_meta(
         stages.append("stuck vs scan")
     if "over-limit band" in lean_l:
         stages.append("over-limit band")
+    elif "stale-lock band" in lean_l:
+        stages.append("stale-lock band")
     elif "stuck band" in lean_l:
         stages.append("stuck band")
     if (
@@ -35853,7 +35872,9 @@ def build_improve_tick_glance(
     agreement.     Escalate sources past aging|stale also speak ``stuck`` so Ops
     flags a hung cursor refresh (xang1234 fundamentals-stuck); when the
     lockdir PID is still alive, speak ``over-limit · alive`` instead
-    (xang1234 f6aa882 liveness before closing over-limit runs). Leftover
+    (xang1234 f6aa882 liveness before closing over-limit runs); when the
+    pid file is present but the process is gone, speak ``stuck · stale lock``
+    so an abandoned lockfile is not mistaken for a missing lock. Leftover
     loop wake heartbeats and failed completed ends do not. When stuck and
     scan-clash both spoke, lean also names ``stuck vs scan align · clash`` so
     absolute stuck beside scan clash does not hide meter agreement. When
