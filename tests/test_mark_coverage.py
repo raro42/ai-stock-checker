@@ -6,6 +6,7 @@ from openbb_backend.desk import (
     MAX_DORMANT_MARK_COVERAGE_SHARE,
     MAX_NEVER_PRICED_MARK_COVERAGE_SHARE,
     build_mark_coverage,
+    mark_coverage_out_mix_delta,
     mark_coverage_out_mix_lead,
     mark_coverage_out_mix_lead_size,
     mark_coverage_out_mix_lean,
@@ -154,10 +155,16 @@ def test_mark_coverage_dual_caps_independent() -> None:
         "never-priced vs dormant clash · never-priced hot · dormant hot"
     )
     assert g["out_mix_lean_warn"] is True
+    # 50−50 = 0pp → thin; clash lean stays calm on lean-vs-Δ thin.
+    assert g["out_mix_delta_pp"] == 0
+    assert g["out_mix_delta_severity"] == "thin"
+    assert g["out_mix_lean_vs_delta"] == "align · thin"
+    assert g["out_mix_lean_vs_delta_warn"] is False
     assert g["bit"] == (
         "price coverage ok · 18/18 · 1 never-priced out · 1 dormant out"
         " · never-priced/dormant tied"
         " · never-priced vs dormant clash · never-priced hot · dormant hot"
+        " · mix Δ thin · 0pp · mix lean vs Δ align · thin"
     )
 
 
@@ -229,12 +236,18 @@ def test_mark_coverage_out_mix_lead_on_bit() -> None:
         "never-priced vs dormant clash · never-priced hot · dormant ok"
     )
     assert g["out_mix_lean_warn"] is True
+    # 67−33 = 34pp → wide; clash lean does not warn lean-vs-Δ (Mode A peer).
+    assert g["out_mix_delta_pp"] == 34
+    assert g["out_mix_delta_severity"] == "wide"
+    assert g["out_mix_lean_vs_delta"] == "align · wide"
+    assert g["out_mix_lean_vs_delta_warn"] is False
     assert g["severity"] == "ok"
     assert g["bit"] == (
         "price coverage ok · 37/37 · 2 never-priced out · 1 dormant out"
         " · lead never-priced · 67%"
         " · mix size · 2× · mix size sides · never-priced 2 · dormant 1"
         " · never-priced vs dormant clash · never-priced hot · dormant ok"
+        " · mix Δ wide · +34pp · mix lean vs Δ align · wide"
     )
 
 
@@ -361,4 +374,49 @@ def test_mark_coverage_out_mix_align_on_bit() -> None:
     assert g["out_mix_dormant_share_severity"] == "quiet"
     assert g["out_mix_lean"] == "never-priced vs dormant align · hot|quiet"
     assert g["out_mix_lean_warn"] is False
+    # 75−25 = 50pp → wide; adverse hot|quiet + wide warns lean-vs-Δ.
+    assert g["out_mix_delta_pp"] == 50
+    assert g["out_mix_delta_severity"] == "wide"
+    assert g["out_mix_lean_vs_delta"] == "align · wide"
+    assert g["out_mix_lean_vs_delta_warn"] is True
     assert "never-priced vs dormant align · hot|quiet" in g["bit"]
+    assert "mix Δ wide · +50pp" in g["bit"]
+    assert "mix lean vs Δ align · wide" in g["bit"]
+
+
+def test_mark_coverage_out_mix_delta_helpers() -> None:
+    """Share Δ after lean; mid clash; bool invent refuse (Mode A peer)."""
+    lean_hot_quiet = "never-priced vs dormant align · hot|quiet"
+    lean_quiet_hot = "never-priced vs dormant align · quiet|hot"
+    lean_clash = "never-priced vs dormant clash · never-priced hot · dormant ok"
+    pp, sev, lvd, warn = mark_coverage_out_mix_delta(
+        75, 25, lean_bit=lean_hot_quiet
+    )
+    assert (pp, sev, lvd, warn) == (50, "wide", "align · wide", True)
+    pp, sev, lvd, warn = mark_coverage_out_mix_delta(
+        25, 75, lean_bit=lean_quiet_hot
+    )
+    assert (pp, sev, lvd, warn) == (-50, "wide", "align · wide", False)
+    pp, sev, lvd, warn = mark_coverage_out_mix_delta(
+        67, 33, lean_bit=lean_clash
+    )
+    assert (pp, sev, lvd, warn) == (34, "wide", "align · wide", False)
+    pp, sev, lvd, warn = mark_coverage_out_mix_delta(
+        50, 50, lean_bit=lean_clash
+    )
+    assert (pp, sev, lvd, warn) == (0, "thin", "align · thin", False)
+    # Mid band (10–19pp) → lean vs Δ clash warn.
+    pp, sev, lvd, warn = mark_coverage_out_mix_delta(
+        55, 45, lean_bit=lean_clash
+    )
+    assert (pp, sev, lvd, warn) == (10, "", "clash · lean · Δ mid", True)
+    # No lean / bool invent silent.
+    assert mark_coverage_out_mix_delta(75, 25, lean_bit="") == (
+        None,
+        "",
+        "",
+        False,
+    )
+    assert mark_coverage_out_mix_delta(
+        True, 25, lean_bit=lean_hot_quiet  # type: ignore[arg-type]
+    ) == (None, "", "", False)

@@ -3364,6 +3364,9 @@ MAX_DORMANT_MARK_COVERAGE_SHARE = 0.05
 # Out-mix ownership of leave-denom exemptions (Mode A absent↔damaged peer).
 MARK_OUT_MIX_SHARE_HOT = 50.0
 MARK_OUT_MIX_SHARE_QUIET = 25.0
+# Share Δ bands after out-mix lean (Mode A MISSING_VS_READY_DELTA_* peer).
+MARK_OUT_MIX_DELTA_WIDE_PP = 20.0
+MARK_OUT_MIX_DELTA_THIN_PP = 10.0
 
 
 def mark_coverage_out_mix_lead(
@@ -3519,6 +3522,47 @@ def mark_coverage_out_mix_lean(
     return "", False
 
 
+def mark_coverage_out_mix_delta(
+    never_share_pct: float | int | None,
+    dormant_share_pct: float | int | None,
+    *,
+    lean_bit: str = "",
+    wide_pp: float = MARK_OUT_MIX_DELTA_WIDE_PP,
+    thin_pp: float = MARK_OUT_MIX_DELTA_THIN_PP,
+) -> tuple[int | None, str, str, bool]:
+    """Share Δ after never-priced vs dormant severity lean (display only).
+
+    Lean alone hid how far ``never% − dormant%`` sits (Mode A absent↔damaged
+    share Δ / portfolio AI count≠spread + xang1234). Requires lean already
+    spoke. Wide ≥``wide_pp`` · thin <``thin_pp`` · mid →
+    ``clash · lean · Δ mid`` (warn). Adverse
+    ``align · hot|quiet`` + Δ wide warns; ``quiet|hot`` stays calm.
+
+    Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
+    Not a new entry gate.
+    """
+    if not str(lean_bit or "").strip():
+        return None, "", "", False
+    never_p = _fill_signed(never_share_pct)
+    dormant_p = _fill_signed(dormant_share_pct)
+    if never_p is None or dormant_p is None:
+        return None, "", "", False
+    raw = int(round(float(never_p) - float(dormant_p)))
+    abs_delta = abs(raw)
+    delta_sev = ""
+    if abs_delta >= wide_pp:
+        delta_sev = "wide"
+    elif abs_delta < thin_pp:
+        delta_sev = "thin"
+    if delta_sev:
+        lean_vs_delta = f"align · {delta_sev}"
+        lean_vs_delta_warn = delta_sev == "wide" and str(lean_bit).startswith(
+            "never-priced vs dormant align · hot|quiet"
+        )
+        return raw, delta_sev, lean_vs_delta, lean_vs_delta_warn
+    return raw, "", "clash · lean · Δ mid", True
+
+
 def build_mark_coverage(
     rows: Sequence[Mapping[str, Any]] | None,
 ) -> dict[str, Any]:
@@ -3546,7 +3590,9 @@ def build_mark_coverage(
     When both outs spoke, also speak share-band lean
     ``never-priced vs dormant align · hot|quiet`` /
     ``clash · never-priced hot · dormant ok`` so lead/size alone do not hide
-    severity agreement (Mode A absent↔damaged lean peer).
+    severity agreement (Mode A absent↔damaged lean peer). When lean already
+    spoke, also speak ``mix Δ wide|thin · ±Npp`` + ``mix lean vs Δ
+    align|clash`` so lean alone does not hide never%−dormant% spread.
     """
     empty = {
         "ready": False,
@@ -3573,6 +3619,11 @@ def build_mark_coverage(
         "out_mix_dormant_share_severity": "",
         "out_mix_lean": "",
         "out_mix_lean_warn": False,
+        "out_mix_delta_pp": None,
+        "out_mix_delta_severity": "",
+        "out_mix_lean_vs_delta": "",
+        "out_mix_lean_vs_delta_warn": False,
+        "out_mix_delta_bit": "",
         "pct": None,
         "bit": "",
         "line": "",
@@ -3639,6 +3690,27 @@ def build_mark_coverage(
     mix_lean, mix_lean_warn = mark_coverage_out_mix_lean(
         never_share_sev, dormant_share_sev
     )
+    (
+        mix_delta_pp,
+        mix_delta_sev,
+        mix_lean_vs_delta,
+        mix_lean_vs_delta_warn,
+    ) = mark_coverage_out_mix_delta(
+        never_share_pct,
+        dormant_share_pct,
+        lean_bit=mix_lean,
+    )
+    mix_delta_bit = ""
+    if mix_lean:
+        delta_parts: list[str] = []
+        if mix_delta_sev and mix_delta_pp is not None:
+            sign = (
+                f"+{mix_delta_pp}" if mix_delta_pp > 0 else f"{mix_delta_pp}"
+            )
+            delta_parts.append(f"mix Δ {mix_delta_sev} · {sign}pp")
+        if mix_lean_vs_delta:
+            delta_parts.append(f"mix lean vs Δ {mix_lean_vs_delta}")
+        mix_delta_bit = " · ".join(delta_parts)
     sfx_parts: list[str] = []
     if never_out > 0:
         sfx_parts.append(f"{never_out} never-priced out")
@@ -3652,6 +3724,8 @@ def build_mark_coverage(
         sfx_parts.append(mix_tied)
     if mix_lean:
         sfx_parts.append(mix_lean)
+        if mix_delta_bit:
+            sfx_parts.append(mix_delta_bit)
     out_sfx = f" · {' · '.join(sfx_parts)}" if sfx_parts else ""
 
     def _result(
@@ -3686,6 +3760,11 @@ def build_mark_coverage(
             "out_mix_dormant_share_severity": dormant_share_sev,
             "out_mix_lean": mix_lean,
             "out_mix_lean_warn": mix_lean_warn,
+            "out_mix_delta_pp": mix_delta_pp,
+            "out_mix_delta_severity": mix_delta_sev,
+            "out_mix_lean_vs_delta": mix_lean_vs_delta,
+            "out_mix_lean_vs_delta_warn": mix_lean_vs_delta_warn,
+            "out_mix_delta_bit": mix_delta_bit,
             "pct": pct,
             "bit": bit,
             "line": bit,
