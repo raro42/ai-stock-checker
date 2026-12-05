@@ -12,6 +12,7 @@ from openbb_backend.desk import (
     IMPROVE_TICK_AGING_SEC,
     IMPROVE_TICK_FRESH_SEC,
     IMPROVE_TICK_LINE_CHARS,
+    IMPROVE_TICK_LOCKDIR,
     _IMPROVE_TICK_LEAN_NAME_CAP,
     _clip_improve_tick_line,
     _coerce_improve_tick_band_sec,
@@ -27,6 +28,7 @@ from openbb_backend.desk import (
     improve_tick_fresher_vs_stuck_bits,
     improve_tick_lean_meta,
     improve_tick_lean_open,
+    improve_tick_lock_alive,
     improve_tick_source_speak,
     improve_tick_source_vs_scan_bits,
     improve_tick_status_age_vs_scan_bits,
@@ -205,6 +207,19 @@ def test_improve_tick_stuck_bits() -> None:
     assert improve_tick_stuck_bits(
         "log mtime", "stale", source_escalate=True
     ) == ("stuck", True)
+    # Live lock past aging → over-limit · alive (xang1234 f6aa882 liveness).
+    assert improve_tick_stuck_bits(
+        "start only",
+        "aging",
+        source_escalate=True,
+        lock_alive=True,
+    ) == ("over-limit · alive", True)
+    assert improve_tick_stuck_bits(
+        "log mtime",
+        "stale",
+        source_escalate=True,
+        lock_alive=False,
+    ) == ("stuck", True)
     # Leftover wake heartbeat / finished end never mark stuck.
     assert improve_tick_stuck_bits(
         "loop tick", "stale", source_escalate=False
@@ -213,6 +228,21 @@ def test_improve_tick_stuck_bits() -> None:
         "",
         False,
     )
+
+
+def test_improve_tick_lock_alive(tmp_path: Path) -> None:
+    assert improve_tick_lock_alive(None) is None
+    assert improve_tick_lock_alive(tmp_path) is None
+    lock = tmp_path / IMPROVE_TICK_LOCKDIR
+    lock.mkdir()
+    (lock / "pid").write_text("not-a-pid\n", encoding="utf-8")
+    assert improve_tick_lock_alive(tmp_path) is None
+    (lock / "pid").write_text("0\n", encoding="utf-8")
+    assert improve_tick_lock_alive(tmp_path) is None
+    (lock / "pid").write_text("999999999\n", encoding="utf-8")
+    assert improve_tick_lock_alive(tmp_path) is False
+    (lock / "pid").write_text(f"{os.getpid()}\n", encoding="utf-8")
+    assert improve_tick_lock_alive(tmp_path) is True
 
 
 def test_improve_tick_stuck_vs_scan_bits() -> None:
@@ -239,6 +269,10 @@ def test_improve_tick_stuck_band_bits() -> None:
     )
     assert improve_tick_stuck_band_bits("stuck", "stale") == (
         "stuck band · stale",
+        False,
+    )
+    assert improve_tick_stuck_band_bits("over-limit · alive", "aging") == (
+        "over-limit band · aging",
         False,
     )
 
@@ -395,6 +429,12 @@ def test_improve_tick_fresher_vs_source_bits() -> None:
         "log mtime",
         source_escalate=True,
     ) == ("fresher vs source clash · fresher improve · log mtime", True)
+
+
+def test_improve_tick_fresher_vs_stuck_bits_over_limit() -> None:
+    assert improve_tick_fresher_vs_stuck_bits(
+        "fresher improve · gap wide", "over-limit · alive"
+    ) == ("fresher vs stuck clash · fresher improve · over-limit", True)
 
 
 def test_improve_tick_fresher_vs_stuck_bits() -> None:
@@ -814,6 +854,7 @@ def test_improve_tick_glance_start_only_aging_speaks_stuck(
     assert g["freshness"] == "aging"
     assert g["rc"] is None
     assert g["failed"] is False
+    assert g["lock_alive"] is None
     assert g["stuck"] is True
     assert g["stuck_bit"] == "stuck"
     assert "start only" in g["line"]
@@ -833,6 +874,32 @@ def test_improve_tick_glance_start_only_aging_speaks_stuck(
     assert g["lean_open"] is True
     assert g["lean_meta"].startswith("confirm · hung · no result · sole")
     assert "quiet" not in g["lean_meta"]
+
+
+def test_improve_tick_glance_live_lock_speaks_over_limit(
+    tmp_path: Path,
+) -> None:
+    """Live lockdir PID past aging → over-limit · alive, not stuck-dead."""
+    (tmp_path / "run_cursor_improve.log").write_text(
+        "2026-11-09T18:00Z cursor improve start\n",
+        encoding="utf-8",
+    )
+    lock = tmp_path / IMPROVE_TICK_LOCKDIR
+    lock.mkdir()
+    (lock / "pid").write_text(f"{os.getpid()}\n", encoding="utf-8")
+    g = build_improve_tick_glance(
+        tmp_path, now=_clock("2026-11-09T20:00Z")
+    )
+    assert g["ready"] is True
+    assert g["lock_alive"] is True
+    assert g["stuck"] is True
+    assert g["stuck_bit"] == "over-limit · alive"
+    assert "over-limit · alive" in g["line"]
+    assert "stuck" not in g["line"].split(" · ")
+    assert "over-limit band · aging" in g["lean"]
+    assert "over-limit band" in g["lean_meta"]
+    assert g["lean_open"] is True
+    assert g["lean_meta"].startswith("confirm · hung · no result · sole")
 
 
 def test_improve_tick_glance_stuck_vs_scan_lean(tmp_path: Path) -> None:

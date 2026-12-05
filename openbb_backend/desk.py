@@ -34988,6 +34988,7 @@ def build_loop_cadence_glance(
 # as desk honesty, not a webhook).
 IMPROVE_TICK_CURSOR_LOG = "run_cursor_improve.log"
 IMPROVE_TICK_LOOP_LOG = "run_improve_loop.log"
+IMPROVE_TICK_LOCKDIR = "run_cursor_improve.lockdir"
 IMPROVE_TICK_FRESH_SEC = 75 * 60
 IMPROVE_TICK_AGING_SEC = 3 * 3600
 DEFAULT_IMPROVE_TICK_TAIL_LINES = 80
@@ -35102,11 +35103,46 @@ def improve_tick_source_speak(source: str) -> tuple[str, bool]:
     return label, False
 
 
+def improve_tick_lock_alive(data_dir: Path | str | None) -> bool | None:
+    """Whether the Cursor improve lockdir PID is still alive (display only).
+
+    ``True`` = lock PID responds to signal 0; ``False`` = lockdir/pid present
+    but process gone (stale lock); ``None`` = no lockdir/pid (idle / finished).
+    Bool/gap/≤0 pid refuse — never treat ``True→1`` as init. Not a gate.
+    """
+    if data_dir is None:
+        return None
+    pid_path = Path(data_dir) / IMPROVE_TICK_LOCKDIR / "pid"
+    try:
+        raw = pid_path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    if not raw:
+        return None
+    try:
+        pid = int(raw)
+    except ValueError:
+        return None
+    if pid <= 0:
+        return None
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        # Alive but owned by another user — still a live holder.
+        return True
+    except OSError:
+        return False
+    return True
+
+
 def improve_tick_stuck_bits(
     source_bit: str,
     freshness: str,
     *,
     source_escalate: bool,
+    lock_alive: bool | None = None,
 ) -> tuple[str, bool]:
     """Ops stuck flag for hung improve clocks (display only).
 
@@ -35115,7 +35151,12 @@ def improve_tick_stuck_bits(
     leftover warmup heartbeat or a failed completed record. Escalate sources
     (``start only`` / ``log mtime``) past aging|stale speak ``stuck``. Fresh
     escalate = still running. Calm ``loop tick`` (wake leftover) and finished
-    ``cursor end`` (including failed rc) stay silent — failed ≠ stuck. Not a
+    ``cursor end`` (including failed rc) stay silent — failed ≠ stuck.
+
+    xang1234 f6aa882 / #845: check liveness before closing over-limit running
+    tasks — when the lockdir PID is still alive past aging|stale, speak
+    ``over-limit · alive`` instead of bare ``stuck`` so a long healthy tick is
+    not read as a dead hung process. Dead/missing lock keep ``stuck``. Not a
     gate.
     """
     if not source_escalate:
@@ -35125,6 +35166,8 @@ def improve_tick_stuck_bits(
         return "", False
     if not str(source_bit or "").strip():
         return "", False
+    if lock_alive is True:
+        return "over-limit · alive", True
     return "stuck", True
 
 
@@ -35158,17 +35201,21 @@ def improve_tick_stuck_band_bits(
     Absolute ``stuck`` hid whether the hung clock is still in the aging
     window or already stale — xang1234 severity bands + portfolio AI
     count≠share after #741 stuck alone beside age. When stuck already
-    spoke, lean also names ``stuck band · aging|stale``. Missing stuck /
-    unknown band silent. Sides explain only (no extra warn; stuck already
-    escalates). Lives under improve lean fold so the 96-char primary clip
-    stays short. Not a gate.
+    spoke, lean also names ``stuck band · aging|stale``. Live over-limit
+    holders speak ``over-limit band · aging|stale`` so a healthy long tick
+    is not labeled as a dead stuck band (xang1234 f6aa882 liveness). Missing
+    stuck / unknown band silent. Sides explain only (no extra warn; stuck
+    already escalates). Lives under improve lean fold so the 96-char primary
+    clip stays short. Not a gate.
     """
-    if not str(stuck_bit or "").strip():
+    st = str(stuck_bit or "").strip()
+    if not st:
         return "", False
     band = str(freshness or "").strip().lower()
     if band not in {"aging", "stale"}:
         return "", False
-    return f"stuck band · {band}", False
+    label = "over-limit band" if "over-limit" in st.casefold() else "stuck band"
+    return f"{label} · {band}", False
 
 
 def improve_tick_status_vs_age_bits(
@@ -35421,7 +35468,8 @@ def improve_tick_fresher_vs_stuck_bits(
     if "fresher scan" in fr_l:
         return "fresher vs stuck align", False
     if "fresher improve" in fr_l:
-        return "fresher vs stuck clash · fresher improve · stuck", True
+        hung = "over-limit" if "over-limit" in st.casefold() else "stuck"
+        return f"fresher vs stuck clash · fresher improve · {hung}", True
     return "", False
 
 
@@ -35545,7 +35593,9 @@ _IMPROVE_TICK_LEAN_NAME_CAP = 4
 # Small sample — sides present ≠ a meter verdict); hung lean with a meter
 # stage speaks ``not thin`` (b09fb49 / 1cd7968); skip ``no result`` when
 # nothing is listed (#747 nothing closed).
-_IMPROVE_TICK_LEAN_EXPLAIN_ONLY = frozenset({"stuck band", "gap sides"})
+_IMPROVE_TICK_LEAN_EXPLAIN_ONLY = frozenset(
+    {"stuck band", "over-limit band", "gap sides"}
+)
 
 
 def _coerce_improve_tick_lean_name_cap(
@@ -35662,7 +35712,9 @@ def improve_tick_lean_meta(
         stages.append("fresher vs status/age")
     if "stuck vs scan" in lean_l:
         stages.append("stuck vs scan")
-    if "stuck band" in lean_l:
+    if "over-limit band" in lean_l:
+        stages.append("over-limit band")
+    elif "stuck band" in lean_l:
         stages.append("stuck band")
     if (
         "status/age vs scan" in lean_l
@@ -35798,22 +35850,25 @@ def build_improve_tick_glance(
     hang/mtime guess does not claim live ownership; when scan-meter lean and
     fresher-polarity lean both spoke, lean also names ``fresher polarity vs
     scan-meter align|clash`` so the two polarity meters do not hide mood
-    agreement. Escalate sources past aging|stale also speak ``stuck`` so Ops
-    flags a hung cursor refresh (xang1234 fundamentals-stuck); leftover loop
-    wake heartbeats and failed completed ends do not. When stuck and
+    agreement.     Escalate sources past aging|stale also speak ``stuck`` so Ops
+    flags a hung cursor refresh (xang1234 fundamentals-stuck); when the
+    lockdir PID is still alive, speak ``over-limit · alive`` instead
+    (xang1234 f6aa882 liveness before closing over-limit runs). Leftover
+    loop wake heartbeats and failed completed ends do not. When stuck and
     scan-clash both spoke, lean also names ``stuck vs scan align · clash`` so
     absolute stuck beside scan clash does not hide meter agreement. When
-    stuck already spoke, lean also names ``stuck band · aging|stale`` so
-    absolute stuck does not hide which age band holds.     Hung stuck lean
-    folds start open even when explain-only (xang1234 #745 all-dropped
-    unfolded); lean meta speaks ``hung`` (not ``quiet``) on those open
-    hung folds so the summary does not claim calm while stuck holds the
-    accordion open (xang1234 #746 no-closed vs ``0 pending``); explain-only
-    hung (stuck band / gap sides alone) also speaks ``no result`` so an
-    open age-band fold is not mistaken for a meter verdict (scoreboard
-    "Nothing here is a result"); sole stuck band also names ``sole`` so one
-    age label is not mistaken for a full explain sample (xang1234 #747
-    Small sample); lean meta appends ``+N`` when stage names are clipped.
+    stuck already spoke, lean also names ``stuck band · aging|stale`` (or
+    ``over-limit band`` when live) so absolute stuck does not hide which age
+    band holds. Hung stuck lean folds start open even when explain-only
+    (xang1234 #745 all-dropped unfolded); lean meta speaks ``hung`` (not
+    ``quiet``) on those open hung folds so the summary does not claim calm
+    while stuck holds the accordion open (xang1234 #746 no-closed vs
+    ``0 pending``); explain-only hung (stuck/over-limit band / gap sides
+    alone) also speaks ``no result`` so an open age-band fold is not
+    mistaken for a meter verdict (scoreboard "Nothing here is a result");
+    sole stuck band also names ``sole`` so one age label is not mistaken for
+    a full explain sample (xang1234 #747 Small sample); lean meta appends
+    ``+N`` when stage names are clipped.
     Missing logs stay silent so hosts without overnight loops do not warn.
     Not a webhook / not a new entry gate.
     """
@@ -35830,6 +35885,7 @@ def build_improve_tick_glance(
         "source_escalate": False,
         "stuck": False,
         "stuck_bit": "",
+        "lock_alive": None,
         "failed": False,
         "status_age_bit": "",
         "status_age_escalate": False,
@@ -35922,8 +35978,14 @@ def build_improve_tick_glance(
     # scan clash still win below.
     if source_escalate and tone == "ok":
         tone = "aging"
+    # xang1234 f6aa882: liveness before closing over-limit running tasks —
+    # a live lockdir PID past aging|stale is over-limit · alive, not stuck-dead.
+    lock_alive = improve_tick_lock_alive(root)
     stuck_bit, stuck_escalate = improve_tick_stuck_bits(
-        source_bit, freshness, source_escalate=source_escalate
+        source_bit,
+        freshness,
+        source_escalate=source_escalate,
+        lock_alive=lock_alive,
     )
     if stuck_escalate and tone == "ok":
         tone = "aging"
@@ -36075,6 +36137,7 @@ def build_improve_tick_glance(
         "source_escalate": source_escalate,
         "stuck": stuck,
         "stuck_bit": stuck_bit,
+        "lock_alive": lock_alive,
         "failed": failed,
         "status_age_bit": status_age_bit,
         "status_age_escalate": status_age_escalate,
