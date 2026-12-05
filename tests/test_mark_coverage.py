@@ -7,6 +7,7 @@ from openbb_backend.desk import (
     MAX_NEVER_PRICED_MARK_COVERAGE_SHARE,
     build_mark_coverage,
     mark_coverage_out_mix_lead,
+    mark_coverage_out_mix_lead_size,
     mark_coverage_out_mix_tied,
 )
 
@@ -184,7 +185,7 @@ def test_mark_coverage_out_mix_lead_helpers() -> None:
 
 
 def test_mark_coverage_out_mix_lead_on_bit() -> None:
-    """Unequal dual outs speak lead ownership on the coverage bit."""
+    """Unequal dual outs speak lead ownership + mix size on the coverage bit."""
     # 40 lots: never cap 4 (10%), dormant cap 2 (5%).
     rows = [{"marked": True} for _ in range(37)]
     rows.extend(
@@ -201,8 +202,64 @@ def test_mark_coverage_out_mix_lead_on_bit() -> None:
     assert g["out_mix_lead_name"] == "never-priced"
     assert g["out_mix_lead_pct"] == 67
     assert g["out_mix_tied"] == ""
+    assert g["out_mix_lead_size"] == 2.0
+    assert g["out_mix_lead_size_louder"] == 2
+    assert g["out_mix_lead_size_quieter"] == 1
+    assert g["out_mix_lead_size_bit"] == (
+        "mix size · 2× · mix size sides · never-priced 2 · dormant 1"
+    )
     assert g["severity"] == "ok"
     assert g["bit"] == (
         "price coverage ok · 37/37 · 2 never-priced out · 1 dormant out"
         " · lead never-priced · 67%"
+        " · mix size · 2× · mix size sides · never-priced 2 · dormant 1"
     )
+
+
+def test_mark_coverage_out_mix_lead_size_helpers() -> None:
+    """Magnitude after lead; tied / sole-side / bool invent stay silent."""
+    size, louder, quieter = mark_coverage_out_mix_lead_size(
+        2, 1, lead_name="never-priced"
+    )
+    assert size == 2.0
+    assert louder == 2
+    assert quieter == 1
+    size, louder, quieter = mark_coverage_out_mix_lead_size(
+        1, 3, lead_name="dormant"
+    )
+    assert size == 3.0
+    assert louder == 3
+    assert quieter == 1
+    # Equal counts with a lead name → 1× (build path never sets lead on tied).
+    assert mark_coverage_out_mix_lead_size(1, 1, lead_name="never-priced") == (
+        1.0,
+        1,
+        1,
+    )
+    # No lead name / sole-side silent.
+    assert mark_coverage_out_mix_lead_size(2, 1, lead_name="") == (
+        None,
+        None,
+        None,
+    )
+    assert mark_coverage_out_mix_lead_size(2, 0, lead_name="never-priced") == (
+        None,
+        None,
+        None,
+    )
+    # Bool invent refuse.
+    assert mark_coverage_out_mix_lead_size(
+        True, 1, lead_name="never-priced"  # type: ignore[arg-type]
+    ) == (None, None, None)
+
+
+def test_mark_coverage_out_mix_tied_no_size() -> None:
+    """Tied dual outs speak tied only — no mix size invent."""
+    rows = [{"marked": True} for _ in range(18)]
+    rows.append({"marked": False, "never_priced": True})
+    rows.append({"marked": False, "dormant": True})
+    g = build_mark_coverage(rows)
+    assert g["out_mix_tied"] == "never-priced/dormant tied"
+    assert g["out_mix_lead_size"] is None
+    assert g["out_mix_lead_size_bit"] == ""
+    assert "mix size" not in g["bit"]

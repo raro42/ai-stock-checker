@@ -3413,6 +3413,34 @@ def mark_coverage_out_mix_tied(
     return "never-priced/dormant tied"
 
 
+def mark_coverage_out_mix_lead_size(
+    never_priced_out: int,
+    dormant_out: int,
+    *,
+    lead_name: str = "",
+) -> tuple[float | None, int | None, int | None]:
+    """How many times louder owns quieter after out-mix lead (display only).
+
+    When ``lead_name`` already spoke (``never-priced|dormant``) and quieter
+    count >0, ``mix size · N×`` is louder÷quieter. Lead name/% alone hid
+    magnitude (Mode A absent↔damaged lead size + portfolio AI count≠share +
+    xang1234 skipped-slot gap after dual out). Tied / sole-side / bool invent
+    silent. Returns ``(size, louder_n, quieter_n)`` or all-None. Not a gate.
+    """
+    name = str(lead_name or "").strip().casefold()
+    if name not in {"never-priced", "dormant"}:
+        return None, None, None
+    from stock_checker.promote_ab import _window_count_or_zero
+
+    never_n = _window_count_or_zero(never_priced_out)
+    dormant_n = _window_count_or_zero(dormant_out)
+    quieter = min(never_n, dormant_n)
+    louder = max(never_n, dormant_n)
+    if quieter <= 0:
+        return None, None, None
+    return round(louder / quieter, 2), louder, quieter
+
+
 def build_mark_coverage(
     rows: Sequence[Mapping[str, Any]] | None,
 ) -> dict[str, Any]:
@@ -3435,6 +3463,8 @@ def build_mark_coverage(
     When both outs leave the denom, also speak mix ownership
     ``lead never-priced|dormant · N%`` / ``never-priced/dormant tied`` so
     absolute dual counts do not hide which exemption owns the leave mix.
+    When lead already spoke and quieter >0, also speak ``mix size · N×`` +
+    named ``mix size sides · never-priced|dormant N · dormant|never-priced M``.
     """
     empty = {
         "ready": False,
@@ -3451,6 +3481,10 @@ def build_mark_coverage(
         "out_mix_lead_name": "",
         "out_mix_lead_pct": None,
         "out_mix_tied": "",
+        "out_mix_lead_size": None,
+        "out_mix_lead_size_louder": None,
+        "out_mix_lead_size_quieter": None,
+        "out_mix_lead_size_bit": "",
         "pct": None,
         "bit": "",
         "line": "",
@@ -3493,6 +3527,21 @@ def build_mark_coverage(
         never_out, dormant_out
     )
     mix_tied = mark_coverage_out_mix_tied(never_out, dormant_out)
+    mix_size, mix_louder, mix_quieter = mark_coverage_out_mix_lead_size(
+        never_out, dormant_out, lead_name=mix_name
+    )
+    mix_size_bit = ""
+    if (
+        mix_size is not None
+        and mix_louder is not None
+        and mix_quieter is not None
+        and mix_name
+    ):
+        mix_other = "dormant" if mix_name == "never-priced" else "never-priced"
+        mix_size_bit = (
+            f"mix size · {mix_size:g}× · mix size sides · "
+            f"{mix_name} {mix_louder} · {mix_other} {mix_quieter}"
+        )
     sfx_parts: list[str] = []
     if never_out > 0:
         sfx_parts.append(f"{never_out} never-priced out")
@@ -3500,6 +3549,8 @@ def build_mark_coverage(
         sfx_parts.append(f"{dormant_out} dormant out")
     if mix_lead:
         sfx_parts.append(mix_lead)
+        if mix_size_bit:
+            sfx_parts.append(mix_size_bit)
     elif mix_tied:
         sfx_parts.append(mix_tied)
     out_sfx = f" · {' · '.join(sfx_parts)}" if sfx_parts else ""
@@ -3526,6 +3577,10 @@ def build_mark_coverage(
             "out_mix_lead_name": mix_name,
             "out_mix_lead_pct": mix_pct,
             "out_mix_tied": mix_tied,
+            "out_mix_lead_size": mix_size,
+            "out_mix_lead_size_louder": mix_louder,
+            "out_mix_lead_size_quieter": mix_quieter,
+            "out_mix_lead_size_bit": mix_size_bit,
             "pct": pct,
             "bit": bit,
             "line": bit,
