@@ -8,7 +8,11 @@ from typing import Dict, List, Mapping, Optional
 import requests
 
 from .secret_redact import safe_exc_text
-from .technical_indicators import _finite_signed, coerce_nonneg_int
+from .technical_indicators import (
+    _finite_signed,
+    coerce_high_low_pair,
+    coerce_nonneg_int,
+)
 
 
 BINANCE_LIMIT_MAX = 1000
@@ -117,15 +121,26 @@ def _coerce_binance_volume(raw: object) -> Optional[float]:
 
 
 def _ticker_24hr_fields(ticker: dict) -> Optional[Dict]:
-    """Coerce one 24hr ticker row; None when lastPrice is unreadable."""
+    """Coerce one 24hr ticker row; None when lastPrice is unreadable.
+
+    tradermonty #655/#754 + xang1234/portfolio AI after Yahoo/Finnhub day
+    last-vs-tape: inverted or last-outside ``highPrice``/``lowPrice`` must not
+    invent a calm 24h tape (equity day session peer). Incomplete one-sided
+    bounds stay incomplete.
+    """
     current_price = _coerce_binance_mark(ticker.get("lastPrice"))
     if current_price is None:
         return None
+    high_24h, low_24h = coerce_high_low_pair(
+        _coerce_binance_mark(ticker.get("highPrice")),
+        _coerce_binance_mark(ticker.get("lowPrice")),
+        price=current_price,
+    )
     return {
         "current_price": current_price,
         "change_24h": _coerce_binance_signed_pct(ticker.get("priceChangePercent")),
-        "high_24h": _coerce_binance_mark(ticker.get("highPrice")),
-        "low_24h": _coerce_binance_mark(ticker.get("lowPrice")),
+        "high_24h": high_24h,
+        "low_24h": low_24h,
         "volume_24h": _coerce_binance_volume(ticker.get("volume")),
         "volume_usdt": _coerce_binance_volume(ticker.get("quoteVolume")),
         "trade_count_24h": coerce_nonneg_int(ticker.get("count")),

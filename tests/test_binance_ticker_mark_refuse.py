@@ -59,6 +59,52 @@ def test_ticker_24hr_fields_refuses_bool_last() -> None:
     assert out["timestamp"] == 99
 
 
+def test_ticker_24hr_fields_refuses_last_outside_and_inverted_tape() -> None:
+    """Yahoo/Finnhub day last-vs-tape peer: calm 24h hi/lo must not contradict last."""
+    outside = _ticker_24hr_fields(
+        {
+            "lastPrice": "70000",
+            "highPrice": "66000",
+            "lowPrice": "64000",
+            "priceChangePercent": "1",
+            "volume": "10",
+            "closeTime": 1,
+        }
+    )
+    assert outside is not None
+    assert outside["current_price"] == pytest.approx(70000)
+    assert outside["high_24h"] is None
+    assert outside["low_24h"] is None
+
+    inverted = _ticker_24hr_fields(
+        {
+            "lastPrice": "65000",
+            "highPrice": "64000",
+            "lowPrice": "66000",
+            "priceChangePercent": "1",
+            "volume": "10",
+            "closeTime": 2,
+        }
+    )
+    assert inverted is not None
+    assert inverted["high_24h"] is None
+    assert inverted["low_24h"] is None
+
+    # One-sided / missing tape stays incomplete (not cleared as contradicted).
+    one_side = _ticker_24hr_fields(
+        {
+            "lastPrice": "65000",
+            "highPrice": "66000",
+            "lowPrice": None,
+            "volume": "10",
+            "closeTime": 3,
+        }
+    )
+    assert one_side is not None
+    assert one_side["high_24h"] == pytest.approx(66000)
+    assert one_side["low_24h"] is None
+
+
 def test_get_crypto_price_refuses_bool_last(monkeypatch) -> None:
     fetcher = BinanceFetcher()
 
