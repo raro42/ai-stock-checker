@@ -3363,6 +3363,56 @@ MAX_NEVER_PRICED_MARK_COVERAGE_SHARE = 0.10
 MAX_DORMANT_MARK_COVERAGE_SHARE = 0.05
 
 
+def mark_coverage_out_mix_lead(
+    never_priced_out: int,
+    dormant_out: int,
+) -> tuple[str, str, int | None]:
+    """Ownership lead among never-priced vs dormant exemptions (display only).
+
+    Absolute ``N never-priced out · M dormant out`` hid which exempt kind
+    owns the leave-denom mix (Mode A absent↔damaged lead + portfolio AI
+    count≠share + xang1234 #843 dual-cap speak-both-sides). Both outs must
+    be >0; strict lead → ``lead never-priced|dormant · N%``; equal counts
+    → silent here (use ``mark_coverage_out_mix_tied``). Sole-side silent.
+    Not a new entry gate.
+    """
+    from stock_checker.promote_ab import _window_count_or_zero
+
+    never_n = _window_count_or_zero(never_priced_out)
+    dormant_n = _window_count_or_zero(dormant_out)
+    total = never_n + dormant_n
+    if total < 2 or never_n <= 0 or dormant_n <= 0 or never_n == dormant_n:
+        return "", "", None
+    if never_n > dormant_n:
+        name, n = "never-priced", never_n
+    else:
+        name, n = "dormant", dormant_n
+    share = int(round(100.0 * n / total))
+    return f"lead {name} · {share}%", name, share
+
+
+def mark_coverage_out_mix_tied(
+    never_priced_out: int,
+    dormant_out: int,
+) -> str:
+    """Speak ``never-priced/dormant tied`` when both outs spoke with no lead.
+
+    Lead / sole-side / zero stay silent. Display only.
+    """
+    lead_bit, _name, _share = mark_coverage_out_mix_lead(
+        never_priced_out, dormant_out
+    )
+    if lead_bit:
+        return ""
+    from stock_checker.promote_ab import _window_count_or_zero
+
+    never_n = _window_count_or_zero(never_priced_out)
+    dormant_n = _window_count_or_zero(dormant_out)
+    if never_n <= 0 or dormant_n <= 0:
+        return ""
+    return "never-priced/dormant tied"
+
+
 def build_mark_coverage(
     rows: Sequence[Mapping[str, Any]] | None,
 ) -> dict[str, Any]:
@@ -3381,6 +3431,10 @@ def build_mark_coverage(
     both counts as never-priced only (no double-out). Explicit ``True``
     only — refuse ``1`` invent. Larger shares keep counting so a fetch
     outage cannot look fully covered.
+
+    When both outs leave the denom, also speak mix ownership
+    ``lead never-priced|dormant · N%`` / ``never-priced/dormant tied`` so
+    absolute dual counts do not hide which exemption owns the leave mix.
     """
     empty = {
         "ready": False,
@@ -3393,6 +3447,10 @@ def build_mark_coverage(
         "never_priced_out": 0,
         "dormant": 0,
         "dormant_out": 0,
+        "out_mix_lead": "",
+        "out_mix_lead_name": "",
+        "out_mix_lead_pct": None,
+        "out_mix_tied": "",
         "pct": None,
         "bit": "",
         "line": "",
@@ -3431,11 +3489,19 @@ def build_mark_coverage(
     ):
         dormant_out = dormant
         denom -= dormant_out
+    mix_lead, mix_name, mix_pct = mark_coverage_out_mix_lead(
+        never_out, dormant_out
+    )
+    mix_tied = mark_coverage_out_mix_tied(never_out, dormant_out)
     sfx_parts: list[str] = []
     if never_out > 0:
         sfx_parts.append(f"{never_out} never-priced out")
     if dormant_out > 0:
         sfx_parts.append(f"{dormant_out} dormant out")
+    if mix_lead:
+        sfx_parts.append(mix_lead)
+    elif mix_tied:
+        sfx_parts.append(mix_tied)
     out_sfx = f" · {' · '.join(sfx_parts)}" if sfx_parts else ""
 
     def _result(
@@ -3456,6 +3522,10 @@ def build_mark_coverage(
             "never_priced_out": never_out,
             "dormant": dormant,
             "dormant_out": dormant_out,
+            "out_mix_lead": mix_lead,
+            "out_mix_lead_name": mix_name,
+            "out_mix_lead_pct": mix_pct,
+            "out_mix_tied": mix_tied,
             "pct": pct,
             "bit": bit,
             "line": bit,

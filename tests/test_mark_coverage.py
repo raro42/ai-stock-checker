@@ -6,6 +6,8 @@ from openbb_backend.desk import (
     MAX_DORMANT_MARK_COVERAGE_SHARE,
     MAX_NEVER_PRICED_MARK_COVERAGE_SHARE,
     build_mark_coverage,
+    mark_coverage_out_mix_lead,
+    mark_coverage_out_mix_tied,
 )
 
 
@@ -138,8 +140,11 @@ def test_mark_coverage_dual_caps_independent() -> None:
     assert g["denom"] == 18
     assert g["never_priced_out"] == 1
     assert g["dormant_out"] == 1
+    assert g["out_mix_tied"] == "never-priced/dormant tied"
+    assert g["out_mix_lead"] == ""
     assert g["bit"] == (
         "price coverage ok · 18/18 · 1 never-priced out · 1 dormant out"
+        " · never-priced/dormant tied"
     )
 
 
@@ -153,4 +158,51 @@ def test_mark_coverage_never_priced_wins_over_dormant_flag() -> None:
     assert g["never_priced_out"] == 1
     assert g["dormant_out"] == 0
     assert g["denom"] == 9
+    assert g["out_mix_lead"] == ""
+    assert g["out_mix_tied"] == ""
     assert g["bit"] == "price coverage ok · 9/9 · 1 never-priced out"
+
+
+def test_mark_coverage_out_mix_lead_helpers() -> None:
+    """Strict lead / tied / sole-side (Mode A absent↔damaged peer)."""
+    bit, name, pct = mark_coverage_out_mix_lead(2, 1)
+    assert bit == "lead never-priced · 67%"
+    assert name == "never-priced"
+    assert pct == 67
+    assert mark_coverage_out_mix_tied(2, 1) == ""
+    bit, name, pct = mark_coverage_out_mix_lead(1, 2)
+    assert bit == "lead dormant · 67%"
+    assert name == "dormant"
+    assert pct == 67
+    assert mark_coverage_out_mix_lead(1, 1) == ("", "", None)
+    assert mark_coverage_out_mix_tied(1, 1) == "never-priced/dormant tied"
+    assert mark_coverage_out_mix_lead(2, 0) == ("", "", None)
+    assert mark_coverage_out_mix_tied(2, 0) == ""
+    # Bool invent refuse — True must not count as one out.
+    assert mark_coverage_out_mix_lead(True, 1) == ("", "", None)  # type: ignore[arg-type]
+    assert mark_coverage_out_mix_tied(True, True) == ""  # type: ignore[arg-type]
+
+
+def test_mark_coverage_out_mix_lead_on_bit() -> None:
+    """Unequal dual outs speak lead ownership on the coverage bit."""
+    # 40 lots: never cap 4 (10%), dormant cap 2 (5%).
+    rows = [{"marked": True} for _ in range(37)]
+    rows.extend(
+        [
+            {"marked": False, "never_priced": True},
+            {"marked": False, "never_priced": True},
+            {"marked": False, "dormant": True},
+        ]
+    )
+    g = build_mark_coverage(rows)
+    assert g["never_priced_out"] == 2
+    assert g["dormant_out"] == 1
+    assert g["out_mix_lead"] == "lead never-priced · 67%"
+    assert g["out_mix_lead_name"] == "never-priced"
+    assert g["out_mix_lead_pct"] == 67
+    assert g["out_mix_tied"] == ""
+    assert g["severity"] == "ok"
+    assert g["bit"] == (
+        "price coverage ok · 37/37 · 2 never-priced out · 1 dormant out"
+        " · lead never-priced · 67%"
+    )
