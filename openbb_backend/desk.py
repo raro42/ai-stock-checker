@@ -3563,6 +3563,61 @@ def mark_coverage_out_mix_delta(
     return raw, "", "clash · lean · Δ mid", True
 
 
+def mark_coverage_out_mix_delta_lead(
+    delta_pp: int | None,
+    delta_severity: str,
+    *,
+    lean_vs_delta: str = "",
+) -> str:
+    """Name which leave-denom kind owns a spoken out-mix Δ (display only).
+
+    When lean vs Δ already spoke with a Δ (wide|thin) and ±pp ≠ 0,
+    positive ``never% − dormant%`` → ``never-priced``; negative → ``dormant``.
+    Mid-Δ clash / 0pp / bool invent stay silent. Signed pp alone hid which
+    exemption owns the spread (Mode A absent↔damaged Δ lead + portfolio AI
+    speak-both-sides + xang1234). Returns ``never-priced|dormant`` / ``\"\"``.
+    Prefixed ``mix Δ lead`` in the lean fold so it stays distinct from
+    ownership ``lead never-priced|dormant``. Not a new entry gate.
+    """
+    if not str(lean_vs_delta or "").startswith("align ·"):
+        return ""
+    if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    pp = _fill_signed(delta_pp)
+    if pp is None or pp == 0:
+        return ""
+    return "never-priced" if pp > 0 else "dormant"
+
+
+def mark_coverage_out_mix_delta_lead_size(
+    never_share_pct: float | int | None,
+    dormant_share_pct: float | int | None,
+    *,
+    delta_lead: str = "",
+) -> tuple[float | None, float | None, float | None]:
+    """How many times louder owns quieter after out-mix Δ lead (display only).
+
+    When ``delta_lead`` already spoke (``never-priced|dormant``) and both
+    shares are known, ``mix Δ lead size · N×`` is louder%÷quieter%; zero
+    quieter stays silent. Lead name ≠ magnitude (Mode A absent↔damaged Δ
+    lead size / portfolio AI count≠share + xang1234). Returns
+    ``(size, louder_pct, quieter_pct)`` or ``(None, None, None)``.
+    Prefixed ``mix Δ lead size`` in the lean fold. Not a new entry gate.
+    """
+    name = str(delta_lead or "").strip().casefold()
+    if name not in {"never-priced", "dormant"}:
+        return None, None, None
+    never_p = _fill_signed(never_share_pct)
+    dormant_p = _fill_signed(dormant_share_pct)
+    if never_p is None or dormant_p is None:
+        return None, None, None
+    louder = max(never_p, dormant_p)
+    quieter = min(never_p, dormant_p)
+    if quieter <= 0:
+        return None, None, None
+    return round(louder / quieter, 2), louder, quieter
+
+
 def build_mark_coverage(
     rows: Sequence[Mapping[str, Any]] | None,
 ) -> dict[str, Any]:
@@ -3593,11 +3648,15 @@ def build_mark_coverage(
     severity agreement (Mode A absent↔damaged lean peer).     When lean already
     spoke, also speak ``mix Δ wide|thin · ±Npp`` + ``mix lean vs Δ
     align|clash`` so lean alone does not hide never%−dormant% spread.
+    When lean vs Δ already spoke with a non-zero wide|thin Δ, also speak
+    ``mix Δ lead · never-priced|dormant`` + ``mix Δ lead size · N×`` +
+    named sides so signed ±pp alone does not hide which exemption owns
+    the ownership spread (Mode A absent↔damaged Δ lead peer).
 
     MonsterDeveloper declutter: primary ``bit_core`` / mark note keep
-    coverage + outs + lead/size; lean + Δ sit in ``out_mix_lean_line``
-    under a glance fold (Screener weight lean / ledger lean peer). Full
-    ``bit`` / ``line`` still join both for tests.
+    coverage + outs + lead/size; lean + Δ + Δ lead/size sit in
+    ``out_mix_lean_line`` under a glance fold (Screener weight lean /
+    ledger lean peer). Full ``bit`` / ``line`` still join both for tests.
     """
     empty = {
         "ready": False,
@@ -3629,6 +3688,11 @@ def build_mark_coverage(
         "out_mix_lean_vs_delta": "",
         "out_mix_lean_vs_delta_warn": False,
         "out_mix_delta_bit": "",
+        "out_mix_delta_lead": "",
+        "out_mix_delta_lead_size": None,
+        "out_mix_delta_lead_size_louder": None,
+        "out_mix_delta_lead_size_quieter": None,
+        "out_mix_delta_lead_size_bit": "",
         "out_mix_lean_line": "",
         "out_mix_lean_meta": "quiet",
         "out_mix_lean_fold_warn": False,
@@ -3720,6 +3784,31 @@ def build_mark_coverage(
         if mix_lean_vs_delta:
             delta_parts.append(f"mix lean vs Δ {mix_lean_vs_delta}")
         mix_delta_bit = " · ".join(delta_parts)
+    mix_delta_lead = mark_coverage_out_mix_delta_lead(
+        mix_delta_pp,
+        mix_delta_sev,
+        lean_vs_delta=mix_lean_vs_delta,
+    )
+    mix_d_size, mix_d_louder, mix_d_quieter = mark_coverage_out_mix_delta_lead_size(
+        never_share_pct,
+        dormant_share_pct,
+        delta_lead=mix_delta_lead,
+    )
+    mix_delta_lead_size_bit = ""
+    if (
+        mix_delta_lead
+        and mix_d_size is not None
+        and mix_d_louder is not None
+        and mix_d_quieter is not None
+    ):
+        mix_d_other = (
+            "dormant" if mix_delta_lead == "never-priced" else "never-priced"
+        )
+        mix_delta_lead_size_bit = (
+            f"mix Δ lead size · {mix_d_size:g}× · mix Δ lead size sides · "
+            f"{mix_delta_lead} {mix_d_louder:g}% · "
+            f"{mix_d_other} {mix_d_quieter:g}%"
+        )
     sfx_parts: list[str] = []
     if never_out > 0:
         sfx_parts.append(f"{never_out} never-priced out")
@@ -3736,6 +3825,10 @@ def build_mark_coverage(
         lean_parts.append(mix_lean)
         if mix_delta_bit:
             lean_parts.append(mix_delta_bit)
+        if mix_delta_lead:
+            lean_parts.append(f"mix Δ lead · {mix_delta_lead}")
+            if mix_delta_lead_size_bit:
+                lean_parts.append(mix_delta_lead_size_bit)
     out_mix_lean_line = " · ".join(lean_parts)
     lean_fold_warn = bool(mix_lean_warn or mix_lean_vs_delta_warn)
     out_mix_lean_meta = "warn" if lean_fold_warn else "quiet"
@@ -3783,6 +3876,11 @@ def build_mark_coverage(
             "out_mix_lean_vs_delta": mix_lean_vs_delta,
             "out_mix_lean_vs_delta_warn": mix_lean_vs_delta_warn,
             "out_mix_delta_bit": mix_delta_bit,
+            "out_mix_delta_lead": mix_delta_lead,
+            "out_mix_delta_lead_size": mix_d_size,
+            "out_mix_delta_lead_size_louder": mix_d_louder,
+            "out_mix_delta_lead_size_quieter": mix_d_quieter,
+            "out_mix_delta_lead_size_bit": mix_delta_lead_size_bit,
             "out_mix_lean_line": out_mix_lean_line,
             "out_mix_lean_meta": out_mix_lean_meta,
             "out_mix_lean_fold_warn": lean_fold_warn,
