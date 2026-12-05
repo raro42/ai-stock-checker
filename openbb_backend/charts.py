@@ -2348,7 +2348,9 @@ def _mark_coverage_from_data(
     for sym in _usable_open_symbols(portfolio):
         px = prices.get(sym)
         marked = px is not None and px > 0
-        # xang1234 #843: scan-absent unmarked may leave coverage denom ≤10%.
+        # xang1234 #843: Charts is scan-only — absent print = never-priced
+        # (no stored scan row); ≤10% may leave denom. Overview cost-fallback
+        # uses dormant (≤5%) instead.
         rows.append({"marked": marked, "never_priced": not marked})
     return build_mark_coverage(rows)
 

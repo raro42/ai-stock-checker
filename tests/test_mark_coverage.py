@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from openbb_backend.desk import (
+    MAX_DORMANT_MARK_COVERAGE_SHARE,
     MAX_NEVER_PRICED_MARK_COVERAGE_SHARE,
     build_mark_coverage,
 )
@@ -23,6 +24,7 @@ def test_mark_coverage_ok() -> None:
     assert g["bit"] == "price coverage ok · 2/2"
     assert g["line"] == g["bit"]
     assert g["never_priced_out"] == 0
+    assert g["dormant_out"] == 0
 
 
 def test_mark_coverage_thin() -> None:
@@ -58,6 +60,7 @@ def test_mark_coverage_never_priced_out_under_share_cap() -> None:
     assert g["denom"] == 9
     assert g["never_priced"] == 1
     assert g["never_priced_out"] == 1
+    assert g["dormant_out"] == 0
     assert g["bit"] == "price coverage ok · 9/9 · 1 never-priced out"
     assert g["line"] == g["bit"]
 
@@ -83,3 +86,71 @@ def test_mark_coverage_never_priced_requires_explicit_true() -> None:
     g = build_mark_coverage(rows)
     assert g["never_priced_out"] == 0
     assert g["bit"] == "price coverage thin · 9/10"
+
+
+def test_mark_coverage_dormant_out_under_share_cap() -> None:
+    """xang1234 #478/#843: ≤5% dormant leave the coverage denominator."""
+    rows = [{"marked": True} for _ in range(19)]
+    rows.append({"marked": False, "dormant": True})
+    assert len(rows) * MAX_DORMANT_MARK_COVERAGE_SHARE >= 1
+    g = build_mark_coverage(rows)
+    assert g["severity"] == "ok"
+    assert g["tone"] == "ok"
+    assert g["open"] == 20
+    assert g["denom"] == 19
+    assert g["dormant"] == 1
+    assert g["dormant_out"] == 1
+    assert g["never_priced_out"] == 0
+    assert g["bit"] == "price coverage ok · 19/19 · 1 dormant out"
+    assert g["line"] == g["bit"]
+
+
+def test_mark_coverage_dormant_keeps_counting_over_cap() -> None:
+    """Beyond the 5% dormant cap, cost-fallback still dilutes coverage."""
+    rows = [{"marked": True} for _ in range(18)]
+    rows.extend(
+        [{"marked": False, "dormant": True}, {"marked": False, "dormant": True}]
+    )
+    g = build_mark_coverage(rows)
+    assert g["severity"] == "thin"
+    assert g["dormant"] == 2
+    assert g["dormant_out"] == 0
+    assert g["denom"] == 20
+    assert g["bit"] == "price coverage thin · 18/20"
+
+
+def test_mark_coverage_dormant_requires_explicit_true() -> None:
+    rows = [{"marked": True} for _ in range(19)]
+    rows.append({"marked": False, "dormant": 1})
+    g = build_mark_coverage(rows)
+    assert g["dormant_out"] == 0
+    assert g["bit"] == "price coverage thin · 19/20"
+
+
+def test_mark_coverage_dual_caps_independent() -> None:
+    """Never-priced (10%) + dormant (5%) leave denom under their own caps."""
+    # 20 lots: 18 marked, 1 never-priced (5% ≤10%), 1 dormant (5% ≤5%).
+    rows = [{"marked": True} for _ in range(18)]
+    rows.append({"marked": False, "never_priced": True})
+    rows.append({"marked": False, "dormant": True})
+    g = build_mark_coverage(rows)
+    assert g["severity"] == "ok"
+    assert g["denom"] == 18
+    assert g["never_priced_out"] == 1
+    assert g["dormant_out"] == 1
+    assert g["bit"] == (
+        "price coverage ok · 18/18 · 1 never-priced out · 1 dormant out"
+    )
+
+
+def test_mark_coverage_never_priced_wins_over_dormant_flag() -> None:
+    """Both flags on one lot → never-priced only (no double-out)."""
+    rows = [{"marked": True} for _ in range(9)]
+    rows.append({"marked": False, "never_priced": True, "dormant": True})
+    g = build_mark_coverage(rows)
+    assert g["never_priced"] == 1
+    assert g["dormant"] == 0
+    assert g["never_priced_out"] == 1
+    assert g["dormant_out"] == 0
+    assert g["denom"] == 9
+    assert g["bit"] == "price coverage ok · 9/9 · 1 never-priced out"
