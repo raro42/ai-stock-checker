@@ -99,6 +99,32 @@ def test_yfinance_daily_change_refuses_missing_or_bool(monkeypatch):
     assert ok["daily_change_pct"] == pytest.approx(10.0)
     assert ok["current_price"] == pytest.approx(110.0)
 
+    # regularMarketPreviousClose alt (price/open peer) when previousClose gaps.
+    prev_alt = _run(
+        {
+            "longName": "Apple",
+            "currentPrice": 110.0,
+            "previousClose": True,
+            "regularMarketPreviousClose": 100.0,
+        }
+    )
+    assert prev_alt["previous_close"] == pytest.approx(100.0)
+    assert prev_alt["daily_change_pct"] == pytest.approx(10.0)
+
+    # Both prev keys miss → open→last session % (do not invent previous_close).
+    open_session = _run(
+        {
+            "longName": "Apple",
+            "currentPrice": 110.0,
+            "regularMarketOpen": 100.0,
+            "regularMarketDayHigh": 112.0,
+            "regularMarketDayLow": 99.0,
+        }
+    )
+    assert open_session["previous_close"] is None
+    assert open_session["open"] == pytest.approx(100.0)
+    assert open_session["daily_change_pct"] == pytest.approx(10.0)
+
     # tradermonty #950: ≤0 PE / negative|absurd yield / cap must not enter the bag.
     junk_val = _run(
         {

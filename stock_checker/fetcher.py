@@ -195,8 +195,14 @@ class StockFetcher:
                     info.get("currentPrice"),
                     info.get("regularMarketPrice"),
                 )
-                prev_close = _first_valid_close(info.get("previousClose"))
-                daily_change = daily_pct_change(current_price, prev_close)
+                # Price/open already use regularMarket* alts; prev must too —
+                # a missing previousClose alone must not blank Daily% when
+                # regularMarketPreviousClose is readable (xang1234 #843
+                # never-priced / incomplete coverage adapted as usable alt).
+                prev_close = _first_valid_close(
+                    info.get("previousClose"),
+                    info.get("regularMarketPreviousClose"),
+                )
 
                 # Day + 52w: inverted high < low is not a range. Day also
                 # refuses last outside [low, high] (Screener day-range peer)
@@ -214,6 +220,12 @@ class StockFetcher:
                     ),
                     price=current_price,
                 )
+                # Prefer prev→last; when both prev keys miss, open→last is the
+                # session move (Binance open_24h→change peer). Do not label
+                # open as previous_close.
+                daily_change = daily_pct_change(current_price, prev_close)
+                if daily_change is None and day_open is not None:
+                    daily_change = daily_pct_change(current_price, day_open)
                 result = {
                     "symbol": symbol.upper(),
                     "name": info.get("longName", "N/A"),

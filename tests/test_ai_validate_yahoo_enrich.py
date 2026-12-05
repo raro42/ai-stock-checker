@@ -57,6 +57,16 @@ def test_ai_validate_apply_yahoo_info_does_not_overwrite_present() -> None:
     assert row["previous_close"] == 150.0
 
 
+def test_ai_validate_apply_yahoo_info_regular_market_previous_close_alt() -> None:
+    """xang1234 #843 / fetcher peer: regularMarketPreviousClose fills prev."""
+    row = {"previous_close": None}
+    _ai_validate_apply_yahoo_info(
+        row,
+        {"previousClose": True, "regularMarketPreviousClose": 101.5},
+    )
+    assert row["previous_close"] == 101.5
+
+
 def test_ai_validate_apply_yahoo_info_keeps_gaps_when_info_junk() -> None:
     row = {
         "volume": None,
@@ -75,6 +85,7 @@ def test_ai_validate_apply_yahoo_info_keeps_gaps_when_info_junk() -> None:
             "fiftyTwoWeekHigh": 0,
             "fiftyTwoWeekLow": -1,
             "previousClose": True,
+            "regularMarketPreviousClose": False,
         },
     )
     assert row["volume"] is None

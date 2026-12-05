@@ -155,7 +155,11 @@ def _ai_validate_apply_yahoo_info(stock_data: Dict, info: object) -> None:
     stock_data["52_week_high"] = w_hi
     stock_data["52_week_low"] = w_lo
     if stock_data.get("previous_close") is None:
-        prev = _first_valid_close(info.get("previousClose"))
+        # regularMarket* parity with price/volume/open (fetcher Daily% peer).
+        prev = _first_valid_close(
+            info.get("previousClose"),
+            info.get("regularMarketPreviousClose"),
+        )
         if prev is not None:
             stock_data["previous_close"] = prev
 
