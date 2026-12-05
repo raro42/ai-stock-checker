@@ -48,6 +48,23 @@ def test_parse_kline_candle_refuses_bool_ohlc() -> None:
     assert out["volume"] == pytest.approx(10.0)
 
 
+def test_parse_kline_candle_refuses_scrambled_ohlc() -> None:
+    """Yahoo coerce_ohlcv_bar peer: inverted / close-out / open-out clear."""
+    # inverted high < low
+    assert _parse_kline_candle([0, "10", "9", "11", "10", "1", 1]) is None
+    # close outside [low, high]
+    assert _parse_kline_candle([0, "10", "11", "9", "12", "1", 1]) is None
+    assert _parse_kline_candle([0, "10", "11", "9", "8", "1", 1]) is None
+    # open outside [low, high]
+    assert _parse_kline_candle([0, "12", "11", "9", "10", "1", 1]) is None
+    assert _parse_kline_candle([0, "8", "11", "9", "10", "1", 1]) is None
+    # flat high==low with matching open/close stays real
+    flat = _parse_kline_candle([0, "10", "10", "10", "10", "0", 1])
+    assert flat is not None
+    assert flat["high"] == pytest.approx(10.0)
+    assert flat["volume"] == pytest.approx(0.0)
+
+
 def test_parse_extended_kline_refuses_bool_num_trades() -> None:
     row = [0, "1", "2", "0.5", "1.5", "10", 1, "100", True, "5", "50"]
     assert _parse_extended_kline_candle(row) is None

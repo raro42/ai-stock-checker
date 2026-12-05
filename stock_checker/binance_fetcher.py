@@ -12,6 +12,7 @@ from .technical_indicators import (
     _finite_signed,
     coerce_high_low_pair,
     coerce_nonneg_int,
+    coerce_ohlcv_bar,
 )
 
 
@@ -207,8 +208,10 @@ def _breakout_volume_surge_pct(
 def _parse_kline_candle(row: object) -> Optional[Dict]:
     """Basic OHLCV candle; None when any OHLC/volume is unreadable.
 
-    tradermonty #830 isolate conversion + #700/#655: ``float(True)→$1`` /
+    tradermonty #830 isolate conversion + #700/#655/#754: ``float(True)→$1`` /
     ``int(True)→1`` must not invent a candle after ticker marks already refused.
+    Positive-but-scrambled bars (inverted high/low, close/open outside the
+    tape) also clear — Yahoo ``coerce_ohlcv_bar`` peer after 24h last-vs-tape.
     """
     if not isinstance(row, (list, tuple)) or len(row) < 7:
         return None
@@ -219,13 +222,16 @@ def _parse_kline_candle(row: object) -> Optional[Dict]:
     vol = _coerce_binance_volume(row[5])
     if None in (o, h, lo, c, vol):
         return None
+    bar = coerce_ohlcv_bar(open_=o, high=h, low=lo, close=c, volume=vol)
+    if bar is None:
+        return None
     return {
         "open_time": row[0],
-        "open": o,
-        "high": h,
-        "low": lo,
-        "close": c,
-        "volume": vol,
+        "open": bar["open"],
+        "high": bar["high"],
+        "low": bar["low"],
+        "close": bar["close"],
+        "volume": bar["volume"],
         "close_time": row[6],
     }
 
