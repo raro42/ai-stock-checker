@@ -75,6 +75,7 @@ from .technical_indicators import (
     coerce_nonneg_int,
     coerce_score,
     coerce_unix_ts,
+    daily_pct_change,
 )
 from .market_hours import is_equity_session_closed
 from .crypto_policy import (
@@ -164,11 +165,13 @@ def _crypto_recommender_quote_from_binance(
 ) -> Dict:
     """Build recommender quote for a crypto rebalance buy — no day→year invent.
 
-    tradermonty #896/#655 + xang1234/portfolio AI after AI-validate Yahoo refuse:
-    labeling ``high_24h``/``low_24h`` as ``52_week_*`` invents a year range from
-    a day tape; ``price/(1+change/100)`` on bool/gap ``change_24h`` invents a
-    fake ``previous_close`` (``True→1%``). Keep 52w None; derive prev_close and
-    ``daily_change`` only when the 24h % is readable and the denom is usable.
+    tradermonty #896/#655 + xang1234/portfolio AI after AI-validate Yahoo refuse
+    and Binance ``open_24h`` session honesty: labeling ``high_24h``/``low_24h``
+    as ``52_week_*`` invents a year range from a day tape; inventing
+    ``previous_close`` via ``price/(1+change/100)`` after a cleared/outside
+    ``open_24h`` (or from bool/gap ``change_24h`` → ``True→1%``) invents a calm
+    prev. Prefer readable ``open_24h`` as prev; never back-solve from %. Keep
+    52w None; ``daily_change`` from readable 24h % or open→last.
     """
     out: Dict = {
         "symbol": symbol,
@@ -181,17 +184,14 @@ def _crypto_recommender_quote_from_binance(
     }
     if not isinstance(binance_data, dict):
         return out
+    open_px = binance_data.get("open_24h")
+    if _valid_close(open_px):
+        out["previous_close"] = float(open_px)  # type: ignore[arg-type]
     chg = binance_data.get("change_24h")
-    if not _finite_signed(chg):
-        return out
-    daily = float(chg)  # type: ignore[arg-type]
-    out["daily_change"] = daily
-    denom = 1.0 + daily / 100.0
-    if denom == 0.0:
-        return out
-    prev = float(price) / denom
-    if _valid_close(prev):
-        out["previous_close"] = prev
+    if _finite_signed(chg):
+        out["daily_change"] = float(chg)  # type: ignore[arg-type]
+    elif out["previous_close"] is not None:
+        out["daily_change"] = daily_pct_change(price, out["previous_close"])
     return out
 
 

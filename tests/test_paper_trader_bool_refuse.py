@@ -162,6 +162,7 @@ def test_check_stock_crypto_refuses_day_to_52w_and_bool_change(tmp_path) -> None
         def get_crypto_price(self, _sym: str) -> dict:
             return {
                 "current_price": 110_000.0,
+                "open_24h": 100_000.0,
                 "change_24h": 10.0,
                 "high_24h": 120_000.0,
                 "low_24h": 100_000.0,
@@ -170,6 +171,27 @@ def test_check_stock_crypto_refuses_day_to_52w_and_bool_change(tmp_path) -> None
     t.binance = _BinanceOk()  # type: ignore[assignment]
     t.check_stock("BTC-USD")
     assert abs(captured["previous_close"] - 100_000.0) < 1e-6
+    assert captured["daily_change"] == 10.0
+    assert captured["52_week_high"] is None
+    assert captured["52_week_low"] is None
+
+    class _BinanceNoOpen:
+        def convert_symbol(self, symbol: str) -> str:
+            return symbol.replace("-USD", "USDT")
+
+        def get_crypto_price(self, _sym: str) -> dict:
+            # Cleared/missing open must not invent prev from change %
+            return {
+                "current_price": 110_000.0,
+                "open_24h": None,
+                "change_24h": 10.0,
+                "high_24h": 120_000.0,
+                "low_24h": 100_000.0,
+            }
+
+    t.binance = _BinanceNoOpen()  # type: ignore[assignment]
+    t.check_stock("BTC-USD")
+    assert captured.get("previous_close") is None
     assert captured["daily_change"] == 10.0
     assert captured["52_week_high"] is None
     assert captured["52_week_low"] is None
