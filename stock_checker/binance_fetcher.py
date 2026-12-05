@@ -13,6 +13,7 @@ from .technical_indicators import (
     coerce_day_session_marks,
     coerce_nonneg_int,
     coerce_ohlcv_bar,
+    daily_pct_change,
 )
 
 
@@ -128,7 +129,9 @@ def _ticker_24hr_fields(ticker: dict) -> Optional[Dict]:
     session: inverted / last-outside ``highPrice``/``lowPrice`` must not invent
     a calm 24h tape, and ``openPrice`` outside that tape (or kept after a
     cleared complete hi/lo) must not invent a calm open. Incomplete one-sided
-    bounds stay incomplete and may keep a valid open.
+    bounds stay incomplete and may keep a valid open. When ``open_24h`` is
+    kept, ``change_24h`` is open→last (API ``priceChangePercent`` that
+    contradicts the session open must not invent calm momentum).
     """
     current_price = _coerce_binance_mark(ticker.get("lastPrice"))
     if current_price is None:
@@ -139,9 +142,14 @@ def _ticker_24hr_fields(ticker: dict) -> Optional[Dict]:
         _coerce_binance_mark(ticker.get("lowPrice")),
         price=current_price,
     )
+    change_24h = _coerce_binance_signed_pct(ticker.get("priceChangePercent"))
+    if open_24h is not None:
+        derived = daily_pct_change(current_price, open_24h)
+        if derived is not None:
+            change_24h = derived
     return {
         "current_price": current_price,
-        "change_24h": _coerce_binance_signed_pct(ticker.get("priceChangePercent")),
+        "change_24h": change_24h,
         "open_24h": open_24h,
         "high_24h": high_24h,
         "low_24h": low_24h,

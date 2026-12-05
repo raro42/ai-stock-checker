@@ -60,6 +60,22 @@ def test_crypto_quote_refuses_bool_open_even_with_readable_change() -> None:
     assert row["daily_change"] == 5.0
 
 
+def test_crypto_quote_prefers_open_to_last_over_contradicting_change() -> None:
+    """API change_24h must not invent calm daily% against kept open_24h."""
+    row = _crypto_recommender_quote_from_binance(
+        "BTC-USD",
+        {
+            "open_24h": 100_000.0,
+            "change_24h": -50.0,  # contradicts open→last (+10%)
+            "high_24h": 120_000.0,
+            "low_24h": 95_000.0,
+        },
+        price=110_000.0,
+    )
+    assert row["previous_close"] == pytest.approx(100_000.0)
+    assert row["daily_change"] == pytest.approx(10.0)
+
+
 def test_crypto_quote_daily_from_open_when_change_missing() -> None:
     row = _crypto_recommender_quote_from_binance(
         "BTC-USD",

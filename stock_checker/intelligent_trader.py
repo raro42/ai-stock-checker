@@ -170,8 +170,10 @@ def _crypto_recommender_quote_from_binance(
     as ``52_week_*`` invents a year range from a day tape; inventing
     ``previous_close`` via ``price/(1+change/100)`` after a cleared/outside
     ``open_24h`` (or from bool/gap ``change_24h`` → ``True→1%``) invents a calm
-    prev. Prefer readable ``open_24h`` as prev; never back-solve from %. Keep
-    52w None; ``daily_change`` from readable 24h % or open→last.
+    prev.     Prefer readable ``open_24h`` as prev; never back-solve from %. Keep
+    52w None; when open is prev, ``daily_change`` is open→last (a
+    contradicting API ``change_24h`` must not invent calm momentum); else
+    readable 24h % only.
     """
     out: Dict = {
         "symbol": symbol,
@@ -187,11 +189,11 @@ def _crypto_recommender_quote_from_binance(
     open_px = binance_data.get("open_24h")
     if _valid_close(open_px):
         out["previous_close"] = float(open_px)  # type: ignore[arg-type]
+        out["daily_change"] = daily_pct_change(price, out["previous_close"])
+        return out
     chg = binance_data.get("change_24h")
     if _finite_signed(chg):
         out["daily_change"] = float(chg)  # type: ignore[arg-type]
-    elif out["previous_close"] is not None:
-        out["daily_change"] = daily_pct_change(price, out["previous_close"])
     return out
 
 

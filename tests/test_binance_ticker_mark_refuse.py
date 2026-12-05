@@ -127,6 +127,7 @@ def test_ticker_24hr_fields_refuses_open_outside_day_tape() -> None:
     )
     assert stale_open is not None
     assert stale_open["open_24h"] is None
+    assert stale_open["change_24h"] == pytest.approx(1.0)  # open cleared → API %
     assert stale_open["high_24h"] == pytest.approx(66000)
     assert stale_open["low_24h"] == pytest.approx(64000)
 
@@ -156,6 +157,25 @@ def test_ticker_24hr_fields_refuses_open_outside_day_tape() -> None:
     )
     assert ok is not None
     assert ok["open_24h"] == pytest.approx(64500)
+    assert ok["change_24h"] == pytest.approx(((65000 - 64500) / 64500) * 100.0)
+
+
+def test_ticker_24hr_fields_derives_change_from_open_not_contradicting_api() -> None:
+    """Kept open_24h wins: lying priceChangePercent must not invent calm momentum."""
+    row = _ticker_24hr_fields(
+        {
+            "lastPrice": "110",
+            "openPrice": "100",
+            "highPrice": "120",
+            "lowPrice": "95",
+            "priceChangePercent": "-50",
+            "volume": "10",
+            "closeTime": 7,
+        }
+    )
+    assert row is not None
+    assert row["open_24h"] == pytest.approx(100.0)
+    assert row["change_24h"] == pytest.approx(10.0)
 
 
 def test_get_crypto_price_refuses_bool_last(monkeypatch) -> None:
@@ -201,7 +221,8 @@ def test_get_crypto_price_keeps_real_string_marks(monkeypatch) -> None:
     out = fetcher.get_crypto_price("BTCUSDT")
     assert out is not None
     assert out["current_price"] == pytest.approx(65000.1)
-    assert out["change_24h"] == pytest.approx(-1.25)
+    # open kept → change is open→last (API −1.25% contradicted the session).
+    assert out["change_24h"] == pytest.approx(((65000.1 - 64500) / 64500) * 100.0)
     assert out["open_24h"] == pytest.approx(64500)
     assert out["high_24h"] == pytest.approx(66000)
     assert out["low_24h"] == pytest.approx(64000)
