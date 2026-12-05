@@ -143,15 +143,24 @@
 ) -%}
 {% set glance = snap.mark_coverage if snap.mark_coverage is mapping else {} %}
 {% if glance.ready %}
+{% set mix_lean = glance.out_mix_lean_line|default('') %}
+{% set mix_lean_warn = glance.out_mix_lean_fold_warn|default(false) %}
+{% set mix_lean_meta = glance.out_mix_lean_meta|default('quiet') %}
 <section class="mark-coverage-glance" aria-labelledby="{{ heading_id }}">
   <h2 id="{{ heading_id }}" class="visually-hidden">Price coverage</h2>
   <p class="mark-coverage-glance-line">
     <span class="mark-coverage-glance-tone {{ glance.tone }}">Marks</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <span class="mark-coverage-glance-body">{{ glance.line or glance.bit }}</span>
+    <span class="mark-coverage-glance-body">{{ glance.bit_core or glance.line or glance.bit }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <a class="mark-coverage-glance-link" href="{{ link_href }}">{{ link_label }}</a>
   </p>
+  {% if mix_lean %}
+  <details class="mark-coverage-out-mix-lean{% if mix_lean_warn %} warn{% endif %}"{% if mix_lean_warn %} open{% endif %}>
+    <summary>out mix lean <span class="meta">{{ mix_lean_meta }}</span></summary>
+    <p class="mark-coverage-out-mix-lean-body{% if mix_lean_warn %} warn{% endif %}">{{ mix_lean }}</p>
+  </details>
+  {% endif %}
   <p class="sub">{{ sub }}</p>
 </section>
 {% endif %}

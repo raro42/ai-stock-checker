@@ -3590,9 +3590,14 @@ def build_mark_coverage(
     When both outs spoke, also speak share-band lean
     ``never-priced vs dormant align · hot|quiet`` /
     ``clash · never-priced hot · dormant ok`` so lead/size alone do not hide
-    severity agreement (Mode A absent↔damaged lean peer). When lean already
+    severity agreement (Mode A absent↔damaged lean peer).     When lean already
     spoke, also speak ``mix Δ wide|thin · ±Npp`` + ``mix lean vs Δ
     align|clash`` so lean alone does not hide never%−dormant% spread.
+
+    MonsterDeveloper declutter: primary ``bit_core`` / mark note keep
+    coverage + outs + lead/size; lean + Δ sit in ``out_mix_lean_line``
+    under a glance fold (Screener weight lean / ledger lean peer). Full
+    ``bit`` / ``line`` still join both for tests.
     """
     empty = {
         "ready": False,
@@ -3624,8 +3629,12 @@ def build_mark_coverage(
         "out_mix_lean_vs_delta": "",
         "out_mix_lean_vs_delta_warn": False,
         "out_mix_delta_bit": "",
+        "out_mix_lean_line": "",
+        "out_mix_lean_meta": "quiet",
+        "out_mix_lean_fold_warn": False,
         "pct": None,
         "bit": "",
+        "bit_core": "",
         "line": "",
     }
     lots = [r for r in (rows or []) if isinstance(r, dict)]
@@ -3722,19 +3731,28 @@ def build_mark_coverage(
             sfx_parts.append(mix_size_bit)
     elif mix_tied:
         sfx_parts.append(mix_tied)
+    lean_parts: list[str] = []
     if mix_lean:
-        sfx_parts.append(mix_lean)
+        lean_parts.append(mix_lean)
         if mix_delta_bit:
-            sfx_parts.append(mix_delta_bit)
-    out_sfx = f" · {' · '.join(sfx_parts)}" if sfx_parts else ""
+            lean_parts.append(mix_delta_bit)
+    out_mix_lean_line = " · ".join(lean_parts)
+    lean_fold_warn = bool(mix_lean_warn or mix_lean_vs_delta_warn)
+    out_mix_lean_meta = "warn" if lean_fold_warn else "quiet"
+    core_sfx = f" · {' · '.join(sfx_parts)}" if sfx_parts else ""
 
     def _result(
         *,
         tone: str,
         severity: str,
-        bit: str,
+        bit_core: str,
         pct: float,
     ) -> dict[str, Any]:
+        bit = (
+            f"{bit_core} · {out_mix_lean_line}"
+            if out_mix_lean_line
+            else bit_core
+        )
         return {
             "ready": True,
             "tone": tone,
@@ -3765,27 +3783,37 @@ def build_mark_coverage(
             "out_mix_lean_vs_delta": mix_lean_vs_delta,
             "out_mix_lean_vs_delta_warn": mix_lean_vs_delta_warn,
             "out_mix_delta_bit": mix_delta_bit,
+            "out_mix_lean_line": out_mix_lean_line,
+            "out_mix_lean_meta": out_mix_lean_meta,
+            "out_mix_lean_fold_warn": lean_fold_warn,
             "pct": pct,
             "bit": bit,
+            "bit_core": bit_core,
             "line": bit,
         }
 
     if denom <= 0:
         # Entire book exempted (only possible when n=0, already returned) or
         # exemptions wiped the denom — treat as none against open book.
-        bit = f"price coverage none · 0/{n}{out_sfx}"
-        return _result(tone="warn", severity="none", bit=bit, pct=0.0)
+        bit_core = f"price coverage none · 0/{n}{core_sfx}"
+        return _result(
+            tone="warn", severity="none", bit_core=bit_core, pct=0.0
+        )
     if marked <= 0:
-        bit = f"price coverage none · 0/{denom}{out_sfx}"
-        return _result(tone="warn", severity="none", bit=bit, pct=0.0)
+        bit_core = f"price coverage none · 0/{denom}{core_sfx}"
+        return _result(
+            tone="warn", severity="none", bit_core=bit_core, pct=0.0
+        )
     if marked >= denom:
-        bit = f"price coverage ok · {denom}/{denom}{out_sfx}"
-        return _result(tone="ok", severity="ok", bit=bit, pct=100.0)
-    bit = f"price coverage thin · {marked}/{denom}{out_sfx}"
+        bit_core = f"price coverage ok · {denom}/{denom}{core_sfx}"
+        return _result(
+            tone="ok", severity="ok", bit_core=bit_core, pct=100.0
+        )
+    bit_core = f"price coverage thin · {marked}/{denom}{core_sfx}"
     return _result(
         tone="warn",
         severity="thin",
-        bit=bit,
+        bit_core=bit_core,
         pct=round(100.0 * marked / denom, 1),
     )
 
@@ -44185,7 +44213,11 @@ def load_desk_snapshot(
         "scan": "Marks from latest scan prices (live quotes skipped/unavailable).",
         "cost": "Showing cost basis — no fresh marks yet.",
     }.get(mark_source, "")
-    cov_bit = str(mark_coverage.get("bit") or "")
+    # MonsterDeveloper: mark note keeps coverage + outs + lead/size; lean/Δ
+    # sit under the Marks glance fold (bit still joins both for tests).
+    cov_bit = str(
+        mark_coverage.get("bit_core") or mark_coverage.get("bit") or ""
+    )
     mark_note = f"{mark_base} {cov_bit}." if mark_base and cov_bit else mark_base
     leaderboard_rows = build_leaderboard(root)
     leaderboard_missing = leaderboard_missing_share(leaderboard_rows)

@@ -28,6 +28,10 @@ def test_mark_coverage_ok() -> None:
     assert g["tone"] == "ok"
     assert g["pct"] == 100.0
     assert g["bit"] == "price coverage ok · 2/2"
+    assert g["bit_core"] == g["bit"]
+    assert g["out_mix_lean_line"] == ""
+    assert g["out_mix_lean_fold_warn"] is False
+    assert g["out_mix_lean_meta"] == "quiet"
     assert g["line"] == g["bit"]
     assert g["never_priced_out"] == 0
     assert g["dormant_out"] == 0
@@ -160,12 +164,24 @@ def test_mark_coverage_dual_caps_independent() -> None:
     assert g["out_mix_delta_severity"] == "thin"
     assert g["out_mix_lean_vs_delta"] == "align · thin"
     assert g["out_mix_lean_vs_delta_warn"] is False
+    # MonsterDeveloper: primary bit_core keeps outs + tied; lean/Δ in fold.
+    assert g["bit_core"] == (
+        "price coverage ok · 18/18 · 1 never-priced out · 1 dormant out"
+        " · never-priced/dormant tied"
+    )
+    assert g["out_mix_lean_line"] == (
+        "never-priced vs dormant clash · never-priced hot · dormant hot"
+        " · mix Δ thin · 0pp · mix lean vs Δ align · thin"
+    )
+    assert g["out_mix_lean_fold_warn"] is True
+    assert g["out_mix_lean_meta"] == "warn"
     assert g["bit"] == (
         "price coverage ok · 18/18 · 1 never-priced out · 1 dormant out"
         " · never-priced/dormant tied"
         " · never-priced vs dormant clash · never-priced hot · dormant hot"
         " · mix Δ thin · 0pp · mix lean vs Δ align · thin"
     )
+    assert g["bit"] == f"{g['bit_core']} · {g['out_mix_lean_line']}"
 
 
 def test_mark_coverage_never_priced_wins_over_dormant_flag() -> None:
@@ -242,6 +258,17 @@ def test_mark_coverage_out_mix_lead_on_bit() -> None:
     assert g["out_mix_lean_vs_delta"] == "align · wide"
     assert g["out_mix_lean_vs_delta_warn"] is False
     assert g["severity"] == "ok"
+    assert g["bit_core"] == (
+        "price coverage ok · 37/37 · 2 never-priced out · 1 dormant out"
+        " · lead never-priced · 67%"
+        " · mix size · 2× · mix size sides · never-priced 2 · dormant 1"
+    )
+    assert g["out_mix_lean_line"] == (
+        "never-priced vs dormant clash · never-priced hot · dormant ok"
+        " · mix Δ wide · +34pp · mix lean vs Δ align · wide"
+    )
+    assert g["out_mix_lean_fold_warn"] is True
+    assert g["out_mix_lean_meta"] == "warn"
     assert g["bit"] == (
         "price coverage ok · 37/37 · 2 never-priced out · 1 dormant out"
         " · lead never-priced · 67%"
@@ -249,6 +276,7 @@ def test_mark_coverage_out_mix_lead_on_bit() -> None:
         " · never-priced vs dormant clash · never-priced hot · dormant ok"
         " · mix Δ wide · +34pp · mix lean vs Δ align · wide"
     )
+    assert g["bit"] == f"{g['bit_core']} · {g['out_mix_lean_line']}"
 
 
 def test_mark_coverage_out_mix_lead_size_helpers() -> None:
