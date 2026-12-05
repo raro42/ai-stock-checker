@@ -3354,6 +3354,12 @@ def holdings_market_value_sort_key(
     return (0, -mv)
 
 
+# xang1234 #843: never-priced lots leave the mark-coverage denominator only
+# while they are at most this share of the open book (CN ~5–6% never-row
+# codes; beyond the cap they look like a failed fetch and keep counting).
+MAX_NEVER_PRICED_MARK_COVERAGE_SHARE = 0.10
+
+
 def build_mark_coverage(
     rows: Sequence[Mapping[str, Any]] | None,
 ) -> dict[str, Any]:
@@ -3363,6 +3369,13 @@ def build_mark_coverage(
     versus cost fallback. ok = all marked. thin = some cost fallback.
     none = no marks. An empty book stays silent. Not an entry gate.
     Cost fallback still fills equity when marks are missing.
+
+    Rows may set ``never_priced=True`` on unmarked lots (no scan/live print
+    this cycle). When that share is ≤
+    ``MAX_NEVER_PRICED_MARK_COVERAGE_SHARE``, those lots leave the coverage
+    denominator (xang1234 #843 never-priced / no stored price rows) and the
+    bit speaks ``· N never-priced out``. A larger never-priced share keeps
+    counting so a fetch outage cannot look fully covered.
     """
     empty = {
         "ready": False,
@@ -3370,6 +3383,9 @@ def build_mark_coverage(
         "severity": "",
         "marked": 0,
         "open": 0,
+        "denom": 0,
+        "never_priced": 0,
+        "never_priced_out": 0,
         "pct": None,
         "bit": "",
         "line": "",
@@ -3379,41 +3395,63 @@ def build_mark_coverage(
     if n <= 0:
         return empty
     marked = sum(1 for r in lots if r.get("marked"))
-    if marked <= 0:
-        bit = f"price coverage none · 0/{n}"
+    # Explicit True only — refuse ``1`` / ``"yes"`` inventing an exemption.
+    never_priced = sum(
+        1
+        for r in lots
+        if (not r.get("marked")) and r.get("never_priced") is True
+    )
+    never_out = 0
+    denom = n
+    if (
+        never_priced > 0
+        and never_priced <= MAX_NEVER_PRICED_MARK_COVERAGE_SHARE * n
+    ):
+        never_out = never_priced
+        denom = n - never_out
+    never_sfx = (
+        f" · {never_out} never-priced out" if never_out > 0 else ""
+    )
+
+    def _result(
+        *,
+        tone: str,
+        severity: str,
+        bit: str,
+        pct: float,
+    ) -> dict[str, Any]:
         return {
             "ready": True,
-            "tone": "warn",
-            "severity": "none",
-            "marked": 0,
-            "open": n,
-            "pct": 0.0,
-            "bit": bit,
-            "line": bit,
-        }
-    if marked >= n:
-        bit = f"price coverage ok · {n}/{n}"
-        return {
-            "ready": True,
-            "tone": "ok",
-            "severity": "ok",
+            "tone": tone,
+            "severity": severity,
             "marked": marked,
             "open": n,
-            "pct": 100.0,
+            "denom": denom,
+            "never_priced": never_priced,
+            "never_priced_out": never_out,
+            "pct": pct,
             "bit": bit,
             "line": bit,
         }
-    bit = f"price coverage thin · {marked}/{n}"
-    return {
-        "ready": True,
-        "tone": "warn",
-        "severity": "thin",
-        "marked": marked,
-        "open": n,
-        "pct": round(100.0 * marked / n, 1),
-        "bit": bit,
-        "line": bit,
-    }
+
+    if denom <= 0:
+        # Entire book exempted (only possible when n=0, already returned) or
+        # never-priced wiped the denom — treat as none against open book.
+        bit = f"price coverage none · 0/{n}{never_sfx}"
+        return _result(tone="warn", severity="none", bit=bit, pct=0.0)
+    if marked <= 0:
+        bit = f"price coverage none · 0/{denom}{never_sfx}"
+        return _result(tone="warn", severity="none", bit=bit, pct=0.0)
+    if marked >= denom:
+        bit = f"price coverage ok · {denom}/{denom}{never_sfx}"
+        return _result(tone="ok", severity="ok", bit=bit, pct=100.0)
+    bit = f"price coverage thin · {marked}/{denom}{never_sfx}"
+    return _result(
+        tone="warn",
+        severity="thin",
+        bit=bit,
+        pct=round(100.0 * marked / denom, 1),
+    )
 
 
 # Short-refuse book ownership (portfolio AI count≠share after absolute N).
@@ -42756,6 +42794,9 @@ def load_desk_snapshot(
             "unrealized": unreal,
             "unrealized_pct": unreal_pct,
             "marked": marked,
+            # xang1234 #843: unmarked = no scan/live print this cycle →
+            # never-priced for mark-coverage denom (≤10% share may leave).
+            "never_priced": not marked,
             "kind": "crypto" if "-USD" in str(symbol) else "stock",
             "held": _fmt_hold(held_s) if held_s is not None else "—",
             "held_seconds": held_s,

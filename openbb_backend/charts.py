@@ -2347,7 +2347,9 @@ def _mark_coverage_from_data(
     rows: list[dict[str, Any]] = []
     for sym in _usable_open_symbols(portfolio):
         px = prices.get(sym)
-        rows.append({"marked": px is not None and px > 0})
+        marked = px is not None and px > 0
+        # xang1234 #843: scan-absent unmarked may leave coverage denom ≤10%.
+        rows.append({"marked": marked, "never_priced": not marked})
     return build_mark_coverage(rows)
 
 
