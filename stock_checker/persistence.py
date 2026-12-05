@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from stock_checker.technical_indicators import coerce_nonneg_int
+from stock_checker.technical_indicators import coerce_nonneg_int, coerce_unix_ts
 
 
 def _coerce_load_limit(value: object) -> Optional[int]:
@@ -19,6 +19,39 @@ def _coerce_load_limit(value: object) -> Optional[int]:
     if n is None or n < 1:
         return None
     return n
+
+
+def _load_unix_ts_map(path: Path) -> Dict[str, float]:
+    """Load ``{symbol: unix_ts}`` maps used for min-hold / rebuy cooldown.
+
+    tradermonty #927 session-date validate before replay + #498/#753 lean
+    wrong-container refuse + xang1234/portfolio AI claim honesty: a list /
+    null / non-object file must not look like a calm empty map, and
+    ``True→1.0`` (~1970) / gap / NaN stamps must not invent past-min-hold or
+    cleared rebuy cooldown when the trader later coerces at use-site only
+    for some paths. Unreadable stamps are dropped (missing ≠ epoch invent).
+    """
+    if not path.exists():
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    out: Dict[str, float] = {}
+    for raw_sym, raw_ts in data.items():
+        if raw_sym is None:
+            continue
+        sym = str(raw_sym).strip()
+        if not sym:
+            continue
+        ts = coerce_unix_ts(raw_ts)
+        if ts is None:
+            continue
+        out[sym] = ts
+    return out
 
 
 class DataPersistence:
@@ -144,11 +177,8 @@ class DataPersistence:
             json.dump(entry_times, f, indent=2)
 
     def load_entry_times(self) -> Dict[str, float]:
-        """Load position entry times from disk."""
-        if self.entry_times_file.exists():
-            with open(self.entry_times_file, encoding="utf-8") as f:
-                return json.load(f)
-        return {}
+        """Load position entry times from disk (usable unix stamps only)."""
+        return _load_unix_ts_map(self.entry_times_file)
 
     def save_exit_times(self, exit_times: Dict[str, float]):
         """Save last exit timestamps (anti rebuy cooldown)."""
@@ -156,12 +186,8 @@ class DataPersistence:
             json.dump(exit_times, f, indent=2)
 
     def load_exit_times(self) -> Dict[str, float]:
-        """Load last exit timestamps from disk."""
-        if self.exit_times_file.exists():
-            with open(self.exit_times_file, encoding="utf-8") as f:
-                data = json.load(f)
-                return data if isinstance(data, dict) else {}
-        return {}
+        """Load last exit timestamps from disk (usable unix stamps only)."""
+        return _load_unix_ts_map(self.exit_times_file)
 
     def track_scanned_symbol(self, symbol: str, source: str):
         """
