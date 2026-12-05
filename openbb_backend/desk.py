@@ -36757,6 +36757,40 @@ def min_hold_locked_vs_free_lean_vs_delta(
     return "lean vs Δ clash · lean · Δ mid", True
 
 
+def min_hold_locked_vs_free_delta_lead(
+    lean_vs_delta: object,
+    delta_pp: object,
+    delta_severity: object,
+) -> str:
+    """Name which sleeve owns a spoken locked-vs-free Δ (display only).
+
+    When lean vs Δ already spoke with a Δ (wide|thin) and ±pp ≠ 0,
+    positive ``locked% − free%`` → ``locked``; negative → ``free``. Mid-Δ
+    clash / 0pp stay silent. Signed ±pp alone hid which trap-vs-rotatable
+    sleeve owns the ownership spread (ghost↔lock / earliest lock-vs-open /
+    Mode A missing↔ready / Screener unique↔dup Δ lead + portfolio AI
+    speak-both-sides + xang1234). Returns ``locked|free`` / ``\"\"``. Bool
+    refuse — ``True→1pp`` cannot invent ``Δ lead · locked``. Display only;
+    not a gate.
+    """
+    if isinstance(lean_vs_delta, bool) or isinstance(delta_severity, bool):
+        return ""
+    lvd = str(lean_vs_delta or "").strip()
+    # Min-hold stores the full glance bit (``lean vs Δ align · wide``);
+    # Mode A peers store the short ``align · wide`` token — accept both.
+    if not (
+        lvd.startswith("lean vs Δ align ·") or lvd.startswith("align ·")
+    ):
+        return ""
+    sev = str(delta_severity or "").strip()
+    if sev not in {"wide", "thin"}:
+        return ""
+    pp = _fill_signed(delta_pp)
+    if pp is None or pp == 0:
+        return ""
+    return "locked" if pp > 0 else "free"
+
+
 def _min_hold_locked_eur_bit(
     total: float | None,
     pct: float | None = None,
@@ -37424,6 +37458,7 @@ def build_min_hold_lock_glance(
         "locked_vs_free_delta_warn": False,
         "locked_vs_free_lean_vs_delta": "",
         "locked_vs_free_lean_vs_delta_warn": False,
+        "locked_vs_free_delta_lead": "",
         "min_hold_hours": hold_h,
         "earliest_symbol": "",
         "earliest_left": "",
@@ -37546,6 +37581,7 @@ def build_min_hold_lock_glance(
             "locked_vs_free_delta_warn": False,
             "locked_vs_free_lean_vs_delta": "",
             "locked_vs_free_lean_vs_delta_warn": False,
+            "locked_vs_free_delta_lead": "",
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
@@ -37634,6 +37670,7 @@ def build_min_hold_lock_glance(
             "locked_vs_free_delta_warn": False,
             "locked_vs_free_lean_vs_delta": "",
             "locked_vs_free_lean_vs_delta_warn": False,
+            "locked_vs_free_delta_lead": "",
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
@@ -37679,6 +37716,11 @@ def build_min_hold_lock_glance(
                 locked_vs_free, locked_vs_free_delta_sev
             )
         )
+        locked_vs_free_lead = min_hold_locked_vs_free_delta_lead(
+            locked_vs_free_lvd,
+            locked_vs_free_delta_pp,
+            locked_vs_free_delta_sev,
+        )
     else:
         locked_vs_free, locked_vs_free_warn = "", False
         locked_vs_free_delta = ""
@@ -37686,6 +37728,7 @@ def build_min_hold_lock_glance(
         locked_vs_free_delta_sev = ""
         locked_vs_free_delta_warn = False
         locked_vs_free_lvd, locked_vs_free_lvd_warn = "", False
+        locked_vs_free_lead = ""
     ghost_vs_lock, ghost_vs_lock_warn = min_hold_ghost_vs_lock_lean(
         ghost_sev, locked_sev
     )
@@ -37793,18 +37836,21 @@ def build_min_hold_lock_glance(
     # UNKNOWN capital behind the soonest-lot clock (count≠€ peer).
     if ghost_sfx:
         lock_core = f"{lock_core}{ghost_sfx}"
-    # Locked vs free lean + share Δ + lean vs Δ fields always; line only
-    # on warn — align / calm Δ / calm lean-vs-Δ stay field-only so €·%
-    # severity + ghost capital keep the 96-char glance (Mode A missing↔ready
-    # / Screener unique↔dup / ghost↔lock lean vs Δ peer; locked%+free%=100%
-    # but ±pp still names 60/40 wide ≠ 52/48 thin; absolute ±pp alone hid
-    # whether lean and Δ relationships agree).
+    # Locked vs free lean + share Δ + lean vs Δ + Δ lead fields always;
+    # line only on warn — align / calm Δ / calm lean-vs-Δ / calm Δ lead
+    # stay field-only so €·% severity + ghost capital keep the 96-char
+    # glance (Mode A missing↔ready / Screener unique↔dup / ghost↔lock lean
+    # vs Δ + Δ lead peer; locked%+free%=100% but ±pp still names 60/40 wide
+    # ≠ 52/48 thin; absolute ±pp alone hid whether lean and Δ relationships
+    # agree / which sleeve owns the spread).
     if locked_vs_free and locked_vs_free_warn:
         lock_core = f"{lock_core} · {locked_vs_free}"
     if locked_vs_free_delta and locked_vs_free_delta_warn:
         lock_core = f"{lock_core} · {locked_vs_free_delta}"
     if locked_vs_free_lvd and locked_vs_free_lvd_warn:
         lock_core = f"{lock_core} · {locked_vs_free_lvd}"
+    if locked_vs_free_lead and locked_vs_free_lvd_warn:
+        lock_core = f"{lock_core} · Δ lead · {locked_vs_free_lead}"
     # Ghost vs lock lean + share Δ + lean vs Δ + Δ lead + lead size after
     # absolute severity bits — different denoms so hot/quiet alone hid
     # UNKNOWN↔trap agreement / how far the ownership shares sit / whether
@@ -37903,6 +37949,7 @@ def build_min_hold_lock_glance(
         "locked_vs_free_delta_warn": locked_vs_free_delta_warn,
         "locked_vs_free_lean_vs_delta": locked_vs_free_lvd,
         "locked_vs_free_lean_vs_delta_warn": locked_vs_free_lvd_warn,
+        "locked_vs_free_delta_lead": locked_vs_free_lead,
         "min_hold_hours": hold_h,
         "earliest_symbol": str(earliest["symbol"]),
         "earliest_left": left_txt,

@@ -35,6 +35,7 @@ from openbb_backend.desk import (
     min_hold_locked_eur,
     min_hold_locked_share_severity,
     min_hold_locked_vs_free_delta,
+    min_hold_locked_vs_free_delta_lead,
     min_hold_locked_vs_free_lean,
     min_hold_locked_vs_free_lean_vs_delta,
     min_hold_of_open_pct,
@@ -116,6 +117,7 @@ def test_min_hold_lock_glance_ghost_eur() -> None:
     assert mixed["locked_vs_free_delta_warn"] is False
     assert mixed["locked_vs_free_lean_vs_delta"] == ""
     assert mixed["locked_vs_free_lean_vs_delta_warn"] is False
+    assert mixed["locked_vs_free_delta_lead"] == ""
     assert mixed["ghost_vs_lock_lean"] == "ghost vs lock align · hot"
     assert mixed["ghost_vs_lock_lean_warn"] is False
     assert "1 no entry · €40,000 · hot · 89%" in mixed["line"]
@@ -356,11 +358,14 @@ def test_min_hold_ghost_vs_lock_lean() -> None:
     assert "ghost vs lock align · hot" in align_mid["line"]
     assert "lean vs Δ clash · lean · Δ mid" in align_mid["line"]
     # Ghost↔lock mid Δ stays field-silent; locked vs free may still speak
-    # its own adverse wide Δ on the line (64%−36%=+28pp).
+    # its own adverse wide Δ + Δ lead on the line (64%−36%=+28pp → locked).
     assert align_mid["locked_vs_free_delta"] == "Δ wide · +28pp"
     assert align_mid["locked_vs_free_delta_warn"] is True
+    assert align_mid["locked_vs_free_delta_lead"] == "locked"
     assert "Δ wide · +28pp" in align_mid["line"]
-    assert "Δ lead ·" not in align_mid["line"]
+    assert "Δ lead · locked" in align_mid["line"]
+    # Ghost↔lock Δ lead / lead size stay silent on mid clash (field empty).
+    assert align_mid["ghost_vs_lock_delta_lead"] == ""
     assert "Δ lead size" not in align_mid["line"]
 
     # Mid ghost (40%) stays silent → lean needs both severities → Δ / lvd / lead silent.
@@ -393,14 +398,15 @@ def test_min_hold_ghost_vs_lock_lean() -> None:
     assert mid["ghost_vs_lock_delta_lead_size"] is None
     assert "ghost vs lock" not in mid["line"]
     # Ghost↔lock silent; locked vs free still speaks adverse wide Δ +
-    # lean-vs-Δ (align·hot|thin + wide) on the line.
+    # lean-vs-Δ + Δ lead (align·hot|thin + wide → locked) on the line.
     assert mid["locked_vs_free_delta"] == "Δ wide · +40pp"
     assert mid["locked_vs_free_delta_warn"] is True
     assert mid["locked_vs_free_lean_vs_delta"] == "lean vs Δ align · wide"
     assert mid["locked_vs_free_lean_vs_delta_warn"] is True
+    assert mid["locked_vs_free_delta_lead"] == "locked"
     assert "Δ wide · +40pp" in mid["line"]
     assert "lean vs Δ align · wide" in mid["line"]
-    assert "Δ lead ·" not in mid["line"]
+    assert "Δ lead · locked" in mid["line"]
     assert "Δ lead size" not in mid["line"]
 
 
@@ -885,11 +891,15 @@ def test_min_hold_earliest_eur() -> None:
     assert "lock vs open align · hot" in align["line"]
     assert "lean vs Δ clash · lean · Δ mid" in align["line"]
     # Earliest lock↔open mid Δ stays field-silent; locked vs free may still
-    # speak its own adverse wide Δ (~86%−14%=+71pp) on the line.
+    # speak its own adverse wide Δ + Δ lead (~86%−14%=+71pp → locked).
     assert align["locked_vs_free_delta"] == "Δ wide · +71pp"
     assert align["locked_vs_free_delta_warn"] is True
+    assert align["locked_vs_free_delta_lead"] == "locked"
     assert "Δ wide · +71pp" in align["line"]
-    assert "Δ lead ·" not in align["line"]
+    assert "Δ lead · locked" in align["line"]
+    # Earliest lock↔open Δ lead / lead size stay silent on mid clash.
+    assert "Δ lead · of-lock" not in align["line"]
+    assert "Δ lead · of-open" not in align["line"]
     assert "Δ lead size ·" not in align["line"]
 
     # Both hot + wide Δ — lean hid how far free capital still dilutes;
@@ -1062,6 +1072,47 @@ def test_min_hold_lock_glance_share_severity() -> None:
     assert min_hold_locked_vs_free_lean_vs_delta(
         "locked vs free align · hot|thin", True  # type: ignore[arg-type]
     ) == ("", False)
+    # Δ lead needs lean vs Δ align + non-zero wide|thin Δ; mid clash / 0pp /
+    # bool refuse stay silent (ghost↔lock / earliest lock-vs-open peer).
+    assert min_hold_locked_vs_free_delta_lead("", 40.0, "wide") == ""
+    assert (
+        min_hold_locked_vs_free_delta_lead(
+            "lean vs Δ clash · lean · Δ mid", 40.0, "wide"
+        )
+        == ""
+    )
+    assert (
+        min_hold_locked_vs_free_delta_lead(
+            "lean vs Δ align · wide", 40.0, "wide"
+        )
+        == "locked"
+    )
+    assert (
+        min_hold_locked_vs_free_delta_lead(
+            "lean vs Δ align · thin", -5.0, "thin"
+        )
+        == "free"
+    )
+    assert (
+        min_hold_locked_vs_free_delta_lead("align · wide", 40.0, "wide")
+        == "locked"
+    )  # Mode A short token
+    assert (
+        min_hold_locked_vs_free_delta_lead(
+            "lean vs Δ align · wide", 0.0, "wide"
+        )
+        == ""
+    )
+    assert (
+        min_hold_locked_vs_free_delta_lead(
+            "lean vs Δ align · wide", True, "wide"  # type: ignore[arg-type]
+        )
+        == ""
+    )
+    assert (
+        min_hold_locked_vs_free_delta_lead(True, 40.0, "wide")  # type: ignore[arg-type]
+        == ""
+    )
 
     g = build_min_hold_lock_glance(
         [
@@ -1091,16 +1142,20 @@ def test_min_hold_lock_glance_share_severity() -> None:
     assert g["locked_vs_free_delta_warn"] is True
     assert g["locked_vs_free_lean_vs_delta"] == "lean vs Δ align · wide"
     assert g["locked_vs_free_lean_vs_delta_warn"] is True
+    assert g["locked_vs_free_delta_lead"] == "locked"
     assert "€70,000 · hot · 70% locked" in g["line"]
     assert "€30,000 · thin · 30% free" in g["line"]
     # Align stays in fields only — €·% bits already speak hot|thin.
     assert "locked vs free align" not in g["line"]
-    # Adverse align·hot|thin + wide Δ / lean-vs-Δ warn on the glance line.
+    # Adverse align·hot|thin + wide Δ / lean-vs-Δ warn on the glance line;
+    # ±pp alone hid which sleeve owns the spread → Δ lead · locked.
     assert "Δ wide · +40pp" in g["line"]
     assert "lean vs Δ align · wide" in g["line"]
+    assert "Δ lead · locked" in g["line"]
     assert g["tone"] == "warn"
 
-    # Mid Δ (55/45) — lean spoke + Δ mid → lean vs Δ clash on the line.
+    # Mid Δ (55/45) — lean spoke + Δ mid → lean vs Δ clash on the line;
+    # Δ lead stays silent (needs align + spoken Δ).
     mid = build_min_hold_lock_glance(
         [
             {
@@ -1126,7 +1181,9 @@ def test_min_hold_lock_glance_share_severity() -> None:
         "lean vs Δ clash · lean · Δ mid"
     )
     assert mid["locked_vs_free_lean_vs_delta_warn"] is True
+    assert mid["locked_vs_free_delta_lead"] == ""
     assert "lean vs Δ clash · lean · Δ mid" in mid["line"]
+    assert "Δ lead ·" not in mid["line"]
     assert mid["tone"] == "warn"
 
     # 50/50: locked hot · free mid → one-side clash on the glance line.
