@@ -425,28 +425,30 @@ class PaperTrader:
             if is_crypto:
                 binance_symbol = self.binance.convert_symbol(symbol)
                 binance_data = self.binance.get_crypto_price(binance_symbol)
-                if binance_data:
-                    price = binance_data["current_price"]
-                    # Adapt to stock_info format
-                    data = {
-                        "symbol": symbol,
-                        "current_price": price,
-                        "previous_close": price / (1 + binance_data["change_24h"]/100),
-                        "52_week_high": binance_data["high_24h"],
-                        "52_week_low": binance_data["low_24h"],
-                        "source": "binance"
-                    }
-                else:
+                if not binance_data:
                     return
+                price = binance_data.get("current_price")
+                # Refuse bool/gap before quote adapt — True→€1 / size invent.
+                if not fill_price_ok(price):
+                    return
+                price = float(price)
+                # Parity with intelligent_trader rebalance: no day→52w invent,
+                # no previous_close from bool/gap change_24h (True→1%).
+                from stock_checker.intelligent_trader import (
+                    _crypto_recommender_quote_from_binance,
+                )
+
+                data = _crypto_recommender_quote_from_binance(
+                    symbol, binance_data, price=price
+                )
             else:
                 # Use enhanced fetcher for stocks
                 data = self.fetcher.get_stock_info(symbol)
                 price = data.get("current_price")
-
-            # Refuse bool/gap — truthy True used to store €1 MTM / size invent.
-            if not fill_price_ok(price):
-                return
-            price = float(price)
+                # Refuse bool/gap — truthy True used to store €1 MTM / size invent.
+                if not fill_price_ok(price):
+                    return
+                price = float(price)
             self.current_prices[symbol] = price
 
             # Check for profit-taking or stop-loss on existing positions

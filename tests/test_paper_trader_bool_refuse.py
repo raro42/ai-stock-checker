@@ -113,6 +113,68 @@ def test_execute_trade_refuses_bool_mark(tmp_path) -> None:
     # No crash; score coerce path exercised
 
 
+def test_check_stock_crypto_refuses_day_to_52w_and_bool_change(tmp_path) -> None:
+    """Legacy PaperTrader crypto path: parity with intelligent_trader quote refuse.
+
+    Bool/gap change_24h must not invent previous_close (True→1%); high_24h/low_24h
+    must not masquerade as a year range into the recommender bag.
+    """
+    t = PaperTrader(data_dir=str(tmp_path), ai_mode="off")
+    captured: dict = {}
+
+    def _fake_rec(data):
+        captured.clear()
+        captured.update(data)
+        return {
+            "symbol": data.get("symbol", "BTC-USD"),
+            "action": "HOLD",
+            "confidence": "LOW",
+            "score": 0,
+            "reasons": ["test"],
+        }
+
+    t.recommender.analyze_stock_recommendation = _fake_rec  # type: ignore[method-assign]
+
+    class _Binance:
+        def convert_symbol(self, symbol: str) -> str:
+            return symbol.replace("-USD", "USDT")
+
+        def get_crypto_price(self, _sym: str) -> dict:
+            return {
+                "current_price": 110_000.0,
+                "change_24h": True,
+                "high_24h": 120_000.0,
+                "low_24h": 100_000.0,
+            }
+
+    t.binance = _Binance()  # type: ignore[assignment]
+    t.check_stock("BTC-USD")
+    assert captured.get("previous_close") is None
+    assert captured.get("daily_change") is None
+    assert captured.get("52_week_high") is None
+    assert captured.get("52_week_low") is None
+    assert captured.get("current_price") == 110_000.0
+
+    class _BinanceOk:
+        def convert_symbol(self, symbol: str) -> str:
+            return symbol.replace("-USD", "USDT")
+
+        def get_crypto_price(self, _sym: str) -> dict:
+            return {
+                "current_price": 110_000.0,
+                "change_24h": 10.0,
+                "high_24h": 120_000.0,
+                "low_24h": 100_000.0,
+            }
+
+    t.binance = _BinanceOk()  # type: ignore[assignment]
+    t.check_stock("BTC-USD")
+    assert abs(captured["previous_close"] - 100_000.0) < 1e-6
+    assert captured["daily_change"] == 10.0
+    assert captured["52_week_high"] is None
+    assert captured["52_week_low"] is None
+
+
 def test_detect_market_regime_refuses_unreadable_marks(tmp_path) -> None:
     """Missing/bool SPX% or VIX must not invent calm flat 0% / VIX=20 sideways."""
     t = PaperTrader(data_dir=str(tmp_path), ai_mode="off")
