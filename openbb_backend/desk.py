@@ -36791,6 +36791,41 @@ def min_hold_locked_vs_free_delta_lead(
     return "locked" if pp > 0 else "free"
 
 
+def min_hold_locked_vs_free_delta_lead_size(
+    locked_pct: object,
+    free_pct: object,
+    *,
+    delta_lead: object = "",
+) -> tuple[float | None, float | None, float | None]:
+    """How many times louder owns quieter after locked-vs-free Δ lead.
+
+    When ``delta_lead`` already spoke (``locked|free``) and both shares are
+    known, ``Δ lead size · N×`` is louder%÷quieter%; zero quieter (sole
+    side) stays silent. Desk names sides ``locked|free N% · free|locked M%``
+    (louder first). Lead name ≠ magnitude (ghost↔lock / earliest lock-vs-open
+    / Mode A missing↔ready / Screener unique↔dup Δ lead size + portfolio AI
+    count≠share + xang1234). Returns ``(size, louder_pct, quieter_pct)``
+    or ``(None, None, None)``. Bool refuse — ``True→1%`` cannot invent
+    ``Δ lead size · 1×``. Display only; not a gate.
+    """
+    if isinstance(delta_lead, bool):
+        return None, None, None
+    lead = str(delta_lead or "").strip().casefold()
+    if lead not in {"locked", "free"}:
+        return None, None, None
+    locked_p = _fill_signed(locked_pct)
+    free_p = _fill_signed(free_pct)
+    if locked_p is None or free_p is None:
+        return None, None, None
+    lk = float(locked_p)
+    fr = float(free_p)
+    louder = max(lk, fr)
+    quieter = min(lk, fr)
+    if quieter <= 0:
+        return None, None, None
+    return round(louder / quieter, 2), louder, quieter
+
+
 def _min_hold_locked_eur_bit(
     total: float | None,
     pct: float | None = None,
@@ -37459,6 +37494,9 @@ def build_min_hold_lock_glance(
         "locked_vs_free_lean_vs_delta": "",
         "locked_vs_free_lean_vs_delta_warn": False,
         "locked_vs_free_delta_lead": "",
+        "locked_vs_free_delta_lead_size": None,
+        "locked_vs_free_delta_lead_size_louder_pct": None,
+        "locked_vs_free_delta_lead_size_quieter_pct": None,
         "min_hold_hours": hold_h,
         "earliest_symbol": "",
         "earliest_left": "",
@@ -37582,6 +37620,9 @@ def build_min_hold_lock_glance(
             "locked_vs_free_lean_vs_delta": "",
             "locked_vs_free_lean_vs_delta_warn": False,
             "locked_vs_free_delta_lead": "",
+            "locked_vs_free_delta_lead_size": None,
+            "locked_vs_free_delta_lead_size_louder_pct": None,
+            "locked_vs_free_delta_lead_size_quieter_pct": None,
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
@@ -37671,6 +37712,9 @@ def build_min_hold_lock_glance(
             "locked_vs_free_lean_vs_delta": "",
             "locked_vs_free_lean_vs_delta_warn": False,
             "locked_vs_free_delta_lead": "",
+            "locked_vs_free_delta_lead_size": None,
+            "locked_vs_free_delta_lead_size_louder_pct": None,
+            "locked_vs_free_delta_lead_size_quieter_pct": None,
             "min_hold_hours": hold_h,
             "earliest_symbol": "",
             "earliest_left": "",
@@ -37721,6 +37765,15 @@ def build_min_hold_lock_glance(
             locked_vs_free_delta_pp,
             locked_vs_free_delta_sev,
         )
+        (
+            locked_vs_free_lead_size,
+            locked_vs_free_lead_louder,
+            locked_vs_free_lead_quieter,
+        ) = min_hold_locked_vs_free_delta_lead_size(
+            locked_pct,
+            free_pct,
+            delta_lead=locked_vs_free_lead,
+        )
     else:
         locked_vs_free, locked_vs_free_warn = "", False
         locked_vs_free_delta = ""
@@ -37729,6 +37782,9 @@ def build_min_hold_lock_glance(
         locked_vs_free_delta_warn = False
         locked_vs_free_lvd, locked_vs_free_lvd_warn = "", False
         locked_vs_free_lead = ""
+        locked_vs_free_lead_size = None
+        locked_vs_free_lead_louder = None
+        locked_vs_free_lead_quieter = None
     ghost_vs_lock, ghost_vs_lock_warn = min_hold_ghost_vs_lock_lean(
         ghost_sev, locked_sev
     )
@@ -37836,13 +37892,14 @@ def build_min_hold_lock_glance(
     # UNKNOWN capital behind the soonest-lot clock (count≠€ peer).
     if ghost_sfx:
         lock_core = f"{lock_core}{ghost_sfx}"
-    # Locked vs free lean + share Δ + lean vs Δ + Δ lead fields always;
-    # line only on warn — align / calm Δ / calm lean-vs-Δ / calm Δ lead
-    # stay field-only so €·% severity + ghost capital keep the 96-char
-    # glance (Mode A missing↔ready / Screener unique↔dup / ghost↔lock lean
-    # vs Δ + Δ lead peer; locked%+free%=100% but ±pp still names 60/40 wide
-    # ≠ 52/48 thin; absolute ±pp alone hid whether lean and Δ relationships
-    # agree / which sleeve owns the spread).
+    # Locked vs free lean + share Δ + lean vs Δ + Δ lead + lead size fields
+    # always; line only on warn — align / calm Δ / calm lean-vs-Δ / calm Δ
+    # lead / calm lead size stay field-only so €·% severity + ghost capital
+    # keep the 96-char glance (Mode A missing↔ready / Screener unique↔dup /
+    # ghost↔lock lean vs Δ + Δ lead + lead size peer; locked%+free%=100% but
+    # ±pp still names 60/40 wide ≠ 52/48 thin; absolute ±pp alone hid whether
+    # lean and Δ relationships agree / which sleeve owns the spread / how
+    # many times louder owns quieter).
     if locked_vs_free and locked_vs_free_warn:
         lock_core = f"{lock_core} · {locked_vs_free}"
     if locked_vs_free_delta and locked_vs_free_delta_warn:
@@ -37851,6 +37908,25 @@ def build_min_hold_lock_glance(
         lock_core = f"{lock_core} · {locked_vs_free_lvd}"
     if locked_vs_free_lead and locked_vs_free_lvd_warn:
         lock_core = f"{lock_core} · Δ lead · {locked_vs_free_lead}"
+        if locked_vs_free_lead_size is not None:
+            lock_core = (
+                f"{lock_core} · Δ lead size · "
+                f"{locked_vs_free_lead_size:g}×"
+            )
+            if (
+                locked_vs_free_lead_louder is not None
+                and locked_vs_free_lead_quieter is not None
+                and locked_vs_free_lead in {"locked", "free"}
+            ):
+                other = (
+                    "free" if locked_vs_free_lead == "locked" else "locked"
+                )
+                lock_core = (
+                    f"{lock_core} · Δ lead size sides · "
+                    f"{locked_vs_free_lead} "
+                    f"{locked_vs_free_lead_louder:g}% · "
+                    f"{other} {locked_vs_free_lead_quieter:g}%"
+                )
     # Ghost vs lock lean + share Δ + lean vs Δ + Δ lead + lead size after
     # absolute severity bits — different denoms so hot/quiet alone hid
     # UNKNOWN↔trap agreement / how far the ownership shares sit / whether
@@ -37950,6 +38026,9 @@ def build_min_hold_lock_glance(
         "locked_vs_free_lean_vs_delta": locked_vs_free_lvd,
         "locked_vs_free_lean_vs_delta_warn": locked_vs_free_lvd_warn,
         "locked_vs_free_delta_lead": locked_vs_free_lead,
+        "locked_vs_free_delta_lead_size": locked_vs_free_lead_size,
+        "locked_vs_free_delta_lead_size_louder_pct": locked_vs_free_lead_louder,
+        "locked_vs_free_delta_lead_size_quieter_pct": locked_vs_free_lead_quieter,
         "min_hold_hours": hold_h,
         "earliest_symbol": str(earliest["symbol"]),
         "earliest_left": left_txt,
