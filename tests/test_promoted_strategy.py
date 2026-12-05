@@ -36,19 +36,36 @@ def test_bars_from_closes_length():
 
 
 def test_bars_from_closes_refuses_invalid():
-    """tradermonty #655/#754: bool/gap/NaN cannot invent champion bars (True→1.0)."""
+    """tradermonty #655/#754 + xang1234: hole refuses whole series (no silent shorten)."""
+    # Any bool/gap/NaN → empty (fail-open); do not invent continuity across gaps.
     bars = bars_from_closes(
         [10.0, True, 0, -1, math.nan, None, "12.5", 11.0],  # type: ignore[list-item]
         start=datetime(2024, 1, 1),
         volumes=[1e6, True, 1e6, 1e6, 1e6, 1e6, 1e6, -5],  # type: ignore[list-item]
     )
-    assert len(bars) == 2
-    assert bars[0]["close"] == 10.0
-    assert bars[1]["close"] == 11.0
-    assert bars[0]["volume"] == 1_000_000.0
-    # invalid volume on the valid close falls back to default (no True→1 invent)
-    assert bars[1]["volume"] == 1_000_000.0
-    assert bars[1]["date"] == datetime(2024, 1, 2)
+    assert bars == []
+
+    # All-valid still builds; bad volume on a kept bar falls back (no True→1).
+    ok = bars_from_closes(
+        [10.0, 11.0],
+        start=datetime(2024, 1, 1),
+        volumes=[1e6, True],  # type: ignore[list-item]
+    )
+    assert len(ok) == 2
+    assert ok[0]["close"] == 10.0
+    assert ok[1]["close"] == 11.0
+    assert ok[0]["volume"] == 1_000_000.0
+    assert ok[1]["volume"] == 1_000_000.0
+    assert ok[1]["date"] == datetime(2024, 1, 2)
+
+
+def test_bars_from_closes_mid_series_nan_refuses_shorten():
+    """Regime SMA gap peer: mid-series hole must not compress into a calm SMA path."""
+    closes = _rising(80)
+    closes[40] = float("nan")
+    assert bars_from_closes(closes) == []
+    # champion_wants_buy fail-opens (skip_no_bars) — never veto on invented bars
+    assert champion_wants_buy({"AAA": []}, "AAA") is None
 
 
 def test_filter_rejects_when_signal_fn_says_no():

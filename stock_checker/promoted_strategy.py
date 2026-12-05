@@ -39,21 +39,26 @@ def bars_from_closes(
 ) -> List[Dict[str, Any]]:
     """Build minimal OHLCV bars for champion generate_signals.
 
-    Bool/gap/zero/NaN closes are refused (no ``True→1.0`` invent). Dropped
-    slots shorten the series so ``champion_wants_buy`` still fail-opens below 60.
+    Bool/gap/zero/NaN closes refuse the **whole** series (empty →
+    ``champion_wants_buy`` fail-opens as skip_no_bars). Silent shorten used
+    to invent champion continuity across Yahoo holes — same claim-honesty
+    as regime ``simple_sma`` refuse-to-strip / ``closes_from_yfinance_hist``
+    nan slots (tradermonty #655/#754 + xang1234/portfolio AI). No
+    ``True→1.0`` invent on a kept bar either.
     """
+    if not closes:
+        return []
+    if any(not _valid_close(close) for close in closes):
+        return []
     day0 = start or datetime(2020, 1, 1)
     bars: List[Dict[str, Any]] = []
-    day_i = 0
     for i, close in enumerate(closes):
-        if not _valid_close(close):
-            continue
         px = float(close)
         raw_vol = volumes[i] if volumes and i < len(volumes) else None
         vol = float(raw_vol) if raw_vol is not None and _valid_volume(raw_vol) else 1_000_000.0
         bars.append(
             {
-                "date": day0 + timedelta(days=day_i),
+                "date": day0 + timedelta(days=i),
                 "open": px,
                 "high": px,
                 "low": px,
@@ -61,7 +66,6 @@ def bars_from_closes(
                 "volume": vol,
             }
         )
-        day_i += 1
     return bars
 
 
@@ -142,9 +146,10 @@ def filter_opportunities(
 def load_daily_closes_yfinance(symbol: str, *, period: str = "1y") -> List[float]:
     """Best-effort daily closes; empty on failure (offline-safe).
 
-    Bool/gap/zero/NaN closes are dropped (``_valid_close``) so promote bars
-    cannot invent from corrupted Yahoo prints. tradermonty #904/#905: history
-    join is bounded — hung Yahoo fails open as ``[]`` (not a forever stall).
+    Bool/gap/zero/NaN closes keep a ``nan`` slot (do not drop bars) so
+    ``bars_from_closes`` can refuse silent shorten — regime
+    ``closes_from_yfinance_hist`` peer. tradermonty #904/#905: history join
+    is bounded — hung Yahoo fails open as ``[]`` (not a forever stall).
     """
     try:
         from stock_checker.yfinance_history import fetch_yfinance_history
@@ -154,7 +159,13 @@ def load_daily_closes_yfinance(symbol: str, *, period: str = "1y") -> List[float
         hist = fetch_yfinance_history(symbol, period=period, interval="1d")
         if hist is None or getattr(hist, "empty", True):
             return []
-        return [float(x) for x in hist["Close"].tolist() if _valid_close(x)]
+        out: List[float] = []
+        for x in hist["Close"].tolist():
+            if _valid_close(x):
+                out.append(float(x))
+            else:
+                out.append(float("nan"))
+        return out
     except Exception:
         return []
 
@@ -165,6 +176,7 @@ def build_bars_for_symbols(symbols: List[str]) -> Dict[str, List[Dict[str, Any]]
     out: Dict[str, List[Dict[str, Any]]] = {}
     for sym in needed:
         closes = load_daily_closes_yfinance(sym)
-        if len(closes) >= 60:
-            out[sym] = bars_from_closes(closes)
+        bars = bars_from_closes(closes)
+        if len(bars) >= 60:
+            out[sym] = bars
     return out
