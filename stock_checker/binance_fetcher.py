@@ -10,7 +10,7 @@ import requests
 from .secret_redact import safe_exc_text
 from .technical_indicators import (
     _finite_signed,
-    coerce_high_low_pair,
+    coerce_day_session_marks,
     coerce_nonneg_int,
     coerce_ohlcv_bar,
 )
@@ -125,14 +125,16 @@ def _ticker_24hr_fields(ticker: dict) -> Optional[Dict]:
     """Coerce one 24hr ticker row; None when lastPrice is unreadable.
 
     tradermonty #655/#754 + xang1234/portfolio AI after Yahoo/Finnhub day
-    last-vs-tape: inverted or last-outside ``highPrice``/``lowPrice`` must not
-    invent a calm 24h tape (equity day session peer). Incomplete one-sided
-    bounds stay incomplete.
+    session: inverted / last-outside ``highPrice``/``lowPrice`` must not invent
+    a calm 24h tape, and ``openPrice`` outside that tape (or kept after a
+    cleared complete hi/lo) must not invent a calm open. Incomplete one-sided
+    bounds stay incomplete and may keep a valid open.
     """
     current_price = _coerce_binance_mark(ticker.get("lastPrice"))
     if current_price is None:
         return None
-    high_24h, low_24h = coerce_high_low_pair(
+    open_24h, high_24h, low_24h = coerce_day_session_marks(
+        _coerce_binance_mark(ticker.get("openPrice")),
         _coerce_binance_mark(ticker.get("highPrice")),
         _coerce_binance_mark(ticker.get("lowPrice")),
         price=current_price,
@@ -140,6 +142,7 @@ def _ticker_24hr_fields(ticker: dict) -> Optional[Dict]:
     return {
         "current_price": current_price,
         "change_24h": _coerce_binance_signed_pct(ticker.get("priceChangePercent")),
+        "open_24h": open_24h,
         "high_24h": high_24h,
         "low_24h": low_24h,
         "volume_24h": _coerce_binance_volume(ticker.get("volume")),
@@ -321,6 +324,7 @@ class BinanceFetcher:
         Returns dict with:
             - current_price: Latest price
             - change_24h: 24-hour price change %
+            - open_24h: 24-hour open (cleared when outside / contradicted tape)
             - high_24h: 24-hour high
             - low_24h: 24-hour low
             - volume_24h: 24-hour trading volume
@@ -342,6 +346,7 @@ class BinanceFetcher:
                 "symbol": symbol,
                 "current_price": fields["current_price"],
                 "change_24h": fields["change_24h"],
+                "open_24h": fields["open_24h"],
                 "high_24h": fields["high_24h"],
                 "low_24h": fields["low_24h"],
                 "volume_24h": fields["volume_24h"],
@@ -439,6 +444,7 @@ class BinanceFetcher:
                 result[ticker["symbol"]] = {
                     "current_price": fields["current_price"],
                     "change_24h": fields["change_24h"],
+                    "open_24h": fields["open_24h"],
                     "high_24h": fields["high_24h"],
                     "low_24h": fields["low_24h"],
                     "volume_24h": fields["volume_24h"],
@@ -495,6 +501,7 @@ class BinanceFetcher:
                 result[symbol] = {
                     "current_price": fields["current_price"],
                     "change_24h": fields["change_24h"],
+                    "open_24h": fields["open_24h"],
                     "high_24h": fields["high_24h"],
                     "low_24h": fields["low_24h"],
                     "volume_24h": fields["volume_24h"],
@@ -1028,6 +1035,7 @@ class BinanceFetcher:
                     "volume_usdt": volume_usdt,
                     "change_24h": change_24h,
                     "current_price": fields["current_price"],
+                    "open_24h": fields["open_24h"],
                     "high_24h": fields["high_24h"],
                     "low_24h": fields["low_24h"],
                 })

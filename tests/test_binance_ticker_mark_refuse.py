@@ -51,6 +51,7 @@ def test_ticker_24hr_fields_refuses_bool_last() -> None:
     assert out is not None
     assert out["current_price"] == pytest.approx(42000.5)
     assert out["change_24h"] is None
+    assert out["open_24h"] is None
     assert out["high_24h"] is None
     assert out["low_24h"] is None
     assert out["volume_24h"] is None
@@ -64,6 +65,7 @@ def test_ticker_24hr_fields_refuses_last_outside_and_inverted_tape() -> None:
     outside = _ticker_24hr_fields(
         {
             "lastPrice": "70000",
+            "openPrice": "65000",
             "highPrice": "66000",
             "lowPrice": "64000",
             "priceChangePercent": "1",
@@ -73,12 +75,14 @@ def test_ticker_24hr_fields_refuses_last_outside_and_inverted_tape() -> None:
     )
     assert outside is not None
     assert outside["current_price"] == pytest.approx(70000)
+    assert outside["open_24h"] is None  # complete tape cleared → open too
     assert outside["high_24h"] is None
     assert outside["low_24h"] is None
 
     inverted = _ticker_24hr_fields(
         {
             "lastPrice": "65000",
+            "openPrice": "65000",
             "highPrice": "64000",
             "lowPrice": "66000",
             "priceChangePercent": "1",
@@ -87,6 +91,7 @@ def test_ticker_24hr_fields_refuses_last_outside_and_inverted_tape() -> None:
         }
     )
     assert inverted is not None
+    assert inverted["open_24h"] is None
     assert inverted["high_24h"] is None
     assert inverted["low_24h"] is None
 
@@ -94,6 +99,7 @@ def test_ticker_24hr_fields_refuses_last_outside_and_inverted_tape() -> None:
     one_side = _ticker_24hr_fields(
         {
             "lastPrice": "65000",
+            "openPrice": "64500",
             "highPrice": "66000",
             "lowPrice": None,
             "volume": "10",
@@ -101,8 +107,55 @@ def test_ticker_24hr_fields_refuses_last_outside_and_inverted_tape() -> None:
         }
     )
     assert one_side is not None
+    assert one_side["open_24h"] == pytest.approx(64500)
     assert one_side["high_24h"] == pytest.approx(66000)
     assert one_side["low_24h"] is None
+
+
+def test_ticker_24hr_fields_refuses_open_outside_day_tape() -> None:
+    """Yahoo/Finnhub open-vs-tape peer: calm openPrice must sit inside 24h hi/lo."""
+    stale_open = _ticker_24hr_fields(
+        {
+            "lastPrice": "65000",
+            "openPrice": "70000",
+            "highPrice": "66000",
+            "lowPrice": "64000",
+            "priceChangePercent": "1",
+            "volume": "10",
+            "closeTime": 4,
+        }
+    )
+    assert stale_open is not None
+    assert stale_open["open_24h"] is None
+    assert stale_open["high_24h"] == pytest.approx(66000)
+    assert stale_open["low_24h"] == pytest.approx(64000)
+
+    bool_open = _ticker_24hr_fields(
+        {
+            "lastPrice": "65000",
+            "openPrice": True,
+            "highPrice": "66000",
+            "lowPrice": "64000",
+            "volume": "10",
+            "closeTime": 5,
+        }
+    )
+    assert bool_open is not None
+    assert bool_open["open_24h"] is None
+    assert bool_open["high_24h"] == pytest.approx(66000)
+
+    ok = _ticker_24hr_fields(
+        {
+            "lastPrice": "65000",
+            "openPrice": "64500",
+            "highPrice": "66000",
+            "lowPrice": "64000",
+            "volume": "10",
+            "closeTime": 6,
+        }
+    )
+    assert ok is not None
+    assert ok["open_24h"] == pytest.approx(64500)
 
 
 def test_get_crypto_price_refuses_bool_last(monkeypatch) -> None:
@@ -137,6 +190,7 @@ def test_get_crypto_price_keeps_real_string_marks(monkeypatch) -> None:
             return {
                 "lastPrice": "65000.1",
                 "priceChangePercent": "-1.25",
+                "openPrice": "64500",
                 "highPrice": "66000",
                 "lowPrice": "64000",
                 "volume": "12.5",
@@ -148,6 +202,7 @@ def test_get_crypto_price_keeps_real_string_marks(monkeypatch) -> None:
     assert out is not None
     assert out["current_price"] == pytest.approx(65000.1)
     assert out["change_24h"] == pytest.approx(-1.25)
+    assert out["open_24h"] == pytest.approx(64500)
     assert out["high_24h"] == pytest.approx(66000)
     assert out["low_24h"] == pytest.approx(64000)
     assert out["volume_24h"] == pytest.approx(12.5)
