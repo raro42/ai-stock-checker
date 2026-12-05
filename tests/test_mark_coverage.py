@@ -8,6 +8,8 @@ from openbb_backend.desk import (
     build_mark_coverage,
     mark_coverage_out_mix_lead,
     mark_coverage_out_mix_lead_size,
+    mark_coverage_out_mix_lean,
+    mark_coverage_out_mix_share_bands,
     mark_coverage_out_mix_tied,
 )
 
@@ -143,9 +145,19 @@ def test_mark_coverage_dual_caps_independent() -> None:
     assert g["dormant_out"] == 1
     assert g["out_mix_tied"] == "never-priced/dormant tied"
     assert g["out_mix_lead"] == ""
+    # 50/50 both hot → clash warn (Mode A absent↔damaged lean peer).
+    assert g["out_mix_never_share_pct"] == 50
+    assert g["out_mix_never_share_severity"] == "hot"
+    assert g["out_mix_dormant_share_pct"] == 50
+    assert g["out_mix_dormant_share_severity"] == "hot"
+    assert g["out_mix_lean"] == (
+        "never-priced vs dormant clash · never-priced hot · dormant hot"
+    )
+    assert g["out_mix_lean_warn"] is True
     assert g["bit"] == (
         "price coverage ok · 18/18 · 1 never-priced out · 1 dormant out"
         " · never-priced/dormant tied"
+        " · never-priced vs dormant clash · never-priced hot · dormant hot"
     )
 
 
@@ -208,11 +220,21 @@ def test_mark_coverage_out_mix_lead_on_bit() -> None:
     assert g["out_mix_lead_size_bit"] == (
         "mix size · 2× · mix size sides · never-priced 2 · dormant 1"
     )
+    # 67% hot / 33% mid → clash · never-priced hot · dormant ok (warn).
+    assert g["out_mix_never_share_pct"] == 67
+    assert g["out_mix_never_share_severity"] == "hot"
+    assert g["out_mix_dormant_share_pct"] == 33
+    assert g["out_mix_dormant_share_severity"] == ""
+    assert g["out_mix_lean"] == (
+        "never-priced vs dormant clash · never-priced hot · dormant ok"
+    )
+    assert g["out_mix_lean_warn"] is True
     assert g["severity"] == "ok"
     assert g["bit"] == (
         "price coverage ok · 37/37 · 2 never-priced out · 1 dormant out"
         " · lead never-priced · 67%"
         " · mix size · 2× · mix size sides · never-priced 2 · dormant 1"
+        " · never-priced vs dormant clash · never-priced hot · dormant ok"
     )
 
 
@@ -254,7 +276,7 @@ def test_mark_coverage_out_mix_lead_size_helpers() -> None:
 
 
 def test_mark_coverage_out_mix_tied_no_size() -> None:
-    """Tied dual outs speak tied only — no mix size invent."""
+    """Tied dual outs speak tied + lean — no mix size invent."""
     rows = [{"marked": True} for _ in range(18)]
     rows.append({"marked": False, "never_priced": True})
     rows.append({"marked": False, "dormant": True})
@@ -263,3 +285,80 @@ def test_mark_coverage_out_mix_tied_no_size() -> None:
     assert g["out_mix_lead_size"] is None
     assert g["out_mix_lead_size_bit"] == ""
     assert "mix size" not in g["bit"]
+    assert "never-priced vs dormant clash" in g["bit"]
+
+
+def test_mark_coverage_out_mix_share_bands_and_lean() -> None:
+    """Share bands + severity lean mirror Mode A absent↔damaged."""
+    assert mark_coverage_out_mix_share_bands(3, 1) == (
+        75,
+        "hot",
+        25,
+        "quiet",
+    )
+    assert mark_coverage_out_mix_share_bands(2, 1) == (
+        67,
+        "hot",
+        33,
+        "",
+    )
+    assert mark_coverage_out_mix_share_bands(1, 1) == (
+        50,
+        "hot",
+        50,
+        "hot",
+    )
+    assert mark_coverage_out_mix_share_bands(2, 0) == (
+        None,
+        "",
+        None,
+        "",
+    )
+    # Bool invent refuse.
+    assert mark_coverage_out_mix_share_bands(True, 1) == (  # type: ignore[arg-type]
+        None,
+        "",
+        None,
+        "",
+    )
+    assert mark_coverage_out_mix_lean("hot", "quiet") == (
+        "never-priced vs dormant align · hot|quiet",
+        False,
+    )
+    assert mark_coverage_out_mix_lean("quiet", "hot") == (
+        "never-priced vs dormant align · quiet|hot",
+        False,
+    )
+    bit, warn = mark_coverage_out_mix_lean("hot", "")
+    assert bit == (
+        "never-priced vs dormant clash · never-priced hot · dormant ok"
+    )
+    assert warn is True
+    bit, warn = mark_coverage_out_mix_lean("hot", "hot")
+    assert bit == (
+        "never-priced vs dormant clash · never-priced hot · dormant hot"
+    )
+    assert warn is True
+    assert mark_coverage_out_mix_lean("", "") == ("", False)
+
+
+def test_mark_coverage_out_mix_align_on_bit() -> None:
+    """Complementary hot|quiet speaks align (no warn) after dual outs."""
+    # 40 lots: never cap 4, dormant cap 2 → 3 never + 1 dormant = 75/25.
+    rows = [{"marked": True} for _ in range(36)]
+    rows.extend(
+        [
+            {"marked": False, "never_priced": True},
+            {"marked": False, "never_priced": True},
+            {"marked": False, "never_priced": True},
+            {"marked": False, "dormant": True},
+        ]
+    )
+    g = build_mark_coverage(rows)
+    assert g["never_priced_out"] == 3
+    assert g["dormant_out"] == 1
+    assert g["out_mix_never_share_severity"] == "hot"
+    assert g["out_mix_dormant_share_severity"] == "quiet"
+    assert g["out_mix_lean"] == "never-priced vs dormant align · hot|quiet"
+    assert g["out_mix_lean_warn"] is False
+    assert "never-priced vs dormant align · hot|quiet" in g["bit"]

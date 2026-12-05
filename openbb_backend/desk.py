@@ -3361,6 +3361,9 @@ MAX_NEVER_PRICED_MARK_COVERAGE_SHARE = 0.10
 # xang1234 #478 / #843 dual caps: dormant (had history, no current mark)
 # leave the denom under a tighter share — separate from never-priced.
 MAX_DORMANT_MARK_COVERAGE_SHARE = 0.05
+# Out-mix ownership of leave-denom exemptions (Mode A absent↔damaged peer).
+MARK_OUT_MIX_SHARE_HOT = 50.0
+MARK_OUT_MIX_SHARE_QUIET = 25.0
 
 
 def mark_coverage_out_mix_lead(
@@ -3441,6 +3444,81 @@ def mark_coverage_out_mix_lead_size(
     return round(louder / quieter, 2), louder, quieter
 
 
+def mark_coverage_out_mix_share_bands(
+    never_priced_out: int,
+    dormant_out: int,
+    *,
+    hot: float = MARK_OUT_MIX_SHARE_HOT,
+    quiet: float = MARK_OUT_MIX_SHARE_QUIET,
+) -> tuple[float | None, str, float | None, str]:
+    """Per-kind ownership of the leave-denom out mix (display only).
+
+    Absolute dual outs + lead + mix size hid whether never-priced vs dormant
+    *share* of the leave mix is extreme (Mode A absent↔damaged share bands +
+    portfolio AI count≠share + xang1234). Both sides must be >0; sole-side /
+    zero / bool invent → silent. Returns
+    ``(never_pct, never_sev, dormant_pct, dormant_sev)`` with
+    ``hot|quiet|\"\"`` severities. Not a new entry gate.
+    """
+    from stock_checker.promote_ab import _window_count_or_zero
+
+    never_n = _window_count_or_zero(never_priced_out)
+    dormant_n = _window_count_or_zero(dormant_out)
+    total = never_n + dormant_n
+    if total <= 0 or never_n <= 0 or dormant_n <= 0:
+        return None, "", None, ""
+    never_pct = round(100.0 * never_n / total)
+    dormant_pct = round(100.0 * dormant_n / total)
+
+    def _sev(pct: float) -> str:
+        if pct >= hot:
+            return "hot"
+        if pct <= quiet:
+            return "quiet"
+        return ""
+
+    return never_pct, _sev(never_pct), dormant_pct, _sev(dormant_pct)
+
+
+def mark_coverage_out_mix_lean(
+    never_severity: str,
+    dormant_severity: str,
+) -> tuple[str, bool]:
+    """Lean agreement of never-priced vs dormant out-mix share bands.
+
+    Absolute mix + ownership lead + mix size hid whether the two *severity*
+    bands agree (Mode A absent↔damaged lean + portfolio AI speak-both-sides +
+    xang1234 severity). Both sides use ``hot|quiet`` of the leave mix. Align
+    when complementary ``hot|quiet`` / ``quiet|hot``; clash when exactly one
+    lean spoke or both hot (e.g. 50/50). Adverse clash (any ``hot``) warns.
+    Mid both silent. Display only — not a new entry gate.
+    """
+    n = str(never_severity or "").strip().casefold()
+    d = str(dormant_severity or "").strip().casefold()
+    n_lean = n in {"hot", "quiet"}
+    d_lean = d in {"hot", "quiet"}
+    if n_lean and d_lean:
+        complementary = (n == "hot" and d == "quiet") or (
+            n == "quiet" and d == "hot"
+        )
+        if complementary:
+            return f"never-priced vs dormant align · {n}|{d}", False
+        return (
+            f"never-priced vs dormant clash · never-priced {n} · dormant {d}",
+            True,
+        )
+    if n_lean != d_lean:
+        n_label = n if n_lean else (n or "ok")
+        d_label = d if d_lean else (d or "ok")
+        warn = n == "hot" or d == "hot"
+        return (
+            "never-priced vs dormant clash · never-priced "
+            f"{n_label} · dormant {d_label}",
+            warn,
+        )
+    return "", False
+
+
 def build_mark_coverage(
     rows: Sequence[Mapping[str, Any]] | None,
 ) -> dict[str, Any]:
@@ -3465,6 +3543,10 @@ def build_mark_coverage(
     absolute dual counts do not hide which exemption owns the leave mix.
     When lead already spoke and quieter >0, also speak ``mix size · N×`` +
     named ``mix size sides · never-priced|dormant N · dormant|never-priced M``.
+    When both outs spoke, also speak share-band lean
+    ``never-priced vs dormant align · hot|quiet`` /
+    ``clash · never-priced hot · dormant ok`` so lead/size alone do not hide
+    severity agreement (Mode A absent↔damaged lean peer).
     """
     empty = {
         "ready": False,
@@ -3485,6 +3567,12 @@ def build_mark_coverage(
         "out_mix_lead_size_louder": None,
         "out_mix_lead_size_quieter": None,
         "out_mix_lead_size_bit": "",
+        "out_mix_never_share_pct": None,
+        "out_mix_never_share_severity": "",
+        "out_mix_dormant_share_pct": None,
+        "out_mix_dormant_share_severity": "",
+        "out_mix_lean": "",
+        "out_mix_lean_warn": False,
         "pct": None,
         "bit": "",
         "line": "",
@@ -3542,6 +3630,15 @@ def build_mark_coverage(
             f"mix size · {mix_size:g}× · mix size sides · "
             f"{mix_name} {mix_louder} · {mix_other} {mix_quieter}"
         )
+    (
+        never_share_pct,
+        never_share_sev,
+        dormant_share_pct,
+        dormant_share_sev,
+    ) = mark_coverage_out_mix_share_bands(never_out, dormant_out)
+    mix_lean, mix_lean_warn = mark_coverage_out_mix_lean(
+        never_share_sev, dormant_share_sev
+    )
     sfx_parts: list[str] = []
     if never_out > 0:
         sfx_parts.append(f"{never_out} never-priced out")
@@ -3553,6 +3650,8 @@ def build_mark_coverage(
             sfx_parts.append(mix_size_bit)
     elif mix_tied:
         sfx_parts.append(mix_tied)
+    if mix_lean:
+        sfx_parts.append(mix_lean)
     out_sfx = f" · {' · '.join(sfx_parts)}" if sfx_parts else ""
 
     def _result(
@@ -3581,6 +3680,12 @@ def build_mark_coverage(
             "out_mix_lead_size_louder": mix_louder,
             "out_mix_lead_size_quieter": mix_quieter,
             "out_mix_lead_size_bit": mix_size_bit,
+            "out_mix_never_share_pct": never_share_pct,
+            "out_mix_never_share_severity": never_share_sev,
+            "out_mix_dormant_share_pct": dormant_share_pct,
+            "out_mix_dormant_share_severity": dormant_share_sev,
+            "out_mix_lean": mix_lean,
+            "out_mix_lean_warn": mix_lean_warn,
             "pct": pct,
             "bit": bit,
             "line": bit,
