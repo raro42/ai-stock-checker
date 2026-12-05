@@ -66,6 +66,39 @@ def _info_volume(raw: object) -> Optional[float]:
     return float(raw)  # type: ignore[arg-type]
 
 
+def return_stdev_pct_adjacent(
+    closes: object,
+) -> Optional[float]:
+    """Sample stdev of daily returns ×100 from *adjacent* usable closes.
+
+    Bool/gap/zero/NaN slots are skipped as pair endpoints — never dropped
+    so a later close stitches across a Yahoo hole (promote
+    ``bars_from_closes`` refuse-to-shorten / regime SMA peer). Returns
+    None when fewer than one adjacent pair is usable. Display/ops honesty
+    only — not a new entry gate.
+    """
+    if not isinstance(closes, (list, tuple)):
+        return None
+    rets: List[float] = []
+    prev: Optional[float] = None
+    for raw in closes:
+        if not _valid_close(raw):
+            prev = None
+            continue
+        cur = float(raw)  # type: ignore[arg-type]
+        if prev is not None and prev != 0.0:
+            rets.append((cur - prev) / prev)
+        prev = cur
+    if not rets:
+        return None
+    mean = sum(rets) / len(rets)
+    var = sum((r - mean) ** 2 for r in rets) / len(rets)
+    vol_raw = (var**0.5) * 100.0
+    if not _finite_signed(vol_raw):
+        return None
+    return float(vol_raw)
+
+
 class MarketAnalyzer:
     """Analyze market trends and identify top movers."""
 
@@ -172,24 +205,10 @@ class MarketAnalyzer:
             if change_pct is None:
                 raise ValueError("No usable Bitcoin 30d change available")
 
-            # Volatility from usable closes only (skip bool/gap bars).
-            closes = [
-                float(c)
-                for c in hist["Close"].tolist()
-                if _valid_close(c)
-            ]
-            volatility: Optional[float] = None
-            if len(closes) >= 2:
-                rets = [
-                    (closes[i] - closes[i - 1]) / closes[i - 1]
-                    for i in range(1, len(closes))
-                ]
-                if rets:
-                    mean = sum(rets) / len(rets)
-                    var = sum((r - mean) ** 2 for r in rets) / len(rets)
-                    vol_raw = (var**0.5) * 100.0
-                    if _finite_signed(vol_raw):
-                        volatility = float(vol_raw)
+            # Adjacent-pair vol only — silent drop used to stitch across
+            # Yahoo holes and invent champion-style continuity (promote
+            # bars_from_closes / regime SMA refuse-to-shorten peer).
+            volatility = return_stdev_pct_adjacent(hist["Close"].tolist())
 
             # Join-bounded quote — hung Yahoo ≠ calm BTC hang (#904/#905).
             info = fetch_yfinance_info("BTC-USD")

@@ -2,8 +2,34 @@
 
 from __future__ import annotations
 
-from stock_checker.market_analyzer import MarketAnalyzer, abs_change_pct_sort_key
+from stock_checker.market_analyzer import (
+    MarketAnalyzer,
+    abs_change_pct_sort_key,
+    return_stdev_pct_adjacent,
+)
 from stock_checker.recommender import RecommendationEngine
+
+
+def test_return_stdev_pct_adjacent_refuses_gap_stitch() -> None:
+    """Silent drop across a hole invents continuity; adjacent pairs do not.
+
+    Promote bars_from_closes / regime SMA refuse-to-shorten peer: a mid
+    series NaN must not join 110→50 as one daily return.
+    """
+    # Drop-stitch would use [100, 110, 50, 55] and invent a −55% crash.
+    gappy = [100.0, 110.0, float("nan"), 50.0, 55.0]
+    honest = return_stdev_pct_adjacent(gappy)
+    invent = return_stdev_pct_adjacent([100.0, 110.0, 50.0, 55.0])
+    assert honest is not None
+    assert invent is not None
+    assert honest < invent
+    # Bool / zero / gap endpoints break the pair chain (no True→1.0 stitch).
+    assert return_stdev_pct_adjacent([100.0, True, 110.0]) is None
+    assert return_stdev_pct_adjacent([100.0, 0.0, 110.0]) is None
+    assert return_stdev_pct_adjacent([100.0]) is None
+    assert return_stdev_pct_adjacent("junk") is None
+    # Clean two-bar series → one return → stdev 0.
+    assert return_stdev_pct_adjacent([100.0, 110.0]) == 0.0
 
 
 def test_abs_change_pct_sort_refuses_bool_gap_invent() -> None:
