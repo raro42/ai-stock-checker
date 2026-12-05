@@ -162,6 +162,31 @@ def coerce_in_high_low(
     return px
 
 
+def coerce_day_session_marks(
+    open_: object,
+    high: object,
+    low: object,
+    *,
+    price: object = None,
+) -> tuple[Optional[float], Optional[float], Optional[float]]:
+    """Day ``(open, high, low)`` with open-vs-tape + last-vs-tape honesty.
+
+    tradermonty #655/#754 + xang1234/portfolio AI after open-vs-tape alone:
+    gating open against a *post*-clear ``None, None`` day range looks like an
+    incomplete provider tape and keeps the open — so last-outside / inverted
+    clears left a calm open from the same contradicted session. Gate open
+    against the provider tape first; when a complete readable hi/lo pair is
+    cleared (inverted or last outside), clear open too. One-sided / missing
+    provider hi/lo still keeps a valid open.
+    """
+    had_complete = _valid_close(high) and _valid_close(low)
+    open_px = coerce_in_high_low(open_, high, low)
+    day_hi, day_lo = coerce_high_low_pair(high, low, price=price)
+    if had_complete and day_hi is None and day_lo is None:
+        open_px = None
+    return open_px, day_hi, day_lo
+
+
 def coerce_rsi(value: object) -> Optional[float]:
     """Wilder RSI in ``[0, 100]``, or None when bool/gap/NaN/out-of-band.
 

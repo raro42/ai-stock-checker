@@ -148,8 +148,8 @@ def test_get_stock_info_refuses_day_range_vs_last(monkeypatch) -> None:
     assert out["current_price"] == pytest.approx(120.0)
     assert out["day_high"] is None
     assert out["day_low"] is None
-    # Cleared day tape is incomplete — keep a valid open (Yahoo peer).
-    assert out["open"] == pytest.approx(101.0)
+    # Last cleared a complete day tape → clear open too (same bad session).
+    assert out["open"] is None
     assert out["52_week_high"] == pytest.approx(150.0)
     assert out["52_week_low"] == pytest.approx(80.0)
 

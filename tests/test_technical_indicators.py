@@ -538,6 +538,37 @@ def test_coerce_high_low_pair_refuses_inverted():
     assert coerce_in_high_low(True, 112.0, 108.0) is None
     assert coerce_in_high_low(None, 112.0, 108.0) is None
 
+    from stock_checker.technical_indicators import coerce_day_session_marks
+
+    assert coerce_day_session_marks(109.0, 112.0, 108.0, price=110.0) == (
+        109.0,
+        112.0,
+        108.0,
+    )
+    assert coerce_day_session_marks(115.0, 112.0, 108.0, price=110.0) == (
+        None,
+        112.0,
+        108.0,
+    )
+    # Last outside a complete tape → clear open too (not “incomplete keep”).
+    assert coerce_day_session_marks(109.0, 112.0, 108.0, price=120.0) == (
+        None,
+        None,
+        None,
+    )
+    # Inverted complete tape → clear open + bounds.
+    assert coerce_day_session_marks(110.0, 100.0, 120.0, price=110.0) == (
+        None,
+        None,
+        None,
+    )
+    # Missing provider tape keeps a valid open.
+    assert coerce_day_session_marks(109.0, None, None, price=110.0) == (
+        109.0,
+        None,
+        None,
+    )
+
 
 def test_atr_inverted_high_low_is_unavailable():
     """high < low is not a real bar — refuse ATR (xang1234 claim honesty)."""

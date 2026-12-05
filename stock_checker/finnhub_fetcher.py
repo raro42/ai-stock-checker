@@ -13,8 +13,8 @@ import requests
 
 from .technical_indicators import (
     _valid_close,
+    coerce_day_session_marks,
     coerce_high_low_pair,
-    coerce_in_high_low,
     daily_pct_change,
 )
 
@@ -122,15 +122,13 @@ class FinnhubFetcher:
             # after MarketAnalyzer / yfinance Daily% already refused invents.
             current_price = _coerce_finnhub_mark(quote.get("c"))
             prev_close = _coerce_finnhub_mark(quote.get("pc"))
-            # Day: inverted or last outside [low, high] → clear (Yahoo peer).
+            # Day: inverted / last outside / open-vs-tape (Yahoo peer helper).
             # 52w: inverted only — new highs/lows stay.
-            day_hi, day_lo = coerce_high_low_pair(
-                quote.get("h"), quote.get("l"), price=current_price
-            )
-            # Finnhub quote ``o`` — Yahoo open-vs-tape peer: open outside the
-            # day tape must not invent a calm open after last-vs-tape refuse.
-            day_open = coerce_in_high_low(
-                _coerce_finnhub_mark(quote.get("o")), day_hi, day_lo
+            day_open, day_hi, day_lo = coerce_day_session_marks(
+                _coerce_finnhub_mark(quote.get("o")),
+                quote.get("h"),
+                quote.get("l"),
+                price=current_price,
             )
             w_hi, w_lo = coerce_high_low_pair(
                 profile.get("52WeekHigh"), profile.get("52WeekLow")

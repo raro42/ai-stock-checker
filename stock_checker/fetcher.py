@@ -32,8 +32,8 @@ from .technical_indicators import (
     _valid_close,
     _valid_volume,
     coerce_dividend_yield,
+    coerce_day_session_marks,
     coerce_high_low_pair,
-    coerce_in_high_low,
     coerce_pe,
     daily_pct_change,
 )
@@ -198,13 +198,14 @@ class StockFetcher:
                 prev_close = _first_valid_close(info.get("previousClose"))
                 daily_change = daily_pct_change(current_price, prev_close)
 
-                day_open = _first_valid_close(
-                    info.get("open"), info.get("regularMarketOpen")
-                )
                 # Day + 52w: inverted high < low is not a range. Day also
-                # refuses last outside [low, high] (Screener day-range peer);
-                # 52w keeps new highs/lows — do not pass price there.
-                day_hi, day_lo = coerce_high_low_pair(
+                # refuses last outside [low, high] (Screener day-range peer)
+                # and clears open with that contradicted session; 52w keeps
+                # new highs/lows — do not pass price there.
+                day_open, day_hi, day_lo = coerce_day_session_marks(
+                    _first_valid_close(
+                        info.get("open"), info.get("regularMarketOpen")
+                    ),
                     _first_valid_close(
                         info.get("dayHigh"), info.get("regularMarketDayHigh")
                     ),
@@ -213,9 +214,6 @@ class StockFetcher:
                     ),
                     price=current_price,
                 )
-                # Open outside the day tape must not invent a calm open after
-                # last-vs-tape refuse left the open free (OHLCV open peer).
-                day_open = coerce_in_high_low(day_open, day_hi, day_lo)
                 result = {
                     "symbol": symbol.upper(),
                     "name": info.get("longName", "N/A"),
