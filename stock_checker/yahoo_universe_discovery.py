@@ -2544,6 +2544,9 @@ def fetch_yahoo_screen_symbols(
     inside the claim TTL blocks a second dispatch for the same screen
     (hung ≠ another spend). xang1234 #726: dead or stale claims release so a
     zombie hang cannot block that screen until container restart.
+    xang1234 #848 cancel-wins: if another spend owns the claim when this
+    worker finishes, raise ``TimeoutError`` (inflight) — a superseded
+    completion must not look like a calm OK symbol list.
     """
     import yfinance as yf
 
@@ -2585,6 +2588,7 @@ def fetch_yahoo_screen_symbols(
     # timeout > claim/2 cannot outlive the TTL before resolve (default
     # 20s join / 120s claim never renews — interval is claim/2).
     renew_interval = max(float(claim_ceiling) / 2.0, 0.5)
+    claim_superseded = False
     try:
         deadline = time.monotonic() + float(limit)
         renewed_at = time.monotonic()
@@ -2607,8 +2611,16 @@ def fetch_yahoo_screen_symbols(
         if not worker.is_alive():
             with _yahoo_screen_inflight_lock:
                 held = _yahoo_screen_inflight.get(screen_key)
-                if held is not None and held[0] is worker:
+                if held is not None and held[0] is not worker:
+                    # Another spend owns the lease — cancel wins over this
+                    # late completion (xang1234 #848).
+                    claim_superseded = True
+                elif held is not None and held[0] is worker:
                     _yahoo_screen_inflight.pop(screen_key, None)
+    if claim_superseded:
+        raise TimeoutError(
+            f"yahoo screen {screen_key} claim cancelled — still in flight"
+        )
     if "error" in box:
         err = box["error"]
         if isinstance(err, TimeoutError):

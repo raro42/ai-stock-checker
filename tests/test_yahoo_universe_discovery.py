@@ -2359,6 +2359,93 @@ def test_fetch_yahoo_screen_releases_stale_claim(monkeypatch):
             yud._yahoo_screen_inflight.pop("stale_claim", None)
 
 
+def test_fetch_yahoo_screen_cancel_wins_when_claim_superseded(monkeypatch):
+    """xang1234 #848: superseded claim must not return calm OK symbols."""
+    import threading
+    import time
+
+    import pytest
+
+    from stock_checker import yahoo_universe_discovery as yud
+
+    ready = threading.Event()
+    proceed = threading.Event()
+    thief_hold = threading.Event()
+
+    class _YF:
+        @staticmethod
+        def screen(screen, count=25):
+            ready.set()
+            proceed.wait(5)
+            return {
+                "quotes": [
+                    {"symbol": "MSFT"},
+                    {"symbol": "AAPL"},
+                    {"symbol": "NVDA"},
+                    {"symbol": "GOOG"},
+                    {"symbol": "AMZN"},
+                ]
+            }
+
+    monkeypatch.setitem(__import__("sys").modules, "yfinance", _YF)
+
+    def _thief() -> None:
+        thief_hold.wait(5)
+
+    thief = threading.Thread(target=_thief, daemon=True)
+
+    def _steal_when_ready() -> None:
+        assert ready.wait(2)
+        thief.start()
+        with yud._yahoo_screen_inflight_lock:
+            yud._yahoo_screen_inflight["cancel_wins"] = (
+                thief,
+                time.monotonic(),
+            )
+        proceed.set()
+
+    stealer = threading.Thread(target=_steal_when_ready, daemon=True)
+    stealer.start()
+    try:
+        with pytest.raises(TimeoutError, match="claim cancelled"):
+            yud.fetch_yahoo_screen_symbols(
+                "cancel_wins", count=5, timeout_sec=5, claim_max_sec=120
+            )
+        # Thief still owns the lease — late completion must not clear it.
+        with yud._yahoo_screen_inflight_lock:
+            held = yud._yahoo_screen_inflight.get("cancel_wins")
+            assert held is not None
+            assert held[0] is thief
+    finally:
+        proceed.set()
+        thief_hold.set()
+        stealer.join(2)
+        with yud._yahoo_screen_inflight_lock:
+            yud._yahoo_screen_inflight.pop("cancel_wins", None)
+
+
+def test_discover_yahoo_cancel_wins_counts_as_inflight(monkeypatch):
+    """xang1234 #848: claim-cancelled completion classifies as inflight."""
+    from stock_checker.yahoo_universe_discovery import discover_yahoo_mover_report
+
+    def boom(screen: str, *, count: int = 25, timeout_sec=None, claim_max_sec=None):
+        raise TimeoutError(
+            f"yahoo screen {screen} claim cancelled — still in flight"
+        )
+
+    monkeypatch.setattr(
+        "stock_checker.yahoo_universe_discovery.fetch_yahoo_screen_symbols",
+        boom,
+    )
+    _syms, ok, failed, timeouts, inflight, *_rest = discover_yahoo_mover_report(
+        screens=("day_gainers",), per_screen=5
+    )
+    assert ok == 0
+    assert failed == 1
+    assert timeouts == 0
+    assert inflight == 1
+
+
 def test_count_live_yahoo_screen_claims_inside_ttl():
     """xang1234 stuck-asset: alive worker inside TTL counts as live."""
     import threading
