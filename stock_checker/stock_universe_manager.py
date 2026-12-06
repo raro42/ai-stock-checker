@@ -595,9 +595,11 @@ class StockUniverseManager:
         # xang1234 #847 empty-live preserve (Charts/breadth/opportunities peer):
         # screens answered but zero tradeable survivors is not a complete
         # drop-all snapshot — keep prior yahoo_movers and success-cache age.
+        # xang1234 #848 lease-wait peer: quiet filtered empty is not provider
+        # death — do not rewrite fail backoff stamp or burn fail streak
+        # (success-age still gates the next spend).
         if not symbols:
             meta["last_yahoo_discovery_status"] = "failed"
-            meta["last_yahoo_discovery_fail"] = yahoo_stamp_utc_iso()
             meta["last_yahoo_prune_skipped"] = True
             meta["last_yahoo_added"] = 0
             meta["last_yahoo_dropped"] = 0
@@ -607,7 +609,6 @@ class StockUniverseManager:
                 timeout_fails=timeout_fails,
                 inflight_fails=inflight_fails,
             )
-            # Screens answered — do not burn provider fail streak / backoff.
             self.ensure_curated_seed()
             self._save_universe()
             print(

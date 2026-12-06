@@ -393,12 +393,14 @@ def test_discover_yahoo_movers_empty_does_not_prune_movers(
 def test_discover_yahoo_movers_empty_survivors_does_not_prune(
     tmp_path: Path, monkeypatch
 ):
-    """xang1234 #847: ok screens + zero tradeable survivors ≠ drop-all movers."""
+    """xang1234 #847/#848: ok screens + zero survivors ≠ drop-all / fail burn."""
     mgr = StockUniverseManager(data_dir=str(tmp_path))
     assert mgr.add_stock("ZZZZOLD", sector="yahoo_mover", exchange="US")
     prior = "2026-09-01T00:00:00Z"
+    prior_fail = "2026-08-15T12:00:00Z"
     mgr.universe.setdefault("meta", {})
     mgr.universe["meta"]["last_yahoo_discovery"] = prior
+    mgr.universe["meta"]["last_yahoo_discovery_fail"] = prior_fail
     mgr.universe["meta"]["yahoo_discovery_fail_streak"] = 2
     mgr._save_universe()
 
@@ -419,6 +421,7 @@ def test_discover_yahoo_movers_empty_survivors_does_not_prune(
     assert meta.get("last_yahoo_prune_skipped") is True
     assert meta.get("last_yahoo_dropped") == 0
     assert meta.get("last_yahoo_discovery_error") == "empty"
-    # Screens answered — empty survivors must not burn fail backoff.
+    # Screens answered — empty survivors must not burn fail streak / stamp.
     assert meta.get("yahoo_discovery_fail_streak") == 2
+    assert meta.get("last_yahoo_discovery_fail") == prior_fail
 
