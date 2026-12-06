@@ -66,6 +66,21 @@ def _info_volume(raw: object) -> Optional[float]:
     return float(raw)  # type: ignore[arg-type]
 
 
+def period_pct_change_contiguous(closes: object) -> Optional[float]:
+    """First→last period %, or None when any close is bool/gap/zero/NaN.
+
+    Contiguous window only — endpoints-only used to stitch across Yahoo
+    mid-series holes and invent a calm period return (fetcher hist
+    ``price_change`` / BTC vol refuse-any-gap peer). Display/ops honesty
+    only — not a new entry gate.
+    """
+    if not isinstance(closes, (list, tuple)) or len(closes) < 2:
+        return None
+    if any(not _valid_close(raw) for raw in closes):
+        return None
+    return daily_pct_change(closes[-1], closes[0])
+
+
 def return_stdev_pct_adjacent(
     closes: object,
 ) -> Optional[float]:
@@ -153,14 +168,14 @@ class MarketAnalyzer:
                 if hist is None or getattr(hist, "empty", True) or len(hist) < 2:
                     continue
 
-                start_raw = hist["Close"].iloc[0]
-                end_raw = hist["Close"].iloc[-1]
-                # Refuse bool/gap — float(True)→$1 invents a fake mover.
-                change_pct = daily_pct_change(end_raw, start_raw)
+                raw_closes = hist["Close"].tolist()
+                # Contiguous window only — endpoints-only stitched mid-series
+                # Yahoo holes into a calm mover % (hist price_change peer).
+                change_pct = period_pct_change_contiguous(raw_closes)
                 if change_pct is None:
                     continue
-                start_price = float(start_raw)
-                end_price = float(end_raw)
+                start_price = float(raw_closes[0])
+                end_price = float(raw_closes[-1])
 
                 # Join-bounded quote — hung Yahoo ≠ calm mover forever (#904/#905).
                 info = fetch_yfinance_info(symbol)
@@ -195,20 +210,19 @@ class MarketAnalyzer:
             if hist is None or getattr(hist, "empty", True):
                 raise ValueError("No Bitcoin data available")
 
-            current_raw = hist["Close"].iloc[-1]
-            month_ago_raw = hist["Close"].iloc[0]
-            # Refuse bool/gap — float(True)→$1 invents BTC marks / flat %.
-            if not (_valid_close(current_raw) and _valid_close(month_ago_raw)):
-                raise ValueError("No usable Bitcoin closes available")
-            current_price = float(current_raw)
-            change_pct = daily_pct_change(current_raw, month_ago_raw)
+            raw_closes = hist["Close"].tolist()
+            # Contiguous window only — endpoints-only stitched mid-series
+            # Yahoo holes into a calm 30d % after vol already refuse-any-gap
+            # (fetcher hist price_change peer).
+            change_pct = period_pct_change_contiguous(raw_closes)
             if change_pct is None:
                 raise ValueError("No usable Bitcoin 30d change available")
+            current_price = float(raw_closes[-1])
 
             # Contiguous window only — any Yahoo hole refuses vol (promote
             # bars_from_closes refuse-to-shorten peer). Adjacent-pair skip
             # still pooled fragmented segments into one regime invent.
-            volatility = return_stdev_pct_adjacent(hist["Close"].tolist())
+            volatility = return_stdev_pct_adjacent(raw_closes)
 
             # Join-bounded quote — hung Yahoo ≠ calm BTC hang (#904/#905).
             info = fetch_yfinance_info("BTC-USD")
@@ -242,12 +256,16 @@ class MarketAnalyzer:
             ) from e
 
     def _get_period_change(self, symbol: str, period: str) -> Optional[float]:
-        """Period % change, or None when unavailable (never invent flat ``0.0``)."""
+        """Period % change, or None when unavailable (never invent flat ``0.0``).
+
+        Contiguous window only — endpoints-only used to stitch across Yahoo
+        mid-series gaps (fetcher hist ``price_change`` refuse-any-gap peer).
+        """
         try:
             hist = fetch_yfinance_history(symbol, period=period)
             if hist is None or getattr(hist, "empty", True) or len(hist) < 2:
                 return None
-            change = daily_pct_change(hist["Close"].iloc[-1], hist["Close"].iloc[0])
+            change = period_pct_change_contiguous(hist["Close"].tolist())
             if change is None:
                 return None
             return round(change, 2)

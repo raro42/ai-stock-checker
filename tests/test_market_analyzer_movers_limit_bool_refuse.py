@@ -47,6 +47,9 @@ def test_get_top_movers_bool_limit_falls_back_to_default(monkeypatch) -> None:
                 def __getitem__(self, idx: int):
                     return self._vals[idx]
 
+                def tolist(self):
+                    return list(self._vals)
+
             return _Series([100.0, 100.0 + float(getattr(self, "_i", 1))])
 
     calls = {"i": 0}

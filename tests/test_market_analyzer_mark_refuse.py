@@ -5,9 +5,24 @@ from __future__ import annotations
 from stock_checker.market_analyzer import (
     MarketAnalyzer,
     abs_change_pct_sort_key,
+    period_pct_change_contiguous,
     return_stdev_pct_adjacent,
 )
 from stock_checker.recommender import RecommendationEngine
+
+
+def test_period_pct_change_contiguous_refuses_gap_stitch() -> None:
+    """Any mid-series hole refuses first→last % (hist price_change peer).
+
+    Endpoints-only used to stitch across Yahoo gaps and invent calm period %.
+    """
+    assert period_pct_change_contiguous([100.0, 110.0]) == 10.0
+    # Drop-stitch would still speak 100→55 = −45%.
+    assert period_pct_change_contiguous([100.0, float("nan"), 55.0]) is None
+    assert period_pct_change_contiguous([100.0, True, 110.0]) is None
+    assert period_pct_change_contiguous([100.0, 0.0, 110.0]) is None
+    assert period_pct_change_contiguous([100.0]) is None
+    assert period_pct_change_contiguous("junk") is None
 
 
 def test_return_stdev_pct_adjacent_refuses_gap_stitch() -> None:
@@ -67,6 +82,9 @@ def test_get_top_movers_skips_bool_closes(monkeypatch) -> None:
         def __getitem__(self, idx: int):
             return self._vals[idx]
 
+        def tolist(self):
+            return list(self._vals)
+
     class _Hist:
         def __init__(self, closes):
             self.empty = False
@@ -114,6 +132,9 @@ def test_get_top_movers_skips_history_timeout(monkeypatch) -> None:
 
         def __getitem__(self, idx: int):
             return self._vals[idx]
+
+        def tolist(self):
+            return list(self._vals)
 
     class _Hist:
         empty = False
@@ -169,6 +190,9 @@ def test_get_period_change_unavailable_not_flat_zero(monkeypatch) -> None:
         def __getitem__(self, idx: int):
             return self._vals[idx]
 
+        def tolist(self):
+            return list(self._vals)
+
     class _BoolHist:
         empty = False
 
@@ -183,6 +207,83 @@ def test_get_period_change_unavailable_not_flat_zero(monkeypatch) -> None:
         lambda *_a, **_k: _BoolHist(),
     )
     assert analyzer._get_period_change("AAPL", "1d") is None
+
+
+def test_get_period_change_refuses_mid_series_gap(monkeypatch) -> None:
+    """Mid-series NaN must not invent calm endpoints-only period %."""
+    analyzer = MarketAnalyzer()
+
+    class _Series:
+        def __init__(self, vals):
+            self._vals = vals
+
+        def tolist(self):
+            return list(self._vals)
+
+    class _Hist:
+        def __init__(self, closes):
+            self.empty = False
+            self._closes = closes
+
+        def __len__(self) -> int:
+            return len(self._closes)
+
+        def __getitem__(self, key: str):
+            return _Series(self._closes)
+
+    # Endpoints-only would speak 100→110 = +10% across the hole.
+    monkeypatch.setattr(
+        "stock_checker.market_analyzer.fetch_yfinance_history",
+        lambda *_a, **_k: _Hist([100.0, float("nan"), 110.0]),
+    )
+    assert analyzer._get_period_change("AAPL", "7d") is None
+
+    monkeypatch.setattr(
+        "stock_checker.market_analyzer.fetch_yfinance_history",
+        lambda *_a, **_k: _Hist([100.0, 105.0, 110.0]),
+    )
+    assert analyzer._get_period_change("AAPL", "7d") == 10.0
+
+
+def test_get_top_movers_skips_mid_series_gap(monkeypatch) -> None:
+    """Gappy Close window must not invent a calm mover via endpoints-only."""
+    analyzer = MarketAnalyzer()
+    monkeypatch.setattr(analyzer, "get_sp500_components", lambda: ["GAP", "OK"])
+
+    class _Series:
+        def __init__(self, vals):
+            self._vals = vals
+
+        def tolist(self):
+            return list(self._vals)
+
+    class _Hist:
+        def __init__(self, closes):
+            self.empty = False
+            self._closes = closes
+
+        def __len__(self) -> int:
+            return len(self._closes)
+
+        def __getitem__(self, key: str):
+            return _Series(self._closes)
+
+    def _fake_hist(symbol, period="1d", **_k):
+        if symbol == "GAP":
+            return _Hist([100.0, float("nan"), 130.0])
+        return _Hist([100.0, 110.0])
+
+    def _fake_info(symbol, **_k):
+        return {"longName": symbol, "volume": 100, "marketCap": 1e9}
+
+    monkeypatch.setattr(
+        "stock_checker.market_analyzer.fetch_yfinance_history", _fake_hist
+    )
+    monkeypatch.setattr(
+        "stock_checker.market_analyzer.fetch_yfinance_info", _fake_info
+    )
+    out = analyzer.get_top_movers(limit=10)
+    assert [row["symbol"] for row in out] == ["OK"]
 
 
 def test_get_period_change_timeout_unavailable(monkeypatch) -> None:
