@@ -1,5 +1,7 @@
 """Offline tests for SMA market-regime gate."""
 
+from pathlib import Path
+
 from stock_checker.market_regime import (
     CRYPTO_BENCHMARK,
     CRYPTO_BENCHMARK_IDENTITY,
@@ -16,8 +18,11 @@ from stock_checker.market_regime import (
     closes_from_binance_klines,
     closes_from_yfinance_hist,
     crypto_benchmark_identity,
+    load_regime_snapshot,
     new_entry_allowed,
     regime_analogue_label,
+    regime_snapshot_has_content,
+    save_regime_snapshot,
     simple_sma,
     snapshot_dict,
     stock_benchmark_identity,
@@ -83,6 +88,94 @@ def test_new_entry_allowed_fail_open_and_block():
         enabled=False,
     )
     assert ok_off
+
+
+def test_regime_snapshot_has_content_sleeves():
+    """xang1234 #847: risk_on/off or closes count; unknown/gate-off do not."""
+    assert regime_snapshot_has_content(
+        snapshot_dict(stock_regime=REGIME_ON, crypto_regime=REGIME_UNKNOWN)
+    )
+    assert regime_snapshot_has_content(
+        snapshot_dict(
+            stock_regime=REGIME_UNKNOWN,
+            crypto_regime=REGIME_UNKNOWN,
+            stock_close=100.0,
+        )
+    )
+    assert not regime_snapshot_has_content(
+        snapshot_dict(stock_regime=REGIME_UNKNOWN, crypto_regime=REGIME_UNKNOWN)
+    )
+    assert not regime_snapshot_has_content(
+        snapshot_dict(
+            stock_regime=REGIME_ON,
+            crypto_regime=REGIME_OFF,
+            enabled=False,
+        )
+    )
+    assert not regime_snapshot_has_content(None)
+    assert not regime_snapshot_has_content(
+        snapshot_dict(
+            stock_regime=REGIME_UNKNOWN,
+            crypto_regime=REGIME_UNKNOWN,
+            stock_close=True,  # bool invent
+        )
+    )
+
+
+def test_save_regime_empty_live_preserves_contentful(tmp_path: Path):
+    """xang1234 #847: all-unknown refresh must not wipe a contentful snap."""
+    prior = snapshot_dict(
+        stock_regime=REGIME_ON,
+        crypto_regime=REGIME_OFF,
+        stock_close=500.0,
+        crypto_close=90000.0,
+        detail="SPY=risk_on; BTC=risk_off",
+    )
+    assert save_regime_snapshot(tmp_path, prior) is True
+    empty = snapshot_dict(
+        stock_regime=REGIME_UNKNOWN,
+        crypto_regime=REGIME_UNKNOWN,
+        detail="SPY fetch failed; BTC fetch failed",
+    )
+    assert save_regime_snapshot(tmp_path, empty) is False
+    kept = load_regime_snapshot(tmp_path)
+    assert kept["stock_regime"] == REGIME_ON
+    assert kept["crypto_regime"] == REGIME_OFF
+    assert kept["stock_close"] == 500.0
+
+
+def test_save_regime_empty_first_stamp_still_writes(tmp_path: Path):
+    """Cold start: empty stamp writes (no prior contentful to keep)."""
+    empty = snapshot_dict(
+        stock_regime=REGIME_UNKNOWN, crypto_regime=REGIME_UNKNOWN
+    )
+    assert save_regime_snapshot(tmp_path, empty) is True
+    assert load_regime_snapshot(tmp_path)["stock_regime"] == REGIME_UNKNOWN
+
+
+def test_save_regime_gate_off_always_writes(tmp_path: Path):
+    """Gate-off config honesty must overwrite a prior contentful snap."""
+    prior = snapshot_dict(stock_regime=REGIME_ON, crypto_regime=REGIME_ON)
+    assert save_regime_snapshot(tmp_path, prior) is True
+    off = snapshot_dict(
+        stock_regime=REGIME_UNKNOWN,
+        crypto_regime=REGIME_UNKNOWN,
+        enabled=False,
+        detail="REGIME_GATE=0",
+    )
+    assert save_regime_snapshot(tmp_path, off) is True
+    kept = load_regime_snapshot(tmp_path)
+    assert kept.get("enabled") is False
+    assert kept["detail"] == "REGIME_GATE=0"
+
+
+def test_save_regime_contentful_refresh_overwrites(tmp_path: Path):
+    """A later contentful refresh still replaces the prior."""
+    prior = snapshot_dict(stock_regime=REGIME_ON, crypto_regime=REGIME_ON)
+    assert save_regime_snapshot(tmp_path, prior) is True
+    nxt = snapshot_dict(stock_regime=REGIME_OFF, crypto_regime=REGIME_ON)
+    assert save_regime_snapshot(tmp_path, nxt) is True
+    assert load_regime_snapshot(tmp_path)["stock_regime"] == REGIME_OFF
 
 
 def test_close_extractors():

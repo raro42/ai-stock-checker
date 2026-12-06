@@ -228,13 +228,59 @@ def snapshot_dict(
     }
 
 
-def save_regime_snapshot(data_dir: Path | str, snap: dict[str, Any]) -> None:
+def _regime_label_contentful(label: object) -> bool:
+    """True when a sleeve speaks risk_on/off (not unknown / junk)."""
+    if not isinstance(label, str):
+        return False
+    return label in (REGIME_ON, REGIME_OFF)
+
+
+def regime_snapshot_has_content(snap: object) -> bool:
+    """True when a snapshot has usable regime marks or closes.
+
+    xang1234 #847 empty-live / portfolio AI claim honesty: an all-unknown
+    provider-outage stamp is not contentful. Explicit ``enabled=False``
+    (gate off) is config honesty, not priced regime content.
+    """
+    if not isinstance(snap, dict):
+        return False
+    if snap.get("enabled") is False:
+        return False
+    if _regime_label_contentful(snap.get("stock_regime")):
+        return True
+    if _regime_label_contentful(snap.get("crypto_regime")):
+        return True
+    if _json_float(snap.get("stock_close")) is not None:
+        return True
+    if _json_float(snap.get("crypto_close")) is not None:
+        return True
+    return False
+
+
+def save_regime_snapshot(data_dir: Path | str, snap: dict[str, Any]) -> bool:
+    """Persist Ops regime snapshot.
+
+    Returns True when written. xang1234 #847 empty-live preserve
+    (Charts/breadth/opportunities/movers peer): an all-unknown / no-close
+    refresh must not wipe a prior contentful ``market_regime.json``.
+    Gate-off snapshots (``enabled=False``) always write so Ops sees the
+    config change. Live trader memory still updates separately (fail-open).
+    """
     path = Path(data_dir) / "market_regime.json"
+    if (
+        isinstance(snap, dict)
+        and snap.get("enabled") is not False
+        and not regime_snapshot_has_content(snap)
+    ):
+        prior = load_regime_snapshot(data_dir)
+        if regime_snapshot_has_content(prior):
+            return False
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(snap, indent=2, allow_nan=False) + "\n")
+        return True
     except OSError:
-        pass
+        return False
 
 
 def load_regime_snapshot(data_dir: Path | str) -> dict[str, Any]:
