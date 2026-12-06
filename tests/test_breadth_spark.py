@@ -1,5 +1,7 @@
 """Offline tests for Breadth multi-day A/D sparklines (display only)."""
 
+import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 from openbb_backend.desk import (
@@ -19,6 +21,7 @@ from openbb_backend.desk import (
     breadth_dual_advance_streak,
     breadth_mixed_streak,
     breadth_prev_tape_label,
+    breadth_pulse_priced,
     breadth_risk_off_streak,
     breadth_tape_flip_cv_streak,
     format_flip_run_chop_bits,
@@ -43,6 +46,7 @@ from openbb_backend.desk import (
     build_breadth_thrust_summary,
     _clip_breadth_glance_line,
     _coerce_breadth_glance_line_chars,
+    _upsert_scan_breadth_daily,
     confirmed_density_pct,
     crypto_advance_ratio_pct,
     crypto_mover_ratio_pct,
@@ -2373,6 +2377,110 @@ def test_scan_breadth_pulse_for_day(tmp_path: Path):
     assert scan_breadth_pulse_for_day(tmp_path, "2026-09-02")["crypto_down"] == 2
     assert scan_breadth_pulse_for_day(tmp_path, "1999-01-01") is None
     assert scan_breadth_pulse_for_day(tmp_path, "") is None
+
+
+def test_breadth_pulse_priced_sleeves():
+    """xang1234 #847: priced uses n, else up+down; bool invent → 0."""
+    assert breadth_pulse_priced(
+        {"crypto_n": 2, "stock_scan_n": 10}
+    ) == 12
+    assert breadth_pulse_priced(
+        {"crypto_up": 1, "crypto_down": 1, "stock_scan_up": 3, "stock_scan_down": 2}
+    ) == 7
+    assert breadth_pulse_priced({"crypto_n": 0, "stock_scan_n": 0}) == 0
+    assert breadth_pulse_priced({"crypto_n": True, "stock_scan_n": True}) == 0
+    assert breadth_pulse_priced(None) == 0
+
+
+def test_upsert_breadth_empty_live_preserves_contentful_day(tmp_path: Path):
+    """xang1234 #847: 0-priced pulse must not wipe a contentful same-day row."""
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    prior = {
+        "day": day,
+        "scan_time": f"{day}T10:00:00Z",
+        "crypto_n": 4,
+        "crypto_up": 3,
+        "crypto_down": 1,
+        "crypto_avg_chg": 1.5,
+        "crypto_big_movers": 1,
+        "stock_breakouts_n": 2,
+        "stock_within_5pct_high": 1,
+        "stock_scan_n": 10,
+        "stock_scan_up": 6,
+        "stock_scan_down": 4,
+        "archive_file": "opportunities_kept.txt",
+    }
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps([prior], indent=2) + "\n", encoding="utf-8"
+    )
+    hist = _upsert_scan_breadth_daily(
+        tmp_path,
+        {
+            "crypto_n": 0,
+            "crypto_up": 0,
+            "crypto_down": 0,
+            "stock_scan_n": 0,
+            "stock_scan_up": 0,
+            "stock_scan_down": 0,
+        },
+        scan_time=f"{day}T18:00:00Z",
+    )
+    daily = json.loads((tmp_path / "scan_breadth_daily.json").read_text())
+    assert len(daily) == 1
+    assert daily[0]["crypto_n"] == 4
+    assert daily[0]["stock_scan_n"] == 10
+    assert daily[0]["scan_time"] == f"{day}T10:00:00Z"
+    assert hist[-1]["crypto_n"] == 4
+
+
+def test_upsert_breadth_empty_first_stamp_still_writes(tmp_path: Path):
+    """First empty stamp of the day is honest (no prior contentful to keep)."""
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    hist = _upsert_scan_breadth_daily(
+        tmp_path,
+        {"crypto_n": 0, "stock_scan_n": 0},
+        scan_time=f"{day}T12:00:00Z",
+    )
+    daily = json.loads((tmp_path / "scan_breadth_daily.json").read_text())
+    assert daily[-1]["day"] == day
+    assert daily[-1]["crypto_n"] == 0
+    assert daily[-1]["stock_scan_n"] == 0
+    assert hist[-1]["crypto_n"] == 0
+
+
+def test_upsert_breadth_contentful_overwrites_empty(tmp_path: Path):
+    """A later contentful pulse still replaces an empty same-day stamp."""
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps(
+            [
+                {
+                    "day": day,
+                    "scan_time": f"{day}T09:00:00Z",
+                    "crypto_n": 0,
+                    "stock_scan_n": 0,
+                }
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    _upsert_scan_breadth_daily(
+        tmp_path,
+        {
+            "crypto_n": 2,
+            "crypto_up": 2,
+            "crypto_down": 0,
+            "stock_scan_n": 5,
+            "stock_scan_up": 3,
+            "stock_scan_down": 2,
+        },
+        scan_time=f"{day}T15:00:00Z",
+    )
+    daily = json.loads((tmp_path / "scan_breadth_daily.json").read_text())
+    assert daily[-1]["crypto_n"] == 2
+    assert daily[-1]["stock_scan_n"] == 5
+    assert daily[-1]["scan_time"] == f"{day}T15:00:00Z"
 
 
 def test_breadth_glance_sums_nets_and_tone():

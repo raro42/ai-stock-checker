@@ -40087,7 +40087,12 @@ def _trader_runtime_view(*, viewing: str | None = None) -> dict[str, Any]:
 def _upsert_scan_breadth_daily(
     data_dir: Path, pulse: dict[str, Any], scan_time: str
 ) -> list[dict[str, Any]]:
-    """Persist one UTC-day scan-pulse row (upsert). Keeps last 30 days."""
+    """Persist one UTC-day scan-pulse row (upsert). Keeps last 30 days.
+
+    xang1234 #847 empty-live preserve (Charts/experiment/opportunities peer):
+    a 0-priced pulse must not wipe a contentful same-day breadth row so
+    provider-outage empties cannot invent calm A/D history.
+    """
     path = data_dir / "scan_breadth_daily.json"
     day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     rows_raw = _load_json(path, [])
@@ -40117,6 +40122,13 @@ def _upsert_scan_breadth_daily(
         "stock_scan_down": _breadth_count(pulse.get("stock_scan_down")),
         "archive_file": archive_name,
     }
+    prior_today = next((r for r in rows if str(r.get("day")) == day), None)
+    if (
+        breadth_pulse_priced(entry) <= 0
+        and prior_today is not None
+        and breadth_pulse_priced(prior_today) > 0
+    ):
+        return _annotate_scan_history(data_dir, rows[-14:])
     out = [r for r in rows if str(r.get("day")) != day]
     out.append(entry)
     out.sort(key=lambda r: str(r.get("day") or ""))
@@ -40187,17 +40199,7 @@ def build_breadth_day_meta(
     covers = breadth_run_covers_day(day, scan_time)
     dt = _parse_book_ts(scan_time)
     scan_day = dt.strftime("%Y-%m-%d") if dt is not None else ""
-    crypto_n = _breadth_count(row.get("crypto_n"))
-    if crypto_n <= 0:
-        crypto_n = _breadth_count(row.get("crypto_up")) + _breadth_count(
-            row.get("crypto_down")
-        )
-    stock_n = _breadth_count(row.get("stock_scan_n"))
-    if stock_n <= 0:
-        stock_n = _breadth_count(row.get("stock_scan_up")) + _breadth_count(
-            row.get("stock_scan_down")
-        )
-    priced = max(0, crypto_n) + max(0, stock_n)
+    priced = breadth_pulse_priced(row)
     if covers is False:
         bit = f"meta mismatch · scan on {scan_day or '?'}"
         return {
@@ -40243,6 +40245,27 @@ def _breadth_count(value: object) -> int:
     from stock_checker.promote_ab import _window_count_or_zero
 
     return _window_count_or_zero(value)
+
+
+def breadth_pulse_priced(row: Mapping[str, Any] | None) -> int:
+    """Priced crypto+stock names in a breadth pulse (display / empty-live).
+
+    Mirrors ``build_breadth_day_meta`` sleeve fallbacks (n, else up+down).
+    xang1234 #847: 0 priced = empty live that must not wipe a contentful day.
+    """
+    if not isinstance(row, Mapping):
+        return 0
+    crypto_n = _breadth_count(row.get("crypto_n"))
+    if crypto_n <= 0:
+        crypto_n = _breadth_count(row.get("crypto_up")) + _breadth_count(
+            row.get("crypto_down")
+        )
+    stock_n = _breadth_count(row.get("stock_scan_n"))
+    if stock_n <= 0:
+        stock_n = _breadth_count(row.get("stock_scan_up")) + _breadth_count(
+            row.get("stock_scan_down")
+        )
+    return max(0, crypto_n) + max(0, stock_n)
 
 
 def _breadth_pct(value: object) -> float | None:
