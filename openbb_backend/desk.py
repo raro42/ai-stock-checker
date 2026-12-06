@@ -29481,6 +29481,9 @@ def build_universe_discovery_glance(
     hours so the mid story is not partial).
     After a Yahoo fail, desk speaks ``retry due`` or ``retry in Nh`` for the
     fail backoff (xang1234 dfb6a86 — do not refetch empty slices every scan).
+    Quiet filtered ``empty`` survivors (screens ok · zero tradeable) throttle
+    on success-age — desk must not speak fail-backoff ``retry in …`` from a
+    preserved death stamp (xang1234 #847/#848 after due-from-meta).
     Retry sits before seed/fail lag so the 128-char clip cannot hide backoff
     (xang1234 never-partial / 4d995f8 row-cap honesty adapted).
     When consecutive fails ≥2, also speak ``N×`` after the screen fraction
@@ -30283,6 +30286,11 @@ def build_universe_discovery_glance(
         max_age_hours=age_limit_h,
     )
     retry_remain_sec = yahoo_fail_retry_remaining_sec(uni_meta, now=now)
+    # xang1234 #847/#848 empty survivors: due uses success-age; a preserved
+    # fail stamp must not invent fail-backoff ``retry in …`` / budget
+    # ``held · not spent`` (quiet filtered empty ≠ provider death cooloff).
+    if yahoo_failed and fail_error == "empty":
+        retry_remain_sec = None
     screens_bit = ""
     screens_n: int | None = None
     if screens_ok is not None and screens_failed is not None:

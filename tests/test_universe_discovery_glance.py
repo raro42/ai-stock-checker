@@ -453,6 +453,55 @@ def test_universe_discovery_glance_yahoo_fail_error_class(tmp_path) -> None:
     assert "Yahoo fail · inflight · 0/3 · 2×" in held["line_core"]
 
 
+def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
+    tmp_path,
+) -> None:
+    """xang1234 #847/#848: empty survivors ≠ fail-backoff ``retry in …``."""
+    now = datetime(2026, 9, 11, 10, 0, tzinfo=timezone.utc)
+    # Fresh success-age + recent preserved fail stamp (empty survivors).
+    last = (now - timedelta(hours=6)).replace(tzinfo=None).isoformat()
+    fail = (now - timedelta(minutes=10)).replace(tzinfo=None).isoformat()
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps(
+            {
+                "stocks": {"AAPL": {}},
+                "meta": {
+                    "last_yahoo_discovery": last,
+                    "last_yahoo_discovery_status": "failed",
+                    "last_yahoo_discovery_fail": fail,
+                    "last_yahoo_discovery_error": "empty",
+                    "yahoo_discovery_fail_streak": 0,
+                    "last_yahoo_screens_ok": 3,
+                    "last_yahoo_screens_failed": 0,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    g = build_universe_discovery_glance(tmp_path, now=now)
+    assert g["yahoo_fail_error"] == "empty"
+    assert g["yahoo_retry_due"] is False
+    assert g["yahoo_retry_remain_sec"] is None
+    assert "retry in" not in g["line_core"]
+    assert "retry due" not in g["line_core"]
+    assert "held · not spent" not in g["line_core"]
+    assert g["yahoo_fail_error_vs_budget"] == ""
+    assert g["yahoo_fail_streak_vs_budget"] == ""
+    # Stale success-age still speaks retry due (not fail-backoff remain).
+    stale = (now - timedelta(hours=30)).replace(tzinfo=None).isoformat()
+    meta = json.loads((tmp_path / "stock_universe.json").read_text(encoding="utf-8"))
+    meta["meta"]["last_yahoo_discovery"] = stale
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps(meta), encoding="utf-8"
+    )
+    due = build_universe_discovery_glance(tmp_path, now=now)
+    assert due["yahoo_fail_error"] == "empty"
+    assert due["yahoo_retry_due"] is True
+    assert due["yahoo_retry_remain_sec"] is None
+    assert "retry due" in due["line_core"]
+    assert "retry in" not in due["line_core"]
+
+
 def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
     """timeout↔inflight both failed → glance speaks the hidden spend side."""
     now = datetime(2026, 9, 11, 10, 0, tzinfo=timezone.utc)
