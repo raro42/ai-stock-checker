@@ -159,3 +159,44 @@ def test_backtester_init_refuses_bool_knobs():
     assert z.free_legs_per_month == 0
     assert z.max_positions == 0
     assert z.min_hold_bars == 0
+
+
+def test_sharpe_refuses_equity_gap_stitch():
+    """tradermonty #655/#754 + xang1234: NaN/≤0 equity must not invent Sharpe.
+
+    Silent isfinite drop used to stitch across holes (BTC vol / promote
+    refuse-to-shorten peer). Contiguous clean curve still speaks.
+    """
+    from stock_checker.backtester import BacktestResult
+
+    clean = BacktestResult(10_000.0)
+    clean.equity_curve = [10_000.0, 10_100.0, 10_250.0, 10_400.0]
+    clean_sharpe = clean._calculate_sharpe_ratio()
+    assert clean_sharpe != 0.0
+
+    gappy = BacktestResult(10_000.0)
+    gappy.equity_curve = [10_000.0, 10_100.0, float("nan"), 10_400.0]
+    assert gappy._calculate_sharpe_ratio() == 0.0
+
+    wiped = BacktestResult(10_000.0)
+    wiped.equity_curve = [10_000.0, 10_100.0, 0.0, 10_400.0]
+    assert wiped._calculate_sharpe_ratio() == 0.0
+
+    # Drop-stitch would still speak a Sharpe from the sides alone.
+    stitch = BacktestResult(10_000.0)
+    stitch.equity_curve = [10_000.0, 10_100.0, 10_400.0]
+    assert stitch._calculate_sharpe_ratio() != 0.0
+
+
+def test_max_drawdown_refuses_equity_gap_stitch():
+    """Gap/NaN equity must not invent peak→trough DD across a hole."""
+    from stock_checker.backtester import BacktestResult
+
+    clean = BacktestResult(10_000.0)
+    clean.equity_curve = [10_000.0, 12_000.0, 9_000.0, 10_000.0]
+    dd = clean._calculate_max_drawdown()
+    assert dd > 0.0
+
+    gappy = BacktestResult(10_000.0)
+    gappy.equity_curve = [10_000.0, 12_000.0, float("nan"), 9_000.0]
+    assert gappy._calculate_max_drawdown() == 0.0

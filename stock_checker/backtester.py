@@ -119,18 +119,24 @@ class BacktestResult:
         }
 
     def _calculate_sharpe_ratio(self, risk_free_rate: float = 0.02) -> float:
-        """Calculate annualized Sharpe ratio from equity curve."""
+        """Annualized Sharpe from a contiguous usable equity curve.
+
+        Bool/gap/≤0/NaN equity anywhere refuses the **whole** curve (BTC vol
+        ``return_stdev_pct_adjacent`` / promote ``bars_from_closes`` peer).
+        Silent ``isfinite`` drop used to stitch across holes and invent a
+        calm/crash Sharpe. Display/ops honesty only — not a new entry gate.
+        """
         if len(self.equity_curve) < 2:
             return 0.0
 
         equity = np.asarray(self.equity_curve, dtype=float)
-        equity = equity[np.isfinite(equity) & (equity > 0)]
-        if len(equity) < 2:
+        if equity.size < 2 or not np.all(np.isfinite(equity) & (equity > 0)):
             return 0.0
 
         returns = np.diff(equity) / equity[:-1]
-        returns = returns[np.isfinite(returns)]
-        if len(returns) == 0 or float(np.std(returns)) == 0.0:
+        if returns.size == 0 or not np.all(np.isfinite(returns)):
+            return 0.0
+        if float(np.std(returns)) == 0.0:
             return 0.0
 
         mean_return = float(np.mean(returns) * 252)
@@ -139,20 +145,22 @@ class BacktestResult:
         return float(sharpe) if np.isfinite(sharpe) else 0.0
 
     def _calculate_max_drawdown(self) -> float:
-        """Calculate maximum drawdown as a fraction."""
+        """Maximum drawdown as a fraction from a contiguous usable equity curve.
+
+        Gap/NaN equity anywhere refuses the **whole** curve (Sharpe refuse peer).
+        Silent ``isfinite`` drop used to stitch peak→trough across holes.
+        """
         if len(self.equity_curve) < 2:
             return 0.0
 
         equity = np.asarray(self.equity_curve, dtype=float)
-        equity = equity[np.isfinite(equity)]
-        if len(equity) < 2:
+        if equity.size < 2 or not np.all(np.isfinite(equity)):
             return 0.0
 
         running_max = np.maximum.accumulate(equity)
         with np.errstate(divide="ignore", invalid="ignore"):
             drawdown = (equity - running_max) / running_max
-        drawdown = drawdown[np.isfinite(drawdown)]
-        if len(drawdown) == 0:
+        if not np.all(np.isfinite(drawdown)):
             return 0.0
         return float(abs(np.min(drawdown)))
 
