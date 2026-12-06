@@ -11,19 +11,17 @@ from stock_checker.recommender import RecommendationEngine
 
 
 def test_return_stdev_pct_adjacent_refuses_gap_stitch() -> None:
-    """Silent drop across a hole invents continuity; adjacent pairs do not.
+    """Any hole refuses the whole vol window (promote refuse-to-shorten).
 
-    Promote bars_from_closes / regime SMA refuse-to-shorten peer: a mid
-    series NaN must not join 110→50 as one daily return.
+    Adjacent-pair skip still pooled fragmented segments into one regime;
+    mid-series NaN / bool / zero must not invent calm/crash continuity.
     """
-    # Drop-stitch would use [100, 110, 50, 55] and invent a −55% crash.
+    # Drop-stitch or segment-pool would still speak a vol from the sides.
     gappy = [100.0, 110.0, float("nan"), 50.0, 55.0]
-    honest = return_stdev_pct_adjacent(gappy)
+    assert return_stdev_pct_adjacent(gappy) is None
     invent = return_stdev_pct_adjacent([100.0, 110.0, 50.0, 55.0])
-    assert honest is not None
-    assert invent is not None
-    assert honest < invent
-    # Bool / zero / gap endpoints break the pair chain (no True→1.0 stitch).
+    assert invent is not None and invent > 0.0
+    # Bool / zero / gap refuse the whole series (no True→1.0 stitch).
     assert return_stdev_pct_adjacent([100.0, True, 110.0]) is None
     assert return_stdev_pct_adjacent([100.0, 0.0, 110.0]) is None
     assert return_stdev_pct_adjacent([100.0]) is None

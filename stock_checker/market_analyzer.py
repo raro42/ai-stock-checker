@@ -69,22 +69,22 @@ def _info_volume(raw: object) -> Optional[float]:
 def return_stdev_pct_adjacent(
     closes: object,
 ) -> Optional[float]:
-    """Sample stdev of daily returns ×100 from *adjacent* usable closes.
+    """Sample stdev of daily returns ×100 from a contiguous usable series.
 
-    Bool/gap/zero/NaN slots are skipped as pair endpoints — never dropped
-    so a later close stitches across a Yahoo hole (promote
-    ``bars_from_closes`` refuse-to-shorten / regime SMA peer). Returns
-    None when fewer than one adjacent pair is usable. Display/ops honesty
-    only — not a new entry gate.
+    Bool/gap/zero/NaN anywhere refuses the **whole** window (promote
+    ``bars_from_closes`` refuse-to-shorten / regime SMA peer). Adjacent-pair
+    skip used to pool returns from fragmented segments after a Yahoo hole
+    and invent a single-regime vol. Returns None when any slot is unusable
+    or fewer than one adjacent pair remains. Display/ops honesty only —
+    not a new entry gate.
     """
     if not isinstance(closes, (list, tuple)):
+        return None
+    if any(not _valid_close(raw) for raw in closes):
         return None
     rets: List[float] = []
     prev: Optional[float] = None
     for raw in closes:
-        if not _valid_close(raw):
-            prev = None
-            continue
         cur = float(raw)  # type: ignore[arg-type]
         if prev is not None and prev != 0.0:
             rets.append((cur - prev) / prev)
@@ -205,9 +205,9 @@ class MarketAnalyzer:
             if change_pct is None:
                 raise ValueError("No usable Bitcoin 30d change available")
 
-            # Adjacent-pair vol only — silent drop used to stitch across
-            # Yahoo holes and invent champion-style continuity (promote
-            # bars_from_closes / regime SMA refuse-to-shorten peer).
+            # Contiguous window only — any Yahoo hole refuses vol (promote
+            # bars_from_closes refuse-to-shorten peer). Adjacent-pair skip
+            # still pooled fragmented segments into one regime invent.
             volatility = return_stdev_pct_adjacent(hist["Close"].tolist())
 
             # Join-bounded quote — hung Yahoo ≠ calm BTC hang (#904/#905).
