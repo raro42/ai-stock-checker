@@ -1745,6 +1745,70 @@ def chart_price_bars_glance(
     }
 
 
+def _chart_point_ts(idx: object) -> datetime:
+    """UTC timestamp for a Yahoo hist index (fallback: now UTC)."""
+    try:
+        to_py = getattr(idx, "to_pydatetime", None)
+        raw = to_py() if callable(to_py) else idx
+        if isinstance(raw, datetime):
+            if raw.tzinfo is None:
+                return raw.replace(tzinfo=timezone.utc)
+            return raw.astimezone(timezone.utc)
+    except Exception:
+        pass
+    return datetime.now(timezone.utc)
+
+
+def _chart_points_from_hist(
+    hist: Any, *, interval: object = "1d"
+) -> list[dict[str, Any]]:
+    """Build chart close points from a Yahoo history frame.
+
+    Daily intervals (`1d`): same calendar day keeps the **last** finite close
+    — xang1234 align_closes peer after CLI/fetcher OHLCV left Charts
+    ``iterrows`` open to mixed-tz / duplicate phantom days. Intraday keeps
+    every finite close (calendar collapse would destroy the series).
+    """
+    from stock_checker.market_regime import (
+        calendar_day_key,
+        is_daily_yahoo_interval,
+    )
+
+    if hist is None or getattr(hist, "empty", True):
+        return []
+    try:
+        iterator = hist.iterrows()
+    except (TypeError, AttributeError, ValueError):
+        return []
+
+    daily = is_daily_yahoo_interval(interval)
+    by_day: dict[str, dict[str, Any]] = {}
+    ordered: list[dict[str, Any]] = []
+
+    for i, (idx, row) in enumerate(iterator):
+        get = row.get if hasattr(row, "get") else None
+        if get is None:
+            continue
+        close = _finite(get("Close"), default=float("nan"))
+        if not math.isfinite(close):
+            continue
+        point = {
+            "t": _chart_point_ts(idx).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "close": round(close, 6),
+        }
+        if not daily:
+            ordered.append(point)
+            continue
+        day = calendar_day_key(idx)
+        if day is None:
+            day = f"_{i}"
+        by_day[day] = point
+
+    if daily:
+        return [by_day[d] for d in sorted(by_day)]
+    return ordered
+
+
 def fetch_price_history(
     symbol: str,
     data_dir: Path,
@@ -1785,22 +1849,7 @@ def fetch_price_history(
         hist = fetch_yfinance_history(
             symbol, period=period, interval=interval
         )
-        points: list[dict[str, Any]] = []
-        if hist is not None and not hist.empty:
-            for idx, row in hist.iterrows():
-                try:
-                    ts = idx.to_pydatetime().astimezone(timezone.utc)
-                except Exception:
-                    ts = datetime.now(timezone.utc)
-                close = _finite(row.get("Close"), default=float("nan"))
-                if not math.isfinite(close):
-                    continue
-                points.append(
-                    {
-                        "t": ts.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                        "close": round(close, 6),
-                    }
-                )
+        points = _chart_points_from_hist(hist, interval=interval)
         if points:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(

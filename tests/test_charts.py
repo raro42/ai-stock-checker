@@ -2155,6 +2155,36 @@ def test_price_history_skips_nan(tmp_path: Path, monkeypatch):
     assert all(p["close"] == p["close"] for p in pts)  # no NaN
 
 
+def test_chart_points_from_hist_dedupes_daily_calendar_days():
+    """xang1234 align_closes: Charts daily live points keep last same-day close."""
+    from datetime import datetime, timedelta, timezone
+
+    import pandas as pd
+
+    from openbb_backend.charts import _chart_points_from_hist
+
+    utc = timezone.utc
+    ny = timezone(timedelta(hours=-5))
+    frame = pd.DataFrame(
+        {"Close": [9.0, 10.0, 10.5, 11.0]},
+        index=[
+            datetime(2024, 1, 1),
+            datetime(2024, 1, 2, tzinfo=utc),
+            datetime(2024, 1, 2, tzinfo=ny),
+            datetime(2024, 1, 3),
+        ],
+    )
+    daily = _chart_points_from_hist(frame, interval="1d")
+    assert len(daily) == 3
+    assert [p["close"] for p in daily] == [9.0, 10.5, 11.0]
+    # Last same-day stamp wins (NY 2024-01-02 00:00 → 05:00Z).
+    assert daily[1]["t"] == "2024-01-02T05:00:00Z"
+    # Intraday keeps every finite close (no calendar collapse).
+    intra = _chart_points_from_hist(frame, interval="15m")
+    assert len(intra) == 4
+    assert [p["close"] for p in intra] == [9.0, 10.0, 10.5, 11.0]
+
+
 def test_price_history_lean_fallback_non_object_cache(tmp_path: Path, monkeypatch):
     """xang1234 #498: parseable non-object chart cache → empty, not crash."""
     from openbb_backend.charts import fetch_price_history
