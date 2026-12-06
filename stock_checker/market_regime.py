@@ -365,6 +365,99 @@ def volumes_from_yfinance_frame(hist: Any) -> list[float]:
     return column_from_yfinance_frame(hist, "Volume", coerce=_vol_or_nan)
 
 
+def _hist_row_date(idx: object) -> Optional[datetime]:
+    """Wall-clock naive datetime for a Yahoo index stamp (or None)."""
+    if isinstance(idx, datetime):
+        dt = idx
+    elif hasattr(idx, "to_pydatetime"):
+        try:
+            converted = idx.to_pydatetime()
+        except (TypeError, ValueError, AttributeError, OverflowError):
+            return None
+        if not isinstance(converted, datetime):
+            return None
+        dt = converted
+    else:
+        return None
+    if dt.tzinfo is not None:
+        dt = dt.replace(tzinfo=None)
+    return dt
+
+
+def ohlcv_bars_from_yfinance_frame(
+    hist: Any,
+    *,
+    calendar_day: bool = True,
+) -> list[dict[str, Any]]:
+    """Build coerced OHLCV bars from a Yahoo history DataFrame.
+
+    When ``calendar_day`` (daily intervals): same calendar day keeps the
+    **last full bar** — xang1234 align_closes peer after Close/Volume-only
+    helpers left CLI backtest ``iterrows`` open to mixed-tz / duplicate
+    phantom days. Full-bar last-wins (not column-wise mix) so Open/High/Low
+    stay paired with the Close that ``closes_from_yfinance_frame`` keeps.
+    Bad last stamp of a day drops that day (no silent fall-back to an
+    earlier good stamp). Intraday (``calendar_day=False``) keeps every
+    coerced row in order.
+    """
+    from stock_checker.technical_indicators import coerce_ohlcv_bar
+
+    if hist is None or getattr(hist, "empty", True):
+        return []
+    try:
+        iterator = hist.iterrows()
+    except (TypeError, AttributeError, ValueError):
+        return []
+
+    # day_key → last (date, open, high, low, close, volume)
+    by_day: dict[str, tuple[Any, object, object, object, object, object]] = {}
+    ordered: list[tuple[Any, object, object, object, object, object]] = []
+
+    for i, (idx, row) in enumerate(iterator):
+        get = row.get if hasattr(row, "get") else None
+        if get is None:
+            continue
+        open_ = get("Open")
+        high = get("High")
+        low = get("Low")
+        close = get("Close")
+        vol = get("Volume")
+        date_val = _hist_row_date(idx)
+        raw = (date_val, open_, high, low, close, vol)
+        if not calendar_day:
+            ordered.append(raw)
+            continue
+        day = calendar_day_key(idx)
+        if day is None:
+            day = f"_{i}"
+        by_day[day] = raw
+
+    raw_rows = (
+        [by_day[d] for d in sorted(by_day)] if calendar_day else ordered
+    )
+    bars: list[dict[str, Any]] = []
+    for date_val, open_, high, low, close, vol in raw_rows:
+        bar = coerce_ohlcv_bar(
+            open_=open_,
+            high=high,
+            low=low,
+            close=close,
+            volume=vol,
+            date=date_val,
+        )
+        if bar is not None:
+            bars.append(bar)
+    return bars
+
+
+def is_daily_yahoo_interval(interval: object) -> bool:
+    """True for Yahoo daily bar intervals (calendar-day align applies)."""
+    if interval is None or isinstance(interval, bool):
+        return False
+    s = str(interval).strip().lower()
+    return s in {"1d", "1day", "d", "day"}
+
+
 def closes_from_yfinance_hist(hist_data: dict[str, Any]) -> list[float]:
     """Extract chronological closes from StockFetcher.get_historical_data payload.
 

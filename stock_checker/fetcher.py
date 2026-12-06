@@ -298,9 +298,13 @@ class StockFetcher:
 
             # Calendar-day last-wins then contiguous refuse — mixed-tz /
             # duplicate Yahoo stamps must not invent phantom daily bars into
-            # summary % / avg (xang1234 align_closes; MarketAnalyzer peer).
+            # summary % / avg / payload (xang1234 align_closes; MarketAnalyzer
+            # peer). Daily intervals also rebuild ``data`` from full-bar
+            # last-wins so CLI/regime consumers are not left with raw dups.
             from .market_regime import (
+                calendar_day_key,
                 closes_from_yfinance_frame,
+                is_daily_yahoo_interval,
                 volumes_from_yfinance_frame,
             )
 
@@ -328,15 +332,36 @@ class StockFetcher:
                         if _finite_signed(mean_vol):
                             avg_volume = float(mean_vol)
 
+            daily = is_daily_yahoo_interval(interval)
+            if daily:
+                # Full-row last-wins (keep Close-only frames); do not drop
+                # days that fail OHLC coerce — backtest uses ohlcv helper.
+                by_day: dict = {}
+                for i, (idx, row) in enumerate(hist.iterrows()):
+                    day = calendar_day_key(idx)
+                    if day is None:
+                        day = f"_{i}"
+                    by_day[day] = row.to_dict() if hasattr(row, "to_dict") else dict(row)
+                data = {d: by_day[d] for d in sorted(by_day)}
+                keys = list(data.keys())
+                start_date = keys[0] if keys else str(hist.index[0])
+                end_date = keys[-1] if keys else str(hist.index[-1])
+                num_records = len(data)
+            else:
+                data = hist.to_dict(orient="index")
+                start_date = str(hist.index[0])
+                end_date = str(hist.index[-1])
+                num_records = len(hist)
+
             return {
                 "symbol": symbol.upper(),
                 "period": period,
                 "interval": interval,
-                "data": hist.to_dict(orient="index"),
+                "data": data,
                 "summary": {
-                    "start_date": str(hist.index[0]),
-                    "end_date": str(hist.index[-1]),
-                    "num_records": len(hist),
+                    "start_date": start_date,
+                    "end_date": end_date,
+                    "num_records": num_records,
                     "avg_volume": avg_volume,
                     "price_change": price_change,
                     "price_change_pct": price_change_pct,

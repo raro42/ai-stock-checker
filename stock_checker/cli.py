@@ -15,7 +15,6 @@ from stock_checker.technical_indicators import (
     coerce_pe,
     _valid_volume,
     coerce_nonneg,
-    coerce_ohlcv_bar,
 )
 
 
@@ -257,6 +256,10 @@ def cmd_movers(args):
 def cmd_backtest(args):
     """Run a simple SMA momentum backtest for one or more symbols."""
     from stock_checker.backtester import Backtester, momentum_cross_strategy
+    from stock_checker.market_regime import (
+        is_daily_yahoo_interval,
+        ohlcv_bars_from_yfinance_frame,
+    )
     from stock_checker.strategy_signals import multi_timeframe_momentum_strategy
     from stock_checker.yfinance_history import fetch_yfinance_history
 
@@ -267,6 +270,7 @@ def cmd_backtest(args):
     )
     symbols = [s.upper() for s in args.symbols]
     historical = {}
+    calendar_day = is_daily_yahoo_interval(args.interval)
     for symbol in symbols:
         try:
             # Join-bounded — hung Yahoo ≠ calm CLI hang (tradermonty #904/#905).
@@ -282,19 +286,11 @@ def cmd_backtest(args):
         if hist is None or getattr(hist, "empty", True):
             print(f"Error: no history for {symbol}", file=sys.stderr)
             return 1
-        bars = []
-        for idx, row in hist.iterrows():
-            vol = row["Volume"] if "Volume" in row.index else None
-            bar = coerce_ohlcv_bar(
-                open_=row["Open"],
-                high=row["High"],
-                low=row["Low"],
-                close=row["Close"],
-                volume=vol,
-                date=idx.to_pydatetime().replace(tzinfo=None),
-            )
-            if bar is not None:
-                bars.append(bar)
+        # Daily: calendar-day last-wins OHLCV (xang1234 align_closes) so
+        # mixed-tz / duplicate stamps cannot invent phantom backtest days.
+        bars = ohlcv_bars_from_yfinance_frame(
+            hist, calendar_day=calendar_day
+        )
         if not bars:
             print(f"Error: no usable bars for {symbol}", file=sys.stderr)
             return 1

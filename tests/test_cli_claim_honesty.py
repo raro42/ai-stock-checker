@@ -186,6 +186,35 @@ def test_historical_summary_keeps_real_flat_zero(monkeypatch):
     assert "Change %:         0.00%" in text
 
 
+def test_historical_data_dedupes_mixed_tz_same_day(monkeypatch):
+    """xang1234 align_closes: daily payload num_records is calendar days."""
+    from datetime import datetime, timedelta, timezone
+
+    utc = timezone.utc
+    ny = timezone(timedelta(hours=-5))
+    hist = pd.DataFrame(
+        {
+            "Close": [9.0, 10.0, 10.5, 11.0],
+            "Volume": [100.0, 200.0, 250.0, 300.0],
+        },
+        index=[
+            datetime(2024, 1, 1),
+            datetime(2024, 1, 2, tzinfo=utc),
+            datetime(2024, 1, 2, tzinfo=ny),
+            datetime(2024, 1, 3),
+        ],
+    )
+    monkeypatch.setattr(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        lambda *_a, **_k: hist,
+    )
+    out = StockFetcher().get_historical_data("AAPL", period="5d", interval="1d")
+    assert out["summary"]["num_records"] == 3
+    assert len(out["data"]) == 3
+    # Last same-day stamp wins Close.
+    assert out["data"]["2024-01-02"]["Close"] == 10.5
+
+
 def test_historical_avg_volume_refuses_gap_stitch(monkeypatch):
     """tradermonty #655/#754 + xang1234: volume holes must not invent avg.
 
