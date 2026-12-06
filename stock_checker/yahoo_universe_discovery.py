@@ -2397,6 +2397,32 @@ def yahoo_discovery_due_from_meta(
         return True
 
 
+def renew_yahoo_screen_claim(
+    screen: str,
+    worker: threading.Thread,
+    *,
+    now: float | None = None,
+) -> bool:
+    """Extend an active Yahoo screen claim while the caller still owns it.
+
+    xang1234 #847 half-open probe lease renew: a slow-but-alive ``yf.screen``
+    must not outlive its claim TTL mid-join, or ``release_dead`` / a second
+    spend can treat the owner as a stale zombie and start a parallel fetch.
+    Only the held worker identity renews (stale token → False).
+    """
+    screen_key = str(screen or "").strip() or "screen"
+    clock = time.monotonic() if now is None else float(now)
+    with _yahoo_screen_inflight_lock:
+        held = _yahoo_screen_inflight.get(screen_key)
+        if held is None:
+            return False
+        held_worker, _started = held
+        if held_worker is not worker or not worker.is_alive():
+            return False
+        _yahoo_screen_inflight[screen_key] = (worker, clock)
+        return True
+
+
 def release_dead_yahoo_screen_claims(
     *,
     max_age_sec: float | None = None,
@@ -2525,8 +2551,24 @@ def fetch_yahoo_screen_symbols(
             _yahoo_screen_inflight.pop(screen_key, None)
         _yahoo_screen_inflight[screen_key] = (worker, time.monotonic())
     worker.start()
+    # xang1234 #847: renew half-open probe lease during slow joins so a
+    # timeout > claim/2 cannot outlive the TTL before resolve (default
+    # 20s join / 120s claim never renews — interval is claim/2).
+    renew_interval = max(float(claim_ceiling) / 2.0, 0.5)
     try:
-        worker.join(timeout=float(limit))
+        deadline = time.monotonic() + float(limit)
+        renewed_at = time.monotonic()
+        while worker.is_alive():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            slice_sec = min(remaining, renew_interval)
+            worker.join(timeout=float(slice_sec))
+            if not worker.is_alive():
+                break
+            if time.monotonic() - renewed_at >= renew_interval:
+                renew_yahoo_screen_claim(screen_key, worker)
+                renewed_at = time.monotonic()
         if worker.is_alive():
             raise TimeoutError(
                 f"yahoo screen {screen_key} timed out after {limit}s"

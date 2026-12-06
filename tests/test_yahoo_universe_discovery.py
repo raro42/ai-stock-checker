@@ -2088,6 +2088,101 @@ def test_yahoo_discovery_claim_drop_reason_lead_bands():
     )
 
 
+def test_renew_yahoo_screen_claim_extends_active_lease():
+    """xang1234 #847: owner renew resets claim age; stale owner rejected."""
+    import threading
+    import time
+
+    from stock_checker import yahoo_universe_discovery as yud
+
+    release = threading.Event()
+
+    def _hang() -> None:
+        release.wait(5)
+
+    worker = threading.Thread(target=_hang, daemon=True)
+    other = threading.Thread(target=_hang, daemon=True)
+    worker.start()
+    other.start()
+    try:
+        with yud._yahoo_screen_inflight_lock:
+            yud._yahoo_screen_inflight.clear()
+            yud._yahoo_screen_inflight["renew_probe"] = (
+                worker,
+                time.monotonic() - 80.0,
+            )
+        assert yud.renew_yahoo_screen_claim("renew_probe", worker) is True
+        with yud._yahoo_screen_inflight_lock:
+            held = yud._yahoo_screen_inflight["renew_probe"]
+            assert held[0] is worker
+            # Fresh stamp — well inside a 120s TTL.
+            assert time.monotonic() - float(held[1]) < 2.0
+        # Wrong owner / missing key cannot steal the lease.
+        assert yud.renew_yahoo_screen_claim("renew_probe", other) is False
+        assert yud.renew_yahoo_screen_claim("missing", worker) is False
+        # After renew, release_dead must not treat the owner as stale.
+        assert yud.release_dead_yahoo_screen_claims(max_age_sec=60.0) == (
+            0,
+            0,
+            0,
+        )
+        with yud._yahoo_screen_inflight_lock:
+            assert "renew_probe" in yud._yahoo_screen_inflight
+    finally:
+        release.set()
+        worker.join(1)
+        other.join(1)
+        with yud._yahoo_screen_inflight_lock:
+            yud._yahoo_screen_inflight.clear()
+
+
+def test_fetch_yahoo_screen_renews_claim_during_slow_join(monkeypatch):
+    """xang1234 #847: join longer than claim/2 renews before resolve."""
+    import threading
+
+    from stock_checker import yahoo_universe_discovery as yud
+
+    renews = {"n": 0}
+    real_renew = yud.renew_yahoo_screen_claim
+
+    def tracked_renew(screen, worker, *, now=None):
+        renews["n"] += 1
+        return real_renew(screen, worker, now=now)
+
+    monkeypatch.setattr(yud, "renew_yahoo_screen_claim", tracked_renew)
+
+    class _YF:
+        @staticmethod
+        def screen(screen, count=25):
+            # Hang past one renew slice (claim_max=2 → interval 1s).
+            threading.Event().wait(2.2)
+            return {
+                "quotes": [
+                    {"symbol": "MSFT"},
+                    {"symbol": "AAPL"},
+                    {"symbol": "NVDA"},
+                    {"symbol": "GOOG"},
+                    {"symbol": "AMZN"},
+                ]
+            }
+
+    monkeypatch.setitem(__import__("sys").modules, "yfinance", _YF)
+    try:
+        out = yud.fetch_yahoo_screen_symbols(
+            "slow_renew",
+            count=5,
+            timeout_sec=5,
+            claim_max_sec=2,
+        )
+        assert "MSFT" in out
+        assert renews["n"] >= 1
+        with yud._yahoo_screen_inflight_lock:
+            assert "slow_renew" not in yud._yahoo_screen_inflight
+    finally:
+        with yud._yahoo_screen_inflight_lock:
+            yud._yahoo_screen_inflight.clear()
+
+
 def test_release_dead_yahoo_screen_claims_drops_finished():
     """xang1234 #726: finished worker must not keep a claim."""
     import threading
