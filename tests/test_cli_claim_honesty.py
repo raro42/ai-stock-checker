@@ -257,3 +257,74 @@ def test_historical_avg_volume_refuses_gap_stitch(monkeypatch):
         StockFetcher().get_historical_data("AAPL", period="5d")["summary"]["avg_volume"]
         is None
     )
+
+
+def test_historical_price_change_refuses_gap_stitch(monkeypatch):
+    """tradermonty #655/#754 + xang1234: close holes must not invent period %.
+
+    Endpoints-only first→last used to stitch across Yahoo mid-series gaps
+    (avg_volume / BTC vol / Sharpe equity refuse-any-gap peer). Contiguous
+    clean window still speaks.
+    """
+    idx = pd.to_datetime(["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"])
+    clean = pd.DataFrame(
+        {
+            "Close": [100.0, 101.0, 102.0, 110.0],
+            "Volume": [1_000.0, 1_200.0, 1_100.0, 1_300.0],
+        },
+        index=idx,
+    )
+    monkeypatch.setattr(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        lambda *_a, **_k: clean,
+    )
+    clean_sum = StockFetcher().get_historical_data("AAPL", period="5d")["summary"]
+    assert clean_sum["price_change"] == pytest.approx(10.0)
+    assert clean_sum["price_change_pct"] == pytest.approx(10.0)
+
+    gappy = pd.DataFrame(
+        {
+            "Close": [100.0, float("nan"), 102.0, 110.0],
+            "Volume": [1_000.0, 1_200.0, 1_100.0, 1_300.0],
+        },
+        index=idx,
+    )
+    monkeypatch.setattr(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        lambda *_a, **_k: gappy,
+    )
+    gap_sum = StockFetcher().get_historical_data("AAPL", period="5d")["summary"]
+    assert gap_sum["price_change"] is None
+    assert gap_sum["price_change_pct"] is None
+    # Volume window still clean — avg stays honest independently.
+    assert gap_sum["avg_volume"] == pytest.approx(1_150.0)
+
+    bool_hole = pd.DataFrame(
+        {
+            "Close": [100.0, True, 110.0],
+            "Volume": [1_000.0, 1_100.0, 1_300.0],
+        },
+        index=idx[:3],
+    )
+    monkeypatch.setattr(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        lambda *_a, **_k: bool_hole,
+    )
+    bool_sum = StockFetcher().get_historical_data("AAPL", period="5d")["summary"]
+    assert bool_sum["price_change"] is None
+    assert bool_sum["price_change_pct"] is None
+
+    zero_hole = pd.DataFrame(
+        {
+            "Close": [100.0, 0.0, 110.0],
+            "Volume": [1_000.0, 1_100.0, 1_300.0],
+        },
+        index=idx[:3],
+    )
+    monkeypatch.setattr(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        lambda *_a, **_k: zero_hole,
+    )
+    zero_sum = StockFetcher().get_historical_data("AAPL", period="5d")["summary"]
+    assert zero_sum["price_change"] is None
+    assert zero_sum["price_change_pct"] is None

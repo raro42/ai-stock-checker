@@ -296,14 +296,15 @@ class StockFetcher:
             if hist is None or getattr(hist, "empty", True):
                 raise ValueError(f"No historical data found for {symbol}")
 
-            # tradermonty #655/#798 + xang1234/portfolio AI: never float(bool)/
-            # empty-mean invent $1 marks · flat 0% · avg volume True→1.
-            first_close = hist["Close"].iloc[0]
-            last_close = hist["Close"].iloc[-1]
+            # Contiguous window only — any Yahoo close hole refuses first→last
+            # change (BTC vol / promote bars / Sharpe equity refuse-any-gap peer).
+            # Endpoints-only used to stitch across mid-series gaps and invent
+            # a calm period return from the remaining prints.
             price_change = None
             price_change_pct = None
-            if _valid_close(first_close) and _valid_close(last_close):
-                c0, c1 = float(first_close), float(last_close)
+            raw_closes = hist["Close"].tolist()
+            if raw_closes and not any(not _valid_close(c) for c in raw_closes):
+                c0, c1 = float(raw_closes[0]), float(raw_closes[-1])
                 price_change = c1 - c0
                 pct = daily_pct_change(c1, c0)
                 if pct is not None:
