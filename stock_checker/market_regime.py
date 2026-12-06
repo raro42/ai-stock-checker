@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, Optional, Sequence, Tuple
+from typing import Any, Callable, Optional, Sequence, Tuple
 
 from stock_checker.technical_indicators import coerce_nonneg_int
 
@@ -298,6 +298,71 @@ def calendar_day_key(raw: object) -> Optional[str]:
         # "2024-01-02 00:00:00-05:00" / ISO → calendar prefix
         return s[:10]
     return None
+
+
+def column_from_yfinance_frame(
+    hist: Any,
+    column: str,
+    *,
+    coerce: Callable[[object], float],
+) -> list[float]:
+    """Calendar-day last-wins series from a Yahoo history DataFrame column.
+
+    xang1234 ``align_closes`` (284186d / d731da6): mixed-tz / duplicate index
+    stamps must not invent phantom daily bars into analyzer period-% / vol or
+    fetcher hist summaries. Same calendar day keeps the **last** print.
+    Missing/unreadable index falls back to positional keys (no silent drop).
+    """
+    if hist is None:
+        return []
+    try:
+        col = hist[column]
+    except (KeyError, TypeError, IndexError):
+        return []
+    try:
+        vals = col.tolist() if hasattr(col, "tolist") else list(col)
+    except (TypeError, ValueError, AttributeError):
+        return []
+    if not vals:
+        return []
+    index = getattr(hist, "index", None)
+    by_day: dict[str, float] = {}
+    for i, raw in enumerate(vals):
+        key: object = i
+        if index is not None:
+            try:
+                key = index[i]
+            except (IndexError, KeyError, TypeError):
+                key = i
+        day = calendar_day_key(key)
+        if day is None:
+            day = f"_{i}"
+        by_day[day] = coerce(raw)
+    return [by_day[d] for d in sorted(by_day)]
+
+
+def closes_from_yfinance_frame(hist: Any) -> list[float]:
+    """Daily Close series from a Yahoo frame (calendar-day last-wins)."""
+    return column_from_yfinance_frame(hist, "Close", coerce=_close_or_nan)
+
+
+def volumes_from_yfinance_frame(hist: Any) -> list[float]:
+    """Daily Volume series from a Yahoo frame (calendar-day last-wins).
+
+    Invalid / missing / negative volumes keep a ``nan`` slot (zero prints ok)
+    so avg_volume refuse-any-gap stays honest after same-day stamp collapse.
+    """
+    from stock_checker.technical_indicators import _valid_volume
+
+    def _vol_or_nan(raw: object) -> float:
+        if not _valid_volume(raw):
+            return float("nan")
+        try:
+            return float(raw)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            return float("nan")
+
+    return column_from_yfinance_frame(hist, "Volume", coerce=_vol_or_nan)
 
 
 def closes_from_yfinance_hist(hist_data: dict[str, Any]) -> list[float]:

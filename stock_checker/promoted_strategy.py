@@ -155,28 +155,14 @@ def load_daily_closes_yfinance(symbol: str, *, period: str = "1y") -> List[float
     """
     try:
         from stock_checker.yfinance_history import fetch_yfinance_history
-        from stock_checker.market_regime import calendar_day_key
+        from stock_checker.market_regime import closes_from_yfinance_frame
     except ImportError:
         return []
     try:
         hist = fetch_yfinance_history(symbol, period=period, interval="1d")
         if hist is None or getattr(hist, "empty", True):
             return []
-        by_day: Dict[str, float] = {}
-        closes = hist["Close"].tolist()
-        for i, x in enumerate(closes):
-            try:
-                key = hist.index[i]
-            except (IndexError, KeyError, TypeError):
-                key = i
-            day = calendar_day_key(key)
-            if day is None:
-                day = f"_{i}"
-            if _valid_close(x):
-                by_day[day] = float(x)
-            else:
-                by_day[day] = float("nan")
-        return [by_day[d] for d in sorted(by_day)]
+        return closes_from_yfinance_frame(hist)
     except Exception:
         return []
 

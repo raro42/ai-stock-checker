@@ -296,13 +296,17 @@ class StockFetcher:
             if hist is None or getattr(hist, "empty", True):
                 raise ValueError(f"No historical data found for {symbol}")
 
-            # Contiguous window only — any Yahoo close hole refuses first→last
-            # change (BTC vol / promote bars / Sharpe equity refuse-any-gap peer).
-            # Endpoints-only used to stitch across mid-series gaps and invent
-            # a calm period return from the remaining prints.
+            # Calendar-day last-wins then contiguous refuse — mixed-tz /
+            # duplicate Yahoo stamps must not invent phantom daily bars into
+            # summary % / avg (xang1234 align_closes; MarketAnalyzer peer).
+            from .market_regime import (
+                closes_from_yfinance_frame,
+                volumes_from_yfinance_frame,
+            )
+
             price_change = None
             price_change_pct = None
-            raw_closes = hist["Close"].tolist()
+            raw_closes = closes_from_yfinance_frame(hist)
             if raw_closes and not any(not _valid_close(c) for c in raw_closes):
                 c0, c1 = float(raw_closes[0]), float(raw_closes[-1])
                 price_change = c1 - c0
@@ -315,9 +319,9 @@ class StockFetcher:
             # Silent filter-then-mean used to stitch across gaps and invent
             # a calm average from the remaining prints.
             avg_volume = None
-            if "Volume" in hist.columns and len(hist) > 0:
-                raw_vols = hist["Volume"].tolist()
-                if not any(not _valid_volume(v) for v in raw_vols):
+            if "Volume" in getattr(hist, "columns", ()):
+                raw_vols = volumes_from_yfinance_frame(hist)
+                if raw_vols and not any(not _valid_volume(v) for v in raw_vols):
                     vols = [float(v) for v in raw_vols]
                     if vols:
                         mean_vol = sum(vols) / len(vols)

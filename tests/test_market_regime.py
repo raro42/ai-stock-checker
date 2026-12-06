@@ -161,6 +161,35 @@ def test_closes_from_yfinance_hist_dedupes_duplicate_dates():
     assert closes_from_yfinance_hist(hist) == [9.0, 10.25, 11.0]
 
 
+def test_closes_from_yfinance_frame_dedupes_mixed_tz():
+    """xang1234 align_closes: DataFrame Close path (analyzer/fetcher peer)."""
+    from datetime import datetime, timedelta, timezone
+
+    import pandas as pd
+
+    from stock_checker.market_regime import (
+        closes_from_yfinance_frame,
+        volumes_from_yfinance_frame,
+    )
+
+    utc = timezone.utc
+    ny = timezone(timedelta(hours=-5))
+    frame = pd.DataFrame(
+        {
+            "Close": [9.0, 10.0, 10.5, 11.0],
+            "Volume": [100.0, 200.0, 250.0, 300.0],
+        },
+        index=[
+            datetime(2024, 1, 1),
+            datetime(2024, 1, 2, tzinfo=utc),
+            datetime(2024, 1, 2, tzinfo=ny),
+            datetime(2024, 1, 3),
+        ],
+    )
+    assert closes_from_yfinance_frame(frame) == [9.0, 10.5, 11.0]
+    assert volumes_from_yfinance_frame(frame) == [100.0, 250.0, 300.0]
+
+
 def test_regime_analogue_rejects_weak_or_incomplete():
     # Far enough from the average to name the heuristic sleeve.
     assert regime_analogue_label(REGIME_ON, 110.0, 100.0) == "risk_on · heuristic"

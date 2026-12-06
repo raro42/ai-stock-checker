@@ -209,6 +209,46 @@ def test_get_period_change_unavailable_not_flat_zero(monkeypatch) -> None:
     assert analyzer._get_period_change("AAPL", "1d") is None
 
 
+def test_get_period_change_dedupes_mixed_tz_same_day(monkeypatch) -> None:
+    """xang1234 align_closes: same-day stamps must not invent period % bars."""
+    from datetime import datetime, timedelta, timezone
+
+    import pandas as pd
+
+    analyzer = MarketAnalyzer()
+    utc = timezone.utc
+    ny = timezone(timedelta(hours=-5))
+    # Four index rows → three calendar days (100 → 110 → 120 = +20%).
+    frame = pd.DataFrame(
+        {"Close": [100.0, 105.0, 110.0, 120.0]},
+        index=[
+            datetime(2024, 1, 1),
+            datetime(2024, 1, 2, tzinfo=utc),
+            datetime(2024, 1, 2, tzinfo=ny),
+            datetime(2024, 1, 3),
+        ],
+    )
+    monkeypatch.setattr(
+        "stock_checker.market_analyzer.fetch_yfinance_history",
+        lambda *_a, **_k: frame,
+    )
+    assert analyzer._get_period_change("AAPL", "5d") == 20.0
+
+    # Two stamps, one calendar day → refuse (len after dedupe < 2).
+    same_day = pd.DataFrame(
+        {"Close": [100.0, 110.0]},
+        index=[
+            datetime(2024, 1, 2, tzinfo=utc),
+            datetime(2024, 1, 2, tzinfo=ny),
+        ],
+    )
+    monkeypatch.setattr(
+        "stock_checker.market_analyzer.fetch_yfinance_history",
+        lambda *_a, **_k: same_day,
+    )
+    assert analyzer._get_period_change("AAPL", "1d") is None
+
+
 def test_get_period_change_refuses_mid_series_gap(monkeypatch) -> None:
     """Mid-series NaN must not invent calm endpoints-only period %."""
     analyzer = MarketAnalyzer()

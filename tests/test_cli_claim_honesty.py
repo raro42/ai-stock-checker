@@ -328,3 +328,36 @@ def test_historical_price_change_refuses_gap_stitch(monkeypatch):
     zero_sum = StockFetcher().get_historical_data("AAPL", period="5d")["summary"]
     assert zero_sum["price_change"] is None
     assert zero_sum["price_change_pct"] is None
+
+
+def test_historical_summary_dedupes_mixed_tz_same_day(monkeypatch):
+    """xang1234 align_closes: summary % / avg use calendar-day last-wins.
+
+    Two same-day stamps must not invent a phantom daily bar into period
+    change or volume mean (MarketAnalyzer / promote frame peer).
+    """
+    from datetime import datetime, timedelta, timezone
+
+    utc = timezone.utc
+    ny = timezone(timedelta(hours=-5))
+    frame = pd.DataFrame(
+        {
+            "Close": [100.0, 105.0, 110.0, 120.0],
+            "Volume": [1_000.0, 1_100.0, 1_300.0, 1_200.0],
+        },
+        index=[
+            datetime(2024, 1, 1),
+            datetime(2024, 1, 2, tzinfo=utc),
+            datetime(2024, 1, 2, tzinfo=ny),  # same day wins → 110 / 1300
+            datetime(2024, 1, 3),
+        ],
+    )
+    monkeypatch.setattr(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        lambda *_a, **_k: frame,
+    )
+    summary = StockFetcher().get_historical_data("AAPL", period="5d")["summary"]
+    # Deduped closes: 100 → 110 → 120 (not 100→120 across four phantom bars).
+    assert summary["price_change"] == pytest.approx(20.0)
+    assert summary["price_change_pct"] == pytest.approx(20.0)
+    assert summary["avg_volume"] == pytest.approx((1000.0 + 1300.0 + 1200.0) / 3.0)

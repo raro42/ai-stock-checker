@@ -15,6 +15,7 @@ from stock_checker.technical_indicators import (
     coerce_nonneg_int,
     daily_pct_change,
 )
+from stock_checker.market_regime import closes_from_yfinance_frame
 from stock_checker.yfinance_history import fetch_yfinance_history, fetch_yfinance_info
 
 
@@ -165,10 +166,14 @@ class MarketAnalyzer:
             try:
                 # Join-bounded — hung Yahoo ≠ calm skip forever (tradermonty #904/#905).
                 hist = fetch_yfinance_history(symbol, period=period)
-                if hist is None or getattr(hist, "empty", True) or len(hist) < 2:
+                if hist is None or getattr(hist, "empty", True):
                     continue
 
-                raw_closes = hist["Close"].tolist()
+                # Calendar-day last-wins — mixed-tz / duplicate Yahoo stamps
+                # must not invent phantom daily bars (xang1234 align_closes).
+                raw_closes = closes_from_yfinance_frame(hist)
+                if len(raw_closes) < 2:
+                    continue
                 # Contiguous window only — endpoints-only stitched mid-series
                 # Yahoo holes into a calm mover % (hist price_change peer).
                 change_pct = period_pct_change_contiguous(raw_closes)
@@ -210,7 +215,9 @@ class MarketAnalyzer:
             if hist is None or getattr(hist, "empty", True):
                 raise ValueError("No Bitcoin data available")
 
-            raw_closes = hist["Close"].tolist()
+            # Calendar-day last-wins — mixed-tz / duplicate Yahoo stamps
+            # must not invent phantom daily bars (xang1234 align_closes).
+            raw_closes = closes_from_yfinance_frame(hist)
             # Contiguous window only — endpoints-only stitched mid-series
             # Yahoo holes into a calm 30d % after vol already refuse-any-gap
             # (fetcher hist price_change peer).
@@ -263,9 +270,14 @@ class MarketAnalyzer:
         """
         try:
             hist = fetch_yfinance_history(symbol, period=period)
-            if hist is None or getattr(hist, "empty", True) or len(hist) < 2:
+            if hist is None or getattr(hist, "empty", True):
                 return None
-            change = period_pct_change_contiguous(hist["Close"].tolist())
+            # Calendar-day last-wins before contiguous check — two same-day
+            # stamps must not invent a 1-bar period % (align_closes peer).
+            closes = closes_from_yfinance_frame(hist)
+            if len(closes) < 2:
+                return None
+            change = period_pct_change_contiguous(closes)
             if change is None:
                 return None
             return round(change, 2)
