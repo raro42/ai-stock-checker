@@ -1451,12 +1451,14 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
     from stock_checker.opportunity_archive import (
         _archive_count,
         damaged_opportunity_publish_count,
+        newest_usable_opportunity_publish,
         opportunity_damaged_vs_ok_delta,
         opportunity_damaged_vs_ok_delta_lead,
         opportunity_damaged_vs_ok_delta_lead_size,
         opportunity_damaged_vs_ok_lead,
         opportunity_damaged_vs_ok_lean,
         opportunity_damaged_vs_ok_sample_gap,
+        opportunity_publish_has_content,
         opportunity_publish_usable,
         usable_opportunity_publishes,
     )
@@ -1524,8 +1526,12 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
 
     # Keep-newest + behind meters index usable object publishes only —
     # truncated / list / null JSON must not look newer than a good book.
+    # Prefer contentful peers so empty-live stamps cannot invent
+    # ``latest stale`` / wipe the desk path (xang1234 #847).
     candidates = usable_opportunity_publishes(arch)
-    newest = candidates[-1] if candidates else None
+    contentful = [p for p in candidates if opportunity_publish_has_content(p)]
+    meter_candidates = contentful if contentful else candidates
+    newest = newest_usable_opportunity_publish(arch)
     n_damaged = damaged_opportunity_publish_count(arch)
     out["damaged"] = n_damaged
     n_usable = len(candidates)
@@ -1560,13 +1566,27 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
             out["bit"] = "latest damaged"
             out["bit_core"] = out["bit"]
             return out
+        # xang1234 #847: empty-live pin over a contentful publish is the
+        # same wipe as damaged — heal to ideas, do not invent calm nothing.
+        if (
+            newest is not None
+            and opportunity_publish_has_content(newest)
+            and not opportunity_publish_has_content(resolved)
+        ):
+            out["pin"] = "empty"
+            out["warn"] = True
+            out["path"] = newest
+            out["fallback"] = True
+            out["bit"] = "latest empty · fallback"
+            out["bit_core"] = out["bit"]
+            return _heal_archive_pin_after_fallback(out, arch)
         if newest is not None and newest.resolve() != resolved:
             behind = 0
-            for cand in reversed(candidates):
+            for cand in reversed(meter_candidates):
                 if cand.resolve() == resolved:
                     break
                 behind += 1
-            total = len(candidates)
+            total = len(meter_candidates)
             share_pct = int(round(100.0 * behind / total)) if total else 0
             pin_side = max(0, total - behind)
             pin_share_pct = (

@@ -7,6 +7,11 @@ next scan prune (xang1234 #682 / #685).
 A session-shaped publish is never rewritten; heal/resolve therefore refuse
 a malformed JSON artifact and index only usable object publishes
 (xang1234 8d447fa / 40a968e market-history refuse-malformed + skip-damaged).
+
+Empty-live preserve (xang1234 #847 Charts/experiment peer): a scan with
+no sleeve rows must not retarget ``opportunities_latest`` over a prior
+contentful pin, and heal prefers the newest *contentful* publish so an
+empty stamp cannot look like a calm nothing-current wipe of real ideas.
 """
 
 from __future__ import annotations
@@ -15,6 +20,14 @@ import json
 from pathlib import Path
 
 from stock_checker.technical_indicators import _finite_signed, coerce_nonneg_int
+
+# Sleeves that make a publish "contentful" for empty-live preserve.
+_CONTENT_SLEEVES = (
+    "recommendations",
+    "crypto_leaders",
+    "stock_breakouts",
+    "listed_funds",
+)
 
 
 def _archive_count(value: object) -> int:
@@ -37,6 +50,21 @@ def _archive_delta_pp(value: object) -> int | None:
     return int(value)  # type: ignore[arg-type]
 
 
+def opportunity_results_have_content(results: object) -> bool:
+    """True when any scan sleeve has at least one object row.
+
+    Parseable ``{}`` / all-empty lists are usable JSON but not contentful —
+    empty live must not wipe a prior ideas pin (xang1234 #847).
+    """
+    if not isinstance(results, dict):
+        return False
+    for key in _CONTENT_SLEEVES:
+        rows = results.get(key)
+        if isinstance(rows, list) and any(isinstance(r, dict) for r in rows):
+            return True
+    return False
+
+
 def opportunity_publish_usable(path: Path) -> bool:
     """True when ``path`` is a parseable JSON object (dict).
 
@@ -52,6 +80,17 @@ def opportunity_publish_usable(path: Path) -> bool:
     except json.JSONDecodeError:
         return False
     return isinstance(doc, dict)
+
+
+def opportunity_publish_has_content(path: Path) -> bool:
+    """True when ``path`` is a usable object publish with ≥1 sleeve row."""
+    if not opportunity_publish_usable(path):
+        return False
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    return opportunity_results_have_content(doc)
 
 
 def timestamped_opportunity_publishes(archive_dir: Path) -> list[Path]:
@@ -262,19 +301,38 @@ def opportunity_damaged_vs_ok_delta_lead_size(
     return round(louder / quieter, 2), louder, quieter
 
 
+def newest_contentful_opportunity_publish(archive_dir: Path) -> Path | None:
+    """Newest filename among contentful usable publishes (or None)."""
+    contentful = [
+        p
+        for p in usable_opportunity_publishes(archive_dir)
+        if opportunity_publish_has_content(p)
+    ]
+    return contentful[-1] if contentful else None
+
+
 def newest_usable_opportunity_publish(archive_dir: Path) -> Path | None:
-    """Newest filename among usable timestamped publishes (or None)."""
+    """Newest keep-newest target among usable timestamped publishes.
+
+    Prefers the newest *contentful* publish so an empty-live stamp cannot
+    heal-wipe a prior ideas pin (xang1234 #847). Falls back to newest
+    usable object when every publish is empty (cold / quiet-only archive).
+    """
+    contentful = newest_contentful_opportunity_publish(archive_dir)
+    if contentful is not None:
+        return contentful
     usable = usable_opportunity_publishes(archive_dir)
     return usable[-1] if usable else None
 
 
 def heal_opportunities_latest_pin(archive_dir: Path) -> bool:
-    """Retarget ``*_latest`` to the newest *usable* timestamped publish.
+    """Retarget ``*_latest`` to the newest keep-newest target.
 
     Filename sort matches desk ``resolve_opportunities_archive`` (not mtime).
     Malformed / wrong-container JSON is skipped so heal never promotes junk
-    over a good older publish. Returns True when a pin was created or
-    retargeted.
+    over a good older publish. Content-empty stamps lose to contentful
+    peers (xang1234 #847 empty-live). Returns True when a pin was created
+    or retargeted.
     """
     if not archive_dir.is_dir():
         return False
@@ -298,12 +356,19 @@ def heal_opportunities_latest_pin(archive_dir: Path) -> bool:
         if latest.is_symlink() or latest.is_file():
             try:
                 if latest_name.endswith(".json") and latest.exists():
-                    # Live pin on a damaged artifact must retarget even when
-                    # the symlink name already matches a junk path.
-                    if not opportunity_publish_usable(latest.resolve()):
+                    # Live pin on a damaged / empty-over-contentful artifact
+                    # must retarget even when the symlink name already
+                    # matches a junk or empty path.
+                    resolved = latest.resolve()
+                    if not opportunity_publish_usable(resolved):
+                        need = True
+                    elif (
+                        opportunity_publish_has_content(newest)
+                        and not opportunity_publish_has_content(resolved)
+                    ):
                         need = True
                     else:
-                        need = latest.resolve() != target.resolve()
+                        need = resolved != target.resolve()
                 else:
                     need = (not latest.exists()) or (
                         latest.resolve() != target.resolve()

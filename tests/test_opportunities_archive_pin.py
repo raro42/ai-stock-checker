@@ -10,6 +10,7 @@ from openbb_backend.desk import (
     build_scan_freshness,
     resolve_opportunities_archive,
 )
+from stock_checker.market_scanner import MarketScanner
 from stock_checker.opportunity_archive import (
     heal_opportunities_latest_pin,
     opportunity_damaged_vs_ok_delta,
@@ -18,6 +19,7 @@ from stock_checker.opportunity_archive import (
     opportunity_damaged_vs_ok_lead,
     opportunity_damaged_vs_ok_lean,
     opportunity_damaged_vs_ok_sample_gap,
+    opportunity_results_have_content,
 )
 
 
@@ -538,6 +540,106 @@ def test_heal_skips_malformed_newest_publish(tmp_path: Path) -> None:
     assert heal_opportunities_latest_pin(arch) is False
     assert (arch / "opportunities_latest.json").resolve() == good.resolve()
     assert (arch / "opportunities_latest.txt").resolve() == good_txt.resolve()
+
+
+def test_opportunity_results_have_content_sleeves() -> None:
+    """Empty lists / non-dict rows are not contentful (#847 empty-live)."""
+    assert opportunity_results_have_content(
+        {"recommendations": [{"symbol": "AAPL"}]}
+    )
+    assert opportunity_results_have_content(
+        {"listed_funds": [{"symbol": "GLD"}], "recommendations": []}
+    )
+    assert not opportunity_results_have_content(
+        {
+            "recommendations": [],
+            "crypto_leaders": [],
+            "stock_breakouts": [],
+            "listed_funds": [],
+        }
+    )
+    assert not opportunity_results_have_content({"recommendations": ["x"]})
+    assert not opportunity_results_have_content({})
+    assert not opportunity_results_have_content(None)
+
+
+def test_save_empty_live_preserves_contentful_latest(tmp_path: Path) -> None:
+    """xang1234 #847: empty scan must not wipe a prior ideas pin."""
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    prior = arch / "opportunities_20260101_120000.json"
+    prior.write_text(
+        '{"recommendations":[{"symbol":"AAPL","rank":1}],'
+        '"crypto_leaders":[],"stock_breakouts":[],"listed_funds":[]}'
+    )
+    (arch / "opportunities_latest.json").symlink_to(prior.name)
+    before = list(arch.glob("opportunities_2*.json"))
+
+    scanner = object.__new__(MarketScanner)
+    empty = {
+        "scan_time": "2026-12-06T18:00:00",
+        "recommendations": [],
+        "crypto_leaders": [],
+        "stock_breakouts": [],
+        "listed_funds": [],
+    }
+    json_path, report_path = scanner.save_opportunities_to_archive(
+        empty, data_dir=str(tmp_path)
+    )
+    assert json_path is None and report_path is None
+    assert (arch / "opportunities_latest.json").resolve() == prior.resolve()
+    assert list(arch.glob("opportunities_2*.json")) == before
+
+
+def test_heal_prefers_contentful_over_newer_empty(tmp_path: Path) -> None:
+    """Empty stamp newer than ideas must not become keep-newest (#847)."""
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    ideas = arch / "opportunities_20260101_120000.json"
+    ideas.write_text(
+        '{"recommendations":[{"symbol":"MSFT"}],'
+        '"crypto_leaders":[],"stock_breakouts":[],"listed_funds":[]}'
+    )
+    (arch / "opportunities_20260101_120000.txt").write_text("ideas")
+    empty = arch / "opportunities_20260201_120000.json"
+    empty.write_text(
+        '{"recommendations":[],"crypto_leaders":[],'
+        '"stock_breakouts":[],"listed_funds":[]}'
+    )
+    (arch / "opportunities_20260201_120000.txt").write_text("empty")
+    (arch / "opportunities_latest.json").symlink_to(empty.name)
+    (arch / "opportunities_latest.txt").symlink_to(
+        "opportunities_20260201_120000.txt"
+    )
+
+    assert heal_opportunities_latest_pin(arch) is True
+    assert (arch / "opportunities_latest.json").resolve() == ideas.resolve()
+
+
+def test_resolve_empty_pin_falls_back_to_contentful(tmp_path: Path) -> None:
+    """Desk speaks latest empty · fallback when pin wiped ideas (#847)."""
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    ideas = arch / "opportunities_20260101_120000.json"
+    ideas.write_text(
+        '{"recommendations":[{"symbol":"NVDA"}],'
+        '"crypto_leaders":[],"stock_breakouts":[],"listed_funds":[]}'
+    )
+    empty = arch / "opportunities_20260201_120000.json"
+    empty.write_text(
+        '{"recommendations":[],"crypto_leaders":[],'
+        '"stock_breakouts":[],"listed_funds":[]}'
+    )
+    (arch / "opportunities_latest.json").symlink_to(empty.name)
+
+    res = resolve_opportunities_archive(tmp_path)
+    assert res["pin"] == "empty"
+    assert res["fallback"] is True
+    assert res["healed"] is True
+    assert res["warn"] is True
+    assert res["bit"] == "latest empty · healed"
+    assert Path(res["path"]) == ideas
+    assert (arch / "opportunities_latest.json").resolve() == ideas.resolve()
 
 
 def test_resolve_heals_damaged_latest_pin(tmp_path: Path) -> None:

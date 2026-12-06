@@ -1021,12 +1021,39 @@ class MarketScanner:
             data_dir: Base data directory (default: /data)
         
         Returns:
-            Tuple of (json_path, report_path) or (None, None) on error
+            Tuple of (json_path, report_path) or (None, None) on error /
+            empty-live preserve (prior contentful pin kept).
         """
         try:
+            from stock_checker.opportunity_archive import (
+                opportunity_publish_has_content,
+                opportunity_publish_usable,
+                opportunity_results_have_content,
+            )
+
             data_path = Path(data_dir)
             archive_dir = data_path / "archive"
             archive_dir.mkdir(parents=True, exist_ok=True)
+
+            # xang1234 #847 empty-live preserve (Charts/experiment peer):
+            # an all-empty scan must not wipe a prior contentful
+            # opportunities_latest pin (provider outage ≠ calm nothing).
+            if not opportunity_results_have_content(results):
+                latest_json = archive_dir / "opportunities_latest.json"
+                try:
+                    if latest_json.exists() or latest_json.is_symlink():
+                        prior = latest_json.resolve()
+                        if (
+                            opportunity_publish_usable(prior)
+                            and opportunity_publish_has_content(prior)
+                        ):
+                            print(
+                                "📌 Preserving opportunities_latest "
+                                "(empty live · prior content kept)"
+                            )
+                            return None, None
+                except OSError:
+                    pass
             
             timestamp = datetime.now()
             date_str = timestamp.strftime("%Y%m%d")

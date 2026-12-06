@@ -3112,8 +3112,16 @@ def test_chart_payload_falls_back_when_latest_stale(tmp_path: Path, monkeypatch)
     monkeypatch.setenv("DESK_LIVE_MARKS", "0")
     monkeypatch.setenv("DESK_CHART_LIVE", "0")
     arch = tmp_path / "archive"
+    # Both publishes contentful — empty pin over ideas is #847 empty path.
     pinned = arch / "opportunities_20260101_120000.json"
-    pinned.write_text(json.dumps({"scan_time": "2026-01-01T12:00:00+00:00"}))
+    pinned.write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-01-01T12:00:00+00:00",
+                "stock_breakouts": [{"symbol": "AAPL", "price": 150.0}],
+            }
+        )
+    )
     (arch / "opportunities_20260201_120000.json").write_text(
         json.dumps(
             {
