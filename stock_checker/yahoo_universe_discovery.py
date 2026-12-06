@@ -212,6 +212,36 @@ def screens_bundle_partial(ok: int, failed: int) -> bool:
     return _meta_count_or_zero(failed) > 0
 
 
+def yahoo_discovery_lease_wait_only(
+    *,
+    screens_failed: object = 0,
+    inflight_fails: object = 0,
+    timeout_fails: object = 0,
+    rate_fails: object = 0,
+    plan_fails: object = 0,
+    http_fails: object = 0,
+) -> bool:
+    """True when every failed screen is a held claim (lease wait).
+
+    xang1234 #848: lease waits must not consume provider failure retry budget —
+    adapted so inflight-only bundle fails do not bump fail streak or rewrite
+    the fail backoff stamp (timeout/rate/plan/http still burn the budget).
+    """
+    failed = _meta_count_or_zero(screens_failed)
+    held = _meta_count_or_zero(inflight_fails)
+    if failed <= 0 or held <= 0 or held < failed:
+        return False
+    if _meta_count_or_zero(timeout_fails) > 0:
+        return False
+    if _meta_count_or_zero(rate_fails) > 0:
+        return False
+    if _meta_count_or_zero(plan_fails) > 0:
+        return False
+    if _meta_count_or_zero(http_fails) > 0:
+        return False
+    return True
+
+
 def yahoo_cache_freshness(
     age_sec: float | None,
     *,

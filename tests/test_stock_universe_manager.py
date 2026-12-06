@@ -172,9 +172,39 @@ def test_discover_yahoo_movers_inflight_class(tmp_path: Path, monkeypatch):
         held_report,
     )
     assert mgr.discover_yahoo_movers() == 0
-    assert mgr.universe["meta"].get("last_yahoo_discovery_error") == "inflight"
-    assert mgr.universe["meta"].get("last_yahoo_inflight_fails") == 3
-    assert mgr.universe["meta"].get("last_yahoo_timeout_fails") == 0
+    meta = mgr.universe["meta"]
+    assert meta.get("last_yahoo_discovery_error") == "inflight"
+    assert meta.get("last_yahoo_inflight_fails") == 3
+    assert meta.get("last_yahoo_timeout_fails") == 0
+    # xang1234 #848: pure lease wait must not invent a fail stamp / streak.
+    assert meta.get("last_yahoo_discovery_fail") in (None, "")
+    assert meta.get("yahoo_discovery_fail_streak", 0) == 0
+
+
+def test_discover_yahoo_movers_lease_wait_preserves_fail_budget(
+    tmp_path: Path, monkeypatch
+):
+    """xang1234 #848: inflight-only fails preserve prior streak + fail stamp."""
+    mgr = StockUniverseManager(data_dir=str(tmp_path))
+    prior_fail = "2026-09-01T12:00:00+00:00"
+    mgr.universe.setdefault("meta", {})
+    mgr.universe["meta"]["last_yahoo_discovery"] = "2026-08-01T00:00:00"
+    mgr.universe["meta"]["last_yahoo_discovery_fail"] = prior_fail
+    mgr.universe["meta"]["yahoo_discovery_fail_streak"] = 2
+    mgr._save_universe()
+
+    def held_report(*, per_screen: int = 25):
+        return [], 0, 3, 0, 3
+
+    monkeypatch.setattr(
+        "stock_checker.yahoo_universe_discovery.discover_yahoo_mover_report",
+        held_report,
+    )
+    assert mgr.discover_yahoo_movers(force=True) == 0
+    meta = mgr.universe["meta"]
+    assert meta.get("last_yahoo_discovery_error") == "inflight"
+    assert meta.get("yahoo_discovery_fail_streak") == 2
+    assert meta.get("last_yahoo_discovery_fail") == prior_fail
 
 
 def test_discover_yahoo_movers_timeout_inflight_mix_sides(

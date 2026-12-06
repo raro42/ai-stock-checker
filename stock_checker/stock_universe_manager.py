@@ -442,6 +442,7 @@ class StockUniverseManager:
             set_yahoo_discovery_claim_live,
             set_yahoo_discovery_error,
             set_yahoo_discovery_error_sides,
+            yahoo_discovery_lease_wait_only,
             yahoo_fail_plan_held,
             yahoo_fail_retry_remaining_sec,
             yahoo_stamp_utc_iso,
@@ -548,8 +549,19 @@ class StockUniverseManager:
         if screens_bundle_failed(screens_ok, screens_failed):
             # xang1234: failed / majority-blocked fetch → reuse seed; do not
             # stamp cache fresh; discard leftover quotes from a thin screen.
+            lease_wait = yahoo_discovery_lease_wait_only(
+                screens_failed=screens_failed,
+                inflight_fails=inflight_fails,
+                timeout_fails=timeout_fails,
+                rate_fails=rate_fails,
+                plan_fails=plan_fails,
+                http_fails=http_fails,
+            )
             meta["last_yahoo_discovery_status"] = "failed"
-            meta["last_yahoo_discovery_fail"] = yahoo_stamp_utc_iso()
+            # xang1234 #848: pure lease waits must not rewrite the fail
+            # backoff stamp or burn streak (provider death still does).
+            if not lease_wait:
+                meta["last_yahoo_discovery_fail"] = yahoo_stamp_utc_iso()
             meta["last_yahoo_prune_skipped"] = False
             set_yahoo_discovery_error(
                 meta,
@@ -569,7 +581,8 @@ class StockUniverseManager:
                 timeout_fails=timeout_fails,
                 inflight_fails=inflight_fails,
             )
-            bump_yahoo_fail_streak(meta)
+            if not lease_wait:
+                bump_yahoo_fail_streak(meta)
             self.ensure_curated_seed()
             self._save_universe()
             print(

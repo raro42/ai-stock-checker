@@ -11,6 +11,7 @@ from stock_checker.yahoo_universe_discovery import (
     discover_yahoo_mover_symbols,
     screen_payload_failed,
     screens_bundle_failed,
+    yahoo_discovery_lease_wait_only,
     screens_bundle_partial,
     set_yahoo_discovery_error,
     yahoo_discovery_claim_drop_reasons,
@@ -1336,6 +1337,28 @@ def test_screens_bundle_failed_majority_or_empty():
     assert screens_bundle_failed(1, 2) is True
     assert screens_bundle_failed(2, 1) is False
     assert screens_bundle_failed(3, 0) is False
+
+
+def test_yahoo_discovery_lease_wait_only():
+    """xang1234 #848: only pure held-claim fails are lease waits."""
+    assert yahoo_discovery_lease_wait_only(
+        screens_failed=3, inflight_fails=3
+    )
+    assert not yahoo_discovery_lease_wait_only(
+        screens_failed=3, inflight_fails=2
+    )
+    assert not yahoo_discovery_lease_wait_only(
+        screens_failed=3, inflight_fails=3, timeout_fails=1
+    )
+    assert not yahoo_discovery_lease_wait_only(
+        screens_failed=3, inflight_fails=3, rate_fails=1
+    )
+    assert not yahoo_discovery_lease_wait_only(
+        screens_failed=0, inflight_fails=0
+    )
+    assert not yahoo_discovery_lease_wait_only(
+        screens_failed=True, inflight_fails=True
+    )
 
 
 def test_screens_bundle_partial_minority_fail():
