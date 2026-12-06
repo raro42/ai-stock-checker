@@ -9,7 +9,7 @@ Does not change autoresearch / promote rules.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Optional, Sequence, Tuple
 
@@ -266,22 +266,65 @@ def _close_or_nan(raw: object) -> float:
     return val
 
 
+def calendar_day_key(raw: object) -> Optional[str]:
+    """Normalize a hist index key to ``YYYY-MM-DD`` (tz-naive calendar day).
+
+    xang1234 ``align_closes`` (284186d / d731da6): mixed-tz stamps and
+    duplicate calendar dates must not invent phantom daily bars into
+    regime/RS windows. Wall-clock date after dropping tz (not UTC convert)
+    so the session label stays the exchange day's label. Unreadable → None.
+    """
+    if raw is None or isinstance(raw, bool):
+        return None
+    dt: Optional[datetime] = None
+    if isinstance(raw, datetime):
+        dt = raw
+    elif isinstance(raw, date):
+        return raw.isoformat()
+    elif hasattr(raw, "to_pydatetime"):
+        # pandas Timestamp — convert then drop tz (wall clock).
+        try:
+            converted = raw.to_pydatetime()
+            if isinstance(converted, datetime):
+                dt = converted
+        except (TypeError, ValueError, AttributeError, OverflowError):
+            dt = None
+    if dt is not None:
+        if dt.tzinfo is not None:
+            dt = dt.replace(tzinfo=None)
+        return dt.strftime("%Y-%m-%d")
+    s = str(raw).strip()
+    if len(s) >= 10 and s[4] == "-" and s[7] == "-":
+        # "2024-01-02 00:00:00-05:00" / ISO → calendar prefix
+        return s[:10]
+    return None
+
+
 def closes_from_yfinance_hist(hist_data: dict[str, Any]) -> list[float]:
     """Extract chronological closes from StockFetcher.get_historical_data payload.
 
     Invalid / missing closes keep a ``nan`` slot (do not drop bars).
+    Same calendar day (mixed tz / duplicate stamps) keeps the **last** close
+    — xang1234 align_closes normalize + dedupe; phantom same-day bars must
+    not inflate regime/RS lookbacks.
     """
     rows = hist_data.get("data") if isinstance(hist_data, dict) else None
     if not isinstance(rows, dict) or not rows:
         return []
-    closes: list[float] = []
-    for _ts, bar in sorted(rows.items(), key=lambda kv: str(kv[0])):
+    by_day: dict[str, float] = {}
+    # Sort by raw key string so last-wins is deterministic among same-day dups.
+    for key, bar in sorted(rows.items(), key=lambda kv: str(kv[0])):
+        day = calendar_day_key(key)
+        if day is None:
+            # Unreadable stamp — keep under unique fallback so we do not
+            # silently drop a bar into a shortened series.
+            day = f"_{str(key)}"
         if not isinstance(bar, dict):
-            closes.append(float("nan"))
+            by_day[day] = float("nan")
             continue
         close = bar.get("Close", bar.get("close"))
-        closes.append(_close_or_nan(close))
-    return closes
+        by_day[day] = _close_or_nan(close)
+    return [by_day[d] for d in sorted(by_day)]
 
 
 def closes_from_binance_klines(klines: list[dict[str, Any]] | None) -> list[float]:

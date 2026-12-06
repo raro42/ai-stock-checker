@@ -148,24 +148,35 @@ def load_daily_closes_yfinance(symbol: str, *, period: str = "1y") -> List[float
 
     Bool/gap/zero/NaN closes keep a ``nan`` slot (do not drop bars) so
     ``bars_from_closes`` can refuse silent shorten — regime
-    ``closes_from_yfinance_hist`` peer. tradermonty #904/#905: history join
+    ``closes_from_yfinance_hist`` peer. Same calendar day (mixed tz /
+    duplicate Yahoo stamps) keeps the **last** close — xang1234
+    align_closes normalize + dedupe. tradermonty #904/#905: history join
     is bounded — hung Yahoo fails open as ``[]`` (not a forever stall).
     """
     try:
         from stock_checker.yfinance_history import fetch_yfinance_history
+        from stock_checker.market_regime import calendar_day_key
     except ImportError:
         return []
     try:
         hist = fetch_yfinance_history(symbol, period=period, interval="1d")
         if hist is None or getattr(hist, "empty", True):
             return []
-        out: List[float] = []
-        for x in hist["Close"].tolist():
+        by_day: Dict[str, float] = {}
+        closes = hist["Close"].tolist()
+        for i, x in enumerate(closes):
+            try:
+                key = hist.index[i]
+            except (IndexError, KeyError, TypeError):
+                key = i
+            day = calendar_day_key(key)
+            if day is None:
+                day = f"_{i}"
             if _valid_close(x):
-                out.append(float(x))
+                by_day[day] = float(x)
             else:
-                out.append(float("nan"))
-        return out
+                by_day[day] = float("nan")
+        return [by_day[d] for d in sorted(by_day)]
     except Exception:
         return []
 

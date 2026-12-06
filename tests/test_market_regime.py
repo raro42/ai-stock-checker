@@ -121,6 +121,46 @@ def test_close_extractors_preserve_gap_slots():
     assert kn[1] != kn[1] and kn[2] != kn[2]
 
 
+def test_closes_from_yfinance_hist_dedupes_mixed_tz_same_day():
+    """xang1234 align_closes: mixed-tz stamps for one calendar day → one bar."""
+    from datetime import datetime, timezone, timedelta
+    from stock_checker.market_regime import calendar_day_key, closes_from_yfinance_hist
+
+    ny = timezone(timedelta(hours=-5))
+    utc = timezone.utc
+    assert calendar_day_key(datetime(2024, 1, 2, 0, 0, tzinfo=ny)) == "2024-01-02"
+    assert calendar_day_key(datetime(2024, 1, 2, 0, 0, tzinfo=utc)) == "2024-01-02"
+    assert calendar_day_key("2024-01-02 00:00:00-05:00") == "2024-01-02"
+
+    hist = {
+        "data": {
+            "2024-01-01": {"Close": 9.0},
+            # Same calendar day, different tz suffixes (Yahoo index string keys).
+            # Last-wins follows sorted raw-key order ('+' before '-').
+            "2024-01-02 00:00:00+00:00": {"Close": 10.0},
+            "2024-01-02 00:00:00-05:00": {"Close": 10.5},
+            "2024-01-03": {"Close": 11.0},
+        }
+    }
+    closes = closes_from_yfinance_hist(hist)
+    assert closes == [9.0, 10.5, 11.0]
+
+
+def test_closes_from_yfinance_hist_dedupes_duplicate_dates():
+    """xang1234 align_closes: duplicate calendar dates keep latest close."""
+    from stock_checker.market_regime import closes_from_yfinance_hist
+
+    hist = {
+        "data": {
+            "2024-01-01": {"Close": 9.0},
+            "2024-01-02": {"Close": 10.0},
+            "2024-01-02T16:00:00": {"Close": 10.25},  # same day, later stamp wins
+            "2024-01-03": {"Close": 11.0},
+        }
+    }
+    assert closes_from_yfinance_hist(hist) == [9.0, 10.25, 11.0]
+
+
 def test_regime_analogue_rejects_weak_or_incomplete():
     # Far enough from the average to name the heuristic sleeve.
     assert regime_analogue_label(REGIME_ON, 110.0, 100.0) == "risk_on · heuristic"

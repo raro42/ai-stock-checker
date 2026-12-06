@@ -200,6 +200,34 @@ def test_load_daily_closes_timeout_fail_open():
         assert load_daily_closes_yfinance("AAPL") == []
 
 
+def test_load_daily_closes_dedupes_duplicate_calendar_days():
+    """xang1234 align_closes: promote loader keeps last close per calendar day."""
+    from datetime import datetime, timedelta, timezone
+
+    import pandas as pd
+
+    utc = timezone.utc
+    ny = timezone(timedelta(hours=-5))
+    # Object index (mixed tz) — Yahoo can surface same-day stamps this way.
+    frame = pd.DataFrame(
+        {
+            "Close": [9.0, 10.0, 10.5, 11.0],
+        },
+        index=[
+            datetime(2024, 1, 1),
+            datetime(2024, 1, 2, tzinfo=utc),
+            datetime(2024, 1, 2, tzinfo=ny),
+            datetime(2024, 1, 3),
+        ],
+    )
+
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        return_value=frame,
+    ):
+        assert load_daily_closes_yfinance("AAPL") == [9.0, 10.5, 11.0]
+
+
 def test_get_historical_data_timeout_raises_valueerror():
     from stock_checker.fetcher import StockFetcher
 
