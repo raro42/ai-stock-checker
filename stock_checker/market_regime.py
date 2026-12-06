@@ -458,6 +458,29 @@ def is_daily_yahoo_interval(interval: object) -> bool:
     return s in {"1d", "1day", "d", "day"}
 
 
+def collapse_ohlcv_bars_calendar_day(
+    bars: Sequence[dict[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    """Keep **last** OHLCV bar per calendar day (sorted day keys).
+
+    xang1234 #847 / Charts ``_dedupe_daily_chart_points`` peer: stale
+    ``*.json`` bar caches written before align_closes can invent phantom
+    same-day bars into overnight ``val_score``. Unreadable dates keep a
+    unique fallback slot (no silent drop into a shortened series).
+    """
+    if not bars:
+        return []
+    by_day: dict[str, dict[str, Any]] = {}
+    for i, bar in enumerate(bars):
+        if not isinstance(bar, dict):
+            continue
+        day = calendar_day_key(bar.get("date"))
+        if day is None:
+            day = f"_{i}"
+        by_day[day] = bar
+    return [by_day[d] for d in sorted(by_day)]
+
+
 def closes_from_yfinance_hist(hist_data: dict[str, Any]) -> list[float]:
     """Extract chronological closes from StockFetcher.get_historical_data payload.
 

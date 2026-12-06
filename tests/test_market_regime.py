@@ -231,6 +231,56 @@ def test_ohlcv_bars_from_yfinance_frame_dedupes_mixed_tz():
     assert is_daily_yahoo_interval(True) is False
 
 
+def test_collapse_ohlcv_bars_calendar_day_last_wins():
+    """xang1234 #847: stale experiment bar caches collapse same-day phantoms."""
+    from datetime import datetime, timedelta, timezone
+
+    from stock_checker.market_regime import collapse_ohlcv_bars_calendar_day
+
+    utc = timezone.utc
+    ny = timezone(timedelta(hours=-5))
+    bars = [
+        {
+            "date": datetime(2024, 1, 1),
+            "open": 8.0,
+            "high": 9.0,
+            "low": 7.5,
+            "close": 8.5,
+            "volume": 100.0,
+        },
+        {
+            "date": datetime(2024, 1, 2, tzinfo=utc),
+            "open": 9.0,
+            "high": 10.0,
+            "low": 8.5,
+            "close": 9.5,
+            "volume": 200.0,
+        },
+        {
+            "date": datetime(2024, 1, 2, tzinfo=ny),
+            "open": 10.0,
+            "high": 11.0,
+            "low": 9.5,
+            "close": 10.5,
+            "volume": 250.0,
+        },
+        {
+            "date": datetime(2024, 1, 3),
+            "open": 10.5,
+            "high": 11.5,
+            "low": 10.0,
+            "close": 11.0,
+            "volume": 300.0,
+        },
+    ]
+    cleaned = collapse_ohlcv_bars_calendar_day(bars)
+    assert len(cleaned) == 3
+    assert [b["close"] for b in cleaned] == [8.5, 10.5, 11.0]
+    assert cleaned[1]["volume"] == 250.0
+    assert collapse_ohlcv_bars_calendar_day([]) == []
+    assert collapse_ohlcv_bars_calendar_day(None) == []
+
+
 def test_regime_analogue_rejects_weak_or_incomplete():
     # Far enough from the average to name the heuristic sleeve.
     assert regime_analogue_label(REGIME_ON, 110.0, 100.0) == "risk_on · heuristic"

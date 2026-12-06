@@ -336,3 +336,100 @@ def test_run_experiment_history_timeout_uses_synthetic(tmp_path, monkeypatch):
         out = re.load_bars(["SPY"])
     assert "SPY" in out
     assert len(out["SPY"]) > 0
+
+
+def test_run_experiment_load_bars_cache_collapses_same_day(
+    tmp_path, monkeypatch
+):
+    """Stale experiment *.json with same-day dupes collapse before val_score."""
+    import json
+    from datetime import datetime
+
+    import scripts.run_experiment as re
+
+    monkeypatch.setattr(re, "DATA_DIR", tmp_path)
+    cache = tmp_path / "SPY.json"
+    cache.write_text(
+        json.dumps(
+            [
+                {
+                    "date": "2024-01-01T00:00:00",
+                    "open": 8.0,
+                    "high": 9.0,
+                    "low": 7.5,
+                    "close": 8.5,
+                    "volume": 100.0,
+                },
+                {
+                    "date": "2024-01-02T00:00:00+00:00",
+                    "open": 9.0,
+                    "high": 10.0,
+                    "low": 8.5,
+                    "close": 9.5,
+                    "volume": 200.0,
+                },
+                {
+                    "date": "2024-01-02T00:00:00-05:00",
+                    "open": 10.0,
+                    "high": 11.0,
+                    "low": 9.5,
+                    "close": 10.5,
+                    "volume": 250.0,
+                },
+                {
+                    "date": "2024-01-03T00:00:00",
+                    "open": 10.5,
+                    "high": 11.5,
+                    "low": 10.0,
+                    "close": 11.0,
+                    "volume": 300.0,
+                },
+            ]
+        )
+    )
+    out = re.load_bars(["SPY"])
+    assert [b["close"] for b in out["SPY"]] == [8.5, 10.5, 11.0]
+    # Honest rewrite so next overnight tick cannot re-inflate phantoms.
+    rewritten = json.loads(cache.read_text())
+    assert len(rewritten) == 3
+    assert rewritten[1]["close"] == 10.5
+
+
+def test_run_experiment_load_bars_yahoo_dedupes_calendar_day(
+    tmp_path, monkeypatch
+):
+    """Live Yahoo fetch uses ohlcv last-wins (not raw iterrows)."""
+    import json
+    from datetime import datetime, timedelta, timezone
+
+    import pandas as pd
+
+    import scripts.run_experiment as re
+
+    monkeypatch.setattr(re, "DATA_DIR", tmp_path)
+    utc = timezone.utc
+    ny = timezone(timedelta(hours=-5))
+    frame = pd.DataFrame(
+        {
+            "Open": [8.0, 9.0, 10.0, 10.5],
+            "High": [9.0, 10.0, 11.0, 11.5],
+            "Low": [7.5, 8.5, 9.5, 10.0],
+            "Close": [8.5, 9.5, 10.5, 11.0],
+            "Volume": [100.0, 200.0, 250.0, 300.0],
+        },
+        index=[
+            datetime(2024, 1, 1),
+            datetime(2024, 1, 2, tzinfo=utc),
+            datetime(2024, 1, 2, tzinfo=ny),
+            datetime(2024, 1, 3),
+        ],
+    )
+
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        return_value=frame,
+    ):
+        out = re.load_bars(["QQQ"])
+    assert [b["close"] for b in out["QQQ"]] == [8.5, 10.5, 11.0]
+    cached = json.loads((tmp_path / "QQQ.json").read_text())
+    assert len(cached) == 3

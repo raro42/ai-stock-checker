@@ -39,6 +39,10 @@ from stock_checker.fees import (
     rates_for_preset,
 )
 from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
+from stock_checker.market_regime import (
+    collapse_ohlcv_bars_calendar_day,
+    ohlcv_bars_from_yfinance_frame,
+)
 from stock_checker.technical_indicators import (
     _finite_signed,
     coerce_nonneg_int,
@@ -155,8 +159,41 @@ def _synthetic_bars(symbol: str, n: int = 504, seed: int = 0) -> List[Dict]:
     return bars
 
 
+def _serialize_ohlcv_bars(bars: List[Dict]) -> List[Dict]:
+    """JSON-safe OHLCV rows (date → ISO); skip unreadable dates."""
+    out: List[Dict] = []
+    for bar in bars:
+        if not isinstance(bar, dict):
+            continue
+        row = dict(bar)
+        dt = row.get("date")
+        if hasattr(dt, "isoformat"):
+            row["date"] = dt.isoformat()
+        elif not isinstance(dt, str):
+            continue
+        out.append(row)
+    return out
+
+
+def _rewrite_collapsed_bar_cache(
+    cache: Path, bars: List[Dict], *, before_n: int
+) -> None:
+    """Persist honest series when read-side collapse dropped phantoms."""
+    if before_n <= 0 or len(bars) >= before_n:
+        return
+    try:
+        cache.write_text(json.dumps(_serialize_ohlcv_bars(bars)) + "\n")
+    except OSError:
+        return
+
+
 def load_bars(symbols: List[str]) -> Dict[str, List[Dict]]:
-    """Load cached bars, else try yfinance once, else synthetic."""
+    """Load cached bars, else try yfinance once, else synthetic.
+
+    Daily bars use xang1234 align_closes last-wins (live fetch + stale
+    cache collapse) so mixed-tz / duplicate stamps cannot invent phantom
+    days into overnight ``val_score`` — Charts ``chart_bars`` peer.
+    """
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     out: Dict[str, List[Dict]] = {}
 
@@ -164,7 +201,14 @@ def load_bars(symbols: List[str]) -> Dict[str, List[Dict]]:
     for symbol in symbols:
         cache = DATA_DIR / f"{symbol}.json"
         if cache.exists():
-            raw = json.loads(cache.read_text())
+            try:
+                raw = json.loads(cache.read_text())
+            except (OSError, json.JSONDecodeError, TypeError, ValueError):
+                missing.append(symbol)
+                continue
+            if not isinstance(raw, list):
+                missing.append(symbol)
+                continue
             bars = []
             for row in raw:
                 if not isinstance(row, dict):
@@ -186,7 +230,12 @@ def load_bars(symbols: List[str]) -> Dict[str, List[Dict]]:
                 if bar is not None:
                     bars.append(bar)
             if bars:
-                out[symbol] = bars
+                # xang1234 #847: collapse phantom same-day bars on read.
+                cleaned = collapse_ohlcv_bars_calendar_day(bars)
+                _rewrite_collapsed_bar_cache(
+                    cache, cleaned, before_n=len(bars)
+                )
+                out[symbol] = cleaned
             else:
                 missing.append(symbol)
         else:
@@ -205,28 +254,21 @@ def load_bars(symbols: List[str]) -> Dict[str, List[Dict]]:
                 if hist is None or hist.empty:
                     out[symbol] = _synthetic_bars(symbol)
                     continue
-                bars = []
-                serializable = []
-                for idx, row in hist.iterrows():
-                    dt = idx.to_pydatetime().replace(tzinfo=None)
-                    # Prefer raw Volume (None→0); never ``or 0`` (True→1).
-                    vol = row["Volume"] if "Volume" in row.index else None
-                    bar = coerce_ohlcv_bar(
-                        open_=row["Open"],
-                        high=row["High"],
-                        low=row["Low"],
-                        close=row["Close"],
-                        volume=vol,
-                        date=dt,
-                    )
-                    if bar is None:
-                        continue
-                    bars.append(bar)
-                    serializable.append({**bar, "date": dt.isoformat()})
+                # xang1234 align_closes: full-bar calendar-day last-wins
+                # (not raw iterrows) — CLI backtest / Charts peer.
+                bars = ohlcv_bars_from_yfinance_frame(
+                    hist, calendar_day=True
+                )
                 if not bars:
                     out[symbol] = _synthetic_bars(symbol)
                     continue
-                (DATA_DIR / f"{symbol}.json").write_text(json.dumps(serializable))
+                cache = DATA_DIR / f"{symbol}.json"
+                try:
+                    cache.write_text(
+                        json.dumps(_serialize_ohlcv_bars(bars)) + "\n"
+                    )
+                except OSError:
+                    pass
                 out[symbol] = bars
                 print(f"cached_bars: {symbol} n={len(bars)}")
         except Exception as exc:
