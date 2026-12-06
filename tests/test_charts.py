@@ -2232,6 +2232,52 @@ def test_price_history_cache_hit_dedupes_daily_phantoms(
     assert [p["close"] for p in rewritten["points"]] == [9.0, 10.5, 11.0]
 
 
+def test_price_history_empty_live_preserves_cleaned_cache(
+    tmp_path: Path, monkeypatch
+):
+    """xang1234 #847: empty Yahoo live must not wipe usable chart_bars."""
+    import pandas as pd
+
+    from openbb_backend.charts import fetch_price_history
+
+    cache = tmp_path / "chart_bars"
+    cache.mkdir()
+    path = cache / "AAPL.json"
+    path.write_text(
+        json.dumps(
+            {
+                "symbol": "AAPL",
+                "interval": "1d",
+                # Expired so live path runs.
+                "fetched_at": time.time() - 7 * 3600,
+                "points": [
+                    {"t": "2024-01-01T00:00:00Z", "close": 9.0},
+                    {"t": "2024-01-02T00:00:00Z", "close": 10.0},
+                    {"t": "2024-01-02T05:00:00Z", "close": 10.5},
+                ],
+            }
+        )
+        + "\n"
+    )
+
+    def _empty_hist(symbol, period="3mo", interval="1d"):
+        return pd.DataFrame(
+            {"Close": [float("nan")]},
+            index=pd.to_datetime(["2024-06-01"]),
+        )
+
+    monkeypatch.setattr(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        _empty_hist,
+    )
+    pts = fetch_price_history("AAPL", tmp_path, live=True)
+    assert [p["close"] for p in pts] == [9.0, 10.5]
+    # Disk cache must stay (no blank overwrite).
+    on_disk = json.loads(path.read_text())
+    assert len(on_disk["points"]) == 3
+    assert on_disk["fetched_at"] < time.time() - 3600
+
+
 def test_price_history_lean_fallback_non_object_cache(tmp_path: Path, monkeypatch):
     """xang1234 #498: parseable non-object chart cache → empty, not crash."""
     from openbb_backend.charts import fetch_price_history

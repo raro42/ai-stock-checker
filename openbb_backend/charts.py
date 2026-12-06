@@ -1915,7 +1915,11 @@ def fetch_price_history(
                 )
                 + "\n"
             )
-        return points
+            return points
+        # xang1234 #847: incomplete/empty live must not wipe a usable
+        # cache (fundamentals preserve-existing peer — blank Yahoo ≠
+        # invent a calm empty chart when collapsed points remain).
+        return cleaned
     except Exception:
         return cleaned
 
