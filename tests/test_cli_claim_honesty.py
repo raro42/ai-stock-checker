@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pandas as pd
+import pytest
 
 from stock_checker.cli import (
     format_historical_summary,
@@ -183,3 +184,76 @@ def test_historical_summary_keeps_real_flat_zero(monkeypatch):
     assert "Avg Volume:       0" in text
     assert "Price Change:     $+0.00" in text
     assert "Change %:         0.00%" in text
+
+
+def test_historical_avg_volume_refuses_gap_stitch(monkeypatch):
+    """tradermonty #655/#754 + xang1234: volume holes must not invent avg.
+
+    Silent filter-then-mean used to stitch across Yahoo gaps (BTC vol /
+    Sharpe equity refuse-any-gap peer). Contiguous clean window still speaks.
+    """
+    idx = pd.to_datetime(["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"])
+    clean = pd.DataFrame(
+        {
+            "Close": [100.0, 101.0, 102.0, 103.0],
+            "Volume": [1_000.0, 1_200.0, 1_100.0, 1_300.0],
+        },
+        index=idx,
+    )
+    monkeypatch.setattr(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        lambda *_a, **_k: clean,
+    )
+    clean_avg = StockFetcher().get_historical_data("AAPL", period="5d")["summary"][
+        "avg_volume"
+    ]
+    assert clean_avg == pytest.approx(1_150.0)
+
+    gappy = pd.DataFrame(
+        {
+            "Close": [100.0, 101.0, 102.0, 103.0],
+            "Volume": [1_000.0, float("nan"), 1_100.0, 1_300.0],
+        },
+        index=idx,
+    )
+    monkeypatch.setattr(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        lambda *_a, **_k: gappy,
+    )
+    assert (
+        StockFetcher().get_historical_data("AAPL", period="5d")["summary"]["avg_volume"]
+        is None
+    )
+
+    # Drop-stitch would still speak mean([1000, 1100, 1300]) = 1133.3…
+    stitch = pd.DataFrame(
+        {
+            "Close": [100.0, 101.0, 102.0],
+            "Volume": [1_000.0, 1_100.0, 1_300.0],
+        },
+        index=idx[:3],
+    )
+    monkeypatch.setattr(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        lambda *_a, **_k: stitch,
+    )
+    stitch_avg = StockFetcher().get_historical_data("AAPL", period="5d")["summary"][
+        "avg_volume"
+    ]
+    assert stitch_avg == pytest.approx(1_133.333333, rel=1e-6)
+
+    bool_hole = pd.DataFrame(
+        {
+            "Close": [100.0, 101.0, 102.0],
+            "Volume": [1_000.0, True, 1_300.0],
+        },
+        index=idx[:3],
+    )
+    monkeypatch.setattr(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        lambda *_a, **_k: bool_hole,
+    )
+    assert (
+        StockFetcher().get_historical_data("AAPL", period="5d")["summary"]["avg_volume"]
+        is None
+    )

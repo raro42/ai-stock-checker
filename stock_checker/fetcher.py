@@ -309,17 +309,19 @@ class StockFetcher:
                 if pct is not None:
                     price_change_pct = float(pct)
 
+            # Contiguous window only — any Yahoo volume hole refuses avg
+            # (BTC vol / promote bars / Sharpe equity refuse-any-gap peer).
+            # Silent filter-then-mean used to stitch across gaps and invent
+            # a calm average from the remaining prints.
             avg_volume = None
             if "Volume" in hist.columns and len(hist) > 0:
-                vols = [
-                    float(v)
-                    for v in hist["Volume"].tolist()
-                    if _valid_volume(v)
-                ]
-                if vols:
-                    mean_vol = sum(vols) / len(vols)
-                    if _finite_signed(mean_vol):
-                        avg_volume = float(mean_vol)
+                raw_vols = hist["Volume"].tolist()
+                if not any(not _valid_volume(v) for v in raw_vols):
+                    vols = [float(v) for v in raw_vols]
+                    if vols:
+                        mean_vol = sum(vols) / len(vols)
+                        if _finite_signed(mean_vol):
+                            avg_volume = float(mean_vol)
 
             return {
                 "symbol": symbol.upper(),
