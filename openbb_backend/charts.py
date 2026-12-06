@@ -121,6 +121,34 @@ def _parse_chart_points(raw: Any) -> list[dict[str, Any]]:
     return out
 
 
+def _dedupe_daily_chart_points(
+    points: list[dict[str, Any]], *, interval: object = "1d"
+) -> list[dict[str, Any]]:
+    """Daily chart points: keep **last** close per calendar day.
+
+    xang1234 #847 cache-consistency peer after align_closes live-fetch
+    dedupe: stale ``chart_bars`` JSON written before calendar collapse can
+    keep phantom same-day bars until TTL — collapse on read. Intraday stays
+    untouched (calendar merge would destroy the series).
+    """
+    from stock_checker.market_regime import (
+        calendar_day_key,
+        is_daily_yahoo_interval,
+    )
+
+    if not points or not is_daily_yahoo_interval(interval):
+        return points
+    by_day: dict[str, dict[str, Any]] = {}
+    for i, p in enumerate(points):
+        if not isinstance(p, dict):
+            continue
+        day = calendar_day_key(p.get("t"))
+        if day is None:
+            day = f"_{i}"
+        by_day[day] = {"t": p.get("t"), "close": p.get("close")}
+    return [by_day[d] for d in sorted(by_day)]
+
+
 def _load_jsonl(path: Path) -> list[dict]:
     from openbb_backend.desk import load_jsonl_checked
 
@@ -1826,8 +1854,30 @@ def fetch_price_history(
     cached = _load_json(path, {})
     # Intraday moves faster — shorter cache TTL.
     max_age = 45 * 60 if interval != "1d" else 6 * 3600
-    cleaned = _parse_chart_points(cached.get("points"))
+    parsed = _parse_chart_points(cached.get("points"))
+    cleaned = _dedupe_daily_chart_points(parsed, interval=interval)
     fetched_at = _coerce_chart_fetched_at(cached.get("fetched_at"))
+
+    def _rewrite_collapsed_cache(points: list[dict[str, Any]]) -> None:
+        # Persist honest series when read-side collapse dropped phantoms
+        # (xang1234 #847 keep cache keys consistent after repair).
+        if len(points) >= len(parsed) or fetched_at is None:
+            return
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                json.dumps(
+                    {
+                        "symbol": symbol,
+                        "interval": interval,
+                        "fetched_at": fetched_at,
+                        "points": points,
+                    }
+                )
+                + "\n"
+            )
+        except OSError:
+            return
 
     if (
         cached.get("symbol") == symbol
@@ -1836,9 +1886,11 @@ def fetch_price_history(
         and fetched_at is not None
         and (time.time() - fetched_at) < max_age
     ):
+        _rewrite_collapsed_cache(cleaned)
         return cleaned
 
     if not live:
+        _rewrite_collapsed_cache(cleaned)
         return cleaned
 
     try:

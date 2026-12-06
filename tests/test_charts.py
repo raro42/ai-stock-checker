@@ -2,6 +2,7 @@
 """Offline tests for desk chart series."""
 
 import json
+import time
 from pathlib import Path
 
 from openbb_backend.charts import build_equity_curve, load_chart_payload
@@ -2183,6 +2184,52 @@ def test_chart_points_from_hist_dedupes_daily_calendar_days():
     intra = _chart_points_from_hist(frame, interval="15m")
     assert len(intra) == 4
     assert [p["close"] for p in intra] == [9.0, 10.0, 10.5, 11.0]
+
+
+def test_dedupe_daily_chart_points_collapses_same_day():
+    """xang1234 #847 cache consistency: daily cache points collapse on read."""
+    from openbb_backend.charts import _dedupe_daily_chart_points
+
+    raw = [
+        {"t": "2024-01-01T00:00:00Z", "close": 9.0},
+        {"t": "2024-01-02T00:00:00Z", "close": 10.0},
+        {"t": "2024-01-02T05:00:00Z", "close": 10.5},
+        {"t": "2024-01-03T00:00:00Z", "close": 11.0},
+    ]
+    daily = _dedupe_daily_chart_points(raw, interval="1d")
+    assert [p["close"] for p in daily] == [9.0, 10.5, 11.0]
+    assert daily[1]["t"] == "2024-01-02T05:00:00Z"
+    # Intraday must not calendar-collapse.
+    assert _dedupe_daily_chart_points(raw, interval="15m") == raw
+
+
+def test_price_history_cache_hit_dedupes_daily_phantoms(
+    tmp_path: Path, monkeypatch
+):
+    """Stale chart_bars with same-day dupes collapse before serve + rewrite."""
+    from openbb_backend.charts import fetch_price_history
+
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    cache = tmp_path / "chart_bars"
+    cache.mkdir()
+    payload = {
+        "symbol": "AAPL",
+        "interval": "1d",
+        "fetched_at": time.time(),
+        "points": [
+            {"t": "2024-01-01T00:00:00Z", "close": 9.0},
+            {"t": "2024-01-02T00:00:00Z", "close": 10.0},
+            {"t": "2024-01-02T05:00:00Z", "close": 10.5},
+            {"t": "2024-01-03T00:00:00Z", "close": 11.0},
+        ],
+    }
+    path = cache / "AAPL.json"
+    path.write_text(json.dumps(payload) + "\n")
+    pts = fetch_price_history("AAPL", tmp_path, live=False)
+    assert [p["close"] for p in pts] == [9.0, 10.5, 11.0]
+    rewritten = json.loads(path.read_text())
+    assert len(rewritten["points"]) == 3
+    assert [p["close"] for p in rewritten["points"]] == [9.0, 10.5, 11.0]
 
 
 def test_price_history_lean_fallback_non_object_cache(tmp_path: Path, monkeypatch):
