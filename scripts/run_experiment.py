@@ -18,11 +18,12 @@ Prints machine-readable metrics for the agent keep/revert loop:
 from __future__ import annotations
 
 import json
+import math
 import sys
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 # Ensure project root is importable when run as a script
 _ROOT = Path(__file__).resolve().parents[1]
@@ -63,6 +64,9 @@ MAX_POSITIONS = 5
 # Daily bars ≈ 24h min hold → 1 bar; position size fills up to max book
 MIN_HOLD_BARS = 1
 POSITION_FRACTION = 1.0 / MAX_POSITIONS
+# xang1234 #847 Charts peer: refresh stale experiment caches; empty live
+# must keep collapsed bars (never invent synthetic over a usable series).
+DEFAULT_EXPERIMENT_BAR_CACHE_MAX_AGE_SEC = 7 * 24 * 3600
 
 
 def make_backtester() -> Backtester:
@@ -176,28 +180,99 @@ def _serialize_ohlcv_bars(bars: List[Dict]) -> List[Dict]:
 
 
 def _rewrite_collapsed_bar_cache(
-    cache: Path, bars: List[Dict], *, before_n: int
+    cache: Path,
+    bars: List[Dict],
+    *,
+    before_n: int,
+    preserve_mtime: Optional[float] = None,
 ) -> None:
-    """Persist honest series when read-side collapse dropped phantoms."""
+    """Persist honest series when read-side collapse dropped phantoms.
+
+    Preserves prior mtime when provided so phantom cleanup cannot reset
+    the #847 stale-refresh TTL (Charts keep ``fetched_at`` peer).
+    """
     if before_n <= 0 or len(bars) >= before_n:
         return
     try:
         cache.write_text(json.dumps(_serialize_ohlcv_bars(bars)) + "\n")
+        if preserve_mtime is not None and math.isfinite(
+            float(preserve_mtime)
+        ):
+            import os
+
+            ts = float(preserve_mtime)
+            os.utime(cache, (ts, ts))
     except OSError:
         return
 
 
-def load_bars(symbols: List[str]) -> Dict[str, List[Dict]]:
+def coerce_experiment_bar_cache_max_age_sec(
+    value: object = None,
+    *,
+    default: int = DEFAULT_EXPERIMENT_BAR_CACHE_MAX_AGE_SEC,
+) -> int:
+    """Positive age seconds; bool/gap/NaN → default (no True→1s invent)."""
+    if isinstance(value, bool) or value is None:
+        return int(default)
+    try:
+        n = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return int(default)
+    if not math.isfinite(n) or n <= 0:
+        return int(default)
+    return int(n)
+
+
+def experiment_bar_cache_stale(
+    cache: Path,
+    *,
+    max_age_sec: object = None,
+    now: Optional[float] = None,
+) -> bool:
+    """True when cache mtime is older than max age (Charts TTL peer)."""
+    ceiling = coerce_experiment_bar_cache_max_age_sec(max_age_sec)
+    try:
+        mtime = cache.stat().st_mtime
+    except OSError:
+        return True
+    clock = time.time() if now is None else float(now)
+    if isinstance(now, bool) or not math.isfinite(clock):
+        clock = time.time()
+    return (clock - float(mtime)) >= float(ceiling)
+
+
+def _yahoo_bars_or_none(symbol: str) -> Optional[List[Dict]]:
+    """Fetch + align_closes daily bars; None when empty/unusable."""
+    from stock_checker.yfinance_history import fetch_yfinance_history
+
+    hist = fetch_yfinance_history(symbol, period="2y", interval="1d")
+    if hist is None or hist.empty:
+        return None
+    bars = ohlcv_bars_from_yfinance_frame(hist, calendar_day=True)
+    return bars or None
+
+
+def load_bars(
+    symbols: List[str],
+    *,
+    max_age_sec: object = None,
+) -> Dict[str, List[Dict]]:
     """Load cached bars, else try yfinance once, else synthetic.
 
     Daily bars use xang1234 align_closes last-wins (live fetch + stale
     cache collapse) so mixed-tz / duplicate stamps cannot invent phantom
     days into overnight ``val_score`` — Charts ``chart_bars`` peer.
+
+    xang1234 #847 empty-live preserve: stale caches refresh via Yahoo, but
+    an empty/failed live must keep the collapsed series (never invent
+    synthetic over usable bars — Charts ``fetch_price_history`` peer).
     """
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     out: Dict[str, List[Dict]] = {}
+    age_ceiling = coerce_experiment_bar_cache_max_age_sec(max_age_sec)
 
-    missing = []
+    missing: List[str] = []
+    stale_refresh: List[str] = []
     for symbol in symbols:
         cache = DATA_DIR / f"{symbol}.json"
         if cache.exists():
@@ -230,36 +305,43 @@ def load_bars(symbols: List[str]) -> Dict[str, List[Dict]]:
                 if bar is not None:
                     bars.append(bar)
             if bars:
+                try:
+                    prior_mtime = cache.stat().st_mtime
+                except OSError:
+                    prior_mtime = None
+                # Stale from disk age *before* rewrite so phantom cleanup
+                # cannot reset the #847 refresh TTL.
+                is_stale = experiment_bar_cache_stale(
+                    cache, max_age_sec=age_ceiling
+                )
                 # xang1234 #847: collapse phantom same-day bars on read.
                 cleaned = collapse_ohlcv_bars_calendar_day(bars)
                 _rewrite_collapsed_bar_cache(
-                    cache, cleaned, before_n=len(bars)
+                    cache,
+                    cleaned,
+                    before_n=len(bars),
+                    preserve_mtime=prior_mtime,
                 )
                 out[symbol] = cleaned
+                if is_stale:
+                    stale_refresh.append(symbol)
             else:
                 missing.append(symbol)
         else:
             missing.append(symbol)
 
-    if missing:
+    fetch_symbols = list(dict.fromkeys([*missing, *stale_refresh]))
+    if fetch_symbols:
         try:
-            from stock_checker.yfinance_history import fetch_yfinance_history
-
-            for symbol in missing:
+            for symbol in fetch_symbols:
                 # Bound history join (tradermonty #904/#905) — hung Yahoo ≠
-                # calm empty cache; TimeoutError falls to synthetic below.
-                hist = fetch_yfinance_history(
-                    symbol, period="2y", interval="1d"
-                )
-                if hist is None or hist.empty:
-                    out[symbol] = _synthetic_bars(symbol)
-                    continue
-                # xang1234 align_closes: full-bar calendar-day last-wins
-                # (not raw iterrows) — CLI backtest / Charts peer.
-                bars = ohlcv_bars_from_yfinance_frame(
-                    hist, calendar_day=True
-                )
-                if not bars:
+                # calm empty cache; TimeoutError falls through below.
+                bars = _yahoo_bars_or_none(symbol)
+                if bars is None:
+                    # xang1234 #847: incomplete/empty live must not wipe a
+                    # usable collapsed cache (Charts empty-live peer).
+                    if symbol in out:
+                        continue
                     out[symbol] = _synthetic_bars(symbol)
                     continue
                 cache = DATA_DIR / f"{symbol}.json"
@@ -273,7 +355,7 @@ def load_bars(symbols: List[str]) -> Dict[str, List[Dict]]:
                 print(f"cached_bars: {symbol} n={len(bars)}")
         except Exception as exc:
             print(f"yfinance_fallback: {exc}")
-            for symbol in missing:
+            for symbol in fetch_symbols:
                 if symbol not in out:
                     out[symbol] = _synthetic_bars(symbol)
 

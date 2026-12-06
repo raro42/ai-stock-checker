@@ -433,3 +433,125 @@ def test_run_experiment_load_bars_yahoo_dedupes_calendar_day(
     assert [b["close"] for b in out["QQQ"]] == [8.5, 10.5, 11.0]
     cached = json.loads((tmp_path / "QQQ.json").read_text())
     assert len(cached) == 3
+
+
+def test_coerce_experiment_bar_cache_max_age_sec_refuses_bool():
+    import scripts.run_experiment as re
+
+    assert (
+        re.coerce_experiment_bar_cache_max_age_sec(True)
+        == re.DEFAULT_EXPERIMENT_BAR_CACHE_MAX_AGE_SEC
+    )
+    assert (
+        re.coerce_experiment_bar_cache_max_age_sec(False)
+        == re.DEFAULT_EXPERIMENT_BAR_CACHE_MAX_AGE_SEC
+    )
+    assert (
+        re.coerce_experiment_bar_cache_max_age_sec(None)
+        == re.DEFAULT_EXPERIMENT_BAR_CACHE_MAX_AGE_SEC
+    )
+    assert re.coerce_experiment_bar_cache_max_age_sec(0) == (
+        re.DEFAULT_EXPERIMENT_BAR_CACHE_MAX_AGE_SEC
+    )
+    assert re.coerce_experiment_bar_cache_max_age_sec(3600) == 3600
+
+
+def test_run_experiment_empty_live_preserves_stale_cleaned_cache(
+    tmp_path, monkeypatch
+):
+    """xang1234 #847: empty Yahoo on stale refresh must keep collapsed bars."""
+    import json
+    import os
+    import time
+
+    import pandas as pd
+
+    import scripts.run_experiment as re
+
+    monkeypatch.setattr(re, "DATA_DIR", tmp_path)
+    cache = tmp_path / "SPY.json"
+    cache.write_text(
+        json.dumps(
+            [
+                {
+                    "date": "2024-01-01T00:00:00",
+                    "open": 8.0,
+                    "high": 9.0,
+                    "low": 7.5,
+                    "close": 8.5,
+                    "volume": 100.0,
+                },
+                {
+                    "date": "2024-01-02T00:00:00",
+                    "open": 9.0,
+                    "high": 10.0,
+                    "low": 8.5,
+                    "close": 9.5,
+                    "volume": 200.0,
+                },
+                {
+                    "date": "2024-01-02T05:00:00",
+                    "open": 10.0,
+                    "high": 11.0,
+                    "low": 9.5,
+                    "close": 10.5,
+                    "volume": 250.0,
+                },
+            ]
+        )
+    )
+    # Force stale so refresh path runs (Charts expired fetched_at peer).
+    old = time.time() - (8 * 24 * 3600)
+    os.utime(cache, (old, old))
+
+    def _empty_hist(symbol, period="2y", interval="1d"):
+        return pd.DataFrame(
+            {"Close": [float("nan")]},
+            index=pd.to_datetime(["2024-06-01"]),
+        )
+
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        _empty_hist,
+    ):
+        out = re.load_bars(["SPY"], max_age_sec=7 * 24 * 3600)
+    # Collapsed last-wins kept — not synthetic invent / blank wipe.
+    assert [b["close"] for b in out["SPY"]] == [8.5, 10.5]
+    on_disk = json.loads(cache.read_text())
+    assert [row["close"] for row in on_disk] == [8.5, 10.5]
+
+
+def test_run_experiment_fresh_cache_skips_yahoo_refresh(
+    tmp_path, monkeypatch
+):
+    """Fresh collapsed cache must not spend Yahoo (TTL not due)."""
+    import json
+
+    import scripts.run_experiment as re
+
+    monkeypatch.setattr(re, "DATA_DIR", tmp_path)
+    cache = tmp_path / "QQQ.json"
+    cache.write_text(
+        json.dumps(
+            [
+                {
+                    "date": "2024-01-01T00:00:00",
+                    "open": 1.0,
+                    "high": 2.0,
+                    "low": 0.5,
+                    "close": 1.5,
+                    "volume": 10.0,
+                }
+            ]
+        )
+    )
+
+    def _boom(*_a, **_k):
+        raise AssertionError("fresh cache must not call Yahoo")
+
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        _boom,
+    ):
+        out = re.load_bars(["QQQ"], max_age_sec=7 * 24 * 3600)
+    assert [b["close"] for b in out["QQQ"]] == [1.5]
