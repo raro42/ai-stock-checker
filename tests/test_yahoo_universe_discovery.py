@@ -1508,6 +1508,47 @@ def test_yahoo_discovery_due_from_meta_plan_held():
     assert yahoo_discovery_due_from_meta(meta_http, now=now) is True
 
 
+def test_yahoo_discovery_due_from_meta_empty_survivors_uses_success_age():
+    """xang1234 #847/#848: empty survivors ≠ fail backoff / immediate-due."""
+    from datetime import datetime, timezone
+
+    from stock_checker.yahoo_universe_discovery import yahoo_discovery_due_from_meta
+
+    now = datetime(2026, 10, 4, 12, 0, tzinfo=timezone.utc)
+    fresh = "2026-10-04T06:00:00"
+    # Fresh success + empty speak must not inherit a recent preserved fail stamp.
+    recent_fail = "2026-10-04T11:45:00"
+    meta_fresh_empty = {
+        "last_yahoo_discovery": fresh,
+        "last_yahoo_discovery_status": "failed",
+        "last_yahoo_discovery_fail": recent_fail,
+        "last_yahoo_discovery_error": "empty",
+    }
+    assert yahoo_discovery_due_from_meta(
+        meta_fresh_empty, now=now, max_age_hours=24
+    ) is False
+    # Missing fail stamp must not invent immediate-due over a fresh success.
+    meta_no_fail_stamp = {
+        "last_yahoo_discovery": fresh,
+        "last_yahoo_discovery_status": "failed",
+        "last_yahoo_discovery_error": "empty",
+    }
+    assert yahoo_discovery_due_from_meta(
+        meta_no_fail_stamp, now=now, max_age_hours=24
+    ) is False
+    # Stale success still due (success-age throttle, not fail backoff).
+    stale = "2026-10-02T06:00:00"
+    meta_stale_empty = {
+        "last_yahoo_discovery": stale,
+        "last_yahoo_discovery_status": "failed",
+        "last_yahoo_discovery_fail": recent_fail,
+        "last_yahoo_discovery_error": "empty",
+    }
+    assert yahoo_discovery_due_from_meta(
+        meta_stale_empty, now=now, max_age_hours=24
+    ) is True
+
+
 def test_fetch_yahoo_screen_403_is_empty_error(monkeypatch):
     import pytest
 

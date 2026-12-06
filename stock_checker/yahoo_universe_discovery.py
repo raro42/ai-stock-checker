@@ -2398,11 +2398,20 @@ def yahoo_discovery_due_from_meta(
     retrying (missing fail stamp → retry immediately).
     FinRobot #119: a ``plan`` fail stays out of the auto-retry circuit —
     backoff expiry must not mark discovery due against a billing wall.
+    xang1234 #847/#848 empty survivors: quiet filtered screens speak
+    ``failed`` + ``empty`` but are not provider death — fall through to
+    success-age (do not inherit a preserved fail stamp cooloff or invent
+    immediate-due when the fail stamp is absent).
     """
     if not isinstance(meta, dict):
         return True
     status = str(meta.get("last_yahoo_discovery_status") or "").strip().lower()
-    if status == "failed":
+    # Quiet filtered empty speaks failed+empty but is not provider death —
+    # success-age gates the next spend (do not inherit fail cooloff).
+    empty_survivors = (
+        status == "failed" and yahoo_discovery_error_class(meta) == "empty"
+    )
+    if status == "failed" and not empty_survivors:
         # Plan entitlement ≠ flake — never auto-due (desk: retry held · plan).
         if yahoo_fail_plan_held(meta):
             return False
