@@ -1591,16 +1591,20 @@ def test_yahoo_discovery_due_from_meta_empty_survivors_uses_success_age():
     assert yahoo_fail_retry_remaining_sec(meta_timeout, now=now) == 45 * 60
 
 
-def test_yahoo_keep_prior_severity_cold_vs_ok():
-    """xang1234 #849: bare count hid cold 0 vs contentful preserve."""
+def test_yahoo_keep_prior_severity_cold_thin_ok():
+    """xang1234 #849: bare count hid cold 0 / thin 1 vs contentful preserve."""
     from stock_checker.yahoo_universe_discovery import yahoo_keep_prior_severity
 
     assert yahoo_keep_prior_severity(0) == ("cold · 0", "cold", True)
     assert yahoo_keep_prior_severity(None) == ("cold · 0", "cold", True)
     assert yahoo_keep_prior_severity(True) == ("cold · 0", "cold", True)
     assert yahoo_keep_prior_severity(-1) == ("cold · 0", "cold", True)
+    assert yahoo_keep_prior_severity(1) == ("thin · 1", "thin", True)
     assert yahoo_keep_prior_severity(2) == ("ok · 2", "ok", False)
-    assert yahoo_keep_prior_severity(1) == ("ok · 1", "ok", False)
+    assert yahoo_keep_prior_severity(3) == ("ok · 3", "ok", False)
+    # Bad ok_min floor falls back to default (≥2), not invent ok on 1.
+    assert yahoo_keep_prior_severity(1, ok_min=0) == ("thin · 1", "thin", True)
+    assert yahoo_keep_prior_severity(1, ok_min=True) == ("thin · 1", "thin", True)
 
 
 def test_count_yahoo_mover_stocks_sector_only():

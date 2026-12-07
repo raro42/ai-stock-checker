@@ -30725,10 +30725,11 @@ def build_universe_discovery_glance(
             # Screens answered · zero tradeable — keep prior ≠ partial fail.
             # Speak screens_ok/n so bare ``empty`` cannot hide that screens
             # answered OK (console already prints N/M; glance was open).
-            # Speak kept prior mover count + cold|ok so bare ``keep prior · N``
-            # cannot hide a cold curated-only sleeve (0) vs a real roster.
+            # Speak kept prior mover count + cold|thin|ok so bare
+            # ``keep prior · N`` / ``ok · 1`` cannot hide a cold curated-only
+            # sleeve (0) or a fragile single-name preserve.
             # xang1234 #847/#849 empty-live + cache-preserve magnitude /
-            # severity + portfolio AI speak-both-sides.
+            # severity triad + portfolio AI speak-both-sides.
             prior_speak, yahoo_prior_severity, yahoo_prior_warn = (
                 yahoo_keep_prior_severity(yahoo_prior_movers)
             )

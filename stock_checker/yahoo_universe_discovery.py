@@ -46,6 +46,9 @@ _yahoo_screen_inflight_lock = threading.Lock()
 DEFAULT_SCREENS: tuple[str, ...] = ("day_gainers", "day_losers", "most_actives")
 # xang1234: a mostly empty snapshot is a failed fetch, not a quiet day.
 EMPTY_SCREEN_FRACTION = 0.2
+# Empty-survivor keep-prior magnitude triad (xang1234 #849 / portfolio AI):
+# cold=0 · thin=1 · ok≥this. Bare ``ok · 1`` hid a fragile single-name sleeve.
+YAHOO_KEEP_PRIOR_OK_MIN = 2
 
 
 def _meta_count_or_zero(value: object) -> int:
@@ -2397,18 +2400,26 @@ def count_yahoo_mover_stocks(stocks: Any) -> int:
 
 def yahoo_keep_prior_severity(
     count: object,
+    *,
+    ok_min: int = YAHOO_KEEP_PRIOR_OK_MIN,
 ) -> tuple[str, str, bool]:
     """Severity for empty-survivor keep-prior magnitude.
 
-    Returns ``(speak, severity, warn)`` where speak is ``cold · N`` or
-    ``ok · N``. xang1234 #849 Wave4 bind cached-frame magnitude + portfolio
-    AI speak-both-sides: bare ``keep prior · N`` hid whether the preserved
-    sleeve is a cold curated-only book (0) vs a real roster — cold warns.
+    Returns ``(speak, severity, warn)`` where speak is ``cold · N``,
+    ``thin · N``, or ``ok · N``. xang1234 #849 Wave4 bind cached-frame
+    magnitude + portfolio AI speak-both-sides severity triad: bare
+    ``keep prior · N`` hid cold curated-only (0); bare ``ok · 1`` hid a
+    fragile single-name preserve — cold/thin warn; ok ≥ ``ok_min`` calm.
     Bool/gap/NaN count → cold · 0 (never ``True→1`` invent ok).
     """
     n = coerce_nonneg_int(count)
     if n is None or n <= 0:
         return "cold · 0", "cold", True
+    floor = coerce_nonneg_int(ok_min)
+    if floor is None or floor < 1:
+        floor = YAHOO_KEEP_PRIOR_OK_MIN
+    if n < floor:
+        return f"thin · {n}", "thin", True
     return f"ok · {n}", "ok", False
 
 

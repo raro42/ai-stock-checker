@@ -554,6 +554,21 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert cold["yahoo_prior_warn"] is True
     assert cold["tone"] == "warn"
     assert "empty · keep prior · cold · 0" in cold["line_core"]
+    # Single-name preserve speaks thin · 1 (warn; bare ok · 1 hid fragility).
+    meta["stocks"] = {
+        "AAPL": {"sector": "yahoo_mover", "exchange": "US"},
+        "SAP.DE": {"sector": "curated", "exchange": "XETRA"},
+    }
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps(meta), encoding="utf-8"
+    )
+    thin = build_universe_discovery_glance(tmp_path, now=now)
+    assert thin["yahoo_empty_survivors"] is True
+    assert thin["yahoo_prior_movers"] == 1
+    assert thin["yahoo_prior_severity"] == "thin"
+    assert thin["yahoo_prior_warn"] is True
+    assert thin["tone"] == "warn"
+    assert "empty · keep prior · thin · 1" in thin["line_core"]
 
 
 def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
