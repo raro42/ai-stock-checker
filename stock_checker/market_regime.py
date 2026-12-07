@@ -257,14 +257,86 @@ def regime_snapshot_has_content(snap: object) -> bool:
     return False
 
 
+# xang1234 #849 keep-prior magnitude triad (Yahoo/opportunities peer):
+# equity + crypto sleeves → cold 0 · thin 1 · ok ≥2.
+REGIME_KEEP_PRIOR_OK_MIN = 2
+
+
+def _regime_sleeve_contentful(snap: dict[str, Any], *, side: str) -> bool:
+    """True when one venue sleeve has a usable label or close."""
+    if side == "stock":
+        return (
+            _regime_label_contentful(snap.get("stock_regime"))
+            or _json_float(snap.get("stock_close")) is not None
+        )
+    return (
+        _regime_label_contentful(snap.get("crypto_regime"))
+        or _json_float(snap.get("crypto_close")) is not None
+    )
+
+
+def regime_keep_prior_sleeve_count(snap: object) -> int:
+    """How many of SPY/BTC sleeves are contentful (0–2). Display only."""
+    if not isinstance(snap, dict):
+        return 0
+    return int(_regime_sleeve_contentful(snap, side="stock")) + int(
+        _regime_sleeve_contentful(snap, side="crypto")
+    )
+
+
+def regime_keep_prior_severity(n: object) -> str:
+    """cold|thin|ok for preserved regime sleeve count."""
+    count = coerce_nonneg_int(n)
+    if count is None or count <= 0:
+        return "cold"
+    if count < REGIME_KEEP_PRIOR_OK_MIN:
+        return "thin"
+    return "ok"
+
+
+def regime_keep_prior_bit(snap: object) -> Optional[str]:
+    """Ops speak when empty-live stamped a contentful prior.
+
+    xang1234 #847/#849 + portfolio AI: bare ``updated_at`` after preserve
+    looked freshly live; stamp + sleeve count so friends see
+    ``keep prior · thin|ok · N`` (cold/thin warn; display only).
+    """
+    if not isinstance(snap, dict):
+        return None
+    kept_at = snap.get("empty_live_kept_at")
+    if not isinstance(kept_at, str) or not kept_at.strip():
+        return None
+    if not regime_snapshot_has_content(snap):
+        return None
+    n = regime_keep_prior_sleeve_count(snap)
+    sev = regime_keep_prior_severity(n)
+    return f"keep prior · {sev} · {n}"
+
+
+def _stamp_regime_empty_live_keep(path: Path, prior: dict[str, Any]) -> bool:
+    """Annotate prior disk snap without wiping labels or bumping updated_at."""
+    stamped = dict(prior)
+    stamped["empty_live_kept_at"] = datetime.now(timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(stamped, indent=2, allow_nan=False) + "\n")
+        return True
+    except OSError:
+        return False
+
+
 def save_regime_snapshot(data_dir: Path | str, snap: dict[str, Any]) -> bool:
     """Persist Ops regime snapshot.
 
     Returns True when written. xang1234 #847 empty-live preserve
     (Charts/breadth/opportunities/movers peer): an all-unknown / no-close
     refresh must not wipe a prior contentful ``market_regime.json``.
-    Gate-off snapshots (``enabled=False``) always write so Ops sees the
-    config change. Live trader memory still updates separately (fail-open).
+    On preserve, stamp ``empty_live_kept_at`` (do not bump ``updated_at``)
+    so Ops can speak keep-prior magnitude. Gate-off snapshots
+    (``enabled=False``) always write so Ops sees the config change.
+    Live trader memory still updates separately (fail-open).
     """
     path = Path(data_dir) / "market_regime.json"
     if (
@@ -274,9 +346,11 @@ def save_regime_snapshot(data_dir: Path | str, snap: dict[str, Any]) -> bool:
     ):
         prior = load_regime_snapshot(data_dir)
         if regime_snapshot_has_content(prior):
+            _stamp_regime_empty_live_keep(path, prior)
             return False
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
+        # Contentful / gate-off write clears empty-live stamp (fresh publish).
         path.write_text(json.dumps(snap, indent=2, allow_nan=False) + "\n")
         return True
     except OSError:

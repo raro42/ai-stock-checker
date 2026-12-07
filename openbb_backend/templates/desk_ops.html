@@ -557,7 +557,7 @@
     </div>
     <div>
       <dt title="SPY is an S&P 500 ETF proxy, not the ^GSPC index. Crypto regime SMA uses Binance BTCUSDT, not Yahoo BTC-USD (paper symbols).">SPY ETF / BTCUSDT BN regime</dt>
-      <dd title="Close versus SMA is a heuristic sleeve, not a calibrated market-top probability. A close hugging the average, or missing prices, is not a comparable episode. {{ snap.runtime.stock_benchmark_identity or 'SPY · ETF proxy · not ^GSPC' }} · {{ snap.runtime.crypto_benchmark_identity or 'BTCUSDT · Binance pair · not BTC-USD' }}.">{{ snap.runtime.stock_regime_label }} / {{ snap.runtime.crypto_regime_label }}{% if snap.runtime.regime_updated %} · {{ snap.runtime.regime_updated }}{% endif %}</dd>
+      <dd title="Close versus SMA is a heuristic sleeve, not a calibrated market-top probability. A close hugging the average, or missing prices, is not a comparable episode. {{ snap.runtime.stock_benchmark_identity or 'SPY · ETF proxy · not ^GSPC' }} · {{ snap.runtime.crypto_benchmark_identity or 'BTCUSDT · Binance pair · not BTC-USD' }}. Empty-live preserve speaks keep prior so a stamped prior is not read as a fresh publish."{% if snap.runtime.regime_keep_prior_warn %} class="warn"{% endif %}>{{ snap.runtime.stock_regime_label }} / {{ snap.runtime.crypto_regime_label }}{% if snap.runtime.regime_updated %} · {{ snap.runtime.regime_updated }}{% endif %}{% if snap.runtime.regime_keep_prior_bit %} · {{ snap.runtime.regime_keep_prior_bit }}{% endif %}</dd>
     </div>
     <div id="calm-h">
       <dt>Paper calm streak</dt>

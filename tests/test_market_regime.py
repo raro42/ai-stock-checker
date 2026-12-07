@@ -21,6 +21,9 @@ from stock_checker.market_regime import (
     load_regime_snapshot,
     new_entry_allowed,
     regime_analogue_label,
+    regime_keep_prior_bit,
+    regime_keep_prior_severity,
+    regime_keep_prior_sleeve_count,
     regime_snapshot_has_content,
     save_regime_snapshot,
     simple_sma,
@@ -142,6 +145,40 @@ def test_save_regime_empty_live_preserves_contentful(tmp_path: Path):
     assert kept["stock_regime"] == REGIME_ON
     assert kept["crypto_regime"] == REGIME_OFF
     assert kept["stock_close"] == 500.0
+    # #849: stamp keep-prior without inventing a fresh updated_at.
+    assert isinstance(kept.get("empty_live_kept_at"), str)
+    assert kept["empty_live_kept_at"]
+    assert kept["updated_at"] == prior["updated_at"]
+    assert regime_keep_prior_bit(kept) == "keep prior · ok · 2"
+
+
+def test_regime_keep_prior_bit_severity_and_clear(tmp_path: Path):
+    """Thin single-sleeve warn; contentful refresh clears the stamp."""
+    assert regime_keep_prior_severity(0) == "cold"
+    assert regime_keep_prior_severity(1) == "thin"
+    assert regime_keep_prior_severity(2) == "ok"
+    assert regime_keep_prior_bit({}) is None
+    assert regime_keep_prior_bit({"empty_live_kept_at": "x"}) is None
+
+    prior = snapshot_dict(
+        stock_regime=REGIME_ON,
+        crypto_regime=REGIME_UNKNOWN,
+        stock_close=500.0,
+    )
+    assert regime_keep_prior_sleeve_count(prior) == 1
+    assert save_regime_snapshot(tmp_path, prior) is True
+    empty = snapshot_dict(
+        stock_regime=REGIME_UNKNOWN, crypto_regime=REGIME_UNKNOWN
+    )
+    assert save_regime_snapshot(tmp_path, empty) is False
+    kept = load_regime_snapshot(tmp_path)
+    assert regime_keep_prior_bit(kept) == "keep prior · thin · 1"
+
+    nxt = snapshot_dict(stock_regime=REGIME_OFF, crypto_regime=REGIME_ON)
+    assert save_regime_snapshot(tmp_path, nxt) is True
+    fresh = load_regime_snapshot(tmp_path)
+    assert "empty_live_kept_at" not in fresh
+    assert regime_keep_prior_bit(fresh) is None
 
 
 def test_save_regime_empty_first_stamp_still_writes(tmp_path: Path):

@@ -40294,6 +40294,7 @@ def _trader_runtime_view(*, viewing: str | None = None) -> dict[str, Any]:
         regime_snap = {}
     from stock_checker.market_regime import (
         crypto_benchmark_identity as _btc_ident,
+        regime_keep_prior_bit as _regime_keep_prior_bit,
         stock_benchmark_identity as _spy_ident,
     )
 
@@ -40303,6 +40304,10 @@ def _trader_runtime_view(*, viewing: str | None = None) -> dict[str, Any]:
     _btc_bench_id = str(
         regime_snap.get("crypto_benchmark_identity") or _btc_ident()["bit"]
     )
+    _regime_keep_prior = _regime_keep_prior_bit(regime_snap) or ""
+    _regime_keep_prior_warn = _regime_keep_prior.startswith(
+        "keep prior · thin"
+    ) or _regime_keep_prior.startswith("keep prior · cold")
     calm_snap = _load_json(data_dir / "paper_calm.json", {})
     if not isinstance(calm_snap, dict):
         calm_snap = {}
@@ -40395,6 +40400,9 @@ def _trader_runtime_view(*, viewing: str | None = None) -> dict[str, Any]:
         "stock_benchmark_identity": _spy_bench_id,
         "crypto_benchmark_identity": _btc_bench_id,
         "regime_updated": str(regime_snap.get("updated_at") or ""),
+        # xang1234 #847/#849: empty-live preserve stamp → keep prior · N
+        "regime_keep_prior_bit": _regime_keep_prior,
+        "regime_keep_prior_warn": _regime_keep_prior_warn,
         "calm_streak_days": calm_streak_days,
         "calm_required_days": calm_required_days,
         "calm_ready": bool(calm_snap.get("ready_for_compose_default")),

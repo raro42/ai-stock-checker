@@ -36,7 +36,9 @@ from .market_regime import (
     classify_close_vs_sma,
     closes_from_binance_klines,
     closes_from_yfinance_hist,
+    load_regime_snapshot,
     regime_gate_enabled,
+    regime_keep_prior_bit,
     save_regime_snapshot,
     simple_sma,
     snapshot_dict,
@@ -664,7 +666,15 @@ class IntelligentTrader:
             enabled=self._regime_enabled,
             detail="; ".join(detail_parts),
         )
-        save_regime_snapshot(self.persistence.data_dir, snap)
+        wrote = save_regime_snapshot(self.persistence.data_dir, snap)
+        if not wrote:
+            # xang1234 #847/#849: empty-live kept disk prior — speak so
+            # console unknown fails-open does not look like a calm wipe.
+            keep_bit = regime_keep_prior_bit(
+                load_regime_snapshot(self.persistence.data_dir)
+            )
+            if keep_bit:
+                print(f"   📉 Regime empty live · {keep_bit} (disk)")
         if self._regime_enabled:
             print(
                 f"   📉 Regime: SPY {stock_regime} (SMA{STOCK_SMA_PERIOD}) · "
