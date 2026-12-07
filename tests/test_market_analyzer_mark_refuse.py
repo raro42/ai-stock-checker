@@ -2,13 +2,92 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
+import pandas as pd
+
 from stock_checker.market_analyzer import (
     MarketAnalyzer,
     abs_change_pct_sort_key,
+    daily_hist_dict_from_frame,
     period_pct_change_contiguous,
     return_stdev_pct_adjacent,
 )
 from stock_checker.recommender import RecommendationEngine
+
+
+def test_daily_hist_dict_dedupes_mixed_tz_same_day() -> None:
+    """xang1234 align_closes: BTC historical_data is calendar days, not raw rows."""
+    utc = timezone.utc
+    ny = timezone(timedelta(hours=-5))
+    hist = pd.DataFrame(
+        {
+            "Open": [8.0, 9.0, 9.5, 10.0],
+            "High": [9.0, 10.0, 10.5, 11.0],
+            "Low": [7.0, 8.0, 9.0, 9.5],
+            "Close": [9.0, 10.0, 10.5, 11.0],
+            "Volume": [100.0, 200.0, 250.0, 300.0],
+        },
+        index=[
+            datetime(2024, 1, 1),
+            datetime(2024, 1, 2, tzinfo=utc),
+            datetime(2024, 1, 2, tzinfo=ny),
+            datetime(2024, 1, 3),
+        ],
+    )
+    out = daily_hist_dict_from_frame(hist, last_n=30)
+    assert list(out) == ["2024-01-01", "2024-01-02", "2024-01-03"]
+    # Last same-day stamp wins Close (NY after UTC on calendar day).
+    assert out["2024-01-02"]["Close"] == 10.5
+    # Raw tail(4) would keep 4 phantom rows; calendar collapse keeps 3.
+    invent = hist.tail(30).to_dict(orient="index")
+    assert len(invent) == 4
+
+
+def test_get_bitcoin_data_historical_calendar_day(monkeypatch) -> None:
+    """get_bitcoin_data historical_data must not invent phantom same-day bars."""
+    analyzer = MarketAnalyzer()
+    utc = timezone.utc
+    ny = timezone(timedelta(hours=-5))
+    # Contiguous closes after calendar collapse: 100, 110, 120 → clean %.
+    hist = pd.DataFrame(
+        {
+            "Open": [100.0, 105.0, 108.0, 115.0],
+            "High": [101.0, 106.0, 109.0, 121.0],
+            "Low": [99.0, 104.0, 107.0, 114.0],
+            "Close": [100.0, 105.0, 110.0, 120.0],
+            "Volume": [1.0, 2.0, 3.0, 4.0],
+        },
+        index=[
+            datetime(2024, 6, 1),
+            datetime(2024, 6, 2, tzinfo=utc),
+            datetime(2024, 6, 2, tzinfo=ny),
+            datetime(2024, 6, 3),
+        ],
+    )
+
+    monkeypatch.setattr(
+        "stock_checker.market_analyzer.fetch_yfinance_history",
+        lambda *_a, **_k: hist,
+    )
+    monkeypatch.setattr(
+        "stock_checker.market_analyzer.fetch_yfinance_info",
+        lambda *_a, **_k: {
+            "volume24Hr": 1e6,
+            "marketCap": 1e12,
+            "fiftyTwoWeekHigh": 130.0,
+            "fiftyTwoWeekLow": 90.0,
+        },
+    )
+    # Avoid nested period fetches inventing extra hist calls.
+    monkeypatch.setattr(analyzer, "_get_period_change", lambda *_a, **_k: 1.0)
+
+    out = analyzer.get_bitcoin_data()
+    hd = out["historical_data"]
+    assert list(hd) == ["2024-06-01", "2024-06-02", "2024-06-03"]
+    assert hd["2024-06-02"]["Close"] == 110.0
+    assert out["current_price"] == 120.0
+    assert out["change_30d"] == 20.0
 
 
 def test_period_pct_change_contiguous_refuses_gap_stitch() -> None:

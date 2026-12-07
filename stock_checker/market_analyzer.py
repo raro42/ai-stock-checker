@@ -15,8 +15,36 @@ from stock_checker.technical_indicators import (
     coerce_nonneg_int,
     daily_pct_change,
 )
-from stock_checker.market_regime import closes_from_yfinance_frame
+from stock_checker.market_regime import calendar_day_key, closes_from_yfinance_frame
 from stock_checker.yfinance_history import fetch_yfinance_history, fetch_yfinance_info
+
+
+def daily_hist_dict_from_frame(hist: object, *, last_n: int = 30) -> dict:
+    """Calendar-day last-wins Yahoo frame → ``{YYYY-MM-DD: row}`` (tail ``last_n``).
+
+    xang1234 align_closes peer after closes/vol already last-wins: raw
+    ``hist.tail(N).to_dict(orient="index")`` kept mixed-tz / duplicate
+    same-day stamps as phantom daily bars in BTC ``historical_data``.
+    Unreadable stamps keep a unique fallback slot (no silent drop).
+    ``last_n`` ≤0 returns the full collapsed series.
+    """
+    if hist is None or getattr(hist, "empty", True):
+        return {}
+    try:
+        iterator = hist.iterrows()
+    except (TypeError, AttributeError, ValueError):
+        return {}
+    by_day: dict = {}
+    for i, (idx, row) in enumerate(iterator):
+        day = calendar_day_key(idx)
+        if day is None:
+            day = f"_{i}"
+        by_day[day] = row.to_dict() if hasattr(row, "to_dict") else dict(row)
+    keys = sorted(by_day)
+    n = coerce_nonneg_int(last_n)
+    if n is not None and n > 0:
+        keys = keys[-n:]
+    return {d: by_day[d] for d in keys}
 
 
 DEFAULT_TOP_MOVERS_LIMIT = 10
@@ -249,7 +277,9 @@ class MarketAnalyzer:
                 "volatility_30d": (
                     round(volatility, 2) if volatility is not None else None
                 ),
-                "historical_data": hist.tail(30).to_dict(orient="index"),
+                # Calendar-day last-wins (not raw tail rows) — mixed-tz /
+                # duplicate stamps must not invent phantom daily bars.
+                "historical_data": daily_hist_dict_from_frame(hist, last_n=30),
             }
             w_hi, w_lo = coerce_high_low_pair(
                 info.get("fiftyTwoWeekHigh"), info.get("fiftyTwoWeekLow")
