@@ -31,6 +31,10 @@ _CONTENT_SLEEVES = (
 # Yahoo empty-survivors keep-prior peer: bare ``keep prior`` hid cold vs
 # contentful magnitude (xang1234 #849 / #855 feature-run summary persist).
 OPPORTUNITY_KEEP_PRIOR_OK_MIN = 2
+# Of-archive share bands (Yahoo of-book peer): absolute ok·N hid a thin
+# slice of archived idea mass or a fat sole-publish preserve.
+OPPORTUNITY_KEEP_PRIOR_ARCHIVE_THIN_MAX_PCT = 10
+OPPORTUNITY_KEEP_PRIOR_ARCHIVE_FAT_MIN_PCT = 50
 
 
 def _archive_count(value: object) -> int:
@@ -149,6 +153,60 @@ def opportunity_keep_prior_severity(
     if count < floor:
         return "thin", True
     return "ok", False
+
+
+def opportunity_archive_content_total(archive_dir: Path) -> int:
+    """Sum object-row counts across all contentful timestamped publishes.
+
+    Empty-live keep-prior of-archive denominator (Yahoo of-book peer) —
+    absolute kept N hid a thin slice of archived idea mass after quiet
+    empty pin heal (xang1234 #849/#855). Empty stamps contribute 0.
+    """
+    if not archive_dir.is_dir():
+        return 0
+    total = 0
+    for path in timestamped_opportunity_publishes(archive_dir):
+        total += opportunity_publish_content_count(path)
+    return total
+
+
+def opportunity_keep_prior_archive_share(
+    prior: object,
+    archive_total: object,
+    *,
+    thin_max_pct: int = OPPORTUNITY_KEEP_PRIOR_ARCHIVE_THIN_MAX_PCT,
+    fat_min_pct: int = OPPORTUNITY_KEEP_PRIOR_ARCHIVE_FAT_MIN_PCT,
+) -> tuple[str, int | None, str, bool]:
+    """Of-archive share for empty-live keep-prior magnitude (display only).
+
+    Returns ``(speak, pct, severity, warn)``. Silent when prior ≤0 (cold
+    already covers) or archive total missing/0 (no invent 0% / True→1%).
+    Speak ``of archive thin|ok|fat · N%`` — absolute ok·N hid a tiny
+    preserve of a large idea archive or a fat sole-publish book after
+    empty-live heal (Yahoo of-book + xang1234 #849 Wave4 + portfolio AI
+    count≠share). Thin (<thin_max) and fat (≥fat_min) warn; mid ok calm.
+    """
+    n = coerce_nonneg_int(prior)
+    book = coerce_nonneg_int(archive_total)
+    if n is None or n <= 0 or book is None or book <= 0:
+        return "", None, "", False
+    if n > book:
+        n = book
+    pct = int(round(100.0 * float(n) / float(book)))
+    thin_ceil = coerce_nonneg_int(thin_max_pct)
+    if thin_ceil is None:
+        thin_ceil = OPPORTUNITY_KEEP_PRIOR_ARCHIVE_THIN_MAX_PCT
+    fat_floor = coerce_nonneg_int(fat_min_pct)
+    if fat_floor is None or fat_floor < 1:
+        fat_floor = OPPORTUNITY_KEEP_PRIOR_ARCHIVE_FAT_MIN_PCT
+    if thin_ceil >= fat_floor:
+        thin_ceil = OPPORTUNITY_KEEP_PRIOR_ARCHIVE_THIN_MAX_PCT
+        fat_floor = OPPORTUNITY_KEEP_PRIOR_ARCHIVE_FAT_MIN_PCT
+    if pct < thin_ceil:
+        return f"of archive thin · {pct}%", pct, "thin", True
+    if pct >= fat_floor:
+        return f"of archive fat · {pct}%", pct, "fat", True
+    return f"of archive ok · {pct}%", pct, "ok", False
 
 
 def timestamped_opportunity_publishes(archive_dir: Path) -> list[Path]:

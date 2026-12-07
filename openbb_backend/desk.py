@@ -1458,6 +1458,8 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         opportunity_damaged_vs_ok_lead,
         opportunity_damaged_vs_ok_lean,
         opportunity_damaged_vs_ok_sample_gap,
+        opportunity_archive_content_total,
+        opportunity_keep_prior_archive_share,
         opportunity_keep_prior_severity,
         opportunity_publish_content_count,
         opportunity_publish_has_content,
@@ -1482,6 +1484,10 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         "keep_prior_n": None,
         "keep_prior_severity": "",
         "keep_prior_warn": False,
+        "keep_prior_archive_pct": None,
+        "keep_prior_archive_severity": "",
+        "keep_prior_archive_warn": False,
+        "keep_prior_archive_bit": "",
         "pin_lean": "",
         "pin_lean_warn": False,
         "behind": 0,
@@ -1576,7 +1582,8 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         # xang1234 #847: empty-live pin over a contentful publish is the
         # same wipe as damaged — heal to ideas, do not invent calm nothing.
         # #849/#855: bare ``fallback`` hid keep-prior magnitude (Yahoo
-        # empty-survivors peer + feature-run summary persist).
+        # empty-survivors peer + feature-run summary persist). Of-archive
+        # share: absolute ok·N hid thin/fat idea-mass ownership.
         if (
             newest is not None
             and opportunity_publish_has_content(newest)
@@ -1584,6 +1591,10 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         ):
             prior_n = opportunity_publish_content_count(newest)
             prior_sev, prior_warn = opportunity_keep_prior_severity(prior_n)
+            arch_total = opportunity_archive_content_total(arch)
+            arch_bit, arch_pct, arch_sev, arch_warn = (
+                opportunity_keep_prior_archive_share(prior_n, arch_total)
+            )
             out["pin"] = "empty"
             out["warn"] = True
             out["path"] = newest
@@ -1591,10 +1602,14 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
             out["keep_prior_n"] = prior_n
             out["keep_prior_severity"] = prior_sev
             out["keep_prior_warn"] = prior_warn
-            out["bit"] = (
-                f"latest empty · keep prior · {prior_sev} · {prior_n}"
-                " · fallback"
-            )
+            out["keep_prior_archive_pct"] = arch_pct
+            out["keep_prior_archive_severity"] = arch_sev
+            out["keep_prior_archive_warn"] = arch_warn
+            out["keep_prior_archive_bit"] = arch_bit
+            prior_core = f"keep prior · {prior_sev} · {prior_n}"
+            if arch_bit:
+                prior_core = f"{prior_core} · {arch_bit}"
+            out["bit"] = f"latest empty · {prior_core} · fallback"
             out["bit_core"] = out["bit"]
             return _heal_archive_pin_after_fallback(out, arch)
         if newest is not None and newest.resolve() != resolved:

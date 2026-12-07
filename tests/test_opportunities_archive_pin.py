@@ -13,6 +13,7 @@ from openbb_backend.desk import (
 from stock_checker.market_scanner import MarketScanner
 from stock_checker.opportunity_archive import (
     heal_opportunities_latest_pin,
+    opportunity_archive_content_total,
     opportunity_content_row_count,
     opportunity_damaged_vs_ok_delta,
     opportunity_damaged_vs_ok_delta_lead,
@@ -20,6 +21,7 @@ from stock_checker.opportunity_archive import (
     opportunity_damaged_vs_ok_lead,
     opportunity_damaged_vs_ok_lean,
     opportunity_damaged_vs_ok_sample_gap,
+    opportunity_keep_prior_archive_share,
     opportunity_keep_prior_severity,
     opportunity_publish_content_count,
     opportunity_results_have_content,
@@ -640,6 +642,39 @@ def test_opportunity_keep_prior_count_and_severity() -> None:
     assert opportunity_keep_prior_severity(True) == ("cold", True)
 
 
+def test_opportunity_keep_prior_archive_share_thin_ok_fat() -> None:
+    """Of-archive share (#849 of-book peer); refuse bool invent."""
+    assert opportunity_keep_prior_archive_share(0, 10) == ("", None, "", False)
+    assert opportunity_keep_prior_archive_share(2, 0) == ("", None, "", False)
+    assert opportunity_keep_prior_archive_share(None, 10) == ("", None, "", False)
+    assert opportunity_keep_prior_archive_share(2, None) == ("", None, "", False)
+    assert opportunity_keep_prior_archive_share(True, 10) == ("", None, "", False)
+    assert opportunity_keep_prior_archive_share(2, True) == ("", None, "", False)
+    # 2/50 = 4% thin
+    assert opportunity_keep_prior_archive_share(2, 50) == (
+        "of archive thin · 4%",
+        4,
+        "thin",
+        True,
+    )
+    # 2/10 = 20% mid ok
+    assert opportunity_keep_prior_archive_share(2, 10) == (
+        "of archive ok · 20%",
+        20,
+        "ok",
+        False,
+    )
+    # 2/2 = 100% fat
+    assert opportunity_keep_prior_archive_share(2, 2) == (
+        "of archive fat · 100%",
+        100,
+        "fat",
+        True,
+    )
+    # Cap prior > book
+    assert opportunity_keep_prior_archive_share(5, 2)[1] == 100
+
+
 def test_resolve_empty_pin_falls_back_to_contentful(tmp_path: Path) -> None:
     """Desk speaks keep prior · N when empty pin wiped ideas (#847/#849)."""
     arch = tmp_path / "archive"
@@ -664,8 +699,14 @@ def test_resolve_empty_pin_falls_back_to_contentful(tmp_path: Path) -> None:
     assert res["keep_prior_n"] == 1
     assert res["keep_prior_severity"] == "thin"
     assert res["keep_prior_warn"] is True
-    assert res["bit"] == "latest empty · keep prior · thin · 1 · healed"
+    assert res["keep_prior_archive_pct"] == 100
+    assert res["keep_prior_archive_severity"] == "fat"
+    assert res["keep_prior_archive_warn"] is True
+    assert res["bit"] == (
+        "latest empty · keep prior · thin · 1 · of archive fat · 100% · healed"
+    )
     assert opportunity_publish_content_count(ideas) == 1
+    assert opportunity_archive_content_total(arch) == 1
     assert Path(res["path"]) == ideas
     assert (arch / "opportunities_latest.json").resolve() == ideas.resolve()
 
@@ -691,7 +732,44 @@ def test_resolve_empty_pin_keep_prior_ok_multi(tmp_path: Path) -> None:
     assert res["keep_prior_n"] == 3
     assert res["keep_prior_severity"] == "ok"
     assert res["keep_prior_warn"] is False
-    assert res["bit"] == "latest empty · keep prior · ok · 3 · healed"
+    assert res["keep_prior_archive_pct"] == 100
+    assert res["bit"] == (
+        "latest empty · keep prior · ok · 3 · of archive fat · 100% · healed"
+    )
+
+
+def test_resolve_empty_pin_keep_prior_of_archive_thin(tmp_path: Path) -> None:
+    """Kept newest is a thin slice of archived idea mass (count≠share)."""
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    older = arch / "opportunities_20251201_120000.json"
+    older.write_text(
+        '{"recommendations":['
+        + ",".join(f'{{"symbol":"S{i}"}}' for i in range(48))
+        + '],"crypto_leaders":[],"stock_breakouts":[],"listed_funds":[]}'
+    )
+    ideas = arch / "opportunities_20260101_120000.json"
+    ideas.write_text(
+        '{"recommendations":[{"symbol":"AAPL"},{"symbol":"MSFT"}],'
+        '"crypto_leaders":[],"stock_breakouts":[],"listed_funds":[]}'
+    )
+    empty = arch / "opportunities_20260201_120000.json"
+    empty.write_text(
+        '{"recommendations":[],"crypto_leaders":[],'
+        '"stock_breakouts":[],"listed_funds":[]}'
+    )
+    (arch / "opportunities_latest.json").symlink_to(empty.name)
+
+    res = resolve_opportunities_archive(tmp_path)
+    assert res["keep_prior_n"] == 2
+    assert res["keep_prior_severity"] == "ok"
+    assert opportunity_archive_content_total(arch) == 50
+    assert res["keep_prior_archive_pct"] == 4
+    assert res["keep_prior_archive_severity"] == "thin"
+    assert res["keep_prior_archive_warn"] is True
+    assert res["bit"] == (
+        "latest empty · keep prior · ok · 2 · of archive thin · 4% · healed"
+    )
 
 
 def test_resolve_heals_damaged_latest_pin(tmp_path: Path) -> None:
