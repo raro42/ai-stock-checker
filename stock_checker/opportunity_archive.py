@@ -35,6 +35,10 @@ OPPORTUNITY_KEEP_PRIOR_OK_MIN = 2
 # slice of archived idea mass or a fat sole-publish preserve.
 OPPORTUNITY_KEEP_PRIOR_ARCHIVE_THIN_MAX_PCT = 10
 OPPORTUNITY_KEEP_PRIOR_ARCHIVE_FAT_MIN_PCT = 50
+# Share Δ after keep vs archive lean (Yahoo keep↔book Δ peer): lean
+# labels hid keep%−rest% spread (rest = 100 − of archive).
+OPPORTUNITY_KEEP_PRIOR_VS_ARCHIVE_DELTA_WIDE_PP = 20
+OPPORTUNITY_KEEP_PRIOR_VS_ARCHIVE_DELTA_THIN_PP = 10
 
 
 def _archive_count(value: object) -> int:
@@ -234,6 +238,63 @@ def opportunity_keep_prior_vs_archive_lean(
         return "keep vs archive align · both thin", False
     warn = prior == "thin" or archive in {"thin", "fat"}
     return f"keep vs archive clash · keep {prior} · archive {archive}", warn
+
+
+def opportunity_keep_prior_vs_archive_delta(
+    archive_pct: object,
+    *,
+    lean_bit: str = "",
+    wide_pp: float = OPPORTUNITY_KEEP_PRIOR_VS_ARCHIVE_DELTA_WIDE_PP,
+    thin_pp: float = OPPORTUNITY_KEEP_PRIOR_VS_ARCHIVE_DELTA_THIN_PP,
+) -> tuple[int | None, str, str, bool]:
+    """Share Δ after keep-prior vs of-archive lean (display only).
+
+    Lean alone hid how far ``keep% − rest%`` sits (``rest = 100 − of
+    archive``; Yahoo keep↔book share Δ / Mode A missing↔ready / Screener
+    unique↔dup + portfolio AI count≠spread + xang1234). Requires lean
+    already spoke. Wide ≥``wide_pp`` · thin <``thin_pp`` · mid →
+    ``clash · lean · Δ mid`` (warn). Adverse ``clash`` / ``align · both
+    thin`` + Δ wide warns; calm ``align · both ok`` stays calm even on
+    wide.
+
+    Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
+    Not a new entry gate.
+    """
+    if not str(lean_bit or "").strip():
+        return None, "", "", False
+    keep = coerce_nonneg_int(archive_pct)
+    if keep is None or keep > 100:
+        return None, "", "", False
+    rest = 100 - keep
+    raw = int(keep - rest)
+    abs_delta = abs(raw)
+    try:
+        wide_floor = float(wide_pp)
+    except (TypeError, ValueError):
+        wide_floor = float(OPPORTUNITY_KEEP_PRIOR_VS_ARCHIVE_DELTA_WIDE_PP)
+    try:
+        thin_ceil = float(thin_pp)
+    except (TypeError, ValueError):
+        thin_ceil = float(OPPORTUNITY_KEEP_PRIOR_VS_ARCHIVE_DELTA_THIN_PP)
+    if thin_ceil < 0:
+        thin_ceil = float(OPPORTUNITY_KEEP_PRIOR_VS_ARCHIVE_DELTA_THIN_PP)
+    if wide_floor <= thin_ceil:
+        wide_floor = float(OPPORTUNITY_KEEP_PRIOR_VS_ARCHIVE_DELTA_WIDE_PP)
+        thin_ceil = float(OPPORTUNITY_KEEP_PRIOR_VS_ARCHIVE_DELTA_THIN_PP)
+    delta_sev = ""
+    if abs_delta >= wide_floor:
+        delta_sev = "wide"
+    elif abs_delta < thin_ceil:
+        delta_sev = "thin"
+    lean = str(lean_bit).strip()
+    if delta_sev:
+        lean_vs_delta = f"align · {delta_sev}"
+        lean_vs_delta_warn = delta_sev == "wide" and (
+            lean.startswith("keep vs archive clash")
+            or lean.startswith("keep vs archive align · both thin")
+        )
+        return raw, delta_sev, lean_vs_delta, lean_vs_delta_warn
+    return raw, "", "clash · lean · Δ mid", True
 
 
 def timestamped_opportunity_publishes(archive_dir: Path) -> list[Path]:

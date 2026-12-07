@@ -1461,6 +1461,7 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         opportunity_archive_content_total,
         opportunity_keep_prior_archive_share,
         opportunity_keep_prior_severity,
+        opportunity_keep_prior_vs_archive_delta,
         opportunity_keep_prior_vs_archive_lean,
         opportunity_publish_content_count,
         opportunity_publish_has_content,
@@ -1491,6 +1492,10 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         "keep_prior_archive_bit": "",
         "keep_prior_vs_archive": "",
         "keep_prior_vs_archive_warn": False,
+        "keep_prior_vs_archive_delta_pp": None,
+        "keep_prior_vs_archive_delta_severity": "",
+        "keep_prior_vs_archive_lean_vs_delta": "",
+        "keep_prior_vs_archive_lean_vs_delta_warn": False,
         "pin_lean": "",
         "pin_lean_warn": False,
         "behind": 0,
@@ -1587,7 +1592,8 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         # #849/#855: bare ``fallback`` hid keep-prior magnitude (Yahoo
         # empty-survivors peer + feature-run summary persist). Of-archive
         # share: absolute ok·N hid thin/fat idea-mass ownership. Keep vs
-        # archive lean: count severity ≠ share severity agreement.
+        # archive lean: count severity ≠ share severity agreement. Share Δ:
+        # lean labels hid keep%−rest% spread (Yahoo keep↔book Δ peer).
         if (
             newest is not None
             and opportunity_publish_has_content(newest)
@@ -1602,6 +1608,11 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
             lean_bit, lean_warn = opportunity_keep_prior_vs_archive_lean(
                 prior_sev, arch_sev
             )
+            delta_pp, delta_sev, lean_vs_delta, lean_vs_delta_warn = (
+                opportunity_keep_prior_vs_archive_delta(
+                    arch_pct, lean_bit=lean_bit
+                )
+            )
             out["pin"] = "empty"
             out["warn"] = True
             out["path"] = newest
@@ -1615,11 +1626,20 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
             out["keep_prior_archive_bit"] = arch_bit
             out["keep_prior_vs_archive"] = lean_bit
             out["keep_prior_vs_archive_warn"] = lean_warn
+            out["keep_prior_vs_archive_delta_pp"] = delta_pp
+            out["keep_prior_vs_archive_delta_severity"] = delta_sev
+            out["keep_prior_vs_archive_lean_vs_delta"] = lean_vs_delta
+            out["keep_prior_vs_archive_lean_vs_delta_warn"] = lean_vs_delta_warn
             prior_core = f"keep prior · {prior_sev} · {prior_n}"
             if arch_bit:
                 prior_core = f"{prior_core} · {arch_bit}"
             if lean_bit:
                 prior_core = f"{prior_core} · {lean_bit}"
+            if delta_sev and delta_pp is not None:
+                sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
+                prior_core = f"{prior_core} · Δ {delta_sev} · {sign}pp"
+            if lean_vs_delta:
+                prior_core = f"{prior_core} · lean vs Δ {lean_vs_delta}"
             out["bit"] = f"latest empty · {prior_core} · fallback"
             out["bit_core"] = out["bit"]
             return _heal_archive_pin_after_fallback(out, arch)
