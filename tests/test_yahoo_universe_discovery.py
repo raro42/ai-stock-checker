@@ -1607,6 +1607,56 @@ def test_yahoo_keep_prior_severity_cold_thin_ok():
     assert yahoo_keep_prior_severity(1, ok_min=True) == ("thin · 1", "thin", True)
 
 
+def test_yahoo_keep_prior_book_share_thin_ok_fat():
+    """xang1234 #849: absolute ok·N hid thin/fat of-book share."""
+    from stock_checker.yahoo_universe_discovery import (
+        count_universe_named_stocks,
+        yahoo_keep_prior_book_share,
+    )
+
+    assert yahoo_keep_prior_book_share(0, 10) == ("", None, "", False)
+    assert yahoo_keep_prior_book_share(2, 0) == ("", None, "", False)
+    assert yahoo_keep_prior_book_share(None, 10) == ("", None, "", False)
+    assert yahoo_keep_prior_book_share(2, None) == ("", None, "", False)
+    assert yahoo_keep_prior_book_share(True, 10) == ("", None, "", False)
+    assert yahoo_keep_prior_book_share(2, True) == ("", None, "", False)
+    # 2/50 = 4% → thin warn (absolute ok hid tiny sleeve).
+    assert yahoo_keep_prior_book_share(2, 50) == (
+        "of book thin · 4%",
+        4,
+        "thin",
+        True,
+    )
+    # 2/10 = 20% → ok calm.
+    assert yahoo_keep_prior_book_share(2, 10) == (
+        "of book ok · 20%",
+        20,
+        "ok",
+        False,
+    )
+    # 2/2 = 100% → fat warn (stale movers dominate after empty screens).
+    assert yahoo_keep_prior_book_share(2, 2) == (
+        "of book fat · 100%",
+        100,
+        "fat",
+        True,
+    )
+    # Prior capped to book when damaged tags overcount.
+    assert yahoo_keep_prior_book_share(5, 2)[1] == 100
+    assert count_universe_named_stocks(None) == 0
+    assert count_universe_named_stocks("junk") == 0
+    assert (
+        count_universe_named_stocks(
+            {
+                "AAPL": {"sector": "yahoo_mover"},
+                "SAP.DE": {"sector": "curated"},
+                "BAD": "not-a-dict",
+            }
+        )
+        == 2
+    )
+
+
 def test_count_yahoo_mover_stocks_sector_only():
     """xang1234 #849: keep-prior magnitude counts yahoo_mover rows only."""
     from stock_checker.yahoo_universe_discovery import count_yahoo_mover_stocks

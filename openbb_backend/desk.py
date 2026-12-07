@@ -29642,7 +29642,9 @@ def build_universe_discovery_glance(
         yahoo_discovery_claim_live_vs_free_lean,
         yahoo_discovery_due_from_meta,
         count_yahoo_mover_stocks,
+        count_universe_named_stocks,
         yahoo_keep_prior_severity,
+        yahoo_keep_prior_book_share,
         yahoo_empty_survivors,
         yahoo_fail_plan_held,
         yahoo_fail_retry_remaining_sec,
@@ -29698,13 +29700,16 @@ def build_universe_discovery_glance(
     screens_failed: int | None = None
     uni_meta: dict[str, Any] | None = None
     yahoo_prior_movers = 0
+    yahoo_universe_named = 0
     if data_dir is not None:
         uni = _load_json(Path(data_dir) / "stock_universe.json", {})
         meta = uni.get("meta") if isinstance(uni, dict) else None
         stocks = uni.get("stocks") if isinstance(uni, dict) else None
         # xang1234 #847/#849: empty survivors keep prior — count the movers
-        # sleeve so bare ``keep prior`` cannot hide a cold 0 book.
+        # sleeve so bare ``keep prior`` cannot hide a cold 0 book; named
+        # book denom so absolute N cannot hide of-book share.
         yahoo_prior_movers = count_yahoo_mover_stocks(stocks)
+        yahoo_universe_named = count_universe_named_stocks(stocks)
         if isinstance(meta, dict):
             uni_meta = meta
             last_raw = str(meta.get("last_yahoo_discovery") or "").strip()
@@ -30433,6 +30438,9 @@ def build_universe_discovery_glance(
     retry_held_plan = False
     yahoo_prior_severity = ""
     yahoo_prior_warn = False
+    yahoo_prior_book_pct: int | None = None
+    yahoo_prior_book_severity = ""
+    yahoo_prior_book_warn = False
     if yahoo_failed:
         tone = "warn"
         # xang1234 #639: last-error class before fraction (why ≠ how many).
@@ -30727,14 +30735,23 @@ def build_universe_discovery_glance(
             # answered OK (console already prints N/M; glance was open).
             # Speak kept prior mover count + cold|thin|ok so bare
             # ``keep prior · N`` / ``ok · 1`` cannot hide a cold curated-only
-            # sleeve (0) or a fragile single-name preserve.
+            # sleeve (0) or a fragile single-name preserve; of-book share
+            # so absolute ok·N cannot hide a thin/fat fraction of the named
+            # universe (count≠share).
             # xang1234 #847/#849 empty-live + cache-preserve magnitude /
             # severity triad + portfolio AI speak-both-sides.
             prior_speak, yahoo_prior_severity, yahoo_prior_warn = (
                 yahoo_keep_prior_severity(yahoo_prior_movers)
             )
             prior_bit = f"keep prior · {prior_speak}"
-            if yahoo_prior_warn:
+            book_speak, yahoo_prior_book_pct, yahoo_prior_book_severity, yahoo_prior_book_warn = (
+                yahoo_keep_prior_book_share(
+                    yahoo_prior_movers, yahoo_universe_named
+                )
+            )
+            if book_speak:
+                prior_bit = f"{prior_bit} · {book_speak}"
+            if yahoo_prior_warn or yahoo_prior_book_warn:
                 tone = "warn"
             if screens_bit:
                 drop_bit = f" · empty · {screens_bit} · {prior_bit}"
@@ -30851,6 +30868,10 @@ def build_universe_discovery_glance(
         "yahoo_prior_movers": int(yahoo_prior_movers),
         "yahoo_prior_severity": yahoo_prior_severity or None,
         "yahoo_prior_warn": bool(yahoo_prior_warn),
+        "yahoo_universe_named": int(yahoo_universe_named),
+        "yahoo_prior_book_pct": yahoo_prior_book_pct,
+        "yahoo_prior_book_severity": yahoo_prior_book_severity or None,
+        "yahoo_prior_book_warn": bool(yahoo_prior_book_warn),
         "yahoo_failed": yahoo_failed,
         "yahoo_retry_held_plan": bool(retry_held_plan),
         "yahoo_fail_error": fail_error,

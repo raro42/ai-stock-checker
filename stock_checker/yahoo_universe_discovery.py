@@ -49,6 +49,10 @@ EMPTY_SCREEN_FRACTION = 0.2
 # Empty-survivor keep-prior magnitude triad (xang1234 #849 / portfolio AI):
 # cold=0 · thin=1 · ok≥this. Bare ``ok · 1`` hid a fragile single-name sleeve.
 YAHOO_KEEP_PRIOR_OK_MIN = 2
+# Keep-prior of-book share triad (xang1234 #849 / portfolio AI count≠share):
+# absolute ok·N hid a tiny/fat fraction of the named universe.
+YAHOO_KEEP_PRIOR_BOOK_THIN_MAX_PCT = 10
+YAHOO_KEEP_PRIOR_BOOK_FAT_MIN_PCT = 50
 
 
 def _meta_count_or_zero(value: object) -> int:
@@ -2398,6 +2402,18 @@ def count_yahoo_mover_stocks(stocks: Any) -> int:
     return n
 
 
+def count_universe_named_stocks(stocks: Any) -> int:
+    """How many named universe rows are dict bags (book denom for prior share).
+
+    xang1234 #849 / portfolio AI count≠share: absolute keep-prior N hid
+    whether the sleeve is 2/2 or 2/50 of the book. Non-dict values never
+    invent a denominator slot.
+    """
+    if not isinstance(stocks, dict):
+        return 0
+    return sum(1 for info in stocks.values() if isinstance(info, dict))
+
+
 def yahoo_keep_prior_severity(
     count: object,
     *,
@@ -2421,6 +2437,47 @@ def yahoo_keep_prior_severity(
     if n < floor:
         return f"thin · {n}", "thin", True
     return f"ok · {n}", "ok", False
+
+
+def yahoo_keep_prior_book_share(
+    prior: object,
+    total: object,
+    *,
+    thin_max_pct: int = YAHOO_KEEP_PRIOR_BOOK_THIN_MAX_PCT,
+    fat_min_pct: int = YAHOO_KEEP_PRIOR_BOOK_FAT_MIN_PCT,
+) -> tuple[str, int | None, str, bool]:
+    """Of-book share for empty-survivor keep-prior magnitude.
+
+    Returns ``(speak, pct, severity, warn)``. Silent when prior ≤0 (cold
+    already covers) or total missing/0 (no invent 0% / True→1%). Speak
+    ``of book thin|ok|fat · N%`` — absolute ok·N hid a tiny sleeve of a
+    large curated book or a fat stale-mover-dominated book after quiet
+    empty screens (xang1234 #849 Wave4 + portfolio AI count≠share).
+    Thin (<thin_max) and fat (≥fat_min) warn; mid ok calm.
+    """
+    n = coerce_nonneg_int(prior)
+    book = coerce_nonneg_int(total)
+    if n is None or n <= 0 or book is None or book <= 0:
+        return "", None, "", False
+    # Cap display when prior somehow exceeds book (damaged sector tags).
+    if n > book:
+        n = book
+    pct = int(round(100.0 * float(n) / float(book)))
+    thin_ceil = coerce_nonneg_int(thin_max_pct)
+    if thin_ceil is None:
+        thin_ceil = YAHOO_KEEP_PRIOR_BOOK_THIN_MAX_PCT
+    fat_floor = coerce_nonneg_int(fat_min_pct)
+    if fat_floor is None or fat_floor < 1:
+        fat_floor = YAHOO_KEEP_PRIOR_BOOK_FAT_MIN_PCT
+    if thin_ceil >= fat_floor:
+        # Bad band overlap → keep default floors (never invent mid silent).
+        thin_ceil = YAHOO_KEEP_PRIOR_BOOK_THIN_MAX_PCT
+        fat_floor = YAHOO_KEEP_PRIOR_BOOK_FAT_MIN_PCT
+    if pct < thin_ceil:
+        return f"of book thin · {pct}%", pct, "thin", True
+    if pct >= fat_floor:
+        return f"of book fat · {pct}%", pct, "fat", True
+    return f"of book ok · {pct}%", pct, "ok", False
 
 
 def yahoo_fail_retry_remaining_sec(
