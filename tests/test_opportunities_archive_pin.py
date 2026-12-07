@@ -702,8 +702,13 @@ def test_resolve_empty_pin_falls_back_to_contentful(tmp_path: Path) -> None:
     assert res["keep_prior_archive_pct"] == 100
     assert res["keep_prior_archive_severity"] == "fat"
     assert res["keep_prior_archive_warn"] is True
+    assert res["keep_prior_vs_archive"] == (
+        "keep vs archive clash · keep thin · archive fat"
+    )
+    assert res["keep_prior_vs_archive_warn"] is True
     assert res["bit"] == (
-        "latest empty · keep prior · thin · 1 · of archive fat · 100% · healed"
+        "latest empty · keep prior · thin · 1 · of archive fat · 100% · "
+        "keep vs archive clash · keep thin · archive fat · healed"
     )
     assert opportunity_publish_content_count(ideas) == 1
     assert opportunity_archive_content_total(arch) == 1
@@ -733,8 +738,13 @@ def test_resolve_empty_pin_keep_prior_ok_multi(tmp_path: Path) -> None:
     assert res["keep_prior_severity"] == "ok"
     assert res["keep_prior_warn"] is False
     assert res["keep_prior_archive_pct"] == 100
+    assert res["keep_prior_vs_archive"] == (
+        "keep vs archive clash · keep ok · archive fat"
+    )
+    assert res["keep_prior_vs_archive_warn"] is True
     assert res["bit"] == (
-        "latest empty · keep prior · ok · 3 · of archive fat · 100% · healed"
+        "latest empty · keep prior · ok · 3 · of archive fat · 100% · "
+        "keep vs archive clash · keep ok · archive fat · healed"
     )
 
 
@@ -767,8 +777,89 @@ def test_resolve_empty_pin_keep_prior_of_archive_thin(tmp_path: Path) -> None:
     assert res["keep_prior_archive_pct"] == 4
     assert res["keep_prior_archive_severity"] == "thin"
     assert res["keep_prior_archive_warn"] is True
+    assert res["keep_prior_vs_archive"] == (
+        "keep vs archive clash · keep ok · archive thin"
+    )
+    assert res["keep_prior_vs_archive_warn"] is True
     assert res["bit"] == (
-        "latest empty · keep prior · ok · 2 · of archive thin · 4% · healed"
+        "latest empty · keep prior · ok · 2 · of archive thin · 4% · "
+        "keep vs archive clash · keep ok · archive thin · healed"
+    )
+
+
+def test_opportunity_keep_prior_vs_archive_lean_align_clash() -> None:
+    """Count severity ≠ share severity after of-archive share (Yahoo peer)."""
+    from stock_checker.opportunity_archive import (
+        opportunity_keep_prior_vs_archive_lean,
+    )
+
+    assert opportunity_keep_prior_vs_archive_lean("", "thin") == ("", False)
+    assert opportunity_keep_prior_vs_archive_lean("cold", "thin") == ("", False)
+    assert opportunity_keep_prior_vs_archive_lean("ok", "") == ("", False)
+    assert opportunity_keep_prior_vs_archive_lean("ok", "ok") == (
+        "keep vs archive align · both ok",
+        False,
+    )
+    assert opportunity_keep_prior_vs_archive_lean("thin", "thin") == (
+        "keep vs archive align · both thin",
+        False,
+    )
+    assert opportunity_keep_prior_vs_archive_lean("ok", "thin") == (
+        "keep vs archive clash · keep ok · archive thin",
+        True,
+    )
+    assert opportunity_keep_prior_vs_archive_lean("ok", "fat") == (
+        "keep vs archive clash · keep ok · archive fat",
+        True,
+    )
+    assert opportunity_keep_prior_vs_archive_lean("thin", "fat") == (
+        "keep vs archive clash · keep thin · archive fat",
+        True,
+    )
+    assert opportunity_keep_prior_vs_archive_lean("thin", "ok") == (
+        "keep vs archive clash · keep thin · archive ok",
+        True,
+    )
+    assert opportunity_keep_prior_vs_archive_lean(" OK ", " Fat") == (
+        "keep vs archive clash · keep ok · archive fat",
+        True,
+    )
+
+
+def test_resolve_empty_pin_keep_prior_vs_archive_align(tmp_path: Path) -> None:
+    """Mid of-archive share + ok count speak keep vs archive align · both ok."""
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    older = arch / "opportunities_20251201_120000.json"
+    older.write_text(
+        '{"recommendations":['
+        + ",".join(f'{{"symbol":"S{i}"}}' for i in range(8))
+        + '],"crypto_leaders":[],"stock_breakouts":[],"listed_funds":[]}'
+    )
+    ideas = arch / "opportunities_20260101_120000.json"
+    ideas.write_text(
+        '{"recommendations":[{"symbol":"AAPL"},{"symbol":"MSFT"}],'
+        '"crypto_leaders":[],"stock_breakouts":[],"listed_funds":[]}'
+    )
+    empty = arch / "opportunities_20260201_120000.json"
+    empty.write_text(
+        '{"recommendations":[],"crypto_leaders":[],'
+        '"stock_breakouts":[],"listed_funds":[]}'
+    )
+    (arch / "opportunities_latest.json").symlink_to(empty.name)
+
+    res = resolve_opportunities_archive(tmp_path)
+    assert res["keep_prior_n"] == 2
+    assert res["keep_prior_severity"] == "ok"
+    assert opportunity_archive_content_total(arch) == 10
+    assert res["keep_prior_archive_pct"] == 20
+    assert res["keep_prior_archive_severity"] == "ok"
+    assert res["keep_prior_archive_warn"] is False
+    assert res["keep_prior_vs_archive"] == "keep vs archive align · both ok"
+    assert res["keep_prior_vs_archive_warn"] is False
+    assert res["bit"] == (
+        "latest empty · keep prior · ok · 2 · of archive ok · 20% · "
+        "keep vs archive align · both ok · healed"
     )
 
 

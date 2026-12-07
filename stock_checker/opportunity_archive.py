@@ -209,6 +209,33 @@ def opportunity_keep_prior_archive_share(
     return f"of archive ok · {pct}%", pct, "ok", False
 
 
+def opportunity_keep_prior_vs_archive_lean(
+    prior_severity: str,
+    archive_severity: str,
+) -> tuple[str, bool]:
+    """Lean agreement of keep-prior vs of-archive share bands (display only).
+
+    Absolute ``ok · N`` + ``of archive thin|fat`` hid whether count severity
+    and share severity agree (Yahoo keep↔book lean / Mode A missing↔ready /
+    Screener unique↔dup + portfolio AI speak-both-sides + xang1234 after
+    of-archive share). Requires both bands already spoke (cold prior is
+    silent — no of-archive bit). Align when both ok or both thin; clash
+    when flavors disagree (ok↔thin, ok↔fat, thin↔fat). Adverse clash warns.
+    Missing / cold / mid-only silent. Not a new entry gate.
+    """
+    prior = str(prior_severity or "").strip().casefold()
+    archive = str(archive_severity or "").strip().casefold()
+    # Cold has no of-archive bit (share helper silent when prior≤0).
+    if prior not in {"thin", "ok"} or archive not in {"thin", "ok", "fat"}:
+        return "", False
+    if prior == archive == "ok":
+        return "keep vs archive align · both ok", False
+    if prior == archive == "thin":
+        return "keep vs archive align · both thin", False
+    warn = prior == "thin" or archive in {"thin", "fat"}
+    return f"keep vs archive clash · keep {prior} · archive {archive}", warn
+
+
 def timestamped_opportunity_publishes(archive_dir: Path) -> list[Path]:
     """All timestamped opportunity JSON paths, oldest→newest by filename."""
     if not archive_dir.is_dir():
