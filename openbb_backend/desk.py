@@ -29645,6 +29645,7 @@ def build_universe_discovery_glance(
         count_universe_named_stocks,
         yahoo_keep_prior_severity,
         yahoo_keep_prior_book_share,
+        yahoo_keep_prior_vs_book_lean,
         yahoo_empty_survivors,
         yahoo_fail_plan_held,
         yahoo_fail_retry_remaining_sec,
@@ -30441,6 +30442,8 @@ def build_universe_discovery_glance(
     yahoo_prior_book_pct: int | None = None
     yahoo_prior_book_severity = ""
     yahoo_prior_book_warn = False
+    yahoo_prior_vs_book = ""
+    yahoo_prior_vs_book_warn = False
     if yahoo_failed:
         tone = "warn"
         # xang1234 #639: last-error class before fraction (why ≠ how many).
@@ -30737,7 +30740,8 @@ def build_universe_discovery_glance(
             # ``keep prior · N`` / ``ok · 1`` cannot hide a cold curated-only
             # sleeve (0) or a fragile single-name preserve; of-book share
             # so absolute ok·N cannot hide a thin/fat fraction of the named
-            # universe (count≠share).
+            # universe (count≠share); keep vs book lean so absolute ok +
+            # of book thin|fat cannot hide count↔share severity disagreement.
             # xang1234 #847/#849 empty-live + cache-preserve magnitude /
             # severity triad + portfolio AI speak-both-sides.
             prior_speak, yahoo_prior_severity, yahoo_prior_warn = (
@@ -30751,7 +30755,18 @@ def build_universe_discovery_glance(
             )
             if book_speak:
                 prior_bit = f"{prior_bit} · {book_speak}"
-            if yahoo_prior_warn or yahoo_prior_book_warn:
+            # Keep vs book lean sits under a desk fold (line_core keeps
+            # absolute ok·N + of book thin|fat; full ``line`` joins lean).
+            yahoo_prior_vs_book, yahoo_prior_vs_book_warn = (
+                yahoo_keep_prior_vs_book_lean(
+                    yahoo_prior_severity, yahoo_prior_book_severity
+                )
+            )
+            if (
+                yahoo_prior_warn
+                or yahoo_prior_book_warn
+                or yahoo_prior_vs_book_warn
+            ):
                 tone = "warn"
             if screens_bit:
                 drop_bit = f" · empty · {screens_bit} · {prior_bit}"
@@ -30780,6 +30795,10 @@ def build_universe_discovery_glance(
         # (promote-contract / entry-slots peers — truncate was still bare [:128]+…).
         line = _clip_universe_discovery_line(line, line_n)
         line_core = line
+        # Empty-survivor keep vs book lean: primary strip keeps absolute
+        # meters; full ``line`` joins lean for tests (MonsterDeveloper fold).
+        if yahoo_prior_vs_book:
+            line = f"{line_core} · {yahoo_prior_vs_book}"
         streak_lean = ""
         streak_lean_warn = False
         error_lean = ""
@@ -30872,6 +30891,8 @@ def build_universe_discovery_glance(
         "yahoo_prior_book_pct": yahoo_prior_book_pct,
         "yahoo_prior_book_severity": yahoo_prior_book_severity or None,
         "yahoo_prior_book_warn": bool(yahoo_prior_book_warn),
+        "yahoo_prior_vs_book": yahoo_prior_vs_book or None,
+        "yahoo_prior_vs_book_warn": bool(yahoo_prior_vs_book_warn),
         "yahoo_failed": yahoo_failed,
         "yahoo_retry_held_plan": bool(retry_held_plan),
         "yahoo_fail_error": fail_error,

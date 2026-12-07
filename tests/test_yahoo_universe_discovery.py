@@ -1657,6 +1657,44 @@ def test_yahoo_keep_prior_book_share_thin_ok_fat():
     )
 
 
+def test_yahoo_keep_prior_vs_book_lean_align_clash():
+    """xang1234 #849: absolute ok + of book thin|fat hid count↔share lean."""
+    from stock_checker.yahoo_universe_discovery import yahoo_keep_prior_vs_book_lean
+
+    assert yahoo_keep_prior_vs_book_lean("", "thin") == ("", False)
+    assert yahoo_keep_prior_vs_book_lean("cold", "thin") == ("", False)
+    assert yahoo_keep_prior_vs_book_lean("ok", "") == ("", False)
+    assert yahoo_keep_prior_vs_book_lean("ok", "ok") == (
+        "keep vs book align · both ok",
+        False,
+    )
+    assert yahoo_keep_prior_vs_book_lean("thin", "thin") == (
+        "keep vs book align · both thin",
+        False,
+    )
+    assert yahoo_keep_prior_vs_book_lean("ok", "thin") == (
+        "keep vs book clash · keep ok · book thin",
+        True,
+    )
+    assert yahoo_keep_prior_vs_book_lean("ok", "fat") == (
+        "keep vs book clash · keep ok · book fat",
+        True,
+    )
+    assert yahoo_keep_prior_vs_book_lean("thin", "fat") == (
+        "keep vs book clash · keep thin · book fat",
+        True,
+    )
+    assert yahoo_keep_prior_vs_book_lean("thin", "ok") == (
+        "keep vs book clash · keep thin · book ok",
+        True,
+    )
+    # Case / whitespace normalize.
+    assert yahoo_keep_prior_vs_book_lean(" OK ", " Fat") == (
+        "keep vs book clash · keep ok · book fat",
+        True,
+    )
+
+
 def test_count_yahoo_mover_stocks_sector_only():
     """xang1234 #849: keep-prior magnitude counts yahoo_mover rows only."""
     from stock_checker.yahoo_universe_discovery import count_yahoo_mover_stocks

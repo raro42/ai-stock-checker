@@ -497,12 +497,17 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert g["yahoo_prior_book_pct"] == 67
     assert g["yahoo_prior_book_severity"] == "fat"
     assert g["yahoo_prior_book_warn"] is True
+    # Absolute ok hid of-book fat → keep vs book clash (fold; not line_core).
+    assert g["yahoo_prior_vs_book"] == "keep vs book clash · keep ok · book fat"
+    assert g["yahoo_prior_vs_book_warn"] is True
     assert g["tone"] == "warn"
     assert "Yahoo fail" not in g["line_core"]
     assert (
         "empty · 3/3 · keep prior · ok · 2 · of book fat · 67%"
         in g["line_core"]
     )
+    assert "keep vs book" not in g["line_core"]
+    assert g["yahoo_prior_vs_book"] in g["line"]
     assert "partial · skip prune" not in g["line_core"]
     assert "retry in" not in g["line_core"]
     assert "retry due" not in g["line_core"]
@@ -524,11 +529,15 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert due["yahoo_retry_remain_sec"] is None
     assert due["yahoo_prior_movers"] == 2
     assert due["yahoo_prior_severity"] == "ok"
+    assert due["yahoo_prior_vs_book"] == (
+        "keep vs book clash · keep ok · book fat"
+    )
     assert "Yahoo fail" not in due["line_core"]
     assert (
         "empty · 3/3 · keep prior · ok · 2 · of book fat · 67%"
         in due["line_core"]
     )
+    assert due["yahoo_prior_vs_book"] in due["line"]
     assert "retry due" in due["line_core"]
     assert "retry in" not in due["line_core"]
     # Legacy disks stamped failed+empty+prune_skipped still leave the fail path.
@@ -544,6 +553,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
         "empty · 3/3 · keep prior · ok · 2 · of book fat · 67%"
         in legacy["line_core"]
     )
+    assert legacy["yahoo_prior_vs_book"] in legacy["line"]
     # Missing screens meta stays bare empty (no invent 0/0); prior count still speaks.
     del meta["meta"]["last_yahoo_screens_ok"]
     del meta["meta"]["last_yahoo_screens_failed"]
@@ -555,6 +565,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert bare["yahoo_prior_movers"] == 2
     assert bare["yahoo_prior_severity"] == "ok"
     assert "empty · keep prior · ok · 2 · of book fat · 67%" in bare["line_core"]
+    assert bare["yahoo_prior_vs_book"] in bare["line"]
     assert "empty · 0/" not in bare["line_core"]
     assert "empty · 3/3" not in bare["line_core"]
     # Cold curated-only book speaks keep prior · cold · 0 (warn; not silent invent).
@@ -568,10 +579,12 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert cold["yahoo_prior_severity"] == "cold"
     assert cold["yahoo_prior_warn"] is True
     assert cold["yahoo_prior_book_pct"] is None
+    assert cold["yahoo_prior_vs_book"] is None
     assert cold["tone"] == "warn"
     assert "empty · keep prior · cold · 0" in cold["line_core"]
     assert "of book" not in cold["line_core"]
-    # Single-name preserve speaks thin · 1 + of book fat · 50% (1/2).
+    assert "keep vs book" not in cold["line"]
+    # Single-name preserve speaks thin · 1 + of book fat · 50% (1/2) + clash fold.
     meta["stocks"] = {
         "AAPL": {"sector": "yahoo_mover", "exchange": "US"},
         "SAP.DE": {"sector": "curated", "exchange": "XETRA"},
@@ -586,9 +599,15 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert thin["yahoo_prior_warn"] is True
     assert thin["yahoo_prior_book_pct"] == 50
     assert thin["yahoo_prior_book_severity"] == "fat"
+    assert thin["yahoo_prior_vs_book"] == (
+        "keep vs book clash · keep thin · book fat"
+    )
+    assert thin["yahoo_prior_vs_book_warn"] is True
     assert thin["tone"] == "warn"
     assert "empty · keep prior · thin · 1 · of book fat · 50%" in thin["line_core"]
-    # Absolute ok · 2 of a large curated book speaks of book thin · 4%.
+    assert thin["yahoo_prior_vs_book"] in thin["line"]
+    assert "keep vs book" not in thin["line_core"]
+    # Absolute ok · 2 of a large curated book speaks of book thin · 4% + clash fold.
     meta["stocks"] = {
         "AAPL": {"sector": "yahoo_mover", "exchange": "US"},
         "MSFT": {"sector": "yahoo_mover", "exchange": "US"},
@@ -607,11 +626,43 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert thin_share["yahoo_prior_book_pct"] == 4
     assert thin_share["yahoo_prior_book_severity"] == "thin"
     assert thin_share["yahoo_prior_book_warn"] is True
+    assert thin_share["yahoo_prior_vs_book"] == (
+        "keep vs book clash · keep ok · book thin"
+    )
+    assert thin_share["yahoo_prior_vs_book_warn"] is True
     assert thin_share["tone"] == "warn"
     assert (
         "empty · keep prior · ok · 2 · of book thin · 4%"
         in thin_share["line_core"]
     )
+    assert thin_share["yahoo_prior_vs_book"] in thin_share["line"]
+    # Matched ok|ok speaks align · both ok (calm lean fold; share still mid).
+    meta["stocks"] = {
+        "AAPL": {"sector": "yahoo_mover", "exchange": "US"},
+        "MSFT": {"sector": "yahoo_mover", "exchange": "US"},
+        **{
+            f"C{i}": {"sector": "curated", "exchange": "US"}
+            for i in range(8)
+        },
+    }
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps(meta), encoding="utf-8"
+    )
+    aligned = build_universe_discovery_glance(tmp_path, now=now)
+    assert aligned["yahoo_prior_movers"] == 2
+    assert aligned["yahoo_prior_severity"] == "ok"
+    assert aligned["yahoo_universe_named"] == 10
+    assert aligned["yahoo_prior_book_pct"] == 20
+    assert aligned["yahoo_prior_book_severity"] == "ok"
+    assert aligned["yahoo_prior_book_warn"] is False
+    assert aligned["yahoo_prior_vs_book"] == "keep vs book align · both ok"
+    assert aligned["yahoo_prior_vs_book_warn"] is False
+    assert (
+        "empty · keep prior · ok · 2 · of book ok · 20%"
+        in aligned["line_core"]
+    )
+    assert aligned["yahoo_prior_vs_book"] in aligned["line"]
+    assert "keep vs book" not in aligned["line_core"]
 
 
 def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:

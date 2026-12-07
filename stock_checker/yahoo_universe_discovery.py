@@ -2480,6 +2480,33 @@ def yahoo_keep_prior_book_share(
     return f"of book ok · {pct}%", pct, "ok", False
 
 
+def yahoo_keep_prior_vs_book_lean(
+    prior_severity: str,
+    book_severity: str,
+) -> tuple[str, bool]:
+    """Lean agreement of keep-prior vs of-book share bands (display only).
+
+    Absolute ``ok · N`` + ``of book thin|fat`` hid whether count severity and
+    share severity agree (Mode A missing↔ready lean / Screener unique↔dup
+    lean + portfolio AI speak-both-sides + xang1234 after of-book share).
+    Requires both bands already spoke (cold prior is silent — no of-book
+    bit). Align when both ok or both thin; clash when flavors disagree
+    (ok↔thin, ok↔fat, thin↔fat). Adverse clash warns. Missing / cold /
+    mid-only silent. Not a new entry gate.
+    """
+    prior = str(prior_severity or "").strip().casefold()
+    book = str(book_severity or "").strip().casefold()
+    # Cold has no of-book bit (share helper silent when prior≤0).
+    if prior not in {"thin", "ok"} or book not in {"thin", "ok", "fat"}:
+        return "", False
+    if prior == book == "ok":
+        return "keep vs book align · both ok", False
+    if prior == book == "thin":
+        return "keep vs book align · both thin", False
+    warn = prior == "thin" or book in {"thin", "fat"}
+    return f"keep vs book clash · keep {prior} · book {book}", warn
+
+
 def yahoo_fail_retry_remaining_sec(
     meta: Any,
     *,
