@@ -1395,6 +1395,117 @@ def _heal_archive_pin_after_fallback(
     return out
 
 
+def _opportunity_damaged_vs_ok_strip(
+    out: dict[str, Any],
+) -> tuple[str, str, bool]:
+    """Absolute + lean cascade for damaged vs ok archive meters.
+
+    Mutates ``out`` ``damaged_vs_ok_*`` fields from already-filled
+    ``damaged`` / ``ok`` / share bands. Returns
+    ``(bit_core, pin_lean, pin_lean_warn)``. Silent when damaged is 0.
+    Shared by usable-latest strip and empty-live keep-prior fold so a
+    preserve heal cannot hide junk publishes (Screener junk share +
+    Mode A race≠mix + xang1234 refuse-malformed).
+    """
+    from stock_checker.opportunity_archive import (
+        _archive_count,
+        opportunity_damaged_vs_ok_delta,
+        opportunity_damaged_vs_ok_delta_lead,
+        opportunity_damaged_vs_ok_delta_lead_size,
+        opportunity_damaged_vs_ok_lead,
+        opportunity_damaged_vs_ok_lean,
+        opportunity_damaged_vs_ok_sample_gap,
+    )
+
+    n_damaged = _archive_count(out.get("damaged"))
+    if n_damaged <= 0:
+        return "", "", False
+    sev = str(out.get("damaged_share_severity") or "")
+    pct = out.get("damaged_share_pct")
+    sev_bit = f" · {sev}" if sev else ""
+    pct_bit = f" · {pct}%" if pct is not None else ""
+    ok_n = _archive_count(out.get("ok"))
+    ok_sev = str(out.get("ok_share_severity") or "")
+    ok_pct = out.get("ok_share_pct")
+    ok_sev_bit = f" · {ok_sev}" if ok_sev else ""
+    ok_pct_bit = f" · {ok_pct}%" if ok_pct is not None else ""
+    ok_bit = f" · vs {ok_n} ok{ok_sev_bit}{ok_pct_bit}"
+    lead_bit, lead_name, lead_pct = opportunity_damaged_vs_ok_lead(
+        n_damaged, ok_n
+    )
+    gap_bit = opportunity_damaged_vs_ok_sample_gap(n_damaged, ok_n)
+    if lead_bit:
+        out["damaged_vs_ok_lead"] = lead_name
+        out["damaged_vs_ok_lead_pct"] = lead_pct
+        own_bit = f" · {lead_bit}"
+    elif gap_bit:
+        out["damaged_vs_ok_sample_gap"] = gap_bit
+        own_bit = f" · {gap_bit}"
+    else:
+        own_bit = ""
+    lean_bit, lean_warn = opportunity_damaged_vs_ok_lean(sev, ok_sev)
+    bit_core = f"{n_damaged} damaged{sev_bit}{pct_bit}{ok_bit}{own_bit}"
+    if not lean_bit:
+        return bit_core, "", False
+    (
+        delta_pp,
+        delta_sev,
+        lean_vs_delta,
+        lean_vs_delta_warn,
+    ) = opportunity_damaged_vs_ok_delta(
+        pct,
+        ok_pct,
+        lean_bit=lean_bit,
+        wide_pp=ARCHIVE_PIN_BEHIND_VS_PIN_DELTA_WIDE_PP,
+        thin_pp=ARCHIVE_PIN_BEHIND_VS_PIN_DELTA_THIN_PP,
+    )
+    out["damaged_vs_ok_lean"] = lean_bit
+    out["damaged_vs_ok_lean_warn"] = lean_warn
+    out["damaged_vs_ok_delta_pp"] = delta_pp
+    out["damaged_vs_ok_delta_severity"] = delta_sev
+    out["damaged_vs_ok_lean_vs_delta"] = lean_vs_delta
+    out["damaged_vs_ok_lean_vs_delta_warn"] = lean_vs_delta_warn
+    delta_lead = opportunity_damaged_vs_ok_delta_lead(
+        delta_pp,
+        delta_sev,
+        lean_vs_delta=lean_vs_delta,
+    )
+    out["damaged_vs_ok_delta_lead"] = delta_lead
+    size, louder_pct, quieter_pct = opportunity_damaged_vs_ok_delta_lead_size(
+        pct,
+        ok_pct,
+        delta_lead=delta_lead,
+    )
+    out["damaged_vs_ok_delta_lead_size"] = size
+    out["damaged_vs_ok_delta_lead_size_louder_pct"] = louder_pct
+    out["damaged_vs_ok_delta_lead_size_quieter_pct"] = quieter_pct
+    pin_parts = [lean_bit]
+    if delta_sev and delta_pp is not None:
+        sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
+        pin_parts.append(f"Δ {delta_sev} · {sign}pp")
+    if lean_vs_delta:
+        pin_parts.append(f"lean vs Δ {lean_vs_delta}")
+    if delta_lead:
+        pin_parts.append(f"Δ lead · {delta_lead}")
+    if size is not None:
+        pin_parts.append(f"Δ lead size · {size:g}×")
+    if (
+        louder_pct is not None
+        and quieter_pct is not None
+        and delta_lead in {"damaged", "ok"}
+    ):
+        d_other = "ok" if delta_lead == "damaged" else "damaged"
+        pin_parts.append(
+            "Δ lead size sides · "
+            f"{delta_lead} "
+            f"{louder_pct:g}% · "
+            f"{d_other} "
+            f"{quieter_pct:g}%"
+        )
+    pin_lean = " · ".join(pin_parts)
+    return bit_core, pin_lean, bool(lean_warn or lean_vs_delta_warn)
+
+
 def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
     """Prefer ``opportunities_latest``; fall back to newest *usable* publish.
 
@@ -1456,15 +1567,8 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
     — not an entry gate.
     """
     from stock_checker.opportunity_archive import (
-        _archive_count,
         damaged_opportunity_publish_count,
         newest_usable_opportunity_publish,
-        opportunity_damaged_vs_ok_delta,
-        opportunity_damaged_vs_ok_delta_lead,
-        opportunity_damaged_vs_ok_delta_lead_size,
-        opportunity_damaged_vs_ok_lead,
-        opportunity_damaged_vs_ok_lean,
-        opportunity_damaged_vs_ok_sample_gap,
         opportunity_archive_content_total,
         opportunity_keep_prior_archive_share,
         opportunity_keep_prior_severity,
@@ -1472,6 +1576,7 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         opportunity_keep_prior_vs_archive_delta_lead,
         opportunity_keep_prior_vs_archive_delta_lead_size,
         opportunity_keep_prior_vs_archive_lean,
+        opportunity_keep_prior_vs_damaged_delta_lead_size_moods,
         opportunity_publish_content_count,
         opportunity_publish_has_content,
         opportunity_publish_usable,
@@ -1509,6 +1614,8 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         "keep_prior_vs_archive_delta_lead_size": None,
         "keep_prior_vs_archive_delta_lead_size_louder_pct": None,
         "keep_prior_vs_archive_delta_lead_size_quieter_pct": None,
+        "keep_prior_vs_damaged_delta_lead_size_moods": "",
+        "keep_prior_vs_damaged_delta_lead_size_moods_warn": False,
         "pin_lean": "",
         "pin_lean_warn": False,
         "behind": 0,
@@ -1609,6 +1716,8 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         # lean labels hid keep%−rest% spread (Yahoo keep↔book Δ peer). Δ lead:
         # signed ±pp hid which keep|rest sleeve owns the spread. Δ lead size:
         # lead name hid louder%÷quieter% magnitude (Yahoo keep↔book size peer).
+        # Damaged fold + Δ size moods: keep-prior heal alone hid junk archive
+        # meters / 24× vs 3× across preserve vs damaged/ok (Mode A race≠mix).
         if (
             newest is not None
             and opportunity_publish_has_content(newest)
@@ -1685,6 +1794,28 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
                 )
             out["bit"] = f"latest empty · {prior_core} · fallback"
             out["bit_core"] = out["bit"]
+            # Junk archive meters sit in the pin-lean fold so keep-prior
+            # strip stays preserve-first; Δ size moods when both sizes spoke.
+            dmg_core, dmg_lean, dmg_warn = _opportunity_damaged_vs_ok_strip(out)
+            pin_parts: list[str] = []
+            if dmg_core:
+                pin_parts.append(dmg_core)
+            if dmg_lean:
+                pin_parts.append(dmg_lean)
+            moods, moods_warn = (
+                opportunity_keep_prior_vs_damaged_delta_lead_size_moods(
+                    size, out.get("damaged_vs_ok_delta_lead_size")
+                )
+            )
+            if moods:
+                out["keep_prior_vs_damaged_delta_lead_size_moods"] = moods
+                out["keep_prior_vs_damaged_delta_lead_size_moods_warn"] = (
+                    moods_warn
+                )
+                pin_parts.append(f"Δ lead size moods {moods}")
+            if pin_parts:
+                out["pin_lean"] = " · ".join(pin_parts)
+                out["pin_lean_warn"] = bool(dmg_warn or moods_warn)
             return _heal_archive_pin_after_fallback(out, arch)
         if newest is not None and newest.resolve() != resolved:
             behind = 0
@@ -1963,94 +2094,13 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         # Lead name ≠ magnitude — Δ lead size · N× (louder%÷quieter%) +
         # sides louder/quieter % (Screener junk vs ok Δ lead size parity).
         if n_damaged > 0:
-            sev = str(out.get("damaged_share_severity") or "")
-            pct = out.get("damaged_share_pct")
-            sev_bit = f" · {sev}" if sev else ""
-            pct_bit = f" · {pct}%" if pct is not None else ""
-            # Refuse bool — int(True)→1 cannot invent ``vs 1 ok``.
-            ok_n = _archive_count(out.get("ok"))
-            ok_sev = str(out.get("ok_share_severity") or "")
-            ok_pct = out.get("ok_share_pct")
-            ok_sev_bit = f" · {ok_sev}" if ok_sev else ""
-            ok_pct_bit = f" · {ok_pct}%" if ok_pct is not None else ""
-            ok_bit = f" · vs {ok_n} ok{ok_sev_bit}{ok_pct_bit}"
-            lead_bit, lead_name, lead_pct = opportunity_damaged_vs_ok_lead(
-                n_damaged, ok_n
+            bit_core, pin_lean, pin_lean_warn = _opportunity_damaged_vs_ok_strip(
+                out
             )
-            gap_bit = opportunity_damaged_vs_ok_sample_gap(n_damaged, ok_n)
-            if lead_bit:
-                out["damaged_vs_ok_lead"] = lead_name
-                out["damaged_vs_ok_lead_pct"] = lead_pct
-                own_bit = f" · {lead_bit}"
-            elif gap_bit:
-                out["damaged_vs_ok_sample_gap"] = gap_bit
-                own_bit = f" · {gap_bit}"
-            else:
-                own_bit = ""
-            lean_bit, lean_warn = opportunity_damaged_vs_ok_lean(sev, ok_sev)
-            bit_core = f"{n_damaged} damaged{sev_bit}{pct_bit}{ok_bit}{own_bit}"
             out["bit_core"] = bit_core
-            if lean_bit:
-                (
-                    delta_pp,
-                    delta_sev,
-                    lean_vs_delta,
-                    lean_vs_delta_warn,
-                ) = opportunity_damaged_vs_ok_delta(
-                    pct,
-                    ok_pct,
-                    lean_bit=lean_bit,
-                    wide_pp=ARCHIVE_PIN_BEHIND_VS_PIN_DELTA_WIDE_PP,
-                    thin_pp=ARCHIVE_PIN_BEHIND_VS_PIN_DELTA_THIN_PP,
-                )
-                out["damaged_vs_ok_lean"] = lean_bit
-                out["damaged_vs_ok_lean_warn"] = lean_warn
-                out["damaged_vs_ok_delta_pp"] = delta_pp
-                out["damaged_vs_ok_delta_severity"] = delta_sev
-                out["damaged_vs_ok_lean_vs_delta"] = lean_vs_delta
-                out["damaged_vs_ok_lean_vs_delta_warn"] = lean_vs_delta_warn
-                delta_lead = opportunity_damaged_vs_ok_delta_lead(
-                    delta_pp,
-                    delta_sev,
-                    lean_vs_delta=lean_vs_delta,
-                )
-                out["damaged_vs_ok_delta_lead"] = delta_lead
-                size, louder_pct, quieter_pct = (
-                    opportunity_damaged_vs_ok_delta_lead_size(
-                        pct,
-                        ok_pct,
-                        delta_lead=delta_lead,
-                    )
-                )
-                out["damaged_vs_ok_delta_lead_size"] = size
-                out["damaged_vs_ok_delta_lead_size_louder_pct"] = louder_pct
-                out["damaged_vs_ok_delta_lead_size_quieter_pct"] = quieter_pct
-                pin_parts = [lean_bit]
-                if delta_sev and delta_pp is not None:
-                    sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
-                    pin_parts.append(f"Δ {delta_sev} · {sign}pp")
-                if lean_vs_delta:
-                    pin_parts.append(f"lean vs Δ {lean_vs_delta}")
-                if delta_lead:
-                    pin_parts.append(f"Δ lead · {delta_lead}")
-                if size is not None:
-                    pin_parts.append(f"Δ lead size · {size:g}×")
-                if (
-                    louder_pct is not None
-                    and quieter_pct is not None
-                    and delta_lead in {"damaged", "ok"}
-                ):
-                    d_other = "ok" if delta_lead == "damaged" else "damaged"
-                    pin_parts.append(
-                        "Δ lead size sides · "
-                        f"{delta_lead} "
-                        f"{louder_pct:g}% · "
-                        f"{d_other} "
-                        f"{quieter_pct:g}%"
-                    )
-                pin_lean = " · ".join(pin_parts)
+            if pin_lean:
                 out["pin_lean"] = pin_lean
-                out["pin_lean_warn"] = bool(lean_warn or lean_vs_delta_warn)
+                out["pin_lean_warn"] = pin_lean_warn
                 # Full bit keeps lean/Δ joined for tests; strip shows bit_core.
                 out["bit"] = f"{bit_core} · {pin_lean}"
             else:
@@ -2073,15 +2123,18 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
 
 
 # Quiet pin-lean chip names spoken stages (Screener weight / soft-allow
-# inventory). Longer prefixes first so ``Δ lead size sides`` ≠ ``Δ lead``.
+# inventory). Longer prefixes first so ``Δ lead size moods`` /
+# ``Δ lead size sides`` ≠ ``Δ lead`` / bare ``Δ``.
 _ARCHIVE_PIN_LEAN_NAME_CAP = 4
 _ARCHIVE_PIN_LEAN_STAGE_RES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"^damaged vs ok\b"), "damaged"),
+    (re.compile(r"^\d+ damaged\b"), "damaged"),
     (re.compile(r"^behind vs pin\b"), "behind"),
     (re.compile(r"^lag/share↔lean vs lean↔Δ\b"), "lag/share↔lean"),
     (re.compile(r"^lag/share vs lean\b"), "lag/share lean"),
     (re.compile(r"^lag/share\b"), "lag/share"),
     (re.compile(r"^lean vs Δ\b"), "lean"),
+    (re.compile(r"^Δ lead size moods\b"), "Δ size moods"),
     (re.compile(r"^Δ lead size sides\b"), "sides"),
     (re.compile(r"^Δ lead size\b"), "size"),
     (re.compile(r"^Δ lead\b"), "lead"),

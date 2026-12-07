@@ -27,6 +27,7 @@ from stock_checker.opportunity_archive import (
     opportunity_keep_prior_vs_archive_delta_lead,
     opportunity_keep_prior_vs_archive_delta_lead_size,
     opportunity_keep_prior_vs_archive_lean,
+    opportunity_keep_prior_vs_damaged_delta_lead_size_moods,
     opportunity_publish_content_count,
     opportunity_results_have_content,
 )
@@ -813,6 +814,93 @@ def test_resolve_empty_pin_keep_prior_of_archive_thin(tmp_path: Path) -> None:
         "keep vs archive clash · keep ok · archive thin · "
         "Δ wide · -92pp · lean vs Δ align · wide · Δ lead · rest · "
         "Δ lead size · 24× · Δ lead size sides · rest 96% · keep 4% · healed"
+    )
+    # No junk publishes → keep-prior strip stays alone (no damaged fold).
+    assert res["pin_lean"] == ""
+    assert res["keep_prior_vs_damaged_delta_lead_size_moods"] == ""
+
+
+def test_opportunity_keep_prior_vs_damaged_delta_lead_size_moods_helpers() -> None:
+    """Matching Δ lead polarity ≠ equal preserve vs junk magnitude."""
+    assert opportunity_keep_prior_vs_damaged_delta_lead_size_moods(
+        None, 3.0
+    ) == ("", False)
+    assert opportunity_keep_prior_vs_damaged_delta_lead_size_moods(
+        24.0, None
+    ) == ("", False)
+    assert opportunity_keep_prior_vs_damaged_delta_lead_size_moods(
+        True, 3.0
+    ) == ("", False)
+    assert opportunity_keep_prior_vs_damaged_delta_lead_size_moods(
+        24.0, True
+    ) == ("", False)
+    assert opportunity_keep_prior_vs_damaged_delta_lead_size_moods(
+        3.0, 3.0
+    ) == ("align · both 3×", True)
+    assert opportunity_keep_prior_vs_damaged_delta_lead_size_moods(
+        1.5, 1.5
+    ) == ("align · both 1.5×", False)
+    assert opportunity_keep_prior_vs_damaged_delta_lead_size_moods(
+        24.0, 3.0
+    ) == ("clash · keep/rest 24× · damaged/ok 3×", True)
+
+
+def test_resolve_empty_keep_prior_speaks_damaged_size_moods(
+    tmp_path: Path,
+) -> None:
+    """Empty heal fold speaks junk meters + Δ size moods vs keep-prior size.
+
+    Keep-prior strip alone hid a quiet damaged archive and 24× vs 3×
+    ownership spreads (Mode A race≠mix / Screener junk≠unique moods).
+    """
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    older = arch / "opportunities_20251201_120000.json"
+    older.write_text(
+        '{"recommendations":['
+        + ",".join(f'{{"symbol":"S{i}"}}' for i in range(48))
+        + '],"crypto_leaders":[],"stock_breakouts":[],"listed_funds":[]}'
+    )
+    ideas = arch / "opportunities_20260101_120000.json"
+    ideas.write_text(
+        '{"recommendations":[{"symbol":"AAPL"},{"symbol":"MSFT"}],'
+        '"crypto_leaders":[],"stock_breakouts":[],"listed_funds":[]}'
+    )
+    empty = arch / "opportunities_20260201_120000.json"
+    empty.write_text(
+        '{"recommendations":[],"crypto_leaders":[],'
+        '"stock_breakouts":[],"listed_funds":[]}'
+    )
+    (arch / "opportunities_20260115_120000.json").write_text("[]")
+    (arch / "opportunities_latest.json").symlink_to(empty.name)
+
+    res = resolve_opportunities_archive(tmp_path)
+    assert res["keep_prior_vs_archive_delta_lead_size"] == 24.0
+    assert res["damaged"] == 1
+    assert res["ok"] == 3
+    assert res["damaged_share_pct"] == 25
+    assert res["damaged_share_severity"] == "quiet"
+    assert res["ok_share_pct"] == 75
+    assert res["ok_share_severity"] == "strong"
+    assert res["damaged_vs_ok_delta_lead"] == "ok"
+    assert res["damaged_vs_ok_delta_lead_size"] == 3.0
+    assert res["keep_prior_vs_damaged_delta_lead_size_moods"] == (
+        "clash · keep/rest 24× · damaged/ok 3×"
+    )
+    assert res["keep_prior_vs_damaged_delta_lead_size_moods_warn"] is True
+    assert res["pin_lean_warn"] is True
+    assert "1 damaged · quiet · 25%" in res["pin_lean"]
+    assert "damaged vs ok align · quiet|strong" in res["pin_lean"]
+    assert "Δ lead size · 3×" in res["pin_lean"]
+    assert (
+        "Δ lead size moods clash · keep/rest 24× · damaged/ok 3×"
+        in res["pin_lean"]
+    )
+    # Strip stays preserve-first; junk fold does not rewrite bit_core.
+    assert res["bit"].startswith("latest empty · keep prior · ok · 2")
+    assert "damaged" not in res["bit_core"]
+    assert archive_pin_lean_meta(res["pin_lean"], warn=True).startswith(
+        "clash ·"
     )
 
 

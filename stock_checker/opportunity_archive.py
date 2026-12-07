@@ -354,6 +354,38 @@ def opportunity_keep_prior_vs_archive_delta_lead_size(
     return round(louder / quieter, 2), louder, quieter
 
 
+def opportunity_keep_prior_vs_damaged_delta_lead_size_moods(
+    keep_size: object,
+    damaged_size: object,
+) -> tuple[str, bool]:
+    """Keep/rest vs damaged/ok Δ lead size mood (display only).
+
+    When empty-live keep↔archive ``Δ lead size · N×`` and archive
+    damaged↔ok ``Δ lead size · M×`` already spoke: same →
+    ``align · both N×``; crossed →
+    ``clash · keep/rest N× · damaged/ok M×``. Missing either silent.
+    Dual fat (≥2×) + clash warn; equal thin calm. Matching Δ lead
+    polarity alone hid 24× vs 3× ownership spreads across preserve
+    magnitude vs junk-archive meters (Mode A missing↔ready vs
+    absent↔damaged / Screener junk≠unique Δ lead size moods +
+    portfolio AI count≠share + xang1234 after keep-prior Δ lead size).
+    Refuse bool — ``float(True)→1×`` cannot invent size moods. Not a
+    new entry gate.
+    """
+    keep_sz = _archive_share(keep_size)
+    dmg_sz = _archive_share(damaged_size)
+    if keep_sz is None or dmg_sz is None:
+        return "", False
+    keep_s = f"{keep_sz:g}"
+    dmg_s = f"{dmg_sz:g}"
+    if abs(keep_sz - dmg_sz) < 1e-9:
+        return f"align · both {keep_s}×", keep_sz >= 2.0
+    return (
+        f"clash · keep/rest {keep_s}× · damaged/ok {dmg_s}×",
+        True,
+    )
+
+
 def timestamped_opportunity_publishes(archive_dir: Path) -> list[Path]:
     """All timestamped opportunity JSON paths, oldest→newest by filename."""
     if not archive_dir.is_dir():
