@@ -2,13 +2,16 @@
 
 from stock_checker.relative_strength import (
     RS_ANCHOR_MAX_MISS,
+    STOCK_RS_CROSS_MARKET_BIT,
     anchor_miss_ratio,
     beats_benchmark,
+    is_xetra_equity_symbol,
     new_entry_rs_allowed,
     period_return,
     rs_anchor_max_miss,
     rs_gate_enabled,
     rs_lookback,
+    stock_rs_bench_label,
 )
 
 
@@ -153,6 +156,16 @@ def test_beats_benchmark_fail_open_anchor_gap():
     assert "anchor gap" in why_b
 
 
+def test_xetra_equity_rs_bench_label_cross_market():
+    """xang1234 #853: .DE vs SPY is cross-market — speak it on the bench label."""
+    assert is_xetra_equity_symbol("SAP.DE") is True
+    assert is_xetra_equity_symbol("AAPL") is False
+    assert is_xetra_equity_symbol("") is False
+    assert stock_rs_bench_label("AAPL") == "SPY"
+    assert stock_rs_bench_label("SAP.DE") == "SPY·cross-market"
+    assert "US+Xetra" in STOCK_RS_CROSS_MARKET_BIT
+
+
 def test_new_entry_rs_allowed_stock_and_crypto():
     lb = 10
     spy = _series(100.0, 0.005, lb + 1)
@@ -182,6 +195,21 @@ def test_new_entry_rs_allowed_stock_and_crypto():
     )
     assert not blocked
     assert "SPY" in why
+    assert "cross-market" not in why
+
+    # Xetra lagging SPY speaks cross-market (not same-market RS rank).
+    blocked_de, why_de = new_entry_rs_allowed(
+        symbol="SAP.DE",
+        is_crypto=False,
+        asset_closes=weak,
+        spy_closes=spy,
+        btc_closes=btc,
+        lookback=lb,
+        enabled=True,
+    )
+    assert not blocked_de
+    assert "SPY·cross-market" in why_de
+    assert "lagging" in why_de
 
     # Benchmark symbols always pass
     ok_spy, _ = new_entry_rs_allowed(

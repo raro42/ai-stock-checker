@@ -3262,7 +3262,17 @@
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Gate params beside charts — SMA / RS lookback / scan A/D mins; fail-open. Display only.";
+      "Gate params beside charts — SMA / RS≥SPY× (US+Xetra cross-market) / scan A/D mins; fail-open. Display only.";
+    if (glance.rs_equity_cross_market_bit) {
+      line.title =
+        String(glance.stock_benchmark_identity || "SPY · ETF proxy · not ^GSPC") +
+        " · " +
+        String(glance.rs_equity_cross_market_bit) +
+        " · " +
+        String(
+          glance.crypto_benchmark_identity || "BTCUSDT · Binance pair · not BTC-USD"
+        );
+    }
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

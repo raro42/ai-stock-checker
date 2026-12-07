@@ -2,6 +2,8 @@
 
 # Regime (SPY SMA200 / BTC SMA50): absolute market posture — risk-on vs risk-off.
 # RS (asset vs SPY/BTC over ~63d): relative strength vs the same benchmarks.
+# Equity RS is one SPY ladder for US + Xetra .DE (cross-market; xang1234 #853
+# — do not read .DE vs SPY as same-market RS ranking). Crypto RS stays vs BTC.
 # They overlap in "don't buy weakness" spirit but answer different questions:
 #   - Regime: is the *benchmark* itself in an uptrend?
 #   - RS: is *this name* at least keeping up with the benchmark?

@@ -24,7 +24,11 @@ from stock_checker.market_regime import (
     STOCK_BENCHMARK_NOT,
     STOCK_SMA_PERIOD,
 )
-from stock_checker.relative_strength import DEFAULT_RS_LOOKBACK, RS_ANCHOR_MAX_MISS
+from stock_checker.relative_strength import (
+    DEFAULT_RS_LOOKBACK,
+    RS_ANCHOR_MAX_MISS,
+    STOCK_RS_CROSS_MARKET_BIT,
+)
 from stock_checker.scan_breadth_gate import (
     DEFAULT_MIN_ADVANCE_RATIO,
     DEFAULT_MIN_STOCK_LEADERS,
@@ -91,7 +95,10 @@ def test_gate_params_glance_line() -> None:
     assert g["min_stock_leaders"] == DEFAULT_MIN_STOCK_LEADERS
     assert f"{STOCK_BENCHMARK}·ETF≥SMA{STOCK_SMA_PERIOD}" in g["line"]
     assert f"{CRYPTO_BENCHMARK}·BN≥SMA{CRYPTO_SMA_PERIOD}" in g["line"]
-    assert f"{DEFAULT_RS_LOOKBACK}d" in g["line"]
+    assert f"RS≥SPY× {DEFAULT_RS_LOOKBACK}d" in g["line"]
+    assert "RS≥bench" not in g["line"]
+    assert g["rs_equity_cross_market"] is True
+    assert g["rs_equity_cross_market_bit"] == STOCK_RS_CROSS_MARKET_BIT
     assert f"gap≤{RS_ANCHOR_MAX_MISS * 100:.0f}%" in g["line"]
     assert "gap≤25% · env" not in g["line"]
     assert "fail-open" in g["line"]

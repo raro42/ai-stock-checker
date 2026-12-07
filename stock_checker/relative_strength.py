@@ -20,10 +20,25 @@ CRYPTO_BENCHMARK = "BTCUSDT"
 # xang1234 #539: reject RS when >25% of the positional lookback misses anchors
 # (silent NaN-drop compresses the window and invents relative strength).
 RS_ANCHOR_MAX_MISS = 0.25
+# xang1234 #853 / 007f9ff: RS vs SPY for Xetra .DE is cross-market — speak it;
+# do not pretend US+Xetra share one same-market RS ladder.
+STOCK_RS_CROSS_MARKET_BIT = "US+Xetra vs SPY"
 
 
 def _finite(x: float) -> bool:
     return x == x and x not in (float("inf"), float("-inf"))
+
+
+def is_xetra_equity_symbol(symbol: object) -> bool:
+    """True for German Xetra listings (``.DE`` suffix)."""
+    return str(symbol or "").strip().upper().endswith(".DE")
+
+
+def stock_rs_bench_label(symbol: object) -> str:
+    """SPY bench label; Xetra names speak ``SPY·cross-market`` (xang1234 #853)."""
+    if is_xetra_equity_symbol(symbol):
+        return "SPY·cross-market"
+    return STOCK_BENCHMARK
 
 
 def _coerce_rs_lookback(lookback: object) -> Optional[int]:
@@ -221,10 +236,12 @@ def new_entry_rs_allowed(
 
     if not asset_closes or not spy_closes:
         return True, "SPY RS unknown — allow"
+    # xang1234 #853: .DE vs SPY is cross-market — label so soft-allow /
+    # Ops do not read Xetra lagging as same-market RS ranking.
     return beats_benchmark(
         asset_closes,
         spy_closes,
         lb,
         asset_label=str(symbol),
-        bench_label="SPY",
+        bench_label=stock_rs_bench_label(symbol),
     )
