@@ -1695,6 +1695,58 @@ def test_yahoo_keep_prior_vs_book_lean_align_clash():
     )
 
 
+def test_yahoo_keep_prior_vs_book_delta_wide_thin_mid():
+    """xang1234 #849: lean hid keep%−rest% share Δ after of-book lean."""
+    from stock_checker.yahoo_universe_discovery import yahoo_keep_prior_vs_book_delta
+
+    # No lean → silent (do not invent Δ without lean).
+    assert yahoo_keep_prior_vs_book_delta(67) == (None, "", "", False)
+    assert yahoo_keep_prior_vs_book_delta(67, lean_bit="") == (None, "", "", False)
+    # Bool / gap / >100 → silent (never True→1pp invent).
+    assert yahoo_keep_prior_vs_book_delta(True, lean_bit="keep vs book align · both ok") == (
+        None,
+        "",
+        "",
+        False,
+    )
+    assert yahoo_keep_prior_vs_book_delta(None, lean_bit="keep vs book align · both ok") == (
+        None,
+        "",
+        "",
+        False,
+    )
+    assert yahoo_keep_prior_vs_book_delta(101, lean_bit="keep vs book align · both ok") == (
+        None,
+        "",
+        "",
+        False,
+    )
+    # 67% keep → rest 33% → Δ +34 wide; clash + wide warns.
+    assert yahoo_keep_prior_vs_book_delta(
+        67, lean_bit="keep vs book clash · keep ok · book fat"
+    ) == (34, "wide", "align · wide", True)
+    # 4% keep → rest 96% → Δ −92 wide; clash + wide warns.
+    assert yahoo_keep_prior_vs_book_delta(
+        4, lean_bit="keep vs book clash · keep ok · book thin"
+    ) == (-92, "wide", "align · wide", True)
+    # 20% keep → rest 80% → Δ −60 wide; both-ok stays calm.
+    assert yahoo_keep_prior_vs_book_delta(
+        20, lean_bit="keep vs book align · both ok"
+    ) == (-60, "wide", "align · wide", False)
+    # 50/50 → Δ 0 thin; clash itself may warn elsewhere, Δ thin does not.
+    assert yahoo_keep_prior_vs_book_delta(
+        50, lean_bit="keep vs book clash · keep thin · book fat"
+    ) == (0, "thin", "align · thin", False)
+    # both thin + wide warns (adverse align).
+    assert yahoo_keep_prior_vs_book_delta(
+        5, lean_bit="keep vs book align · both thin"
+    ) == (-90, "wide", "align · wide", True)
+    # Mid band (e.g. 45% → Δ −10) → lean vs Δ clash · mid warn.
+    assert yahoo_keep_prior_vs_book_delta(
+        45, lean_bit="keep vs book align · both ok"
+    ) == (-10, "", "clash · lean · Δ mid", True)
+
+
 def test_count_yahoo_mover_stocks_sector_only():
     """xang1234 #849: keep-prior magnitude counts yahoo_mover rows only."""
     from stock_checker.yahoo_universe_discovery import count_yahoo_mover_stocks

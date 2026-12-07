@@ -29646,6 +29646,7 @@ def build_universe_discovery_glance(
         yahoo_keep_prior_severity,
         yahoo_keep_prior_book_share,
         yahoo_keep_prior_vs_book_lean,
+        yahoo_keep_prior_vs_book_delta,
         yahoo_empty_survivors,
         yahoo_fail_plan_held,
         yahoo_fail_retry_remaining_sec,
@@ -30444,6 +30445,10 @@ def build_universe_discovery_glance(
     yahoo_prior_book_warn = False
     yahoo_prior_vs_book = ""
     yahoo_prior_vs_book_warn = False
+    yahoo_prior_vs_book_delta_pp: int | None = None
+    yahoo_prior_vs_book_delta_severity = ""
+    yahoo_prior_vs_book_lean_vs_delta = ""
+    yahoo_prior_vs_book_lean_vs_delta_warn = False
     if yahoo_failed:
         tone = "warn"
         # xang1234 #639: last-error class before fraction (why ≠ how many).
@@ -30757,11 +30762,44 @@ def build_universe_discovery_glance(
                 prior_bit = f"{prior_bit} · {book_speak}"
             # Keep vs book lean sits under a desk fold (line_core keeps
             # absolute ok·N + of book thin|fat; full ``line`` joins lean).
-            yahoo_prior_vs_book, yahoo_prior_vs_book_warn = (
+            # Share Δ after lean so lean labels ≠ how far keep%−rest% sits
+            # (Mode A / Screener unique↔dup Δ + portfolio AI count≠spread).
+            lean_bit, yahoo_prior_vs_book_warn = (
                 yahoo_keep_prior_vs_book_lean(
                     yahoo_prior_severity, yahoo_prior_book_severity
                 )
             )
+            lean_parts: list[str] = []
+            if lean_bit:
+                lean_parts.append(lean_bit)
+                (
+                    yahoo_prior_vs_book_delta_pp,
+                    yahoo_prior_vs_book_delta_severity,
+                    yahoo_prior_vs_book_lean_vs_delta,
+                    yahoo_prior_vs_book_lean_vs_delta_warn,
+                ) = yahoo_keep_prior_vs_book_delta(
+                    yahoo_prior_book_pct,
+                    lean_bit=lean_bit,
+                )
+                if (
+                    yahoo_prior_vs_book_delta_severity
+                    and yahoo_prior_vs_book_delta_pp is not None
+                ):
+                    sign = (
+                        f"+{yahoo_prior_vs_book_delta_pp}"
+                        if yahoo_prior_vs_book_delta_pp > 0
+                        else f"{yahoo_prior_vs_book_delta_pp}"
+                    )
+                    lean_parts.append(
+                        f"Δ {yahoo_prior_vs_book_delta_severity} · {sign}pp"
+                    )
+                if yahoo_prior_vs_book_lean_vs_delta:
+                    lean_parts.append(
+                        f"lean vs Δ {yahoo_prior_vs_book_lean_vs_delta}"
+                    )
+                if yahoo_prior_vs_book_lean_vs_delta_warn:
+                    yahoo_prior_vs_book_warn = True
+                yahoo_prior_vs_book = " · ".join(lean_parts)
             if (
                 yahoo_prior_warn
                 or yahoo_prior_book_warn
@@ -30893,6 +30931,16 @@ def build_universe_discovery_glance(
         "yahoo_prior_book_warn": bool(yahoo_prior_book_warn),
         "yahoo_prior_vs_book": yahoo_prior_vs_book or None,
         "yahoo_prior_vs_book_warn": bool(yahoo_prior_vs_book_warn),
+        "yahoo_prior_vs_book_delta_pp": yahoo_prior_vs_book_delta_pp,
+        "yahoo_prior_vs_book_delta_severity": (
+            yahoo_prior_vs_book_delta_severity or None
+        ),
+        "yahoo_prior_vs_book_lean_vs_delta": (
+            yahoo_prior_vs_book_lean_vs_delta or None
+        ),
+        "yahoo_prior_vs_book_lean_vs_delta_warn": bool(
+            yahoo_prior_vs_book_lean_vs_delta_warn
+        ),
         "yahoo_failed": yahoo_failed,
         "yahoo_retry_held_plan": bool(retry_held_plan),
         "yahoo_fail_error": fail_error,

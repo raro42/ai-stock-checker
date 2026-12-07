@@ -497,8 +497,16 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert g["yahoo_prior_book_pct"] == 67
     assert g["yahoo_prior_book_severity"] == "fat"
     assert g["yahoo_prior_book_warn"] is True
-    # Absolute ok hid of-book fat → keep vs book clash (fold; not line_core).
-    assert g["yahoo_prior_vs_book"] == "keep vs book clash · keep ok · book fat"
+    # Absolute ok hid of-book fat → keep vs book clash + Δ wide (fold; not line_core).
+    # 67% keep − 33% rest → +34pp wide; clash + wide warns.
+    assert g["yahoo_prior_vs_book"] == (
+        "keep vs book clash · keep ok · book fat"
+        " · Δ wide · +34pp · lean vs Δ align · wide"
+    )
+    assert g["yahoo_prior_vs_book_delta_pp"] == 34
+    assert g["yahoo_prior_vs_book_delta_severity"] == "wide"
+    assert g["yahoo_prior_vs_book_lean_vs_delta"] == "align · wide"
+    assert g["yahoo_prior_vs_book_lean_vs_delta_warn"] is True
     assert g["yahoo_prior_vs_book_warn"] is True
     assert g["tone"] == "warn"
     assert "Yahoo fail" not in g["line_core"]
@@ -507,6 +515,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
         in g["line_core"]
     )
     assert "keep vs book" not in g["line_core"]
+    assert "Δ wide" not in g["line_core"]
     assert g["yahoo_prior_vs_book"] in g["line"]
     assert "partial · skip prune" not in g["line_core"]
     assert "retry in" not in g["line_core"]
@@ -531,6 +540,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert due["yahoo_prior_severity"] == "ok"
     assert due["yahoo_prior_vs_book"] == (
         "keep vs book clash · keep ok · book fat"
+        " · Δ wide · +34pp · lean vs Δ align · wide"
     )
     assert "Yahoo fail" not in due["line_core"]
     assert (
@@ -580,11 +590,12 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert cold["yahoo_prior_warn"] is True
     assert cold["yahoo_prior_book_pct"] is None
     assert cold["yahoo_prior_vs_book"] is None
+    assert cold["yahoo_prior_vs_book_delta_pp"] is None
     assert cold["tone"] == "warn"
     assert "empty · keep prior · cold · 0" in cold["line_core"]
     assert "of book" not in cold["line_core"]
     assert "keep vs book" not in cold["line"]
-    # Single-name preserve speaks thin · 1 + of book fat · 50% (1/2) + clash fold.
+    # Single-name preserve speaks thin · 1 + of book fat · 50% (1/2) + clash + Δ thin.
     meta["stocks"] = {
         "AAPL": {"sector": "yahoo_mover", "exchange": "US"},
         "SAP.DE": {"sector": "curated", "exchange": "XETRA"},
@@ -601,13 +612,16 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert thin["yahoo_prior_book_severity"] == "fat"
     assert thin["yahoo_prior_vs_book"] == (
         "keep vs book clash · keep thin · book fat"
+        " · Δ thin · 0pp · lean vs Δ align · thin"
     )
+    assert thin["yahoo_prior_vs_book_delta_pp"] == 0
+    assert thin["yahoo_prior_vs_book_delta_severity"] == "thin"
     assert thin["yahoo_prior_vs_book_warn"] is True
     assert thin["tone"] == "warn"
     assert "empty · keep prior · thin · 1 · of book fat · 50%" in thin["line_core"]
     assert thin["yahoo_prior_vs_book"] in thin["line"]
     assert "keep vs book" not in thin["line_core"]
-    # Absolute ok · 2 of a large curated book speaks of book thin · 4% + clash fold.
+    # Absolute ok · 2 of a large curated book speaks of book thin · 4% + clash + Δ wide.
     meta["stocks"] = {
         "AAPL": {"sector": "yahoo_mover", "exchange": "US"},
         "MSFT": {"sector": "yahoo_mover", "exchange": "US"},
@@ -628,7 +642,11 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert thin_share["yahoo_prior_book_warn"] is True
     assert thin_share["yahoo_prior_vs_book"] == (
         "keep vs book clash · keep ok · book thin"
+        " · Δ wide · -92pp · lean vs Δ align · wide"
     )
+    assert thin_share["yahoo_prior_vs_book_delta_pp"] == -92
+    assert thin_share["yahoo_prior_vs_book_delta_severity"] == "wide"
+    assert thin_share["yahoo_prior_vs_book_lean_vs_delta_warn"] is True
     assert thin_share["yahoo_prior_vs_book_warn"] is True
     assert thin_share["tone"] == "warn"
     assert (
@@ -636,7 +654,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
         in thin_share["line_core"]
     )
     assert thin_share["yahoo_prior_vs_book"] in thin_share["line"]
-    # Matched ok|ok speaks align · both ok (calm lean fold; share still mid).
+    # Matched ok|ok speaks align · both ok + Δ wide (calm; share still mid).
     meta["stocks"] = {
         "AAPL": {"sector": "yahoo_mover", "exchange": "US"},
         "MSFT": {"sector": "yahoo_mover", "exchange": "US"},
@@ -655,7 +673,13 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert aligned["yahoo_prior_book_pct"] == 20
     assert aligned["yahoo_prior_book_severity"] == "ok"
     assert aligned["yahoo_prior_book_warn"] is False
-    assert aligned["yahoo_prior_vs_book"] == "keep vs book align · both ok"
+    assert aligned["yahoo_prior_vs_book"] == (
+        "keep vs book align · both ok"
+        " · Δ wide · -60pp · lean vs Δ align · wide"
+    )
+    assert aligned["yahoo_prior_vs_book_delta_pp"] == -60
+    assert aligned["yahoo_prior_vs_book_delta_severity"] == "wide"
+    assert aligned["yahoo_prior_vs_book_lean_vs_delta_warn"] is False
     assert aligned["yahoo_prior_vs_book_warn"] is False
     assert (
         "empty · keep prior · ok · 2 · of book ok · 20%"
