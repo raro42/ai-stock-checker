@@ -1514,6 +1514,7 @@ def test_yahoo_discovery_due_from_meta_empty_survivors_uses_success_age():
 
     from stock_checker.yahoo_universe_discovery import (
         yahoo_discovery_due_from_meta,
+        yahoo_empty_survivors,
         yahoo_fail_retry_remaining_sec,
     )
 
@@ -1523,11 +1524,12 @@ def test_yahoo_discovery_due_from_meta_empty_survivors_uses_success_age():
     recent_fail = "2026-10-04T11:45:00"
     meta_fresh_empty = {
         "last_yahoo_discovery": fresh,
-        "last_yahoo_discovery_status": "failed",
+        "last_yahoo_discovery_status": "empty",
         "last_yahoo_discovery_fail": recent_fail,
         "last_yahoo_discovery_error": "empty",
         "last_yahoo_prune_skipped": True,
     }
+    assert yahoo_empty_survivors(meta_fresh_empty) is True
     assert yahoo_discovery_due_from_meta(
         meta_fresh_empty, now=now, max_age_hours=24
     ) is False
@@ -1536,7 +1538,7 @@ def test_yahoo_discovery_due_from_meta_empty_survivors_uses_success_age():
     # Missing fail stamp must not invent immediate-due over a fresh success.
     meta_no_fail_stamp = {
         "last_yahoo_discovery": fresh,
-        "last_yahoo_discovery_status": "failed",
+        "last_yahoo_discovery_status": "empty",
         "last_yahoo_discovery_error": "empty",
         "last_yahoo_prune_skipped": True,
     }
@@ -1548,7 +1550,7 @@ def test_yahoo_discovery_due_from_meta_empty_survivors_uses_success_age():
     stale = "2026-10-02T06:00:00"
     meta_stale_empty = {
         "last_yahoo_discovery": stale,
-        "last_yahoo_discovery_status": "failed",
+        "last_yahoo_discovery_status": "empty",
         "last_yahoo_discovery_fail": recent_fail,
         "last_yahoo_discovery_error": "empty",
         "last_yahoo_prune_skipped": True,
@@ -1558,6 +1560,19 @@ def test_yahoo_discovery_due_from_meta_empty_survivors_uses_success_age():
     ) is True
     # Stale empty survivors are due and must not be held by preserved fail cooloff.
     assert yahoo_fail_retry_remaining_sec(meta_stale_empty, now=now) is None
+    # Legacy failed+empty+prune_skipped still uses success-age.
+    meta_legacy = {
+        "last_yahoo_discovery": fresh,
+        "last_yahoo_discovery_status": "failed",
+        "last_yahoo_discovery_fail": recent_fail,
+        "last_yahoo_discovery_error": "empty",
+        "last_yahoo_prune_skipped": True,
+    }
+    assert yahoo_empty_survivors(meta_legacy) is True
+    assert yahoo_discovery_due_from_meta(
+        meta_legacy, now=now, max_age_hours=24
+    ) is False
+    assert yahoo_fail_retry_remaining_sec(meta_legacy, now=now) is None
     # Majority-blocked empty (prune not skipped) still cools off.
     meta_blocked_empty = {
         "last_yahoo_discovery_status": "failed",
@@ -1565,6 +1580,7 @@ def test_yahoo_discovery_due_from_meta_empty_survivors_uses_success_age():
         "last_yahoo_discovery_error": "empty",
         "last_yahoo_prune_skipped": False,
     }
+    assert yahoo_empty_survivors(meta_blocked_empty) is False
     assert yahoo_fail_retry_remaining_sec(meta_blocked_empty, now=now) == 45 * 60
     # Real provider-death fail still speaks cooloff remain.
     meta_timeout = {

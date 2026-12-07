@@ -456,7 +456,7 @@ def test_universe_discovery_glance_yahoo_fail_error_class(tmp_path) -> None:
 def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     tmp_path,
 ) -> None:
-    """xang1234 #847/#848: empty remain=None ≠ fail-backoff ``retry in …``."""
+    """xang1234 #847/#848: empty status ≠ Yahoo fail / fail-backoff remain."""
     now = datetime(2026, 9, 11, 10, 0, tzinfo=timezone.utc)
     # Fresh success-age + recent preserved fail stamp (empty survivors).
     last = (now - timedelta(hours=6)).replace(tzinfo=None).isoformat()
@@ -467,7 +467,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
                 "stocks": {"AAPL": {}},
                 "meta": {
                     "last_yahoo_discovery": last,
-                    "last_yahoo_discovery_status": "failed",
+                    "last_yahoo_discovery_status": "empty",
                     "last_yahoo_discovery_fail": fail,
                     "last_yahoo_discovery_error": "empty",
                     "last_yahoo_prune_skipped": True,
@@ -480,9 +480,14 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
         encoding="utf-8",
     )
     g = build_universe_discovery_glance(tmp_path, now=now)
-    assert g["yahoo_fail_error"] == "empty"
+    assert g["yahoo_empty_survivors"] is True
+    assert g["yahoo_failed"] is False
+    assert g["yahoo_fail_error"] == ""
     assert g["yahoo_retry_due"] is False
     assert g["yahoo_retry_remain_sec"] is None
+    assert "Yahoo fail" not in g["line_core"]
+    assert "empty · keep prior" in g["line_core"]
+    assert "partial · skip prune" not in g["line_core"]
     assert "retry in" not in g["line_core"]
     assert "retry due" not in g["line_core"]
     assert "held · not spent" not in g["line_core"]
@@ -496,11 +501,25 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
         json.dumps(meta), encoding="utf-8"
     )
     due = build_universe_discovery_glance(tmp_path, now=now)
-    assert due["yahoo_fail_error"] == "empty"
+    assert due["yahoo_empty_survivors"] is True
+    assert due["yahoo_failed"] is False
+    assert due["yahoo_fail_error"] == ""
     assert due["yahoo_retry_due"] is True
     assert due["yahoo_retry_remain_sec"] is None
+    assert "Yahoo fail" not in due["line_core"]
+    assert "empty · keep prior" in due["line_core"]
     assert "retry due" in due["line_core"]
     assert "retry in" not in due["line_core"]
+    # Legacy disks stamped failed+empty+prune_skipped still leave the fail path.
+    meta["meta"]["last_yahoo_discovery_status"] = "failed"
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps(meta), encoding="utf-8"
+    )
+    legacy = build_universe_discovery_glance(tmp_path, now=now)
+    assert legacy["yahoo_empty_survivors"] is True
+    assert legacy["yahoo_failed"] is False
+    assert "Yahoo fail" not in legacy["line_core"]
+    assert "empty · keep prior" in legacy["line_core"]
 
 
 def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:

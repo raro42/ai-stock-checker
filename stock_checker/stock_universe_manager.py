@@ -598,8 +598,10 @@ class StockUniverseManager:
         # xang1234 #848 lease-wait peer: quiet filtered empty is not provider
         # death — do not rewrite fail backoff stamp or burn fail streak
         # (success-age still gates the next spend).
+        # Claim honesty: stamp status ``empty`` (not ``failed``) so Universe
+        # cannot speak ``Yahoo fail`` when screens answered OK.
         if not symbols:
-            meta["last_yahoo_discovery_status"] = "failed"
+            meta["last_yahoo_discovery_status"] = "empty"
             meta["last_yahoo_prune_skipped"] = True
             meta["last_yahoo_added"] = 0
             meta["last_yahoo_dropped"] = 0

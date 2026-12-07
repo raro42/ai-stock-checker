@@ -417,7 +417,8 @@ def test_discover_yahoo_movers_empty_survivors_does_not_prune(
     assert "ZZZZOLD" in mgr.universe["stocks"]
     meta = mgr.universe["meta"]
     assert meta.get("last_yahoo_discovery") == prior
-    assert meta.get("last_yahoo_discovery_status") == "failed"
+    # Claim honesty: quiet filtered empty ≠ provider ``failed``.
+    assert meta.get("last_yahoo_discovery_status") == "empty"
     assert meta.get("last_yahoo_prune_skipped") is True
     assert meta.get("last_yahoo_dropped") == 0
     assert meta.get("last_yahoo_discovery_error") == "empty"
@@ -432,9 +433,9 @@ def test_discover_yahoo_movers_empty_survivors_not_held_by_preserved_fail(
     """xang1234 #847/#848: empty survivors + preserved fail ≠ fail-backoff hold."""
     mgr = StockUniverseManager(data_dir=str(tmp_path))
     meta = mgr.universe.setdefault("meta", {})
-    # Stale success-age + recent preserved fail + prune-skipped empty speak.
+    # Stale success-age + recent preserved fail + status empty speak.
     meta["last_yahoo_discovery"] = "2026-09-01T00:00:00Z"
-    meta["last_yahoo_discovery_status"] = "failed"
+    meta["last_yahoo_discovery_status"] = "empty"
     meta["last_yahoo_discovery_fail"] = datetime.now().isoformat()
     meta["last_yahoo_discovery_error"] = "empty"
     meta["last_yahoo_prune_skipped"] = True

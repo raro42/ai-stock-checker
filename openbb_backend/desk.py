@@ -29641,6 +29641,7 @@ def build_universe_discovery_glance(
         yahoo_discovery_claim_live_vs_free,
         yahoo_discovery_claim_live_vs_free_lean,
         yahoo_discovery_due_from_meta,
+        yahoo_empty_survivors,
         yahoo_fail_plan_held,
         yahoo_fail_retry_remaining_sec,
         yahoo_discovery_error_class,
@@ -29761,7 +29762,10 @@ def build_universe_discovery_glance(
                 float(fail_age_sec), max_age_hours=age_limit_h
             )
 
-    yahoo_failed = yahoo_status == "failed"
+    # Quiet filtered empty survivors are not provider death — do not speak
+    # ``Yahoo fail`` (status ``empty``, or legacy failed+empty+prune_skipped).
+    empty_survivors = yahoo_empty_survivors(uni_meta)
+    yahoo_failed = yahoo_status == "failed" and not empty_survivors
     fail_streak = yahoo_fail_streak(uni_meta)
     claim_drops = yahoo_discovery_claim_drops(uni_meta)
     claim_live = yahoo_discovery_claim_live(uni_meta)
@@ -30708,7 +30712,12 @@ def build_universe_discovery_glance(
             )
     else:
         drop_bit = ""
-        if prune_skipped:
+        if empty_survivors:
+            # Screens answered · zero tradeable — keep prior ≠ partial fail.
+            drop_bit = " · empty · keep prior"
+            if retry_due:
+                drop_bit += " · retry due"
+        elif prune_skipped:
             drop_bit = " · partial · skip prune"
         elif last_dropped is not None and last_dropped > 0:
             # xang1234 #702 / 976d551: universe market evidence is required
@@ -30813,6 +30822,7 @@ def build_universe_discovery_glance(
         "last_yahoo_dropped_venue": last_dropped_venue or None,
         "last_yahoo_prune_skipped": prune_skipped,
         "last_yahoo_discovery_status": yahoo_status or "unknown",
+        "yahoo_empty_survivors": bool(empty_survivors),
         "yahoo_failed": yahoo_failed,
         "yahoo_retry_held_plan": bool(retry_held_plan),
         "yahoo_fail_error": fail_error,
