@@ -456,7 +456,7 @@ def test_universe_discovery_glance_yahoo_fail_error_class(tmp_path) -> None:
 def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     tmp_path,
 ) -> None:
-    """xang1234 #847/#848: empty survivors ≠ fail-backoff ``retry in …``."""
+    """xang1234 #847/#848: empty remain=None ≠ fail-backoff ``retry in …``."""
     now = datetime(2026, 9, 11, 10, 0, tzinfo=timezone.utc)
     # Fresh success-age + recent preserved fail stamp (empty survivors).
     last = (now - timedelta(hours=6)).replace(tzinfo=None).isoformat()
@@ -470,6 +470,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
                     "last_yahoo_discovery_status": "failed",
                     "last_yahoo_discovery_fail": fail,
                     "last_yahoo_discovery_error": "empty",
+                    "last_yahoo_prune_skipped": True,
                     "yahoo_discovery_fail_streak": 0,
                     "last_yahoo_screens_ok": 3,
                     "last_yahoo_screens_failed": 0,

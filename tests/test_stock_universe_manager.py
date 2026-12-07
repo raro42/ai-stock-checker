@@ -425,3 +425,33 @@ def test_discover_yahoo_movers_empty_survivors_does_not_prune(
     assert meta.get("yahoo_discovery_fail_streak") == 2
     assert meta.get("last_yahoo_discovery_fail") == prior_fail
 
+
+def test_discover_yahoo_movers_empty_survivors_not_held_by_preserved_fail(
+    tmp_path: Path, monkeypatch
+):
+    """xang1234 #847/#848: empty survivors + preserved fail ≠ fail-backoff hold."""
+    mgr = StockUniverseManager(data_dir=str(tmp_path))
+    meta = mgr.universe.setdefault("meta", {})
+    # Stale success-age + recent preserved fail + prune-skipped empty speak.
+    meta["last_yahoo_discovery"] = "2026-09-01T00:00:00Z"
+    meta["last_yahoo_discovery_status"] = "failed"
+    meta["last_yahoo_discovery_fail"] = datetime.now().isoformat()
+    meta["last_yahoo_discovery_error"] = "empty"
+    meta["last_yahoo_prune_skipped"] = True
+    meta["yahoo_discovery_fail_streak"] = 0
+    mgr._save_universe()
+
+    called = {"n": 0}
+
+    def ok_report(*, per_screen: int = 25):
+        called["n"] += 1
+        return ["AAPL"], 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+
+    monkeypatch.setattr(
+        "stock_checker.yahoo_universe_discovery.discover_yahoo_mover_report",
+        ok_report,
+    )
+    # force=True still yielded to real fail cooloff; empty survivors must spend.
+    assert mgr.discover_yahoo_movers(force=True) >= 0
+    assert called["n"] == 1
+

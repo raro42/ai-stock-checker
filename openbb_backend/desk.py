@@ -30285,12 +30285,9 @@ def build_universe_discovery_glance(
         now=now,
         max_age_hours=age_limit_h,
     )
+    # Empty survivors return None from yahoo_fail_retry_remaining_sec
+    # (preserved fail stamp ≠ cooloff); due already uses success-age.
     retry_remain_sec = yahoo_fail_retry_remaining_sec(uni_meta, now=now)
-    # xang1234 #847/#848 empty survivors: due uses success-age; a preserved
-    # fail stamp must not invent fail-backoff ``retry in …`` / budget
-    # ``held · not spent`` (quiet filtered empty ≠ provider death cooloff).
-    if yahoo_failed and fail_error == "empty":
-        retry_remain_sec = None
     screens_bit = ""
     screens_n: int | None = None
     if screens_ok is not None and screens_failed is not None:

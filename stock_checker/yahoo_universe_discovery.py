@@ -2353,6 +2353,23 @@ def yahoo_fail_streak_seed_fail_vs_budget(
     return f"clash · seed/fail {sf_verb} · budget {budget_verb}", True
 
 
+def yahoo_empty_survivors(meta: Any) -> bool:
+    """True when quiet filtered screens spoke ``failed`` + ``empty``.
+
+    xang1234 #847/#848: screens answered but zero tradeable survivors set
+    ``last_yahoo_prune_skipped`` and keep a prior fail stamp — that is not
+    provider death (majority-blocked ``empty`` still burns cooloff).
+    """
+    if not isinstance(meta, dict):
+        return False
+    status = str(meta.get("last_yahoo_discovery_status") or "").strip().lower()
+    if status != "failed":
+        return False
+    if yahoo_discovery_error_class(meta) != "empty":
+        return False
+    return bool(meta.get("last_yahoo_prune_skipped"))
+
+
 def yahoo_fail_retry_remaining_sec(
     meta: Any,
     *,
@@ -2363,11 +2380,20 @@ def yahoo_fail_retry_remaining_sec(
 
     ``None`` when status is not failed or the fail stamp is missing/unparsed
     (caller should treat missing stamp as retry-due immediately).
+
+    xang1234 #847/#848 empty survivors: quiet filtered ``failed`` + ``empty``
+    keeps a prior fail stamp but is not provider death — return ``None`` so
+    movers spend / desk remain cannot invent fail-backoff cooloff (success-age
+    gates the next spend via ``yahoo_discovery_due_from_meta``). Majority
+    blocked ``empty`` (prune not skipped) still cools off.
     """
     if not isinstance(meta, dict):
         return None
     status = str(meta.get("last_yahoo_discovery_status") or "").strip().lower()
     if status != "failed":
+        return None
+    # Preserved fail stamp after empty survivors ≠ cooloff evidence.
+    if yahoo_empty_survivors(meta):
         return None
     fail_raw = str(meta.get("last_yahoo_discovery_fail") or "").strip()
     if not fail_raw:
@@ -2399,18 +2425,17 @@ def yahoo_discovery_due_from_meta(
     FinRobot #119: a ``plan`` fail stays out of the auto-retry circuit —
     backoff expiry must not mark discovery due against a billing wall.
     xang1234 #847/#848 empty survivors: quiet filtered screens speak
-    ``failed`` + ``empty`` but are not provider death — fall through to
-    success-age (do not inherit a preserved fail stamp cooloff or invent
-    immediate-due when the fail stamp is absent).
+    ``failed`` + ``empty`` + prune-skipped but are not provider death — fall
+    through to success-age (do not inherit a preserved fail stamp cooloff or
+    invent immediate-due when the fail stamp is absent). Majority-blocked
+    ``empty`` still uses fail backoff.
     """
     if not isinstance(meta, dict):
         return True
     status = str(meta.get("last_yahoo_discovery_status") or "").strip().lower()
     # Quiet filtered empty speaks failed+empty but is not provider death —
     # success-age gates the next spend (do not inherit fail cooloff).
-    empty_survivors = (
-        status == "failed" and yahoo_discovery_error_class(meta) == "empty"
-    )
+    empty_survivors = yahoo_empty_survivors(meta)
     if status == "failed" and not empty_survivors:
         # Plan entitlement ≠ flake — never auto-due (desk: retry held · plan).
         if yahoo_fail_plan_held(meta):
