@@ -297,6 +297,32 @@ def opportunity_keep_prior_vs_archive_delta(
     return raw, "", "clash · lean · Δ mid", True
 
 
+def opportunity_keep_prior_vs_archive_delta_lead(
+    delta_pp: object,
+    delta_severity: str,
+    *,
+    lean_vs_delta: str = "",
+) -> str:
+    """Name which sleeve owns a spoken keep vs archive Δ (display only).
+
+    When lean vs Δ already spoke with a Δ (wide|thin) and ±pp ≠ 0,
+    positive ``keep% − rest%`` → ``keep``; negative → ``rest``. Mid-Δ
+    clash / 0pp stay silent. Signed pp alone hid which of-archive sleeve
+    owns the spread (Yahoo keep↔book Δ lead / Mode A missing↔ready /
+    Screener unique↔dup + portfolio AI speak-both-sides + xang1234 after
+    keep vs archive share Δ). Returns ``keep|rest`` / ``\"\"``. Refuse
+    bool — ``True→1pp`` cannot invent Δ lead. Not a new entry gate.
+    """
+    if not str(lean_vs_delta or "").startswith("align ·"):
+        return ""
+    if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    pp = _archive_delta_pp(delta_pp)
+    if pp is None or pp == 0:
+        return ""
+    return "keep" if pp > 0 else "rest"
+
+
 def timestamped_opportunity_publishes(archive_dir: Path) -> list[Path]:
     """All timestamped opportunity JSON paths, oldest→newest by filename."""
     if not archive_dir.is_dir():

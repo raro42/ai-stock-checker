@@ -1439,10 +1439,13 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
     fold keeps the scan-freshness core clip short). When lean already spoke,
     also speak ``Δ wide|thin · ±Npp`` + ``lean vs Δ …`` so lean alone does
     not hide how far damaged%−ok% sits (Screener junk vs ok share Δ +
-    behind-vs-pin Δ). When lean vs Δ already spoke with a Δ and ±pp ≠ 0,
+    behind-vs-pin Δ).     When lean vs Δ already spoke with a Δ and ±pp ≠ 0,
     also speak ``Δ lead · damaged|ok`` so signed pp alone does not hide
     which slot type owns the spread (Screener unique vs dup / Yahoo mix /
-    Window A sleeve Δ lead).     When Δ lead already spoke and quieter% > 0,
+    Window A sleeve Δ lead). Empty-live keep-prior share Δ also speaks
+    ``Δ lead · keep|rest`` (Yahoo keep↔book Δ lead peer) so signed
+    keep%−rest% alone cannot hide which of-archive sleeve owns the
+    spread. When Δ lead already spoke and quieter% > 0,
     also speak ``Δ lead size · N×`` + ``Δ lead size sides · damaged|ok N% ·
     ok|damaged M%`` (louder slot first; Mode A / Screener named sides) so
     lead name ≠ magnitude and anonymous louder/quieter does not hide which
@@ -1462,6 +1465,7 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         opportunity_keep_prior_archive_share,
         opportunity_keep_prior_severity,
         opportunity_keep_prior_vs_archive_delta,
+        opportunity_keep_prior_vs_archive_delta_lead,
         opportunity_keep_prior_vs_archive_lean,
         opportunity_publish_content_count,
         opportunity_publish_has_content,
@@ -1496,6 +1500,7 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         "keep_prior_vs_archive_delta_severity": "",
         "keep_prior_vs_archive_lean_vs_delta": "",
         "keep_prior_vs_archive_lean_vs_delta_warn": False,
+        "keep_prior_vs_archive_delta_lead": "",
         "pin_lean": "",
         "pin_lean_warn": False,
         "behind": 0,
@@ -1593,7 +1598,8 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         # empty-survivors peer + feature-run summary persist). Of-archive
         # share: absolute ok·N hid thin/fat idea-mass ownership. Keep vs
         # archive lean: count severity ≠ share severity agreement. Share Δ:
-        # lean labels hid keep%−rest% spread (Yahoo keep↔book Δ peer).
+        # lean labels hid keep%−rest% spread (Yahoo keep↔book Δ peer). Δ lead:
+        # signed ±pp hid which keep|rest sleeve owns the spread.
         if (
             newest is not None
             and opportunity_publish_has_content(newest)
@@ -1613,6 +1619,11 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
                     arch_pct, lean_bit=lean_bit
                 )
             )
+            delta_lead = opportunity_keep_prior_vs_archive_delta_lead(
+                delta_pp,
+                delta_sev,
+                lean_vs_delta=lean_vs_delta,
+            )
             out["pin"] = "empty"
             out["warn"] = True
             out["path"] = newest
@@ -1630,6 +1641,7 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
             out["keep_prior_vs_archive_delta_severity"] = delta_sev
             out["keep_prior_vs_archive_lean_vs_delta"] = lean_vs_delta
             out["keep_prior_vs_archive_lean_vs_delta_warn"] = lean_vs_delta_warn
+            out["keep_prior_vs_archive_delta_lead"] = delta_lead
             prior_core = f"keep prior · {prior_sev} · {prior_n}"
             if arch_bit:
                 prior_core = f"{prior_core} · {arch_bit}"
@@ -1640,6 +1652,8 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
                 prior_core = f"{prior_core} · Δ {delta_sev} · {sign}pp"
             if lean_vs_delta:
                 prior_core = f"{prior_core} · lean vs Δ {lean_vs_delta}"
+            if delta_lead:
+                prior_core = f"{prior_core} · Δ lead · {delta_lead}"
             out["bit"] = f"latest empty · {prior_core} · fallback"
             out["bit_core"] = out["bit"]
             return _heal_archive_pin_after_fallback(out, arch)

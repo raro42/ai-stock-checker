@@ -24,6 +24,7 @@ from stock_checker.opportunity_archive import (
     opportunity_keep_prior_archive_share,
     opportunity_keep_prior_severity,
     opportunity_keep_prior_vs_archive_delta,
+    opportunity_keep_prior_vs_archive_delta_lead,
     opportunity_keep_prior_vs_archive_lean,
     opportunity_publish_content_count,
     opportunity_results_have_content,
@@ -712,10 +713,11 @@ def test_resolve_empty_pin_falls_back_to_contentful(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_delta_severity"] == "wide"
     assert res["keep_prior_vs_archive_lean_vs_delta"] == "align · wide"
     assert res["keep_prior_vs_archive_lean_vs_delta_warn"] is True
+    assert res["keep_prior_vs_archive_delta_lead"] == "keep"
     assert res["bit"] == (
         "latest empty · keep prior · thin · 1 · of archive fat · 100% · "
         "keep vs archive clash · keep thin · archive fat · "
-        "Δ wide · +100pp · lean vs Δ align · wide · healed"
+        "Δ wide · +100pp · lean vs Δ align · wide · Δ lead · keep · healed"
     )
     assert opportunity_publish_content_count(ideas) == 1
     assert opportunity_archive_content_total(arch) == 1
@@ -753,10 +755,11 @@ def test_resolve_empty_pin_keep_prior_ok_multi(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_delta_severity"] == "wide"
     assert res["keep_prior_vs_archive_lean_vs_delta"] == "align · wide"
     assert res["keep_prior_vs_archive_lean_vs_delta_warn"] is True
+    assert res["keep_prior_vs_archive_delta_lead"] == "keep"
     assert res["bit"] == (
         "latest empty · keep prior · ok · 3 · of archive fat · 100% · "
         "keep vs archive clash · keep ok · archive fat · "
-        "Δ wide · +100pp · lean vs Δ align · wide · healed"
+        "Δ wide · +100pp · lean vs Δ align · wide · Δ lead · keep · healed"
     )
 
 
@@ -797,10 +800,11 @@ def test_resolve_empty_pin_keep_prior_of_archive_thin(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_delta_severity"] == "wide"
     assert res["keep_prior_vs_archive_lean_vs_delta"] == "align · wide"
     assert res["keep_prior_vs_archive_lean_vs_delta_warn"] is True
+    assert res["keep_prior_vs_archive_delta_lead"] == "rest"
     assert res["bit"] == (
         "latest empty · keep prior · ok · 2 · of archive thin · 4% · "
         "keep vs archive clash · keep ok · archive thin · "
-        "Δ wide · -92pp · lean vs Δ align · wide · healed"
+        "Δ wide · -92pp · lean vs Δ align · wide · Δ lead · rest · healed"
     )
 
 
@@ -885,6 +889,68 @@ def test_opportunity_keep_prior_vs_archive_delta_wide_thin_mid() -> None:
     ) == (-10, "", "clash · lean · Δ mid", True)
 
 
+def test_opportunity_keep_prior_vs_archive_delta_lead_keep_rest() -> None:
+    """Signed ±pp hid which keep|rest sleeve owns the Δ (Yahoo peer)."""
+    # No lean-vs-Δ align → silent.
+    assert opportunity_keep_prior_vs_archive_delta_lead(34, "wide") == ""
+    assert (
+        opportunity_keep_prior_vs_archive_delta_lead(
+            34, "wide", lean_vs_delta="clash · lean · Δ mid"
+        )
+        == ""
+    )
+    # Mid severity / 0pp / bool → silent.
+    assert (
+        opportunity_keep_prior_vs_archive_delta_lead(
+            34, "", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    assert (
+        opportunity_keep_prior_vs_archive_delta_lead(
+            0, "thin", lean_vs_delta="align · thin"
+        )
+        == ""
+    )
+    assert (
+        opportunity_keep_prior_vs_archive_delta_lead(
+            True, "wide", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    assert (
+        opportunity_keep_prior_vs_archive_delta_lead(
+            None, "wide", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    # Positive keep%−rest% → keep; negative → rest.
+    assert (
+        opportunity_keep_prior_vs_archive_delta_lead(
+            34, "wide", lean_vs_delta="align · wide"
+        )
+        == "keep"
+    )
+    assert (
+        opportunity_keep_prior_vs_archive_delta_lead(
+            -92, "wide", lean_vs_delta="align · wide"
+        )
+        == "rest"
+    )
+    assert (
+        opportunity_keep_prior_vs_archive_delta_lead(
+            -60, "wide", lean_vs_delta="align · wide"
+        )
+        == "rest"
+    )
+    assert (
+        opportunity_keep_prior_vs_archive_delta_lead(
+            5, "thin", lean_vs_delta="align · thin"
+        )
+        == "keep"
+    )
+
+
 def test_resolve_empty_pin_keep_prior_vs_archive_align(tmp_path: Path) -> None:
     """Mid of-archive share + ok count speak keep vs archive align · both ok."""
     arch = tmp_path / "archive"
@@ -920,10 +986,11 @@ def test_resolve_empty_pin_keep_prior_vs_archive_align(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_delta_severity"] == "wide"
     assert res["keep_prior_vs_archive_lean_vs_delta"] == "align · wide"
     assert res["keep_prior_vs_archive_lean_vs_delta_warn"] is False
+    assert res["keep_prior_vs_archive_delta_lead"] == "rest"
     assert res["bit"] == (
         "latest empty · keep prior · ok · 2 · of archive ok · 20% · "
         "keep vs archive align · both ok · "
-        "Δ wide · -60pp · lean vs Δ align · wide · healed"
+        "Δ wide · -60pp · lean vs Δ align · wide · Δ lead · rest · healed"
     )
 
 
