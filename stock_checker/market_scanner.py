@@ -151,6 +151,35 @@ def day_range_pct(high: object, low: object) -> Optional[float]:
     return ((hi - lo) / lo) * 100.0
 
 
+def crypto_rsi_display(rsi: object) -> str:
+    """Console RSI column, or ``N/A`` when null/bool/out-of-band.
+
+    tradermonty #963 + #655 + xang1234/portfolio AI: optional RSI stays
+    unknown — never ``.get('rsi', 0)`` / ``True→1.0`` invent. Genuine in-band
+    ``0.0`` still speaks. Display only; scoring already uses ``coerce_rsi``.
+    """
+    v = coerce_rsi(rsi)
+    if v is None:
+        return "  N/A"
+    return f"{v:>5.1f}"
+
+
+def crypto_macd_hist_display(macd: object) -> str:
+    """Console MACD histogram column, or ``N/A`` when missing/invalid.
+
+    tradermonty #963 + #655 + xang1234/portfolio AI: null hist stays unknown
+    (not ``.get('histogram', 0)``); non-dict ``macd`` must not
+    ``'histogram' in True`` TypeError-abort the ranked print loop so other
+    candidates still speak. Genuine ``0.0`` still speaks.
+    """
+    if not isinstance(macd, Mapping):
+        return "    N/A"
+    hist = macd.get("histogram")
+    if not _finite_signed(hist):
+        return "    N/A"
+    return f"{float(hist):>7.2f}"  # type: ignore[arg-type]
+
+
 def _quote_volume_usdt(data: Mapping[str, object], price: float) -> Optional[float]:
     """USDT quote volume, or base×price; None when unreadable (never ``True→$1``)."""
     raw_usdt = data.get("volume_usdt")
@@ -526,21 +555,21 @@ class MarketScanner:
                 )
             )
 
-            # Calculate technical indicators for top 3 candidates only
+            # Calculate technical indicators for top 3 candidates only.
+            # tradermonty #963: coerce optional RSI/MACD at intake so null/
+            # bool/non-dict leftovers never reach the ranked print loop.
             if crypto in ranked[:3]:
                 tech_indicators = self.binance.get_technical_indicators(symbol)
                 if tech_indicators:
-                    crypto['rsi'] = tech_indicators.get('rsi')
-                    if 'macd' in tech_indicators:
-                        crypto['macd'] = tech_indicators['macd']
-                    else:
-                        crypto['macd'] = None
+                    crypto["rsi"] = coerce_rsi(tech_indicators.get("rsi"))
+                    macd_raw = tech_indicators.get("macd")
+                    crypto["macd"] = macd_raw if isinstance(macd_raw, Mapping) else None
                 else:
-                    crypto['rsi'] = None
-                    crypto['macd'] = None
+                    crypto["rsi"] = None
+                    crypto["macd"] = None
             else:
-                crypto['rsi'] = None
-                crypto['macd'] = None
+                crypto["rsi"] = None
+                crypto["macd"] = None
 
             # Deep bonuses — refuse bool/NaN so True cannot invent final_score.
             crypto["final_score"] = finalize_crypto_momentum_score(crypto)
@@ -553,19 +582,30 @@ class MarketScanner:
         print(f"{'-'*98}")
 
         for i, crypto in enumerate(ranked[:top_n], 1):
-            emoji = '🚀' if crypto['change_24h'] > 10 else '🟢' if crypto['change_24h'] > 0 else '🔴'
-            brk = crypto.get('breakout_score')
+            # tradermonty #963: one bad optional meter must not abort the strip.
+            ch = coerce_signed_pct(crypto.get("change_24h"))
+            if ch is None:
+                emoji = "⚪"
+                ch_display = f"{'n/a':>8}"
+            else:
+                emoji = "🚀" if ch > 10 else "🟢" if ch > 0 else "🔴"
+                ch_display = f"{ch:>8.2f}"
+            px = coerce_scan_price(crypto.get("price"))
+            px_display = f"${px:>12,.2f}" if px is not None else f"${'n/a':>12}"
+            brk = crypto.get("breakout_score")
             brk_ok = _finite_signed(brk)
             breakout_emoji = (
-                '🔥' if brk_ok and float(brk) > 70  # type: ignore[arg-type]
-                else '⚡' if brk_ok and float(brk) > 40  # type: ignore[arg-type]
-                else '  '
+                "🔥"
+                if brk_ok and float(brk) > 70  # type: ignore[arg-type]
+                else "⚡"
+                if brk_ok and float(brk) > 40  # type: ignore[arg-type]
+                else "  "
             )
-            tradeable_emoji = '✅' if crypto.get('tradeable', False) else '⚠️'
-            rsi_display = f"{crypto.get('rsi', 0):>5.1f}" if crypto.get('rsi') is not None else "  N/A"
-            macd_display = f"{crypto.get('macd', {}).get('histogram', 0):>7.2f}" if crypto.get('macd') is not None and 'histogram' in crypto.get('macd', {}) else "    N/A"
+            tradeable_emoji = "✅" if crypto.get("tradeable", False) else "⚠️"
+            rsi_display = crypto_rsi_display(crypto.get("rsi"))
+            macd_display = crypto_macd_hist_display(crypto.get("macd"))
             brk_display = f"{float(brk):>5.0f}" if brk_ok else "  N/A"  # type: ignore[arg-type]
-            liq = crypto.get('liquidity_score')
+            liq = crypto.get("liquidity_score")
             liq_display = (
                 f"{float(liq):>3.0f}" if _finite_signed(liq) else "N/A"  # type: ignore[arg-type]
             )
@@ -574,9 +614,12 @@ class MarketScanner:
             score_display = (
                 f"{rank_sc:>7.1f}" if rank_sc is not None else f"{'n/a':>7}"
             )
-            print(f"{i:<5} {emoji} {crypto['symbol']:<10} ${crypto['price']:>12,.2f} "
-                  f"{crypto['change_24h']:>8.2f}% {breakout_emoji} {brk_display} "
-                  f"{tradeable_emoji} {liq_display:>3} {rsi_display:>7} {macd_display:>9} {score_display}")
+            print(
+                f"{i:<5} {emoji} {crypto['symbol']:<10} {px_display} "
+                f"{ch_display}% {breakout_emoji} {brk_display} "
+                f"{tradeable_emoji} {liq_display:>3} {rsi_display:>7} "
+                f"{macd_display:>9} {score_display}"
+            )
 
         print(f"{'='*80}\n")
         sys.stdout.flush()

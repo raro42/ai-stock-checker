@@ -12,6 +12,8 @@ from stock_checker.market_scanner import (
     breakout_from_high,
     coerce_scan_price,
     coerce_signed_pct,
+    crypto_macd_hist_display,
+    crypto_rsi_display,
     day_range_pct,
     finalize_crypto_momentum_score,
     pct_from_high_sort_key,
@@ -267,6 +269,42 @@ def test_breakout_pct_from_high_sort_refuses_bool_gap_invent():
     invent = sorted(rows, key=lambda x: x["pct_from_high"] or 0.0, reverse=True)
     invent_syms = [r["symbol"] for r in invent]
     assert invent_syms.index("JUNK") < invent_syms.index("NEAR")
+
+
+def test_crypto_rsi_macd_display_null_unknown_keeps_other_candidates():
+    """tradermonty #963: null/bool RSI·MACD stay N/A; bad macd never aborts."""
+    assert crypto_rsi_display(None) == "  N/A"
+    assert crypto_rsi_display(True) == "  N/A"
+    assert crypto_rsi_display(False) == "  N/A"
+    assert crypto_rsi_display(math.nan) == "  N/A"
+    assert crypto_rsi_display(-5.0) == "  N/A"
+    assert crypto_rsi_display(150.0) == "  N/A"
+    assert crypto_rsi_display(0.0) == f"{0.0:>5.1f}"
+    assert crypto_rsi_display(55.5) == f"{55.5:>5.1f}"
+
+    assert crypto_macd_hist_display(None) == "    N/A"
+    assert crypto_macd_hist_display(True) == "    N/A"
+    assert crypto_macd_hist_display({"histogram": None}) == "    N/A"
+    assert crypto_macd_hist_display({"histogram": True}) == "    N/A"
+    assert crypto_macd_hist_display({"histogram": math.nan}) == "    N/A"
+    assert crypto_macd_hist_display({}) == "    N/A"
+    # Genuine zero hist still speaks (unknown ≠ measured flat).
+    assert crypto_macd_hist_display({"histogram": 0.0}) == f"{0.0:>7.2f}"
+    assert crypto_macd_hist_display({"histogram": 0.25}) == f"{0.25:>7.2f}"
+
+    # One bad optional meter must not TypeError-abort the ranked strip.
+    rows = [
+        {"symbol": "BAD", "rsi": True, "macd": True},
+        {"symbol": "GAP", "rsi": None, "macd": {"histogram": None}},
+        {"symbol": "OK", "rsi": 42.0, "macd": {"histogram": 0.0}},
+    ]
+    spoken = [
+        (r["symbol"], crypto_rsi_display(r["rsi"]), crypto_macd_hist_display(r["macd"]))
+        for r in rows
+    ]
+    assert spoken[0] == ("BAD", "  N/A", "    N/A")
+    assert spoken[1] == ("GAP", "  N/A", "    N/A")
+    assert spoken[2] == ("OK", f"{42.0:>5.1f}", f"{0.0:>7.2f}")
 
 
 def test_finalize_crypto_momentum_score_refuses_bool_bonuses():
