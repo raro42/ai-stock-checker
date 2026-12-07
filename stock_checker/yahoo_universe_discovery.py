@@ -2395,6 +2395,23 @@ def count_yahoo_mover_stocks(stocks: Any) -> int:
     return n
 
 
+def yahoo_keep_prior_severity(
+    count: object,
+) -> tuple[str, str, bool]:
+    """Severity for empty-survivor keep-prior magnitude.
+
+    Returns ``(speak, severity, warn)`` where speak is ``cold · N`` or
+    ``ok · N``. xang1234 #849 Wave4 bind cached-frame magnitude + portfolio
+    AI speak-both-sides: bare ``keep prior · N`` hid whether the preserved
+    sleeve is a cold curated-only book (0) vs a real roster — cold warns.
+    Bool/gap/NaN count → cold · 0 (never ``True→1`` invent ok).
+    """
+    n = coerce_nonneg_int(count)
+    if n is None or n <= 0:
+        return "cold · 0", "cold", True
+    return f"ok · {n}", "ok", False
+
+
 def yahoo_fail_retry_remaining_sec(
     meta: Any,
     *,

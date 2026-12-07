@@ -1591,6 +1591,18 @@ def test_yahoo_discovery_due_from_meta_empty_survivors_uses_success_age():
     assert yahoo_fail_retry_remaining_sec(meta_timeout, now=now) == 45 * 60
 
 
+def test_yahoo_keep_prior_severity_cold_vs_ok():
+    """xang1234 #849: bare count hid cold 0 vs contentful preserve."""
+    from stock_checker.yahoo_universe_discovery import yahoo_keep_prior_severity
+
+    assert yahoo_keep_prior_severity(0) == ("cold · 0", "cold", True)
+    assert yahoo_keep_prior_severity(None) == ("cold · 0", "cold", True)
+    assert yahoo_keep_prior_severity(True) == ("cold · 0", "cold", True)
+    assert yahoo_keep_prior_severity(-1) == ("cold · 0", "cold", True)
+    assert yahoo_keep_prior_severity(2) == ("ok · 2", "ok", False)
+    assert yahoo_keep_prior_severity(1) == ("ok · 1", "ok", False)
+
+
 def test_count_yahoo_mover_stocks_sector_only():
     """xang1234 #849: keep-prior magnitude counts yahoo_mover rows only."""
     from stock_checker.yahoo_universe_discovery import count_yahoo_mover_stocks

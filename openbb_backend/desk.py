@@ -29642,6 +29642,7 @@ def build_universe_discovery_glance(
         yahoo_discovery_claim_live_vs_free_lean,
         yahoo_discovery_due_from_meta,
         count_yahoo_mover_stocks,
+        yahoo_keep_prior_severity,
         yahoo_empty_survivors,
         yahoo_fail_plan_held,
         yahoo_fail_retry_remaining_sec,
@@ -30430,6 +30431,8 @@ def build_universe_discovery_glance(
         else ("", False)
     )
     retry_held_plan = False
+    yahoo_prior_severity = ""
+    yahoo_prior_warn = False
     if yahoo_failed:
         tone = "warn"
         # xang1234 #639: last-error class before fraction (why ≠ how many).
@@ -30722,11 +30725,16 @@ def build_universe_discovery_glance(
             # Screens answered · zero tradeable — keep prior ≠ partial fail.
             # Speak screens_ok/n so bare ``empty`` cannot hide that screens
             # answered OK (console already prints N/M; glance was open).
-            # Speak kept prior mover count so bare ``keep prior`` cannot hide
-            # a cold curated-only sleeve (0) vs a real preserved roster.
-            # xang1234 #847/#849 empty-live + cache-preserve magnitude +
-            # portfolio AI speak-both-sides.
-            prior_bit = f"keep prior · {yahoo_prior_movers}"
+            # Speak kept prior mover count + cold|ok so bare ``keep prior · N``
+            # cannot hide a cold curated-only sleeve (0) vs a real roster.
+            # xang1234 #847/#849 empty-live + cache-preserve magnitude /
+            # severity + portfolio AI speak-both-sides.
+            prior_speak, yahoo_prior_severity, yahoo_prior_warn = (
+                yahoo_keep_prior_severity(yahoo_prior_movers)
+            )
+            prior_bit = f"keep prior · {prior_speak}"
+            if yahoo_prior_warn:
+                tone = "warn"
             if screens_bit:
                 drop_bit = f" · empty · {screens_bit} · {prior_bit}"
             else:
@@ -30840,6 +30848,8 @@ def build_universe_discovery_glance(
         "last_yahoo_discovery_status": yahoo_status or "unknown",
         "yahoo_empty_survivors": bool(empty_survivors),
         "yahoo_prior_movers": int(yahoo_prior_movers),
+        "yahoo_prior_severity": yahoo_prior_severity or None,
+        "yahoo_prior_warn": bool(yahoo_prior_warn),
         "yahoo_failed": yahoo_failed,
         "yahoo_retry_held_plan": bool(retry_held_plan),
         "yahoo_fail_error": fail_error,

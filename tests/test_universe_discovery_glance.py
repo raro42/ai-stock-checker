@@ -490,8 +490,10 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert g["yahoo_retry_due"] is False
     assert g["yahoo_retry_remain_sec"] is None
     assert g["yahoo_prior_movers"] == 2
+    assert g["yahoo_prior_severity"] == "ok"
+    assert g["yahoo_prior_warn"] is False
     assert "Yahoo fail" not in g["line_core"]
-    assert "empty · 3/3 · keep prior · 2" in g["line_core"]
+    assert "empty · 3/3 · keep prior · ok · 2" in g["line_core"]
     assert "partial · skip prune" not in g["line_core"]
     assert "retry in" not in g["line_core"]
     assert "retry due" not in g["line_core"]
@@ -512,8 +514,9 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert due["yahoo_retry_due"] is True
     assert due["yahoo_retry_remain_sec"] is None
     assert due["yahoo_prior_movers"] == 2
+    assert due["yahoo_prior_severity"] == "ok"
     assert "Yahoo fail" not in due["line_core"]
-    assert "empty · 3/3 · keep prior · 2" in due["line_core"]
+    assert "empty · 3/3 · keep prior · ok · 2" in due["line_core"]
     assert "retry due" in due["line_core"]
     assert "retry in" not in due["line_core"]
     # Legacy disks stamped failed+empty+prune_skipped still leave the fail path.
@@ -525,7 +528,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert legacy["yahoo_empty_survivors"] is True
     assert legacy["yahoo_failed"] is False
     assert "Yahoo fail" not in legacy["line_core"]
-    assert "empty · 3/3 · keep prior · 2" in legacy["line_core"]
+    assert "empty · 3/3 · keep prior · ok · 2" in legacy["line_core"]
     # Missing screens meta stays bare empty (no invent 0/0); prior count still speaks.
     del meta["meta"]["last_yahoo_screens_ok"]
     del meta["meta"]["last_yahoo_screens_failed"]
@@ -535,10 +538,11 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     bare = build_universe_discovery_glance(tmp_path, now=now)
     assert bare["yahoo_empty_survivors"] is True
     assert bare["yahoo_prior_movers"] == 2
-    assert "empty · keep prior · 2" in bare["line_core"]
+    assert bare["yahoo_prior_severity"] == "ok"
+    assert "empty · keep prior · ok · 2" in bare["line_core"]
     assert "empty · 0/" not in bare["line_core"]
     assert "empty · 3/3" not in bare["line_core"]
-    # Cold curated-only book speaks keep prior · 0 (not silent invent).
+    # Cold curated-only book speaks keep prior · cold · 0 (warn; not silent invent).
     meta["stocks"] = {"SAP.DE": {"sector": "curated", "exchange": "XETRA"}}
     (tmp_path / "stock_universe.json").write_text(
         json.dumps(meta), encoding="utf-8"
@@ -546,7 +550,10 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     cold = build_universe_discovery_glance(tmp_path, now=now)
     assert cold["yahoo_empty_survivors"] is True
     assert cold["yahoo_prior_movers"] == 0
-    assert "empty · keep prior · 0" in cold["line_core"]
+    assert cold["yahoo_prior_severity"] == "cold"
+    assert cold["yahoo_prior_warn"] is True
+    assert cold["tone"] == "warn"
+    assert "empty · keep prior · cold · 0" in cold["line_core"]
 
 
 def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
