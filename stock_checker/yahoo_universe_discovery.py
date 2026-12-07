@@ -2568,6 +2568,34 @@ def yahoo_keep_prior_vs_book_delta(
     return raw, "", "clash · lean · Δ mid", True
 
 
+def yahoo_keep_prior_vs_book_delta_lead(
+    delta_pp: object,
+    delta_severity: str,
+    *,
+    lean_vs_delta: str = "",
+) -> str:
+    """Name which sleeve owns a spoken keep vs book Δ (display only).
+
+    When lean vs Δ already spoke with a Δ (wide|thin) and ±pp ≠ 0,
+    positive ``keep% − rest%`` → ``keep``; negative → ``rest``. Mid-Δ
+    clash / 0pp stay silent. Signed pp alone hid which of-book sleeve
+    owns the spread (Mode A missing↔ready Δ lead / Screener unique↔dup
+    Δ lead + portfolio AI speak-both-sides + xang1234 after keep vs book
+    share Δ). Returns ``keep|rest`` / ``\"\"``. Not a new entry gate.
+    """
+    if not str(lean_vs_delta or "").startswith("align ·"):
+        return ""
+    if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    # tradermonty #700/#655: refuse bool — True→1pp must not invent Δ lead.
+    if not _finite_signed(delta_pp):
+        return ""
+    pp = int(delta_pp)  # type: ignore[arg-type]
+    if pp == 0:
+        return ""
+    return "keep" if pp > 0 else "rest"
+
+
 def yahoo_fail_retry_remaining_sec(
     meta: Any,
     *,

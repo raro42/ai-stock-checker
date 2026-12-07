@@ -29647,6 +29647,7 @@ def build_universe_discovery_glance(
         yahoo_keep_prior_book_share,
         yahoo_keep_prior_vs_book_lean,
         yahoo_keep_prior_vs_book_delta,
+        yahoo_keep_prior_vs_book_delta_lead,
         yahoo_empty_survivors,
         yahoo_fail_plan_held,
         yahoo_fail_retry_remaining_sec,
@@ -30449,6 +30450,7 @@ def build_universe_discovery_glance(
     yahoo_prior_vs_book_delta_severity = ""
     yahoo_prior_vs_book_lean_vs_delta = ""
     yahoo_prior_vs_book_lean_vs_delta_warn = False
+    yahoo_prior_vs_book_delta_lead = ""
     if yahoo_failed:
         tone = "warn"
         # xang1234 #639: last-error class before fraction (why ≠ how many).
@@ -30764,6 +30766,7 @@ def build_universe_discovery_glance(
             # absolute ok·N + of book thin|fat; full ``line`` joins lean).
             # Share Δ after lean so lean labels ≠ how far keep%−rest% sits
             # (Mode A / Screener unique↔dup Δ + portfolio AI count≠spread).
+            # Δ lead names which sleeve owns a spoken ±pp (keep|rest).
             lean_bit, yahoo_prior_vs_book_warn = (
                 yahoo_keep_prior_vs_book_lean(
                     yahoo_prior_severity, yahoo_prior_book_severity
@@ -30796,6 +30799,17 @@ def build_universe_discovery_glance(
                 if yahoo_prior_vs_book_lean_vs_delta:
                     lean_parts.append(
                         f"lean vs Δ {yahoo_prior_vs_book_lean_vs_delta}"
+                    )
+                yahoo_prior_vs_book_delta_lead = (
+                    yahoo_keep_prior_vs_book_delta_lead(
+                        yahoo_prior_vs_book_delta_pp,
+                        yahoo_prior_vs_book_delta_severity,
+                        lean_vs_delta=yahoo_prior_vs_book_lean_vs_delta,
+                    )
+                )
+                if yahoo_prior_vs_book_delta_lead:
+                    lean_parts.append(
+                        f"Δ lead · {yahoo_prior_vs_book_delta_lead}"
                     )
                 if yahoo_prior_vs_book_lean_vs_delta_warn:
                     yahoo_prior_vs_book_warn = True
@@ -30940,6 +30954,9 @@ def build_universe_discovery_glance(
         ),
         "yahoo_prior_vs_book_lean_vs_delta_warn": bool(
             yahoo_prior_vs_book_lean_vs_delta_warn
+        ),
+        "yahoo_prior_vs_book_delta_lead": (
+            yahoo_prior_vs_book_delta_lead or None
         ),
         "yahoo_failed": yahoo_failed,
         "yahoo_retry_held_plan": bool(retry_held_plan),

@@ -1747,6 +1747,72 @@ def test_yahoo_keep_prior_vs_book_delta_wide_thin_mid():
     ) == (-10, "", "clash · lean · Δ mid", True)
 
 
+def test_yahoo_keep_prior_vs_book_delta_lead_keep_rest():
+    """xang1234 #849: signed ±pp hid which keep|rest sleeve owns the Δ."""
+    from stock_checker.yahoo_universe_discovery import (
+        yahoo_keep_prior_vs_book_delta_lead,
+    )
+
+    # No lean-vs-Δ align → silent.
+    assert yahoo_keep_prior_vs_book_delta_lead(34, "wide") == ""
+    assert (
+        yahoo_keep_prior_vs_book_delta_lead(
+            34, "wide", lean_vs_delta="clash · lean · Δ mid"
+        )
+        == ""
+    )
+    # Mid severity / 0pp / bool → silent.
+    assert (
+        yahoo_keep_prior_vs_book_delta_lead(
+            34, "", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    assert (
+        yahoo_keep_prior_vs_book_delta_lead(
+            0, "thin", lean_vs_delta="align · thin"
+        )
+        == ""
+    )
+    assert (
+        yahoo_keep_prior_vs_book_delta_lead(
+            True, "wide", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    assert (
+        yahoo_keep_prior_vs_book_delta_lead(
+            None, "wide", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    # Positive keep%−rest% → keep; negative → rest.
+    assert (
+        yahoo_keep_prior_vs_book_delta_lead(
+            34, "wide", lean_vs_delta="align · wide"
+        )
+        == "keep"
+    )
+    assert (
+        yahoo_keep_prior_vs_book_delta_lead(
+            -92, "wide", lean_vs_delta="align · wide"
+        )
+        == "rest"
+    )
+    assert (
+        yahoo_keep_prior_vs_book_delta_lead(
+            -60, "wide", lean_vs_delta="align · wide"
+        )
+        == "rest"
+    )
+    assert (
+        yahoo_keep_prior_vs_book_delta_lead(
+            5, "thin", lean_vs_delta="align · thin"
+        )
+        == "keep"
+    )
+
+
 def test_count_yahoo_mover_stocks_sector_only():
     """xang1234 #849: keep-prior magnitude counts yahoo_mover rows only."""
     from stock_checker.yahoo_universe_discovery import count_yahoo_mover_stocks
