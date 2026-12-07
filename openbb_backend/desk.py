@@ -30714,7 +30714,13 @@ def build_universe_discovery_glance(
         drop_bit = ""
         if empty_survivors:
             # Screens answered · zero tradeable — keep prior ≠ partial fail.
-            drop_bit = " · empty · keep prior"
+            # Speak screens_ok/n so bare ``empty`` cannot hide that screens
+            # answered OK (console already prints N/M; glance was open).
+            # xang1234 empty-live + portfolio AI speak-both-sides.
+            if screens_bit:
+                drop_bit = f" · empty · {screens_bit} · keep prior"
+            else:
+                drop_bit = " · empty · keep prior"
             if retry_due:
                 drop_bit += " · retry due"
         elif prune_skipped:

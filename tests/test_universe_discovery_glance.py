@@ -486,7 +486,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert g["yahoo_retry_due"] is False
     assert g["yahoo_retry_remain_sec"] is None
     assert "Yahoo fail" not in g["line_core"]
-    assert "empty · keep prior" in g["line_core"]
+    assert "empty · 3/3 · keep prior" in g["line_core"]
     assert "partial · skip prune" not in g["line_core"]
     assert "retry in" not in g["line_core"]
     assert "retry due" not in g["line_core"]
@@ -507,7 +507,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert due["yahoo_retry_due"] is True
     assert due["yahoo_retry_remain_sec"] is None
     assert "Yahoo fail" not in due["line_core"]
-    assert "empty · keep prior" in due["line_core"]
+    assert "empty · 3/3 · keep prior" in due["line_core"]
     assert "retry due" in due["line_core"]
     assert "retry in" not in due["line_core"]
     # Legacy disks stamped failed+empty+prune_skipped still leave the fail path.
@@ -519,7 +519,18 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert legacy["yahoo_empty_survivors"] is True
     assert legacy["yahoo_failed"] is False
     assert "Yahoo fail" not in legacy["line_core"]
-    assert "empty · keep prior" in legacy["line_core"]
+    assert "empty · 3/3 · keep prior" in legacy["line_core"]
+    # Missing screens meta stays bare empty (no invent 0/0).
+    del meta["meta"]["last_yahoo_screens_ok"]
+    del meta["meta"]["last_yahoo_screens_failed"]
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps(meta), encoding="utf-8"
+    )
+    bare = build_universe_discovery_glance(tmp_path, now=now)
+    assert bare["yahoo_empty_survivors"] is True
+    assert "empty · keep prior" in bare["line_core"]
+    assert "empty · 0/" not in bare["line_core"]
+    assert "empty · 3/3" not in bare["line_core"]
 
 
 def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
