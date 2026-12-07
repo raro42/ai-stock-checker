@@ -323,6 +323,37 @@ def opportunity_keep_prior_vs_archive_delta_lead(
     return "keep" if pp > 0 else "rest"
 
 
+def opportunity_keep_prior_vs_archive_delta_lead_size(
+    archive_pct: object,
+    *,
+    delta_lead: str = "",
+) -> tuple[float | None, int | None, int | None]:
+    """How many times louder owns quieter after keep|rest Δ lead.
+
+    When ``delta_lead`` already spoke (``keep|rest``) and of-archive % is
+    known, ``Δ lead size · N×`` is louder%÷quieter% (``rest = 100 − keep``);
+    zero quieter (all keep / all rest) stays silent. Lead name ≠ magnitude
+    (Yahoo keep↔book / Mode A missing↔ready / Screener unique↔dup /
+    opportunity damaged vs ok Δ lead size + portfolio AI count≠share +
+    xang1234 after keep vs archive Δ lead). Returns
+    ``(size, louder_pct, quieter_pct)`` or ``(None, None, None)``. Refuse
+    bool — ``True→1%`` cannot invent ``Δ lead size · 1×``. Not a new entry
+    gate.
+    """
+    lead = str(delta_lead or "").strip().casefold()
+    if lead not in {"keep", "rest"}:
+        return None, None, None
+    keep = coerce_nonneg_int(archive_pct)
+    if keep is None or keep > 100:
+        return None, None, None
+    rest = 100 - keep
+    louder = max(keep, rest)
+    quieter = min(keep, rest)
+    if quieter <= 0:
+        return None, None, None
+    return round(louder / quieter, 2), louder, quieter
+
+
 def timestamped_opportunity_publishes(archive_dir: Path) -> list[Path]:
     """All timestamped opportunity JSON paths, oldest→newest by filename."""
     if not archive_dir.is_dir():

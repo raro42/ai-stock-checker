@@ -25,6 +25,7 @@ from stock_checker.opportunity_archive import (
     opportunity_keep_prior_severity,
     opportunity_keep_prior_vs_archive_delta,
     opportunity_keep_prior_vs_archive_delta_lead,
+    opportunity_keep_prior_vs_archive_delta_lead_size,
     opportunity_keep_prior_vs_archive_lean,
     opportunity_publish_content_count,
     opportunity_results_have_content,
@@ -714,6 +715,8 @@ def test_resolve_empty_pin_falls_back_to_contentful(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_lean_vs_delta"] == "align · wide"
     assert res["keep_prior_vs_archive_lean_vs_delta_warn"] is True
     assert res["keep_prior_vs_archive_delta_lead"] == "keep"
+    # Sole-publish 100% keep → quieter 0 → Δ lead size silent.
+    assert res["keep_prior_vs_archive_delta_lead_size"] is None
     assert res["bit"] == (
         "latest empty · keep prior · thin · 1 · of archive fat · 100% · "
         "keep vs archive clash · keep thin · archive fat · "
@@ -756,6 +759,7 @@ def test_resolve_empty_pin_keep_prior_ok_multi(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_lean_vs_delta"] == "align · wide"
     assert res["keep_prior_vs_archive_lean_vs_delta_warn"] is True
     assert res["keep_prior_vs_archive_delta_lead"] == "keep"
+    assert res["keep_prior_vs_archive_delta_lead_size"] is None
     assert res["bit"] == (
         "latest empty · keep prior · ok · 3 · of archive fat · 100% · "
         "keep vs archive clash · keep ok · archive fat · "
@@ -801,10 +805,14 @@ def test_resolve_empty_pin_keep_prior_of_archive_thin(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_lean_vs_delta"] == "align · wide"
     assert res["keep_prior_vs_archive_lean_vs_delta_warn"] is True
     assert res["keep_prior_vs_archive_delta_lead"] == "rest"
+    assert res["keep_prior_vs_archive_delta_lead_size"] == 24.0
+    assert res["keep_prior_vs_archive_delta_lead_size_louder_pct"] == 96
+    assert res["keep_prior_vs_archive_delta_lead_size_quieter_pct"] == 4
     assert res["bit"] == (
         "latest empty · keep prior · ok · 2 · of archive thin · 4% · "
         "keep vs archive clash · keep ok · archive thin · "
-        "Δ wide · -92pp · lean vs Δ align · wide · Δ lead · rest · healed"
+        "Δ wide · -92pp · lean vs Δ align · wide · Δ lead · rest · "
+        "Δ lead size · 24× · Δ lead size sides · rest 96% · keep 4% · healed"
     )
 
 
@@ -951,6 +959,40 @@ def test_opportunity_keep_prior_vs_archive_delta_lead_keep_rest() -> None:
     )
 
 
+def test_opportunity_keep_prior_vs_archive_delta_lead_size_helpers() -> None:
+    """Δ lead name hid louder%÷quieter% magnitude (Yahoo keep↔book peer)."""
+    # No lead / bool pct / sole sleeve → silent.
+    assert opportunity_keep_prior_vs_archive_delta_lead_size(67) == (
+        None,
+        None,
+        None,
+    )
+    assert opportunity_keep_prior_vs_archive_delta_lead_size(
+        67, delta_lead=""
+    ) == (None, None, None)
+    assert opportunity_keep_prior_vs_archive_delta_lead_size(
+        True, delta_lead="keep"
+    ) == (None, None, None)
+    assert opportunity_keep_prior_vs_archive_delta_lead_size(
+        100, delta_lead="keep"
+    ) == (None, None, None)
+    assert opportunity_keep_prior_vs_archive_delta_lead_size(
+        0, delta_lead="rest"
+    ) == (None, None, None)
+    # 4% keep → rest 96% → 24×; lead rest names louder first.
+    assert opportunity_keep_prior_vs_archive_delta_lead_size(
+        4, delta_lead="rest"
+    ) == (24.0, 96, 4)
+    # 20% keep → rest 80% → 4×.
+    assert opportunity_keep_prior_vs_archive_delta_lead_size(
+        20, delta_lead="rest"
+    ) == (4.0, 80, 20)
+    # 67% keep → rest 33% → ~2.03×.
+    assert opportunity_keep_prior_vs_archive_delta_lead_size(
+        67, delta_lead="keep"
+    ) == (2.03, 67, 33)
+
+
 def test_resolve_empty_pin_keep_prior_vs_archive_align(tmp_path: Path) -> None:
     """Mid of-archive share + ok count speak keep vs archive align · both ok."""
     arch = tmp_path / "archive"
@@ -987,10 +1029,14 @@ def test_resolve_empty_pin_keep_prior_vs_archive_align(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_lean_vs_delta"] == "align · wide"
     assert res["keep_prior_vs_archive_lean_vs_delta_warn"] is False
     assert res["keep_prior_vs_archive_delta_lead"] == "rest"
+    assert res["keep_prior_vs_archive_delta_lead_size"] == 4.0
+    assert res["keep_prior_vs_archive_delta_lead_size_louder_pct"] == 80
+    assert res["keep_prior_vs_archive_delta_lead_size_quieter_pct"] == 20
     assert res["bit"] == (
         "latest empty · keep prior · ok · 2 · of archive ok · 20% · "
         "keep vs archive align · both ok · "
-        "Δ wide · -60pp · lean vs Δ align · wide · Δ lead · rest · healed"
+        "Δ wide · -60pp · lean vs Δ align · wide · Δ lead · rest · "
+        "Δ lead size · 4× · Δ lead size sides · rest 80% · keep 20% · healed"
     )
 
 

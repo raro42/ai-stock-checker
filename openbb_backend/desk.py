@@ -1442,14 +1442,18 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
     behind-vs-pin Δ).     When lean vs Δ already spoke with a Δ and ±pp ≠ 0,
     also speak ``Δ lead · damaged|ok`` so signed pp alone does not hide
     which slot type owns the spread (Screener unique vs dup / Yahoo mix /
-    Window A sleeve Δ lead). Empty-live keep-prior share Δ also speaks
+    Window A sleeve Δ lead).     Empty-live keep-prior share Δ also speaks
     ``Δ lead · keep|rest`` (Yahoo keep↔book Δ lead peer) so signed
     keep%−rest% alone cannot hide which of-archive sleeve owns the
-    spread. When Δ lead already spoke and quieter% > 0,
-    also speak ``Δ lead size · N×`` + ``Δ lead size sides · damaged|ok N% ·
-    ok|damaged M%`` (louder slot first; Mode A / Screener named sides) so
-    lead name ≠ magnitude and anonymous louder/quieter does not hide which
-    archive sleeve owns quieter. Display fields only — not an entry gate.
+    spread. When keep|rest Δ lead already spoke and quieter% > 0, also
+    speak ``Δ lead size · N×`` + ``Δ lead size sides · keep|rest N% ·
+    rest|keep M%`` (louder first; Yahoo keep↔book Δ lead size peer) so
+    lead name ≠ magnitude. When damaged vs ok Δ lead already spoke and
+    quieter% > 0, also speak ``Δ lead size · N×`` + ``Δ lead size sides ·
+    damaged|ok N% · ok|damaged M%`` (louder slot first; Mode A / Screener
+    named sides) so lead name ≠ magnitude and anonymous louder/quieter
+    does not hide which archive sleeve owns quieter. Display fields only
+    — not an entry gate.
     """
     from stock_checker.opportunity_archive import (
         _archive_count,
@@ -1466,6 +1470,7 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         opportunity_keep_prior_severity,
         opportunity_keep_prior_vs_archive_delta,
         opportunity_keep_prior_vs_archive_delta_lead,
+        opportunity_keep_prior_vs_archive_delta_lead_size,
         opportunity_keep_prior_vs_archive_lean,
         opportunity_publish_content_count,
         opportunity_publish_has_content,
@@ -1501,6 +1506,9 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         "keep_prior_vs_archive_lean_vs_delta": "",
         "keep_prior_vs_archive_lean_vs_delta_warn": False,
         "keep_prior_vs_archive_delta_lead": "",
+        "keep_prior_vs_archive_delta_lead_size": None,
+        "keep_prior_vs_archive_delta_lead_size_louder_pct": None,
+        "keep_prior_vs_archive_delta_lead_size_quieter_pct": None,
         "pin_lean": "",
         "pin_lean_warn": False,
         "behind": 0,
@@ -1599,7 +1607,8 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         # share: absolute ok·N hid thin/fat idea-mass ownership. Keep vs
         # archive lean: count severity ≠ share severity agreement. Share Δ:
         # lean labels hid keep%−rest% spread (Yahoo keep↔book Δ peer). Δ lead:
-        # signed ±pp hid which keep|rest sleeve owns the spread.
+        # signed ±pp hid which keep|rest sleeve owns the spread. Δ lead size:
+        # lead name hid louder%÷quieter% magnitude (Yahoo keep↔book size peer).
         if (
             newest is not None
             and opportunity_publish_has_content(newest)
@@ -1624,6 +1633,11 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
                 delta_sev,
                 lean_vs_delta=lean_vs_delta,
             )
+            size, louder_pct, quieter_pct = (
+                opportunity_keep_prior_vs_archive_delta_lead_size(
+                    arch_pct, delta_lead=delta_lead
+                )
+            )
             out["pin"] = "empty"
             out["warn"] = True
             out["path"] = newest
@@ -1642,6 +1656,9 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
             out["keep_prior_vs_archive_lean_vs_delta"] = lean_vs_delta
             out["keep_prior_vs_archive_lean_vs_delta_warn"] = lean_vs_delta_warn
             out["keep_prior_vs_archive_delta_lead"] = delta_lead
+            out["keep_prior_vs_archive_delta_lead_size"] = size
+            out["keep_prior_vs_archive_delta_lead_size_louder_pct"] = louder_pct
+            out["keep_prior_vs_archive_delta_lead_size_quieter_pct"] = quieter_pct
             prior_core = f"keep prior · {prior_sev} · {prior_n}"
             if arch_bit:
                 prior_core = f"{prior_core} · {arch_bit}"
@@ -1654,6 +1671,18 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
                 prior_core = f"{prior_core} · lean vs Δ {lean_vs_delta}"
             if delta_lead:
                 prior_core = f"{prior_core} · Δ lead · {delta_lead}"
+            if size is not None:
+                prior_core = f"{prior_core} · Δ lead size · {size:g}×"
+            if (
+                louder_pct is not None
+                and quieter_pct is not None
+                and delta_lead in {"keep", "rest"}
+            ):
+                other = "rest" if delta_lead == "keep" else "keep"
+                prior_core = (
+                    f"{prior_core} · Δ lead size sides · "
+                    f"{delta_lead} {louder_pct}% · {other} {quieter_pct}%"
+                )
             out["bit"] = f"latest empty · {prior_core} · fallback"
             out["bit_core"] = out["bit"]
             return _heal_archive_pin_after_fallback(out, arch)
