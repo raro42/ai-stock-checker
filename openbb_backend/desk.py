@@ -31500,7 +31500,9 @@ def build_gate_params_glance(*, line_n: object = None) -> dict[str, Any]:
         stock_benchmark_identity,
     )
     from stock_checker.relative_strength import (
+        CRYPTO_RS_BENCH_LABEL,
         RS_ANCHOR_MAX_MISS,
+        RS_DUAL_LADDER_BIT,
         STOCK_RS_CROSS_MARKET_BIT,
         rs_anchor_max_miss,
         rs_lookback,
@@ -31519,13 +31521,14 @@ def build_gate_params_glance(*, line_n: object = None) -> dict[str, Any]:
     # tradermonty #765/#766: SPY·ETF / BTCUSDT·BN so bare benches are not
     # read as ^GSPC or Yahoo BTC-USD.
     # xang1234 #853: equity RS is one SPY ladder for US + Xetra — speak
-    # ``RS≥SPY×`` so friends do not read .DE vs SPY as same-market rank.
+    # ``SPY×``. xang1234 #856 market-aware: also speak crypto BTC so
+    # ``RS≥SPY×`` alone cannot hide the Binance ladder.
     stock_bench = f"{STOCK_BENCHMARK}·ETF"
     crypto_bench = f"{CRYPTO_BENCHMARK}·BN"
     line = (
         f"{stock_bench}≥SMA{STOCK_SMA_PERIOD} · "
         f"{crypto_bench}≥SMA{CRYPTO_SMA_PERIOD} · "
-        f"RS≥SPY× {lookback}d · {gap_bit} · "
+        f"{RS_DUAL_LADDER_BIT} {lookback}d · {gap_bit} · "
         f"A/D≥{adv_pct} · ≥{leaders} leader · fail-open"
     )
     # True→1 must not invent a one-char Params strip via line[:True]
@@ -31554,6 +31557,8 @@ def build_gate_params_glance(*, line_n: object = None) -> dict[str, Any]:
         "rs_anchor_max_miss_env": gap_env,
         "rs_equity_cross_market": True,
         "rs_equity_cross_market_bit": STOCK_RS_CROSS_MARKET_BIT,
+        "rs_crypto_bench_label": CRYPTO_RS_BENCH_LABEL,
+        "rs_dual_ladder_bit": RS_DUAL_LADDER_BIT,
         "min_advance_ratio": adv,
         "min_stock_leaders": leaders,
         "fail_open": True,

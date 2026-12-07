@@ -23,6 +23,12 @@ RS_ANCHOR_MAX_MISS = 0.25
 # xang1234 #853 / 007f9ff: RS vs SPY for Xetra .DE is cross-market — speak it;
 # do not pretend US+Xetra share one same-market RS ladder.
 STOCK_RS_CROSS_MARKET_BIT = "US+Xetra vs SPY"
+# Crypto RS stays vs Binance BTCUSDT (not Yahoo BTC-USD) — Params must not
+# read as SPY-only after equity cross-market labeling (xang1234 #856
+# market-aware ladder / do not answer crypto from the equity run).
+CRYPTO_RS_BENCH_LABEL = "BTCUSDT·BN"
+# Compact dual-ladder Params bit (96-char strip); title carries full identities.
+RS_DUAL_LADDER_BIT = "RS≥SPY×/BTC"
 
 
 def _finite(x: float) -> bool:
@@ -39,6 +45,11 @@ def stock_rs_bench_label(symbol: object) -> str:
     if is_xetra_equity_symbol(symbol):
         return "SPY·cross-market"
     return STOCK_BENCHMARK
+
+
+def crypto_rs_bench_label() -> str:
+    """Binance BTCUSDT bench label for crypto soft-allow / Ops (display)."""
+    return CRYPTO_RS_BENCH_LABEL
 
 
 def _coerce_rs_lookback(lookback: object) -> Optional[int]:
@@ -225,13 +236,13 @@ def new_entry_rs_allowed(
 
     if is_crypto:
         if not asset_closes or not btc_closes:
-            return True, "BTC RS unknown — allow"
+            return True, f"{CRYPTO_RS_BENCH_LABEL} RS unknown — allow"
         return beats_benchmark(
             asset_closes,
             btc_closes,
             lb,
             asset_label=str(symbol),
-            bench_label="BTC",
+            bench_label=crypto_rs_bench_label(),
         )
 
     if not asset_closes or not spy_closes:

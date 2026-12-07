@@ -182,8 +182,19 @@ PRIMARY_RS_BENCH_LABELS = frozenset(
 
 
 def is_primary_rs_bench_label(label: str) -> bool:
-    """True when ``label`` is a stock/crypto RS primary benchmark."""
-    return str(label or "").strip().upper() in PRIMARY_RS_BENCH_LABELS
+    """True when ``label`` is a stock/crypto RS primary benchmark.
+
+    Accepts decorated soft-allow labels (``SPY·cross-market``,
+    ``BTCUSDT·BN``) by matching the base token before ``·`` so Xetra /
+    Binance identity suffixes do not look like young listings.
+    """
+    raw = str(label or "").strip().upper()
+    if not raw:
+        return False
+    if raw in PRIMARY_RS_BENCH_LABELS:
+        return True
+    base = raw.split("·", 1)[0].strip()
+    return bool(base) and base in PRIMARY_RS_BENCH_LABELS
 
 
 def soft_allow_anchor_gap_count(

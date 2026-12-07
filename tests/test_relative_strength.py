@@ -1,10 +1,14 @@
 """Offline tests for soft relative-strength entry gate."""
 
+from stock_checker.gate_audit import is_primary_rs_bench_label
 from stock_checker.relative_strength import (
+    CRYPTO_RS_BENCH_LABEL,
     RS_ANCHOR_MAX_MISS,
+    RS_DUAL_LADDER_BIT,
     STOCK_RS_CROSS_MARKET_BIT,
     anchor_miss_ratio,
     beats_benchmark,
+    crypto_rs_bench_label,
     is_xetra_equity_symbol,
     new_entry_rs_allowed,
     period_return,
@@ -164,6 +168,20 @@ def test_xetra_equity_rs_bench_label_cross_market():
     assert stock_rs_bench_label("AAPL") == "SPY"
     assert stock_rs_bench_label("SAP.DE") == "SPY·cross-market"
     assert "US+Xetra" in STOCK_RS_CROSS_MARKET_BIT
+    assert crypto_rs_bench_label() == CRYPTO_RS_BENCH_LABEL
+    assert "BTC" in RS_DUAL_LADDER_BIT
+    assert "SPY×" in RS_DUAL_LADDER_BIT
+
+
+def test_primary_rs_bench_label_accepts_decorated_suffixes():
+    """Decorated soft-allow benches stay primary (not young listings)."""
+    assert is_primary_rs_bench_label("SPY") is True
+    assert is_primary_rs_bench_label("SPY·cross-market") is True
+    assert is_primary_rs_bench_label("BTC") is True
+    assert is_primary_rs_bench_label("BTCUSDT") is True
+    assert is_primary_rs_bench_label("BTCUSDT·BN") is True
+    assert is_primary_rs_bench_label("AAPL") is False
+    assert is_primary_rs_bench_label("") is False
 
 
 def test_new_entry_rs_allowed_stock_and_crypto():
@@ -247,7 +265,8 @@ def test_new_entry_rs_allowed_stock_and_crypto():
         enabled=True,
     )
     assert not blocked_c
-    assert "BTC" in why_c
+    assert CRYPTO_RS_BENCH_LABEL in why_c
+    assert "lagging" in why_c
 
 
 def test_rs_gate_env(monkeypatch):

@@ -25,8 +25,10 @@ from stock_checker.market_regime import (
     STOCK_SMA_PERIOD,
 )
 from stock_checker.relative_strength import (
+    CRYPTO_RS_BENCH_LABEL,
     DEFAULT_RS_LOOKBACK,
     RS_ANCHOR_MAX_MISS,
+    RS_DUAL_LADDER_BIT,
     STOCK_RS_CROSS_MARKET_BIT,
 )
 from stock_checker.scan_breadth_gate import (
@@ -95,10 +97,15 @@ def test_gate_params_glance_line() -> None:
     assert g["min_stock_leaders"] == DEFAULT_MIN_STOCK_LEADERS
     assert f"{STOCK_BENCHMARK}·ETF≥SMA{STOCK_SMA_PERIOD}" in g["line"]
     assert f"{CRYPTO_BENCHMARK}·BN≥SMA{CRYPTO_SMA_PERIOD}" in g["line"]
-    assert f"RS≥SPY× {DEFAULT_RS_LOOKBACK}d" in g["line"]
+    assert f"{RS_DUAL_LADDER_BIT} {DEFAULT_RS_LOOKBACK}d" in g["line"]
+    assert "RS≥SPY×/BTC" in g["line"]
     assert "RS≥bench" not in g["line"]
+    # Equity-only RS≥SPY× (no /BTC) must not hide the crypto ladder.
+    assert "RS≥SPY× " not in g["line"]
     assert g["rs_equity_cross_market"] is True
     assert g["rs_equity_cross_market_bit"] == STOCK_RS_CROSS_MARKET_BIT
+    assert g["rs_crypto_bench_label"] == CRYPTO_RS_BENCH_LABEL
+    assert g["rs_dual_ladder_bit"] == RS_DUAL_LADDER_BIT
     assert f"gap≤{RS_ANCHOR_MAX_MISS * 100:.0f}%" in g["line"]
     assert "gap≤25% · env" not in g["line"]
     assert "fail-open" in g["line"]

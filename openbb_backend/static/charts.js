@@ -3262,12 +3262,14 @@
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Gate params beside charts — SMA / RS≥SPY× (US+Xetra cross-market) / scan A/D mins; fail-open. Display only.";
-    if (glance.rs_equity_cross_market_bit) {
+      "Gate params beside charts — SMA / RS≥SPY×/BTC (equity cross-market + crypto Binance) / scan A/D mins; fail-open. Display only.";
+    if (glance.rs_equity_cross_market_bit || glance.rs_dual_ladder_bit) {
       line.title =
         String(glance.stock_benchmark_identity || "SPY · ETF proxy · not ^GSPC") +
         " · " +
-        String(glance.rs_equity_cross_market_bit) +
+        String(glance.rs_equity_cross_market_bit || "US+Xetra vs SPY") +
+        " · " +
+        String(glance.rs_crypto_bench_label || "BTCUSDT·BN") +
         " · " +
         String(
           glance.crypto_benchmark_identity || "BTCUSDT · Binance pair · not BTC-USD"
