@@ -1458,6 +1458,8 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         opportunity_damaged_vs_ok_lead,
         opportunity_damaged_vs_ok_lean,
         opportunity_damaged_vs_ok_sample_gap,
+        opportunity_keep_prior_severity,
+        opportunity_publish_content_count,
         opportunity_publish_has_content,
         opportunity_publish_usable,
         usable_opportunity_publishes,
@@ -1475,6 +1477,11 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         # Strip shows bit_core; lean/Δ/lag-relationship cascade sits in pin_lean
         # (MonsterDeveloper fold parity — full bit stays joined for tests).
         "bit_core": "",
+        # Empty-live keep-prior magnitude (xang1234 #849/#855); silent until
+        # empty pin falls back to a contentful publish.
+        "keep_prior_n": None,
+        "keep_prior_severity": "",
+        "keep_prior_warn": False,
         "pin_lean": "",
         "pin_lean_warn": False,
         "behind": 0,
@@ -1568,16 +1575,26 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
             return out
         # xang1234 #847: empty-live pin over a contentful publish is the
         # same wipe as damaged — heal to ideas, do not invent calm nothing.
+        # #849/#855: bare ``fallback`` hid keep-prior magnitude (Yahoo
+        # empty-survivors peer + feature-run summary persist).
         if (
             newest is not None
             and opportunity_publish_has_content(newest)
             and not opportunity_publish_has_content(resolved)
         ):
+            prior_n = opportunity_publish_content_count(newest)
+            prior_sev, prior_warn = opportunity_keep_prior_severity(prior_n)
             out["pin"] = "empty"
             out["warn"] = True
             out["path"] = newest
             out["fallback"] = True
-            out["bit"] = "latest empty · fallback"
+            out["keep_prior_n"] = prior_n
+            out["keep_prior_severity"] = prior_sev
+            out["keep_prior_warn"] = prior_warn
+            out["bit"] = (
+                f"latest empty · keep prior · {prior_sev} · {prior_n}"
+                " · fallback"
+            )
             out["bit_core"] = out["bit"]
             return _heal_archive_pin_after_fallback(out, arch)
         if newest is not None and newest.resolve() != resolved:

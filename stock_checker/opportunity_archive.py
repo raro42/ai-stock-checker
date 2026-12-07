@@ -28,6 +28,9 @@ _CONTENT_SLEEVES = (
     "stock_breakouts",
     "listed_funds",
 )
+# Yahoo empty-survivors keep-prior peer: bare ``keep prior`` hid cold vs
+# contentful magnitude (xang1234 #849 / #855 feature-run summary persist).
+OPPORTUNITY_KEEP_PRIOR_OK_MIN = 2
 
 
 def _archive_count(value: object) -> int:
@@ -91,6 +94,61 @@ def opportunity_publish_has_content(path: Path) -> bool:
     except (OSError, json.JSONDecodeError):
         return False
     return opportunity_results_have_content(doc)
+
+
+def opportunity_content_row_count(results: object) -> int:
+    """Count object rows across content sleeves (display magnitude).
+
+    xang1234 #849/#855 + portfolio AI: bare empty-live ``keep prior`` hid
+    cold curated-only vs a real preserved ideas roster — Total-style count
+    across sleeves (unique symbols not required; duplicate list roles ok).
+    Refuse bool — ``True→1`` cannot invent a one-idea preserve.
+    """
+    if not isinstance(results, dict):
+        return 0
+    total = 0
+    for key in _CONTENT_SLEEVES:
+        rows = results.get(key)
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if isinstance(row, dict):
+                total += 1
+    return total
+
+
+def opportunity_publish_content_count(path: Path) -> int:
+    """Object-row count for a contentful publish path, else 0."""
+    if not opportunity_publish_usable(path):
+        return 0
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return 0
+    return opportunity_content_row_count(doc)
+
+
+def opportunity_keep_prior_severity(
+    n: object,
+    *,
+    ok_min: int = OPPORTUNITY_KEEP_PRIOR_OK_MIN,
+) -> tuple[str, bool]:
+    """``cold|thin|ok`` for empty-live keep-prior count (display only).
+
+    Yahoo movers peer: cold=0 · thin=1 warn · ok ≥``ok_min`` calm. Not a
+    new entry gate.
+    """
+    count = _archive_count(n)
+    floor = (
+        ok_min
+        if coerce_nonneg_int(ok_min) is not None and int(ok_min) > 0
+        else OPPORTUNITY_KEEP_PRIOR_OK_MIN
+    )
+    if count <= 0:
+        return "cold", True
+    if count < floor:
+        return "thin", True
+    return "ok", False
 
 
 def timestamped_opportunity_publishes(archive_dir: Path) -> list[Path]:
