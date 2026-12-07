@@ -1813,6 +1813,50 @@ def test_yahoo_keep_prior_vs_book_delta_lead_keep_rest():
     )
 
 
+def test_yahoo_keep_prior_vs_book_delta_lead_size_ratio():
+    """xang1234 #849: Δ lead name hid how many times louder owns quieter."""
+    from stock_checker.yahoo_universe_discovery import (
+        yahoo_keep_prior_vs_book_delta_lead_size,
+    )
+
+    # No lead / bad pct / bool → silent.
+    assert yahoo_keep_prior_vs_book_delta_lead_size(67) == (None, None, None)
+    assert yahoo_keep_prior_vs_book_delta_lead_size(
+        67, delta_lead=""
+    ) == (None, None, None)
+    assert yahoo_keep_prior_vs_book_delta_lead_size(
+        True, delta_lead="keep"
+    ) == (None, None, None)
+    assert yahoo_keep_prior_vs_book_delta_lead_size(
+        None, delta_lead="keep"
+    ) == (None, None, None)
+    assert yahoo_keep_prior_vs_book_delta_lead_size(
+        101, delta_lead="keep"
+    ) == (None, None, None)
+    # All-keep / all-rest (quieter 0) → silent.
+    assert yahoo_keep_prior_vs_book_delta_lead_size(
+        100, delta_lead="keep"
+    ) == (None, None, None)
+    assert yahoo_keep_prior_vs_book_delta_lead_size(
+        0, delta_lead="rest"
+    ) == (None, None, None)
+    # 67 keep / 33 rest → 2.03×; 4 keep / 96 rest → 24×; 20/80 → 4×.
+    assert yahoo_keep_prior_vs_book_delta_lead_size(
+        67, delta_lead="keep"
+    ) == (2.03, 67, 33)
+    assert yahoo_keep_prior_vs_book_delta_lead_size(
+        4, delta_lead="rest"
+    ) == (24.0, 96, 4)
+    assert yahoo_keep_prior_vs_book_delta_lead_size(
+        20, delta_lead="rest"
+    ) == (4.0, 80, 20)
+    # Tied 50/50 still yields 1× when lead is forced (0pp path stays silent
+    # upstream); helper itself speaks when quieter > 0.
+    assert yahoo_keep_prior_vs_book_delta_lead_size(
+        50, delta_lead="keep"
+    ) == (1.0, 50, 50)
+
+
 def test_count_yahoo_mover_stocks_sector_only():
     """xang1234 #849: keep-prior magnitude counts yahoo_mover rows only."""
     from stock_checker.yahoo_universe_discovery import count_yahoo_mover_stocks

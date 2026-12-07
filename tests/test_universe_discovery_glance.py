@@ -498,17 +498,23 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert g["yahoo_prior_book_severity"] == "fat"
     assert g["yahoo_prior_book_warn"] is True
     # Absolute ok hid of-book fat → keep vs book clash + Δ wide (fold; not line_core).
-    # 67% keep − 33% rest → +34pp wide; clash + wide warns; Δ lead · keep.
+    # 67% keep − 33% rest → +34pp wide; clash + wide warns; Δ lead · keep;
+    # size 67÷33 ≈ 2.03× + named sides (lead name ≠ magnitude).
     assert g["yahoo_prior_vs_book"] == (
         "keep vs book clash · keep ok · book fat"
         " · Δ wide · +34pp · lean vs Δ align · wide"
         " · Δ lead · keep"
+        " · Δ lead size · 2.03×"
+        " · Δ lead size sides · keep 67% · rest 33%"
     )
     assert g["yahoo_prior_vs_book_delta_pp"] == 34
     assert g["yahoo_prior_vs_book_delta_severity"] == "wide"
     assert g["yahoo_prior_vs_book_lean_vs_delta"] == "align · wide"
     assert g["yahoo_prior_vs_book_lean_vs_delta_warn"] is True
     assert g["yahoo_prior_vs_book_delta_lead"] == "keep"
+    assert g["yahoo_prior_vs_book_delta_lead_size"] == 2.03
+    assert g["yahoo_prior_vs_book_delta_lead_size_louder_pct"] == 67
+    assert g["yahoo_prior_vs_book_delta_lead_size_quieter_pct"] == 33
     assert g["yahoo_prior_vs_book_warn"] is True
     assert g["tone"] == "warn"
     assert "Yahoo fail" not in g["line_core"]
@@ -544,8 +550,11 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
         "keep vs book clash · keep ok · book fat"
         " · Δ wide · +34pp · lean vs Δ align · wide"
         " · Δ lead · keep"
+        " · Δ lead size · 2.03×"
+        " · Δ lead size sides · keep 67% · rest 33%"
     )
     assert due["yahoo_prior_vs_book_delta_lead"] == "keep"
+    assert due["yahoo_prior_vs_book_delta_lead_size"] == 2.03
     assert "Yahoo fail" not in due["line_core"]
     assert (
         "empty · 3/3 · keep prior · ok · 2 · of book fat · 67%"
@@ -622,6 +631,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert thin["yahoo_prior_vs_book_delta_severity"] == "thin"
     # 0pp Δ stays silent on lead (no invent keep|rest from a tied share).
     assert thin["yahoo_prior_vs_book_delta_lead"] is None
+    assert thin["yahoo_prior_vs_book_delta_lead_size"] is None
     assert thin["yahoo_prior_vs_book_warn"] is True
     assert thin["tone"] == "warn"
     assert "empty · keep prior · thin · 1 · of book fat · 50%" in thin["line_core"]
@@ -650,11 +660,16 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
         "keep vs book clash · keep ok · book thin"
         " · Δ wide · -92pp · lean vs Δ align · wide"
         " · Δ lead · rest"
+        " · Δ lead size · 24×"
+        " · Δ lead size sides · rest 96% · keep 4%"
     )
     assert thin_share["yahoo_prior_vs_book_delta_pp"] == -92
     assert thin_share["yahoo_prior_vs_book_delta_severity"] == "wide"
     assert thin_share["yahoo_prior_vs_book_lean_vs_delta_warn"] is True
     assert thin_share["yahoo_prior_vs_book_delta_lead"] == "rest"
+    assert thin_share["yahoo_prior_vs_book_delta_lead_size"] == 24.0
+    assert thin_share["yahoo_prior_vs_book_delta_lead_size_louder_pct"] == 96
+    assert thin_share["yahoo_prior_vs_book_delta_lead_size_quieter_pct"] == 4
     assert thin_share["yahoo_prior_vs_book_warn"] is True
     assert thin_share["tone"] == "warn"
     assert (
@@ -685,11 +700,16 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
         "keep vs book align · both ok"
         " · Δ wide · -60pp · lean vs Δ align · wide"
         " · Δ lead · rest"
+        " · Δ lead size · 4×"
+        " · Δ lead size sides · rest 80% · keep 20%"
     )
     assert aligned["yahoo_prior_vs_book_delta_pp"] == -60
     assert aligned["yahoo_prior_vs_book_delta_severity"] == "wide"
     assert aligned["yahoo_prior_vs_book_lean_vs_delta_warn"] is False
     assert aligned["yahoo_prior_vs_book_delta_lead"] == "rest"
+    assert aligned["yahoo_prior_vs_book_delta_lead_size"] == 4.0
+    assert aligned["yahoo_prior_vs_book_delta_lead_size_louder_pct"] == 80
+    assert aligned["yahoo_prior_vs_book_delta_lead_size_quieter_pct"] == 20
     assert aligned["yahoo_prior_vs_book_warn"] is False
     assert (
         "empty · keep prior · ok · 2 · of book ok · 20%"

@@ -2596,6 +2596,36 @@ def yahoo_keep_prior_vs_book_delta_lead(
     return "keep" if pp > 0 else "rest"
 
 
+def yahoo_keep_prior_vs_book_delta_lead_size(
+    book_pct: object,
+    *,
+    delta_lead: str = "",
+) -> tuple[float | None, int | None, int | None]:
+    """How many times louder owns quieter after keep|rest Δ lead.
+
+    When ``delta_lead`` already spoke (``keep|rest``) and of-book % is
+    known, ``Δ lead size · N×`` is louder%÷quieter% (``rest = 100 − keep``);
+    zero quieter (all keep / all rest) stays silent. Lead name ≠ magnitude
+    (Mode A missing↔ready / Screener unique↔dup / opportunity damaged vs
+    ok Δ lead size + portfolio AI count≠share + xang1234 after keep vs
+    book Δ lead). Returns ``(size, louder_pct, quieter_pct)`` or
+    ``(None, None, None)``. Refuse bool — ``True→1%`` cannot invent
+    ``Δ lead size · 1×``. Not a new entry gate.
+    """
+    lead = str(delta_lead or "").strip().casefold()
+    if lead not in {"keep", "rest"}:
+        return None, None, None
+    keep = _yahoo_share_pct(book_pct)
+    if keep is None or keep > 100:
+        return None, None, None
+    rest = 100 - keep
+    louder = max(keep, rest)
+    quieter = min(keep, rest)
+    if quieter <= 0:
+        return None, None, None
+    return round(louder / quieter, 2), louder, quieter
+
+
 def yahoo_fail_retry_remaining_sec(
     meta: Any,
     *,

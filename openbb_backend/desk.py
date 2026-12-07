@@ -29648,6 +29648,7 @@ def build_universe_discovery_glance(
         yahoo_keep_prior_vs_book_lean,
         yahoo_keep_prior_vs_book_delta,
         yahoo_keep_prior_vs_book_delta_lead,
+        yahoo_keep_prior_vs_book_delta_lead_size,
         yahoo_empty_survivors,
         yahoo_fail_plan_held,
         yahoo_fail_retry_remaining_sec,
@@ -30451,6 +30452,9 @@ def build_universe_discovery_glance(
     yahoo_prior_vs_book_lean_vs_delta = ""
     yahoo_prior_vs_book_lean_vs_delta_warn = False
     yahoo_prior_vs_book_delta_lead = ""
+    yahoo_prior_vs_book_delta_lead_size: float | None = None
+    yahoo_prior_vs_book_delta_lead_size_louder_pct: int | None = None
+    yahoo_prior_vs_book_delta_lead_size_quieter_pct: int | None = None
     if yahoo_failed:
         tone = "warn"
         # xang1234 #639: last-error class before fraction (why ≠ how many).
@@ -30767,6 +30771,7 @@ def build_universe_discovery_glance(
             # Share Δ after lean so lean labels ≠ how far keep%−rest% sits
             # (Mode A / Screener unique↔dup Δ + portfolio AI count≠spread).
             # Δ lead names which sleeve owns a spoken ±pp (keep|rest).
+            # Δ lead size · N× + named sides so lead name ≠ magnitude.
             lean_bit, yahoo_prior_vs_book_warn = (
                 yahoo_keep_prior_vs_book_lean(
                     yahoo_prior_severity, yahoo_prior_book_severity
@@ -30811,6 +30816,38 @@ def build_universe_discovery_glance(
                     lean_parts.append(
                         f"Δ lead · {yahoo_prior_vs_book_delta_lead}"
                     )
+                    (
+                        yahoo_prior_vs_book_delta_lead_size,
+                        yahoo_prior_vs_book_delta_lead_size_louder_pct,
+                        yahoo_prior_vs_book_delta_lead_size_quieter_pct,
+                    ) = yahoo_keep_prior_vs_book_delta_lead_size(
+                        yahoo_prior_book_pct,
+                        delta_lead=yahoo_prior_vs_book_delta_lead,
+                    )
+                    if yahoo_prior_vs_book_delta_lead_size is not None:
+                        lean_parts.append(
+                            "Δ lead size · "
+                            f"{yahoo_prior_vs_book_delta_lead_size:g}×"
+                        )
+                    if (
+                        yahoo_prior_vs_book_delta_lead_size_louder_pct
+                        is not None
+                        and yahoo_prior_vs_book_delta_lead_size_quieter_pct
+                        is not None
+                        and yahoo_prior_vs_book_delta_lead in {"keep", "rest"}
+                    ):
+                        other = (
+                            "rest"
+                            if yahoo_prior_vs_book_delta_lead == "keep"
+                            else "keep"
+                        )
+                        lean_parts.append(
+                            "Δ lead size sides · "
+                            f"{yahoo_prior_vs_book_delta_lead} "
+                            f"{yahoo_prior_vs_book_delta_lead_size_louder_pct}%"
+                            f" · {other} "
+                            f"{yahoo_prior_vs_book_delta_lead_size_quieter_pct}%"
+                        )
                 if yahoo_prior_vs_book_lean_vs_delta_warn:
                     yahoo_prior_vs_book_warn = True
                 yahoo_prior_vs_book = " · ".join(lean_parts)
@@ -30957,6 +30994,15 @@ def build_universe_discovery_glance(
         ),
         "yahoo_prior_vs_book_delta_lead": (
             yahoo_prior_vs_book_delta_lead or None
+        ),
+        "yahoo_prior_vs_book_delta_lead_size": (
+            yahoo_prior_vs_book_delta_lead_size
+        ),
+        "yahoo_prior_vs_book_delta_lead_size_louder_pct": (
+            yahoo_prior_vs_book_delta_lead_size_louder_pct
+        ),
+        "yahoo_prior_vs_book_delta_lead_size_quieter_pct": (
+            yahoo_prior_vs_book_delta_lead_size_quieter_pct
         ),
         "yahoo_failed": yahoo_failed,
         "yahoo_retry_held_plan": bool(retry_held_plan),
