@@ -29641,6 +29641,7 @@ def build_universe_discovery_glance(
         yahoo_discovery_claim_live_vs_free,
         yahoo_discovery_claim_live_vs_free_lean,
         yahoo_discovery_due_from_meta,
+        count_yahoo_mover_stocks,
         yahoo_empty_survivors,
         yahoo_fail_plan_held,
         yahoo_fail_retry_remaining_sec,
@@ -29695,9 +29696,14 @@ def build_universe_discovery_glance(
     screens_ok: int | None = None
     screens_failed: int | None = None
     uni_meta: dict[str, Any] | None = None
+    yahoo_prior_movers = 0
     if data_dir is not None:
         uni = _load_json(Path(data_dir) / "stock_universe.json", {})
         meta = uni.get("meta") if isinstance(uni, dict) else None
+        stocks = uni.get("stocks") if isinstance(uni, dict) else None
+        # xang1234 #847/#849: empty survivors keep prior — count the movers
+        # sleeve so bare ``keep prior`` cannot hide a cold 0 book.
+        yahoo_prior_movers = count_yahoo_mover_stocks(stocks)
         if isinstance(meta, dict):
             uni_meta = meta
             last_raw = str(meta.get("last_yahoo_discovery") or "").strip()
@@ -30716,11 +30722,15 @@ def build_universe_discovery_glance(
             # Screens answered · zero tradeable — keep prior ≠ partial fail.
             # Speak screens_ok/n so bare ``empty`` cannot hide that screens
             # answered OK (console already prints N/M; glance was open).
-            # xang1234 empty-live + portfolio AI speak-both-sides.
+            # Speak kept prior mover count so bare ``keep prior`` cannot hide
+            # a cold curated-only sleeve (0) vs a real preserved roster.
+            # xang1234 #847/#849 empty-live + cache-preserve magnitude +
+            # portfolio AI speak-both-sides.
+            prior_bit = f"keep prior · {yahoo_prior_movers}"
             if screens_bit:
-                drop_bit = f" · empty · {screens_bit} · keep prior"
+                drop_bit = f" · empty · {screens_bit} · {prior_bit}"
             else:
-                drop_bit = " · empty · keep prior"
+                drop_bit = f" · empty · {prior_bit}"
             if retry_due:
                 drop_bit += " · retry due"
         elif prune_skipped:
@@ -30829,6 +30839,7 @@ def build_universe_discovery_glance(
         "last_yahoo_prune_skipped": prune_skipped,
         "last_yahoo_discovery_status": yahoo_status or "unknown",
         "yahoo_empty_survivors": bool(empty_survivors),
+        "yahoo_prior_movers": int(yahoo_prior_movers),
         "yahoo_failed": yahoo_failed,
         "yahoo_retry_held_plan": bool(retry_held_plan),
         "yahoo_fail_error": fail_error,

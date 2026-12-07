@@ -1591,6 +1591,27 @@ def test_yahoo_discovery_due_from_meta_empty_survivors_uses_success_age():
     assert yahoo_fail_retry_remaining_sec(meta_timeout, now=now) == 45 * 60
 
 
+def test_count_yahoo_mover_stocks_sector_only():
+    """xang1234 #849: keep-prior magnitude counts yahoo_mover rows only."""
+    from stock_checker.yahoo_universe_discovery import count_yahoo_mover_stocks
+
+    assert count_yahoo_mover_stocks(None) == 0
+    assert count_yahoo_mover_stocks("junk") == 0
+    assert count_yahoo_mover_stocks({}) == 0
+    assert (
+        count_yahoo_mover_stocks(
+            {
+                "AAPL": {"sector": "yahoo_mover"},
+                "MSFT": {"sector": "yahoo_mover"},
+                "SAP.DE": {"sector": "curated"},
+                "BAD": "not-a-dict",
+                "NONE": {"sector": None},
+            }
+        )
+        == 2
+    )
+
+
 def test_fetch_yahoo_screen_403_is_empty_error(monkeypatch):
     import pytest
 

@@ -2376,6 +2376,25 @@ def yahoo_empty_survivors(meta: Any) -> bool:
     return bool(meta.get("last_yahoo_prune_skipped"))
 
 
+def count_yahoo_mover_stocks(stocks: Any) -> int:
+    """How many universe rows are tagged ``yahoo_mover`` (kept prior sleeve).
+
+    xang1234 #847/#849 empty-live + cache-preserve magnitude: bare
+    ``keep prior`` hid whether the movers sleeve still holds names or is a
+    cold curated-only book (0). Bool/gap/non-dict rows never invent a count.
+    """
+    if not isinstance(stocks, dict):
+        return 0
+    n = 0
+    for info in stocks.values():
+        if not isinstance(info, dict):
+            continue
+        if str(info.get("sector") or "") != "yahoo_mover":
+            continue
+        n += 1
+    return n
+
+
 def yahoo_fail_retry_remaining_sec(
     meta: Any,
     *,
