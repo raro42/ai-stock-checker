@@ -1571,6 +1571,7 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         newest_usable_opportunity_publish,
         opportunity_archive_content_total,
         opportunity_keep_prior_archive_share,
+        opportunity_keep_prior_market_mix,
         opportunity_keep_prior_severity,
         opportunity_keep_prior_vs_archive_delta,
         opportunity_keep_prior_vs_archive_delta_lead,
@@ -1600,6 +1601,9 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         "keep_prior_n": None,
         "keep_prior_severity": "",
         "keep_prior_warn": False,
+        # xang1234 #860: stock|crypto ownership of preserved ideas sleeves.
+        "keep_prior_market": "",
+        "keep_prior_market_pct": None,
         "keep_prior_archive_pct": None,
         "keep_prior_archive_severity": "",
         "keep_prior_archive_warn": False,
@@ -1718,6 +1722,7 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         # lead name hid louder%÷quieter% magnitude (Yahoo keep↔book size peer).
         # Damaged fold + Δ size moods: keep-prior heal alone hid junk archive
         # meters / 24× vs 3× across preserve vs damaged/ok (Mode A race≠mix).
+        # #860 market mix: absolute ok·N hid sole-crypto preserve as equity ideas.
         if (
             newest is not None
             and opportunity_publish_has_content(newest)
@@ -1725,6 +1730,14 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         ):
             prior_n = opportunity_publish_content_count(newest)
             prior_sev, prior_warn = opportunity_keep_prior_severity(prior_n)
+            # Sleeve ownership from the preserved publish (display only).
+            try:
+                prior_doc = json.loads(newest.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                prior_doc = {}
+            mix_sfx, mix_kind, mix_pct = opportunity_keep_prior_market_mix(
+                prior_doc
+            )
             arch_total = opportunity_archive_content_total(arch)
             arch_bit, arch_pct, arch_sev, arch_warn = (
                 opportunity_keep_prior_archive_share(prior_n, arch_total)
@@ -1754,6 +1767,8 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
             out["keep_prior_n"] = prior_n
             out["keep_prior_severity"] = prior_sev
             out["keep_prior_warn"] = prior_warn
+            out["keep_prior_market"] = mix_kind
+            out["keep_prior_market_pct"] = mix_pct
             out["keep_prior_archive_pct"] = arch_pct
             out["keep_prior_archive_severity"] = arch_sev
             out["keep_prior_archive_warn"] = arch_warn
@@ -1768,7 +1783,7 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
             out["keep_prior_vs_archive_delta_lead_size"] = size
             out["keep_prior_vs_archive_delta_lead_size_louder_pct"] = louder_pct
             out["keep_prior_vs_archive_delta_lead_size_quieter_pct"] = quieter_pct
-            prior_core = f"keep prior · {prior_sev} · {prior_n}"
+            prior_core = f"keep prior · {prior_sev} · {prior_n}{mix_sfx}"
             if arch_bit:
                 prior_core = f"{prior_core} · {arch_bit}"
             if lean_bit:

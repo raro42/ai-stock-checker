@@ -112,17 +112,31 @@ def opportunity_content_row_count(results: object) -> int:
     across sleeves (unique symbols not required; duplicate list roles ok).
     Refuse bool — ``True→1`` cannot invent a one-idea preserve.
     """
+    crypto_n, stock_n = opportunity_content_sleeve_counts(results)
+    return crypto_n + stock_n
+
+
+def opportunity_content_sleeve_counts(results: object) -> tuple[int, int]:
+    """``(crypto_n, stock_n)`` object rows across content sleeves.
+
+    xang1234 #860 market-scoped digests peer (breadth/Charts/regime
+    keep-prior mix): ``crypto_leaders`` is the crypto sleeve; other
+    content sleeves count as stock (recommendations / breakouts /
+    listed funds). Display only — not a gate.
+    """
     if not isinstance(results, dict):
-        return 0
-    total = 0
+        return 0, 0
+    crypto_n = stock_n = 0
     for key in _CONTENT_SLEEVES:
         rows = results.get(key)
         if not isinstance(rows, list):
             continue
-        for row in rows:
-            if isinstance(row, dict):
-                total += 1
-    return total
+        n = sum(1 for row in rows if isinstance(row, dict))
+        if key == "crypto_leaders":
+            crypto_n += n
+        else:
+            stock_n += n
+    return crypto_n, stock_n
 
 
 def opportunity_publish_content_count(path: Path) -> int:
@@ -134,6 +148,51 @@ def opportunity_publish_content_count(path: Path) -> int:
     except (OSError, json.JSONDecodeError):
         return 0
     return opportunity_content_row_count(doc)
+
+
+def opportunity_publish_sleeve_counts(path: Path) -> tuple[int, int]:
+    """``(crypto_n, stock_n)`` for a contentful publish path, else ``(0, 0)``."""
+    if not opportunity_publish_usable(path):
+        return 0, 0
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return 0, 0
+    return opportunity_content_sleeve_counts(doc)
+
+
+def opportunity_keep_prior_market_mix(
+    results: object,
+) -> tuple[str, str, int | None]:
+    """Name stock|crypto ownership of a preserved ideas publish (display only).
+
+    xang1234 #860 multi-market digest profiles + breadth/Charts/regime
+    keep-prior peer: absolute ``keep prior · ok · N`` hid whether the
+    preserve was stock-only, crypto-only, or mixed (cash pin ``US-only``
+    peer).
+
+    Returns ``(sfx, kind, lead_pct)``:
+    - sole → `` · stock-only`` / `` · crypto-only``
+    - dual lead → `` · stock · N%`` / `` · crypto · N%``
+    - tied → `` · stock/crypto tied`` (pct 50)
+
+    Silent when no classifiable sleeve rows. Not a gate.
+    """
+    crypto_n, stock_n = opportunity_content_sleeve_counts(results)
+    total = crypto_n + stock_n
+    if total <= 0:
+        return "", "", None
+    if stock_n > 0 and crypto_n <= 0:
+        return " · stock-only", "stock-only", 100
+    if crypto_n > 0 and stock_n <= 0:
+        return " · crypto-only", "crypto-only", 100
+    if stock_n == crypto_n:
+        return " · stock/crypto tied", "tied", 50
+    if stock_n > crypto_n:
+        pct = int(round(100.0 * float(stock_n) / float(total)))
+        return f" · stock · {pct}%", "stock", pct
+    pct = int(round(100.0 * float(crypto_n) / float(total)))
+    return f" · crypto · {pct}%", "crypto", pct
 
 
 def opportunity_keep_prior_severity(

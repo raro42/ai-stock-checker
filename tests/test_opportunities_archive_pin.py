@@ -15,6 +15,7 @@ from stock_checker.opportunity_archive import (
     heal_opportunities_latest_pin,
     opportunity_archive_content_total,
     opportunity_content_row_count,
+    opportunity_content_sleeve_counts,
     opportunity_damaged_vs_ok_delta,
     opportunity_damaged_vs_ok_delta_lead,
     opportunity_damaged_vs_ok_delta_lead_size,
@@ -22,6 +23,7 @@ from stock_checker.opportunity_archive import (
     opportunity_damaged_vs_ok_lean,
     opportunity_damaged_vs_ok_sample_gap,
     opportunity_keep_prior_archive_share,
+    opportunity_keep_prior_market_mix,
     opportunity_keep_prior_severity,
     opportunity_keep_prior_vs_archive_delta,
     opportunity_keep_prior_vs_archive_delta_lead,
@@ -718,8 +720,10 @@ def test_resolve_empty_pin_falls_back_to_contentful(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_delta_lead"] == "keep"
     # Sole-publish 100% keep → quieter 0 → Δ lead size silent.
     assert res["keep_prior_vs_archive_delta_lead_size"] is None
+    assert res["keep_prior_market"] == "stock-only"
+    assert res["keep_prior_market_pct"] == 100
     assert res["bit"] == (
-        "latest empty · keep prior · thin · 1 · of archive fat · 100% · "
+        "latest empty · keep prior · thin · 1 · stock-only · of archive fat · 100% · "
         "keep vs archive clash · keep thin · archive fat · "
         "Δ wide · +100pp · lean vs Δ align · wide · Δ lead · keep · healed"
     )
@@ -727,6 +731,51 @@ def test_resolve_empty_pin_falls_back_to_contentful(tmp_path: Path) -> None:
     assert opportunity_archive_content_total(arch) == 1
     assert Path(res["path"]) == ideas
     assert (arch / "opportunities_latest.json").resolve() == ideas.resolve()
+
+
+def test_opportunity_keep_prior_market_mix_sleeves() -> None:
+    """xang1234 #860: absolute N hid stock|crypto ownership of preserved ideas."""
+    assert opportunity_content_sleeve_counts({}) == (0, 0)
+    assert opportunity_keep_prior_market_mix({}) == ("", "", None)
+    assert opportunity_keep_prior_market_mix(
+        {"recommendations": [{"symbol": "AAPL"}], "crypto_leaders": []}
+    ) == (" · stock-only", "stock-only", 100)
+    assert opportunity_keep_prior_market_mix(
+        {"recommendations": [], "crypto_leaders": [{"symbol": "BTC-USD"}]}
+    ) == (" · crypto-only", "crypto-only", 100)
+    assert opportunity_content_sleeve_counts(
+        {
+            "recommendations": [{"symbol": "AAPL"}],
+            "crypto_leaders": [{"symbol": "BTC-USD"}],
+            "stock_breakouts": [],
+            "listed_funds": [],
+        }
+    ) == (1, 1)
+    assert opportunity_keep_prior_market_mix(
+        {
+            "recommendations": [{"symbol": "AAPL"}],
+            "crypto_leaders": [{"symbol": "BTC-USD"}],
+        }
+    ) == (" · stock/crypto tied", "tied", 50)
+    assert opportunity_keep_prior_market_mix(
+        {
+            "recommendations": [{"symbol": "AAPL"}, {"symbol": "MSFT"}],
+            "crypto_leaders": [{"symbol": "BTC-USD"}],
+        }
+    ) == (" · stock · 67%", "stock", 67)
+    assert opportunity_keep_prior_market_mix(
+        {
+            "recommendations": [{"symbol": "AAPL"}],
+            "crypto_leaders": [
+                {"symbol": "BTC-USD"},
+                {"symbol": "ETH-USD"},
+            ],
+        }
+    ) == (" · crypto · 67%", "crypto", 67)
+    # Bool / non-dict rows do not invent sleeve mass.
+    assert opportunity_content_sleeve_counts(
+        {"recommendations": [True, "AAPL"], "crypto_leaders": [None]}
+    ) == (0, 0)
 
 
 def test_resolve_empty_pin_keep_prior_ok_multi(tmp_path: Path) -> None:
@@ -750,6 +799,8 @@ def test_resolve_empty_pin_keep_prior_ok_multi(tmp_path: Path) -> None:
     assert res["keep_prior_n"] == 3
     assert res["keep_prior_severity"] == "ok"
     assert res["keep_prior_warn"] is False
+    assert res["keep_prior_market"] == "stock"
+    assert res["keep_prior_market_pct"] == 67
     assert res["keep_prior_archive_pct"] == 100
     assert res["keep_prior_vs_archive"] == (
         "keep vs archive clash · keep ok · archive fat"
@@ -762,10 +813,34 @@ def test_resolve_empty_pin_keep_prior_ok_multi(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_delta_lead"] == "keep"
     assert res["keep_prior_vs_archive_delta_lead_size"] is None
     assert res["bit"] == (
-        "latest empty · keep prior · ok · 3 · of archive fat · 100% · "
+        "latest empty · keep prior · ok · 3 · stock · 67% · of archive fat · 100% · "
         "keep vs archive clash · keep ok · archive fat · "
         "Δ wide · +100pp · lean vs Δ align · wide · Δ lead · keep · healed"
     )
+
+
+def test_resolve_empty_pin_keep_prior_crypto_only(tmp_path: Path) -> None:
+    """Sole crypto preserve names crypto-only (not a stock ideas day)."""
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    ideas = arch / "opportunities_20260101_120000.json"
+    ideas.write_text(
+        '{"recommendations":[],"crypto_leaders":[{"symbol":"BTC-USD"},'
+        '{"symbol":"ETH-USD"}],"stock_breakouts":[],"listed_funds":[]}'
+    )
+    empty = arch / "opportunities_20260201_120000.json"
+    empty.write_text(
+        '{"recommendations":[],"crypto_leaders":[],'
+        '"stock_breakouts":[],"listed_funds":[]}'
+    )
+    (arch / "opportunities_latest.json").symlink_to(empty.name)
+
+    res = resolve_opportunities_archive(tmp_path)
+    assert res["keep_prior_n"] == 2
+    assert res["keep_prior_severity"] == "ok"
+    assert res["keep_prior_market"] == "crypto-only"
+    assert res["keep_prior_market_pct"] == 100
+    assert "keep prior · ok · 2 · crypto-only" in res["bit"]
 
 
 def test_resolve_empty_pin_keep_prior_of_archive_thin(tmp_path: Path) -> None:
@@ -809,8 +884,9 @@ def test_resolve_empty_pin_keep_prior_of_archive_thin(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_delta_lead_size"] == 24.0
     assert res["keep_prior_vs_archive_delta_lead_size_louder_pct"] == 96
     assert res["keep_prior_vs_archive_delta_lead_size_quieter_pct"] == 4
+    assert res["keep_prior_market"] == "stock-only"
     assert res["bit"] == (
-        "latest empty · keep prior · ok · 2 · of archive thin · 4% · "
+        "latest empty · keep prior · ok · 2 · stock-only · of archive thin · 4% · "
         "keep vs archive clash · keep ok · archive thin · "
         "Δ wide · -92pp · lean vs Δ align · wide · Δ lead · rest · "
         "Δ lead size · 24× · Δ lead size sides · rest 96% · keep 4% · healed"
@@ -1120,8 +1196,9 @@ def test_resolve_empty_pin_keep_prior_vs_archive_align(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_delta_lead_size"] == 4.0
     assert res["keep_prior_vs_archive_delta_lead_size_louder_pct"] == 80
     assert res["keep_prior_vs_archive_delta_lead_size_quieter_pct"] == 20
+    assert res["keep_prior_market"] == "stock-only"
     assert res["bit"] == (
-        "latest empty · keep prior · ok · 2 · of archive ok · 20% · "
+        "latest empty · keep prior · ok · 2 · stock-only · of archive ok · 20% · "
         "keep vs archive align · both ok · "
         "Δ wide · -60pp · lean vs Δ align · wide · Δ lead · rest · "
         "Δ lead size · 4× · Δ lead size sides · rest 80% · keep 20% · healed"
