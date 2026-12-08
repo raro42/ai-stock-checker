@@ -949,6 +949,8 @@ def test_desk_snapshot_rich(tmp_path: Path):
     assert "crypto_regime_label" in snap["runtime"]
     assert "regime_keep_prior_bit" in snap["runtime"]
     assert "regime_keep_prior_warn" in snap["runtime"]
+    assert "regime_keep_prior_market" in snap["runtime"]
+    assert "regime_keep_prior_market_pct" in snap["runtime"]
     assert "config_source" in snap["runtime"]
     # Never leak secrets into the desk snapshot
     assert "OPENAI_API_KEY" not in str(snap["runtime"])

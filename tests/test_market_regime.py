@@ -22,8 +22,10 @@ from stock_checker.market_regime import (
     new_entry_allowed,
     regime_analogue_label,
     regime_keep_prior_bit,
+    regime_keep_prior_market_mix,
     regime_keep_prior_severity,
     regime_keep_prior_sleeve_count,
+    regime_keep_prior_sleeve_counts,
     regime_snapshot_has_content,
     save_regime_snapshot,
     simple_sma,
@@ -149,7 +151,15 @@ def test_save_regime_empty_live_preserves_contentful(tmp_path: Path):
     assert isinstance(kept.get("empty_live_kept_at"), str)
     assert kept["empty_live_kept_at"]
     assert kept["updated_at"] == prior["updated_at"]
-    assert regime_keep_prior_bit(kept) == "keep prior · ok · 2"
+    # xang1234 #860: dual SPY+BTC preserve names stock/crypto tied.
+    assert regime_keep_prior_bit(kept) == (
+        "keep prior · ok · 2 · stock/crypto tied"
+    )
+    assert regime_keep_prior_market_mix(kept) == (
+        " · stock/crypto tied",
+        "tied",
+        50,
+    )
 
 
 def test_regime_keep_prior_bit_severity_and_clear(tmp_path: Path):
@@ -166,13 +176,39 @@ def test_regime_keep_prior_bit_severity_and_clear(tmp_path: Path):
         stock_close=500.0,
     )
     assert regime_keep_prior_sleeve_count(prior) == 1
+    assert regime_keep_prior_sleeve_counts(prior) == (0, 1)
     assert save_regime_snapshot(tmp_path, prior) is True
     empty = snapshot_dict(
         stock_regime=REGIME_UNKNOWN, crypto_regime=REGIME_UNKNOWN
     )
     assert save_regime_snapshot(tmp_path, empty) is False
     kept = load_regime_snapshot(tmp_path)
-    assert regime_keep_prior_bit(kept) == "keep prior · thin · 1"
+    # xang1234 #860: sole SPY names stock-only (not a dual-bench day).
+    assert regime_keep_prior_bit(kept) == (
+        "keep prior · thin · 1 · stock-only"
+    )
+    assert regime_keep_prior_market_mix(kept) == (
+        " · stock-only",
+        "stock-only",
+        100,
+    )
+
+    # Direct bit (no disk): sole BTC cannot look like a SPY day.
+    crypto_only = snapshot_dict(
+        stock_regime=REGIME_UNKNOWN,
+        crypto_regime=REGIME_ON,
+        crypto_close=90000.0,
+    )
+    crypto_only["empty_live_kept_at"] = "2026-12-08T00:00:00Z"
+    assert regime_keep_prior_sleeve_counts(crypto_only) == (1, 0)
+    assert regime_keep_prior_bit(crypto_only) == (
+        "keep prior · thin · 1 · crypto-only"
+    )
+    assert regime_keep_prior_market_mix(crypto_only) == (
+        " · crypto-only",
+        "crypto-only",
+        100,
+    )
 
     nxt = snapshot_dict(stock_regime=REGIME_OFF, crypto_regime=REGIME_ON)
     assert save_regime_snapshot(tmp_path, nxt) is True

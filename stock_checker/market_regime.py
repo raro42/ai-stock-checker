@@ -275,13 +275,23 @@ def _regime_sleeve_contentful(snap: dict[str, Any], *, side: str) -> bool:
     )
 
 
+def regime_keep_prior_sleeve_counts(snap: object) -> tuple[int, int]:
+    """``(crypto_n, stock_n)`` contentful SPY/BTC sleeves (0/1 each).
+
+    xang1234 #860 market-scoped digests peer (breadth/Charts keep-prior
+    mix). Display only.
+    """
+    if not isinstance(snap, dict):
+        return 0, 0
+    stock_n = int(_regime_sleeve_contentful(snap, side="stock"))
+    crypto_n = int(_regime_sleeve_contentful(snap, side="crypto"))
+    return crypto_n, stock_n
+
+
 def regime_keep_prior_sleeve_count(snap: object) -> int:
     """How many of SPY/BTC sleeves are contentful (0–2). Display only."""
-    if not isinstance(snap, dict):
-        return 0
-    return int(_regime_sleeve_contentful(snap, side="stock")) + int(
-        _regime_sleeve_contentful(snap, side="crypto")
-    )
+    crypto_n, stock_n = regime_keep_prior_sleeve_counts(snap)
+    return crypto_n + stock_n
 
 
 def regime_keep_prior_severity(n: object) -> str:
@@ -294,12 +304,41 @@ def regime_keep_prior_severity(n: object) -> str:
     return "ok"
 
 
+def regime_keep_prior_market_mix(
+    snap: object,
+) -> tuple[str, str, int | None]:
+    """Name stock|crypto ownership of a preserved regime snap (display only).
+
+    xang1234 #860 multi-market digest profiles + breadth/Charts keep-prior
+    peer: absolute ``keep prior · ok · N`` hid whether the preserve was
+    SPY-only, BTC-only, or both (cash pin ``US-only`` peer).
+
+    Returns ``(sfx, kind, lead_pct)``:
+    - sole → `` · stock-only`` / `` · crypto-only``
+    - dual → `` · stock/crypto tied`` (pct 50; each sleeve is one bench)
+
+    Silent when no contentful sleeve. Not a gate.
+    """
+    crypto_n, stock_n = regime_keep_prior_sleeve_counts(snap)
+    total = crypto_n + stock_n
+    if total <= 0:
+        return "", "", None
+    if stock_n > 0 and crypto_n <= 0:
+        return " · stock-only", "stock-only", 100
+    if crypto_n > 0 and stock_n <= 0:
+        return " · crypto-only", "crypto-only", 100
+    # Dual benches are always 1+1 → tied (no fractional sleeve weight).
+    return " · stock/crypto tied", "tied", 50
+
+
 def regime_keep_prior_bit(snap: object) -> Optional[str]:
     """Ops speak when empty-live stamped a contentful prior.
 
     xang1234 #847/#849 + portfolio AI: bare ``updated_at`` after preserve
     looked freshly live; stamp + sleeve count so friends see
     ``keep prior · thin|ok · N`` (cold/thin warn; display only).
+    xang1234 #860: also name stock|crypto sleeve ownership so absolute N
+    cannot hide a sole-BTC preserve as a dual-bench regime day.
     """
     if not isinstance(snap, dict):
         return None
@@ -310,7 +349,8 @@ def regime_keep_prior_bit(snap: object) -> Optional[str]:
         return None
     n = regime_keep_prior_sleeve_count(snap)
     sev = regime_keep_prior_severity(n)
-    return f"keep prior · {sev} · {n}"
+    mix_sfx, _, _ = regime_keep_prior_market_mix(snap)
+    return f"keep prior · {sev} · {n}{mix_sfx}"
 
 
 def _stamp_regime_empty_live_keep(path: Path, prior: dict[str, Any]) -> bool:
