@@ -2387,6 +2387,32 @@ def yahoo_empty_survivors(meta: Any) -> bool:
     return bool(meta.get("last_yahoo_prune_skipped"))
 
 
+def count_yahoo_mover_sleeve_counts(stocks: Any) -> tuple[int, int]:
+    """``(us_n, xetra_n)`` yahoo_mover rows by equity venue.
+
+    xang1234 #860 multi-market digest peer (breadth/Charts stock|crypto
+    keep-prior mix) + cash pin ``US-only``: absolute keep-prior N hid
+    whether the preserved movers sleeve was US-only, Xetra-only, or
+    mixed. ``.DE`` → Xetra; other yahoo_mover symbols → US. Non-dict /
+    non-mover rows never invent a count. Display only — not a gate.
+    """
+    from stock_checker.relative_strength import is_xetra_equity_symbol
+
+    if not isinstance(stocks, dict):
+        return 0, 0
+    us_n = xetra_n = 0
+    for sym, info in stocks.items():
+        if not isinstance(info, dict):
+            continue
+        if str(info.get("sector") or "") != "yahoo_mover":
+            continue
+        if is_xetra_equity_symbol(sym):
+            xetra_n += 1
+        else:
+            us_n += 1
+    return us_n, xetra_n
+
+
 def count_yahoo_mover_stocks(stocks: Any) -> int:
     """How many universe rows are tagged ``yahoo_mover`` (kept prior sleeve).
 
@@ -2394,16 +2420,42 @@ def count_yahoo_mover_stocks(stocks: Any) -> int:
     ``keep prior`` hid whether the movers sleeve still holds names or is a
     cold curated-only book (0). Bool/gap/non-dict rows never invent a count.
     """
-    if not isinstance(stocks, dict):
-        return 0
-    n = 0
-    for info in stocks.values():
-        if not isinstance(info, dict):
-            continue
-        if str(info.get("sector") or "") != "yahoo_mover":
-            continue
-        n += 1
-    return n
+    us_n, xetra_n = count_yahoo_mover_sleeve_counts(stocks)
+    return us_n + xetra_n
+
+
+def yahoo_keep_prior_market_mix(
+    stocks: Any,
+) -> tuple[str, str, int | None]:
+    """Name US|Xetra ownership of a preserved yahoo_mover sleeve (display).
+
+    xang1234 #860 multi-market digest profiles + breadth/Charts/regime/
+    opportunities keep-prior mix peer + cash pin ``US-only``: absolute
+    ``keep prior · ok · N`` hid whether the preserve was US-only,
+    Xetra-only, or mixed.
+
+    Returns ``(sfx, kind, lead_pct)``:
+    - sole → `` · US-only`` / `` · Xetra-only``
+    - dual lead → `` · US · N%`` / `` · Xetra · N%``
+    - tied → `` · US/Xetra tied`` (pct 50)
+
+    Silent when no yahoo_mover rows. Not a gate.
+    """
+    us_n, xetra_n = count_yahoo_mover_sleeve_counts(stocks)
+    total = us_n + xetra_n
+    if total <= 0:
+        return "", "", None
+    if us_n > 0 and xetra_n <= 0:
+        return " · US-only", "US-only", 100
+    if xetra_n > 0 and us_n <= 0:
+        return " · Xetra-only", "Xetra-only", 100
+    if us_n == xetra_n:
+        return " · US/Xetra tied", "tied", 50
+    if us_n > xetra_n:
+        pct = int(round(100.0 * float(us_n) / float(total)))
+        return f" · US · {pct}%", "US", pct
+    pct = int(round(100.0 * float(xetra_n) / float(total)))
+    return f" · Xetra · {pct}%", "Xetra", pct
 
 
 def count_universe_named_stocks(stocks: Any) -> int:

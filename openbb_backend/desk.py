@@ -29818,6 +29818,7 @@ def build_universe_discovery_glance(
         count_yahoo_mover_stocks,
         count_universe_named_stocks,
         yahoo_keep_prior_severity,
+        yahoo_keep_prior_market_mix,
         yahoo_keep_prior_book_share,
         yahoo_keep_prior_vs_book_lean,
         yahoo_keep_prior_vs_book_delta,
@@ -29877,6 +29878,7 @@ def build_universe_discovery_glance(
     screens_ok: int | None = None
     screens_failed: int | None = None
     uni_meta: dict[str, Any] | None = None
+    stocks: Any = None
     yahoo_prior_movers = 0
     yahoo_universe_named = 0
     if data_dir is not None:
@@ -30616,6 +30618,8 @@ def build_universe_discovery_glance(
     retry_held_plan = False
     yahoo_prior_severity = ""
     yahoo_prior_warn = False
+    yahoo_prior_market = ""
+    yahoo_prior_market_pct: int | None = None
     yahoo_prior_book_pct: int | None = None
     yahoo_prior_book_severity = ""
     yahoo_prior_book_warn = False
@@ -30923,16 +30927,21 @@ def build_universe_discovery_glance(
             # answered OK (console already prints N/M; glance was open).
             # Speak kept prior mover count + cold|thin|ok so bare
             # ``keep prior · N`` / ``ok · 1`` cannot hide a cold curated-only
-            # sleeve (0) or a fragile single-name preserve; of-book share
-            # so absolute ok·N cannot hide a thin/fat fraction of the named
-            # universe (count≠share); keep vs book lean so absolute ok +
-            # of book thin|fat cannot hide count↔share severity disagreement.
-            # xang1234 #847/#849 empty-live + cache-preserve magnitude /
-            # severity triad + portfolio AI speak-both-sides.
+            # sleeve (0) or a fragile single-name preserve; US|Xetra mix so
+            # absolute ok·N cannot hide a sole-Xetra preserve as a US movers
+            # day (#860 market-scoped digests + cash pin US-only peer);
+            # of-book share so absolute ok·N cannot hide a thin/fat fraction
+            # of the named universe (count≠share); keep vs book lean so
+            # absolute ok + of book thin|fat cannot hide count↔share severity
+            # disagreement. xang1234 #847/#849/#860 empty-live + cache-preserve
+            # magnitude / severity triad + portfolio AI speak-both-sides.
             prior_speak, yahoo_prior_severity, yahoo_prior_warn = (
                 yahoo_keep_prior_severity(yahoo_prior_movers)
             )
-            prior_bit = f"keep prior · {prior_speak}"
+            mix_sfx, yahoo_prior_market, yahoo_prior_market_pct = (
+                yahoo_keep_prior_market_mix(stocks)
+            )
+            prior_bit = f"keep prior · {prior_speak}{mix_sfx}"
             book_speak, yahoo_prior_book_pct, yahoo_prior_book_severity, yahoo_prior_book_warn = (
                 yahoo_keep_prior_book_share(
                     yahoo_prior_movers, yahoo_universe_named
@@ -31150,6 +31159,8 @@ def build_universe_discovery_glance(
         "yahoo_prior_movers": int(yahoo_prior_movers),
         "yahoo_prior_severity": yahoo_prior_severity or None,
         "yahoo_prior_warn": bool(yahoo_prior_warn),
+        "yahoo_prior_market": yahoo_prior_market or None,
+        "yahoo_prior_market_pct": yahoo_prior_market_pct,
         "yahoo_universe_named": int(yahoo_universe_named),
         "yahoo_prior_book_pct": yahoo_prior_book_pct,
         "yahoo_prior_book_severity": yahoo_prior_book_severity or None,

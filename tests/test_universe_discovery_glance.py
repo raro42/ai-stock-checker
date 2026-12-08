@@ -492,6 +492,9 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert g["yahoo_prior_movers"] == 2
     assert g["yahoo_prior_severity"] == "ok"
     assert g["yahoo_prior_warn"] is False
+    # AAPL+MSFT movers → US-only (#860 market mix; absolute N hid venue).
+    assert g["yahoo_prior_market"] == "US-only"
+    assert g["yahoo_prior_market_pct"] == 100
     # 2 movers / 3 named → of book fat · 67% (absolute ok hid stale-heavy book).
     assert g["yahoo_universe_named"] == 3
     assert g["yahoo_prior_book_pct"] == 67
@@ -519,7 +522,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert g["tone"] == "warn"
     assert "Yahoo fail" not in g["line_core"]
     assert (
-        "empty · 3/3 · keep prior · ok · 2 · of book fat · 67%"
+        "empty · 3/3 · keep prior · ok · 2 · US-only · of book fat · 67%"
         in g["line_core"]
     )
     assert "keep vs book" not in g["line_core"]
@@ -557,7 +560,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert due["yahoo_prior_vs_book_delta_lead_size"] == 2.03
     assert "Yahoo fail" not in due["line_core"]
     assert (
-        "empty · 3/3 · keep prior · ok · 2 · of book fat · 67%"
+        "empty · 3/3 · keep prior · ok · 2 · US-only · of book fat · 67%"
         in due["line_core"]
     )
     assert due["yahoo_prior_vs_book"] in due["line"]
@@ -573,7 +576,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert legacy["yahoo_failed"] is False
     assert "Yahoo fail" not in legacy["line_core"]
     assert (
-        "empty · 3/3 · keep prior · ok · 2 · of book fat · 67%"
+        "empty · 3/3 · keep prior · ok · 2 · US-only · of book fat · 67%"
         in legacy["line_core"]
     )
     assert legacy["yahoo_prior_vs_book"] in legacy["line"]
@@ -587,7 +590,11 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert bare["yahoo_empty_survivors"] is True
     assert bare["yahoo_prior_movers"] == 2
     assert bare["yahoo_prior_severity"] == "ok"
-    assert "empty · keep prior · ok · 2 · of book fat · 67%" in bare["line_core"]
+    assert bare["yahoo_prior_market"] == "US-only"
+    assert (
+        "empty · keep prior · ok · 2 · US-only · of book fat · 67%"
+        in bare["line_core"]
+    )
     assert bare["yahoo_prior_vs_book"] in bare["line"]
     assert "empty · 0/" not in bare["line_core"]
     assert "empty · 3/3" not in bare["line_core"]
@@ -601,14 +608,16 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert cold["yahoo_prior_movers"] == 0
     assert cold["yahoo_prior_severity"] == "cold"
     assert cold["yahoo_prior_warn"] is True
+    assert cold["yahoo_prior_market"] is None
     assert cold["yahoo_prior_book_pct"] is None
     assert cold["yahoo_prior_vs_book"] is None
     assert cold["yahoo_prior_vs_book_delta_pp"] is None
     assert cold["tone"] == "warn"
     assert "empty · keep prior · cold · 0" in cold["line_core"]
+    assert "US-only" not in cold["line_core"]
     assert "of book" not in cold["line_core"]
     assert "keep vs book" not in cold["line"]
-    # Single-name preserve speaks thin · 1 + of book fat · 50% (1/2) + clash + Δ thin.
+    # Single-name preserve speaks thin · 1 + US-only + of book fat · 50% (1/2).
     meta["stocks"] = {
         "AAPL": {"sector": "yahoo_mover", "exchange": "US"},
         "SAP.DE": {"sector": "curated", "exchange": "XETRA"},
@@ -621,6 +630,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert thin["yahoo_prior_movers"] == 1
     assert thin["yahoo_prior_severity"] == "thin"
     assert thin["yahoo_prior_warn"] is True
+    assert thin["yahoo_prior_market"] == "US-only"
     assert thin["yahoo_prior_book_pct"] == 50
     assert thin["yahoo_prior_book_severity"] == "fat"
     assert thin["yahoo_prior_vs_book"] == (
@@ -634,9 +644,44 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert thin["yahoo_prior_vs_book_delta_lead_size"] is None
     assert thin["yahoo_prior_vs_book_warn"] is True
     assert thin["tone"] == "warn"
-    assert "empty · keep prior · thin · 1 · of book fat · 50%" in thin["line_core"]
+    assert (
+        "empty · keep prior · thin · 1 · US-only · of book fat · 50%"
+        in thin["line_core"]
+    )
     assert thin["yahoo_prior_vs_book"] in thin["line"]
     assert "keep vs book" not in thin["line_core"]
+    # Sole-Xetra preserve names Xetra-only (not a silent US movers day).
+    meta["stocks"] = {
+        "SAP.DE": {"sector": "yahoo_mover", "exchange": "XETRA"},
+        "AAPL": {"sector": "curated", "exchange": "US"},
+    }
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps(meta), encoding="utf-8"
+    )
+    xetra_only = build_universe_discovery_glance(tmp_path, now=now)
+    assert xetra_only["yahoo_prior_movers"] == 1
+    assert xetra_only["yahoo_prior_severity"] == "thin"
+    assert xetra_only["yahoo_prior_market"] == "Xetra-only"
+    assert xetra_only["yahoo_prior_market_pct"] == 100
+    assert (
+        "empty · keep prior · thin · 1 · Xetra-only · of book fat · 50%"
+        in xetra_only["line_core"]
+    )
+    # Mixed US+Xetra movers speak lead % (absolute N hid venue ownership).
+    meta["stocks"] = {
+        "AAPL": {"sector": "yahoo_mover", "exchange": "US"},
+        "MSFT": {"sector": "yahoo_mover", "exchange": "US"},
+        "SAP.DE": {"sector": "yahoo_mover", "exchange": "XETRA"},
+    }
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps(meta), encoding="utf-8"
+    )
+    mixed = build_universe_discovery_glance(tmp_path, now=now)
+    assert mixed["yahoo_prior_movers"] == 3
+    assert mixed["yahoo_prior_severity"] == "ok"
+    assert mixed["yahoo_prior_market"] == "US"
+    assert mixed["yahoo_prior_market_pct"] == 67
+    assert "keep prior · ok · 3 · US · 67%" in mixed["line_core"]
     # Absolute ok · 2 of a large curated book speaks of book thin · 4% + clash + Δ wide.
     meta["stocks"] = {
         "AAPL": {"sector": "yahoo_mover", "exchange": "US"},
@@ -652,6 +697,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     thin_share = build_universe_discovery_glance(tmp_path, now=now)
     assert thin_share["yahoo_prior_movers"] == 2
     assert thin_share["yahoo_prior_severity"] == "ok"
+    assert thin_share["yahoo_prior_market"] == "US-only"
     assert thin_share["yahoo_universe_named"] == 50
     assert thin_share["yahoo_prior_book_pct"] == 4
     assert thin_share["yahoo_prior_book_severity"] == "thin"
@@ -673,7 +719,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert thin_share["yahoo_prior_vs_book_warn"] is True
     assert thin_share["tone"] == "warn"
     assert (
-        "empty · keep prior · ok · 2 · of book thin · 4%"
+        "empty · keep prior · ok · 2 · US-only · of book thin · 4%"
         in thin_share["line_core"]
     )
     assert thin_share["yahoo_prior_vs_book"] in thin_share["line"]
@@ -692,6 +738,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     aligned = build_universe_discovery_glance(tmp_path, now=now)
     assert aligned["yahoo_prior_movers"] == 2
     assert aligned["yahoo_prior_severity"] == "ok"
+    assert aligned["yahoo_prior_market"] == "US-only"
     assert aligned["yahoo_universe_named"] == 10
     assert aligned["yahoo_prior_book_pct"] == 20
     assert aligned["yahoo_prior_book_severity"] == "ok"
@@ -712,7 +759,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert aligned["yahoo_prior_vs_book_delta_lead_size_quieter_pct"] == 20
     assert aligned["yahoo_prior_vs_book_warn"] is False
     assert (
-        "empty · keep prior · ok · 2 · of book ok · 20%"
+        "empty · keep prior · ok · 2 · US-only · of book ok · 20%"
         in aligned["line_core"]
     )
     assert aligned["yahoo_prior_vs_book"] in aligned["line"]

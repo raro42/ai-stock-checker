@@ -1878,6 +1878,50 @@ def test_count_yahoo_mover_stocks_sector_only():
     )
 
 
+def test_yahoo_keep_prior_market_mix_us_xetra():
+    """xang1234 #860: absolute keep-prior N hid US|Xetra sleeve ownership."""
+    from stock_checker.yahoo_universe_discovery import (
+        count_yahoo_mover_sleeve_counts,
+        yahoo_keep_prior_market_mix,
+    )
+
+    assert count_yahoo_mover_sleeve_counts(None) == (0, 0)
+    assert yahoo_keep_prior_market_mix({}) == ("", "", None)
+    assert yahoo_keep_prior_market_mix(
+        {"AAPL": {"sector": "yahoo_mover"}, "SAP.DE": {"sector": "curated"}}
+    ) == (" · US-only", "US-only", 100)
+    assert yahoo_keep_prior_market_mix(
+        {"SAP.DE": {"sector": "yahoo_mover"}, "AAPL": {"sector": "curated"}}
+    ) == (" · Xetra-only", "Xetra-only", 100)
+    assert yahoo_keep_prior_market_mix(
+        {
+            "AAPL": {"sector": "yahoo_mover"},
+            "MSFT": {"sector": "yahoo_mover"},
+            "SAP.DE": {"sector": "yahoo_mover"},
+        }
+    ) == (" · US · 67%", "US", 67)
+    assert yahoo_keep_prior_market_mix(
+        {
+            "AAPL": {"sector": "yahoo_mover"},
+            "SAP.DE": {"sector": "yahoo_mover"},
+            "SIE.DE": {"sector": "yahoo_mover"},
+        }
+    ) == (" · Xetra · 67%", "Xetra", 67)
+    assert yahoo_keep_prior_market_mix(
+        {
+            "AAPL": {"sector": "yahoo_mover"},
+            "SAP.DE": {"sector": "yahoo_mover"},
+        }
+    ) == (" · US/Xetra tied", "tied", 50)
+    assert count_yahoo_mover_sleeve_counts(
+        {
+            "AAPL": {"sector": "yahoo_mover"},
+            "SAP.DE": {"sector": "yahoo_mover"},
+            "BAD": "not-a-dict",
+        }
+    ) == (1, 1)
+
+
 def test_fetch_yahoo_screen_403_is_empty_error(monkeypatch):
     import pytest
 
