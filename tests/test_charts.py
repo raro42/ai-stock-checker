@@ -2286,6 +2286,7 @@ def test_chart_keep_prior_bit_severity_and_glance():
     from openbb_backend.charts import (
         chart_keep_prior_bit,
         chart_keep_prior_book_share,
+        chart_keep_prior_kept_count,
         chart_keep_prior_market_mix,
         chart_keep_prior_severity,
         chart_keep_prior_sleeve_counts,
@@ -2311,6 +2312,11 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert chart_keep_prior_sleeve_counts(
         [{"empty_live_kept": True}]  # blank symbol → out
     ) == (0, 0)
+    assert chart_keep_prior_kept_count(None) == 0
+    assert chart_keep_prior_kept_count([]) == 0
+    assert chart_keep_prior_kept_count(
+        [{"empty_live_kept": True}, {"empty_live_kept": False}]
+    ) == 1
     assert chart_keep_prior_sleeve_counts(
         [
             {"symbol": "BTC-USD", "empty_live_kept": True},
@@ -2346,6 +2352,15 @@ def test_chart_keep_prior_bit_severity_and_glance():
             {"symbol": "VWCE.DE", "empty_live_kept": True},
         ]
     ) == (" · stock · 67%", "stock", 67)
+    # xang1234 #862: blank-symbol stamped panels → market unknown
+    # (no silent unlabeled equity bars day).
+    assert chart_keep_prior_market_mix(
+        [{"empty_live_kept": True}, {"symbol": "  ", "empty_live_kept": True}]
+    ) == (" · market unknown", "unknown", None)
+    assert chart_keep_prior_market_mix([]) == ("", "", None)
+    assert chart_keep_prior_market_mix(
+        [{"symbol": "SPY", "empty_live_kept": False}]
+    ) == ("", "", None)
 
     # xang1234 #860: US|Xetra among kept equity panels (crypto/blank out).
     assert chart_keep_prior_venue_counts(None) == (0, 0)
@@ -2589,9 +2604,11 @@ def test_chart_keep_prior_bit_severity_and_glance():
     )
     assert g_fresh["ready"] is True
     assert g_fresh["keep_prior_bit"] == (
-        "keep prior · ok · 2 · of book fat · 100%"
+        "keep prior · ok · 2 · market unknown · of book fat · 100%"
     )
-    assert g_fresh["line"] == "keep prior · ok · 2 · of book fat · 100%"
+    assert g_fresh["line"] == (
+        "keep prior · ok · 2 · market unknown · of book fat · 100%"
+    )
     assert g_fresh["bit_core"] == g_fresh["line"]
     assert g_fresh["keep_prior_vs_book"] == (
         "keep vs book clash · keep ok · book fat"
@@ -2614,7 +2631,7 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert "kb Δ lead" in g_fresh["lean_meta"]
     assert "kb Δ size" not in g_fresh["lean_meta"]
     assert g_fresh["bit"] == (
-        "keep prior · ok · 2 · of book fat · 100% · "
+        "keep prior · ok · 2 · market unknown · of book fat · 100% · "
         "keep vs book clash · keep ok · book fat · "
         "kb Δ wide · +100pp · kb lean vs Δ align · wide · "
         "kb Δ lead · keep"
@@ -2623,8 +2640,8 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert g_fresh["keep_prior_book_pct"] == 100
     assert g_fresh["keep_prior_book_severity"] == "fat"
     assert g_fresh["keep_prior_book_warn"] is True
-    # No symbols → market + venue mix silent (legacy panels).
-    assert g_fresh["keep_prior_market"] == ""
+    # Blank symbols → market unknown (#862); venue stays silent.
+    assert g_fresh["keep_prior_market"] == "unknown"
     assert g_fresh["keep_prior_market_pct"] is None
     assert g_fresh["keep_prior_venue"] == ""
     assert g_fresh["keep_prior_venue_pct"] is None
@@ -2698,8 +2715,9 @@ def test_chart_keep_prior_bit_severity_and_glance():
         [{"bar_freshness": "fresh", "empty_live_kept": True}]
     )
     assert g_thin["keep_prior_bit"] == (
-        "keep prior · thin · 1 · of book fat · 100%"
+        "keep prior · thin · 1 · market unknown · of book fat · 100%"
     )
+    assert g_thin["keep_prior_market"] == "unknown"
     assert g_thin["lean"].startswith(
         "keep vs book clash · keep thin · book fat"
     )
@@ -2721,8 +2739,9 @@ def test_chart_keep_prior_bit_severity_and_glance():
         ]
     )
     assert g_align["keep_prior_bit"] == (
-        "keep prior · ok · 2 · of book ok · 20%"
+        "keep prior · ok · 2 · market unknown · of book ok · 20%"
     )
+    assert g_align["keep_prior_market"] == "unknown"
     assert g_align["lean"] == (
         "keep vs book align · both ok · "
         "kb Δ wide · -60pp · kb lean vs Δ align · wide · "
@@ -2750,9 +2769,12 @@ def test_chart_keep_prior_bit_severity_and_glance():
         ]
     )
     assert g_mix["keep_prior_bit"] == (
-        "keep prior · thin · 1 · of book fat · 50%"
+        "keep prior · thin · 1 · market unknown · of book fat · 50%"
     )
-    assert "keep prior · thin · 1 · of book fat · 50%" in g_mix["bit_core"]
+    assert "keep prior · thin · 1 · market unknown · of book fat · 50%" in (
+        g_mix["bit_core"]
+    )
+    assert g_mix["keep_prior_market"] == "unknown"
     assert "1 bars stale" in g_mix["bit_core"]
     assert g_mix["keep_prior_book_pct"] == 50
     assert g_mix["keep_prior_book_severity"] == "fat"
@@ -2780,8 +2802,9 @@ def test_chart_keep_prior_bit_severity_and_glance():
         ]
     )
     assert g_thin_share["keep_prior_bit"] == (
-        "keep prior · thin · 1 · of book thin · 5%"
+        "keep prior · thin · 1 · market unknown · of book thin · 5%"
     )
+    assert g_thin_share["keep_prior_market"] == "unknown"
     assert g_thin_share["keep_prior_book_severity"] == "thin"
     assert g_thin_share["keep_prior_book_warn"] is True
     assert g_thin_share["lean"] == (

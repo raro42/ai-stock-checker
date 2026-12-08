@@ -789,6 +789,21 @@ def chart_keep_prior_sleeve_counts(
     return crypto_n, stock_n
 
 
+def chart_keep_prior_kept_count(panels: list[dict[str, Any]] | None) -> int:
+    """Count empty-live stamped relative-price panels (display magnitude).
+
+    Preserve magnitude ≠ classifiable stock|crypto sleeves — blank-symbol
+    stamped panels still count (xang1234 #862 / Yahoo blank-mover peer).
+    """
+    if not isinstance(panels, list):
+        return 0
+    return sum(
+        1
+        for p in panels
+        if isinstance(p, dict) and p.get("empty_live_kept")
+    )
+
+
 def chart_keep_prior_market_mix(
     panels: list[dict[str, Any]] | None,
 ) -> tuple[str, str, int | None]:
@@ -802,12 +817,18 @@ def chart_keep_prior_market_mix(
     - sole → `` · stock-only`` / `` · crypto-only``
     - dual lead → `` · stock · N%`` / `` · crypto · N%``
     - tied → `` · stock/crypto tied`` (pct 50)
+    - stamped panels present but no classifiable symbols →
+      `` · market unknown`` (xang1234 #862 / Yahoo·breadth·opportunities
+      venue-unknown peer: blank-symbol preserve must not look like a
+      quiet unlabeled equity bars day)
 
-    Silent when no classifiable kept symbols. Not a gate.
+    Silent when no stamped keep panels. Not a gate.
     """
     crypto_n, stock_n = chart_keep_prior_sleeve_counts(panels)
     total = crypto_n + stock_n
     if total <= 0:
+        if chart_keep_prior_kept_count(panels) > 0:
+            return " · market unknown", "unknown", None
         return "", "", None
     if stock_n > 0 and crypto_n <= 0:
         return " · stock-only", "stock-only", 100
@@ -1880,9 +1901,10 @@ def chart_price_bars_glance(
     n_spoken = n_aging + n_stale
     keep_bit = chart_keep_prior_bit(n_keep)
     keep_sev = chart_keep_prior_severity(n_keep) if n_keep else ""
-    # xang1234 #860: name stock|crypto of kept panels before of-book share
-    # so absolute N cannot hide a sole-crypto preserve as equity bars.
-    # Venue mix: stock|crypto alone hid sole-Xetra equity as US bars.
+    # xang1234 #860/#862: name stock|crypto of kept panels before of-book
+    # share so absolute N cannot hide a sole-crypto preserve as equity bars;
+    # blank-symbol stamped panels speak market unknown (no silent unlabeled
+    # equity day). Venue mix: stock|crypto alone hid sole-Xetra as US bars.
     mix_sfx, mix_kind, mix_pct = chart_keep_prior_market_mix(panels)
     venue_sfx, venue_kind, venue_pct = chart_keep_prior_venue_mix(panels)
     if keep_bit and mix_sfx:
