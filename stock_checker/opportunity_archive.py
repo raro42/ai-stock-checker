@@ -184,13 +184,18 @@ def opportunity_keep_prior_venue_mix(
     - sole → `` · US-only`` / `` · Xetra-only``
     - dual lead → `` · US · N%`` / `` · Xetra · N%``
     - tied → `` · US/Xetra tied`` (pct 50)
+    - equity sleeve rows present but no classifiable symbols →
+      `` · venue unknown`` (xang1234 #862 / breadth keep-prior peer:
+      blank-symbol stock-only must not read as a silent US ideas day)
 
-    Silent when no classifiable equity symbols (crypto-only / blank).
-    Not a gate.
+    Silent when no equity sleeve (crypto-only / empty). Not a gate.
     """
     us_n, xetra_n = opportunity_content_venue_counts(results)
     total = us_n + xetra_n
     if total <= 0:
+        _, stock_n = opportunity_content_sleeve_counts(results)
+        if stock_n > 0:
+            return " · venue unknown", "unknown", None
         return "", "", None
     if us_n > 0 and xetra_n <= 0:
         return " · US-only", "US-only", 100

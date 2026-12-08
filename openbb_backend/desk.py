@@ -1728,6 +1728,7 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
         # meters / 24× vs 3× across preserve vs damaged/ok (Mode A race≠mix).
         # #860 market mix: absolute ok·N hid sole-crypto preserve as equity ideas.
         # #860 venue mix: stock|crypto alone hid sole-Xetra equity as US ideas.
+        # #862 venue unknown: blank-symbol stock sleeve must not silent-default US.
         if (
             newest is not None
             and opportunity_publish_has_content(newest)

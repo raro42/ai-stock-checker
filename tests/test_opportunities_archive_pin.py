@@ -830,13 +830,55 @@ def test_opportunity_keep_prior_venue_mix_us_xetra() -> None:
             ],
         }
     ) == (" · Xetra · 67%", "Xetra", 67)
-    # Crypto-only / blank symbol → silent (no invent US).
+    # Crypto-only stays silent on equity venue (no invent US).
     assert opportunity_keep_prior_venue_mix(
         {"recommendations": [], "crypto_leaders": [{"symbol": "BTC-USD"}]}
     ) == ("", "", None)
-    assert opportunity_content_venue_counts(
-        {"recommendations": [{"symbol": ""}, {"symbol": "   "}], "crypto_leaders": []}
-    ) == (0, 0)
+    # Blank-symbol equity sleeve → venue unknown (xang1234 #862 /
+    # breadth keep-prior peer: stock-only must not silent-default US).
+    blank_equity = {
+        "recommendations": [{"symbol": ""}, {"symbol": "   "}, {}],
+        "crypto_leaders": [],
+    }
+    assert opportunity_content_venue_counts(blank_equity) == (0, 0)
+    assert opportunity_content_sleeve_counts(blank_equity) == (0, 3)
+    assert opportunity_keep_prior_venue_mix(blank_equity) == (
+        " · venue unknown",
+        "unknown",
+        None,
+    )
+    assert opportunity_keep_prior_market_mix(blank_equity) == (
+        " · stock-only",
+        "stock-only",
+        100,
+    )
+
+
+def test_resolve_empty_pin_keep_prior_venue_unknown_blank_symbols(
+    tmp_path: Path,
+) -> None:
+    """Blank-symbol equity preserve speaks venue unknown (xang1234 #862)."""
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    ideas = arch / "opportunities_20260101_120000.json"
+    ideas.write_text(
+        '{"recommendations":[{"symbol":""},{"symbol":"  "},{}],'
+        '"crypto_leaders":[],"stock_breakouts":[],"listed_funds":[]}'
+    )
+    empty = arch / "opportunities_20260201_120000.json"
+    empty.write_text(
+        '{"recommendations":[],"crypto_leaders":[],'
+        '"stock_breakouts":[],"listed_funds":[]}'
+    )
+    (arch / "opportunities_latest.json").symlink_to(empty.name)
+
+    res = resolve_opportunities_archive(tmp_path)
+    assert res["keep_prior_n"] == 3
+    assert res["keep_prior_severity"] == "ok"
+    assert res["keep_prior_market"] == "stock-only"
+    assert res["keep_prior_venue"] == "unknown"
+    assert res["keep_prior_venue_pct"] is None
+    assert "stock-only · venue unknown" in res["bit"]
 
 
 def test_resolve_empty_pin_keep_prior_ok_multi(tmp_path: Path) -> None:
