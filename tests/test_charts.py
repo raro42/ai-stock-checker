@@ -2285,6 +2285,7 @@ def test_chart_keep_prior_bit_severity_and_glance():
     """xang1234 #849: stamped panel count speaks keep prior on Charts glance."""
     from openbb_backend.charts import (
         chart_keep_prior_bit,
+        chart_keep_prior_book_share,
         chart_keep_prior_severity,
         chart_price_bars_glance,
     )
@@ -2296,7 +2297,34 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert chart_keep_prior_bit(1) == "keep prior · thin · 1"
     assert chart_keep_prior_bit(3) == "keep prior · ok · 3"
 
+    assert chart_keep_prior_book_share(0, 10) == ("", None, "", False)
+    assert chart_keep_prior_book_share(2, 0) == ("", None, "", False)
+    assert chart_keep_prior_book_share(None, 10) == ("", None, "", False)
+    assert chart_keep_prior_book_share(2, None) == ("", None, "", False)
+    assert chart_keep_prior_book_share(True, 10) == ("", None, "", False)
+    assert chart_keep_prior_book_share(2, True) == ("", None, "", False)
+    assert chart_keep_prior_book_share(2, 50) == (
+        "of book thin · 4%",
+        4,
+        "thin",
+        True,
+    )
+    assert chart_keep_prior_book_share(2, 10) == (
+        "of book ok · 20%",
+        20,
+        "ok",
+        False,
+    )
+    assert chart_keep_prior_book_share(2, 2) == (
+        "of book fat · 100%",
+        100,
+        "fat",
+        True,
+    )
+    assert chart_keep_prior_book_share(5, 2)[1] == 100
+
     # Fresh-looking last bars still speak keep-prior when stamped.
+    # 2/2 kept → of book fat (absolute ok·N hid all-preserved book).
     g_fresh = chart_price_bars_glance(
         [
             {
@@ -2310,27 +2338,53 @@ def test_chart_keep_prior_bit_severity_and_glance():
         ]
     )
     assert g_fresh["ready"] is True
-    assert g_fresh["keep_prior_bit"] == "keep prior · ok · 2"
-    assert g_fresh["line"] == "keep prior · ok · 2"
-    assert g_fresh["tone"] == "ok"
+    assert g_fresh["keep_prior_bit"] == (
+        "keep prior · ok · 2 · of book fat · 100%"
+    )
+    assert g_fresh["line"] == "keep prior · ok · 2 · of book fat · 100%"
+    assert g_fresh["tone"] == "warn"
+    assert g_fresh["keep_prior_book_pct"] == 100
+    assert g_fresh["keep_prior_book_severity"] == "fat"
+    assert g_fresh["keep_prior_book_warn"] is True
 
     g_thin = chart_price_bars_glance(
         [{"bar_freshness": "fresh", "empty_live_kept": True}]
     )
-    assert g_thin["keep_prior_bit"] == "keep prior · thin · 1"
+    assert g_thin["keep_prior_bit"] == (
+        "keep prior · thin · 1 · of book fat · 100%"
+    )
     assert g_thin["tone"] == "warn"
     assert g_thin["keep_prior_warn"] is True
 
-    # Aging/stale book prepends keep-prior onto the freshness core.
+    # Aging/stale book prepends keep-prior + of-book onto the freshness core.
+    # 1/2 = 50% hits fat floor (Yahoo of-book peer: ≥50% warns).
     g_mix = chart_price_bars_glance(
         [
             {"bar_freshness": "stale", "empty_live_kept": True},
             {"bar_freshness": "fresh", "empty_live_kept": False},
         ]
     )
-    assert g_mix["keep_prior_bit"] == "keep prior · thin · 1"
-    assert "keep prior · thin · 1" in g_mix["bit_core"]
+    assert g_mix["keep_prior_bit"] == (
+        "keep prior · thin · 1 · of book fat · 50%"
+    )
+    assert "keep prior · thin · 1 · of book fat · 50%" in g_mix["bit_core"]
     assert "1 bars stale" in g_mix["bit_core"]
+    assert g_mix["keep_prior_book_pct"] == 50
+    assert g_mix["keep_prior_book_severity"] == "fat"
+
+    # Thin sleeve of a large relative-price book.
+    g_thin_share = chart_price_bars_glance(
+        [{"bar_freshness": "fresh", "empty_live_kept": True}]
+        + [
+            {"bar_freshness": "fresh", "empty_live_kept": False}
+            for _ in range(19)
+        ]
+    )
+    assert g_thin_share["keep_prior_bit"] == (
+        "keep prior · thin · 1 · of book thin · 5%"
+    )
+    assert g_thin_share["keep_prior_book_severity"] == "thin"
+    assert g_thin_share["keep_prior_book_warn"] is True
 
     # No stamp stays quiet on keep-prior.
     g_quiet = chart_price_bars_glance(
@@ -2338,6 +2392,7 @@ def test_chart_keep_prior_bit_severity_and_glance():
     )
     assert g_quiet["ready"] is False
     assert g_quiet.get("keep_prior_bit", "") == ""
+    assert g_quiet.get("keep_prior_book_pct") is None
 
 
 def test_price_history_contentful_clears_keep_prior_stamp(

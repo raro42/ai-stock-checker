@@ -728,6 +728,9 @@ CHART_AGING_STALE_DELTA_THIN_PP = 10.0
 # xang1234 #847/#849 empty-live keep-prior magnitude (breadth/regime peer):
 # stamped panels kept when Yahoo returns empty → cold 0 · thin 1 · ok ≥2.
 CHART_KEEP_PRIOR_OK_MIN = 2
+# Of-book share: keep panels ÷ relative-price panels (Yahoo of-book peer).
+CHART_KEEP_PRIOR_BOOK_THIN_MAX_PCT = 10
+CHART_KEEP_PRIOR_BOOK_FAT_MIN_PCT = 50
 
 
 def chart_keep_prior_severity(n: object) -> str:
@@ -752,6 +755,47 @@ def chart_keep_prior_bit(n: object) -> str | None:
         return None
     sev = chart_keep_prior_severity(count)
     return f"keep prior · {sev} · {count}"
+
+
+def chart_keep_prior_book_share(
+    prior: object,
+    total: object,
+    *,
+    thin_max_pct: int = CHART_KEEP_PRIOR_BOOK_THIN_MAX_PCT,
+    fat_min_pct: int = CHART_KEEP_PRIOR_BOOK_FAT_MIN_PCT,
+) -> tuple[str, int | None, str, bool]:
+    """Of-book share for Charts empty-live keep-prior magnitude.
+
+    Returns ``(speak, pct, severity, warn)``. Silent when prior ≤0 (cold
+    already covers) or total missing/0 (no invent 0% / True→1%). Speak
+    ``of book thin|ok|fat · N%`` — absolute ok·N hid a thin sleeve of a
+    large relative-price book or a fat all-preserved book after empty
+    Yahoo (Yahoo #849 of-book + opportunities of-archive + portfolio AI
+    count≠share). Thin (<thin_max) and fat (≥fat_min) warn; mid ok calm.
+    """
+    from stock_checker.technical_indicators import coerce_nonneg_int
+
+    n = coerce_nonneg_int(prior)
+    book = coerce_nonneg_int(total)
+    if n is None or n <= 0 or book is None or book <= 0:
+        return "", None, "", False
+    if n > book:
+        n = book
+    pct = int(round(100.0 * float(n) / float(book)))
+    thin_ceil = coerce_nonneg_int(thin_max_pct)
+    if thin_ceil is None:
+        thin_ceil = CHART_KEEP_PRIOR_BOOK_THIN_MAX_PCT
+    fat_floor = coerce_nonneg_int(fat_min_pct)
+    if fat_floor is None or fat_floor < 1:
+        fat_floor = CHART_KEEP_PRIOR_BOOK_FAT_MIN_PCT
+    if thin_ceil >= fat_floor:
+        thin_ceil = CHART_KEEP_PRIOR_BOOK_THIN_MAX_PCT
+        fat_floor = CHART_KEEP_PRIOR_BOOK_FAT_MIN_PCT
+    if pct < thin_ceil:
+        return f"of book thin · {pct}%", pct, "thin", True
+    if pct >= fat_floor:
+        return f"of book fat · {pct}%", pct, "fat", True
+    return f"of book ok · {pct}%", pct, "ok", False
 
 
 def chart_cache_empty_live_kept(cached: object) -> bool:
@@ -1513,13 +1557,17 @@ def chart_price_bars_glance(
         "keep_prior_n": 0,
         "keep_prior_severity": "",
         "keep_prior_warn": False,
+        "keep_prior_book_pct": None,
+        "keep_prior_book_severity": "",
+        "keep_prior_book_warn": False,
     }
     if not isinstance(panels, list) or not panels:
         return empty
-    n_fresh = n_aging = n_stale = n_keep = 0
+    n_fresh = n_aging = n_stale = n_keep = n_total = 0
     for p in panels:
         if not isinstance(p, dict):
             continue
+        n_total += 1
         if p.get("empty_live_kept"):
             n_keep += 1
         band = str(p.get("bar_freshness") or "")
@@ -1533,7 +1581,12 @@ def chart_price_bars_glance(
     n_spoken = n_aging + n_stale
     keep_bit = chart_keep_prior_bit(n_keep)
     keep_sev = chart_keep_prior_severity(n_keep) if n_keep else ""
-    keep_warn = keep_sev in {"cold", "thin"}
+    book_speak, book_pct, book_sev, book_warn = chart_keep_prior_book_share(
+        n_keep, n_total
+    )
+    if keep_bit and book_speak:
+        keep_bit = f"{keep_bit} · {book_speak}"
+    keep_warn = keep_sev in {"cold", "thin"} or book_warn
     if n_panels <= 0 or n_spoken <= 0:
         # Empty-live keep-prior still speaks when all last-bars look fresh
         # (preserve stamp ≠ bar-age band — breadth/regime peer).
@@ -1551,6 +1604,9 @@ def chart_price_bars_glance(
                 "keep_prior_n": n_keep,
                 "keep_prior_severity": keep_sev,
                 "keep_prior_warn": keep_warn,
+                "keep_prior_book_pct": book_pct,
+                "keep_prior_book_severity": book_sev,
+                "keep_prior_book_warn": book_warn,
             }
         return {**empty, "n_panels": n_panels, "n_fresh": n_fresh}
     if n_aging and n_stale:
@@ -1838,6 +1894,9 @@ def chart_price_bars_glance(
         "keep_prior_n": n_keep,
         "keep_prior_severity": keep_sev,
         "keep_prior_warn": keep_warn,
+        "keep_prior_book_pct": book_pct,
+        "keep_prior_book_severity": book_sev,
+        "keep_prior_book_warn": book_warn,
     }
 
 
