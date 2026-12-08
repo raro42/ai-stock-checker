@@ -725,6 +725,41 @@ CHART_SPOKEN_VS_FRESH_DELTA_THIN_PP = 10.0
 # aging% − stale% after severity lean (spoken/fresh share Δ parity; ``as Δ`` prefix).
 CHART_AGING_STALE_DELTA_WIDE_PP = 20.0
 CHART_AGING_STALE_DELTA_THIN_PP = 10.0
+# xang1234 #847/#849 empty-live keep-prior magnitude (breadth/regime peer):
+# stamped panels kept when Yahoo returns empty → cold 0 · thin 1 · ok ≥2.
+CHART_KEEP_PRIOR_OK_MIN = 2
+
+
+def chart_keep_prior_severity(n: object) -> str:
+    """cold|thin|ok for preserved chart panel count (display only)."""
+    count = _chart_count(n, default=0)
+    if count <= 0:
+        return "cold"
+    if count < CHART_KEEP_PRIOR_OK_MIN:
+        return "thin"
+    return "ok"
+
+
+def chart_keep_prior_bit(n: object) -> str | None:
+    """Speak when empty-live stamped relative-price panels.
+
+    xang1234 #847/#849 + portfolio AI + breadth/regime peer: bare preserved
+    ``chart_bars`` looked freshly live after empty Yahoo; stamp + panel count
+    so friends see ``keep prior · thin|ok · N`` (cold/thin warn; display only).
+    """
+    count = _chart_count(n, default=0)
+    if count <= 0:
+        return None
+    sev = chart_keep_prior_severity(count)
+    return f"keep prior · {sev} · {count}"
+
+
+def chart_cache_empty_live_kept(cached: object) -> bool:
+    """True when chart_bars JSON carries a non-empty empty-live stamp."""
+    if not isinstance(cached, dict):
+        return False
+    kept_at = cached.get("empty_live_kept_at")
+    return isinstance(kept_at, str) and bool(kept_at.strip())
 
 
 def chart_price_bars_vs_fresh(
@@ -1474,13 +1509,19 @@ def chart_price_bars_glance(
         "aging_stale_delta_lead_size_quieter": None,
         "delta_lead_size_moods": "",
         "delta_lead_size_moods_warn": False,
+        "keep_prior_bit": "",
+        "keep_prior_n": 0,
+        "keep_prior_severity": "",
+        "keep_prior_warn": False,
     }
     if not isinstance(panels, list) or not panels:
         return empty
-    n_fresh = n_aging = n_stale = 0
+    n_fresh = n_aging = n_stale = n_keep = 0
     for p in panels:
         if not isinstance(p, dict):
             continue
+        if p.get("empty_live_kept"):
+            n_keep += 1
         band = str(p.get("bar_freshness") or "")
         if band == "fresh":
             n_fresh += 1
@@ -1490,7 +1531,27 @@ def chart_price_bars_glance(
             n_stale += 1
     n_panels = n_fresh + n_aging + n_stale
     n_spoken = n_aging + n_stale
+    keep_bit = chart_keep_prior_bit(n_keep)
+    keep_sev = chart_keep_prior_severity(n_keep) if n_keep else ""
+    keep_warn = keep_sev in {"cold", "thin"}
     if n_panels <= 0 or n_spoken <= 0:
+        # Empty-live keep-prior still speaks when all last-bars look fresh
+        # (preserve stamp ≠ bar-age band — breadth/regime peer).
+        if keep_bit:
+            return {
+                **empty,
+                "ready": True,
+                "bit": keep_bit,
+                "bit_core": keep_bit,
+                "line": keep_bit,
+                "tone": "warn" if keep_warn else "ok",
+                "n_panels": n_panels,
+                "n_fresh": n_fresh,
+                "keep_prior_bit": keep_bit,
+                "keep_prior_n": n_keep,
+                "keep_prior_severity": keep_sev,
+                "keep_prior_warn": keep_warn,
+            }
         return {**empty, "n_panels": n_panels, "n_fresh": n_fresh}
     if n_aging and n_stale:
         count_bit = f"{n_aging} aging · {n_stale} stale"
@@ -1498,6 +1559,8 @@ def chart_price_bars_glance(
         count_bit = f"{n_stale} bars stale"
     else:
         count_bit = f"{n_aging} bars aging"
+    if keep_bit:
+        count_bit = f"{keep_bit} · {count_bit}"
     spoken_share_pct = round(100.0 * n_spoken / n_panels, 1)
     if spoken_share_pct >= CHART_BARS_SPOKEN_SHARE_HOT:
         spoken_share_severity = "hot"
@@ -1685,7 +1748,7 @@ def chart_price_bars_glance(
     lean = " · ".join(lean_parts)
     bit = f"{bit_core} · {lean}" if lean else bit_core
     tone = "flat"
-    if n_stale or spoken_share_severity == "hot":
+    if n_stale or spoken_share_severity == "hot" or keep_warn:
         tone = "warn"
     elif n_aging:
         tone = "aging"
@@ -1709,6 +1772,7 @@ def chart_price_bars_glance(
         or as_lean_warn
         or as_lean_vs_delta_warn
         or size_moods_warn
+        or keep_warn
     )
     return {
         "ready": True,
@@ -1770,6 +1834,10 @@ def chart_price_bars_glance(
         "aging_stale_delta_lead_size_quieter": as_d_quieter,
         "delta_lead_size_moods": size_moods,
         "delta_lead_size_moods_warn": size_moods_warn,
+        "keep_prior_bit": keep_bit or "",
+        "keep_prior_n": n_keep,
+        "keep_prior_severity": keep_sev,
+        "keep_prior_warn": keep_warn,
     }
 
 
@@ -1858,26 +1926,50 @@ def fetch_price_history(
     cleaned = _dedupe_daily_chart_points(parsed, interval=interval)
     fetched_at = _coerce_chart_fetched_at(cached.get("fetched_at"))
 
+    def _write_cache(
+        points: list[dict[str, Any]],
+        *,
+        fetched_at_val: float,
+        empty_live_kept_at: str | None = None,
+    ) -> None:
+        payload: dict[str, Any] = {
+            "symbol": symbol,
+            "interval": interval,
+            "fetched_at": fetched_at_val,
+            "points": points,
+        }
+        if empty_live_kept_at:
+            payload["empty_live_kept_at"] = empty_live_kept_at
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(payload) + "\n")
+        except OSError:
+            return
+
     def _rewrite_collapsed_cache(points: list[dict[str, Any]]) -> None:
         # Persist honest series when read-side collapse dropped phantoms
         # (xang1234 #847 keep cache keys consistent after repair).
+        # Keep any empty-live stamp already on disk (TTL hit ≠ new preserve).
         if len(points) >= len(parsed) or fetched_at is None:
             return
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(
-                json.dumps(
-                    {
-                        "symbol": symbol,
-                        "interval": interval,
-                        "fetched_at": fetched_at,
-                        "points": points,
-                    }
-                )
-                + "\n"
-            )
-        except OSError:
+        kept = cached.get("empty_live_kept_at") if isinstance(cached, dict) else None
+        kept_s = (
+            str(kept).strip()
+            if isinstance(kept, str) and kept.strip()
+            else None
+        )
+        _write_cache(points, fetched_at_val=fetched_at, empty_live_kept_at=kept_s)
+
+    def _stamp_empty_live_keep(points: list[dict[str, Any]]) -> None:
+        # xang1234 #847/#849: stamp keep-prior without bumping fetched_at so
+        # Charts cannot read a preserved series as a fresh Yahoo publish
+        # (breadth/regime empty-live peer).
+        if not points or fetched_at is None:
             return
+        kept_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        _write_cache(
+            points, fetched_at_val=fetched_at, empty_live_kept_at=kept_at
+        )
 
     if (
         cached.get("symbol") == symbol
@@ -1903,24 +1995,18 @@ def fetch_price_history(
         )
         points = _chart_points_from_hist(hist, interval=interval)
         if points:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(
-                json.dumps(
-                    {
-                        "symbol": symbol,
-                        "interval": interval,
-                        "fetched_at": time.time(),
-                        "points": points,
-                    }
-                )
-                + "\n"
-            )
+            # Contentful live write clears empty-live stamp (fresh publish).
+            _write_cache(points, fetched_at_val=time.time())
             return points
         # xang1234 #847: incomplete/empty live must not wipe a usable
         # cache (fundamentals preserve-existing peer — blank Yahoo ≠
         # invent a calm empty chart when collapsed points remain).
+        if cleaned:
+            _stamp_empty_live_keep(cleaned)
         return cleaned
     except Exception:
+        if cleaned:
+            _stamp_empty_live_keep(cleaned)
         return cleaned
 
 
@@ -1994,6 +2080,12 @@ def build_price_panels(
             continue
         last = indexed[-1]
         bar_meta = chart_last_bar_meta(indexed)
+        # xang1234 #847/#849: empty-live stamp on chart_bars → panel flag
+        # for book-level keep-prior glance (breadth/regime peer).
+        cache_path = _cache_path(data_dir, sym, interval="1d")
+        kept = False
+        if cache_path is not None:
+            kept = chart_cache_empty_live_kept(_load_json(cache_path, {}))
         panels.append(
             {
                 "symbol": sym,
@@ -2001,6 +2093,7 @@ def build_price_panels(
                 "points": indexed,
                 "last": last["close"],
                 "change_pct": round(last["rebased"] - 100, 2),
+                "empty_live_kept": kept,
                 **bar_meta,
             }
         )

@@ -2243,13 +2243,14 @@ def test_price_history_empty_live_preserves_cleaned_cache(
     cache = tmp_path / "chart_bars"
     cache.mkdir()
     path = cache / "AAPL.json"
+    stale_fetched = time.time() - 7 * 3600
     path.write_text(
         json.dumps(
             {
                 "symbol": "AAPL",
                 "interval": "1d",
                 # Expired so live path runs.
-                "fetched_at": time.time() - 7 * 3600,
+                "fetched_at": stale_fetched,
                 "points": [
                     {"t": "2024-01-01T00:00:00Z", "close": 9.0},
                     {"t": "2024-01-02T00:00:00Z", "close": 10.0},
@@ -2272,10 +2273,120 @@ def test_price_history_empty_live_preserves_cleaned_cache(
     )
     pts = fetch_price_history("AAPL", tmp_path, live=True)
     assert [p["close"] for p in pts] == [9.0, 10.5]
-    # Disk cache must stay (no blank overwrite).
+    # Disk cache must stay (no blank overwrite) + stamp keep-prior.
     on_disk = json.loads(path.read_text())
-    assert len(on_disk["points"]) == 3
-    assert on_disk["fetched_at"] < time.time() - 3600
+    assert [p["close"] for p in on_disk["points"]] == [9.0, 10.5]
+    assert on_disk["fetched_at"] == stale_fetched
+    assert isinstance(on_disk.get("empty_live_kept_at"), str)
+    assert on_disk["empty_live_kept_at"]
+
+
+def test_chart_keep_prior_bit_severity_and_glance():
+    """xang1234 #849: stamped panel count speaks keep prior on Charts glance."""
+    from openbb_backend.charts import (
+        chart_keep_prior_bit,
+        chart_keep_prior_severity,
+        chart_price_bars_glance,
+    )
+
+    assert chart_keep_prior_severity(0) == "cold"
+    assert chart_keep_prior_severity(1) == "thin"
+    assert chart_keep_prior_severity(2) == "ok"
+    assert chart_keep_prior_bit(0) is None
+    assert chart_keep_prior_bit(1) == "keep prior · thin · 1"
+    assert chart_keep_prior_bit(3) == "keep prior · ok · 3"
+
+    # Fresh-looking last bars still speak keep-prior when stamped.
+    g_fresh = chart_price_bars_glance(
+        [
+            {
+                "bar_freshness": "fresh",
+                "empty_live_kept": True,
+            },
+            {
+                "bar_freshness": "fresh",
+                "empty_live_kept": True,
+            },
+        ]
+    )
+    assert g_fresh["ready"] is True
+    assert g_fresh["keep_prior_bit"] == "keep prior · ok · 2"
+    assert g_fresh["line"] == "keep prior · ok · 2"
+    assert g_fresh["tone"] == "ok"
+
+    g_thin = chart_price_bars_glance(
+        [{"bar_freshness": "fresh", "empty_live_kept": True}]
+    )
+    assert g_thin["keep_prior_bit"] == "keep prior · thin · 1"
+    assert g_thin["tone"] == "warn"
+    assert g_thin["keep_prior_warn"] is True
+
+    # Aging/stale book prepends keep-prior onto the freshness core.
+    g_mix = chart_price_bars_glance(
+        [
+            {"bar_freshness": "stale", "empty_live_kept": True},
+            {"bar_freshness": "fresh", "empty_live_kept": False},
+        ]
+    )
+    assert g_mix["keep_prior_bit"] == "keep prior · thin · 1"
+    assert "keep prior · thin · 1" in g_mix["bit_core"]
+    assert "1 bars stale" in g_mix["bit_core"]
+
+    # No stamp stays quiet on keep-prior.
+    g_quiet = chart_price_bars_glance(
+        [{"bar_freshness": "fresh", "empty_live_kept": False}]
+    )
+    assert g_quiet["ready"] is False
+    assert g_quiet.get("keep_prior_bit", "") == ""
+
+
+def test_price_history_contentful_clears_keep_prior_stamp(
+    tmp_path: Path, monkeypatch
+):
+    """Fresh Yahoo publish clears empty-live keep-prior stamp on chart_bars."""
+    import pandas as pd
+
+    from openbb_backend.charts import (
+        chart_cache_empty_live_kept,
+        fetch_price_history,
+    )
+
+    cache = tmp_path / "chart_bars"
+    cache.mkdir()
+    path = cache / "MSFT.json"
+    path.write_text(
+        json.dumps(
+            {
+                "symbol": "MSFT",
+                "interval": "1d",
+                "fetched_at": time.time() - 7 * 3600,
+                "empty_live_kept_at": "2026-12-08T00:00:00Z",
+                "points": [
+                    {"t": "2024-01-01T00:00:00Z", "close": 1.0},
+                    {"t": "2024-01-02T00:00:00Z", "close": 2.0},
+                ],
+            }
+        )
+        + "\n"
+    )
+
+    def _ok_hist(symbol, period="3mo", interval="1d"):
+        return pd.DataFrame(
+            {"Close": [10.0, 11.0, 12.0]},
+            index=pd.to_datetime(
+                ["2024-06-01", "2024-06-02", "2024-06-03"]
+            ),
+        )
+
+    monkeypatch.setattr(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        _ok_hist,
+    )
+    pts = fetch_price_history("MSFT", tmp_path, live=True)
+    assert len(pts) >= 2
+    on_disk = json.loads(path.read_text())
+    assert "empty_live_kept_at" not in on_disk
+    assert chart_cache_empty_live_kept(on_disk) is False
 
 
 def test_price_history_lean_fallback_non_object_cache(tmp_path: Path, monkeypatch):
