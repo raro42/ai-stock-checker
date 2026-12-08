@@ -1198,6 +1198,121 @@ def cleanup_old_chart_bars(
     return out
 
 
+def chart_bars_prune_bit(
+    removed: object = 0,
+    protected: object = 0,
+) -> tuple[str, bool]:
+    """Speak last chart_bars age prune (display only).
+
+    xang1234 #867/#868/#869 storage prune CLI / run retention adapted as
+    Charts glance honesty after silent GC: ``bars prune · N removed`` and/or
+    ``M protected`` so friends see what age prune did (and that empty-live
+    stamps survived). Quiet when both counts are 0/unrefusable; ``protected``
+    warns. Bool counts refuse (never ``True→1 removed``). Not a gate.
+    """
+    rem = _chart_count(removed, 0)
+    prot = _chart_count(protected, 0)
+    if rem <= 0 and prot <= 0:
+        return "", False
+    parts = ["bars prune"]
+    if rem > 0:
+        parts.append(f"{rem} removed")
+    if prot > 0:
+        parts.append(f"{prot} protected")
+    return " · ".join(parts), prot > 0
+
+
+def write_chart_bars_prune_stamp(
+    data_dir: Path | str,
+    result: dict[str, int],
+    *,
+    ts: float | None = None,
+) -> None:
+    """Persist last prune counts under ``chart_bars/.last_prune`` (JSON)."""
+    root = Path(data_dir) / "chart_bars"
+    stamp = root / CHART_BARS_PRUNE_STAMP
+    when = time.time() if ts is None else float(ts)
+    payload = {
+        "ts": when,
+        "removed": int(result.get("removed") or 0),
+        "protected": int(result.get("protected") or 0),
+        "candidates": int(result.get("candidates") or 0),
+    }
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        stamp.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def read_chart_bars_prune_stamp(
+    data_dir: Path | str,
+) -> dict[str, int]:
+    """Last prune counts from stamp, or zeros when missing/legacy/malformed.
+
+    Legacy stamps were a bare unix epoch line (no counts) — treat as quiet
+    so an old throttle file cannot invent ``1 removed``.
+    """
+    empty = {"removed": 0, "protected": 0, "candidates": 0}
+    stamp = Path(data_dir) / "chart_bars" / CHART_BARS_PRUNE_STAMP
+    try:
+        text = stamp.read_text(encoding="utf-8").strip()
+    except OSError:
+        return dict(empty)
+    if not text:
+        return dict(empty)
+    try:
+        doc = json.loads(text)
+    except json.JSONDecodeError:
+        return dict(empty)
+    if not isinstance(doc, dict):
+        return dict(empty)
+    return {
+        "removed": _chart_count(doc.get("removed"), 0),
+        "protected": _chart_count(doc.get("protected"), 0),
+        "candidates": _chart_count(doc.get("candidates"), 0),
+    }
+
+
+def attach_chart_bars_prune_to_glance(
+    glance: dict[str, Any] | None,
+    prune: dict[str, int] | None,
+) -> dict[str, Any]:
+    """Merge last bars-prune speak into ``price_bars_glance`` (display only).
+
+    Appends ``bars prune · …`` after freshness / keep-prior meters so existing
+    prefixes stay stable; prune-only (empty panels) still makes the glance
+    ready. Protected empty-live counts escalate tone to warn.
+    """
+    base: dict[str, Any] = dict(glance) if isinstance(glance, dict) else {}
+    rem = _chart_count((prune or {}).get("removed"), 0) if prune else 0
+    prot = _chart_count((prune or {}).get("protected"), 0) if prune else 0
+    bit, warn = chart_bars_prune_bit(rem, prot)
+    base["prune_bit"] = bit
+    base["prune_warn"] = warn
+    base["prune_removed"] = rem
+    base["prune_protected"] = prot
+    if not bit:
+        return base
+    line = str(base.get("line") or base.get("bit_core") or base.get("bit") or "")
+    bit_core = str(base.get("bit_core") or line)
+    full_bit = str(base.get("bit") or bit_core)
+    joined_line = f"{line} · {bit}" if line else bit
+    joined_core = f"{bit_core} · {bit}" if bit_core else bit
+    joined_full = f"{full_bit} · {bit}" if full_bit else bit
+    tone = str(base.get("tone") or "flat")
+    if warn and tone != "warn":
+        tone = "warn"
+    return {
+        **base,
+        "ready": True,
+        "line": joined_line,
+        "bit_core": joined_core,
+        "bit": joined_full,
+        "tone": tone,
+    }
+
+
 def maybe_cleanup_old_chart_bars(
     data_dir: Path | str,
     *,
@@ -1207,9 +1322,10 @@ def maybe_cleanup_old_chart_bars(
 ) -> dict[str, int] | None:
     """Throttle-apply chart_bars age prune (Charts payload hook).
 
-    Writes ``chart_bars/.last_prune`` after a real attempt so desk reloads
-    do not seq-scan hundreds of cache files every request. Returns the
-    cleanup counts, or ``None`` when the interval is not due.
+    Writes ``chart_bars/.last_prune`` (JSON counts) after a real attempt so
+    desk reloads do not seq-scan hundreds of cache files every request and
+    Charts glance can speak the last GC. Returns the cleanup counts, or
+    ``None`` when the interval is not due.
     """
     root = Path(data_dir) / "chart_bars"
     stamp = root / CHART_BARS_PRUNE_STAMP
@@ -1222,11 +1338,7 @@ def maybe_cleanup_old_chart_bars(
     result = cleanup_old_chart_bars(
         data_dir, keep_days=keep_days, dry_run=False, now=ts
     )
-    try:
-        root.mkdir(parents=True, exist_ok=True)
-        stamp.write_text(f"{ts:.0f}\n", encoding="utf-8")
-    except OSError:
-        pass
+    write_chart_bars_prune_stamp(data_dir, result, ts=ts)
     return result
 
 
@@ -3848,8 +3960,10 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
     from stock_checker.risk_halts import pretrade_status
 
     # xang1234 #867/#868/#869: throttled chart_bars run retention (protect
-    # empty-live stamps). Desk reloads share one prune window via stamp.
+    # empty-live stamps). Desk reloads share one prune window via stamp;
+    # glance speaks last removed/protected counts (silent GC ≠ honesty).
     maybe_cleanup_old_chart_bars(data_dir)
+    bars_prune = read_chart_bars_prune_stamp(data_dir)
 
     opp, archive_res = _load_opportunities(data_dir)
     scan_time = str(opp.get("scan_time") or "")
@@ -3898,7 +4012,9 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
             allocation_open, allocation_open_pct
         ),
         "prices": price_panels,
-        "price_bars_glance": chart_price_bars_glance(price_panels),
+        "price_bars_glance": attach_chart_bars_prune_to_glance(
+            chart_price_bars_glance(price_panels), bars_prune
+        ),
         "from_buy": build_from_buy_panels(data_dir),
         "breadth_glance": build_breadth_glance(
             _latest_scan_breadth_pulse(data_dir),

@@ -2983,6 +2983,7 @@ def test_maybe_cleanup_old_chart_bars_throttles(tmp_path: Path):
     from openbb_backend.charts import (
         CHART_BARS_PRUNE_STAMP,
         maybe_cleanup_old_chart_bars,
+        read_chart_bars_prune_stamp,
     )
 
     cache = tmp_path / "chart_bars"
@@ -2998,6 +2999,7 @@ def test_maybe_cleanup_old_chart_bars_throttles(tmp_path: Path):
     assert first["removed"] == 1
     assert not stale.exists()
     assert (cache / CHART_BARS_PRUNE_STAMP).is_file()
+    assert read_chart_bars_prune_stamp(tmp_path)["removed"] == 1
 
     (cache / "OLD2.json").write_text(json.dumps({"symbol": "OLD2"}))
     _age_chart_cache(cache / "OLD2.json", 40)
@@ -3006,6 +3008,81 @@ def test_maybe_cleanup_old_chart_bars_throttles(tmp_path: Path):
     )
     assert second is None
     assert (cache / "OLD2.json").exists()
+
+
+def test_chart_bars_prune_bit_and_glance_attach():
+    """xang1234 #867/#869: Charts glance speaks last bars prune counts."""
+    from openbb_backend.charts import (
+        attach_chart_bars_prune_to_glance,
+        chart_bars_prune_bit,
+        chart_price_bars_glance,
+    )
+
+    assert chart_bars_prune_bit(0, 0) == ("", False)
+    assert chart_bars_prune_bit(True, False) == ("", False)
+    assert chart_bars_prune_bit(2, 0) == ("bars prune · 2 removed", False)
+    assert chart_bars_prune_bit(0, 1) == ("bars prune · 1 protected", True)
+    assert chart_bars_prune_bit(3, 2) == (
+        "bars prune · 3 removed · 2 protected",
+        True,
+    )
+
+    quiet = attach_chart_bars_prune_to_glance(
+        chart_price_bars_glance([]), {"removed": 0, "protected": 0}
+    )
+    assert quiet.get("ready") is False
+    assert quiet.get("prune_bit") == ""
+
+    only_prune = attach_chart_bars_prune_to_glance(
+        chart_price_bars_glance([]), {"removed": 1, "protected": 1}
+    )
+    assert only_prune["ready"] is True
+    assert only_prune["prune_bit"] == "bars prune · 1 removed · 1 protected"
+    assert only_prune["line"] == only_prune["prune_bit"]
+    assert only_prune["tone"] == "warn"
+    assert only_prune["prune_warn"] is True
+
+    with_keep = attach_chart_bars_prune_to_glance(
+        chart_price_bars_glance(
+            [
+                {
+                    "empty_live_kept": True,
+                    "symbol": "AAPL",
+                    "bar_freshness": "fresh",
+                }
+            ]
+        ),
+        {"removed": 2, "protected": 0},
+    )
+    assert "keep prior" in with_keep["line"]
+    assert with_keep["line"].endswith("bars prune · 2 removed")
+    assert with_keep["prune_warn"] is False
+
+
+def test_chart_bars_prune_stamp_legacy_quiet(tmp_path: Path):
+    """Legacy bare-epoch stamp must not invent prune counts on glance."""
+    from openbb_backend.charts import (
+        CHART_BARS_PRUNE_STAMP,
+        read_chart_bars_prune_stamp,
+        write_chart_bars_prune_stamp,
+    )
+
+    cache = tmp_path / "chart_bars"
+    cache.mkdir()
+    (cache / CHART_BARS_PRUNE_STAMP).write_text("1733700000\n", encoding="utf-8")
+    assert read_chart_bars_prune_stamp(tmp_path) == {
+        "removed": 0,
+        "protected": 0,
+        "candidates": 0,
+    }
+    write_chart_bars_prune_stamp(
+        tmp_path, {"removed": 4, "protected": 1, "candidates": 5}, ts=1.0
+    )
+    assert read_chart_bars_prune_stamp(tmp_path) == {
+        "removed": 4,
+        "protected": 1,
+        "candidates": 5,
+    }
 
 
 def test_price_history_parses_advertised_points(tmp_path: Path, monkeypatch):
