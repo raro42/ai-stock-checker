@@ -139,6 +139,72 @@ def opportunity_content_sleeve_counts(results: object) -> tuple[int, int]:
     return crypto_n, stock_n
 
 
+def opportunity_content_venue_counts(results: object) -> tuple[int, int]:
+    """``(us_n, xetra_n)`` among equity-sleeve object rows with a symbol.
+
+    xang1234 #860 multi-market digest + Yahoo keep-prior US|Xetra peer:
+    stock|crypto mix alone hid whether preserved equity ideas were
+    US-only, Xetra-only, or mixed. ``crypto_leaders`` stay out; blank
+    symbols stay out (no invent). Display only — not a gate.
+    """
+    from stock_checker.relative_strength import is_xetra_equity_symbol
+
+    if not isinstance(results, dict):
+        return 0, 0
+    us_n = xetra_n = 0
+    for key in _CONTENT_SLEEVES:
+        if key == "crypto_leaders":
+            continue
+        rows = results.get(key)
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            sym = str(row.get("symbol") or "").strip()
+            if not sym:
+                continue
+            if is_xetra_equity_symbol(sym):
+                xetra_n += 1
+            else:
+                us_n += 1
+    return us_n, xetra_n
+
+
+def opportunity_keep_prior_venue_mix(
+    results: object,
+) -> tuple[str, str, int | None]:
+    """Name US|Xetra ownership of preserved equity ideas (display only).
+
+    xang1234 #860 multi-market digest profiles + Yahoo keep-prior venue
+    peer + portfolio AI claim honesty: absolute ``ok · N`` / stock-only
+    hid a sole-Xetra preserve as a US movers-style ideas day.
+
+    Returns ``(sfx, kind, lead_pct)``:
+    - sole → `` · US-only`` / `` · Xetra-only``
+    - dual lead → `` · US · N%`` / `` · Xetra · N%``
+    - tied → `` · US/Xetra tied`` (pct 50)
+
+    Silent when no classifiable equity symbols (crypto-only / blank).
+    Not a gate.
+    """
+    us_n, xetra_n = opportunity_content_venue_counts(results)
+    total = us_n + xetra_n
+    if total <= 0:
+        return "", "", None
+    if us_n > 0 and xetra_n <= 0:
+        return " · US-only", "US-only", 100
+    if xetra_n > 0 and us_n <= 0:
+        return " · Xetra-only", "Xetra-only", 100
+    if us_n == xetra_n:
+        return " · US/Xetra tied", "tied", 50
+    if us_n > xetra_n:
+        pct = int(round(100.0 * float(us_n) / float(total)))
+        return f" · US · {pct}%", "US", pct
+    pct = int(round(100.0 * float(xetra_n) / float(total)))
+    return f" · Xetra · {pct}%", "Xetra", pct
+
+
 def opportunity_publish_content_count(path: Path) -> int:
     """Object-row count for a contentful publish path, else 0."""
     if not opportunity_publish_usable(path):

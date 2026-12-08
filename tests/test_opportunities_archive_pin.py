@@ -16,6 +16,7 @@ from stock_checker.opportunity_archive import (
     opportunity_archive_content_total,
     opportunity_content_row_count,
     opportunity_content_sleeve_counts,
+    opportunity_content_venue_counts,
     opportunity_damaged_vs_ok_delta,
     opportunity_damaged_vs_ok_delta_lead,
     opportunity_damaged_vs_ok_delta_lead_size,
@@ -25,6 +26,7 @@ from stock_checker.opportunity_archive import (
     opportunity_keep_prior_archive_share,
     opportunity_keep_prior_market_mix,
     opportunity_keep_prior_severity,
+    opportunity_keep_prior_venue_mix,
     opportunity_keep_prior_vs_archive_delta,
     opportunity_keep_prior_vs_archive_delta_lead,
     opportunity_keep_prior_vs_archive_delta_lead_size,
@@ -722,8 +724,10 @@ def test_resolve_empty_pin_falls_back_to_contentful(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_delta_lead_size"] is None
     assert res["keep_prior_market"] == "stock-only"
     assert res["keep_prior_market_pct"] == 100
+    assert res["keep_prior_venue"] == "US-only"
+    assert res["keep_prior_venue_pct"] == 100
     assert res["bit"] == (
-        "latest empty · keep prior · thin · 1 · stock-only · of archive fat · 100% · "
+        "latest empty · keep prior · thin · 1 · stock-only · US-only · of archive fat · 100% · "
         "keep vs archive clash · keep thin · archive fat · "
         "Δ wide · +100pp · lean vs Δ align · wide · Δ lead · keep · healed"
     )
@@ -778,6 +782,63 @@ def test_opportunity_keep_prior_market_mix_sleeves() -> None:
     ) == (0, 0)
 
 
+def test_opportunity_keep_prior_venue_mix_us_xetra() -> None:
+    """xang1234 #860: stock|crypto alone hid US|Xetra equity ownership."""
+    assert opportunity_content_venue_counts({}) == (0, 0)
+    assert opportunity_keep_prior_venue_mix({}) == ("", "", None)
+    assert opportunity_keep_prior_venue_mix(
+        {"recommendations": [{"symbol": "AAPL"}], "crypto_leaders": []}
+    ) == (" · US-only", "US-only", 100)
+    assert opportunity_keep_prior_venue_mix(
+        {
+            "recommendations": [{"symbol": "SAP.DE"}],
+            "crypto_leaders": [],
+            "stock_breakouts": [],
+            "listed_funds": [],
+        }
+    ) == (" · Xetra-only", "Xetra-only", 100)
+    assert opportunity_content_venue_counts(
+        {
+            "recommendations": [{"symbol": "AAPL"}],
+            "stock_breakouts": [{"symbol": "SAP.DE"}],
+            "crypto_leaders": [{"symbol": "BTC-USD"}],
+            "listed_funds": [],
+        }
+    ) == (1, 1)
+    assert opportunity_keep_prior_venue_mix(
+        {
+            "recommendations": [{"symbol": "AAPL"}],
+            "stock_breakouts": [{"symbol": "SAP.DE"}],
+            "crypto_leaders": [{"symbol": "BTC-USD"}],
+        }
+    ) == (" · US/Xetra tied", "tied", 50)
+    assert opportunity_keep_prior_venue_mix(
+        {
+            "recommendations": [
+                {"symbol": "AAPL"},
+                {"symbol": "MSFT"},
+            ],
+            "stock_breakouts": [{"symbol": "SAP.DE"}],
+        }
+    ) == (" · US · 67%", "US", 67)
+    assert opportunity_keep_prior_venue_mix(
+        {
+            "recommendations": [{"symbol": "AAPL"}],
+            "listed_funds": [
+                {"symbol": "SAP.DE"},
+                {"symbol": "SIE.DE"},
+            ],
+        }
+    ) == (" · Xetra · 67%", "Xetra", 67)
+    # Crypto-only / blank symbol → silent (no invent US).
+    assert opportunity_keep_prior_venue_mix(
+        {"recommendations": [], "crypto_leaders": [{"symbol": "BTC-USD"}]}
+    ) == ("", "", None)
+    assert opportunity_content_venue_counts(
+        {"recommendations": [{"symbol": ""}, {"symbol": "   "}], "crypto_leaders": []}
+    ) == (0, 0)
+
+
 def test_resolve_empty_pin_keep_prior_ok_multi(tmp_path: Path) -> None:
     """≥2 preserved sleeve rows speak keep prior · ok (not fragile thin)."""
     arch = tmp_path / "archive"
@@ -801,6 +862,8 @@ def test_resolve_empty_pin_keep_prior_ok_multi(tmp_path: Path) -> None:
     assert res["keep_prior_warn"] is False
     assert res["keep_prior_market"] == "stock"
     assert res["keep_prior_market_pct"] == 67
+    assert res["keep_prior_venue"] == "US-only"
+    assert res["keep_prior_venue_pct"] == 100
     assert res["keep_prior_archive_pct"] == 100
     assert res["keep_prior_vs_archive"] == (
         "keep vs archive clash · keep ok · archive fat"
@@ -813,7 +876,7 @@ def test_resolve_empty_pin_keep_prior_ok_multi(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_delta_lead"] == "keep"
     assert res["keep_prior_vs_archive_delta_lead_size"] is None
     assert res["bit"] == (
-        "latest empty · keep prior · ok · 3 · stock · 67% · of archive fat · 100% · "
+        "latest empty · keep prior · ok · 3 · stock · 67% · US-only · of archive fat · 100% · "
         "keep vs archive clash · keep ok · archive fat · "
         "Δ wide · +100pp · lean vs Δ align · wide · Δ lead · keep · healed"
     )
@@ -840,7 +903,36 @@ def test_resolve_empty_pin_keep_prior_crypto_only(tmp_path: Path) -> None:
     assert res["keep_prior_severity"] == "ok"
     assert res["keep_prior_market"] == "crypto-only"
     assert res["keep_prior_market_pct"] == 100
+    assert res["keep_prior_venue"] == ""
+    assert res["keep_prior_venue_pct"] is None
     assert "keep prior · ok · 2 · crypto-only" in res["bit"]
+    assert "US-only" not in res["bit"]
+    assert "Xetra" not in res["bit"]
+
+
+def test_resolve_empty_pin_keep_prior_xetra_venue(tmp_path: Path) -> None:
+    """Sole Xetra equity preserve names Xetra-only (not a US ideas day)."""
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    ideas = arch / "opportunities_20260101_120000.json"
+    ideas.write_text(
+        '{"recommendations":[{"symbol":"SAP.DE"},{"symbol":"SIE.DE"}],'
+        '"crypto_leaders":[],"stock_breakouts":[],"listed_funds":[]}'
+    )
+    empty = arch / "opportunities_20260201_120000.json"
+    empty.write_text(
+        '{"recommendations":[],"crypto_leaders":[],'
+        '"stock_breakouts":[],"listed_funds":[]}'
+    )
+    (arch / "opportunities_latest.json").symlink_to(empty.name)
+
+    res = resolve_opportunities_archive(tmp_path)
+    assert res["keep_prior_n"] == 2
+    assert res["keep_prior_severity"] == "ok"
+    assert res["keep_prior_market"] == "stock-only"
+    assert res["keep_prior_venue"] == "Xetra-only"
+    assert res["keep_prior_venue_pct"] == 100
+    assert "stock-only · Xetra-only" in res["bit"]
 
 
 def test_resolve_empty_pin_keep_prior_of_archive_thin(tmp_path: Path) -> None:
@@ -885,8 +977,9 @@ def test_resolve_empty_pin_keep_prior_of_archive_thin(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_delta_lead_size_louder_pct"] == 96
     assert res["keep_prior_vs_archive_delta_lead_size_quieter_pct"] == 4
     assert res["keep_prior_market"] == "stock-only"
+    assert res["keep_prior_venue"] == "US-only"
     assert res["bit"] == (
-        "latest empty · keep prior · ok · 2 · stock-only · of archive thin · 4% · "
+        "latest empty · keep prior · ok · 2 · stock-only · US-only · of archive thin · 4% · "
         "keep vs archive clash · keep ok · archive thin · "
         "Δ wide · -92pp · lean vs Δ align · wide · Δ lead · rest · "
         "Δ lead size · 24× · Δ lead size sides · rest 96% · keep 4% · healed"
@@ -1197,8 +1290,9 @@ def test_resolve_empty_pin_keep_prior_vs_archive_align(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_delta_lead_size_louder_pct"] == 80
     assert res["keep_prior_vs_archive_delta_lead_size_quieter_pct"] == 20
     assert res["keep_prior_market"] == "stock-only"
+    assert res["keep_prior_venue"] == "US-only"
     assert res["bit"] == (
-        "latest empty · keep prior · ok · 2 · stock-only · of archive ok · 20% · "
+        "latest empty · keep prior · ok · 2 · stock-only · US-only · of archive ok · 20% · "
         "keep vs archive align · both ok · "
         "Δ wide · -60pp · lean vs Δ align · wide · Δ lead · rest · "
         "Δ lead size · 4× · Δ lead size sides · rest 80% · keep 20% · healed"
