@@ -2,7 +2,9 @@
 """Offline tests for desk chart series."""
 
 import json
+import os
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from openbb_backend.charts import build_equity_curve, load_chart_payload
@@ -2919,6 +2921,91 @@ def test_chart_cache_path_stays_under_chart_bars(tmp_path: Path):
     assert _cache_path(tmp_path, "AAPL", interval="../x") is None
     assert fetch_price_history("../evil", tmp_path, live=False) == []
     assert fetch_price_history("", tmp_path, live=False) == []
+
+
+def _age_chart_cache(path: Path, days: int) -> None:
+    ts = (datetime.now() - timedelta(days=days)).timestamp()
+    os.utime(path, (ts, ts))
+
+
+def test_cleanup_old_chart_bars_protects_empty_live(tmp_path: Path):
+    """xang1234 #867/#868/#869: age-prune chart_bars; keep empty-live stamps."""
+    from openbb_backend.charts import (
+        DEFAULT_CHART_BARS_KEEP_DAYS,
+        _coerce_chart_bars_keep_days,
+        cleanup_old_chart_bars,
+    )
+
+    cache = tmp_path / "chart_bars"
+    cache.mkdir()
+    stale = cache / "OLD.json"
+    stale.write_text(
+        json.dumps({"symbol": "OLD", "points": [{"t": 1, "c": 1.0}]})
+    )
+    _age_chart_cache(stale, 40)
+    kept = cache / "KEEP.json"
+    kept.write_text(
+        json.dumps(
+            {
+                "symbol": "KEEP",
+                "empty_live_kept_at": "2026-12-01T00:00:00Z",
+                "points": [{"t": 1, "c": 2.0}],
+            }
+        )
+    )
+    _age_chart_cache(kept, 40)
+    fresh = cache / "NEW.json"
+    fresh.write_text(
+        json.dumps({"symbol": "NEW", "points": [{"t": 1, "c": 3.0}]})
+    )
+
+    dry = cleanup_old_chart_bars(tmp_path, keep_days=14, dry_run=True)
+    assert dry == {"removed": 1, "protected": 1, "candidates": 2}
+    assert stale.exists() and kept.exists() and fresh.exists()
+
+    applied = cleanup_old_chart_bars(tmp_path, keep_days=14, dry_run=False)
+    assert applied == {"removed": 1, "protected": 1, "candidates": 2}
+    assert not stale.exists()
+    assert kept.exists()
+    assert fresh.exists()
+
+    assert _coerce_chart_bars_keep_days(True) == DEFAULT_CHART_BARS_KEEP_DAYS
+    assert _coerce_chart_bars_keep_days(False) == DEFAULT_CHART_BARS_KEEP_DAYS
+    assert _coerce_chart_bars_keep_days(0) == DEFAULT_CHART_BARS_KEEP_DAYS
+    # True→1d must not wipe a 14d cache window.
+    again = cleanup_old_chart_bars(tmp_path, keep_days=True, dry_run=False)
+    assert again["removed"] == 0
+    assert kept.exists()
+
+
+def test_maybe_cleanup_old_chart_bars_throttles(tmp_path: Path):
+    """Charts payload hook skips re-prune inside the interval window."""
+    from openbb_backend.charts import (
+        CHART_BARS_PRUNE_STAMP,
+        maybe_cleanup_old_chart_bars,
+    )
+
+    cache = tmp_path / "chart_bars"
+    cache.mkdir()
+    stale = cache / "OLD.json"
+    stale.write_text(json.dumps({"symbol": "OLD", "points": []}))
+    _age_chart_cache(stale, 40)
+
+    first = maybe_cleanup_old_chart_bars(
+        tmp_path, keep_days=14, interval_sec=3600
+    )
+    assert first is not None
+    assert first["removed"] == 1
+    assert not stale.exists()
+    assert (cache / CHART_BARS_PRUNE_STAMP).is_file()
+
+    (cache / "OLD2.json").write_text(json.dumps({"symbol": "OLD2"}))
+    _age_chart_cache(cache / "OLD2.json", 40)
+    second = maybe_cleanup_old_chart_bars(
+        tmp_path, keep_days=14, interval_sec=3600
+    )
+    assert second is None
+    assert (cache / "OLD2.json").exists()
 
 
 def test_price_history_parses_advertised_points(tmp_path: Path, monkeypatch):

@@ -1103,6 +1103,133 @@ def chart_cache_empty_live_kept(cached: object) -> bool:
     return isinstance(kept_at, str) and bool(kept_at.strip())
 
 
+# xang1234 #867/#868/#869 guarded GC / run retention peer (opportunity
+# archive keep_days): age-prune chart_bars without wiping empty-live
+# preserve pointers. Bool keep_days must not invent a 1-day wipe.
+DEFAULT_CHART_BARS_KEEP_DAYS = 14
+CHART_BARS_PRUNE_STAMP = ".last_prune"
+CHART_BARS_PRUNE_INTERVAL_SEC = 6 * 3600
+
+
+def _coerce_chart_bars_keep_days(
+    value: object, default: int = DEFAULT_CHART_BARS_KEEP_DAYS
+) -> int:
+    """Chart cache retention days, or ``default`` when bool/gap.
+
+    tradermonty #700/#655 + xang1234/portfolio AI: ``True→1d`` must not
+    invent a thin wipe of the two-week price-panel cache.
+    """
+    from stock_checker.technical_indicators import coerce_nonneg_int
+
+    n = coerce_nonneg_int(value)
+    if n is None or n < 1:
+        return int(default)
+    return n
+
+
+def _chart_bars_file_protected(path: Path) -> bool:
+    """True when cache JSON has an empty-live keep stamp (do not age-prune)."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    try:
+        doc = json.loads(text)
+    except json.JSONDecodeError:
+        return False
+    return chart_cache_empty_live_kept(doc)
+
+
+def cleanup_old_chart_bars(
+    data_dir: Path | str,
+    *,
+    keep_days: object = DEFAULT_CHART_BARS_KEEP_DAYS,
+    dry_run: bool = False,
+    now: float | None = None,
+) -> dict[str, int]:
+    """Age-prune ``chart_bars/*.json`` older than keep_days.
+
+    xang1234 #867 guarded GC + #868/#869 run retention adapted to desk
+    chart caches (no Postgres prune CLI): protect empty_live_kept_at
+    files so provider-outage preserve cannot be wiped by mtime age;
+    ``dry_run`` counts the same predicates without unlink; bool/gap
+    ``keep_days`` falls back to ``DEFAULT_CHART_BARS_KEEP_DAYS``.
+
+    Returns ``removed`` / ``protected`` / ``candidates`` counts.
+    Dotfiles (prune stamp) stay out of the candidate set. Not a gate.
+    """
+    root = Path(data_dir) / "chart_bars"
+    out = {"removed": 0, "protected": 0, "candidates": 0}
+    if not root.is_dir():
+        return out
+    keep = _coerce_chart_bars_keep_days(keep_days)
+    cutoff = (time.time() if now is None else float(now)) - (keep * 86400)
+    try:
+        root_resolved = root.resolve()
+    except OSError:
+        root_resolved = root
+
+    for path in root.glob("*.json"):
+        if path.name.startswith("."):
+            continue
+        try:
+            resolved = path.resolve()
+        except OSError:
+            continue
+        try:
+            if resolved.parent != root_resolved:
+                continue
+            mtime = resolved.stat().st_mtime
+        except OSError:
+            continue
+        if mtime >= cutoff:
+            continue
+        out["candidates"] += 1
+        if _chart_bars_file_protected(resolved):
+            out["protected"] += 1
+            continue
+        out["removed"] += 1
+        if dry_run:
+            continue
+        try:
+            resolved.unlink()
+        except OSError:
+            out["removed"] -= 1
+    return out
+
+
+def maybe_cleanup_old_chart_bars(
+    data_dir: Path | str,
+    *,
+    keep_days: object = DEFAULT_CHART_BARS_KEEP_DAYS,
+    interval_sec: float = CHART_BARS_PRUNE_INTERVAL_SEC,
+    now: float | None = None,
+) -> dict[str, int] | None:
+    """Throttle-apply chart_bars age prune (Charts payload hook).
+
+    Writes ``chart_bars/.last_prune`` after a real attempt so desk reloads
+    do not seq-scan hundreds of cache files every request. Returns the
+    cleanup counts, or ``None`` when the interval is not due.
+    """
+    root = Path(data_dir) / "chart_bars"
+    stamp = root / CHART_BARS_PRUNE_STAMP
+    ts = time.time() if now is None else float(now)
+    try:
+        if stamp.is_file() and (ts - stamp.stat().st_mtime) < float(interval_sec):
+            return None
+    except OSError:
+        pass
+    result = cleanup_old_chart_bars(
+        data_dir, keep_days=keep_days, dry_run=False, now=ts
+    )
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        stamp.write_text(f"{ts:.0f}\n", encoding="utf-8")
+    except OSError:
+        pass
+    return result
+
+
 def chart_price_bars_vs_fresh(
     n_spoken: int,
     n_fresh: int,
@@ -3719,6 +3846,10 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
         scan_list_rows,
     )
     from stock_checker.risk_halts import pretrade_status
+
+    # xang1234 #867/#868/#869: throttled chart_bars run retention (protect
+    # empty-live stamps). Desk reloads share one prune window via stamp.
+    maybe_cleanup_old_chart_bars(data_dir)
 
     opp, archive_res = _load_opportunities(data_dir)
     scan_time = str(opp.get("scan_time") or "")
