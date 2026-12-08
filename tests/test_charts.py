@@ -2287,6 +2287,7 @@ def test_chart_keep_prior_bit_severity_and_glance():
         chart_keep_prior_bit,
         chart_keep_prior_book_share,
         chart_keep_prior_severity,
+        chart_keep_prior_vs_book_delta,
         chart_keep_prior_vs_book_lean,
         chart_price_bars_glance,
     )
@@ -2356,9 +2357,47 @@ def test_chart_keep_prior_bit_severity_and_glance():
         True,
     )
 
+    # Share Δ after lean (Yahoo keep↔book peer): keep%−rest%.
+    assert chart_keep_prior_vs_book_delta(67) == (None, "", "", False)
+    assert chart_keep_prior_vs_book_delta(67, lean_bit="") == (
+        None,
+        "",
+        "",
+        False,
+    )
+    assert chart_keep_prior_vs_book_delta(
+        True, lean_bit="keep vs book align · both ok"
+    ) == (None, "", "", False)
+    assert chart_keep_prior_vs_book_delta(
+        None, lean_bit="keep vs book align · both ok"
+    ) == (None, "", "", False)
+    assert chart_keep_prior_vs_book_delta(
+        101, lean_bit="keep vs book align · both ok"
+    ) == (None, "", "", False)
+    # 100% keep → +100pp wide; clash + wide warns.
+    assert chart_keep_prior_vs_book_delta(
+        100, lean_bit="keep vs book clash · keep ok · book fat"
+    ) == (100, "wide", "align · wide", True)
+    # both ok + wide stays calm.
+    assert chart_keep_prior_vs_book_delta(
+        20, lean_bit="keep vs book align · both ok"
+    ) == (-60, "wide", "align · wide", False)
+    # both thin + wide warns.
+    assert chart_keep_prior_vs_book_delta(
+        5, lean_bit="keep vs book align · both thin"
+    ) == (-90, "wide", "align · wide", True)
+    # Mid Δ → clash · lean · Δ mid (warn).
+    assert chart_keep_prior_vs_book_delta(
+        45, lean_bit="keep vs book align · both ok"
+    ) == (-10, "", "clash · lean · Δ mid", True)
+    # Thin Δ (<10pp).
+    assert chart_keep_prior_vs_book_delta(
+        48, lean_bit="keep vs book align · both ok"
+    ) == (-4, "thin", "align · thin", False)
+
     # Fresh-looking last bars still speak keep-prior when stamped.
     # 2/2 kept → of book fat (absolute ok·N hid all-preserved book).
-    # Keep vs book lean under fold — line stays absolute meters.
+    # Keep vs book lean + kb Δ under fold — line stays absolute meters.
     g_fresh = chart_price_bars_glance(
         [
             {
@@ -2377,14 +2416,25 @@ def test_chart_keep_prior_bit_severity_and_glance():
     )
     assert g_fresh["line"] == "keep prior · ok · 2 · of book fat · 100%"
     assert g_fresh["bit_core"] == g_fresh["line"]
-    assert g_fresh["lean"] == "keep vs book clash · keep ok · book fat"
-    assert g_fresh["keep_prior_vs_book"] == g_fresh["lean"]
+    assert g_fresh["keep_prior_vs_book"] == (
+        "keep vs book clash · keep ok · book fat"
+    )
     assert g_fresh["keep_prior_vs_book_warn"] is True
+    assert g_fresh["keep_prior_vs_book_delta_pp"] == 100
+    assert g_fresh["keep_prior_vs_book_delta_severity"] == "wide"
+    assert g_fresh["keep_prior_vs_book_lean_vs_delta"] == "align · wide"
+    assert g_fresh["keep_prior_vs_book_lean_vs_delta_warn"] is True
+    assert g_fresh["lean"] == (
+        "keep vs book clash · keep ok · book fat · "
+        "kb Δ wide · +100pp · kb lean vs Δ align · wide"
+    )
     assert g_fresh["lean_warn"] is True
     assert "keep/book" in g_fresh["lean_meta"]
+    assert "kb Δ" in g_fresh["lean_meta"]
     assert g_fresh["bit"] == (
         "keep prior · ok · 2 · of book fat · 100% · "
-        "keep vs book clash · keep ok · book fat"
+        "keep vs book clash · keep ok · book fat · "
+        "kb Δ wide · +100pp · kb lean vs Δ align · wide"
     )
     assert g_fresh["tone"] == "warn"
     assert g_fresh["keep_prior_book_pct"] == 100
@@ -2397,11 +2447,14 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert g_thin["keep_prior_bit"] == (
         "keep prior · thin · 1 · of book fat · 100%"
     )
-    assert g_thin["lean"] == "keep vs book clash · keep thin · book fat"
+    assert g_thin["lean"].startswith(
+        "keep vs book clash · keep thin · book fat"
+    )
+    assert "kb Δ wide · +100pp" in g_thin["lean"]
     assert g_thin["tone"] == "warn"
     assert g_thin["keep_prior_warn"] is True
 
-    # Align both ok: 2 kept of 10 = of book ok · 20%.
+    # Align both ok: 2 kept of 10 = of book ok · 20% · Δ wide −60pp calm.
     g_align = chart_price_bars_glance(
         [
             {"bar_freshness": "fresh", "empty_live_kept": True},
@@ -2415,13 +2468,17 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert g_align["keep_prior_bit"] == (
         "keep prior · ok · 2 · of book ok · 20%"
     )
-    assert g_align["lean"] == "keep vs book align · both ok"
+    assert g_align["lean"] == (
+        "keep vs book align · both ok · "
+        "kb Δ wide · -60pp · kb lean vs Δ align · wide"
+    )
     assert g_align["keep_prior_vs_book_warn"] is False
+    assert g_align["keep_prior_vs_book_lean_vs_delta_warn"] is False
     assert g_align["tone"] == "ok"
 
     # Aging/stale book prepends keep-prior + of-book onto the freshness core.
     # 1/2 = 50% hits fat floor (Yahoo of-book peer: ≥50% warns).
-    # Keep vs book lean prepends the bars-lean fold.
+    # Keep vs book lean + kb Δ prepend the bars-lean fold.
     g_mix = chart_price_bars_glance(
         [
             {"bar_freshness": "stale", "empty_live_kept": True},
@@ -2439,10 +2496,13 @@ def test_chart_keep_prior_bit_severity_and_glance():
         "keep vs book clash · keep thin · book fat"
     )
     assert g_mix["lean"].startswith(
-        "keep vs book clash · keep thin · book fat"
+        "keep vs book clash · keep thin · book fat · "
+        "kb Δ thin · 0pp · kb lean vs Δ align · thin"
     )
+    assert g_mix["keep_prior_vs_book_delta_pp"] == 0
+    assert g_mix["keep_prior_vs_book_delta_severity"] == "thin"
 
-    # Thin sleeve of a large relative-price book → align both thin.
+    # Thin sleeve of a large relative-price book → align both thin + Δ wide warn.
     g_thin_share = chart_price_bars_glance(
         [{"bar_freshness": "fresh", "empty_live_kept": True}]
         + [
@@ -2455,8 +2515,13 @@ def test_chart_keep_prior_bit_severity_and_glance():
     )
     assert g_thin_share["keep_prior_book_severity"] == "thin"
     assert g_thin_share["keep_prior_book_warn"] is True
-    assert g_thin_share["lean"] == "keep vs book align · both thin"
+    assert g_thin_share["lean"] == (
+        "keep vs book align · both thin · "
+        "kb Δ wide · -90pp · kb lean vs Δ align · wide"
+    )
     assert g_thin_share["keep_prior_vs_book_warn"] is False
+    assert g_thin_share["keep_prior_vs_book_lean_vs_delta_warn"] is True
+    assert g_thin_share["tone"] == "warn"
 
     # No stamp stays quiet on keep-prior.
     g_quiet = chart_price_bars_glance(
@@ -2466,6 +2531,7 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert g_quiet.get("keep_prior_bit", "") == ""
     assert g_quiet.get("keep_prior_book_pct") is None
     assert g_quiet.get("keep_prior_vs_book", "") == ""
+    assert g_quiet.get("keep_prior_vs_book_delta_pp") is None
 
 
 def test_price_history_contentful_clears_keep_prior_stamp(
