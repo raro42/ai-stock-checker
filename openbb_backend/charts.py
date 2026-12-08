@@ -798,6 +798,32 @@ def chart_keep_prior_book_share(
     return f"of book ok · {pct}%", pct, "ok", False
 
 
+def chart_keep_prior_vs_book_lean(
+    prior_severity: str,
+    book_severity: str,
+) -> tuple[str, bool]:
+    """Lean agreement of keep-prior vs of-book share bands (display only).
+
+    Absolute ``ok · N`` + ``of book thin|fat`` hid whether count severity and
+    share severity agree (Yahoo keep↔book lean / Mode A missing↔ready /
+    Screener unique↔dup + portfolio AI speak-both-sides + xang1234 after
+    Charts of-book share). Requires both bands already spoke (cold prior is
+    silent — no of-book bit). Align when both ok or both thin; clash when
+    flavors disagree (ok↔thin, ok↔fat, thin↔fat). Adverse clash warns.
+    Missing / cold / mid-only silent. Not a new entry gate.
+    """
+    prior = str(prior_severity or "").strip().casefold()
+    book = str(book_severity or "").strip().casefold()
+    if prior not in {"thin", "ok"} or book not in {"thin", "ok", "fat"}:
+        return "", False
+    if prior == book == "ok":
+        return "keep vs book align · both ok", False
+    if prior == book == "thin":
+        return "keep vs book align · both thin", False
+    warn = prior == "thin" or book in {"thin", "fat"}
+    return f"keep vs book clash · keep {prior} · book {book}", warn
+
+
 def chart_cache_empty_live_kept(cached: object) -> bool:
     """True when chart_bars JSON carries a non-empty empty-live stamp."""
     if not isinstance(cached, dict):
@@ -1373,6 +1399,8 @@ def chart_price_bars_delta_lead_size_moods(
 # ``aging vs stale`` ≠ ``aging/stale tied``.
 _PRICE_BARS_LEAN_NAME_CAP = 4
 _PRICE_BARS_LEAN_STAGE_RES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"^keep vs book align\b"), "keep/book"),
+    (re.compile(r"^keep vs book clash\b"), "keep/book"),
     (re.compile(r"^vs \d+ fresh\b"), "vs fresh"),
     (re.compile(r"^spoken/fresh tied\b"), "sf tied"),
     (re.compile(r"^sf size sides\b"), "sf sides"),
@@ -1560,6 +1588,8 @@ def chart_price_bars_glance(
         "keep_prior_book_pct": None,
         "keep_prior_book_severity": "",
         "keep_prior_book_warn": False,
+        "keep_prior_vs_book": "",
+        "keep_prior_vs_book_warn": False,
     }
     if not isinstance(panels, list) or not panels:
         return empty
@@ -1586,17 +1616,30 @@ def chart_price_bars_glance(
     )
     if keep_bit and book_speak:
         keep_bit = f"{keep_bit} · {book_speak}"
-    keep_warn = keep_sev in {"cold", "thin"} or book_warn
+    vs_book_lean, vs_book_warn = chart_keep_prior_vs_book_lean(
+        keep_sev, book_sev
+    )
+    keep_warn = keep_sev in {"cold", "thin"} or book_warn or vs_book_warn
     if n_panels <= 0 or n_spoken <= 0:
         # Empty-live keep-prior still speaks when all last-bars look fresh
         # (preserve stamp ≠ bar-age band — breadth/regime peer).
+        # Keep vs book lean sits under bars-lean fold (line/bit_core keep
+        # absolute ok·N + of book; full ``bit`` joins lean for tests).
         if keep_bit:
+            lean = vs_book_lean
+            lean_warn = vs_book_warn
+            bit = f"{keep_bit} · {lean}" if lean else keep_bit
             return {
                 **empty,
                 "ready": True,
-                "bit": keep_bit,
+                "bit": bit,
                 "bit_core": keep_bit,
                 "line": keep_bit,
+                "lean": lean,
+                "lean_warn": lean_warn,
+                "lean_meta": chart_price_bars_lean_meta(
+                    lean, warn=lean_warn
+                ),
                 "tone": "warn" if keep_warn else "ok",
                 "n_panels": n_panels,
                 "n_fresh": n_fresh,
@@ -1607,6 +1650,8 @@ def chart_price_bars_glance(
                 "keep_prior_book_pct": book_pct,
                 "keep_prior_book_severity": book_sev,
                 "keep_prior_book_warn": book_warn,
+                "keep_prior_vs_book": vs_book_lean,
+                "keep_prior_vs_book_warn": vs_book_warn,
             }
         return {**empty, "n_panels": n_panels, "n_fresh": n_fresh}
     if n_aging and n_stale:
@@ -1733,6 +1778,10 @@ def chart_price_bars_glance(
     sf_own = sf_lead_bit or sf_sample_gap
     bit_core = f"{count_bit} · {share_bit}"
     lean_parts: list[str] = []
+    # Keep vs book lean before spoken/fresh cascade so absolute ok·N + of
+    # book thin|fat cannot hide count↔share disagreement (Yahoo peer).
+    if vs_book_lean:
+        lean_parts.append(vs_book_lean)
     if vs_fresh_bit:
         lean_parts.append(vs_fresh_bit)
     if sf_own:
@@ -1829,6 +1878,7 @@ def chart_price_bars_glance(
         or as_lean_vs_delta_warn
         or size_moods_warn
         or keep_warn
+        or vs_book_warn
     )
     return {
         "ready": True,
@@ -1897,6 +1947,8 @@ def chart_price_bars_glance(
         "keep_prior_book_pct": book_pct,
         "keep_prior_book_severity": book_sev,
         "keep_prior_book_warn": book_warn,
+        "keep_prior_vs_book": vs_book_lean,
+        "keep_prior_vs_book_warn": vs_book_warn,
     }
 
 
