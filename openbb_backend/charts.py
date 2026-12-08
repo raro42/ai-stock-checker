@@ -822,6 +822,69 @@ def chart_keep_prior_market_mix(
     return f" · crypto · {pct}%", "crypto", pct
 
 
+def chart_keep_prior_venue_counts(
+    panels: list[dict[str, Any]] | None,
+) -> tuple[int, int]:
+    """``(us_n, xetra_n)`` among empty-live kept equity panels.
+
+    xang1234 #860 multi-market digest + Yahoo/opportunities keep-prior
+    US|Xetra peer: stock|crypto mix alone hid whether preserved equity
+    bars were US-only, Xetra-only, or mixed. Crypto + blank symbols stay
+    out (no invent). Display only — not a gate.
+    """
+    from stock_checker.crypto_policy import is_crypto_symbol
+    from stock_checker.relative_strength import is_xetra_equity_symbol
+
+    if not isinstance(panels, list):
+        return 0, 0
+    us_n = xetra_n = 0
+    for p in panels:
+        if not isinstance(p, dict) or not p.get("empty_live_kept"):
+            continue
+        sym = str(p.get("symbol") or "").strip()
+        if not sym or is_crypto_symbol(sym):
+            continue
+        if is_xetra_equity_symbol(sym):
+            xetra_n += 1
+        else:
+            us_n += 1
+    return us_n, xetra_n
+
+
+def chart_keep_prior_venue_mix(
+    panels: list[dict[str, Any]] | None,
+) -> tuple[str, str, int | None]:
+    """Name US|Xetra ownership of preserved equity chart panels (display).
+
+    xang1234 #860 multi-market digest profiles + Yahoo/opportunities
+    keep-prior venue peer + portfolio AI claim honesty: absolute
+    ``ok · N`` / stock-only hid a sole-Xetra preserve as a US bars day.
+
+    Returns ``(sfx, kind, lead_pct)``:
+    - sole → `` · US-only`` / `` · Xetra-only``
+    - dual lead → `` · US · N%`` / `` · Xetra · N%``
+    - tied → `` · US/Xetra tied`` (pct 50)
+
+    Silent when no classifiable equity symbols (crypto-only / blank).
+    Not a gate.
+    """
+    us_n, xetra_n = chart_keep_prior_venue_counts(panels)
+    total = us_n + xetra_n
+    if total <= 0:
+        return "", "", None
+    if us_n > 0 and xetra_n <= 0:
+        return " · US-only", "US-only", 100
+    if xetra_n > 0 and us_n <= 0:
+        return " · Xetra-only", "Xetra-only", 100
+    if us_n == xetra_n:
+        return " · US/Xetra tied", "tied", 50
+    if us_n > xetra_n:
+        pct = int(round(100.0 * float(us_n) / float(total)))
+        return f" · US · {pct}%", "US", pct
+    pct = int(round(100.0 * float(xetra_n) / float(total)))
+    return f" · Xetra · {pct}%", "Xetra", pct
+
+
 def chart_keep_prior_book_share(
     prior: object,
     total: object,
@@ -1781,6 +1844,8 @@ def chart_price_bars_glance(
         "keep_prior_warn": False,
         "keep_prior_market": "",
         "keep_prior_market_pct": None,
+        "keep_prior_venue": "",
+        "keep_prior_venue_pct": None,
         "keep_prior_book_pct": None,
         "keep_prior_book_severity": "",
         "keep_prior_book_warn": False,
@@ -1817,9 +1882,13 @@ def chart_price_bars_glance(
     keep_sev = chart_keep_prior_severity(n_keep) if n_keep else ""
     # xang1234 #860: name stock|crypto of kept panels before of-book share
     # so absolute N cannot hide a sole-crypto preserve as equity bars.
+    # Venue mix: stock|crypto alone hid sole-Xetra equity as US bars.
     mix_sfx, mix_kind, mix_pct = chart_keep_prior_market_mix(panels)
+    venue_sfx, venue_kind, venue_pct = chart_keep_prior_venue_mix(panels)
     if keep_bit and mix_sfx:
         keep_bit = f"{keep_bit}{mix_sfx}"
+    if keep_bit and venue_sfx:
+        keep_bit = f"{keep_bit}{venue_sfx}"
     book_speak, book_pct, book_sev, book_warn = chart_keep_prior_book_share(
         n_keep, n_total
     )
@@ -1922,6 +1991,8 @@ def chart_price_bars_glance(
                 "keep_prior_warn": keep_warn,
                 "keep_prior_market": mix_kind if keep_bit else "",
                 "keep_prior_market_pct": mix_pct if keep_bit else None,
+                "keep_prior_venue": venue_kind if keep_bit else "",
+                "keep_prior_venue_pct": venue_pct if keep_bit else None,
                 "keep_prior_book_pct": book_pct,
                 "keep_prior_book_severity": book_sev,
                 "keep_prior_book_warn": book_warn,
@@ -2262,6 +2333,8 @@ def chart_price_bars_glance(
         "keep_prior_warn": keep_warn,
         "keep_prior_market": mix_kind if keep_bit else "",
         "keep_prior_market_pct": mix_pct if keep_bit else None,
+        "keep_prior_venue": venue_kind if keep_bit else "",
+        "keep_prior_venue_pct": venue_pct if keep_bit else None,
         "keep_prior_book_pct": book_pct,
         "keep_prior_book_severity": book_sev,
         "keep_prior_book_warn": book_warn,

@@ -2289,6 +2289,8 @@ def test_chart_keep_prior_bit_severity_and_glance():
         chart_keep_prior_market_mix,
         chart_keep_prior_severity,
         chart_keep_prior_sleeve_counts,
+        chart_keep_prior_venue_counts,
+        chart_keep_prior_venue_mix,
         chart_keep_prior_vs_book_delta,
         chart_keep_prior_vs_book_delta_lead,
         chart_keep_prior_vs_book_delta_lead_size,
@@ -2344,6 +2346,43 @@ def test_chart_keep_prior_bit_severity_and_glance():
             {"symbol": "VWCE.DE", "empty_live_kept": True},
         ]
     ) == (" · stock · 67%", "stock", 67)
+
+    # xang1234 #860: US|Xetra among kept equity panels (crypto/blank out).
+    assert chart_keep_prior_venue_counts(None) == (0, 0)
+    assert chart_keep_prior_venue_counts([]) == (0, 0)
+    assert chart_keep_prior_venue_counts(
+        [{"symbol": "BTC-USD", "empty_live_kept": True}]
+    ) == (0, 0)
+    assert chart_keep_prior_venue_counts(
+        [
+            {"symbol": "SPY", "empty_live_kept": True},
+            {"symbol": "VWCE.DE", "empty_live_kept": True},
+            {"symbol": "BTC-USD", "empty_live_kept": True},
+            {"symbol": "AAPL", "empty_live_kept": False},
+        ]
+    ) == (1, 1)
+    assert chart_keep_prior_venue_mix(
+        [{"symbol": "SPY", "empty_live_kept": True}]
+    ) == (" · US-only", "US-only", 100)
+    assert chart_keep_prior_venue_mix(
+        [{"symbol": "VWCE.DE", "empty_live_kept": True}]
+    ) == (" · Xetra-only", "Xetra-only", 100)
+    assert chart_keep_prior_venue_mix(
+        [
+            {"symbol": "SPY", "empty_live_kept": True},
+            {"symbol": "VWCE.DE", "empty_live_kept": True},
+        ]
+    ) == (" · US/Xetra tied", "tied", 50)
+    assert chart_keep_prior_venue_mix(
+        [
+            {"symbol": "SPY", "empty_live_kept": True},
+            {"symbol": "AAPL", "empty_live_kept": True},
+            {"symbol": "VWCE.DE", "empty_live_kept": True},
+        ]
+    ) == (" · US · 67%", "US", 67)
+    assert chart_keep_prior_venue_mix(
+        [{"symbol": "BTC-USD", "empty_live_kept": True}]
+    ) == ("", "", None)
 
     assert chart_keep_prior_book_share(0, 10) == ("", None, "", False)
     assert chart_keep_prior_book_share(2, 0) == ("", None, "", False)
@@ -2584,11 +2623,14 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert g_fresh["keep_prior_book_pct"] == 100
     assert g_fresh["keep_prior_book_severity"] == "fat"
     assert g_fresh["keep_prior_book_warn"] is True
-    # No symbols → market mix silent (legacy panels).
+    # No symbols → market + venue mix silent (legacy panels).
     assert g_fresh["keep_prior_market"] == ""
     assert g_fresh["keep_prior_market_pct"] is None
+    assert g_fresh["keep_prior_venue"] == ""
+    assert g_fresh["keep_prior_venue_pct"] is None
 
-    # Sole-crypto preserve names the market sleeve (breadth #860 peer).
+    # Sole-crypto preserve names the market sleeve (breadth #860 peer);
+    # venue stays silent (equity-only).
     g_crypto = chart_price_bars_glance(
         [
             {
@@ -2603,9 +2645,28 @@ def test_chart_keep_prior_bit_severity_and_glance():
     )
     assert g_crypto["keep_prior_market"] == "crypto-only"
     assert g_crypto["keep_prior_market_pct"] == 100
+    assert g_crypto["keep_prior_venue"] == ""
+    assert g_crypto["keep_prior_venue_pct"] is None
     assert g_crypto["tone"] == "warn"
 
-    # Mixed keep: stock lead · 67% before of-book.
+    # Sole-Xetra equity preserve names venue (not a US bars day).
+    g_xetra = chart_price_bars_glance(
+        [
+            {
+                "symbol": "VWCE.DE",
+                "bar_freshness": "fresh",
+                "empty_live_kept": True,
+            }
+        ]
+    )
+    assert g_xetra["keep_prior_bit"] == (
+        "keep prior · thin · 1 · stock-only · Xetra-only · of book fat · 100%"
+    )
+    assert g_xetra["keep_prior_market"] == "stock-only"
+    assert g_xetra["keep_prior_venue"] == "Xetra-only"
+    assert g_xetra["keep_prior_venue_pct"] == 100
+
+    # Mixed keep: stock lead · 67% + US/Xetra tied equity before of-book.
     g_mix_mkt = chart_price_bars_glance(
         [
             {
@@ -2626,10 +2687,12 @@ def test_chart_keep_prior_bit_severity_and_glance():
         ]
     )
     assert g_mix_mkt["keep_prior_bit"] == (
-        "keep prior · ok · 3 · stock · 67% · of book fat · 100%"
+        "keep prior · ok · 3 · stock · 67% · US/Xetra tied · of book fat · 100%"
     )
     assert g_mix_mkt["keep_prior_market"] == "stock"
     assert g_mix_mkt["keep_prior_market_pct"] == 67
+    assert g_mix_mkt["keep_prior_venue"] == "tied"
+    assert g_mix_mkt["keep_prior_venue_pct"] == 50
 
     g_thin = chart_price_bars_glance(
         [{"bar_freshness": "fresh", "empty_live_kept": True}]
