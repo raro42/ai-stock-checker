@@ -2393,8 +2393,10 @@ def count_yahoo_mover_sleeve_counts(stocks: Any) -> tuple[int, int]:
     xang1234 #860 multi-market digest peer (breadth/Charts stock|crypto
     keep-prior mix) + cash pin ``US-only``: absolute keep-prior N hid
     whether the preserved movers sleeve was US-only, Xetra-only, or
-    mixed. ``.DE`` → Xetra; other yahoo_mover symbols → US. Non-dict /
-    non-mover rows never invent a count. Display only — not a gate.
+    mixed. ``.DE`` → Xetra; other named yahoo_mover symbols → US.
+    Blank/whitespace keys stay out (no invent US — xang1234 #862 /
+    breadth·opportunities venue-unknown peer). Non-dict / non-mover rows
+    never invent a count. Display only — not a gate.
     """
     from stock_checker.relative_strength import is_xetra_equity_symbol
 
@@ -2406,7 +2408,10 @@ def count_yahoo_mover_sleeve_counts(stocks: Any) -> tuple[int, int]:
             continue
         if str(info.get("sector") or "") != "yahoo_mover":
             continue
-        if is_xetra_equity_symbol(sym):
+        key = str(sym or "").strip()
+        if not key:
+            continue
+        if is_xetra_equity_symbol(key):
             xetra_n += 1
         else:
             us_n += 1
@@ -2418,10 +2423,20 @@ def count_yahoo_mover_stocks(stocks: Any) -> int:
 
     xang1234 #847/#849 empty-live + cache-preserve magnitude: bare
     ``keep prior`` hid whether the movers sleeve still holds names or is a
-    cold curated-only book (0). Bool/gap/non-dict rows never invent a count.
+    cold curated-only book (0). Counts blank-key movers too (preserve
+    magnitude ≠ venue classifiable). Bool/gap/non-dict rows never invent
+    a count.
     """
-    us_n, xetra_n = count_yahoo_mover_sleeve_counts(stocks)
-    return us_n + xetra_n
+    if not isinstance(stocks, dict):
+        return 0
+    n = 0
+    for info in stocks.values():
+        if not isinstance(info, dict):
+            continue
+        if str(info.get("sector") or "") != "yahoo_mover":
+            continue
+        n += 1
+    return n
 
 
 def yahoo_keep_prior_market_mix(
@@ -2438,12 +2453,17 @@ def yahoo_keep_prior_market_mix(
     - sole → `` · US-only`` / `` · Xetra-only``
     - dual lead → `` · US · N%`` / `` · Xetra · N%``
     - tied → `` · US/Xetra tied`` (pct 50)
+    - yahoo_mover rows present but no classifiable symbols →
+      `` · venue unknown`` (xang1234 #862 / breadth·opportunities peer:
+      blank-key movers must not silent-default to a US movers day)
 
     Silent when no yahoo_mover rows. Not a gate.
     """
     us_n, xetra_n = count_yahoo_mover_sleeve_counts(stocks)
     total = us_n + xetra_n
     if total <= 0:
+        if count_yahoo_mover_stocks(stocks) > 0:
+            return " · venue unknown", "unknown", None
         return "", "", None
     if us_n > 0 and xetra_n <= 0:
         return " · US-only", "US-only", 100

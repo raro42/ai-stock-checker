@@ -1920,6 +1920,40 @@ def test_yahoo_keep_prior_market_mix_us_xetra():
             "BAD": "not-a-dict",
         }
     ) == (1, 1)
+    # Blank-key movers stay out of US|Xetra (no invent US-first).
+    assert count_yahoo_mover_sleeve_counts(
+        {
+            "": {"sector": "yahoo_mover"},
+            "  ": {"sector": "yahoo_mover"},
+            "AAPL": {"sector": "yahoo_mover"},
+        }
+    ) == (1, 0)
+
+
+def test_yahoo_keep_prior_market_mix_venue_unknown_blank_keys():
+    """xang1234 #862: blank-key movers must not silent-default to US-only."""
+    from stock_checker.yahoo_universe_discovery import (
+        count_yahoo_mover_stocks,
+        yahoo_keep_prior_market_mix,
+    )
+
+    blank_only = {
+        "": {"sector": "yahoo_mover"},
+        "  ": {"sector": "yahoo_mover"},
+    }
+    assert count_yahoo_mover_stocks(blank_only) == 2
+    assert yahoo_keep_prior_market_mix(blank_only) == (
+        " · venue unknown",
+        "unknown",
+        None,
+    )
+    # Named US + blank still speaks US-only (blank out of venue count).
+    assert yahoo_keep_prior_market_mix(
+        {
+            "": {"sector": "yahoo_mover"},
+            "AAPL": {"sector": "yahoo_mover"},
+        }
+    ) == (" · US-only", "US-only", 100)
 
 
 def test_fetch_yahoo_screen_403_is_empty_error(monkeypatch):

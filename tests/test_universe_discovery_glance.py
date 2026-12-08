@@ -682,6 +682,24 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert mixed["yahoo_prior_market"] == "US"
     assert mixed["yahoo_prior_market_pct"] == 67
     assert "keep prior · ok · 3 · US · 67%" in mixed["line_core"]
+    # Blank-key movers speak venue unknown (#862; no invent US-first).
+    meta["stocks"] = {
+        "": {"sector": "yahoo_mover", "exchange": "US"},
+        "  ": {"sector": "yahoo_mover", "exchange": "US"},
+        "AAPL": {"sector": "curated", "exchange": "US"},
+    }
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps(meta), encoding="utf-8"
+    )
+    unknown = build_universe_discovery_glance(tmp_path, now=now)
+    assert unknown["yahoo_prior_movers"] == 2
+    assert unknown["yahoo_prior_severity"] == "ok"
+    assert unknown["yahoo_prior_market"] == "unknown"
+    assert unknown["yahoo_prior_market_pct"] is None
+    assert (
+        "empty · keep prior · ok · 2 · venue unknown · of book fat · 67%"
+        in unknown["line_core"]
+    )
     # Absolute ok · 2 of a large curated book speaks of book thin · 4% + clash + Δ wide.
     meta["stocks"] = {
         "AAPL": {"sector": "yahoo_mover", "exchange": "US"},

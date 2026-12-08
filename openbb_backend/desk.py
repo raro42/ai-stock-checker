@@ -30943,11 +30943,13 @@ def build_universe_discovery_glance(
             # sleeve (0) or a fragile single-name preserve; US|Xetra mix so
             # absolute ok·N cannot hide a sole-Xetra preserve as a US movers
             # day (#860 market-scoped digests + cash pin US-only peer);
-            # of-book share so absolute ok·N cannot hide a thin/fat fraction
-            # of the named universe (count≠share); keep vs book lean so
-            # absolute ok + of book thin|fat cannot hide count↔share severity
-            # disagreement. xang1234 #847/#849/#860 empty-live + cache-preserve
-            # magnitude / severity triad + portfolio AI speak-both-sides.
+            # blank-key movers speak venue unknown (#862 / do-not-silent-
+            # default US-first); of-book share so absolute ok·N cannot hide
+            # a thin/fat fraction of the named universe (count≠share); keep
+            # vs book lean so absolute ok + of book thin|fat cannot hide
+            # count↔share severity disagreement. xang1234 #847/#849/#860/#862
+            # empty-live + cache-preserve magnitude / severity triad +
+            # portfolio AI speak-both-sides.
             prior_speak, yahoo_prior_severity, yahoo_prior_warn = (
                 yahoo_keep_prior_severity(yahoo_prior_movers)
             )
