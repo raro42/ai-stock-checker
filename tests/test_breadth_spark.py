@@ -20,10 +20,12 @@ from openbb_backend.desk import (
     breadth_days_since_unconfirmed_thrust,
     breadth_dual_advance_streak,
     breadth_keep_prior_bit,
+    breadth_keep_prior_market_mix,
     breadth_keep_prior_severity,
     breadth_mixed_streak,
     breadth_prev_tape_label,
     breadth_pulse_priced,
+    breadth_pulse_sleeve_counts,
     breadth_risk_off_streak,
     build_breadth_day_meta,
     breadth_tape_flip_cv_streak,
@@ -2384,6 +2386,10 @@ def test_scan_breadth_pulse_for_day(tmp_path: Path):
 
 def test_breadth_pulse_priced_sleeves():
     """xang1234 #847: priced uses n, else up+down; bool invent → 0."""
+    assert breadth_pulse_sleeve_counts({"crypto_n": 2, "stock_scan_n": 10}) == (
+        2,
+        10,
+    )
     assert breadth_pulse_priced(
         {"crypto_n": 2, "stock_scan_n": 10}
     ) == 12
@@ -2393,6 +2399,7 @@ def test_breadth_pulse_priced_sleeves():
     assert breadth_pulse_priced({"crypto_n": 0, "stock_scan_n": 0}) == 0
     assert breadth_pulse_priced({"crypto_n": True, "stock_scan_n": True}) == 0
     assert breadth_pulse_priced(None) == 0
+    assert breadth_pulse_sleeve_counts(None) == (0, 0)
 
 
 def test_upsert_breadth_empty_live_preserves_contentful_day(tmp_path: Path):
@@ -2453,7 +2460,13 @@ def test_breadth_keep_prior_bit_severity_and_clear():
         "crypto_n": 1,
         "stock_scan_n": 0,
     }
-    assert breadth_keep_prior_bit(thin) == "keep prior · thin · 1"
+    # xang1234 #860: sole crypto names the market sleeve.
+    assert breadth_keep_prior_bit(thin) == "keep prior · thin · 1 · crypto-only"
+    assert breadth_keep_prior_market_mix(thin) == (
+        " · crypto-only",
+        "crypto-only",
+        100,
+    )
     meta_thin = build_breadth_day_meta(
         {
             "day": "2026-12-08",
@@ -2463,7 +2476,9 @@ def test_breadth_keep_prior_bit_severity_and_clear():
     )
     assert meta_thin["severity"] == "keep_prior"
     assert meta_thin["tone"] == "warn"
-    assert meta_thin["bit"] == "keep prior · thin · 1"
+    assert meta_thin["bit"] == "keep prior · thin · 1 · crypto-only"
+    assert meta_thin["keep_prior_market"] == "crypto-only"
+    assert meta_thin["keep_prior_market_pct"] == 100
     ok = {
         "day": "2026-12-08",
         "scan_time": "2026-12-08T10:00:00Z",
@@ -2475,12 +2490,34 @@ def test_breadth_keep_prior_bit_severity_and_clear():
         "stock_scan_up": 6,
         "stock_scan_down": 4,
     }
-    assert breadth_keep_prior_bit(ok) == "keep prior · ok · 14"
+    assert breadth_keep_prior_bit(ok) == "keep prior · ok · 14 · stock · 71%"
+    assert breadth_keep_prior_market_mix(ok) == (" · stock · 71%", "stock", 71)
     g = build_breadth_glance(ok)
     assert g["ready"] is True
     assert g["meta_severity"] == "keep_prior"
-    assert "keep prior · ok · 14" in g["line"]
+    assert "keep prior · ok · 14 · stock · 71%" in g["line"]
     assert "crypto 3/1" in g["line"]
+    stock_only = {
+        "empty_live_kept_at": "2026-12-08T00:00:00Z",
+        "crypto_n": 0,
+        "stock_scan_n": 3,
+    }
+    assert breadth_keep_prior_bit(stock_only) == (
+        "keep prior · ok · 3 · stock-only"
+    )
+    tied = {
+        "empty_live_kept_at": "2026-12-08T00:00:00Z",
+        "crypto_n": 5,
+        "stock_scan_n": 5,
+    }
+    assert breadth_keep_prior_bit(tied) == (
+        "keep prior · ok · 10 · stock/crypto tied"
+    )
+    assert breadth_keep_prior_market_mix(tied) == (
+        " · stock/crypto tied",
+        "tied",
+        50,
+    )
     # Fresh contentful (no stamp) stays quiet on keep-prior.
     fresh = {k: v for k, v in ok.items() if k != "empty_live_kept_at"}
     assert breadth_keep_prior_bit(fresh) is None

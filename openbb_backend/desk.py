@@ -40571,7 +40571,8 @@ def build_breadth_day_meta(
     tradermonty all-null caps adapted: warn when both sleeves have 0 priced names.
     xang1234 #847/#849 empty-live: stamped ``empty_live_kept_at`` speaks
     ``keep prior · cold|thin|ok · N`` so a preserved contentful day is not
-    read as a fresh publish (regime peer). Missing ``scan_time`` stays
+    read as a fresh publish (regime peer). xang1234 #860: keep-prior also
+    names stock|crypto sleeve ownership. Missing ``scan_time`` stays
     silent (legacy rows).
     """
     empty = {
@@ -40583,6 +40584,8 @@ def build_breadth_day_meta(
         "run_covers_day": None,
         "scan_day": "",
         "priced": 0,
+        "keep_prior_market": "",
+        "keep_prior_market_pct": None,
     }
     if not isinstance(row, Mapping):
         return empty
@@ -40605,6 +40608,8 @@ def build_breadth_day_meta(
             "run_covers_day": False,
             "scan_day": scan_day,
             "priced": priced,
+            "keep_prior_market": "",
+            "keep_prior_market_pct": None,
         }
     if priced <= 0:
         bit = "pulse empty · 0 priced"
@@ -40617,11 +40622,14 @@ def build_breadth_day_meta(
             "run_covers_day": covers,
             "scan_day": scan_day,
             "priced": 0,
+            "keep_prior_market": "",
+            "keep_prior_market_pct": None,
         }
     keep_bit = breadth_keep_prior_bit(row)
     if keep_bit:
         keep_sev = breadth_keep_prior_severity(priced)
         keep_warn = keep_sev in {"cold", "thin"}
+        _, mix_kind, mix_pct = breadth_keep_prior_market_mix(row)
         return {
             "ready": True,
             "tone": "warn" if keep_warn else "ok",
@@ -40631,6 +40639,8 @@ def build_breadth_day_meta(
             "run_covers_day": covers,
             "scan_day": scan_day,
             "priced": priced,
+            "keep_prior_market": mix_kind,
+            "keep_prior_market_pct": mix_pct,
         }
     return {
         "ready": True,
@@ -40641,6 +40651,8 @@ def build_breadth_day_meta(
         "run_covers_day": covers,
         "scan_day": scan_day,
         "priced": priced,
+        "keep_prior_market": "",
+        "keep_prior_market_pct": None,
     }
 
 
@@ -40655,14 +40667,14 @@ def _breadth_count(value: object) -> int:
     return _window_count_or_zero(value)
 
 
-def breadth_pulse_priced(row: Mapping[str, Any] | None) -> int:
-    """Priced crypto+stock names in a breadth pulse (display / empty-live).
+def breadth_pulse_sleeve_counts(row: Mapping[str, Any] | None) -> tuple[int, int]:
+    """``(crypto_n, stock_n)`` with up+down fallbacks (display / empty-live).
 
-    Mirrors ``build_breadth_day_meta`` sleeve fallbacks (n, else up+down).
-    xang1234 #847: 0 priced = empty live that must not wipe a contentful day.
+    Same sleeve math as ``breadth_pulse_priced`` so stock|crypto ownership
+    and total priced stay consistent (xang1234 #860 market-scoped digests).
     """
     if not isinstance(row, Mapping):
-        return 0
+        return 0, 0
     crypto_n = _breadth_count(row.get("crypto_n"))
     if crypto_n <= 0:
         crypto_n = _breadth_count(row.get("crypto_up")) + _breadth_count(
@@ -40673,7 +40685,17 @@ def breadth_pulse_priced(row: Mapping[str, Any] | None) -> int:
         stock_n = _breadth_count(row.get("stock_scan_up")) + _breadth_count(
             row.get("stock_scan_down")
         )
-    return max(0, crypto_n) + max(0, stock_n)
+    return max(0, crypto_n), max(0, stock_n)
+
+
+def breadth_pulse_priced(row: Mapping[str, Any] | None) -> int:
+    """Priced crypto+stock names in a breadth pulse (display / empty-live).
+
+    Mirrors ``build_breadth_day_meta`` sleeve fallbacks (n, else up+down).
+    xang1234 #847: 0 priced = empty live that must not wipe a contentful day.
+    """
+    crypto_n, stock_n = breadth_pulse_sleeve_counts(row)
+    return crypto_n + stock_n
 
 
 # xang1234 #849 keep-prior magnitude triad (regime/Yahoo/opportunities peer):
@@ -40693,12 +40715,49 @@ def breadth_keep_prior_severity(n: object) -> str:
     return "ok"
 
 
+def breadth_keep_prior_market_mix(
+    row: Mapping[str, Any] | None,
+) -> tuple[str, str, int | None]:
+    """Name stock|crypto ownership of a preserved breadth day (display only).
+
+    xang1234 #860 multi-market group rankings / digest profiles: facts name
+    the market so a non-matching brief cannot be read as the wrong sleeve.
+    Absolute ``keep prior · ok · N`` hid whether the day was stock-only,
+    crypto-only, or a mixed pulse (cash pin ``US-only`` / ``US · 50%`` peer).
+
+    Returns ``(sfx, kind, lead_pct)``:
+    - sole → `` · stock-only`` / `` · crypto-only`` (kind ``stock-only``/…)
+    - dual lead → `` · stock|crypto · N%`` (kind ``stock``/``crypto``)
+    - tied → `` · stock/crypto tied`` (kind ``tied``; pct 50)
+
+    Silent when either sleeve count is missing from a zero-priced row.
+    Not a gate.
+    """
+    crypto_n, stock_n = breadth_pulse_sleeve_counts(row)
+    total = crypto_n + stock_n
+    if total <= 0:
+        return "", "", None
+    if stock_n > 0 and crypto_n <= 0:
+        return " · stock-only", "stock-only", 100
+    if crypto_n > 0 and stock_n <= 0:
+        return " · crypto-only", "crypto-only", 100
+    if stock_n == crypto_n:
+        return " · stock/crypto tied", "tied", 50
+    if stock_n > crypto_n:
+        pct = int(round(100.0 * float(stock_n) / float(total)))
+        return f" · stock · {pct}%", "stock", pct
+    pct = int(round(100.0 * float(crypto_n) / float(total)))
+    return f" · crypto · {pct}%", "crypto", pct
+
+
 def breadth_keep_prior_bit(row: object) -> str | None:
     """Speak when empty-live stamped a contentful same-day breadth prior.
 
     xang1234 #847/#849 + portfolio AI + regime peer: bare preserved A/D
     looked freshly live; stamp + priced count so friends see
     ``keep prior · thin|ok · N`` (cold/thin warn; display only).
+    xang1234 #860: also name stock|crypto sleeve ownership so absolute N
+    cannot hide a sole-crypto preserve as a stock A/D day.
     """
     if not isinstance(row, Mapping):
         return None
@@ -40709,7 +40768,8 @@ def breadth_keep_prior_bit(row: object) -> str | None:
     if priced <= 0:
         return None
     sev = breadth_keep_prior_severity(priced)
-    return f"keep prior · {sev} · {priced}"
+    mix_sfx, _, _ = breadth_keep_prior_market_mix(row)
+    return f"keep prior · {sev} · {priced}{mix_sfx}"
 
 
 def _breadth_pct(value: object) -> float | None:
