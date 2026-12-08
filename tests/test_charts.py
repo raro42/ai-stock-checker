@@ -2289,6 +2289,7 @@ def test_chart_keep_prior_bit_severity_and_glance():
         chart_keep_prior_severity,
         chart_keep_prior_vs_book_delta,
         chart_keep_prior_vs_book_delta_lead,
+        chart_keep_prior_vs_book_delta_lead_size,
         chart_keep_prior_vs_book_lean,
         chart_price_bars_glance,
     )
@@ -2447,9 +2448,50 @@ def test_chart_keep_prior_bit_severity_and_glance():
         == "keep"
     )
 
+    # Δ lead size after keep|rest lead (Yahoo keep↔book peer): louder%÷quieter%.
+    assert chart_keep_prior_vs_book_delta_lead_size(20) == (
+        None,
+        None,
+        None,
+    )
+    assert chart_keep_prior_vs_book_delta_lead_size(
+        20, delta_lead=""
+    ) == (None, None, None)
+    assert chart_keep_prior_vs_book_delta_lead_size(
+        20, delta_lead="spoken"
+    ) == (None, None, None)
+    assert chart_keep_prior_vs_book_delta_lead_size(
+        True, delta_lead="keep"
+    ) == (None, None, None)
+    assert chart_keep_prior_vs_book_delta_lead_size(
+        None, delta_lead="keep"
+    ) == (None, None, None)
+    assert chart_keep_prior_vs_book_delta_lead_size(
+        101, delta_lead="keep"
+    ) == (None, None, None)
+    # Sole-sleeve 100%/0% silent (quieter=0).
+    assert chart_keep_prior_vs_book_delta_lead_size(
+        100, delta_lead="keep"
+    ) == (None, None, None)
+    assert chart_keep_prior_vs_book_delta_lead_size(
+        0, delta_lead="rest"
+    ) == (None, None, None)
+    # 20% keep → rest owns 4× (80/20).
+    assert chart_keep_prior_vs_book_delta_lead_size(
+        20, delta_lead="rest"
+    ) == (4.0, 80, 20)
+    assert chart_keep_prior_vs_book_delta_lead_size(
+        20, delta_lead="keep"
+    ) == (4.0, 80, 20)
+    # 5% keep → rest owns 19×.
+    assert chart_keep_prior_vs_book_delta_lead_size(
+        5, delta_lead="rest"
+    ) == (19.0, 95, 5)
+
     # Fresh-looking last bars still speak keep-prior when stamped.
     # 2/2 kept → of book fat (absolute ok·N hid all-preserved book).
     # Keep vs book lean + kb Δ + kb Δ lead under fold — line stays absolute.
+    # Sole-sleeve 100% → no kb Δ lead size (quieter=0).
     g_fresh = chart_price_bars_glance(
         [
             {
@@ -2477,6 +2519,7 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert g_fresh["keep_prior_vs_book_lean_vs_delta"] == "align · wide"
     assert g_fresh["keep_prior_vs_book_lean_vs_delta_warn"] is True
     assert g_fresh["keep_prior_vs_book_delta_lead"] == "keep"
+    assert g_fresh["keep_prior_vs_book_delta_lead_size"] is None
     assert g_fresh["lean"] == (
         "keep vs book clash · keep ok · book fat · "
         "kb Δ wide · +100pp · kb lean vs Δ align · wide · "
@@ -2486,6 +2529,7 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert "keep/book" in g_fresh["lean_meta"]
     assert "kb Δ" in g_fresh["lean_meta"]
     assert "kb Δ lead" in g_fresh["lean_meta"]
+    assert "kb Δ size" not in g_fresh["lean_meta"]
     assert g_fresh["bit"] == (
         "keep prior · ok · 2 · of book fat · 100% · "
         "keep vs book clash · keep ok · book fat · "
@@ -2529,9 +2573,16 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert g_align["lean"] == (
         "keep vs book align · both ok · "
         "kb Δ wide · -60pp · kb lean vs Δ align · wide · "
-        "kb Δ lead · rest"
+        "kb Δ lead · rest · kb Δ lead size · 4× · "
+        "kb Δ lead size sides · rest 80% · keep 20%"
     )
     assert g_align["keep_prior_vs_book_delta_lead"] == "rest"
+    assert g_align["keep_prior_vs_book_delta_lead_size"] == 4.0
+    assert g_align["keep_prior_vs_book_delta_lead_size_louder"] == 80
+    assert g_align["keep_prior_vs_book_delta_lead_size_quieter"] == 20
+    # lean_meta caps named stages at 4 — size/sides land in ``+2``.
+    assert "6 folds" in g_align["lean_meta"]
+    assert "+2" in g_align["lean_meta"]
     assert g_align["keep_prior_vs_book_warn"] is False
     assert g_align["keep_prior_vs_book_lean_vs_delta_warn"] is False
     assert g_align["tone"] == "ok"
@@ -2560,11 +2611,14 @@ def test_chart_keep_prior_bit_severity_and_glance():
         "kb Δ thin · 0pp · kb lean vs Δ align · thin"
     )
     assert "kb Δ lead" not in g_mix["lean"]
+    assert "kb Δ lead size" not in g_mix["lean"]
     assert g_mix["keep_prior_vs_book_delta_pp"] == 0
     assert g_mix["keep_prior_vs_book_delta_severity"] == "thin"
     assert g_mix["keep_prior_vs_book_delta_lead"] == ""
+    assert g_mix["keep_prior_vs_book_delta_lead_size"] is None
 
     # Thin sleeve of a large relative-price book → align both thin + Δ wide warn.
+    # Lead rest → kb Δ lead size · 19× (95/5) + named sides.
     g_thin_share = chart_price_bars_glance(
         [{"bar_freshness": "fresh", "empty_live_kept": True}]
         + [
@@ -2580,9 +2634,13 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert g_thin_share["lean"] == (
         "keep vs book align · both thin · "
         "kb Δ wide · -90pp · kb lean vs Δ align · wide · "
-        "kb Δ lead · rest"
+        "kb Δ lead · rest · kb Δ lead size · 19× · "
+        "kb Δ lead size sides · rest 95% · keep 5%"
     )
     assert g_thin_share["keep_prior_vs_book_delta_lead"] == "rest"
+    assert g_thin_share["keep_prior_vs_book_delta_lead_size"] == 19.0
+    assert g_thin_share["keep_prior_vs_book_delta_lead_size_louder"] == 95
+    assert g_thin_share["keep_prior_vs_book_delta_lead_size_quieter"] == 5
     assert g_thin_share["keep_prior_vs_book_warn"] is False
     assert g_thin_share["keep_prior_vs_book_lean_vs_delta_warn"] is True
     assert g_thin_share["tone"] == "warn"
@@ -2597,6 +2655,7 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert g_quiet.get("keep_prior_vs_book", "") == ""
     assert g_quiet.get("keep_prior_vs_book_delta_pp") is None
     assert g_quiet.get("keep_prior_vs_book_delta_lead", "") == ""
+    assert g_quiet.get("keep_prior_vs_book_delta_lead_size") is None
 
 
 def test_price_history_contentful_clears_keep_prior_stamp(
