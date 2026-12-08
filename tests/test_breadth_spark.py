@@ -19,10 +19,13 @@ from openbb_backend.desk import (
     breadth_days_since_thrust,
     breadth_days_since_unconfirmed_thrust,
     breadth_dual_advance_streak,
+    breadth_keep_prior_bit,
+    breadth_keep_prior_severity,
     breadth_mixed_streak,
     breadth_prev_tape_label,
     breadth_pulse_priced,
     breadth_risk_off_streak,
+    build_breadth_day_meta,
     breadth_tape_flip_cv_streak,
     format_flip_run_chop_bits,
     breadth_tape_flip_max_streak,
@@ -2430,7 +2433,59 @@ def test_upsert_breadth_empty_live_preserves_contentful_day(tmp_path: Path):
     assert daily[0]["crypto_n"] == 4
     assert daily[0]["stock_scan_n"] == 10
     assert daily[0]["scan_time"] == f"{day}T10:00:00Z"
+    assert isinstance(daily[0].get("empty_live_kept_at"), str)
+    assert daily[0]["empty_live_kept_at"]
     assert hist[-1]["crypto_n"] == 4
+    assert "keep prior" in str(hist[-1].get("meta_bit") or "")
+    assert hist[-1].get("meta_severity") == "keep_prior"
+
+
+def test_breadth_keep_prior_bit_severity_and_clear():
+    """xang1234 #849: priced keep-prior magnitude; stamp-less stays quiet."""
+    assert breadth_keep_prior_severity(0) == "cold"
+    assert breadth_keep_prior_severity(1) == "thin"
+    assert breadth_keep_prior_severity(2) == "ok"
+    assert breadth_keep_prior_severity(14) == "ok"
+    assert breadth_keep_prior_bit({}) is None
+    assert breadth_keep_prior_bit({"empty_live_kept_at": "x"}) is None
+    thin = {
+        "empty_live_kept_at": "2026-12-08T00:00:00Z",
+        "crypto_n": 1,
+        "stock_scan_n": 0,
+    }
+    assert breadth_keep_prior_bit(thin) == "keep prior · thin · 1"
+    meta_thin = build_breadth_day_meta(
+        {
+            "day": "2026-12-08",
+            "scan_time": "2026-12-08T10:00:00Z",
+            **thin,
+        }
+    )
+    assert meta_thin["severity"] == "keep_prior"
+    assert meta_thin["tone"] == "warn"
+    assert meta_thin["bit"] == "keep prior · thin · 1"
+    ok = {
+        "day": "2026-12-08",
+        "scan_time": "2026-12-08T10:00:00Z",
+        "empty_live_kept_at": "2026-12-08T12:00:00Z",
+        "crypto_n": 4,
+        "stock_scan_n": 10,
+        "crypto_up": 3,
+        "crypto_down": 1,
+        "stock_scan_up": 6,
+        "stock_scan_down": 4,
+    }
+    assert breadth_keep_prior_bit(ok) == "keep prior · ok · 14"
+    g = build_breadth_glance(ok)
+    assert g["ready"] is True
+    assert g["meta_severity"] == "keep_prior"
+    assert "keep prior · ok · 14" in g["line"]
+    assert "crypto 3/1" in g["line"]
+    # Fresh contentful (no stamp) stays quiet on keep-prior.
+    fresh = {k: v for k, v in ok.items() if k != "empty_live_kept_at"}
+    assert breadth_keep_prior_bit(fresh) is None
+    assert build_breadth_day_meta(fresh)["bit"] == ""
+    assert "keep prior" not in build_breadth_glance(fresh)["line"]
 
 
 def test_upsert_breadth_empty_first_stamp_still_writes(tmp_path: Path):
@@ -2481,6 +2536,48 @@ def test_upsert_breadth_contentful_overwrites_empty(tmp_path: Path):
     assert daily[-1]["crypto_n"] == 2
     assert daily[-1]["stock_scan_n"] == 5
     assert daily[-1]["scan_time"] == f"{day}T15:00:00Z"
+
+
+def test_upsert_breadth_contentful_clears_keep_prior_stamp(tmp_path: Path):
+    """Fresh contentful publish clears empty-live keep-prior stamp."""
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps(
+            [
+                {
+                    "day": day,
+                    "scan_time": f"{day}T10:00:00Z",
+                    "crypto_n": 4,
+                    "stock_scan_n": 10,
+                    "crypto_up": 3,
+                    "crypto_down": 1,
+                    "stock_scan_up": 6,
+                    "stock_scan_down": 4,
+                    "empty_live_kept_at": "2026-12-08T12:00:00Z",
+                }
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    hist = _upsert_scan_breadth_daily(
+        tmp_path,
+        {
+            "crypto_n": 3,
+            "crypto_up": 2,
+            "crypto_down": 1,
+            "stock_scan_n": 8,
+            "stock_scan_up": 5,
+            "stock_scan_down": 3,
+        },
+        scan_time=f"{day}T16:00:00Z",
+    )
+    daily = json.loads((tmp_path / "scan_breadth_daily.json").read_text())
+    assert "empty_live_kept_at" not in daily[-1]
+    assert daily[-1]["crypto_n"] == 3
+    assert daily[-1]["scan_time"] == f"{day}T16:00:00Z"
+    assert hist[-1].get("meta_severity") == "ok"
+    assert "keep prior" not in str(hist[-1].get("meta_bit") or "")
 
 
 def test_breadth_glance_sums_nets_and_tone():

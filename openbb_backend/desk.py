@@ -40501,7 +40501,25 @@ def _upsert_scan_breadth_daily(
         and prior_today is not None
         and breadth_pulse_priced(prior_today) > 0
     ):
-        return _annotate_scan_history(data_dir, rows[-14:])
+        # xang1234 #847/#849: stamp keep-prior without wiping A/D or
+        # bumping scan_time so Ops/glance cannot read a preserved day as
+        # a fresh publish (regime empty-live peer).
+        stamped = dict(prior_today)
+        stamped["empty_live_kept_at"] = datetime.now(timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        )
+        kept = [r for r in rows if str(r.get("day")) != day]
+        kept.append(stamped)
+        kept.sort(key=lambda r: str(r.get("day") or ""))
+        kept = kept[-30:]
+        try:
+            data_dir.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(kept, indent=2) + "\n")
+        except OSError:
+            return _annotate_scan_history(data_dir, rows[-14:])
+        return _annotate_scan_history(data_dir, kept[-14:])
+    # Contentful / first-empty write clears empty-live stamp (fresh publish).
+    entry.pop("empty_live_kept_at", None)
     out = [r for r in rows if str(r.get("day")) != day]
     out.append(entry)
     out.sort(key=lambda r: str(r.get("day") or ""))
@@ -40551,7 +40569,10 @@ def build_breadth_day_meta(
 
     xang1234: warn when ``scan_time`` falls on a different UTC day than ``day``.
     tradermonty all-null caps adapted: warn when both sleeves have 0 priced names.
-    Missing ``scan_time`` stays silent (legacy rows).
+    xang1234 #847/#849 empty-live: stamped ``empty_live_kept_at`` speaks
+    ``keep prior · cold|thin|ok · N`` so a preserved contentful day is not
+    read as a fresh publish (regime peer). Missing ``scan_time`` stays
+    silent (legacy rows).
     """
     empty = {
         "ready": False,
@@ -40597,6 +40618,20 @@ def build_breadth_day_meta(
             "scan_day": scan_day,
             "priced": 0,
         }
+    keep_bit = breadth_keep_prior_bit(row)
+    if keep_bit:
+        keep_sev = breadth_keep_prior_severity(priced)
+        keep_warn = keep_sev in {"cold", "thin"}
+        return {
+            "ready": True,
+            "tone": "warn" if keep_warn else "ok",
+            "severity": "keep_prior",
+            "bit": keep_bit,
+            "line": keep_bit,
+            "run_covers_day": covers,
+            "scan_day": scan_day,
+            "priced": priced,
+        }
     return {
         "ready": True,
         "tone": "ok",
@@ -40639,6 +40674,42 @@ def breadth_pulse_priced(row: Mapping[str, Any] | None) -> int:
             row.get("stock_scan_down")
         )
     return max(0, crypto_n) + max(0, stock_n)
+
+
+# xang1234 #849 keep-prior magnitude triad (regime/Yahoo/opportunities peer):
+# priced names kept on empty-live → cold 0 · thin 1 · ok ≥2.
+BREADTH_KEEP_PRIOR_OK_MIN = 2
+
+
+def breadth_keep_prior_severity(n: object) -> str:
+    """cold|thin|ok for preserved breadth priced count (display only)."""
+    from stock_checker.technical_indicators import coerce_nonneg_int
+
+    count = coerce_nonneg_int(n)
+    if count is None or count <= 0:
+        return "cold"
+    if count < BREADTH_KEEP_PRIOR_OK_MIN:
+        return "thin"
+    return "ok"
+
+
+def breadth_keep_prior_bit(row: object) -> str | None:
+    """Speak when empty-live stamped a contentful same-day breadth prior.
+
+    xang1234 #847/#849 + portfolio AI + regime peer: bare preserved A/D
+    looked freshly live; stamp + priced count so friends see
+    ``keep prior · thin|ok · N`` (cold/thin warn; display only).
+    """
+    if not isinstance(row, Mapping):
+        return None
+    kept_at = row.get("empty_live_kept_at")
+    if not isinstance(kept_at, str) or not kept_at.strip():
+        return None
+    priced = breadth_pulse_priced(row)
+    if priced <= 0:
+        return None
+    sev = breadth_keep_prior_severity(priced)
+    return f"keep prior · {sev} · {priced}"
 
 
 def _breadth_pct(value: object) -> float | None:
