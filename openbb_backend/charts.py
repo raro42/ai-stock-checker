@@ -885,6 +885,37 @@ def chart_keep_prior_vs_book_delta(
     return raw, "", "clash · lean · Δ mid", True
 
 
+def chart_keep_prior_vs_book_delta_lead(
+    delta_pp: object,
+    delta_severity: str,
+    *,
+    lean_vs_delta: str = "",
+) -> str:
+    """Name which sleeve owns a spoken keep vs book Δ (display only).
+
+    When lean vs Δ already spoke with a Δ (wide|thin) and ±pp ≠ 0,
+    positive ``keep% − rest%`` → ``keep``; negative → ``rest``. Mid-Δ
+    clash / 0pp stay silent. Signed pp alone hid which of-book sleeve
+    owns the spread (Yahoo keep↔book Δ lead / Mode A missing↔ready /
+    Screener unique↔dup / opportunities keep↔archive + portfolio AI
+    speak-both-sides + xang1234 after Charts keep vs book share Δ).
+    Returns ``keep|rest`` / ``\"\"``. Refuse bool — ``True→1pp`` cannot
+    invent Δ lead. Not a new entry gate.
+    """
+    from stock_checker.technical_indicators import _finite_signed
+
+    if not str(lean_vs_delta or "").startswith("align ·"):
+        return ""
+    if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    if not _finite_signed(delta_pp):
+        return ""
+    pp = int(delta_pp)  # type: ignore[arg-type]
+    if pp == 0:
+        return ""
+    return "keep" if pp > 0 else "rest"
+
+
 def chart_cache_empty_live_kept(cached: object) -> bool:
     """True when chart_bars JSON carries a non-empty empty-live stamp."""
     if not isinstance(cached, dict):
@@ -1463,6 +1494,8 @@ _PRICE_BARS_LEAN_STAGE_RES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"^keep vs book align\b"), "keep/book"),
     (re.compile(r"^keep vs book clash\b"), "keep/book"),
     (re.compile(r"^kb lean vs Δ\b"), "kb lean/Δ"),
+    # ``kb Δ lead`` before ``kb Δ`` so lead ownership ≠ bare share Δ.
+    (re.compile(r"^kb Δ lead\b"), "kb Δ lead"),
     (re.compile(r"^kb Δ\b"), "kb Δ"),
     (re.compile(r"^vs \d+ fresh\b"), "vs fresh"),
     (re.compile(r"^spoken/fresh tied\b"), "sf tied"),
@@ -1657,6 +1690,7 @@ def chart_price_bars_glance(
         "keep_prior_vs_book_delta_severity": "",
         "keep_prior_vs_book_lean_vs_delta": "",
         "keep_prior_vs_book_lean_vs_delta_warn": False,
+        "keep_prior_vs_book_delta_lead": "",
     }
     if not isinstance(panels, list) or not panels:
         return empty
@@ -1694,6 +1728,15 @@ def chart_price_bars_glance(
     ) = chart_keep_prior_vs_book_delta(
         book_pct, lean_bit=vs_book_lean
     )
+    vs_book_delta_lead = (
+        chart_keep_prior_vs_book_delta_lead(
+            vs_book_delta_pp,
+            vs_book_delta_sev,
+            lean_vs_delta=vs_book_lean_vs_delta,
+        )
+        if vs_book_lean_vs_delta
+        else ""
+    )
     keep_warn = (
         keep_sev in {"cold", "thin"}
         or book_warn
@@ -1703,8 +1746,9 @@ def chart_price_bars_glance(
     if n_panels <= 0 or n_spoken <= 0:
         # Empty-live keep-prior still speaks when all last-bars look fresh
         # (preserve stamp ≠ bar-age band — breadth/regime peer).
-        # Keep vs book lean + share Δ sit under bars-lean fold (line/bit_core
-        # keep absolute ok·N + of book; full ``bit`` joins lean for tests).
+        # Keep vs book lean + share Δ + Δ lead sit under bars-lean fold
+        # (line/bit_core keep absolute ok·N + of book; full ``bit`` joins
+        # lean for tests).
         if keep_bit:
             lean_parts: list[str] = []
             if vs_book_lean:
@@ -1721,6 +1765,8 @@ def chart_price_bars_glance(
                     lean_parts.append(
                         f"kb lean vs Δ {vs_book_lean_vs_delta}"
                     )
+                if vs_book_delta_lead:
+                    lean_parts.append(f"kb Δ lead · {vs_book_delta_lead}")
             lean = " · ".join(lean_parts)
             lean_warn = vs_book_warn or vs_book_lean_vs_delta_warn
             bit = f"{keep_bit} · {lean}" if lean else keep_bit
@@ -1753,6 +1799,7 @@ def chart_price_bars_glance(
                 "keep_prior_vs_book_lean_vs_delta_warn": (
                     vs_book_lean_vs_delta_warn
                 ),
+                "keep_prior_vs_book_delta_lead": vs_book_delta_lead,
             }
         return {**empty, "n_panels": n_panels, "n_fresh": n_fresh}
     if n_aging and n_stale:
@@ -1895,6 +1942,8 @@ def chart_price_bars_glance(
             lean_parts.append(f"kb Δ {vs_book_delta_sev} · {kb_sign}pp")
         if vs_book_lean_vs_delta:
             lean_parts.append(f"kb lean vs Δ {vs_book_lean_vs_delta}")
+        if vs_book_delta_lead:
+            lean_parts.append(f"kb Δ lead · {vs_book_delta_lead}")
     if vs_fresh_bit:
         lean_parts.append(vs_fresh_bit)
     if sf_own:
@@ -2069,6 +2118,7 @@ def chart_price_bars_glance(
         "keep_prior_vs_book_delta_severity": vs_book_delta_sev,
         "keep_prior_vs_book_lean_vs_delta": vs_book_lean_vs_delta,
         "keep_prior_vs_book_lean_vs_delta_warn": vs_book_lean_vs_delta_warn,
+        "keep_prior_vs_book_delta_lead": vs_book_delta_lead,
     }
 
 
