@@ -22,6 +22,8 @@ from openbb_backend.desk import (
     breadth_keep_prior_bit,
     breadth_keep_prior_market_mix,
     breadth_keep_prior_severity,
+    breadth_keep_prior_venue_mix,
+    breadth_pulse_venue_counts,
     breadth_mixed_streak,
     breadth_prev_tape_label,
     breadth_pulse_priced,
@@ -2523,6 +2525,85 @@ def test_breadth_keep_prior_bit_severity_and_clear():
     assert breadth_keep_prior_bit(fresh) is None
     assert build_breadth_day_meta(fresh)["bit"] == ""
     assert "keep prior" not in build_breadth_glance(fresh)["line"]
+
+
+def test_breadth_keep_prior_venue_mix_us_xetra():
+    """xang1234 #860: stock|crypto alone hid US|Xetra equity ownership."""
+    assert breadth_pulse_venue_counts(None) == (0, 0)
+    assert breadth_pulse_venue_counts({}) == (0, 0)
+    assert breadth_pulse_venue_counts(
+        {"stock_scan_us": 3, "stock_scan_xetra": 1}
+    ) == (3, 1)
+    assert breadth_pulse_venue_counts(
+        {"stock_scan_us": True, "stock_scan_xetra": True}
+    ) == (0, 0)
+    assert breadth_keep_prior_venue_mix({}) == ("", "", None)
+    assert breadth_keep_prior_venue_mix(
+        {"stock_scan_us": 0, "stock_scan_xetra": 0}
+    ) == ("", "", None)
+    assert breadth_keep_prior_venue_mix(
+        {"stock_scan_us": 4, "stock_scan_xetra": 0}
+    ) == (" · US-only", "US-only", 100)
+    assert breadth_keep_prior_venue_mix(
+        {"stock_scan_us": 0, "stock_scan_xetra": 2}
+    ) == (" · Xetra-only", "Xetra-only", 100)
+    assert breadth_keep_prior_venue_mix(
+        {"stock_scan_us": 2, "stock_scan_xetra": 2}
+    ) == (" · US/Xetra tied", "tied", 50)
+    assert breadth_keep_prior_venue_mix(
+        {"stock_scan_us": 3, "stock_scan_xetra": 1}
+    ) == (" · US · 75%", "US", 75)
+    assert breadth_keep_prior_venue_mix(
+        {"stock_scan_us": 1, "stock_scan_xetra": 3}
+    ) == (" · Xetra · 75%", "Xetra", 75)
+    # Legacy stock-only without venue fields stays silent on venue.
+    legacy = {
+        "empty_live_kept_at": "2026-12-08T00:00:00Z",
+        "crypto_n": 0,
+        "stock_scan_n": 3,
+    }
+    assert breadth_keep_prior_bit(legacy) == "keep prior · ok · 3 · stock-only"
+    assert breadth_keep_prior_venue_mix(legacy) == ("", "", None)
+    xetra_only = {
+        "empty_live_kept_at": "2026-12-08T00:00:00Z",
+        "crypto_n": 0,
+        "stock_scan_n": 2,
+        "stock_scan_us": 0,
+        "stock_scan_xetra": 2,
+    }
+    assert breadth_keep_prior_bit(xetra_only) == (
+        "keep prior · ok · 2 · stock-only · Xetra-only"
+    )
+    meta = build_breadth_day_meta(
+        {
+            "day": "2026-12-08",
+            "scan_time": "2026-12-08T10:00:00Z",
+            **xetra_only,
+        }
+    )
+    assert meta["keep_prior_venue"] == "Xetra-only"
+    assert meta["keep_prior_venue_pct"] == 100
+    assert meta["bit"] == "keep prior · ok · 2 · stock-only · Xetra-only"
+    mixed = {
+        "empty_live_kept_at": "2026-12-08T00:00:00Z",
+        "crypto_n": 2,
+        "stock_scan_n": 4,
+        "stock_scan_us": 3,
+        "stock_scan_xetra": 1,
+    }
+    assert breadth_keep_prior_bit(mixed) == (
+        "keep prior · ok · 6 · stock · 67% · US · 75%"
+    )
+    # Crypto-only stay silent on equity venue.
+    crypto_only = {
+        "empty_live_kept_at": "2026-12-08T00:00:00Z",
+        "crypto_n": 2,
+        "stock_scan_n": 0,
+    }
+    assert breadth_keep_prior_bit(crypto_only) == (
+        "keep prior · ok · 2 · crypto-only"
+    )
+    assert breadth_keep_prior_venue_mix(crypto_only) == ("", "", None)
 
 
 def test_upsert_breadth_empty_first_stamp_still_writes(tmp_path: Path):

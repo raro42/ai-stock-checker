@@ -40542,6 +40542,9 @@ def _upsert_scan_breadth_daily(
         "stock_scan_n": _breadth_count(pulse.get("stock_scan_n")),
         "stock_scan_up": _breadth_count(pulse.get("stock_scan_up")),
         "stock_scan_down": _breadth_count(pulse.get("stock_scan_down")),
+        # xang1234 #860: US|Xetra among priced equities (keep-prior venue).
+        "stock_scan_us": _breadth_count(pulse.get("stock_scan_us")),
+        "stock_scan_xetra": _breadth_count(pulse.get("stock_scan_xetra")),
         "archive_file": archive_name,
     }
     prior_today = next((r for r in rows if str(r.get("day")) == day), None)
@@ -40621,8 +40624,8 @@ def build_breadth_day_meta(
     xang1234 #847/#849 empty-live: stamped ``empty_live_kept_at`` speaks
     ``keep prior · cold|thin|ok · N`` so a preserved contentful day is not
     read as a fresh publish (regime peer). xang1234 #860: keep-prior also
-    names stock|crypto sleeve ownership. Missing ``scan_time`` stays
-    silent (legacy rows).
+    names stock|crypto sleeve ownership and US|Xetra among priced equities.
+    Missing ``scan_time`` stays silent (legacy rows).
     """
     empty = {
         "ready": False,
@@ -40635,6 +40638,8 @@ def build_breadth_day_meta(
         "priced": 0,
         "keep_prior_market": "",
         "keep_prior_market_pct": None,
+        "keep_prior_venue": "",
+        "keep_prior_venue_pct": None,
     }
     if not isinstance(row, Mapping):
         return empty
@@ -40659,6 +40664,8 @@ def build_breadth_day_meta(
             "priced": priced,
             "keep_prior_market": "",
             "keep_prior_market_pct": None,
+            "keep_prior_venue": "",
+            "keep_prior_venue_pct": None,
         }
     if priced <= 0:
         bit = "pulse empty · 0 priced"
@@ -40673,12 +40680,15 @@ def build_breadth_day_meta(
             "priced": 0,
             "keep_prior_market": "",
             "keep_prior_market_pct": None,
+            "keep_prior_venue": "",
+            "keep_prior_venue_pct": None,
         }
     keep_bit = breadth_keep_prior_bit(row)
     if keep_bit:
         keep_sev = breadth_keep_prior_severity(priced)
         keep_warn = keep_sev in {"cold", "thin"}
         _, mix_kind, mix_pct = breadth_keep_prior_market_mix(row)
+        _, venue_kind, venue_pct = breadth_keep_prior_venue_mix(row)
         return {
             "ready": True,
             "tone": "warn" if keep_warn else "ok",
@@ -40690,6 +40700,8 @@ def build_breadth_day_meta(
             "priced": priced,
             "keep_prior_market": mix_kind,
             "keep_prior_market_pct": mix_pct,
+            "keep_prior_venue": venue_kind,
+            "keep_prior_venue_pct": venue_pct,
         }
     return {
         "ready": True,
@@ -40702,6 +40714,8 @@ def build_breadth_day_meta(
         "priced": priced,
         "keep_prior_market": "",
         "keep_prior_market_pct": None,
+        "keep_prior_venue": "",
+        "keep_prior_venue_pct": None,
     }
 
 
@@ -40799,6 +40813,56 @@ def breadth_keep_prior_market_mix(
     return f" · crypto · {pct}%", "crypto", pct
 
 
+def breadth_pulse_venue_counts(row: Mapping[str, Any] | None) -> tuple[int, int]:
+    """``(us_n, xetra_n)`` among priced equities on a breadth day (display).
+
+    xang1234 #860 multi-market digest + Charts/Yahoo/opportunities
+    keep-prior US|Xetra peer: stock|crypto mix alone hid whether the
+    equity batch was US-only, Xetra-only, or mixed. Legacy rows without
+    venue fields → ``(0, 0)`` (silent; no invent). Display only — not a gate.
+    """
+    if not isinstance(row, Mapping):
+        return 0, 0
+    return (
+        _breadth_count(row.get("stock_scan_us")),
+        _breadth_count(row.get("stock_scan_xetra")),
+    )
+
+
+def breadth_keep_prior_venue_mix(
+    row: Mapping[str, Any] | None,
+) -> tuple[str, str, int | None]:
+    """Name US|Xetra ownership of preserved equity breadth names (display).
+
+    xang1234 #860 multi-market digest profiles + Charts/Yahoo/opportunities
+    keep-prior venue peer + portfolio AI claim honesty: absolute
+    ``ok · N`` / stock-only hid a sole-Xetra preserve as a US A/D day.
+
+    Returns ``(sfx, kind, lead_pct)``:
+    - sole → `` · US-only`` / `` · Xetra-only``
+    - dual lead → `` · US · N%`` / `` · Xetra · N%``
+    - tied → `` · US/Xetra tied`` (pct 50)
+
+    Silent when no classifiable equity venue counts (crypto-only / legacy).
+    Not a gate.
+    """
+    us_n, xetra_n = breadth_pulse_venue_counts(row)
+    total = us_n + xetra_n
+    if total <= 0:
+        return "", "", None
+    if us_n > 0 and xetra_n <= 0:
+        return " · US-only", "US-only", 100
+    if xetra_n > 0 and us_n <= 0:
+        return " · Xetra-only", "Xetra-only", 100
+    if us_n == xetra_n:
+        return " · US/Xetra tied", "tied", 50
+    if us_n > xetra_n:
+        pct = int(round(100.0 * float(us_n) / float(total)))
+        return f" · US · {pct}%", "US", pct
+    pct = int(round(100.0 * float(xetra_n) / float(total)))
+    return f" · Xetra · {pct}%", "Xetra", pct
+
+
 def breadth_keep_prior_bit(row: object) -> str | None:
     """Speak when empty-live stamped a contentful same-day breadth prior.
 
@@ -40806,7 +40870,9 @@ def breadth_keep_prior_bit(row: object) -> str | None:
     looked freshly live; stamp + priced count so friends see
     ``keep prior · thin|ok · N`` (cold/thin warn; display only).
     xang1234 #860: also name stock|crypto sleeve ownership so absolute N
-    cannot hide a sole-crypto preserve as a stock A/D day.
+    cannot hide a sole-crypto preserve as a stock A/D day; US|Xetra among
+    priced equities so stock-only cannot hide a sole-Xetra preserve as a
+    US A/D day.
     """
     if not isinstance(row, Mapping):
         return None
@@ -40818,7 +40884,8 @@ def breadth_keep_prior_bit(row: object) -> str | None:
         return None
     sev = breadth_keep_prior_severity(priced)
     mix_sfx, _, _ = breadth_keep_prior_market_mix(row)
-    return f"keep prior · {sev} · {priced}{mix_sfx}"
+    venue_sfx, _, _ = breadth_keep_prior_venue_mix(row)
+    return f"keep prior · {sev} · {priced}{mix_sfx}{venue_sfx}"
 
 
 def _breadth_pct(value: object) -> float | None:
@@ -44171,6 +44238,8 @@ def load_desk_snapshot(
     stock_scan_up = _breadth_count(stock_pulse.get("stock_scan_up"))
     stock_scan_down = _breadth_count(stock_pulse.get("stock_scan_down"))
     stock_scan_flat = _breadth_count(stock_pulse.get("stock_scan_flat"))
+    stock_scan_us = _breadth_count(stock_pulse.get("stock_scan_us"))
+    stock_scan_xetra = _breadth_count(stock_pulse.get("stock_scan_xetra"))
     stock_advance_pct = stock_advance_ratio_pct(stock_scan_up, stock_scan_n)
     if stock_scan_n > 0:
         adv_bit = (
@@ -44224,6 +44293,8 @@ def load_desk_snapshot(
         "stock_scan_up": stock_scan_up,
         "stock_scan_down": stock_scan_down,
         "stock_scan_flat": stock_scan_flat,
+        "stock_scan_us": stock_scan_us,
+        "stock_scan_xetra": stock_scan_xetra,
         "stock_advance_pct": stock_advance_pct,
         "note": (
             "Scan-list pulse: crypto leaders + this-cycle stock batch A/D "

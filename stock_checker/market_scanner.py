@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from .binance_fetcher import BinanceFetcher
 from .entry_slots import STOCK_BREAKOUT_SCORE_BASE, score_sort_key
 from .fetcher import StockFetcher
+from .relative_strength import is_xetra_equity_symbol
 from .secret_redact import redact_secrets, safe_exc_text
 from .stock_universe_manager import StockUniverseManager
 from .symbol_filters import filter_ranked_opportunities, is_tradeable_symbol
@@ -822,6 +823,9 @@ class MarketScanner:
         stock_down = 0
         stock_flat = 0
         stock_priced = 0
+        # xang1234 #860: US|Xetra among priced equities (breadth keep-prior venue).
+        stock_us = 0
+        stock_xetra = 0
 
         for idx, symbol in enumerate(stocks_to_scan, 1):
             # Get sector info for display
@@ -857,6 +861,10 @@ class MarketScanner:
                 side = stock_pulse_side(day_chg)
                 if side is not None:
                     stock_priced += 1
+                    if is_xetra_equity_symbol(symbol):
+                        stock_xetra += 1
+                    else:
+                        stock_us += 1
                     if side == "up":
                         stock_up += 1
                     elif side == "down":
@@ -924,6 +932,8 @@ class MarketScanner:
             "stock_scan_up": stock_up,
             "stock_scan_down": stock_down,
             "stock_scan_flat": stock_flat,
+            "stock_scan_us": stock_us,
+            "stock_scan_xetra": stock_xetra,
             "stock_scan_batch": len(stocks_to_scan),
         }
 
