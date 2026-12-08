@@ -40842,13 +40842,18 @@ def breadth_keep_prior_venue_mix(
     - sole → `` · US-only`` / `` · Xetra-only``
     - dual lead → `` · US · N%`` / `` · Xetra · N%``
     - tied → `` · US/Xetra tied`` (pct 50)
+    - equity present but venue counts missing/unrefusable →
+      `` · venue unknown`` (xang1234 #862 US-first / do-not-silent-default:
+      bare stock-only must not read as a US A/D day)
 
-    Silent when no classifiable equity venue counts (crypto-only / legacy).
-    Not a gate.
+    Silent when no equity sleeve (crypto-only / empty). Not a gate.
     """
     us_n, xetra_n = breadth_pulse_venue_counts(row)
     total = us_n + xetra_n
     if total <= 0:
+        _, stock_n = breadth_pulse_sleeve_counts(row)
+        if stock_n > 0:
+            return " · venue unknown", "unknown", None
         return "", "", None
     if us_n > 0 and xetra_n <= 0:
         return " · US-only", "US-only", 100
@@ -40872,7 +40877,8 @@ def breadth_keep_prior_bit(row: object) -> str | None:
     xang1234 #860: also name stock|crypto sleeve ownership so absolute N
     cannot hide a sole-crypto preserve as a stock A/D day; US|Xetra among
     priced equities so stock-only cannot hide a sole-Xetra preserve as a
-    US A/D day.
+    US A/D day. xang1234 #862: equity without venue counts speaks
+    ``venue unknown`` (silent must not invent a US-first default).
     """
     if not isinstance(row, Mapping):
         return None

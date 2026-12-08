@@ -2487,17 +2487,21 @@ def test_breadth_keep_prior_bit_severity_and_clear():
         "empty_live_kept_at": "2026-12-08T12:00:00Z",
         "crypto_n": 4,
         "stock_scan_n": 10,
+        "stock_scan_us": 7,
+        "stock_scan_xetra": 3,
         "crypto_up": 3,
         "crypto_down": 1,
         "stock_scan_up": 6,
         "stock_scan_down": 4,
     }
-    assert breadth_keep_prior_bit(ok) == "keep prior · ok · 14 · stock · 71%"
+    assert breadth_keep_prior_bit(ok) == (
+        "keep prior · ok · 14 · stock · 71% · US · 70%"
+    )
     assert breadth_keep_prior_market_mix(ok) == (" · stock · 71%", "stock", 71)
     g = build_breadth_glance(ok)
     assert g["ready"] is True
     assert g["meta_severity"] == "keep_prior"
-    assert "keep prior · ok · 14 · stock · 71%" in g["line"]
+    assert "keep prior · ok · 14 · stock · 71% · US · 70%" in g["line"]
     assert "crypto 3/1" in g["line"]
     stock_only = {
         "empty_live_kept_at": "2026-12-08T00:00:00Z",
@@ -2505,15 +2509,17 @@ def test_breadth_keep_prior_bit_severity_and_clear():
         "stock_scan_n": 3,
     }
     assert breadth_keep_prior_bit(stock_only) == (
-        "keep prior · ok · 3 · stock-only"
+        "keep prior · ok · 3 · stock-only · venue unknown"
     )
     tied = {
         "empty_live_kept_at": "2026-12-08T00:00:00Z",
         "crypto_n": 5,
         "stock_scan_n": 5,
+        "stock_scan_us": 3,
+        "stock_scan_xetra": 2,
     }
     assert breadth_keep_prior_bit(tied) == (
-        "keep prior · ok · 10 · stock/crypto tied"
+        "keep prior · ok · 10 · stock/crypto tied · US · 60%"
     )
     assert breadth_keep_prior_market_mix(tied) == (
         " · stock/crypto tied",
@@ -2556,14 +2562,30 @@ def test_breadth_keep_prior_venue_mix_us_xetra():
     assert breadth_keep_prior_venue_mix(
         {"stock_scan_us": 1, "stock_scan_xetra": 3}
     ) == (" · Xetra · 75%", "Xetra", 75)
-    # Legacy stock-only without venue fields stays silent on venue.
+    # Legacy stock-only without venue fields speaks venue unknown
+    # (xang1234 #862 — silent must not invent a US-first default).
     legacy = {
         "empty_live_kept_at": "2026-12-08T00:00:00Z",
         "crypto_n": 0,
         "stock_scan_n": 3,
     }
-    assert breadth_keep_prior_bit(legacy) == "keep prior · ok · 3 · stock-only"
-    assert breadth_keep_prior_venue_mix(legacy) == ("", "", None)
+    assert breadth_keep_prior_bit(legacy) == (
+        "keep prior · ok · 3 · stock-only · venue unknown"
+    )
+    assert breadth_keep_prior_venue_mix(legacy) == (
+        " · venue unknown",
+        "unknown",
+        None,
+    )
+    legacy_meta = build_breadth_day_meta(
+        {
+            "day": "2026-12-08",
+            "scan_time": "2026-12-08T10:00:00Z",
+            **legacy,
+        }
+    )
+    assert legacy_meta["keep_prior_venue"] == "unknown"
+    assert legacy_meta["keep_prior_venue_pct"] is None
     xetra_only = {
         "empty_live_kept_at": "2026-12-08T00:00:00Z",
         "crypto_n": 0,
