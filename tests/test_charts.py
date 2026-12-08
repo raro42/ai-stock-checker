@@ -2286,7 +2286,9 @@ def test_chart_keep_prior_bit_severity_and_glance():
     from openbb_backend.charts import (
         chart_keep_prior_bit,
         chart_keep_prior_book_share,
+        chart_keep_prior_market_mix,
         chart_keep_prior_severity,
+        chart_keep_prior_sleeve_counts,
         chart_keep_prior_vs_book_delta,
         chart_keep_prior_vs_book_delta_lead,
         chart_keep_prior_vs_book_delta_lead_size,
@@ -2300,6 +2302,48 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert chart_keep_prior_bit(0) is None
     assert chart_keep_prior_bit(1) == "keep prior · thin · 1"
     assert chart_keep_prior_bit(3) == "keep prior · ok · 3"
+
+    # xang1234 #860: stock|crypto ownership of kept panels (breadth peer).
+    assert chart_keep_prior_sleeve_counts(None) == (0, 0)
+    assert chart_keep_prior_sleeve_counts([]) == (0, 0)
+    assert chart_keep_prior_sleeve_counts(
+        [{"empty_live_kept": True}]  # blank symbol → out
+    ) == (0, 0)
+    assert chart_keep_prior_sleeve_counts(
+        [
+            {"symbol": "BTC-USD", "empty_live_kept": True},
+            {"symbol": "SPY", "empty_live_kept": False},
+        ]
+    ) == (1, 0)
+    assert chart_keep_prior_sleeve_counts(
+        [
+            {"symbol": "BTC-USD", "empty_live_kept": True},
+            {"symbol": "SPY", "empty_live_kept": True},
+            {"symbol": "VWCE.DE", "empty_live_kept": True},
+        ]
+    ) == (1, 2)
+    assert chart_keep_prior_market_mix(
+        [{"symbol": "BTC-USD", "empty_live_kept": True}]
+    ) == (" · crypto-only", "crypto-only", 100)
+    assert chart_keep_prior_market_mix(
+        [
+            {"symbol": "SPY", "empty_live_kept": True},
+            {"symbol": "VWCE.DE", "empty_live_kept": True},
+        ]
+    ) == (" · stock-only", "stock-only", 100)
+    assert chart_keep_prior_market_mix(
+        [
+            {"symbol": "BTC-USD", "empty_live_kept": True},
+            {"symbol": "SPY", "empty_live_kept": True},
+        ]
+    ) == (" · stock/crypto tied", "tied", 50)
+    assert chart_keep_prior_market_mix(
+        [
+            {"symbol": "BTC-USD", "empty_live_kept": True},
+            {"symbol": "SPY", "empty_live_kept": True},
+            {"symbol": "VWCE.DE", "empty_live_kept": True},
+        ]
+    ) == (" · stock · 67%", "stock", 67)
 
     assert chart_keep_prior_book_share(0, 10) == ("", None, "", False)
     assert chart_keep_prior_book_share(2, 0) == ("", None, "", False)
@@ -2540,6 +2584,52 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert g_fresh["keep_prior_book_pct"] == 100
     assert g_fresh["keep_prior_book_severity"] == "fat"
     assert g_fresh["keep_prior_book_warn"] is True
+    # No symbols → market mix silent (legacy panels).
+    assert g_fresh["keep_prior_market"] == ""
+    assert g_fresh["keep_prior_market_pct"] is None
+
+    # Sole-crypto preserve names the market sleeve (breadth #860 peer).
+    g_crypto = chart_price_bars_glance(
+        [
+            {
+                "symbol": "BTC-USD",
+                "bar_freshness": "fresh",
+                "empty_live_kept": True,
+            }
+        ]
+    )
+    assert g_crypto["keep_prior_bit"] == (
+        "keep prior · thin · 1 · crypto-only · of book fat · 100%"
+    )
+    assert g_crypto["keep_prior_market"] == "crypto-only"
+    assert g_crypto["keep_prior_market_pct"] == 100
+    assert g_crypto["tone"] == "warn"
+
+    # Mixed keep: stock lead · 67% before of-book.
+    g_mix_mkt = chart_price_bars_glance(
+        [
+            {
+                "symbol": "BTC-USD",
+                "bar_freshness": "fresh",
+                "empty_live_kept": True,
+            },
+            {
+                "symbol": "SPY",
+                "bar_freshness": "fresh",
+                "empty_live_kept": True,
+            },
+            {
+                "symbol": "VWCE.DE",
+                "bar_freshness": "fresh",
+                "empty_live_kept": True,
+            },
+        ]
+    )
+    assert g_mix_mkt["keep_prior_bit"] == (
+        "keep prior · ok · 3 · stock · 67% · of book fat · 100%"
+    )
+    assert g_mix_mkt["keep_prior_market"] == "stock"
+    assert g_mix_mkt["keep_prior_market_pct"] == 67
 
     g_thin = chart_price_bars_glance(
         [{"bar_freshness": "fresh", "empty_live_kept": True}]

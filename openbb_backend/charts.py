@@ -752,12 +752,74 @@ def chart_keep_prior_bit(n: object) -> str | None:
     xang1234 #847/#849 + portfolio AI + breadth/regime peer: bare preserved
     ``chart_bars`` looked freshly live after empty Yahoo; stamp + panel count
     so friends see ``keep prior · thin|ok · N`` (cold/thin warn; display only).
+    Market mix (stock|crypto) is appended by ``chart_price_bars_glance``
+    when panel symbols are known (breadth #860 peer).
     """
     count = _chart_count(n, default=0)
     if count <= 0:
         return None
     sev = chart_keep_prior_severity(count)
     return f"keep prior · {sev} · {count}"
+
+
+def chart_keep_prior_sleeve_counts(
+    panels: list[dict[str, Any]] | None,
+) -> tuple[int, int]:
+    """``(crypto_n, stock_n)`` among empty-live kept relative-price panels.
+
+    xang1234 #860 market-scoped digests peer (breadth keep-prior mix): only
+    stamped preserves count toward sleeve ownership. Missing/blank symbol
+    stays out (no invent). Not a gate.
+    """
+    from stock_checker.crypto_policy import is_crypto_symbol
+
+    if not isinstance(panels, list):
+        return 0, 0
+    crypto_n = stock_n = 0
+    for p in panels:
+        if not isinstance(p, dict) or not p.get("empty_live_kept"):
+            continue
+        sym = str(p.get("symbol") or "").strip()
+        if not sym:
+            continue
+        if is_crypto_symbol(sym):
+            crypto_n += 1
+        else:
+            stock_n += 1
+    return crypto_n, stock_n
+
+
+def chart_keep_prior_market_mix(
+    panels: list[dict[str, Any]] | None,
+) -> tuple[str, str, int | None]:
+    """Name stock|crypto ownership of preserved chart panels (display only).
+
+    xang1234 #860 multi-market digest profiles + breadth keep-prior peer:
+    absolute ``keep prior · ok · N`` hid whether the preserve was
+    stock-only, crypto-only, or mixed (cash pin ``US-only`` peer).
+
+    Returns ``(sfx, kind, lead_pct)``:
+    - sole → `` · stock-only`` / `` · crypto-only``
+    - dual lead → `` · stock · N%`` / `` · crypto · N%``
+    - tied → `` · stock/crypto tied`` (pct 50)
+
+    Silent when no classifiable kept symbols. Not a gate.
+    """
+    crypto_n, stock_n = chart_keep_prior_sleeve_counts(panels)
+    total = crypto_n + stock_n
+    if total <= 0:
+        return "", "", None
+    if stock_n > 0 and crypto_n <= 0:
+        return " · stock-only", "stock-only", 100
+    if crypto_n > 0 and stock_n <= 0:
+        return " · crypto-only", "crypto-only", 100
+    if stock_n == crypto_n:
+        return " · stock/crypto tied", "tied", 50
+    if stock_n > crypto_n:
+        pct = int(round(100.0 * float(stock_n) / float(total)))
+        return f" · stock · {pct}%", "stock", pct
+    pct = int(round(100.0 * float(crypto_n) / float(total)))
+    return f" · crypto · {pct}%", "crypto", pct
 
 
 def chart_keep_prior_book_share(
@@ -1717,6 +1779,8 @@ def chart_price_bars_glance(
         "keep_prior_n": 0,
         "keep_prior_severity": "",
         "keep_prior_warn": False,
+        "keep_prior_market": "",
+        "keep_prior_market_pct": None,
         "keep_prior_book_pct": None,
         "keep_prior_book_severity": "",
         "keep_prior_book_warn": False,
@@ -1751,6 +1815,11 @@ def chart_price_bars_glance(
     n_spoken = n_aging + n_stale
     keep_bit = chart_keep_prior_bit(n_keep)
     keep_sev = chart_keep_prior_severity(n_keep) if n_keep else ""
+    # xang1234 #860: name stock|crypto of kept panels before of-book share
+    # so absolute N cannot hide a sole-crypto preserve as equity bars.
+    mix_sfx, mix_kind, mix_pct = chart_keep_prior_market_mix(panels)
+    if keep_bit and mix_sfx:
+        keep_bit = f"{keep_bit}{mix_sfx}"
     book_speak, book_pct, book_sev, book_warn = chart_keep_prior_book_share(
         n_keep, n_total
     )
@@ -1851,6 +1920,8 @@ def chart_price_bars_glance(
                 "keep_prior_n": n_keep,
                 "keep_prior_severity": keep_sev,
                 "keep_prior_warn": keep_warn,
+                "keep_prior_market": mix_kind if keep_bit else "",
+                "keep_prior_market_pct": mix_pct if keep_bit else None,
                 "keep_prior_book_pct": book_pct,
                 "keep_prior_book_severity": book_sev,
                 "keep_prior_book_warn": book_warn,
@@ -2189,6 +2260,8 @@ def chart_price_bars_glance(
         "keep_prior_n": n_keep,
         "keep_prior_severity": keep_sev,
         "keep_prior_warn": keep_warn,
+        "keep_prior_market": mix_kind if keep_bit else "",
+        "keep_prior_market_pct": mix_pct if keep_bit else None,
         "keep_prior_book_pct": book_pct,
         "keep_prior_book_severity": book_sev,
         "keep_prior_book_warn": book_warn,
