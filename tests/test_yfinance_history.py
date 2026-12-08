@@ -456,6 +456,108 @@ def test_coerce_experiment_bar_cache_max_age_sec_refuses_bool():
     assert re.coerce_experiment_bar_cache_max_age_sec(3600) == 3600
 
 
+def test_experiment_keep_prior_bit_refuses_bool_and_cold():
+    """Empty-live magnitude: 0/bool silent, one name thin, two ok."""
+    import scripts.run_experiment as re
+
+    assert re.experiment_keep_prior_bit(0) is None
+    assert re.experiment_keep_prior_bit(True) is None
+    assert re.experiment_keep_prior_bit(False) is None
+    assert re.experiment_keep_prior_severity(1) == "thin"
+    assert re.experiment_keep_prior_bit(1) == "keep prior · thin · 1"
+    assert re.experiment_keep_prior_bit(2) == "keep prior · ok · 2"
+
+
+def test_run_experiment_empty_live_speaks_keep_prior(
+    tmp_path, monkeypatch, capsys
+):
+    """Stale cache + empty Yahoo must say keep prior (not a fresh publish)."""
+    import json
+    import os
+    import time
+
+    import pandas as pd
+
+    import scripts.run_experiment as re
+
+    monkeypatch.setattr(re, "DATA_DIR", tmp_path)
+    cache = tmp_path / "SPY.json"
+    cache.write_text(
+        json.dumps(
+            [
+                {
+                    "date": "2024-01-01T00:00:00",
+                    "open": 8.0,
+                    "high": 9.0,
+                    "low": 7.5,
+                    "close": 8.5,
+                    "volume": 100.0,
+                }
+            ]
+        )
+    )
+    old = time.time() - (8 * 24 * 3600)
+    os.utime(cache, (old, old))
+
+    def _empty_hist(symbol, period="2y", interval="1d"):
+        return pd.DataFrame(
+            {"Close": [float("nan")]},
+            index=pd.to_datetime(["2024-06-01"]),
+        )
+
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        _empty_hist,
+    ):
+        out = re.load_bars(["SPY"], max_age_sec=7 * 24 * 3600)
+    assert [b["close"] for b in out["SPY"]] == [8.5]
+    spoken = capsys.readouterr().out
+    assert "experiment bars empty live · keep prior · thin · 1" in spoken
+
+
+def test_run_experiment_timeout_on_stale_cache_speaks_keep_prior(
+    tmp_path, monkeypatch, capsys
+):
+    """Timeout on a stale cache keeps bars and does not claim a synthetic wipe."""
+    import json
+    import os
+    import time
+
+    import scripts.run_experiment as re
+
+    monkeypatch.setattr(re, "DATA_DIR", tmp_path)
+    cache = tmp_path / "QQQ.json"
+    cache.write_text(
+        json.dumps(
+            [
+                {
+                    "date": "2024-01-01T00:00:00",
+                    "open": 1.0,
+                    "high": 2.0,
+                    "low": 0.5,
+                    "close": 1.5,
+                    "volume": 10.0,
+                }
+            ]
+        )
+    )
+    old = time.time() - (8 * 24 * 3600)
+    os.utime(cache, (old, old))
+
+    def _boom(*_a, **_k):
+        raise TimeoutError("yfinance history QQQ timed out after 20s")
+
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        _boom,
+    ):
+        out = re.load_bars(["QQQ"], max_age_sec=7 * 24 * 3600)
+    assert [b["close"] for b in out["QQQ"]] == [1.5]
+    spoken = capsys.readouterr().out
+    assert "yfinance_fallback:" in spoken
+    assert "experiment bars empty live · keep prior · thin · 1" in spoken
+
+
 def test_run_experiment_empty_live_preserves_stale_cleaned_cache(
     tmp_path, monkeypatch
 ):

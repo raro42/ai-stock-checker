@@ -223,6 +223,35 @@ def coerce_experiment_bar_cache_max_age_sec(
     return int(n)
 
 
+# xang1234 #849 keep-prior magnitude triad (regime/Charts peer):
+# one preserved symbol is a fragile sleeve; two or more is a real book.
+EXPERIMENT_KEEP_PRIOR_OK_MIN = 2
+
+
+def experiment_keep_prior_severity(n: object) -> str:
+    """cold|thin|ok for how many symbols empty-live kept (display only)."""
+    count = coerce_nonneg_int(n)
+    if count is None or count <= 0:
+        return "cold"
+    if count < EXPERIMENT_KEEP_PRIOR_OK_MIN:
+        return "thin"
+    return "ok"
+
+
+def experiment_keep_prior_bit(n: object) -> Optional[str]:
+    """Speak when empty Yahoo kept usable caches (not a fresh publish).
+
+    xang1234 #847/#849 + regime console peer: a silent ``continue`` made
+    a preserved overnight series look like a calm Yahoo miss. Cold (0)
+    stays silent. Not a gate.
+    """
+    count = coerce_nonneg_int(n)
+    if count is None or count <= 0:
+        return None
+    sev = experiment_keep_prior_severity(count)
+    return f"keep prior · {sev} · {count}"
+
+
 def experiment_bar_cache_stale(
     cache: Path,
     *,
@@ -331,6 +360,9 @@ def load_bars(
             missing.append(symbol)
 
     fetch_symbols = list(dict.fromkeys([*missing, *stale_refresh]))
+    # Symbols whose usable cache survived an empty or failed live refresh.
+    preserved: List[str] = []
+    refreshed: set[str] = set()
     if fetch_symbols:
         try:
             for symbol in fetch_symbols:
@@ -341,6 +373,7 @@ def load_bars(
                     # xang1234 #847: incomplete/empty live must not wipe a
                     # usable collapsed cache (Charts empty-live peer).
                     if symbol in out:
+                        preserved.append(symbol)
                         continue
                     out[symbol] = _synthetic_bars(symbol)
                     continue
@@ -352,12 +385,22 @@ def load_bars(
                 except OSError:
                     pass
                 out[symbol] = bars
+                refreshed.add(symbol)
                 print(f"cached_bars: {symbol} n={len(bars)}")
         except Exception as exc:
             print(f"yfinance_fallback: {exc}")
             for symbol in fetch_symbols:
-                if symbol not in out:
-                    out[symbol] = _synthetic_bars(symbol)
+                if symbol in refreshed or symbol in preserved:
+                    continue
+                # Raised live (timeout) must not look like a synthetic
+                # wipe when a usable collapsed cache is already in hand.
+                if symbol in out:
+                    preserved.append(symbol)
+                    continue
+                out[symbol] = _synthetic_bars(symbol)
+    keep_bit = experiment_keep_prior_bit(len(preserved))
+    if keep_bit:
+        print(f"experiment bars empty live · {keep_bit}")
 
     for symbol in symbols:
         if symbol not in out:
