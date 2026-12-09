@@ -73,6 +73,129 @@ def _coerce_archive_keep_days(
     return n
 
 
+# Keep-newest / latest-pin share of aged archive candidates (count≠share).
+ARCHIVE_PRUNE_PROTECT_SHARE_HOT_PCT = 50.0
+ARCHIVE_PRUNE_PROTECT_SHARE_QUIET_PCT = 25.0
+
+
+def archive_prune_protect_share(
+    removed: object = 0,
+    protected: object = 0,
+    candidates: object = 0,
+    *,
+    hot_pct: float = ARCHIVE_PRUNE_PROTECT_SHARE_HOT_PCT,
+    quiet_pct: float = ARCHIVE_PRUNE_PROTECT_SHARE_QUIET_PCT,
+) -> Tuple[str, bool, Optional[float], str]:
+    """Protected sleeve ownership of aged opportunity-archive candidates.
+
+    Absolute ``N removed · M protected`` hid whether keep-newest / latest-pin
+    dominated the GC set (Charts/experiment prune protect share + portfolio
+    AI count≠share peer). Sole-side silent; bool counts refuse. Display
+    only; not a gate.
+
+    Returns ``(bit, warn, protect_pct, severity)``.
+    """
+    rem = coerce_nonneg_int(removed)
+    prot = coerce_nonneg_int(protected)
+    cand = coerce_nonneg_int(candidates)
+    rem_n = 0 if rem is None else rem
+    prot_n = 0 if prot is None else prot
+    cand_n = 0 if cand is None else cand
+    if cand_n <= 0:
+        cand_n = rem_n + prot_n
+    if rem_n <= 0 or prot_n <= 0 or cand_n <= 0:
+        return "", False, None, ""
+    pct = 100.0 * float(prot_n) / float(cand_n)
+    try:
+        hot_floor = float(hot_pct)
+    except (TypeError, ValueError):
+        hot_floor = float(ARCHIVE_PRUNE_PROTECT_SHARE_HOT_PCT)
+    try:
+        quiet_ceil = float(quiet_pct)
+    except (TypeError, ValueError):
+        quiet_ceil = float(ARCHIVE_PRUNE_PROTECT_SHARE_QUIET_PCT)
+    if pct >= hot_floor:
+        return f"protect hot · {pct:.0f}%", True, pct, "hot"
+    if pct <= quiet_ceil:
+        return f"protect quiet · {pct:.0f}%", False, pct, "quiet"
+    return f"protect · {pct:.0f}%", False, pct, ""
+
+
+def archive_prune_removed_share(
+    removed: object = 0,
+    protected: object = 0,
+    candidates: object = 0,
+    *,
+    hot_pct: float = ARCHIVE_PRUNE_PROTECT_SHARE_HOT_PCT,
+    quiet_pct: float = ARCHIVE_PRUNE_PROTECT_SHARE_QUIET_PCT,
+) -> Tuple[str, bool, Optional[float], str]:
+    """Removed sleeve ownership of aged opportunity-archive candidates.
+
+    Protect-% alone hid the dropped sleeve (Charts/experiment prune removed
+    share + Screener unique↔dup + portfolio AI speak-both-sides). Sole-side
+    silent; bool counts refuse. ``removed quiet`` warns (GC starved);
+    ``removed hot`` speaks calm. Display only; not a gate.
+
+    Returns ``(bit, warn, removed_pct, severity)``.
+    """
+    rem = coerce_nonneg_int(removed)
+    prot = coerce_nonneg_int(protected)
+    cand = coerce_nonneg_int(candidates)
+    rem_n = 0 if rem is None else rem
+    prot_n = 0 if prot is None else prot
+    cand_n = 0 if cand is None else cand
+    if cand_n <= 0:
+        cand_n = rem_n + prot_n
+    if rem_n <= 0 or prot_n <= 0 or cand_n <= 0:
+        return "", False, None, ""
+    pct = 100.0 * float(rem_n) / float(cand_n)
+    try:
+        hot_floor = float(hot_pct)
+    except (TypeError, ValueError):
+        hot_floor = float(ARCHIVE_PRUNE_PROTECT_SHARE_HOT_PCT)
+    try:
+        quiet_ceil = float(quiet_pct)
+    except (TypeError, ValueError):
+        quiet_ceil = float(ARCHIVE_PRUNE_PROTECT_SHARE_QUIET_PCT)
+    if pct >= hot_floor:
+        return f"removed hot · {pct:.0f}%", False, pct, "hot"
+    if pct <= quiet_ceil:
+        return f"removed quiet · {pct:.0f}%", True, pct, "quiet"
+    return f"removed · {pct:.0f}%", False, pct, ""
+
+
+def archive_prune_bit(
+    removed: object = 0,
+    protected: object = 0,
+    candidates: object = 0,
+) -> Optional[str]:
+    """Console speak for opportunity-archive age prune (display only).
+
+    Speaks ``archive prune · N removed · M protected`` and, when both
+    sleeves spoke, ``protect [hot|quiet] · N%`` + ``removed [hot|quiet] · N%``
+    of aged candidates (Charts/experiment prune speak-both-sides peer;
+    count≠share after keep-newest protect hid share). Bool counts refuse.
+    """
+    rem = coerce_nonneg_int(removed)
+    prot = coerce_nonneg_int(protected)
+    rem_n = 0 if rem is None else rem
+    prot_n = 0 if prot is None else prot
+    if rem_n <= 0 and prot_n <= 0:
+        return None
+    parts = ["archive prune"]
+    if rem_n > 0:
+        parts.append(f"{rem_n} removed")
+    if prot_n > 0:
+        parts.append(f"{prot_n} protected")
+    share_bit, _, _, _ = archive_prune_protect_share(rem_n, prot_n, candidates)
+    if share_bit:
+        parts.append(share_bit)
+    rem_bit, _, _, _ = archive_prune_removed_share(rem_n, prot_n, candidates)
+    if rem_bit:
+        parts.append(rem_bit)
+    return " · ".join(parts)
+
+
 def coerce_scan_price(value: object) -> Optional[float]:
     """tradermonty #655/#754: scan marks must be real finite positive (never bool)."""
     if not _valid_close(value):
@@ -1198,6 +1321,10 @@ class MarketScanner:
         the only publish (xang1234 #682 keep-newest-auto adapted). After
         prune, retarget ``*_latest`` to the newest publish when behind
         (#685 heal — display fallback alone left the pin stale).
+
+        Console speaks ``archive prune · N removed · M protected`` plus
+        protect/removed share of aged candidates when both sleeves spoke
+        (Charts/experiment prune count≠share peer; xang1234 #867).
         """
         import time as time_mod
 
@@ -1259,23 +1386,36 @@ class MarketScanner:
                 _protect(newest)
 
         removed = 0
+        aged_protected = 0
         for path in candidates:
+            try:
+                mtime = path.stat().st_mtime
+            except OSError:
+                continue
+            if mtime >= cutoff:
+                continue
             try:
                 resolved = path.resolve()
             except OSError:
                 resolved = path
             if resolved in protected:
+                aged_protected += 1
                 continue
             try:
-                if path.stat().st_mtime < cutoff:
-                    path.unlink(missing_ok=True)
-                    twin = path.with_suffix(".txt")
-                    twin.unlink(missing_ok=True)
-                    removed += 1
+                path.unlink(missing_ok=True)
+                twin = path.with_suffix(".txt")
+                twin.unlink(missing_ok=True)
+                removed += 1
             except OSError as exc:
-                print(f"⚠️  Could not remove archive {path.name}: {exc}")
-        if removed:
-            print(f"🧹 Removed {removed} archive pair(s) older than {keep_days} days")
+                print(
+                    f"⚠️  Could not remove archive {path.name}: "
+                    f"{safe_exc_text(exc)}"
+                )
+        bit = archive_prune_bit(
+            removed, aged_protected, removed + aged_protected
+        )
+        if bit:
+            print(f"🧹 {bit}")
         self.heal_opportunities_latest_pin(archive_dir)
         return removed
 

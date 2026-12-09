@@ -5,12 +5,47 @@ import os
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from stock_checker.market_scanner import MarketScanner
+from stock_checker.market_scanner import (
+    MarketScanner,
+    archive_prune_bit,
+    archive_prune_protect_share,
+    archive_prune_removed_share,
+)
 
 
 def _age(path: Path, days: int) -> None:
     ts = (datetime.now() - timedelta(days=days)).timestamp()
     os.utime(path, (ts, ts))
+
+
+def test_archive_prune_bit_and_shares():
+    assert archive_prune_bit(0, 0) is None
+    assert archive_prune_bit(True, False) is None
+    assert archive_prune_bit(2, 0) == "archive prune · 2 removed"
+    assert archive_prune_bit(0, 1) == "archive prune · 1 protected"
+    # Both sleeves → protect + removed share (1/2=50% → both hot).
+    assert archive_prune_bit(1, 1, 2) == (
+        "archive prune · 1 removed · 1 protected · "
+        "protect hot · 50% · removed hot · 50%"
+    )
+    assert archive_prune_bit(4, 1, 5) == (
+        "archive prune · 4 removed · 1 protected · "
+        "protect quiet · 20% · removed hot · 80%"
+    )
+    assert archive_prune_bit(1, 4, 5) == (
+        "archive prune · 1 removed · 4 protected · "
+        "protect hot · 80% · removed quiet · 20%"
+    )
+    assert archive_prune_protect_share(2, 0, 2) == ("", False, None, "")
+    assert archive_prune_protect_share(0, 2, 2) == ("", False, None, "")
+    assert archive_prune_protect_share(True, True, 2) == (
+        "",
+        False,
+        None,
+        "",
+    )
+    assert archive_prune_removed_share(2, 0, 2) == ("", False, None, "")
+    assert archive_prune_removed_share(0, 2, 2) == ("", False, None, "")
 
 
 def test_cleanup_old_archives(tmp_path: Path):
@@ -33,6 +68,37 @@ def test_cleanup_old_archives(tmp_path: Path):
     assert not old.exists()
     assert not old_txt.exists()
     assert recent.exists()
+
+
+def test_cleanup_speaks_protect_removed_share(tmp_path: Path, capsys):
+    """Aged keep-newest + drop speak protect/removed share (not bare removed)."""
+    scanner = MarketScanner.__new__(MarketScanner)
+    archive = tmp_path / "archive"
+    archive.mkdir()
+
+    # Two aged publishes: newest is protected; older is dropped.
+    older = archive / "opportunities_20200101_000000.json"
+    older.write_text("{}")
+    older_txt = archive / "opportunities_20200101_000000.txt"
+    older_txt.write_text("older")
+    _age(older, 40)
+    _age(older_txt, 40)
+
+    newest = archive / "opportunities_20200201_000000.json"
+    newest.write_text("{}")
+    newest_txt = archive / "opportunities_20200201_000000.txt"
+    newest_txt.write_text("newest")
+    _age(newest, 30)
+    _age(newest_txt, 30)
+
+    removed = scanner.cleanup_old_archives(archive, keep_days=7)
+    assert removed == 1
+    assert newest.exists()
+    assert not older.exists()
+    out = capsys.readouterr().out
+    assert "archive prune · 1 removed · 1 protected" in out
+    assert "protect hot · 50%" in out
+    assert "removed hot · 50%" in out
 
 
 def test_cleanup_keeps_latest_symlink_target(tmp_path: Path):
