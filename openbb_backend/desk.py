@@ -2912,6 +2912,93 @@ def screener_zero_result_missing_vs_present_delta_lead_size(
     return round(louder / quieter, 2), louder, quieter
 
 
+def screener_unique_vs_dup_lean(
+    unique_severity: str,
+    dup_severity: str,
+) -> tuple[str, bool]:
+    """Lean agreement of Screener unique vs dup share bands.
+
+    Absolute ``N unique · M% · N dup · P%`` hid whether the two *severity*
+    bands agree (Mode A ``missing vs ready`` lean + incomplete missing vs
+    present lean + portfolio AI speak-both-sides + xang1234). Align when
+    ``strong|quiet`` or ``thin|hot``; clash when exactly one lean spoke or
+    the pair disagrees. Adverse clash (unique thin / dup hot mismatch, or
+    sole thin/hot) warns. Mid both silent. Field stores the lean body
+    without the ``unique vs dup `` prefix (fold prepends it). Display only
+    — not a gate.
+    """
+    unique = str(unique_severity or "").strip().casefold()
+    dup = str(dup_severity or "").strip().casefold()
+    unique_lean = unique in {"strong", "thin"}
+    dup_lean = dup in {"hot", "quiet"}
+    if unique_lean and dup_lean:
+        matched = (unique == "strong" and dup == "quiet") or (
+            unique == "thin" and dup == "hot"
+        )
+        if matched:
+            return f"align · {unique}|{dup}", False
+        return f"clash · unique {unique} · dup {dup}", True
+    if unique_lean != dup_lean:
+        unique_label = unique if unique else "ok"
+        dup_label = dup if dup else "ok"
+        warn = unique == "thin" or dup == "hot"
+        return f"clash · unique {unique_label} · dup {dup_label}", warn
+    return "", False
+
+
+def screener_unique_vs_dup_delta(
+    unique_share_pct: float | int | None,
+    dup_share_pct: float | int | None,
+    *,
+    lean_bit: str = "",
+    wide_pp: float = SCREENER_UNIQUE_VS_DUP_DELTA_WIDE_PP,
+    thin_pp: float = SCREENER_UNIQUE_VS_DUP_DELTA_THIN_PP,
+) -> tuple[float | None, str, str, bool]:
+    """Share Δ after Screener unique vs dup severity lean.
+
+    Lean alone hid how far ``unique% − dup%`` sits (Mode A missing vs ready
+    share Δ / incomplete missing vs present Δ + portfolio AI count≠spread
+    + xang1234). Requires lean already spoke. Wide ≥``wide_pp`` · thin
+    <``thin_pp`` · mid → ``lean vs Δ clash · lean · Δ mid`` (warn).
+    Adverse ``align · thin|hot`` + Δ wide warns; ``strong|quiet`` stays
+    calm. Refuse bool — ``True→1pp`` cannot invent Δ; bool ``lean_bit``
+    cannot invent Δ via ``str(True)`` after lean never spoke (Mode A /
+    incomplete / prune lean refuse peer). Returns
+    ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
+    Display only — not a gate.
+    """
+    # Refuse bool lean — str(True)→"True" must not unlock Δ without a real lean.
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
+    if not str(lean_bit or "").strip():
+        return None, "", "", False
+    # Refuse bool — float(True)→1.0 cannot invent ±1pp after size refuse peers.
+    if isinstance(unique_share_pct, bool) or isinstance(dup_share_pct, bool):
+        return None, "", "", False
+    try:
+        unique = float(unique_share_pct)  # type: ignore[arg-type]
+        dup = float(dup_share_pct)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None, "", "", False
+    if unique != unique or dup != dup:  # NaN
+        return None, "", "", False
+    delta_pp = round(unique - dup, 1)
+    abs_delta = abs(delta_pp)
+    delta_sev = ""
+    if abs_delta >= wide_pp:
+        delta_sev = "wide"
+    elif abs_delta < thin_pp:
+        delta_sev = "thin"
+    lean = str(lean_bit).strip()
+    if delta_sev:
+        lean_vs_delta = f"align · {delta_sev}"
+        lean_vs_delta_warn = delta_sev == "wide" and lean.startswith(
+            "align · thin|hot"
+        )
+        return delta_pp, delta_sev, lean_vs_delta, lean_vs_delta_warn
+    return delta_pp, "", "clash · lean · Δ mid", True
+
+
 def build_screener_opportunity_counts(
     opportunities: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
@@ -3199,62 +3286,33 @@ def build_screener_opportunity_counts(
             dup_share_severity = "quiet"
         else:
             dup_share_severity = "ok"
-        unique_lean = unique_share_severity in {"strong", "thin"}
-        dup_lean = dup_share_severity in {"hot", "quiet"}
-        if unique_lean and dup_lean:
-            matched = (
-                unique_share_severity == "strong"
-                and dup_share_severity == "quiet"
-            ) or (
-                unique_share_severity == "thin"
-                and dup_share_severity == "hot"
-            )
-            if matched:
-                unique_vs_dup = (
-                    f"align · {unique_share_severity}|{dup_share_severity}"
-                )
-            else:
-                unique_vs_dup = (
-                    f"clash · unique {unique_share_severity} · "
-                    f"dup {dup_share_severity}"
-                )
-                unique_vs_dup_warn = True
-                tone = "warn"
-        elif unique_lean != dup_lean:
-            unique_vs_dup = (
-                f"clash · unique {unique_share_severity} · "
-                f"dup {dup_share_severity}"
-            )
-            if unique_share_severity == "thin" or dup_share_severity == "hot":
-                unique_vs_dup_warn = True
-                tone = "warn"
+        unique_vs_dup, unique_vs_dup_warn = screener_unique_vs_dup_lean(
+            unique_share_severity, dup_share_severity
+        )
+        if unique_vs_dup_warn:
+            tone = "warn"
         if unique_vs_dup:
-            delta_pp = round(unique_share_pct - dup_share_pct, 1)
-            abs_delta = abs(delta_pp)
-            if abs_delta >= SCREENER_UNIQUE_VS_DUP_DELTA_WIDE_PP:
-                unique_vs_dup_delta_pp = delta_pp
-                unique_vs_dup_delta_severity = "wide"
-            elif abs_delta < SCREENER_UNIQUE_VS_DUP_DELTA_THIN_PP:
-                unique_vs_dup_delta_pp = delta_pp
-                unique_vs_dup_delta_severity = "thin"
-            # mid band stays silent on Δ bit (lean labels already spoke)
-            if unique_vs_dup_delta_severity:
-                unique_vs_dup_lean_vs_delta = (
-                    f"align · {unique_vs_dup_delta_severity}"
-                )
-                # Adverse dual-wide confirm (Hours attn vs open + Yahoo mix
-                # share vs gap wide-align warn). Favorable strong|quiet stays calm.
-                if (
-                    unique_vs_dup_delta_severity == "wide"
-                    and unique_vs_dup.startswith("align · thin|hot")
-                ):
-                    unique_vs_dup_lean_vs_delta_warn = True
-                    tone = "warn"
-                if unique_vs_dup_delta_pp is not None:
-                    if unique_vs_dup_delta_pp > 0:
-                        unique_vs_dup_delta_lead = "unique"
-                    elif unique_vs_dup_delta_pp < 0:
-                        unique_vs_dup_delta_lead = "dup"
+            (
+                unique_vs_dup_delta_pp,
+                unique_vs_dup_delta_severity,
+                unique_vs_dup_lean_vs_delta,
+                unique_vs_dup_lean_vs_delta_warn,
+            ) = screener_unique_vs_dup_delta(
+                unique_share_pct,
+                dup_share_pct,
+                lean_bit=unique_vs_dup,
+            )
+            # Mid |Δ| keeps lean-vs-Δ clash but leaves Δ pp silent (fold has
+            # no Δ bit; peer incomplete helper may still return the pp).
+            if not unique_vs_dup_delta_severity:
+                unique_vs_dup_delta_pp = None
+            if unique_vs_dup_lean_vs_delta_warn:
+                tone = "warn"
+            if unique_vs_dup_delta_severity and unique_vs_dup_delta_pp is not None:
+                if unique_vs_dup_delta_pp > 0:
+                    unique_vs_dup_delta_lead = "unique"
+                elif unique_vs_dup_delta_pp < 0:
+                    unique_vs_dup_delta_lead = "dup"
                 if (
                     unique_vs_dup_delta_lead
                     and unique_share_pct is not None
@@ -3263,13 +3321,11 @@ def build_screener_opportunity_counts(
                     louder = max(unique_share_pct, dup_share_pct)
                     quieter = min(unique_share_pct, dup_share_pct)
                     if quieter > 0:
-                        unique_vs_dup_delta_lead_size = round(louder / quieter, 2)
+                        unique_vs_dup_delta_lead_size = round(
+                            louder / quieter, 2
+                        )
                         unique_vs_dup_delta_lead_size_louder_pct = louder
                         unique_vs_dup_delta_lead_size_quieter_pct = quieter
-            else:
-                unique_vs_dup_lean_vs_delta = "clash · lean · Δ mid"
-                unique_vs_dup_lean_vs_delta_warn = True
-                tone = "warn"
         pct_bit = f"{unique_share_pct:g}%"
         dup_pct = f"{dup_share_pct:g}%"
         if dup_share_severity == "hot":

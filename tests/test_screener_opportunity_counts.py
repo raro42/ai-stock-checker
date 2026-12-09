@@ -1,11 +1,15 @@
 """Offline tests for Screener scalar opportunity counts (display only)."""
 
 from openbb_backend.desk import (
+    SCREENER_UNIQUE_VS_DUP_DELTA_THIN_PP,
+    SCREENER_UNIQUE_VS_DUP_DELTA_WIDE_PP,
     SCREENER_ZERO_MISSING_VS_PRESENT_DELTA_THIN_PP,
     SCREENER_ZERO_MISSING_VS_PRESENT_DELTA_WIDE_PP,
     SCREENER_ZERO_RESULT_SLEEVE_N,
     build_screener_opportunity_counts,
     explain_screener_zero_result,
+    screener_unique_vs_dup_delta,
+    screener_unique_vs_dup_lean,
     screener_zero_result_missing_share,
     screener_zero_result_missing_sleeves,
     screener_zero_result_missing_vs_present_delta,
@@ -421,6 +425,90 @@ def test_screener_zero_result_missing_vs_present_lean_bands():
         "",
         False,
     )
+
+
+def test_screener_unique_vs_dup_lean_bands():
+    """Mode A / incomplete lean peer: unique vs dup severity agreement."""
+    bit, warn = screener_unique_vs_dup_lean("strong", "quiet")
+    assert bit == "align · strong|quiet"
+    assert warn is False
+    bit, warn = screener_unique_vs_dup_lean("thin", "hot")
+    assert bit == "align · thin|hot"
+    assert warn is False
+    bit, warn = screener_unique_vs_dup_lean("strong", "hot")
+    assert bit == "clash · unique strong · dup hot"
+    assert warn is True
+    bit, warn = screener_unique_vs_dup_lean("thin", "")
+    assert bit == "clash · unique thin · dup ok"
+    assert warn is True
+    bit, warn = screener_unique_vs_dup_lean("", "hot")
+    assert bit == "clash · unique ok · dup hot"
+    assert warn is True
+    bit, warn = screener_unique_vs_dup_lean("strong", "ok")
+    assert bit == "clash · unique strong · dup ok"
+    assert warn is False
+    assert screener_unique_vs_dup_lean("ok", "ok") == ("", False)
+    assert screener_unique_vs_dup_lean("", "") == ("", False)
+
+
+def test_screener_unique_vs_dup_delta_bands():
+    """Mode A / incomplete share Δ peer + lean_bit bool refuse."""
+    assert SCREENER_UNIQUE_VS_DUP_DELTA_WIDE_PP == 20.0
+    assert SCREENER_UNIQUE_VS_DUP_DELTA_THIN_PP == 10.0
+    lean = "align · thin|hot"
+    # No lean → silent.
+    assert screener_unique_vs_dup_delta(75.0, 25.0, lean_bit="") == (
+        None,
+        "",
+        "",
+        False,
+    )
+    # Adverse thin|hot + wide → warn.
+    pp, sev, lvd, warn = screener_unique_vs_dup_delta(
+        40.0, 60.0, lean_bit=lean
+    )
+    assert pp == -20.0
+    assert sev == "wide"
+    assert lvd == "align · wide"
+    assert warn is True
+    # Favorable strong|quiet + wide stays calm.
+    pp, sev, lvd, warn = screener_unique_vs_dup_delta(
+        75.0, 25.0, lean_bit="align · strong|quiet"
+    )
+    assert pp == 50.0
+    assert sev == "wide"
+    assert lvd == "align · wide"
+    assert warn is False
+    # Thin |Δ| <10 with lean → thin align calm.
+    pp, sev, lvd, warn = screener_unique_vs_dup_delta(
+        54.0, 46.0, lean_bit=lean
+    )
+    assert pp == 8.0
+    assert sev == "thin"
+    assert lvd == "align · thin"
+    assert warn is False
+    # Mid |Δ| → lean vs Δ clash warn (helper still returns pp).
+    pp, sev, lvd, warn = screener_unique_vs_dup_delta(
+        45.0, 55.0, lean_bit=lean
+    )
+    assert pp == -10.0
+    assert sev == ""
+    assert lvd == "clash · lean · Δ mid"
+    assert warn is True
+    # Bool refuse — True→1pp / False→0pp cannot invent Δ.
+    assert screener_unique_vs_dup_delta(
+        True, 0.0, lean_bit=lean  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    # Bool lean refuse — str(True) must not unlock Δ without a real lean.
+    assert screener_unique_vs_dup_delta(
+        75.0, 25.0, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert screener_unique_vs_dup_delta(
+        75.0, 25.0, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert screener_unique_vs_dup_delta(
+        75.0, False, lean_bit=lean  # type: ignore[arg-type]
+    ) == (None, "", "", False)
 
 
 def test_screener_zero_result_missing_vs_present_delta_bands():
