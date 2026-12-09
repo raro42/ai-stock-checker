@@ -521,19 +521,21 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
     )
     assert re.experiment_bars_prune_bit(0, 0) is None
     assert re.experiment_bars_prune_bit(True, False) is None
-    # Both sleeves → protect mid + removed hot + lean clash (1/3≈33% · 2/3≈67%).
+    # Both sleeves → protect mid + removed hot + lean clash + Δ (1/3≈33% · 2/3≈67%).
     assert (
         re.experiment_bars_prune_bit(2, 1, 3)
         == "experiment bars prune · 2 removed · 1 protected · protect · 33%"
         " · removed hot · 67%"
         " · protect vs removed clash · protect ok · removed hot"
+        " · Δ wide · -33pp · lean vs Δ align · wide"
     )
-    # Hot protect + hot removed (1/2=50% each) → lean clash.
+    # Hot protect + hot removed (1/2=50% each) → lean clash + Δ thin 0pp.
     assert (
         re.experiment_bars_prune_bit(1, 1, 2)
         == "experiment bars prune · 1 removed · 1 protected · protect hot · 50%"
         " · removed hot · 50%"
         " · protect vs removed clash · protect hot · removed hot"
+        " · Δ thin · 0pp · lean vs Δ align · thin"
     )
     # Quiet protect / hot removed (1/5=20% · 4/5=80%) → healthy align.
     assert (
@@ -541,13 +543,15 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
         == "experiment bars prune · 4 removed · 1 protected · protect quiet · 20%"
         " · removed hot · 80%"
         " · protect vs removed align · quiet|hot"
+        " · Δ wide · -60pp · lean vs Δ align · wide"
     )
-    # Hot protect / quiet removed (4/5=80% · 1/5=20%) → adverse align.
+    # Hot protect / quiet removed (4/5=80% · 1/5=20%) → adverse align + Δ wide warn path.
     assert (
         re.experiment_bars_prune_bit(1, 4, 5)
         == "experiment bars prune · 1 removed · 4 protected · protect hot · 80%"
         " · removed quiet · 20%"
         " · protect vs removed align · hot|quiet"
+        " · Δ wide · +60pp · lean vs Δ align · wide"
     )
     # Sole-side → no share (100% implied).
     assert re.experiment_bars_prune_protect_share(2, 0, 2) == (
@@ -584,12 +588,28 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
         "protect vs removed align · quiet|hot",
         False,
     )
+    assert re.EXPERIMENT_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_WIDE_PP == 20.0
+    assert re.EXPERIMENT_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_THIN_PP == 10.0
+    pp, sev, lvd, warn = re.experiment_bars_prune_protect_vs_removed_delta(
+        80,
+        20,
+        lean_bit="protect vs removed align · hot|quiet",
+    )
+    assert (pp, sev, lvd, warn) == (60, "wide", "align · wide", True)
+    pp, sev, lvd, warn = re.experiment_bars_prune_protect_vs_removed_delta(
+        20,
+        80,
+        lean_bit="protect vs removed align · quiet|hot",
+    )
+    assert (pp, sev, lvd, warn) == (-60, "wide", "align · wide", False)
     # Absolute-only path (no candidates) still speaks counts; share uses rem+prot.
+    # 33.3−66.7 → −33pp wide; clash lean stays calm on wide (adverse is hot|quiet only).
     assert (
         re.experiment_bars_prune_bit(2, 1)
         == "experiment bars prune · 2 removed · 1 protected · protect · 33%"
         " · removed hot · 67%"
         " · protect vs removed clash · protect ok · removed hot"
+        " · Δ wide · -33pp · lean vs Δ align · wide"
     )
 
 

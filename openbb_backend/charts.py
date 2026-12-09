@@ -1112,6 +1112,10 @@ CHART_BARS_PRUNE_INTERVAL_SEC = 6 * 3600
 # Protected share of aged candidates (count≠share after absolute prune).
 CHART_BARS_PRUNE_PROTECT_SHARE_HOT_PCT = 50.0
 CHART_BARS_PRUNE_PROTECT_SHARE_QUIET_PCT = 25.0
+# Share Δ after protect vs removed lean (Mode A MISSING_VS_READY_DELTA_* /
+# Screener incomplete missing vs present Δ peer).
+CHART_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_WIDE_PP = 20.0
+CHART_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_THIN_PP = 10.0
 
 
 def _coerce_chart_bars_keep_days(
@@ -1325,6 +1329,50 @@ def chart_bars_prune_protect_vs_removed_lean(
     return "", False
 
 
+def chart_bars_prune_protect_vs_removed_delta(
+    protect_share_pct: float | int | None,
+    removed_share_pct: float | int | None,
+    *,
+    lean_bit: str = "",
+    wide_pp: float = CHART_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_WIDE_PP,
+    thin_pp: float = CHART_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_THIN_PP,
+) -> tuple[int | None, str, str, bool]:
+    """Share Δ after prune protect vs removed severity lean (display only).
+
+    Lean alone hid how far ``protect% − removed%`` sits (Mode A missing vs
+    ready share Δ / Screener incomplete missing vs present Δ / archive +
+    experiment prune Δ + portfolio AI count≠spread + xang1234). Requires
+    lean already spoke. Wide ≥``wide_pp`` · thin <``thin_pp`` · mid →
+    ``lean vs Δ clash · lean · Δ mid`` (warn). Adverse
+    ``align · hot|quiet`` + Δ wide warns; ``quiet|hot`` stays calm.
+    Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
+    Not a new entry gate.
+    """
+    if not str(lean_bit or "").strip():
+        return None, "", "", False
+    try:
+        prot = float(protect_share_pct)  # type: ignore[arg-type]
+        rem = float(removed_share_pct)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None, "", "", False
+    if prot != prot or rem != rem:  # NaN
+        return None, "", "", False
+    raw = int(round(prot - rem))
+    abs_delta = abs(raw)
+    delta_sev = ""
+    if abs_delta >= wide_pp:
+        delta_sev = "wide"
+    elif abs_delta < thin_pp:
+        delta_sev = "thin"
+    if delta_sev:
+        lean_vs_delta = f"align · {delta_sev}"
+        lean_vs_delta_warn = delta_sev == "wide" and str(lean_bit).startswith(
+            "protect vs removed align · hot|quiet"
+        )
+        return raw, delta_sev, lean_vs_delta, lean_vs_delta_warn
+    return raw, "", "clash · lean · Δ mid", True
+
+
 def chart_bars_prune_bit(
     removed: object = 0,
     protected: object = 0,
@@ -1440,6 +1488,11 @@ def attach_chart_bars_prune_to_glance(
     lean_bit, lean_warn = chart_bars_prune_protect_vs_removed_lean(
         protect_sev, rem_sev
     )
+    delta_pp, delta_sev, lean_vs_delta, lean_vs_delta_warn = (
+        chart_bars_prune_protect_vs_removed_delta(
+            protect_pct, rem_pct, lean_bit=lean_bit
+        )
+    )
     base["prune_bit"] = bit
     base["prune_warn"] = warn
     base["prune_removed"] = rem
@@ -1455,13 +1508,30 @@ def attach_chart_bars_prune_to_glance(
     base["prune_removed_share_warn"] = rem_warn
     base["prune_protect_vs_removed"] = lean_bit
     base["prune_protect_vs_removed_warn"] = lean_warn
+    base["prune_protect_vs_removed_delta_pp"] = delta_pp
+    base["prune_protect_vs_removed_delta_severity"] = delta_sev
+    base["prune_protect_vs_removed_lean_vs_delta"] = lean_vs_delta
+    base["prune_protect_vs_removed_lean_vs_delta_warn"] = lean_vs_delta_warn
     # Fold-only: absolute+share stay on the primary prune line.
     if lean_bit:
+        fold_parts = [lean_bit]
+        if delta_sev and delta_pp is not None:
+            sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
+            fold_parts.append(f"Δ {delta_sev} · {sign}pp")
+            if lean_vs_delta:
+                fold_parts.append(f"lean vs Δ {lean_vs_delta}")
+        elif lean_vs_delta:
+            fold_parts.append(f"lean vs Δ {lean_vs_delta}")
+        fold_lean = " · ".join(fold_parts)
         prior_lean = str(base.get("lean") or "").strip()
         joined_lean = (
-            f"{prior_lean} · {lean_bit}" if prior_lean else lean_bit
+            f"{prior_lean} · {fold_lean}" if prior_lean else fold_lean
         )
-        fold_warn = bool(base.get("lean_warn")) or lean_warn
+        fold_warn = (
+            bool(base.get("lean_warn"))
+            or lean_warn
+            or lean_vs_delta_warn
+        )
         base["lean"] = joined_lean
         base["lean_warn"] = fold_warn
         base["lean_meta"] = chart_price_bars_lean_meta(
@@ -1476,7 +1546,7 @@ def attach_chart_bars_prune_to_glance(
     joined_core = f"{bit_core} · {bit}" if bit_core else bit
     joined_full = f"{full_bit} · {bit}" if full_bit else bit
     tone = str(base.get("tone") or "flat")
-    if (warn or lean_warn) and tone != "warn":
+    if (warn or lean_warn or lean_vs_delta_warn) and tone != "warn":
         tone = "warn"
     return {
         **base,

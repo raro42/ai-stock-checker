@@ -6,9 +6,12 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from stock_checker.market_scanner import (
+    ARCHIVE_PRUNE_PROTECT_VS_REMOVED_DELTA_THIN_PP,
+    ARCHIVE_PRUNE_PROTECT_VS_REMOVED_DELTA_WIDE_PP,
     MarketScanner,
     archive_prune_bit,
     archive_prune_protect_share,
+    archive_prune_protect_vs_removed_delta,
     archive_prune_protect_vs_removed_lean,
     archive_prune_removed_share,
 )
@@ -24,21 +27,24 @@ def test_archive_prune_bit_and_shares():
     assert archive_prune_bit(True, False) is None
     assert archive_prune_bit(2, 0) == "archive prune · 2 removed"
     assert archive_prune_bit(0, 1) == "archive prune · 1 protected"
-    # Both sleeves → protect + removed share + lean (1/2=50% → both hot clash).
+    # Both sleeves → protect + removed share + lean + Δ (1/2=50% → both hot clash · Δ 0 thin).
     assert archive_prune_bit(1, 1, 2) == (
         "archive prune · 1 removed · 1 protected · "
         "protect hot · 50% · removed hot · 50% · "
-        "protect vs removed clash · protect hot · removed hot"
+        "protect vs removed clash · protect hot · removed hot · "
+        "Δ thin · 0pp · lean vs Δ align · thin"
     )
     assert archive_prune_bit(4, 1, 5) == (
         "archive prune · 4 removed · 1 protected · "
         "protect quiet · 20% · removed hot · 80% · "
-        "protect vs removed align · quiet|hot"
+        "protect vs removed align · quiet|hot · "
+        "Δ wide · -60pp · lean vs Δ align · wide"
     )
     assert archive_prune_bit(1, 4, 5) == (
         "archive prune · 1 removed · 4 protected · "
         "protect hot · 80% · removed quiet · 20% · "
-        "protect vs removed align · hot|quiet"
+        "protect vs removed align · hot|quiet · "
+        "Δ wide · +60pp · lean vs Δ align · wide"
     )
     assert archive_prune_protect_share(2, 0, 2) == ("", False, None, "")
     assert archive_prune_protect_share(0, 2, 2) == ("", False, None, "")
@@ -58,6 +64,36 @@ def test_archive_prune_bit_and_shares():
         "protect vs removed align · hot|quiet",
         True,
     )
+    assert ARCHIVE_PRUNE_PROTECT_VS_REMOVED_DELTA_WIDE_PP == 20.0
+    assert ARCHIVE_PRUNE_PROTECT_VS_REMOVED_DELTA_THIN_PP == 10.0
+    # Share Δ: lean required; adverse hot|quiet + wide warns; quiet|hot calm.
+    assert archive_prune_protect_vs_removed_delta(80, 20) == (
+        None,
+        "",
+        "",
+        False,
+    )
+    pp, sev, lvd, warn = archive_prune_protect_vs_removed_delta(
+        80,
+        20,
+        lean_bit="protect vs removed align · hot|quiet",
+    )
+    assert (pp, sev, lvd, warn) == (60, "wide", "align · wide", True)
+    pp, sev, lvd, warn = archive_prune_protect_vs_removed_delta(
+        20,
+        80,
+        lean_bit="protect vs removed align · quiet|hot",
+    )
+    assert (pp, sev, lvd, warn) == (-60, "wide", "align · wide", False)
+    pp, sev, lvd, warn = archive_prune_protect_vs_removed_delta(
+        50,
+        50,
+        lean_bit="protect vs removed clash · protect hot · removed hot",
+    )
+    assert (pp, sev, lvd, warn) == (0, "thin", "align · thin", False)
+    assert archive_prune_protect_vs_removed_delta(
+        None, 50, lean_bit="protect vs removed align · quiet|hot"
+    ) == (None, "", "", False)
 
 
 def test_cleanup_old_archives(tmp_path: Path):
@@ -111,6 +147,8 @@ def test_cleanup_speaks_protect_removed_share(tmp_path: Path, capsys):
     assert "archive prune · 1 removed · 1 protected" in out
     assert "protect hot · 50%" in out
     assert "protect vs removed clash · protect hot · removed hot" in out
+    assert "Δ thin · 0pp" in out
+    assert "lean vs Δ align · thin" in out
     assert "removed hot · 50%" in out
 
 

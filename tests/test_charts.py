@@ -3013,9 +3013,12 @@ def test_maybe_cleanup_old_chart_bars_throttles(tmp_path: Path):
 def test_chart_bars_prune_bit_and_glance_attach():
     """xang1234 #867/#869: Charts glance speaks last bars prune counts."""
     from openbb_backend.charts import (
+        CHART_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_THIN_PP,
+        CHART_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_WIDE_PP,
         attach_chart_bars_prune_to_glance,
         chart_bars_prune_bit,
         chart_bars_prune_protect_share,
+        chart_bars_prune_protect_vs_removed_delta,
         chart_bars_prune_protect_vs_removed_lean,
         chart_bars_prune_removed_share,
         chart_price_bars_glance,
@@ -3075,6 +3078,33 @@ def test_chart_bars_prune_bit_and_glance_attach():
         False,
     )
     assert chart_bars_prune_protect_vs_removed_lean("", "") == ("", False)
+    assert CHART_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_WIDE_PP == 20.0
+    assert CHART_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_THIN_PP == 10.0
+    # Share Δ: lean required; adverse hot|quiet + wide warns; quiet|hot calm.
+    assert chart_bars_prune_protect_vs_removed_delta(80, 20) == (
+        None,
+        "",
+        "",
+        False,
+    )
+    pp, sev, lvd, warn = chart_bars_prune_protect_vs_removed_delta(
+        80,
+        20,
+        lean_bit="protect vs removed align · hot|quiet",
+    )
+    assert (pp, sev, lvd, warn) == (60, "wide", "align · wide", True)
+    pp, sev, lvd, warn = chart_bars_prune_protect_vs_removed_delta(
+        20,
+        80,
+        lean_bit="protect vs removed align · quiet|hot",
+    )
+    assert (pp, sev, lvd, warn) == (-60, "wide", "align · wide", False)
+    pp, sev, lvd, warn = chart_bars_prune_protect_vs_removed_delta(
+        50,
+        50,
+        lean_bit="protect vs removed clash · protect hot · removed hot",
+    )
+    assert (pp, sev, lvd, warn) == (0, "thin", "align · thin", False)
 
     quiet = attach_chart_bars_prune_to_glance(
         chart_price_bars_glance([]), {"removed": 0, "protected": 0}
@@ -3100,13 +3130,21 @@ def test_chart_bars_prune_bit_and_glance_attach():
     assert only_prune["prune_removed_share_severity"] == "hot"
     assert only_prune["prune_removed_share_warn"] is False
     assert only_prune["prune_candidates"] == 2
-    # Lean under fold — not on primary prune line.
+    # Lean + Δ under fold — not on primary prune line.
     assert (
         only_prune["prune_protect_vs_removed"]
         == "protect vs removed clash · protect hot · removed hot"
     )
     assert only_prune["prune_protect_vs_removed_warn"] is True
+    assert only_prune["prune_protect_vs_removed_delta_pp"] == 0
+    assert only_prune["prune_protect_vs_removed_delta_severity"] == "thin"
+    assert only_prune["prune_protect_vs_removed_lean_vs_delta"] == (
+        "align · thin"
+    )
+    assert only_prune["prune_protect_vs_removed_lean_vs_delta_warn"] is False
     assert "protect vs removed clash" in only_prune["lean"]
+    assert "Δ thin · 0pp" in only_prune["lean"]
+    assert "lean vs Δ align · thin" in only_prune["lean"]
     assert only_prune["lean_warn"] is True
 
     healthy = attach_chart_bars_prune_to_glance(
@@ -3117,8 +3155,26 @@ def test_chart_bars_prune_bit_and_glance_attach():
         "protect vs removed align · quiet|hot"
     )
     assert healthy["prune_protect_vs_removed_warn"] is False
+    assert healthy["prune_protect_vs_removed_delta_pp"] == -60
+    assert healthy["prune_protect_vs_removed_delta_severity"] == "wide"
+    assert healthy["prune_protect_vs_removed_lean_vs_delta"] == "align · wide"
+    assert healthy["prune_protect_vs_removed_lean_vs_delta_warn"] is False
     assert "protect vs removed align · quiet|hot" in healthy["lean"]
+    assert "Δ wide · -60pp" in healthy["lean"]
     assert "protect vs removed" not in healthy["prune_bit"]
+
+    adverse = attach_chart_bars_prune_to_glance(
+        chart_price_bars_glance([]),
+        {"removed": 1, "protected": 4, "candidates": 5},
+    )
+    assert adverse["prune_protect_vs_removed"] == (
+        "protect vs removed align · hot|quiet"
+    )
+    assert adverse["prune_protect_vs_removed_delta_pp"] == 60
+    assert adverse["prune_protect_vs_removed_lean_vs_delta_warn"] is True
+    assert "Δ wide · +60pp" in adverse["lean"]
+    assert adverse["lean_warn"] is True
+    assert adverse["tone"] == "warn"
 
     with_keep = attach_chart_bars_prune_to_glance(
         chart_price_bars_glance(
@@ -3137,6 +3193,7 @@ def test_chart_bars_prune_bit_and_glance_attach():
     assert with_keep["prune_warn"] is False
     assert with_keep["prune_protect_share_bit"] == ""
     assert with_keep["prune_protect_vs_removed"] == ""
+    assert with_keep["prune_protect_vs_removed_delta_pp"] is None
 
 
 def test_chart_bars_prune_stamp_legacy_quiet(tmp_path: Path):

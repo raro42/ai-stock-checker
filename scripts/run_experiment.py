@@ -75,6 +75,9 @@ EXPERIMENT_BARS_PRUNE_INTERVAL_SEC = 6 * 3600
 # Protected share of aged candidates (Charts prune count≠share peer).
 EXPERIMENT_BARS_PRUNE_PROTECT_SHARE_HOT_PCT = 50.0
 EXPERIMENT_BARS_PRUNE_PROTECT_SHARE_QUIET_PCT = 25.0
+# Share Δ after protect vs removed lean (Mode A / Screener / Charts prune Δ).
+EXPERIMENT_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_WIDE_PP = 20.0
+EXPERIMENT_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_THIN_PP = 10.0
 
 
 def make_backtester() -> Backtester:
@@ -469,6 +472,49 @@ def experiment_bars_prune_protect_vs_removed_lean(
     return "", False
 
 
+def experiment_bars_prune_protect_vs_removed_delta(
+    protect_share_pct: float | int | None,
+    removed_share_pct: float | int | None,
+    *,
+    lean_bit: str = "",
+    wide_pp: float = EXPERIMENT_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_WIDE_PP,
+    thin_pp: float = EXPERIMENT_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_THIN_PP,
+) -> tuple[Optional[int], str, str, bool]:
+    """Share Δ after prune protect vs removed severity lean (display only).
+
+    Lean alone hid ``protect% − removed%`` (Charts/archive prune Δ / Mode A
+    missing vs ready / Screener incomplete Δ + portfolio AI count≠spread +
+    xang1234). Requires lean already spoke. Wide ≥``wide_pp`` · thin
+    <``thin_pp`` · mid → ``lean vs Δ clash · lean · Δ mid`` (warn).
+    Adverse ``align · hot|quiet`` + Δ wide warns; ``quiet|hot`` stays calm.
+    Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
+    Not a new entry gate.
+    """
+    if not str(lean_bit or "").strip():
+        return None, "", "", False
+    try:
+        prot = float(protect_share_pct)  # type: ignore[arg-type]
+        rem = float(removed_share_pct)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None, "", "", False
+    if prot != prot or rem != rem:  # NaN
+        return None, "", "", False
+    raw = int(round(prot - rem))
+    abs_delta = abs(raw)
+    delta_sev = ""
+    if abs_delta >= wide_pp:
+        delta_sev = "wide"
+    elif abs_delta < thin_pp:
+        delta_sev = "thin"
+    if delta_sev:
+        lean_vs_delta = f"align · {delta_sev}"
+        lean_vs_delta_warn = delta_sev == "wide" and str(lean_bit).startswith(
+            "protect vs removed align · hot|quiet"
+        )
+        return raw, delta_sev, lean_vs_delta, lean_vs_delta_warn
+    return raw, "", "clash · lean · Δ mid", True
+
+
 def experiment_bars_prune_bit(
     removed: object = 0,
     protected: object = 0,
@@ -478,9 +524,9 @@ def experiment_bars_prune_bit(
 
     Speaks ``experiment bars prune · N removed · M protected`` and, when
     both sleeves spoke, ``protect [hot|quiet] · N%`` + ``removed
-    [hot|quiet] · N%`` of candidates + protect vs removed lean when a
-    severity band spoke (Charts prune speak-both-sides peer; count≠share).
-    Bool counts refuse.
+    [hot|quiet] · N%`` of candidates + protect vs removed lean + share Δ
+    when a severity band spoke (Charts prune speak-both-sides peer;
+    count≠share / count≠spread). Bool counts refuse.
     """
     rem = coerce_nonneg_int(removed)
     prot = coerce_nonneg_int(protected)
@@ -493,12 +539,12 @@ def experiment_bars_prune_bit(
         parts.append(f"{rem_n} removed")
     if prot_n > 0:
         parts.append(f"{prot_n} protected")
-    share_bit, _, _, protect_sev = experiment_bars_prune_protect_share(
+    share_bit, _, protect_pct, protect_sev = experiment_bars_prune_protect_share(
         rem_n, prot_n, candidates
     )
     if share_bit:
         parts.append(share_bit)
-    rem_bit, _, _, rem_sev = experiment_bars_prune_removed_share(
+    rem_bit, _, rem_pct, rem_sev = experiment_bars_prune_removed_share(
         rem_n, prot_n, candidates
     )
     if rem_bit:
@@ -508,6 +554,18 @@ def experiment_bars_prune_bit(
     )
     if lean_bit:
         parts.append(lean_bit)
+        delta_pp, delta_sev, lean_vs_delta, _ = (
+            experiment_bars_prune_protect_vs_removed_delta(
+                protect_pct, rem_pct, lean_bit=lean_bit
+            )
+        )
+        if delta_sev and delta_pp is not None:
+            sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
+            parts.append(f"Δ {delta_sev} · {sign}pp")
+            if lean_vs_delta:
+                parts.append(f"lean vs Δ {lean_vs_delta}")
+        elif lean_vs_delta:
+            parts.append(f"lean vs Δ {lean_vs_delta}")
     return " · ".join(parts)
 
 
