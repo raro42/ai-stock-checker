@@ -301,6 +301,9 @@ def test_explain_screener_zero_result_quiet_vs_incomplete():
     assert screener_zero_result_present_share(0) == (0, None, "", False)
     assert screener_zero_result_present_share(-1) == (0, None, "", False)
     assert screener_zero_result_present_share("bad") == (0, None, "", False)  # type: ignore[arg-type]
+    # Bool refuse — int(True)→1 cannot invent vs 2 present · mid.
+    assert screener_zero_result_present_share(True) == (0, None, "", False)  # type: ignore[arg-type]
+    assert screener_zero_result_present_share(False) == (0, None, "", False)  # type: ignore[arg-type]
     quiet_ops = {
         "recommendations": [],
         "crypto_leaders": [],
@@ -361,6 +364,8 @@ def test_screener_zero_result_missing_share_bands():
 def test_screener_zero_result_present_share_bands():
     """Mode A ready peer: missing% alone ≠ determined sleeve remainder."""
     assert SCREENER_ZERO_RESULT_SLEEVE_N == 3
+    # Bool refuse — True must not invent a mid present share via int(True).
+    assert screener_zero_result_present_share(True) == (0, None, "", False)  # type: ignore[arg-type]
     # 3 missing → 0 present · thin · 0%.
     n, pct, sev, warn = screener_zero_result_present_share(3)
     assert n == 0

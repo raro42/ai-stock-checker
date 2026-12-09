@@ -2717,8 +2717,13 @@ def screener_zero_result_present_share(
     usable coverage (Mode A ``vs N ready`` peer; tradermonty #969
     unevaluated probe ≠ evaluated list). strong ≥75% · thin <50% · mid
     shows % only; all-missing ``vs 0 present · thin · 0%``. ``n_missing``
-    ≤0 → silent. Display only — not a gate.
+    ≤0 → silent. Refuse bool — ``int(True)→1`` cannot invent
+    ``vs 2 present`` after Δ/lead already refused ``True→1pp``. Display
+    only — not a gate.
     """
+    # Refuse bool — int(True)→1 cannot invent determined sleeve remainder.
+    if isinstance(n_missing, bool):
+        return 0, None, "", False
     try:
         missing_n = int(n_missing)
     except (TypeError, ValueError):
