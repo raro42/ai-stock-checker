@@ -1109,6 +1109,9 @@ def chart_cache_empty_live_kept(cached: object) -> bool:
 DEFAULT_CHART_BARS_KEEP_DAYS = 14
 CHART_BARS_PRUNE_STAMP = ".last_prune"
 CHART_BARS_PRUNE_INTERVAL_SEC = 6 * 3600
+# Protected share of aged candidates (count≠share after absolute prune).
+CHART_BARS_PRUNE_PROTECT_SHARE_HOT_PCT = 50.0
+CHART_BARS_PRUNE_PROTECT_SHARE_QUIET_PCT = 25.0
 
 
 def _coerce_chart_bars_keep_days(
@@ -1198,17 +1201,60 @@ def cleanup_old_chart_bars(
     return out
 
 
+def chart_bars_prune_protect_share(
+    removed: object = 0,
+    protected: object = 0,
+    candidates: object = 0,
+    *,
+    hot_pct: float = CHART_BARS_PRUNE_PROTECT_SHARE_HOT_PCT,
+    quiet_pct: float = CHART_BARS_PRUNE_PROTECT_SHARE_QUIET_PCT,
+) -> tuple[str, bool, float | None, str]:
+    """Protected sleeve ownership of aged chart_bars candidates (display only).
+
+    Absolute ``N removed · M protected`` hid whether empty-live preserve
+    dominated the GC set (portfolio AI count≠share + xang1234 after prune
+    glance). Sole-side (only removed or only protected) stays silent —
+    100% is already implied. Bool counts refuse. Not a gate.
+
+    Returns ``(bit, warn, protect_pct, severity)``.
+    """
+    rem = _chart_count(removed, 0)
+    prot = _chart_count(protected, 0)
+    cand = _chart_count(candidates, 0)
+    if cand <= 0:
+        cand = rem + prot
+    if rem <= 0 or prot <= 0 or cand <= 0:
+        return "", False, None, ""
+    pct = 100.0 * float(prot) / float(cand)
+    try:
+        hot_floor = float(hot_pct)
+    except (TypeError, ValueError):
+        hot_floor = float(CHART_BARS_PRUNE_PROTECT_SHARE_HOT_PCT)
+    try:
+        quiet_ceil = float(quiet_pct)
+    except (TypeError, ValueError):
+        quiet_ceil = float(CHART_BARS_PRUNE_PROTECT_SHARE_QUIET_PCT)
+    if pct >= hot_floor:
+        return f"protect hot · {pct:.0f}%", True, pct, "hot"
+    if pct <= quiet_ceil:
+        return f"protect quiet · {pct:.0f}%", False, pct, "quiet"
+    return f"protect · {pct:.0f}%", False, pct, ""
+
+
 def chart_bars_prune_bit(
     removed: object = 0,
     protected: object = 0,
+    candidates: object = 0,
 ) -> tuple[str, bool]:
     """Speak last chart_bars age prune (display only).
 
     xang1234 #867/#868/#869 storage prune CLI / run retention adapted as
     Charts glance honesty after silent GC: ``bars prune · N removed`` and/or
     ``M protected`` so friends see what age prune did (and that empty-live
-    stamps survived). Quiet when both counts are 0/unrefusable; ``protected``
-    warns. Bool counts refuse (never ``True→1 removed``). Not a gate.
+    stamps survived). When both sleeves spoke, also ``protect [hot|quiet] · N%``
+    of candidates (count≠share). Quiet when both counts are 0/unrefusable;
+    ``protected`` / protect-hot warn. Bool counts refuse (never
+    ``True→1 removed``). Not a gate.
     """
     rem = _chart_count(removed, 0)
     prot = _chart_count(protected, 0)
@@ -1219,7 +1265,12 @@ def chart_bars_prune_bit(
         parts.append(f"{rem} removed")
     if prot > 0:
         parts.append(f"{prot} protected")
-    return " · ".join(parts), prot > 0
+    share_bit, share_warn, _, _ = chart_bars_prune_protect_share(
+        rem, prot, candidates
+    )
+    if share_bit:
+        parts.append(share_bit)
+    return " · ".join(parts), prot > 0 or share_warn
 
 
 def write_chart_bars_prune_stamp(
@@ -1282,16 +1333,26 @@ def attach_chart_bars_prune_to_glance(
 
     Appends ``bars prune · …`` after freshness / keep-prior meters so existing
     prefixes stay stable; prune-only (empty panels) still makes the glance
-    ready. Protected empty-live counts escalate tone to warn.
+    ready. Protected empty-live counts / protect-hot share escalate tone to
+    warn.
     """
     base: dict[str, Any] = dict(glance) if isinstance(glance, dict) else {}
     rem = _chart_count((prune or {}).get("removed"), 0) if prune else 0
     prot = _chart_count((prune or {}).get("protected"), 0) if prune else 0
-    bit, warn = chart_bars_prune_bit(rem, prot)
+    cand = _chart_count((prune or {}).get("candidates"), 0) if prune else 0
+    bit, warn = chart_bars_prune_bit(rem, prot, cand)
+    share_bit, share_warn, protect_pct, protect_sev = chart_bars_prune_protect_share(
+        rem, prot, cand
+    )
     base["prune_bit"] = bit
     base["prune_warn"] = warn
     base["prune_removed"] = rem
     base["prune_protected"] = prot
+    base["prune_candidates"] = cand
+    base["prune_protect_share_bit"] = share_bit
+    base["prune_protect_share_pct"] = protect_pct
+    base["prune_protect_share_severity"] = protect_sev
+    base["prune_protect_share_warn"] = share_warn
     if not bit:
         return base
     line = str(base.get("line") or base.get("bit_core") or base.get("bit") or "")
