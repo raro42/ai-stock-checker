@@ -21,9 +21,9 @@ import json
 import math
 import sys
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 # Ensure project root is importable when run as a script
 _ROOT = Path(__file__).resolve().parents[1]
@@ -67,6 +67,11 @@ POSITION_FRACTION = 1.0 / MAX_POSITIONS
 # xang1234 #847 Charts peer: refresh stale experiment caches; empty live
 # must keep collapsed bars (never invent synthetic over a usable series).
 DEFAULT_EXPERIMENT_BAR_CACHE_MAX_AGE_SEC = 7 * 24 * 3600
+# xang1234 #867/#868/#869 chart_bars age GC peer: prune stale overnight
+# symbol caches; protect empty_live_kept_at so preserve cannot be wiped.
+DEFAULT_EXPERIMENT_BARS_KEEP_DAYS = 14
+EXPERIMENT_BARS_PRUNE_STAMP = ".last_prune"
+EXPERIMENT_BARS_PRUNE_INTERVAL_SEC = 6 * 3600
 
 
 def make_backtester() -> Backtester:
@@ -179,31 +184,224 @@ def _serialize_ohlcv_bars(bars: List[Dict]) -> List[Dict]:
     return out
 
 
+def _parse_experiment_bar_doc(
+    raw: object,
+) -> Tuple[Optional[List], Optional[str]]:
+    """Accept bare bar list or envelope with empty-live stamp.
+
+    Legacy caches are a JSON list; empty-live preserve writes
+    ``{"bars": [...], "empty_live_kept_at": "..."}`` so age GC can protect
+    (Charts chart_bars peer). Returns ``(rows, kept_at)``.
+    """
+    if isinstance(raw, list):
+        return raw, None
+    if not isinstance(raw, dict):
+        return None, None
+    bars = raw.get("bars")
+    if not isinstance(bars, list):
+        return None, None
+    kept = raw.get("empty_live_kept_at")
+    if isinstance(kept, str) and kept.strip():
+        return bars, kept.strip()
+    return bars, None
+
+
+def _experiment_empty_live_stamp() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _write_experiment_bar_cache(
+    cache: Path,
+    bars: List[Dict],
+    *,
+    empty_live_kept_at: Optional[str] = None,
+    preserve_mtime: Optional[float] = None,
+) -> None:
+    """Persist bars; envelope when empty-live stamp is set (Charts peer)."""
+    rows = _serialize_ohlcv_bars(bars)
+    if empty_live_kept_at:
+        payload: object = {
+            "bars": rows,
+            "empty_live_kept_at": str(empty_live_kept_at),
+        }
+    else:
+        payload = rows
+    cache.write_text(json.dumps(payload) + "\n")
+    if preserve_mtime is not None and math.isfinite(float(preserve_mtime)):
+        import os
+
+        ts = float(preserve_mtime)
+        os.utime(cache, (ts, ts))
+
+
 def _rewrite_collapsed_bar_cache(
     cache: Path,
     bars: List[Dict],
     *,
     before_n: int,
     preserve_mtime: Optional[float] = None,
+    empty_live_kept_at: Optional[str] = None,
 ) -> None:
     """Persist honest series when read-side collapse dropped phantoms.
 
     Preserves prior mtime when provided so phantom cleanup cannot reset
-    the #847 stale-refresh TTL (Charts keep ``fetched_at`` peer).
+    the #847 stale-refresh TTL (Charts keep ``fetched_at`` peer). Keeps an
+    existing empty-live stamp so age GC protect survives collapse rewrite.
     """
     if before_n <= 0 or len(bars) >= before_n:
         return
     try:
-        cache.write_text(json.dumps(_serialize_ohlcv_bars(bars)) + "\n")
-        if preserve_mtime is not None and math.isfinite(
-            float(preserve_mtime)
-        ):
-            import os
-
-            ts = float(preserve_mtime)
-            os.utime(cache, (ts, ts))
+        _write_experiment_bar_cache(
+            cache,
+            bars,
+            empty_live_kept_at=empty_live_kept_at,
+            preserve_mtime=preserve_mtime,
+        )
     except OSError:
         return
+
+
+def coerce_experiment_bars_keep_days(
+    value: object, default: int = DEFAULT_EXPERIMENT_BARS_KEEP_DAYS
+) -> int:
+    """Retention days; bool/gap → default (never ``True→1d`` wipe)."""
+    n = coerce_nonneg_int(value)
+    if n is None or n < 1:
+        return int(default)
+    return n
+
+
+def experiment_bar_cache_protected(path: Path) -> bool:
+    """True when cache JSON has an empty-live keep stamp (do not age-prune)."""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, TypeError, ValueError):
+        return False
+    _, kept = _parse_experiment_bar_doc(raw)
+    return kept is not None
+
+
+def cleanup_old_experiment_bars(
+    bars_dir: Path | str,
+    *,
+    keep_days: object = DEFAULT_EXPERIMENT_BARS_KEEP_DAYS,
+    dry_run: bool = False,
+    now: Optional[float] = None,
+) -> Dict[str, int]:
+    """Age-prune ``experiment_bars/*.json`` older than keep_days.
+
+    xang1234 #867/#868/#869 chart_bars guarded GC peer: protect
+    ``empty_live_kept_at`` envelopes so provider-outage preserve cannot be
+    wiped by mtime age. ``dry_run`` counts without unlink; bool ``keep_days``
+    falls back to ``DEFAULT_EXPERIMENT_BARS_KEEP_DAYS``. Dotfiles stay out.
+    Returns ``removed`` / ``protected`` / ``candidates``. Not a gate.
+    """
+    root = Path(bars_dir)
+    out = {"removed": 0, "protected": 0, "candidates": 0}
+    if not root.is_dir():
+        return out
+    keep = coerce_experiment_bars_keep_days(keep_days)
+    cutoff = (time.time() if now is None else float(now)) - (keep * 86400)
+    try:
+        root_resolved = root.resolve()
+    except OSError:
+        root_resolved = root
+
+    for path in root.glob("*.json"):
+        if path.name.startswith("."):
+            continue
+        try:
+            resolved = path.resolve()
+        except OSError:
+            continue
+        try:
+            if resolved.parent != root_resolved:
+                continue
+            mtime = resolved.stat().st_mtime
+        except OSError:
+            continue
+        if mtime >= cutoff:
+            continue
+        out["candidates"] += 1
+        if experiment_bar_cache_protected(resolved):
+            out["protected"] += 1
+            continue
+        out["removed"] += 1
+        if dry_run:
+            continue
+        try:
+            resolved.unlink()
+        except OSError:
+            out["removed"] -= 1
+    return out
+
+
+def experiment_bars_prune_bit(
+    removed: object = 0, protected: object = 0
+) -> Optional[str]:
+    """Console speak for last experiment_bars age prune (display only)."""
+    rem = coerce_nonneg_int(removed)
+    prot = coerce_nonneg_int(protected)
+    rem_n = 0 if rem is None else rem
+    prot_n = 0 if prot is None else prot
+    if rem_n <= 0 and prot_n <= 0:
+        return None
+    parts = ["experiment bars prune"]
+    if rem_n > 0:
+        parts.append(f"{rem_n} removed")
+    if prot_n > 0:
+        parts.append(f"{prot_n} protected")
+    return " · ".join(parts)
+
+
+def write_experiment_bars_prune_stamp(
+    bars_dir: Path | str,
+    result: Dict[str, int],
+    *,
+    ts: Optional[float] = None,
+) -> None:
+    """Persist last prune counts under ``experiment_bars/.last_prune``."""
+    root = Path(bars_dir)
+    stamp = root / EXPERIMENT_BARS_PRUNE_STAMP
+    when = time.time() if ts is None else float(ts)
+    payload = {
+        "ts": when,
+        "removed": int(result.get("removed") or 0),
+        "protected": int(result.get("protected") or 0),
+        "candidates": int(result.get("candidates") or 0),
+    }
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        stamp.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def maybe_cleanup_old_experiment_bars(
+    bars_dir: Path | str,
+    *,
+    keep_days: object = DEFAULT_EXPERIMENT_BARS_KEEP_DAYS,
+    interval_sec: float = EXPERIMENT_BARS_PRUNE_INTERVAL_SEC,
+    now: Optional[float] = None,
+) -> Optional[Dict[str, int]]:
+    """Throttle-apply experiment_bars age prune (load_bars hook).
+
+    Writes ``.last_prune`` after a real attempt so overnight loops do not
+    seq-scan every tick. Returns counts, or ``None`` when not due.
+    """
+    root = Path(bars_dir)
+    stamp = root / EXPERIMENT_BARS_PRUNE_STAMP
+    ts = time.time() if now is None else float(now)
+    try:
+        if stamp.is_file() and (ts - stamp.stat().st_mtime) < float(interval_sec):
+            return None
+    except OSError:
+        pass
+    result = cleanup_old_experiment_bars(
+        root, keep_days=keep_days, dry_run=False, now=ts
+    )
+    write_experiment_bars_prune_stamp(root, result, ts=ts)
+    return result
 
 
 def coerce_experiment_bar_cache_max_age_sec(
@@ -295,8 +493,18 @@ def load_bars(
     xang1234 #847 empty-live preserve: stale caches refresh via Yahoo, but
     an empty/failed live must keep the collapsed series (never invent
     synthetic over usable bars — Charts ``fetch_price_history`` peer).
+
+    xang1234 #867: throttle age-prune of this cache dir; empty-live stamped
+    envelopes stay protected (Charts ``cleanup_old_chart_bars`` peer).
     """
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    prune = maybe_cleanup_old_experiment_bars(DATA_DIR)
+    if prune is not None:
+        prune_bit = experiment_bars_prune_bit(
+            prune.get("removed"), prune.get("protected")
+        )
+        if prune_bit:
+            print(prune_bit)
     out: Dict[str, List[Dict]] = {}
     age_ceiling = coerce_experiment_bar_cache_max_age_sec(max_age_sec)
 
@@ -310,11 +518,12 @@ def load_bars(
             except (OSError, json.JSONDecodeError, TypeError, ValueError):
                 missing.append(symbol)
                 continue
-            if not isinstance(raw, list):
+            rows, kept_at = _parse_experiment_bar_doc(raw)
+            if rows is None:
                 missing.append(symbol)
                 continue
             bars = []
-            for row in raw:
+            for row in rows:
                 if not isinstance(row, dict):
                     continue
                 dt = row.get("date")
@@ -350,6 +559,7 @@ def load_bars(
                     cleaned,
                     before_n=len(bars),
                     preserve_mtime=prior_mtime,
+                    empty_live_kept_at=kept_at,
                 )
                 out[symbol] = cleaned
                 if is_stale:
@@ -374,14 +584,29 @@ def load_bars(
                     # usable collapsed cache (Charts empty-live peer).
                     if symbol in out:
                         preserved.append(symbol)
+                        cache = DATA_DIR / f"{symbol}.json"
+                        try:
+                            prior_mtime = cache.stat().st_mtime
+                        except OSError:
+                            prior_mtime = None
+                        try:
+                            # Stamp envelope so #867 age GC cannot wipe
+                            # empty-live preserve (mtime stays stale).
+                            _write_experiment_bar_cache(
+                                cache,
+                                out[symbol],
+                                empty_live_kept_at=_experiment_empty_live_stamp(),
+                                preserve_mtime=prior_mtime,
+                            )
+                        except OSError:
+                            pass
                         continue
                     out[symbol] = _synthetic_bars(symbol)
                     continue
                 cache = DATA_DIR / f"{symbol}.json"
                 try:
-                    cache.write_text(
-                        json.dumps(_serialize_ohlcv_bars(bars)) + "\n"
-                    )
+                    # Bare list clears any prior empty-live stamp.
+                    _write_experiment_bar_cache(cache, bars)
                 except OSError:
                     pass
                 out[symbol] = bars
@@ -396,6 +621,20 @@ def load_bars(
                 # wipe when a usable collapsed cache is already in hand.
                 if symbol in out:
                     preserved.append(symbol)
+                    cache = DATA_DIR / f"{symbol}.json"
+                    try:
+                        prior_mtime = cache.stat().st_mtime
+                    except OSError:
+                        prior_mtime = None
+                    try:
+                        _write_experiment_bar_cache(
+                            cache,
+                            out[symbol],
+                            empty_live_kept_at=_experiment_empty_live_stamp(),
+                            preserve_mtime=prior_mtime,
+                        )
+                    except OSError:
+                        pass
                     continue
                 out[symbol] = _synthetic_bars(symbol)
     keep_bit = experiment_keep_prior_bit(len(preserved))

@@ -468,6 +468,149 @@ def test_experiment_keep_prior_bit_refuses_bool_and_cold():
     assert re.experiment_keep_prior_bit(2) == "keep prior · ok · 2"
 
 
+def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
+    """xang1234 #867: age-prune experiment_bars; keep empty-live stamps."""
+    import json
+    import os
+    import time
+
+    import scripts.run_experiment as re
+
+    def _age(path, days: int) -> None:
+        ts = time.time() - days * 86400
+        os.utime(path, (ts, ts))
+
+    bare = [
+        {
+            "date": "2024-01-01T00:00:00",
+            "open": 1.0,
+            "high": 2.0,
+            "low": 0.5,
+            "close": 1.5,
+            "volume": 10.0,
+        }
+    ]
+    stale = tmp_path / "OLD.json"
+    stale.write_text(json.dumps(bare))
+    _age(stale, 40)
+    kept = tmp_path / "KEEP.json"
+    kept.write_text(
+        json.dumps(
+            {"bars": bare, "empty_live_kept_at": "2026-12-01T00:00:00Z"}
+        )
+    )
+    _age(kept, 40)
+    fresh = tmp_path / "NEW.json"
+    fresh.write_text(json.dumps(bare))
+
+    dry = re.cleanup_old_experiment_bars(tmp_path, keep_days=14, dry_run=True)
+    assert dry == {"removed": 1, "protected": 1, "candidates": 2}
+    assert stale.exists() and kept.exists() and fresh.exists()
+
+    applied = re.cleanup_old_experiment_bars(
+        tmp_path, keep_days=14, dry_run=False
+    )
+    assert applied == {"removed": 1, "protected": 1, "candidates": 2}
+    assert not stale.exists()
+    assert kept.exists()
+    assert fresh.exists()
+
+    assert (
+        re.coerce_experiment_bars_keep_days(True)
+        == re.DEFAULT_EXPERIMENT_BARS_KEEP_DAYS
+    )
+    assert re.experiment_bars_prune_bit(0, 0) is None
+    assert re.experiment_bars_prune_bit(True, False) is None
+    assert (
+        re.experiment_bars_prune_bit(2, 1)
+        == "experiment bars prune · 2 removed · 1 protected"
+    )
+
+
+def test_maybe_cleanup_old_experiment_bars_throttles(tmp_path):
+    """load_bars prune hook skips re-prune inside the interval window."""
+    import json
+    import os
+    import time
+
+    import scripts.run_experiment as re
+
+    stale = tmp_path / "OLD.json"
+    stale.write_text(json.dumps([{"date": "2024-01-01T00:00:00", "close": 1.0}]))
+    old = time.time() - 40 * 86400
+    os.utime(stale, (old, old))
+
+    first = re.maybe_cleanup_old_experiment_bars(
+        tmp_path, keep_days=14, interval_sec=3600
+    )
+    assert first is not None
+    assert first["removed"] == 1
+    assert not stale.exists()
+    assert (tmp_path / re.EXPERIMENT_BARS_PRUNE_STAMP).is_file()
+
+    (tmp_path / "OLD2.json").write_text(json.dumps([{"close": 2.0}]))
+    os.utime(tmp_path / "OLD2.json", (old, old))
+    second = re.maybe_cleanup_old_experiment_bars(
+        tmp_path, keep_days=14, interval_sec=3600
+    )
+    assert second is None
+    assert (tmp_path / "OLD2.json").exists()
+
+
+def test_run_experiment_empty_live_stamps_envelope_for_age_gc(
+    tmp_path, monkeypatch
+):
+    """Empty Yahoo preserve writes empty_live_kept_at so #867 GC protects."""
+    import json
+    import os
+    import time
+
+    import pandas as pd
+
+    import scripts.run_experiment as re
+
+    monkeypatch.setattr(re, "DATA_DIR", tmp_path)
+    # Already-pruned this session so load_bars does not race the stamp write.
+    (tmp_path / re.EXPERIMENT_BARS_PRUNE_STAMP).write_text(
+        json.dumps({"ts": time.time(), "removed": 0, "protected": 0, "candidates": 0})
+    )
+    cache = tmp_path / "SPY.json"
+    cache.write_text(
+        json.dumps(
+            [
+                {
+                    "date": "2024-01-01T00:00:00",
+                    "open": 8.0,
+                    "high": 9.0,
+                    "low": 7.5,
+                    "close": 8.5,
+                    "volume": 100.0,
+                }
+            ]
+        )
+    )
+    old = time.time() - (8 * 24 * 3600)
+    os.utime(cache, (old, old))
+
+    def _empty_hist(symbol, period="2y", interval="1d"):
+        return pd.DataFrame(
+            {"Close": [float("nan")]},
+            index=pd.to_datetime(["2024-06-01"]),
+        )
+
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        _empty_hist,
+    ):
+        out = re.load_bars(["SPY"], max_age_sec=7 * 24 * 3600)
+    assert [b["close"] for b in out["SPY"]] == [8.5]
+    on_disk = json.loads(cache.read_text())
+    assert isinstance(on_disk, dict)
+    assert on_disk.get("empty_live_kept_at")
+    assert [row["close"] for row in on_disk["bars"]] == [8.5]
+    assert re.experiment_bar_cache_protected(cache)
+
+
 def test_run_experiment_empty_live_speaks_keep_prior(
     tmp_path, monkeypatch, capsys
 ):
@@ -620,7 +763,10 @@ def test_run_experiment_empty_live_preserves_stale_cleaned_cache(
     # Collapsed last-wins kept — not synthetic invent / blank wipe.
     assert [b["close"] for b in out["SPY"]] == [8.5, 10.5]
     on_disk = json.loads(cache.read_text())
-    assert [row["close"] for row in on_disk] == [8.5, 10.5]
+    # Empty-live preserve stamps an envelope for #867 age-GC protect.
+    assert isinstance(on_disk, dict)
+    assert on_disk.get("empty_live_kept_at")
+    assert [row["close"] for row in on_disk["bars"]] == [8.5, 10.5]
 
 
 def test_run_experiment_fresh_cache_skips_yahoo_refresh(
