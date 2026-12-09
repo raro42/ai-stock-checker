@@ -528,7 +528,8 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
         " · removed hot · 67%"
         " · protect vs removed clash · protect ok · removed hot"
         " · Δ wide · -33pp · lean vs Δ align · wide"
-        " · Δ lead · removed"
+        " · Δ lead · removed · Δ lead size · 2×"
+        " · Δ lead size sides · removed 67% · protect 33%"
     )
     # Hot protect + hot removed (1/2=50% each) → lean clash + Δ thin 0pp.
     assert (
@@ -545,7 +546,8 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
         " · removed hot · 80%"
         " · protect vs removed align · quiet|hot"
         " · Δ wide · -60pp · lean vs Δ align · wide"
-        " · Δ lead · removed"
+        " · Δ lead · removed · Δ lead size · 4× · "
+        "Δ lead size sides · removed 80% · protect 20%"
     )
     # Hot protect / quiet removed (4/5=80% · 1/5=20%) → adverse align + Δ wide warn path.
     assert (
@@ -554,7 +556,8 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
         " · removed quiet · 20%"
         " · protect vs removed align · hot|quiet"
         " · Δ wide · +60pp · lean vs Δ align · wide"
-        " · Δ lead · protect"
+        " · Δ lead · protect · Δ lead size · 4× · "
+        "Δ lead size sides · protect 80% · removed 20%"
     )
     # Sole-side → no share (100% implied).
     assert re.experiment_bars_prune_protect_share(2, 0, 2) == (
@@ -624,15 +627,29 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
         == ""
     )
     assert re.experiment_bars_prune_protect_vs_removed_delta_lead(60, "wide") == ""
+    assert re.experiment_bars_prune_protect_vs_removed_delta_lead_size(
+        80, 20, delta_lead="protect"
+    ) == (4.0, 80.0, 20.0)
+    assert re.experiment_bars_prune_protect_vs_removed_delta_lead_size(
+        20, 80, delta_lead="removed"
+    ) == (4.0, 80.0, 20.0)
+    assert re.experiment_bars_prune_protect_vs_removed_delta_lead_size(
+        100, 0, delta_lead="protect"
+    ) == (None, None, None)
+    assert re.experiment_bars_prune_protect_vs_removed_delta_lead_size(
+        80, 20, delta_lead=""
+    ) == (None, None, None)
     # Absolute-only path (no candidates) still speaks counts; share uses rem+prot.
     # 33.3−66.7 → −33pp wide; clash lean stays calm on wide (adverse is hot|quiet only).
+    # Δ lead size · 2× (67÷33); named sides louder first.
     assert (
         re.experiment_bars_prune_bit(2, 1)
         == "experiment bars prune · 2 removed · 1 protected · protect · 33%"
         " · removed hot · 67%"
         " · protect vs removed clash · protect ok · removed hot"
         " · Δ wide · -33pp · lean vs Δ align · wide"
-        " · Δ lead · removed"
+        " · Δ lead · removed · Δ lead size · 2×"
+        " · Δ lead size sides · removed 67% · protect 33%"
     )
 
 

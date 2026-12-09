@@ -13,6 +13,7 @@ from stock_checker.market_scanner import (
     archive_prune_protect_share,
     archive_prune_protect_vs_removed_delta,
     archive_prune_protect_vs_removed_delta_lead,
+    archive_prune_protect_vs_removed_delta_lead_size,
     archive_prune_protect_vs_removed_lean,
     archive_prune_removed_share,
 )
@@ -40,14 +41,16 @@ def test_archive_prune_bit_and_shares():
         "protect quiet · 20% · removed hot · 80% · "
         "protect vs removed align · quiet|hot · "
         "Δ wide · -60pp · lean vs Δ align · wide · "
-        "Δ lead · removed"
+        "Δ lead · removed · Δ lead size · 4× · "
+        "Δ lead size sides · removed 80% · protect 20%"
     )
     assert archive_prune_bit(1, 4, 5) == (
         "archive prune · 1 removed · 4 protected · "
         "protect hot · 80% · removed quiet · 20% · "
         "protect vs removed align · hot|quiet · "
         "Δ wide · +60pp · lean vs Δ align · wide · "
-        "Δ lead · protect"
+        "Δ lead · protect · Δ lead size · 4× · "
+        "Δ lead size sides · protect 80% · removed 20%"
     )
     assert archive_prune_protect_share(2, 0, 2) == ("", False, None, "")
     assert archive_prune_protect_share(0, 2, 2) == ("", False, None, "")
@@ -116,6 +119,18 @@ def test_archive_prune_bit_and_shares():
         == ""
     )
     assert archive_prune_protect_vs_removed_delta_lead(60, "wide") == ""
+    assert archive_prune_protect_vs_removed_delta_lead_size(
+        80, 20, delta_lead="protect"
+    ) == (4.0, 80.0, 20.0)
+    assert archive_prune_protect_vs_removed_delta_lead_size(
+        20, 80, delta_lead="removed"
+    ) == (4.0, 80.0, 20.0)
+    assert archive_prune_protect_vs_removed_delta_lead_size(
+        100, 0, delta_lead="protect"
+    ) == (None, None, None)
+    assert archive_prune_protect_vs_removed_delta_lead_size(
+        80, 20, delta_lead=""
+    ) == (None, None, None)
 
 
 def test_cleanup_old_archives(tmp_path: Path):

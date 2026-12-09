@@ -1402,6 +1402,42 @@ def chart_bars_prune_protect_vs_removed_delta_lead(
     return "protect" if pp > 0 else "removed"
 
 
+def chart_bars_prune_protect_vs_removed_delta_lead_size(
+    protect_share_pct: float | int | None,
+    removed_share_pct: float | int | None,
+    *,
+    delta_lead: str = "",
+) -> tuple[float | None, float | None, float | None]:
+    """How many times louder owns quieter after prune protect vs removed Δ lead.
+
+    When ``delta_lead`` already spoke (``protect|removed``) and both shares
+    are known, ``Δ lead size · N×`` is louder%÷quieter%; zero quieter
+    (sole sleeve) stays silent. Lead name ≠ magnitude (Mode A missing vs
+    ready / Screener incomplete missing vs present / archive + experiment
+    prune Δ lead size + portfolio AI count≠share + xang1234). Returns
+    ``(size, louder_pct, quieter_pct)`` or ``(None, None, None)``. Refuse
+    bool — ``True→1%`` cannot invent size. Display only — not a gate.
+    """
+    if str(delta_lead or "").strip().casefold() not in {"protect", "removed"}:
+        return None, None, None
+    if isinstance(protect_share_pct, bool) or isinstance(
+        removed_share_pct, bool
+    ):
+        return None, None, None
+    try:
+        prot = float(protect_share_pct)  # type: ignore[arg-type]
+        rem = float(removed_share_pct)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None, None, None
+    if prot != prot or rem != rem:  # NaN
+        return None, None, None
+    louder = max(prot, rem)
+    quieter = min(prot, rem)
+    if quieter <= 0:
+        return None, None, None
+    return round(louder / quieter, 2), louder, quieter
+
+
 def chart_bars_prune_bit(
     removed: object = 0,
     protected: object = 0,
@@ -1525,6 +1561,11 @@ def attach_chart_bars_prune_to_glance(
     delta_lead = chart_bars_prune_protect_vs_removed_delta_lead(
         delta_pp, delta_sev, lean_vs_delta=lean_vs_delta
     )
+    delta_lead_size, delta_lead_louder, delta_lead_quieter = (
+        chart_bars_prune_protect_vs_removed_delta_lead_size(
+            protect_pct, rem_pct, delta_lead=delta_lead
+        )
+    )
     base["prune_bit"] = bit
     base["prune_warn"] = warn
     base["prune_removed"] = rem
@@ -1545,6 +1586,11 @@ def attach_chart_bars_prune_to_glance(
     base["prune_protect_vs_removed_lean_vs_delta"] = lean_vs_delta
     base["prune_protect_vs_removed_lean_vs_delta_warn"] = lean_vs_delta_warn
     base["prune_protect_vs_removed_delta_lead"] = delta_lead
+    base["prune_protect_vs_removed_delta_lead_size"] = delta_lead_size
+    base["prune_protect_vs_removed_delta_lead_size_louder"] = delta_lead_louder
+    base["prune_protect_vs_removed_delta_lead_size_quieter"] = (
+        delta_lead_quieter
+    )
     # Fold-only: absolute+share stay on the primary prune line.
     if lean_bit:
         fold_parts = [lean_bit]
@@ -1555,6 +1601,19 @@ def attach_chart_bars_prune_to_glance(
                 fold_parts.append(f"lean vs Δ {lean_vs_delta}")
             if delta_lead:
                 fold_parts.append(f"Δ lead · {delta_lead}")
+            if delta_lead_size is not None:
+                fold_parts.append(f"Δ lead size · {delta_lead_size:g}×")
+            if (
+                delta_lead_louder is not None
+                and delta_lead_quieter is not None
+                and delta_lead in {"protect", "removed"}
+            ):
+                d_other = "removed" if delta_lead == "protect" else "protect"
+                fold_parts.append(
+                    f"Δ lead size sides · {delta_lead} "
+                    f"{delta_lead_louder:.0f}% · {d_other} "
+                    f"{delta_lead_quieter:.0f}%"
+                )
         elif lean_vs_delta:
             fold_parts.append(f"lean vs Δ {lean_vs_delta}")
         fold_lean = " · ".join(fold_parts)

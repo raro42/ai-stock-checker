@@ -544,6 +544,41 @@ def experiment_bars_prune_protect_vs_removed_delta_lead(
     return "protect" if pp > 0 else "removed"
 
 
+def experiment_bars_prune_protect_vs_removed_delta_lead_size(
+    protect_share_pct: float | int | None,
+    removed_share_pct: float | int | None,
+    *,
+    delta_lead: str = "",
+) -> tuple[Optional[float], Optional[float], Optional[float]]:
+    """How many times louder owns quieter after prune protect vs removed Δ lead.
+
+    When ``delta_lead`` already spoke (``protect|removed``) and both shares
+    are known, ``Δ lead size · N×`` is louder%÷quieter%; zero quieter stays
+    silent. Lead name ≠ magnitude (Charts/archive prune / Mode A /
+    Screener incomplete Δ lead size + portfolio AI count≠share + xang1234).
+    Returns ``(size, louder_pct, quieter_pct)`` or ``(None, None, None)``.
+    Refuse bool. Display only — not a gate.
+    """
+    if str(delta_lead or "").strip().casefold() not in {"protect", "removed"}:
+        return None, None, None
+    if isinstance(protect_share_pct, bool) or isinstance(
+        removed_share_pct, bool
+    ):
+        return None, None, None
+    try:
+        prot = float(protect_share_pct)  # type: ignore[arg-type]
+        rem = float(removed_share_pct)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None, None, None
+    if prot != prot or rem != rem:  # NaN
+        return None, None, None
+    louder = max(prot, rem)
+    quieter = min(prot, rem)
+    if quieter <= 0:
+        return None, None, None
+    return round(louder / quieter, 2), louder, quieter
+
+
 def experiment_bars_prune_bit(
     removed: object = 0,
     protected: object = 0,
@@ -598,6 +633,23 @@ def experiment_bars_prune_bit(
             )
             if delta_lead:
                 parts.append(f"Δ lead · {delta_lead}")
+            size, louder, quieter = (
+                experiment_bars_prune_protect_vs_removed_delta_lead_size(
+                    protect_pct, rem_pct, delta_lead=delta_lead
+                )
+            )
+            if size is not None:
+                parts.append(f"Δ lead size · {size:g}×")
+            if (
+                louder is not None
+                and quieter is not None
+                and delta_lead in {"protect", "removed"}
+            ):
+                d_other = "removed" if delta_lead == "protect" else "protect"
+                parts.append(
+                    f"Δ lead size sides · {delta_lead} {louder:.0f}% · "
+                    f"{d_other} {quieter:.0f}%"
+                )
         elif lean_vs_delta:
             parts.append(f"lean vs Δ {lean_vs_delta}")
     return " · ".join(parts)

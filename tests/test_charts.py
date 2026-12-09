@@ -3020,6 +3020,7 @@ def test_chart_bars_prune_bit_and_glance_attach():
         chart_bars_prune_protect_share,
         chart_bars_prune_protect_vs_removed_delta,
         chart_bars_prune_protect_vs_removed_delta_lead,
+        chart_bars_prune_protect_vs_removed_delta_lead_size,
         chart_bars_prune_protect_vs_removed_lean,
         chart_bars_prune_removed_share,
         chart_price_bars_glance,
@@ -3132,6 +3133,22 @@ def test_chart_bars_prune_bit_and_glance_attach():
         == ""
     )
     assert chart_bars_prune_protect_vs_removed_delta_lead(60, "wide") == ""
+    # Δ lead size: louder%÷quieter%; sole sleeve / no lead silent.
+    assert chart_bars_prune_protect_vs_removed_delta_lead_size(
+        80, 20, delta_lead="protect"
+    ) == (4.0, 80.0, 20.0)
+    assert chart_bars_prune_protect_vs_removed_delta_lead_size(
+        20, 80, delta_lead="removed"
+    ) == (4.0, 80.0, 20.0)
+    assert chart_bars_prune_protect_vs_removed_delta_lead_size(
+        100, 0, delta_lead="protect"
+    ) == (None, None, None)
+    assert chart_bars_prune_protect_vs_removed_delta_lead_size(
+        80, 20, delta_lead=""
+    ) == (None, None, None)
+    assert chart_bars_prune_protect_vs_removed_delta_lead_size(
+        True, 20, delta_lead="protect"
+    ) == (None, None, None)
 
     quiet = attach_chart_bars_prune_to_glance(
         chart_price_bars_glance([]), {"removed": 0, "protected": 0}
@@ -3170,6 +3187,7 @@ def test_chart_bars_prune_bit_and_glance_attach():
     )
     assert only_prune["prune_protect_vs_removed_lean_vs_delta_warn"] is False
     assert only_prune["prune_protect_vs_removed_delta_lead"] == ""
+    assert only_prune["prune_protect_vs_removed_delta_lead_size"] is None
     assert "protect vs removed clash" in only_prune["lean"]
     assert "Δ thin · 0pp" in only_prune["lean"]
     assert "lean vs Δ align · thin" in only_prune["lean"]
@@ -3189,9 +3207,14 @@ def test_chart_bars_prune_bit_and_glance_attach():
     assert healthy["prune_protect_vs_removed_lean_vs_delta"] == "align · wide"
     assert healthy["prune_protect_vs_removed_lean_vs_delta_warn"] is False
     assert healthy["prune_protect_vs_removed_delta_lead"] == "removed"
+    assert healthy["prune_protect_vs_removed_delta_lead_size"] == 4.0
+    assert healthy["prune_protect_vs_removed_delta_lead_size_louder"] == 80.0
+    assert healthy["prune_protect_vs_removed_delta_lead_size_quieter"] == 20.0
     assert "protect vs removed align · quiet|hot" in healthy["lean"]
     assert "Δ wide · -60pp" in healthy["lean"]
     assert "Δ lead · removed" in healthy["lean"]
+    assert "Δ lead size · 4×" in healthy["lean"]
+    assert "Δ lead size sides · removed 80% · protect 20%" in healthy["lean"]
     assert "protect vs removed" not in healthy["prune_bit"]
 
     adverse = attach_chart_bars_prune_to_glance(
@@ -3204,8 +3227,11 @@ def test_chart_bars_prune_bit_and_glance_attach():
     assert adverse["prune_protect_vs_removed_delta_pp"] == 60
     assert adverse["prune_protect_vs_removed_lean_vs_delta_warn"] is True
     assert adverse["prune_protect_vs_removed_delta_lead"] == "protect"
+    assert adverse["prune_protect_vs_removed_delta_lead_size"] == 4.0
     assert "Δ wide · +60pp" in adverse["lean"]
     assert "Δ lead · protect" in adverse["lean"]
+    assert "Δ lead size · 4×" in adverse["lean"]
+    assert "Δ lead size sides · protect 80% · removed 20%" in adverse["lean"]
     assert adverse["lean_warn"] is True
     assert adverse["tone"] == "warn"
 
