@@ -2798,11 +2798,16 @@ def screener_zero_result_missing_vs_present_delta(
     xang1234). Requires lean already spoke. Wide ≥``wide_pp`` · thin
     <``thin_pp`` · mid → ``lean vs Δ clash · lean · Δ mid`` (warn).
     Adverse ``align · hot|thin`` + Δ wide warns; ``quiet|strong`` stays
-    calm. Returns
+    calm. Refuse bool — ``True→1pp`` cannot invent Δ. Returns
     ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Display only — not a gate.
     """
     if not str(lean_bit or "").strip():
+        return None, "", "", False
+    # Refuse bool — float(True)→1.0 cannot invent ±1pp after Δ lead size refuse.
+    if isinstance(missing_share_pct, bool) or isinstance(
+        present_share_pct, bool
+    ):
         return None, "", "", False
     try:
         miss = float(missing_share_pct)  # type: ignore[arg-type]
@@ -2841,11 +2846,15 @@ def screener_zero_result_missing_vs_present_delta_lead(
     Mid-Δ clash / 0pp stay silent. Signed pp alone hid which empty-Total
     slot owns the spread (Mode A missing vs ready Δ lead / Screener
     unique↔dup Δ lead + portfolio AI speak-both-sides + xang1234).
-    Returns ``missing|present`` / ``\"\"``. Display only — not a gate.
+    Refuse bool — ``True→1pp`` cannot invent lead. Returns
+    ``missing|present`` / ``\"\"``. Display only — not a gate.
     """
     if not str(lean_vs_delta or "").startswith("align ·"):
         return ""
     if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    # Refuse bool — float(True)→1.0 cannot invent Δ lead · missing.
+    if isinstance(delta_pp, bool):
         return ""
     try:
         pp = float(delta_pp)  # type: ignore[arg-type]

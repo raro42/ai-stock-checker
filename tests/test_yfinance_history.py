@@ -608,6 +608,13 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
         lean_bit="protect vs removed align · quiet|hot",
     )
     assert (pp, sev, lvd, warn) == (-60, "wide", "align · wide", False)
+    lean_hq = "protect vs removed align · hot|quiet"
+    assert re.experiment_bars_prune_protect_vs_removed_delta(
+        True, 20, lean_bit=lean_hq
+    ) == (None, "", "", False)
+    assert re.experiment_bars_prune_protect_vs_removed_delta(
+        80, False, lean_bit=lean_hq
+    ) == (None, "", "", False)
     assert (
         re.experiment_bars_prune_protect_vs_removed_delta_lead(
             60, "wide", lean_vs_delta="align · wide"
@@ -627,6 +634,12 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
         == ""
     )
     assert re.experiment_bars_prune_protect_vs_removed_delta_lead(60, "wide") == ""
+    assert (
+        re.experiment_bars_prune_protect_vs_removed_delta_lead(
+            True, "wide", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
     assert re.experiment_bars_prune_protect_vs_removed_delta_lead_size(
         80, 20, delta_lead="protect"
     ) == (4.0, 80.0, 20.0)

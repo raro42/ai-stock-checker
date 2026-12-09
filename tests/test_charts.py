@@ -3107,6 +3107,14 @@ def test_chart_bars_prune_bit_and_glance_attach():
         lean_bit="protect vs removed clash · protect hot · removed hot",
     )
     assert (pp, sev, lvd, warn) == (0, "thin", "align · thin", False)
+    # Bool refuse — True→1pp / False→0pp cannot invent Δ.
+    lean_hq = "protect vs removed align · hot|quiet"
+    assert chart_bars_prune_protect_vs_removed_delta(
+        True, 20, lean_bit=lean_hq
+    ) == (None, "", "", False)
+    assert chart_bars_prune_protect_vs_removed_delta(
+        80, False, lean_bit=lean_hq
+    ) == (None, "", "", False)
     # Δ lead: non-zero wide|thin after lean vs Δ; 0pp / mid clash silent.
     assert (
         chart_bars_prune_protect_vs_removed_delta_lead(
@@ -3133,6 +3141,12 @@ def test_chart_bars_prune_bit_and_glance_attach():
         == ""
     )
     assert chart_bars_prune_protect_vs_removed_delta_lead(60, "wide") == ""
+    assert (
+        chart_bars_prune_protect_vs_removed_delta_lead(
+            True, "wide", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
     # Δ lead size: louder%÷quieter%; sole sleeve / no lead silent.
     assert chart_bars_prune_protect_vs_removed_delta_lead_size(
         80, 20, delta_lead="protect"

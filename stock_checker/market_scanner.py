@@ -230,6 +230,11 @@ def archive_prune_protect_vs_removed_delta(
     """
     if not str(lean_bit or "").strip():
         return None, "", "", False
+    # Refuse bool — float(True)→1.0 cannot invent ±1pp after Δ lead size refuse.
+    if isinstance(protect_share_pct, bool) or isinstance(
+        removed_share_pct, bool
+    ):
+        return None, "", "", False
     try:
         prot = float(protect_share_pct)  # type: ignore[arg-type]
         rem = float(removed_share_pct)  # type: ignore[arg-type]
@@ -272,6 +277,9 @@ def archive_prune_protect_vs_removed_delta_lead(
     if not str(lean_vs_delta or "").startswith("align ·"):
         return ""
     if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    # Refuse bool — float(True)→1.0 cannot invent Δ lead · protect.
+    if isinstance(delta_pp, bool):
         return ""
     try:
         pp = float(delta_pp)  # type: ignore[arg-type]

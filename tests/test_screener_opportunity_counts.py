@@ -468,6 +468,13 @@ def test_screener_zero_result_missing_vs_present_delta_bands():
     assert screener_zero_result_missing_vs_present_delta(
         "bad", 0.0, lean_bit=lean  # type: ignore[arg-type]
     ) == (None, "", "", False)
+    # Bool refuse — True→1pp / False→0pp cannot invent Δ.
+    assert screener_zero_result_missing_vs_present_delta(
+        True, 0.0, lean_bit=lean  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert screener_zero_result_missing_vs_present_delta(
+        100.0, False, lean_bit=lean  # type: ignore[arg-type]
+    ) == (None, "", "", False)
 
 
 def test_screener_zero_result_missing_vs_present_delta_lead_bands():
@@ -508,6 +515,13 @@ def test_screener_zero_result_missing_vs_present_delta_lead_bands():
     assert (
         screener_zero_result_missing_vs_present_delta_lead(
             None, "wide", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    # Bool refuse — True→1pp cannot invent Δ lead · missing.
+    assert (
+        screener_zero_result_missing_vs_present_delta_lead(
+            True, "wide", lean_vs_delta="align · wide"  # type: ignore[arg-type]
         )
         == ""
     )

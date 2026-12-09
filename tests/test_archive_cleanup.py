@@ -100,6 +100,13 @@ def test_archive_prune_bit_and_shares():
     assert archive_prune_protect_vs_removed_delta(
         None, 50, lean_bit="protect vs removed align · quiet|hot"
     ) == (None, "", "", False)
+    lean_hq = "protect vs removed align · hot|quiet"
+    assert archive_prune_protect_vs_removed_delta(
+        True, 20, lean_bit=lean_hq
+    ) == (None, "", "", False)
+    assert archive_prune_protect_vs_removed_delta(
+        80, False, lean_bit=lean_hq
+    ) == (None, "", "", False)
     assert (
         archive_prune_protect_vs_removed_delta_lead(
             60, "wide", lean_vs_delta="align · wide"
@@ -119,6 +126,12 @@ def test_archive_prune_bit_and_shares():
         == ""
     )
     assert archive_prune_protect_vs_removed_delta_lead(60, "wide") == ""
+    assert (
+        archive_prune_protect_vs_removed_delta_lead(
+            True, "wide", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
     assert archive_prune_protect_vs_removed_delta_lead_size(
         80, 20, delta_lead="protect"
     ) == (4.0, 80.0, 20.0)
@@ -130,6 +143,9 @@ def test_archive_prune_bit_and_shares():
     ) == (None, None, None)
     assert archive_prune_protect_vs_removed_delta_lead_size(
         80, 20, delta_lead=""
+    ) == (None, None, None)
+    assert archive_prune_protect_vs_removed_delta_lead_size(
+        True, 20, delta_lead="protect"
     ) == (None, None, None)
 
 

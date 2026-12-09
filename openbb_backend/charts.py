@@ -1345,10 +1345,16 @@ def chart_bars_prune_protect_vs_removed_delta(
     lean already spoke. Wide ≥``wide_pp`` · thin <``thin_pp`` · mid →
     ``lean vs Δ clash · lean · Δ mid`` (warn). Adverse
     ``align · hot|quiet`` + Δ wide warns; ``quiet|hot`` stays calm.
-    Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
+    Refuse bool — ``True→1pp`` cannot invent Δ. Returns
+    ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a new entry gate.
     """
     if not str(lean_bit or "").strip():
+        return None, "", "", False
+    # Refuse bool — float(True)→1.0 cannot invent ±1pp after Δ lead size refuse.
+    if isinstance(protect_share_pct, bool) or isinstance(
+        removed_share_pct, bool
+    ):
         return None, "", "", False
     try:
         prot = float(protect_share_pct)  # type: ignore[arg-type]
@@ -1386,12 +1392,16 @@ def chart_bars_prune_protect_vs_removed_delta_lead(
     Mid-Δ clash / 0pp stay silent. Signed pp alone hid which empty-live
     GC sleeve owns the spread (Mode A missing vs ready Δ lead / Screener
     incomplete missing vs present Δ lead / archive + experiment prune Δ
-    lead + portfolio AI speak-both-sides + xang1234). Returns
-    ``protect|removed`` / ``\"\"``. Display only — not a gate.
+    lead + portfolio AI speak-both-sides + xang1234). Refuse bool —
+    ``True→1pp`` cannot invent lead. Returns ``protect|removed`` /
+    ``\"\"``. Display only — not a gate.
     """
     if not str(lean_vs_delta or "").startswith("align ·"):
         return ""
     if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    # Refuse bool — float(True)→1.0 cannot invent Δ lead · protect.
+    if isinstance(delta_pp, bool):
         return ""
     try:
         pp = float(delta_pp)  # type: ignore[arg-type]
