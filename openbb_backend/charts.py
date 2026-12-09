@@ -1241,6 +1241,46 @@ def chart_bars_prune_protect_share(
     return f"protect · {pct:.0f}%", False, pct, ""
 
 
+def chart_bars_prune_removed_share(
+    removed: object = 0,
+    protected: object = 0,
+    candidates: object = 0,
+    *,
+    hot_pct: float = CHART_BARS_PRUNE_PROTECT_SHARE_HOT_PCT,
+    quiet_pct: float = CHART_BARS_PRUNE_PROTECT_SHARE_QUIET_PCT,
+) -> tuple[str, bool, float | None, str]:
+    """Removed sleeve ownership of aged chart_bars candidates (display only).
+
+    Protect-% alone hid the dropped sleeve (Screener unique↔dup + portfolio
+    AI speak-both-sides + xang1234 after protect share). Sole-side silent;
+    bool counts refuse. ``removed quiet`` warns (GC starved); ``removed hot``
+    speaks calm (age prune working). Not a gate.
+
+    Returns ``(bit, warn, removed_pct, severity)``.
+    """
+    rem = _chart_count(removed, 0)
+    prot = _chart_count(protected, 0)
+    cand = _chart_count(candidates, 0)
+    if cand <= 0:
+        cand = rem + prot
+    if rem <= 0 or prot <= 0 or cand <= 0:
+        return "", False, None, ""
+    pct = 100.0 * float(rem) / float(cand)
+    try:
+        hot_floor = float(hot_pct)
+    except (TypeError, ValueError):
+        hot_floor = float(CHART_BARS_PRUNE_PROTECT_SHARE_HOT_PCT)
+    try:
+        quiet_ceil = float(quiet_pct)
+    except (TypeError, ValueError):
+        quiet_ceil = float(CHART_BARS_PRUNE_PROTECT_SHARE_QUIET_PCT)
+    if pct >= hot_floor:
+        return f"removed hot · {pct:.0f}%", False, pct, "hot"
+    if pct <= quiet_ceil:
+        return f"removed quiet · {pct:.0f}%", True, pct, "quiet"
+    return f"removed · {pct:.0f}%", False, pct, ""
+
+
 def chart_bars_prune_bit(
     removed: object = 0,
     protected: object = 0,
@@ -1252,9 +1292,10 @@ def chart_bars_prune_bit(
     Charts glance honesty after silent GC: ``bars prune · N removed`` and/or
     ``M protected`` so friends see what age prune did (and that empty-live
     stamps survived). When both sleeves spoke, also ``protect [hot|quiet] · N%``
-    of candidates (count≠share). Quiet when both counts are 0/unrefusable;
-    ``protected`` / protect-hot warn. Bool counts refuse (never
-    ``True→1 removed``). Not a gate.
+    and ``removed [hot|quiet] · N%`` of candidates (count≠share +
+    speak-both-sides). Quiet when both counts are 0/unrefusable;
+    ``protected`` / protect-hot / removed-quiet warn. Bool counts refuse
+    (never ``True→1 removed``). Not a gate.
     """
     rem = _chart_count(removed, 0)
     prot = _chart_count(protected, 0)
@@ -1270,7 +1311,12 @@ def chart_bars_prune_bit(
     )
     if share_bit:
         parts.append(share_bit)
-    return " · ".join(parts), prot > 0 or share_warn
+    rem_bit, rem_warn, _, _ = chart_bars_prune_removed_share(
+        rem, prot, candidates
+    )
+    if rem_bit:
+        parts.append(rem_bit)
+    return " · ".join(parts), prot > 0 or share_warn or rem_warn
 
 
 def write_chart_bars_prune_stamp(
@@ -1344,6 +1390,9 @@ def attach_chart_bars_prune_to_glance(
     share_bit, share_warn, protect_pct, protect_sev = chart_bars_prune_protect_share(
         rem, prot, cand
     )
+    rem_bit, rem_warn, rem_pct, rem_sev = chart_bars_prune_removed_share(
+        rem, prot, cand
+    )
     base["prune_bit"] = bit
     base["prune_warn"] = warn
     base["prune_removed"] = rem
@@ -1353,6 +1402,10 @@ def attach_chart_bars_prune_to_glance(
     base["prune_protect_share_pct"] = protect_pct
     base["prune_protect_share_severity"] = protect_sev
     base["prune_protect_share_warn"] = share_warn
+    base["prune_removed_share_bit"] = rem_bit
+    base["prune_removed_share_pct"] = rem_pct
+    base["prune_removed_share_severity"] = rem_sev
+    base["prune_removed_share_warn"] = rem_warn
     if not bit:
         return base
     line = str(base.get("line") or base.get("bit_core") or base.get("bit") or "")

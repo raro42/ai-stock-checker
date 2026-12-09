@@ -521,20 +521,29 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
     )
     assert re.experiment_bars_prune_bit(0, 0) is None
     assert re.experiment_bars_prune_bit(True, False) is None
-    # Both sleeves → protect share of candidates (1/3≈33% mid).
+    # Both sleeves → protect mid + removed hot (1/3≈33% · 2/3≈67%).
     assert (
         re.experiment_bars_prune_bit(2, 1, 3)
         == "experiment bars prune · 2 removed · 1 protected · protect · 33%"
+        " · removed hot · 67%"
     )
-    # Hot protect share (1/2=50%).
+    # Hot protect + hot removed (1/2=50% each).
     assert (
         re.experiment_bars_prune_bit(1, 1, 2)
         == "experiment bars prune · 1 removed · 1 protected · protect hot · 50%"
+        " · removed hot · 50%"
     )
-    # Quiet protect share (1/5=20%).
+    # Quiet protect / hot removed (1/5=20% · 4/5=80%).
     assert (
         re.experiment_bars_prune_bit(4, 1, 5)
         == "experiment bars prune · 4 removed · 1 protected · protect quiet · 20%"
+        " · removed hot · 80%"
+    )
+    # Hot protect / quiet removed (4/5=80% · 1/5=20%).
+    assert (
+        re.experiment_bars_prune_bit(1, 4, 5)
+        == "experiment bars prune · 1 removed · 4 protected · protect hot · 80%"
+        " · removed quiet · 20%"
     )
     # Sole-side → no share (100% implied).
     assert re.experiment_bars_prune_protect_share(2, 0, 2) == (
@@ -555,10 +564,23 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
         None,
         "",
     )
+    assert re.experiment_bars_prune_removed_share(2, 0, 2) == (
+        "",
+        False,
+        None,
+        "",
+    )
+    assert re.experiment_bars_prune_removed_share(0, 2, 2) == (
+        "",
+        False,
+        None,
+        "",
+    )
     # Absolute-only path (no candidates) still speaks counts; share uses rem+prot.
     assert (
         re.experiment_bars_prune_bit(2, 1)
         == "experiment bars prune · 2 removed · 1 protected · protect · 33%"
+        " · removed hot · 67%"
     )
 
 

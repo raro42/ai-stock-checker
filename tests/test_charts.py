@@ -3016,6 +3016,7 @@ def test_chart_bars_prune_bit_and_glance_attach():
         attach_chart_bars_prune_to_glance,
         chart_bars_prune_bit,
         chart_bars_prune_protect_share,
+        chart_bars_prune_removed_share,
         chart_price_bars_glance,
     )
 
@@ -3023,25 +3024,37 @@ def test_chart_bars_prune_bit_and_glance_attach():
     assert chart_bars_prune_bit(True, False) == ("", False)
     assert chart_bars_prune_bit(2, 0) == ("bars prune · 2 removed", False)
     assert chart_bars_prune_bit(0, 1) == ("bars prune · 1 protected", True)
-    # Both sleeves → protect share of candidates (1/2=50% → hot).
+    # Both sleeves → protect + removed share (1/2=50% → both hot; protect warns).
     assert chart_bars_prune_bit(1, 1, 2) == (
-        "bars prune · 1 removed · 1 protected · protect hot · 50%",
+        "bars prune · 1 removed · 1 protected · protect hot · 50%"
+        " · removed hot · 50%",
         True,
     )
-    # Mid band (2/5=40%).
+    # Mid band (protect 2/5=40% · removed 3/5=60% hot).
     assert chart_bars_prune_bit(3, 2, 5) == (
-        "bars prune · 3 removed · 2 protected · protect · 40%",
+        "bars prune · 3 removed · 2 protected · protect · 40%"
+        " · removed hot · 60%",
         True,
     )
-    # Quiet protect share (1/5=20%).
+    # Quiet protect / hot removed (1/5=20% · 4/5=80%).
     assert chart_bars_prune_bit(4, 1, 5) == (
-        "bars prune · 4 removed · 1 protected · protect quiet · 20%",
+        "bars prune · 4 removed · 1 protected · protect quiet · 20%"
+        " · removed hot · 80%",
+        True,
+    )
+    # Hot protect / quiet removed (4/5=80% · 1/5=20%) — both warn.
+    assert chart_bars_prune_bit(1, 4, 5) == (
+        "bars prune · 1 removed · 4 protected · protect hot · 80%"
+        " · removed quiet · 20%",
         True,
     )
     # Sole-side → no share (100% implied).
     assert chart_bars_prune_protect_share(2, 0, 2) == ("", False, None, "")
     assert chart_bars_prune_protect_share(0, 2, 2) == ("", False, None, "")
     assert chart_bars_prune_protect_share(True, True, 2) == ("", False, None, "")
+    assert chart_bars_prune_removed_share(2, 0, 2) == ("", False, None, "")
+    assert chart_bars_prune_removed_share(0, 2, 2) == ("", False, None, "")
+    assert chart_bars_prune_removed_share(True, True, 2) == ("", False, None, "")
 
     quiet = attach_chart_bars_prune_to_glance(
         chart_price_bars_glance([]), {"removed": 0, "protected": 0}
@@ -3057,12 +3070,15 @@ def test_chart_bars_prune_bit_and_glance_attach():
     assert (
         only_prune["prune_bit"]
         == "bars prune · 1 removed · 1 protected · protect hot · 50%"
+        " · removed hot · 50%"
     )
     assert only_prune["line"] == only_prune["prune_bit"]
     assert only_prune["tone"] == "warn"
     assert only_prune["prune_warn"] is True
     assert only_prune["prune_protect_share_severity"] == "hot"
     assert only_prune["prune_protect_share_warn"] is True
+    assert only_prune["prune_removed_share_severity"] == "hot"
+    assert only_prune["prune_removed_share_warn"] is False
     assert only_prune["prune_candidates"] == 2
 
     with_keep = attach_chart_bars_prune_to_glance(
