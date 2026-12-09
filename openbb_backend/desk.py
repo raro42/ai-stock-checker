@@ -2512,6 +2512,8 @@ def screener_weight_lean_meta(
     unique_vs_dup_lean_vs_delta_warn: bool = False,
     unique_vs_dup: str = "",
     unique_vs_dup_warn: bool = False,
+    zero_result_missing_vs_present_lean_vs_delta: str = "",
+    zero_result_missing_vs_present_lean_vs_delta_warn: bool = False,
     zero_result_missing_vs_present: str = "",
     zero_result_missing_vs_present_warn: bool = False,
     n_junk: int = 0,
@@ -2525,9 +2527,9 @@ def screener_weight_lean_meta(
     bit. Empty text stays ``quiet``.     Prefer junk lead/lean → lead/share →
     lean vs Δ lead moods → Δ vs Δ lead moods → Δ lead size moods →
     lean vs Δ moods → lean moods → Δ lead moods → Δ moods → lean vs Δ →
-    junk vs ok → unique lean vs Δ → unique vs dup → missing vs present
-    (Yahoo mix/cascade + soft-allow short lean/Δ moods + Δ lead size
-    moods meta parity + Mode A incomplete lean).
+    junk vs ok → unique lean vs Δ → unique vs dup → missing lean vs Δ →
+    missing vs present (Yahoo mix/cascade + soft-allow short lean/Δ moods
+    + Δ lead size moods meta parity + Mode A incomplete lean/Δ).
     Adverse ``align · wide`` / ``align · both clash`` /
     ``align · both adverse`` / dual-fat ``align · both N×`` and any
     ``clash`` shorten; bare junk with no warned relationship speaks
@@ -2601,6 +2603,10 @@ def screener_weight_lean_meta(
         return _hot(_chip(unique_vs_dup_lean_vs_delta))
     if unique_vs_dup_warn and str(unique_vs_dup or "").strip():
         return _hot(_chip(unique_vs_dup))
+    if zero_result_missing_vs_present_lean_vs_delta_warn and str(
+        zero_result_missing_vs_present_lean_vs_delta or ""
+    ).strip():
+        return _hot(_chip(zero_result_missing_vs_present_lean_vs_delta))
     if zero_result_missing_vs_present_warn and str(
         zero_result_missing_vs_present or ""
     ).strip():
@@ -2629,6 +2635,10 @@ SCREENER_ZERO_MISSING_SHARE_QUIET = 25.0
 # Mode A ready-share peer (tradermonty unevaluated≠evaluated).
 SCREENER_ZERO_PRESENT_SHARE_STRONG = 75.0
 SCREENER_ZERO_PRESENT_SHARE_THIN = 50.0
+# Incomplete missing%−present% after lean (Mode A MISSING_VS_READY_DELTA_* /
+# Screener unique↔dup Δ peer). Wide ≥20pp · thin <10pp · mid → lean vs Δ clash.
+SCREENER_ZERO_MISSING_VS_PRESENT_DELTA_WIDE_PP = SCREENER_UNIQUE_VS_DUP_DELTA_WIDE_PP
+SCREENER_ZERO_MISSING_VS_PRESENT_DELTA_THIN_PP = SCREENER_UNIQUE_VS_DUP_DELTA_THIN_PP
 
 
 def explain_screener_zero_result(
@@ -2773,6 +2783,51 @@ def screener_zero_result_missing_vs_present_lean(
     return "", False
 
 
+def screener_zero_result_missing_vs_present_delta(
+    missing_share_pct: float | int | None,
+    present_share_pct: float | int | None,
+    *,
+    lean_bit: str = "",
+    wide_pp: float = SCREENER_ZERO_MISSING_VS_PRESENT_DELTA_WIDE_PP,
+    thin_pp: float = SCREENER_ZERO_MISSING_VS_PRESENT_DELTA_THIN_PP,
+) -> tuple[float | None, str, str, bool]:
+    """Share Δ after incomplete missing vs present severity lean.
+
+    Lean alone hid how far ``missing% − present%`` sits (Mode A missing vs
+    ready share Δ / Screener unique↔dup Δ + portfolio AI count≠spread +
+    xang1234). Requires lean already spoke. Wide ≥``wide_pp`` · thin
+    <``thin_pp`` · mid → ``lean vs Δ clash · lean · Δ mid`` (warn).
+    Adverse ``align · hot|thin`` + Δ wide warns; ``quiet|strong`` stays
+    calm. Returns
+    ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
+    Display only — not a gate.
+    """
+    if not str(lean_bit or "").strip():
+        return None, "", "", False
+    try:
+        miss = float(missing_share_pct)  # type: ignore[arg-type]
+        present = float(present_share_pct)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None, "", "", False
+    if miss != miss or present != present:  # NaN
+        return None, "", "", False
+    delta_pp = round(miss - present, 1)
+    abs_delta = abs(delta_pp)
+    delta_sev = ""
+    if abs_delta >= wide_pp:
+        delta_sev = "wide"
+    elif abs_delta < thin_pp:
+        delta_sev = "thin"
+    lean = str(lean_bit).strip()
+    if delta_sev:
+        lean_vs_delta = f"align · {delta_sev}"
+        lean_vs_delta_warn = delta_sev == "wide" and lean.startswith(
+            "missing vs present align · hot|thin"
+        )
+        return delta_pp, delta_sev, lean_vs_delta, lean_vs_delta_warn
+    return delta_pp, "", "clash · lean · Δ mid", True
+
+
 def build_screener_opportunity_counts(
     opportunities: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
@@ -2865,7 +2920,11 @@ def build_screener_opportunity_counts(
     undetermined). When missing + present share severity bands already
     spoke, also ``missing vs present align · hot|thin`` /
     ``quiet|strong`` or clash under ``weight_lean`` (Mode A missing vs
-    ready lean peer; strip stays absolute+share). Display only.
+    ready lean peer; strip stays absolute+share). When lean already
+    spoke, also ``Δ [wide|thin] · ±Npp`` + ``lean vs Δ align · wide|thin``
+    / ``clash · lean · Δ mid`` (Mode A missing vs ready share Δ peer;
+    lean labels ≠ how far the shares sit; adverse ``hot|thin`` + wide
+    warns). Display only.
     """
     empty = {
         "n_rec": 0,
@@ -2887,6 +2946,10 @@ def build_screener_opportunity_counts(
         "zero_result_present_share_warn": False,
         "zero_result_missing_vs_present": "",
         "zero_result_missing_vs_present_warn": False,
+        "zero_result_missing_vs_present_delta_pp": None,
+        "zero_result_missing_vs_present_delta_severity": "",
+        "zero_result_missing_vs_present_lean_vs_delta": "",
+        "zero_result_missing_vs_present_lean_vs_delta_warn": False,
         "n_junk_rec": 0,
         "n_junk_crypto": 0,
         "n_junk_brk": 0,
@@ -3012,6 +3075,10 @@ def build_screener_opportunity_counts(
     zero_result_present_share_warn = False
     zero_result_missing_vs_present = ""
     zero_result_missing_vs_present_warn = False
+    zero_result_missing_vs_present_delta_pp: float | None = None
+    zero_result_missing_vs_present_delta_severity = ""
+    zero_result_missing_vs_present_lean_vs_delta = ""
+    zero_result_missing_vs_present_lean_vs_delta_warn = False
     tone = "flat"
     if overlap and n_total > 0:
         unique_share_pct = round(100.0 * n_unique / n_total, 1)
@@ -3197,6 +3264,16 @@ def build_screener_opportunity_counts(
                     zero_result_missing_share_severity,
                     zero_result_present_share_severity,
                 )
+                (
+                    zero_result_missing_vs_present_delta_pp,
+                    zero_result_missing_vs_present_delta_severity,
+                    zero_result_missing_vs_present_lean_vs_delta,
+                    zero_result_missing_vs_present_lean_vs_delta_warn,
+                ) = screener_zero_result_missing_vs_present_delta(
+                    zero_result_missing_share_pct,
+                    zero_result_present_share_pct,
+                    lean_bit=zero_result_missing_vs_present,
+                )
         reason_bit = f" · {zero_result_reason}" if zero_result_reason else ""
         if zero_result_missing:
             reason_bit += f" · missing {zero_result_missing}"
@@ -3221,11 +3298,34 @@ def build_screener_opportunity_counts(
                         present_bit += f" · {pct_bit}"
                 reason_bit += f" · {present_bit}"
         weight_core = f"nothing current · 0{reason_bit}"
-        weight_lean = zero_result_missing_vs_present
+        lean_bits: list[str] = []
+        if zero_result_missing_vs_present:
+            lean_bits.append(zero_result_missing_vs_present)
+            if (
+                zero_result_missing_vs_present_delta_severity
+                and zero_result_missing_vs_present_delta_pp is not None
+            ):
+                sign = (
+                    f"+{zero_result_missing_vs_present_delta_pp:g}"
+                    if zero_result_missing_vs_present_delta_pp > 0
+                    else f"{zero_result_missing_vs_present_delta_pp:g}"
+                )
+                lean_bits.append(
+                    f"Δ {zero_result_missing_vs_present_delta_severity}"
+                    f" · {sign}pp"
+                )
+            if zero_result_missing_vs_present_lean_vs_delta:
+                lean_bits.append(
+                    "lean vs Δ "
+                    f"{zero_result_missing_vs_present_lean_vs_delta}"
+                )
+        weight_lean = " · ".join(lean_bits)
         weight = (
             f"{weight_core} · {weight_lean}" if weight_lean else weight_core
         )
         tone = "warn"
+        if zero_result_missing_vs_present_lean_vs_delta_warn:
+            tone = "warn"
     else:
         weight = "row slots"
         weight_core = "row slots"
@@ -3242,6 +3342,10 @@ def build_screener_opportunity_counts(
         zero_result_present_share_warn = False
         zero_result_missing_vs_present = ""
         zero_result_missing_vs_present_warn = False
+        zero_result_missing_vs_present_delta_pp = None
+        zero_result_missing_vs_present_delta_severity = ""
+        zero_result_missing_vs_present_lean_vs_delta = ""
+        zero_result_missing_vs_present_lean_vs_delta_warn = False
     junk_share_pct: float | None = None
     junk_share_severity = ""
     ok_share_pct: float | None = None
@@ -3726,6 +3830,12 @@ def build_screener_opportunity_counts(
         unique_vs_dup_lean_vs_delta_warn=unique_vs_dup_lean_vs_delta_warn,
         unique_vs_dup=unique_vs_dup,
         unique_vs_dup_warn=unique_vs_dup_warn,
+        zero_result_missing_vs_present_lean_vs_delta=(
+            zero_result_missing_vs_present_lean_vs_delta
+        ),
+        zero_result_missing_vs_present_lean_vs_delta_warn=(
+            zero_result_missing_vs_present_lean_vs_delta_warn
+        ),
         zero_result_missing_vs_present=zero_result_missing_vs_present,
         zero_result_missing_vs_present_warn=zero_result_missing_vs_present_warn,
         n_junk=n_junk,
@@ -3822,6 +3932,18 @@ def build_screener_opportunity_counts(
         "zero_result_missing_vs_present": zero_result_missing_vs_present,
         "zero_result_missing_vs_present_warn": (
             zero_result_missing_vs_present_warn
+        ),
+        "zero_result_missing_vs_present_delta_pp": (
+            zero_result_missing_vs_present_delta_pp
+        ),
+        "zero_result_missing_vs_present_delta_severity": (
+            zero_result_missing_vs_present_delta_severity
+        ),
+        "zero_result_missing_vs_present_lean_vs_delta": (
+            zero_result_missing_vs_present_lean_vs_delta
+        ),
+        "zero_result_missing_vs_present_lean_vs_delta_warn": (
+            zero_result_missing_vs_present_lean_vs_delta_warn
         ),
         "tone": tone,
         "weight": weight,

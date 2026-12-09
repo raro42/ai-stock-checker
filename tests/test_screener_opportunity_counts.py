@@ -1,11 +1,14 @@
 """Offline tests for Screener scalar opportunity counts (display only)."""
 
 from openbb_backend.desk import (
+    SCREENER_ZERO_MISSING_VS_PRESENT_DELTA_THIN_PP,
+    SCREENER_ZERO_MISSING_VS_PRESENT_DELTA_WIDE_PP,
     SCREENER_ZERO_RESULT_SLEEVE_N,
     build_screener_opportunity_counts,
     explain_screener_zero_result,
     screener_zero_result_missing_share,
     screener_zero_result_missing_sleeves,
+    screener_zero_result_missing_vs_present_delta,
     screener_zero_result_missing_vs_present_lean,
     screener_zero_result_present_share,
     scan_list_junk_count,
@@ -267,6 +270,10 @@ def test_empty_and_non_mapping():
     assert empty["zero_result_present_share_warn"] is False
     assert empty["zero_result_missing_vs_present"] == ""
     assert empty["zero_result_missing_vs_present_warn"] is False
+    assert empty["zero_result_missing_vs_present_delta_pp"] is None
+    assert empty["zero_result_missing_vs_present_delta_severity"] == ""
+    assert empty["zero_result_missing_vs_present_lean_vs_delta"] == ""
+    assert empty["zero_result_missing_vs_present_lean_vs_delta_warn"] is False
     assert build_screener_opportunity_counts("bad")["n_total"] == 0
     assert build_screener_opportunity_counts("bad")["n_junk"] == 0
     assert build_screener_opportunity_counts("bad")["weight"] == "row slots"
@@ -405,6 +412,58 @@ def test_screener_zero_result_missing_vs_present_lean_bands():
     )
 
 
+def test_screener_zero_result_missing_vs_present_delta_bands():
+    """Mode A share Δ peer: lean labels ≠ missing%−present% spread."""
+    assert SCREENER_ZERO_MISSING_VS_PRESENT_DELTA_WIDE_PP == 20.0
+    assert SCREENER_ZERO_MISSING_VS_PRESENT_DELTA_THIN_PP == 10.0
+    lean = "missing vs present align · hot|thin"
+    # No lean → silent.
+    assert screener_zero_result_missing_vs_present_delta(
+        100.0, 0.0, lean_bit=""
+    ) == (None, "", "", False)
+    # 100−0 → wide + adverse align warn.
+    pp, sev, lvd, warn = screener_zero_result_missing_vs_present_delta(
+        100.0, 0.0, lean_bit=lean
+    )
+    assert pp == 100.0
+    assert sev == "wide"
+    assert lvd == "align · wide"
+    assert warn is True
+    # Favorable quiet|strong + wide stays calm.
+    pp, sev, lvd, warn = screener_zero_result_missing_vs_present_delta(
+        0.0,
+        100.0,
+        lean_bit="missing vs present align · quiet|strong",
+    )
+    assert pp == -100.0
+    assert sev == "wide"
+    assert lvd == "align · wide"
+    assert warn is False
+    # Thin |Δ| <10 with lean → thin align calm (unless hot|thin — still calm on thin).
+    pp, sev, lvd, warn = screener_zero_result_missing_vs_present_delta(
+        54.0, 46.0, lean_bit=lean
+    )
+    assert pp == 8.0
+    assert sev == "thin"
+    assert lvd == "align · thin"
+    assert warn is False
+    # Mid |Δ| silent on Δ severity → lean vs Δ clash warn.
+    pp, sev, lvd, warn = screener_zero_result_missing_vs_present_delta(
+        57.0, 43.0, lean_bit=lean
+    )
+    assert pp == 14.0
+    assert sev == ""
+    assert lvd == "clash · lean · Δ mid"
+    assert warn is True
+    # Bad shares → silent.
+    assert screener_zero_result_missing_vs_present_delta(
+        None, 0.0, lean_bit=lean
+    ) == (None, "", "", False)
+    assert screener_zero_result_missing_vs_present_delta(
+        "bad", 0.0, lean_bit=lean  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+
+
 def test_published_empty_speaks_nothing_current():
     """xang1234 #676 + tradermonty #969: empty publish ≠ quiet row slots."""
     c = build_screener_opportunity_counts(
@@ -422,6 +481,7 @@ def test_published_empty_speaks_nothing_current():
     assert c["zero_result_missing_n"] == 0
     assert c["zero_result_present_n"] == 0
     assert c["zero_result_missing_vs_present"] == ""
+    assert c["zero_result_missing_vs_present_delta_pp"] is None
     assert c["weight"] == "nothing current · 0 · quiet"
     assert c["weight_core"] == "nothing current · 0 · quiet"
     assert c["weight_lean"] == ""
@@ -439,15 +499,25 @@ def test_published_empty_speaks_nothing_current():
         "missing vs present align · hot|thin"
     )
     assert bare["zero_result_missing_vs_present_warn"] is False
+    assert bare["zero_result_missing_vs_present_delta_pp"] == 100.0
+    assert bare["zero_result_missing_vs_present_delta_severity"] == "wide"
+    assert bare["zero_result_missing_vs_present_lean_vs_delta"] == "align · wide"
+    assert bare["zero_result_missing_vs_present_lean_vs_delta_warn"] is True
     assert bare["weight_core"] == (
         "nothing current · 0 · incomplete · missing rec · crypto · brk"
         " · hot · 3/3 · vs 0 present · thin · 0%"
     )
-    assert bare["weight_lean"] == "missing vs present align · hot|thin"
+    assert bare["weight_lean"] == (
+        "missing vs present align · hot|thin"
+        " · Δ wide · +100pp · lean vs Δ align · wide"
+    )
     assert bare["weight"] == (
         f"{bare['weight_core']} · {bare['weight_lean']}"
     )
-    assert bare["weight_lean_meta"] == "quiet · 1 fold · missing"
+    # Adverse hot|thin + Δ wide opens on lean vs Δ chip.
+    assert bare["weight_lean_meta"] == (
+        "align · wide · missing · Δ · lean"
+    )
     assert bare["tone"] == "warn"
     partial = build_screener_opportunity_counts(
         {"recommendations": [], "crypto_leaders": "bad", "stock_breakouts": []}
@@ -461,8 +531,9 @@ def test_published_empty_speaks_nothing_current():
     assert partial["zero_result_present_share_severity"] == ""
     assert partial["zero_result_present_share_warn"] is False
     assert abs(partial["zero_result_present_share_pct"] - 200.0 / 3) < 0.1
-    # mid both → lean silent; strip stays absolute+share.
+    # mid both → lean silent → Δ silent; strip stays absolute+share.
     assert partial["zero_result_missing_vs_present"] == ""
+    assert partial["zero_result_missing_vs_present_delta_pp"] is None
     assert partial["weight_lean"] == ""
     assert partial["weight"] == (
         "nothing current · 0 · incomplete · missing crypto · 1/3"
@@ -483,12 +554,23 @@ def test_published_empty_speaks_nothing_current():
         "missing vs present align · hot|thin"
     )
     assert two["zero_result_missing_vs_present_warn"] is False
+    # 66.7−33.3 ≈ 33.3pp wide + adverse hot|thin warn.
+    assert two["zero_result_missing_vs_present_delta_pp"] is not None
+    assert abs(two["zero_result_missing_vs_present_delta_pp"] - 100.0 / 3) < 0.2
+    assert two["zero_result_missing_vs_present_delta_severity"] == "wide"
+    assert two["zero_result_missing_vs_present_lean_vs_delta"] == "align · wide"
+    assert two["zero_result_missing_vs_present_lean_vs_delta_warn"] is True
     assert two["weight_core"] == (
         "nothing current · 0 · incomplete · missing crypto · brk · hot · 2/3"
         f" · vs 1 present · thin · {two['zero_result_present_share_pct']:g}%"
     )
-    assert two["weight_lean"] == "missing vs present align · hot|thin"
+    dpp = two["zero_result_missing_vs_present_delta_pp"]
+    assert two["weight_lean"] == (
+        "missing vs present align · hot|thin"
+        f" · Δ wide · +{dpp:g}pp · lean vs Δ align · wide"
+    )
     assert two["weight"] == f"{two['weight_core']} · {two['weight_lean']}"
+    assert two["weight_lean_meta"] == "align · wide · missing · Δ · lean"
 
 
 def test_junk_appends_on_overlap_weight():
