@@ -6,6 +6,7 @@ from openbb_backend.desk import (
     explain_screener_zero_result,
     screener_zero_result_missing_share,
     screener_zero_result_missing_sleeves,
+    screener_zero_result_present_share,
     scan_list_junk_count,
     scan_list_rows,
     screener_delta_lead_size_moods,
@@ -259,6 +260,10 @@ def test_empty_and_non_mapping():
     assert empty["zero_result_missing_share_pct"] is None
     assert empty["zero_result_missing_share_severity"] == ""
     assert empty["zero_result_missing_share_warn"] is False
+    assert empty["zero_result_present_n"] == 0
+    assert empty["zero_result_present_share_pct"] is None
+    assert empty["zero_result_present_share_severity"] == ""
+    assert empty["zero_result_present_share_warn"] is False
     assert build_screener_opportunity_counts("bad")["n_total"] == 0
     assert build_screener_opportunity_counts("bad")["n_junk"] == 0
     assert build_screener_opportunity_counts("bad")["weight"] == "row slots"
@@ -266,6 +271,7 @@ def test_empty_and_non_mapping():
     assert build_screener_opportunity_counts("bad")["zero_result_reason"] == ""
     assert build_screener_opportunity_counts("bad")["zero_result_missing"] == ""
     assert build_screener_opportunity_counts("bad")["zero_result_missing_n"] == 0
+    assert build_screener_opportunity_counts("bad")["zero_result_present_n"] == 0
 
 
 def test_explain_screener_zero_result_quiet_vs_incomplete():
@@ -276,6 +282,9 @@ def test_explain_screener_zero_result_quiet_vs_incomplete():
     assert screener_zero_result_missing_sleeves("bad") == ""  # type: ignore[arg-type]
     assert screener_zero_result_missing_share("") == (0, None, "", False)
     assert screener_zero_result_missing_share(None) == (0, None, "", False)  # type: ignore[arg-type]
+    assert screener_zero_result_present_share(0) == (0, None, "", False)
+    assert screener_zero_result_present_share(-1) == (0, None, "", False)
+    assert screener_zero_result_present_share("bad") == (0, None, "", False)  # type: ignore[arg-type]
     quiet_ops = {
         "recommendations": [],
         "crypto_leaders": [],
@@ -333,6 +342,35 @@ def test_screener_zero_result_missing_share_bands():
     assert warn is True
 
 
+def test_screener_zero_result_present_share_bands():
+    """Mode A ready peer: missing% alone ≠ determined sleeve remainder."""
+    assert SCREENER_ZERO_RESULT_SLEEVE_N == 3
+    # 3 missing → 0 present · thin · 0%.
+    n, pct, sev, warn = screener_zero_result_present_share(3)
+    assert n == 0
+    assert pct == 0.0
+    assert sev == "thin"
+    assert warn is True
+    # 2 missing → 1 present · thin · ~33%.
+    n, pct, sev, warn = screener_zero_result_present_share(2)
+    assert n == 1
+    assert pct is not None and abs(pct - 100.0 / 3) < 0.1
+    assert sev == "thin"
+    assert warn is True
+    # 1 missing → 2 present · mid ~67% (no strong/thin).
+    n, pct, sev, warn = screener_zero_result_present_share(1)
+    assert n == 2
+    assert pct is not None and abs(pct - 200.0 / 3) < 0.1
+    assert sev == ""
+    assert warn is False
+    # Clamp over-total missing to all-missing present.
+    n, pct, sev, warn = screener_zero_result_present_share(99)
+    assert n == 0
+    assert pct == 0.0
+    assert sev == "thin"
+    assert warn is True
+
+
 def test_published_empty_speaks_nothing_current():
     """xang1234 #676 + tradermonty #969: empty publish ≠ quiet row slots."""
     c = build_screener_opportunity_counts(
@@ -348,6 +386,7 @@ def test_published_empty_speaks_nothing_current():
     assert c["zero_result_reason"] == "quiet"
     assert c["zero_result_missing"] == ""
     assert c["zero_result_missing_n"] == 0
+    assert c["zero_result_present_n"] == 0
     assert c["weight"] == "nothing current · 0 · quiet"
     assert c["weight_core"] == "nothing current · 0 · quiet"
     assert c["weight_lean"] == ""
@@ -358,9 +397,12 @@ def test_published_empty_speaks_nothing_current():
     assert bare["zero_result_missing_n"] == 3
     assert bare["zero_result_missing_share_severity"] == "hot"
     assert bare["zero_result_missing_share_warn"] is True
+    assert bare["zero_result_present_n"] == 0
+    assert bare["zero_result_present_share_severity"] == "thin"
+    assert bare["zero_result_present_share_warn"] is True
     assert bare["weight"] == (
         "nothing current · 0 · incomplete · missing rec · crypto · brk"
-        " · hot · 3/3"
+        " · hot · 3/3 · vs 0 present · thin · 0%"
     )
     assert bare["tone"] == "warn"
     partial = build_screener_opportunity_counts(
@@ -371,8 +413,14 @@ def test_published_empty_speaks_nothing_current():
     assert partial["zero_result_missing_n"] == 1
     assert partial["zero_result_missing_share_severity"] == ""
     assert partial["zero_result_missing_share_warn"] is False
+    assert partial["zero_result_present_n"] == 2
+    assert partial["zero_result_present_share_severity"] == ""
+    assert partial["zero_result_present_share_warn"] is False
+    assert abs(partial["zero_result_present_share_pct"] - 200.0 / 3) < 0.1
+    # mid present % prints without strong/thin (67-ish).
     assert partial["weight"] == (
         "nothing current · 0 · incomplete · missing crypto · 1/3"
+        f" · vs 2 present · {partial['zero_result_present_share_pct']:g}%"
     )
     two = build_screener_opportunity_counts(
         {"recommendations": [], "crypto_leaders": None, "stock_breakouts": "x"}
@@ -380,8 +428,13 @@ def test_published_empty_speaks_nothing_current():
     assert two["zero_result_missing"] == "crypto · brk"
     assert two["zero_result_missing_n"] == 2
     assert two["zero_result_missing_share_severity"] == "hot"
+    assert two["zero_result_present_n"] == 1
+    assert two["zero_result_present_share_severity"] == "thin"
+    assert two["zero_result_present_share_warn"] is True
+    assert abs(two["zero_result_present_share_pct"] - 100.0 / 3) < 0.1
     assert two["weight"] == (
         "nothing current · 0 · incomplete · missing crypto · brk · hot · 2/3"
+        f" · vs 1 present · thin · {two['zero_result_present_share_pct']:g}%"
     )
 
 

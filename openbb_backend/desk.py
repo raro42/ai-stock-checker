@@ -2617,6 +2617,10 @@ SCREENER_ZERO_RESULT_SLEEVE_N = len(_SCREENER_ZERO_RESULT_SLEEVES)
 # Incomplete missing ownership of Total sleeves (portfolio AI count≠share).
 SCREENER_ZERO_MISSING_SHARE_HOT = 50.0
 SCREENER_ZERO_MISSING_SHARE_QUIET = 25.0
+# Determined (list-present) remainder after incomplete missing share —
+# Mode A ready-share peer (tradermonty unevaluated≠evaluated).
+SCREENER_ZERO_PRESENT_SHARE_STRONG = 75.0
+SCREENER_ZERO_PRESENT_SHARE_THIN = 50.0
 
 
 def explain_screener_zero_result(
@@ -2683,6 +2687,41 @@ def screener_zero_result_missing_share(
     elif pct <= SCREENER_ZERO_MISSING_SHARE_QUIET:
         severity = "quiet"
     return n, pct, severity, warn
+
+
+def screener_zero_result_present_share(
+    n_missing: int,
+) -> tuple[int, float | None, str, bool]:
+    """Remaining list-present Total sleeves after incomplete missing share.
+
+    When missing share already spoke, also return ``vs N present ·
+    [strong|thin] · P%`` so undetermined ownership alone cannot hide
+    usable coverage (Mode A ``vs N ready`` peer; tradermonty #969
+    unevaluated probe ≠ evaluated list). strong ≥75% · thin <50% · mid
+    shows % only; all-missing ``vs 0 present · thin · 0%``. ``n_missing``
+    ≤0 → silent. Display only — not a gate.
+    """
+    try:
+        missing_n = int(n_missing)
+    except (TypeError, ValueError):
+        return 0, None, "", False
+    if missing_n <= 0:
+        return 0, None, "", False
+    total = SCREENER_ZERO_RESULT_SLEEVE_N
+    if total <= 0:
+        return 0, None, "", False
+    if missing_n > total:
+        missing_n = total
+    n_present = total - missing_n
+    pct = 100.0 * n_present / total
+    severity = ""
+    warn = False
+    if pct >= SCREENER_ZERO_PRESENT_SHARE_STRONG:
+        severity = "strong"
+    elif pct < SCREENER_ZERO_PRESENT_SHARE_THIN:
+        severity = "thin"
+        warn = True
+    return n_present, pct, severity, warn
 
 
 def build_screener_opportunity_counts(
@@ -2772,7 +2811,9 @@ def build_screener_opportunity_counts(
     missing/non-list (undetermined ≠ quiet zero). When incomplete, also
     ``· missing rec · crypto · brk`` (sleeve pointer; junk ``in …`` peer)
     so bare incomplete cannot hide which Total sleeve was undetermined.
-    Display only.
+    When missing share already spoke, also ``vs N present ·
+    [strong|thin] · P%`` (Mode A ready-share peer; list-present ≠
+    undetermined). Display only.
     """
     empty = {
         "n_rec": 0,
@@ -2788,6 +2829,10 @@ def build_screener_opportunity_counts(
         "zero_result_missing_share_pct": None,
         "zero_result_missing_share_severity": "",
         "zero_result_missing_share_warn": False,
+        "zero_result_present_n": 0,
+        "zero_result_present_share_pct": None,
+        "zero_result_present_share_severity": "",
+        "zero_result_present_share_warn": False,
         "n_junk_rec": 0,
         "n_junk_crypto": 0,
         "n_junk_brk": 0,
@@ -2907,6 +2952,10 @@ def build_screener_opportunity_counts(
     zero_result_missing_share_pct: float | None = None
     zero_result_missing_share_severity = ""
     zero_result_missing_share_warn = False
+    zero_result_present_n = 0
+    zero_result_present_share_pct: float | None = None
+    zero_result_present_share_severity = ""
+    zero_result_present_share_warn = False
     tone = "flat"
     if overlap and n_total > 0:
         unique_share_pct = round(100.0 * n_unique / n_total, 1)
@@ -3054,12 +3103,17 @@ def build_screener_opportunity_counts(
         # tradermonty #969: quiet empty ≠ incomplete coverage.
         # xang1234 pointer: incomplete names missing sleeves.
         # portfolio AI count≠share: missing N/3 + hot|quiet after names.
+        # Mode A ready peer: vs N present after missing share spoke.
         zero_result_reason = explain_screener_zero_result(opportunities)
         zero_result_missing = ""
         zero_result_missing_n = 0
         zero_result_missing_share_pct: float | None = None
         zero_result_missing_share_severity = ""
         zero_result_missing_share_warn = False
+        zero_result_present_n = 0
+        zero_result_present_share_pct: float | None = None
+        zero_result_present_share_severity = ""
+        zero_result_present_share_warn = False
         if zero_result_reason == "incomplete":
             zero_result_missing = screener_zero_result_missing_sleeves(
                 opportunities
@@ -3070,6 +3124,13 @@ def build_screener_opportunity_counts(
                 zero_result_missing_share_severity,
                 zero_result_missing_share_warn,
             ) = screener_zero_result_missing_share(zero_result_missing)
+            if zero_result_missing_n > 0:
+                (
+                    zero_result_present_n,
+                    zero_result_present_share_pct,
+                    zero_result_present_share_severity,
+                    zero_result_present_share_warn,
+                ) = screener_zero_result_present_share(zero_result_missing_n)
         reason_bit = f" · {zero_result_reason}" if zero_result_reason else ""
         if zero_result_missing:
             reason_bit += f" · missing {zero_result_missing}"
@@ -3081,6 +3142,18 @@ def build_screener_opportunity_counts(
                     )
                 else:
                     reason_bit += f" · {share_bit}"
+                # Speak-both-sides: undetermined % ≠ silent empty present.
+                present_bit = f"vs {zero_result_present_n} present"
+                if zero_result_present_share_pct is not None:
+                    pct_bit = f"{zero_result_present_share_pct:g}%"
+                    if zero_result_present_share_severity:
+                        present_bit += (
+                            f" · {zero_result_present_share_severity}"
+                            f" · {pct_bit}"
+                        )
+                    else:
+                        present_bit += f" · {pct_bit}"
+                reason_bit += f" · {present_bit}"
         weight = f"nothing current · 0{reason_bit}"
         weight_core = weight
         weight_lean = ""
@@ -3095,6 +3168,10 @@ def build_screener_opportunity_counts(
         zero_result_missing_share_pct = None
         zero_result_missing_share_severity = ""
         zero_result_missing_share_warn = False
+        zero_result_present_n = 0
+        zero_result_present_share_pct = None
+        zero_result_present_share_severity = ""
+        zero_result_present_share_warn = False
     junk_share_pct: float | None = None
     junk_share_severity = ""
     ok_share_pct: float | None = None
@@ -3666,6 +3743,10 @@ def build_screener_opportunity_counts(
         "zero_result_missing_share_pct": zero_result_missing_share_pct,
         "zero_result_missing_share_severity": zero_result_missing_share_severity,
         "zero_result_missing_share_warn": zero_result_missing_share_warn,
+        "zero_result_present_n": zero_result_present_n,
+        "zero_result_present_share_pct": zero_result_present_share_pct,
+        "zero_result_present_share_severity": zero_result_present_share_severity,
+        "zero_result_present_share_warn": zero_result_present_share_warn,
         "tone": tone,
         "weight": weight,
         "weight_core": weight_core,
