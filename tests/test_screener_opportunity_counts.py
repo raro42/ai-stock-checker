@@ -3,6 +3,7 @@
 from openbb_backend.desk import (
     build_screener_opportunity_counts,
     explain_screener_zero_result,
+    screener_zero_result_missing_sleeves,
     scan_list_junk_count,
     scan_list_rows,
     screener_delta_lead_size_moods,
@@ -251,28 +252,32 @@ def test_empty_and_non_mapping():
     assert empty["weight_core"] == "row slots"
     assert empty["weight_lean"] == ""
     assert empty["zero_result_reason"] == ""
+    assert empty["zero_result_missing"] == ""
     assert build_screener_opportunity_counts("bad")["n_total"] == 0
     assert build_screener_opportunity_counts("bad")["n_junk"] == 0
     assert build_screener_opportunity_counts("bad")["weight"] == "row slots"
     assert build_screener_opportunity_counts("bad")["tone"] == "flat"
     assert build_screener_opportunity_counts("bad")["zero_result_reason"] == ""
+    assert build_screener_opportunity_counts("bad")["zero_result_missing"] == ""
 
 
 def test_explain_screener_zero_result_quiet_vs_incomplete():
     """tradermonty #969: answered empty ≠ missing sleeve coverage."""
     assert explain_screener_zero_result(None) == ""
     assert explain_screener_zero_result("bad") == ""  # type: ignore[arg-type]
-    assert (
-        explain_screener_zero_result(
-            {
-                "recommendations": [],
-                "crypto_leaders": [],
-                "stock_breakouts": [],
-            }
-        )
-        == "quiet"
-    )
+    assert screener_zero_result_missing_sleeves(None) == ""
+    assert screener_zero_result_missing_sleeves("bad") == ""  # type: ignore[arg-type]
+    quiet_ops = {
+        "recommendations": [],
+        "crypto_leaders": [],
+        "stock_breakouts": [],
+    }
+    assert explain_screener_zero_result(quiet_ops) == "quiet"
+    assert screener_zero_result_missing_sleeves(quiet_ops) == ""
     assert explain_screener_zero_result({}) == "incomplete"
+    assert (
+        screener_zero_result_missing_sleeves({}) == "rec · crypto · brk"
+    )
     assert (
         explain_screener_zero_result(
             {"recommendations": [], "crypto_leaders": [], "stock_breakouts": None}
@@ -280,7 +285,17 @@ def test_explain_screener_zero_result_quiet_vs_incomplete():
         == "incomplete"
     )
     assert (
+        screener_zero_result_missing_sleeves(
+            {"recommendations": [], "crypto_leaders": [], "stock_breakouts": None}
+        )
+        == "brk"
+    )
+    assert (
         explain_screener_zero_result({"recommendations": []}) == "incomplete"
+    )
+    assert (
+        screener_zero_result_missing_sleeves({"recommendations": []})
+        == "crypto · brk"
     )
 
 
@@ -297,19 +312,26 @@ def test_published_empty_speaks_nothing_current():
     assert c["n_junk"] == 0
     assert c["lists_populated"] == 0
     assert c["zero_result_reason"] == "quiet"
+    assert c["zero_result_missing"] == ""
     assert c["weight"] == "nothing current · 0 · quiet"
     assert c["weight_core"] == "nothing current · 0 · quiet"
     assert c["weight_lean"] == ""
     assert c["tone"] == "warn"
     bare = build_screener_opportunity_counts({})
     assert bare["zero_result_reason"] == "incomplete"
-    assert bare["weight"] == "nothing current · 0 · incomplete"
+    assert bare["zero_result_missing"] == "rec · crypto · brk"
+    assert bare["weight"] == (
+        "nothing current · 0 · incomplete · missing rec · crypto · brk"
+    )
     assert bare["tone"] == "warn"
     partial = build_screener_opportunity_counts(
         {"recommendations": [], "crypto_leaders": "bad", "stock_breakouts": []}
     )
     assert partial["zero_result_reason"] == "incomplete"
-    assert partial["weight"] == "nothing current · 0 · incomplete"
+    assert partial["zero_result_missing"] == "crypto"
+    assert partial["weight"] == (
+        "nothing current · 0 · incomplete · missing crypto"
+    )
 
 
 def test_junk_appends_on_overlap_weight():

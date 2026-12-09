@@ -2607,10 +2607,11 @@ def screener_weight_lean_meta(
 
 # Screener Total sleeves used for zero-result coverage (tradermonty #969
 # evaluation_coverage peer). Missing / non-list ≠ quiet empty day.
+# Short labels match junk list pointer (``in rec · crypto · brk``).
 _SCREENER_ZERO_RESULT_SLEEVES = (
-    "recommendations",
-    "crypto_leaders",
-    "stock_breakouts",
+    ("recommendations", "rec"),
+    ("crypto_leaders", "crypto"),
+    ("stock_breakouts", "brk"),
 )
 
 
@@ -2626,10 +2627,28 @@ def explain_screener_zero_result(
     """
     if not isinstance(opportunities, Mapping):
         return ""
-    for key in _SCREENER_ZERO_RESULT_SLEEVES:
+    for key, _label in _SCREENER_ZERO_RESULT_SLEEVES:
         if not isinstance(opportunities.get(key), list):
             return "incomplete"
     return "quiet"
+
+
+def screener_zero_result_missing_sleeves(
+    opportunities: Mapping[str, Any] | None,
+) -> str:
+    """Short names of missing/non-list Total sleeves (xang1234 pointer).
+
+    Same ``rec`` / ``crypto`` / ``brk`` labels as junk ``in …`` so bare
+    ``incomplete`` cannot hide which coverage is undetermined. Quiet or
+    non-Mapping → ``\"\"``. Display only — not a gate.
+    """
+    if not isinstance(opportunities, Mapping):
+        return ""
+    bits: list[str] = []
+    for key, label in _SCREENER_ZERO_RESULT_SLEEVES:
+        if not isinstance(opportunities.get(key), list):
+            bits.append(label)
+    return " · ".join(bits)
 
 
 def build_screener_opportunity_counts(
@@ -2710,13 +2729,16 @@ def build_screener_opportunity_counts(
     ratio ≠ the two role-labeled %. Strip shows ``weight_core``
     (unique/dup/junk shares); lean cascade sits in ``weight_lean`` under a
     MonsterDeveloper fold. ``weight`` stays the full joined string for
-    tests. A published Mapping with zero object rows and zero junk speaks
+    tests.     A published Mapping with zero object rows and zero junk speaks
     ``nothing current · 0 · quiet|incomplete`` (warn) — quiet ``row slots``
     hid an empty publish (xang1234 #676 fail-publish-with-nothing-current
     adapted; missing/non-Mapping artifact stays silent ``row slots``).
     tradermonty #969/#998 ZERO_RESULT_REASON: ``quiet`` when all three
     sleeves are lists (answered empty); ``incomplete`` when any sleeve is
-    missing/non-list (undetermined ≠ quiet zero). Display only.
+    missing/non-list (undetermined ≠ quiet zero). When incomplete, also
+    ``· missing rec · crypto · brk`` (sleeve pointer; junk ``in …`` peer)
+    so bare incomplete cannot hide which Total sleeve was undetermined.
+    Display only.
     """
     empty = {
         "n_rec": 0,
@@ -2727,6 +2749,7 @@ def build_screener_opportunity_counts(
         "n_dup": 0,
         "n_junk": 0,
         "zero_result_reason": "",
+        "zero_result_missing": "",
         "n_junk_rec": 0,
         "n_junk_crypto": 0,
         "n_junk_brk": 0,
@@ -2841,6 +2864,7 @@ def build_screener_opportunity_counts(
     unique_vs_dup_delta_lead_size_louder_pct: float | None = None
     unique_vs_dup_delta_lead_size_quieter_pct: float | None = None
     zero_result_reason = ""
+    zero_result_missing = ""
     tone = "flat"
     if overlap and n_total > 0:
         unique_share_pct = round(100.0 * n_unique / n_total, 1)
@@ -2986,8 +3010,16 @@ def build_screener_opportunity_counts(
     elif n_total == 0 and n_junk == 0:
         # Published empty opportunity set — not a missing artifact.
         # tradermonty #969: quiet empty ≠ incomplete coverage.
+        # xang1234 pointer: incomplete names missing sleeves.
         zero_result_reason = explain_screener_zero_result(opportunities)
+        zero_result_missing = ""
+        if zero_result_reason == "incomplete":
+            zero_result_missing = screener_zero_result_missing_sleeves(
+                opportunities
+            )
         reason_bit = f" · {zero_result_reason}" if zero_result_reason else ""
+        if zero_result_missing:
+            reason_bit += f" · missing {zero_result_missing}"
         weight = f"nothing current · 0{reason_bit}"
         weight_core = weight
         weight_lean = ""
@@ -2997,6 +3029,7 @@ def build_screener_opportunity_counts(
         weight_core = "row slots"
         weight_lean = ""
         zero_result_reason = ""
+        zero_result_missing = ""
     junk_share_pct: float | None = None
     junk_share_severity = ""
     ok_share_pct: float | None = None
@@ -3563,6 +3596,7 @@ def build_screener_opportunity_counts(
             unique_vs_dup_delta_lead_size_quieter_pct
         ),
         "zero_result_reason": zero_result_reason,
+        "zero_result_missing": zero_result_missing,
         "tone": tone,
         "weight": weight,
         "weight_core": weight_core,
