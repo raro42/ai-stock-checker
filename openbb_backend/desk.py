@@ -2828,6 +2828,34 @@ def screener_zero_result_missing_vs_present_delta(
     return delta_pp, "", "clash · lean · Δ mid", True
 
 
+def screener_zero_result_missing_vs_present_delta_lead(
+    delta_pp: float | int | None,
+    delta_severity: str,
+    *,
+    lean_vs_delta: str = "",
+) -> str:
+    """Name which sleeve owns a spoken incomplete missing vs present Δ.
+
+    When lean vs Δ already spoke with a Δ (wide|thin) and ±pp ≠ 0,
+    positive ``missing% − present%`` → ``missing``; negative → ``present``.
+    Mid-Δ clash / 0pp stay silent. Signed pp alone hid which empty-Total
+    slot owns the spread (Mode A missing vs ready Δ lead / Screener
+    unique↔dup Δ lead + portfolio AI speak-both-sides + xang1234).
+    Returns ``missing|present`` / ``\"\"``. Display only — not a gate.
+    """
+    if not str(lean_vs_delta or "").startswith("align ·"):
+        return ""
+    if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    try:
+        pp = float(delta_pp)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return ""
+    if pp != pp or pp == 0:  # NaN or zero
+        return ""
+    return "missing" if pp > 0 else "present"
+
+
 def build_screener_opportunity_counts(
     opportunities: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
@@ -2924,7 +2952,9 @@ def build_screener_opportunity_counts(
     spoke, also ``Δ [wide|thin] · ±Npp`` + ``lean vs Δ align · wide|thin``
     / ``clash · lean · Δ mid`` (Mode A missing vs ready share Δ peer;
     lean labels ≠ how far the shares sit; adverse ``hot|thin`` + wide
-    warns). Display only.
+    warns). When lean vs Δ already spoke with a non-zero wide|thin Δ,
+    also ``Δ lead · missing|present`` (Mode A missing vs ready Δ lead
+    peer; ±sign ≠ which empty-Total sleeve owns the spread). Display only.
     """
     empty = {
         "n_rec": 0,
@@ -2950,6 +2980,7 @@ def build_screener_opportunity_counts(
         "zero_result_missing_vs_present_delta_severity": "",
         "zero_result_missing_vs_present_lean_vs_delta": "",
         "zero_result_missing_vs_present_lean_vs_delta_warn": False,
+        "zero_result_missing_vs_present_delta_lead": "",
         "n_junk_rec": 0,
         "n_junk_crypto": 0,
         "n_junk_brk": 0,
@@ -3079,6 +3110,7 @@ def build_screener_opportunity_counts(
     zero_result_missing_vs_present_delta_severity = ""
     zero_result_missing_vs_present_lean_vs_delta = ""
     zero_result_missing_vs_present_lean_vs_delta_warn = False
+    zero_result_missing_vs_present_delta_lead = ""
     tone = "flat"
     if overlap and n_total > 0:
         unique_share_pct = round(100.0 * n_unique / n_total, 1)
@@ -3274,6 +3306,15 @@ def build_screener_opportunity_counts(
                     zero_result_present_share_pct,
                     lean_bit=zero_result_missing_vs_present,
                 )
+                zero_result_missing_vs_present_delta_lead = (
+                    screener_zero_result_missing_vs_present_delta_lead(
+                        zero_result_missing_vs_present_delta_pp,
+                        zero_result_missing_vs_present_delta_severity,
+                        lean_vs_delta=(
+                            zero_result_missing_vs_present_lean_vs_delta
+                        ),
+                    )
+                )
         reason_bit = f" · {zero_result_reason}" if zero_result_reason else ""
         if zero_result_missing:
             reason_bit += f" · missing {zero_result_missing}"
@@ -3319,6 +3360,10 @@ def build_screener_opportunity_counts(
                     "lean vs Δ "
                     f"{zero_result_missing_vs_present_lean_vs_delta}"
                 )
+            if zero_result_missing_vs_present_delta_lead:
+                lean_bits.append(
+                    f"Δ lead · {zero_result_missing_vs_present_delta_lead}"
+                )
         weight_lean = " · ".join(lean_bits)
         weight = (
             f"{weight_core} · {weight_lean}" if weight_lean else weight_core
@@ -3346,6 +3391,7 @@ def build_screener_opportunity_counts(
         zero_result_missing_vs_present_delta_severity = ""
         zero_result_missing_vs_present_lean_vs_delta = ""
         zero_result_missing_vs_present_lean_vs_delta_warn = False
+        zero_result_missing_vs_present_delta_lead = ""
     junk_share_pct: float | None = None
     junk_share_severity = ""
     ok_share_pct: float | None = None
@@ -3944,6 +3990,9 @@ def build_screener_opportunity_counts(
         ),
         "zero_result_missing_vs_present_lean_vs_delta_warn": (
             zero_result_missing_vs_present_lean_vs_delta_warn
+        ),
+        "zero_result_missing_vs_present_delta_lead": (
+            zero_result_missing_vs_present_delta_lead
         ),
         "tone": tone,
         "weight": weight,
