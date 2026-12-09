@@ -813,11 +813,15 @@ def leaderboard_missing_vs_ready_delta(
     xang1234 severity). Requires lean already spoke. Wide ≥``wide_pp`` ·
     thin <``thin_pp`` · mid → ``lean vs Δ clash · lean · Δ mid`` (warn).
     Adverse ``align · hot|thin`` + Δ wide warns; ``quiet|strong`` stays
-    calm.
+    calm. Refuse bool ``lean_bit`` — ``str(True)`` must not unlock Δ after
+    lean never spoke (Screener incomplete / prune lean refuse peer).
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a new entry gate.
     """
+    # Refuse bool lean — str(True)→"True" must not unlock Δ without a real lean.
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
     if not str(lean_bit or "").strip():
         return None, "", "", False
     miss = _coerce_race_share(missing_share_pct)
@@ -1069,10 +1073,15 @@ def leaderboard_absent_vs_damaged_delta(
     spoke. Wide ≥``wide_pp`` · thin <``thin_pp`` · mid →
     ``lean vs Δ clash · lean · Δ mid`` (warn). Adverse
     ``align · hot|quiet`` + Δ wide warns; ``quiet|hot`` stays calm.
+    Refuse bool ``lean_bit`` — ``str(True)`` must not unlock Δ after lean
+    never spoke (missing↔ready / Screener incomplete lean refuse peer).
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a new entry gate.
     """
+    # Refuse bool lean — str(True)→"True" must not unlock Δ without a real lean.
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
     if not str(lean_bit or "").strip():
         return None, "", "", False
     absent = _coerce_race_share(absent_share_pct)

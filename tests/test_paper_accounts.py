@@ -763,6 +763,13 @@ def test_leaderboard_absent_vs_damaged_delta() -> None:
         "",
         False,
     )
+    # Refuse bool lean — str(True) must not unlock Δ after lean never spoke.
+    assert leaderboard_absent_vs_damaged_delta(
+        75, 25, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert leaderboard_absent_vs_damaged_delta(
+        75, 25, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
     assert (
         leaderboard_absent_vs_damaged_delta_lead(
             50, "wide", lean_vs_delta="align · wide"
@@ -1057,6 +1064,13 @@ def test_leaderboard_cost_basis(tmp_path: Path) -> None:
         "",
         False,
     )
+    # Refuse bool lean — str(True) must not unlock Δ after lean never spoke.
+    assert leaderboard_missing_vs_ready_delta(
+        75, 25, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert leaderboard_missing_vs_ready_delta(
+        75, 25, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
     assert (
         leaderboard_missing_vs_ready_delta_lead(
             50, "wide", lean_vs_delta="align · wide"
