@@ -388,8 +388,13 @@ def opportunity_keep_prior_vs_archive_delta(
     wide.
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
-    Not a new entry gate.
+    Refuse bool lean — ``str(True)`` cannot unlock Δ after lean never spoke
+    (Screener unique↔dup / Mode A / prune lean refuse peers). Not a new
+    entry gate.
     """
+    # Refuse bool lean — str(True)→"True" must not unlock Δ without a real lean.
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
     if not str(lean_bit or "").strip():
         return None, "", "", False
     keep = coerce_nonneg_int(archive_pct)
@@ -647,7 +652,12 @@ def opportunity_damaged_vs_ok_delta(
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Refuse bool — ``float(True)→1%`` cannot invent ``Δ thin · +1pp``.
+    Refuse bool lean — ``str(True)`` cannot unlock Δ after lean never spoke
+    (Screener unique↔dup / Mode A / prune lean refuse peers).
     """
+    # Refuse bool lean — str(True)→"True" must not unlock Δ without a real lean.
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
     if not str(lean_bit or "").strip():
         return None, "", "", False
     dmg = _archive_share(damaged_share_pct)

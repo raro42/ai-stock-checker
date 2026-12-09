@@ -2467,6 +2467,13 @@ def test_chart_keep_prior_bit_severity_and_glance():
         "",
         False,
     )
+    # Refuse bool lean — str(True) must not unlock Δ after lean never spoke.
+    assert chart_keep_prior_vs_book_delta(
+        67, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert chart_keep_prior_vs_book_delta(
+        67, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
     assert chart_keep_prior_vs_book_delta(
         True, lean_bit="keep vs book align · both ok"
     ) == (None, "", "", False)

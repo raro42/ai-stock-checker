@@ -2600,8 +2600,13 @@ def yahoo_keep_prior_vs_book_delta(
     ok`` stays calm even on wide.
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
-    Not a new entry gate.
+    Refuse bool lean — ``str(True)`` cannot unlock Δ after lean never spoke
+    (Screener unique↔dup / Mode A / prune lean refuse peers). Not a new
+    entry gate.
     """
+    # Refuse bool lean — str(True)→"True" must not unlock Δ without a real lean.
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
     if not str(lean_bit or "").strip():
         return None, "", "", False
     keep = coerce_nonneg_int(book_pct)

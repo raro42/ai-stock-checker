@@ -1160,6 +1160,13 @@ def test_opportunity_keep_prior_vs_archive_delta_wide_thin_mid() -> None:
         "",
         False,
     )
+    # Refuse bool lean — str(True) must not unlock Δ after lean never spoke.
+    assert opportunity_keep_prior_vs_archive_delta(
+        67, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert opportunity_keep_prior_vs_archive_delta(
+        67, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
     # Bool / gap / >100 → silent (never True→1pp invent).
     assert opportunity_keep_prior_vs_archive_delta(
         True, lean_bit="keep vs archive align · both ok"
@@ -1636,6 +1643,14 @@ def test_opportunity_damaged_vs_ok_delta_helpers() -> None:
         52, 48, lean_bit=lean_clash
     )
     assert (pp, sev, lvd, warn) == (4, "thin", "align · thin", False)
+
+    # Refuse bool lean — str(True) must not unlock Δ after lean never spoke.
+    assert opportunity_damaged_vs_ok_delta(
+        75, 25, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert opportunity_damaged_vs_ok_delta(
+        75, 25, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
 
     # No lean → silent.
     assert opportunity_damaged_vs_ok_delta(75, 25, lean_bit="") == (

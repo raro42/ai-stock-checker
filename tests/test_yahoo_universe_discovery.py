@@ -1702,6 +1702,13 @@ def test_yahoo_keep_prior_vs_book_delta_wide_thin_mid():
     # No lean → silent (do not invent Δ without lean).
     assert yahoo_keep_prior_vs_book_delta(67) == (None, "", "", False)
     assert yahoo_keep_prior_vs_book_delta(67, lean_bit="") == (None, "", "", False)
+    # Refuse bool lean — str(True) must not unlock Δ after lean never spoke.
+    assert yahoo_keep_prior_vs_book_delta(
+        67, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert yahoo_keep_prior_vs_book_delta(
+        67, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
     # Bool / gap / >100 → silent (never True→1pp invent).
     assert yahoo_keep_prior_vs_book_delta(True, lean_bit="keep vs book align · both ok") == (
         None,
