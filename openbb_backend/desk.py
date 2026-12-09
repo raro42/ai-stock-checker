@@ -2605,6 +2605,33 @@ def screener_weight_lean_meta(
     )
 
 
+# Screener Total sleeves used for zero-result coverage (tradermonty #969
+# evaluation_coverage peer). Missing / non-list ≠ quiet empty day.
+_SCREENER_ZERO_RESULT_SLEEVES = (
+    "recommendations",
+    "crypto_leaders",
+    "stock_breakouts",
+)
+
+
+def explain_screener_zero_result(
+    opportunities: Mapping[str, Any] | None,
+) -> str:
+    """Reason code when Screener Total is empty (tradermonty #969).
+
+    ``quiet`` — all three sleeves present as lists (answered empty / all
+    filtered). ``incomplete`` — any sleeve missing or non-list
+    (undetermined ≠ quiet zero). Non-Mapping → ``\"\"`` (caller stays on
+    ``row slots``). Display only — not a gate.
+    """
+    if not isinstance(opportunities, Mapping):
+        return ""
+    for key in _SCREENER_ZERO_RESULT_SLEEVES:
+        if not isinstance(opportunities.get(key), list):
+            return "incomplete"
+    return "quiet"
+
+
 def build_screener_opportunity_counts(
     opportunities: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
@@ -2684,9 +2711,12 @@ def build_screener_opportunity_counts(
     (unique/dup/junk shares); lean cascade sits in ``weight_lean`` under a
     MonsterDeveloper fold. ``weight`` stays the full joined string for
     tests. A published Mapping with zero object rows and zero junk speaks
-    ``nothing current · 0`` (warn) — quiet ``row slots`` hid an empty
-    publish (xang1234 #676 fail-publish-with-nothing-current adapted;
-    missing/non-Mapping artifact stays silent ``row slots``). Display only.
+    ``nothing current · 0 · quiet|incomplete`` (warn) — quiet ``row slots``
+    hid an empty publish (xang1234 #676 fail-publish-with-nothing-current
+    adapted; missing/non-Mapping artifact stays silent ``row slots``).
+    tradermonty #969/#998 ZERO_RESULT_REASON: ``quiet`` when all three
+    sleeves are lists (answered empty); ``incomplete`` when any sleeve is
+    missing/non-list (undetermined ≠ quiet zero). Display only.
     """
     empty = {
         "n_rec": 0,
@@ -2696,6 +2726,7 @@ def build_screener_opportunity_counts(
         "n_unique": 0,
         "n_dup": 0,
         "n_junk": 0,
+        "zero_result_reason": "",
         "n_junk_rec": 0,
         "n_junk_crypto": 0,
         "n_junk_brk": 0,
@@ -2809,6 +2840,7 @@ def build_screener_opportunity_counts(
     unique_vs_dup_delta_lead_size: float | None = None
     unique_vs_dup_delta_lead_size_louder_pct: float | None = None
     unique_vs_dup_delta_lead_size_quieter_pct: float | None = None
+    zero_result_reason = ""
     tone = "flat"
     if overlap and n_total > 0:
         unique_share_pct = round(100.0 * n_unique / n_total, 1)
@@ -2953,14 +2985,18 @@ def build_screener_opportunity_counts(
         )
     elif n_total == 0 and n_junk == 0:
         # Published empty opportunity set — not a missing artifact.
-        weight = "nothing current · 0"
-        weight_core = "nothing current · 0"
+        # tradermonty #969: quiet empty ≠ incomplete coverage.
+        zero_result_reason = explain_screener_zero_result(opportunities)
+        reason_bit = f" · {zero_result_reason}" if zero_result_reason else ""
+        weight = f"nothing current · 0{reason_bit}"
+        weight_core = weight
         weight_lean = ""
         tone = "warn"
     else:
         weight = "row slots"
         weight_core = "row slots"
         weight_lean = ""
+        zero_result_reason = ""
     junk_share_pct: float | None = None
     junk_share_severity = ""
     ok_share_pct: float | None = None
@@ -3526,6 +3562,7 @@ def build_screener_opportunity_counts(
         "unique_vs_dup_delta_lead_size_quieter_pct": (
             unique_vs_dup_delta_lead_size_quieter_pct
         ),
+        "zero_result_reason": zero_result_reason,
         "tone": tone,
         "weight": weight,
         "weight_core": weight_core,
