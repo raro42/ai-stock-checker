@@ -3112,6 +3112,13 @@ def test_chart_bars_prune_bit_and_glance_attach():
     assert chart_bars_prune_protect_vs_removed_delta(
         True, 20, lean_bit=lean_hq
     ) == (None, "", "", False)
+    # Bool lean refuse — str(True) must not unlock Δ without a real lean.
+    assert chart_bars_prune_protect_vs_removed_delta(
+        80, 20, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert chart_bars_prune_protect_vs_removed_delta(
+        80, 20, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
     assert chart_bars_prune_protect_vs_removed_delta(
         80, False, lean_bit=lean_hq
     ) == (None, "", "", False)

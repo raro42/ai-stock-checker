@@ -477,6 +477,13 @@ def test_screener_zero_result_missing_vs_present_delta_bands():
     assert screener_zero_result_missing_vs_present_delta(
         True, 0.0, lean_bit=lean  # type: ignore[arg-type]
     ) == (None, "", "", False)
+    # Bool lean refuse — str(True) must not unlock Δ without a real lean.
+    assert screener_zero_result_missing_vs_present_delta(
+        100.0, 0.0, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert screener_zero_result_missing_vs_present_delta(
+        100.0, 0.0, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
     assert screener_zero_result_missing_vs_present_delta(
         100.0, False, lean_bit=lean  # type: ignore[arg-type]
     ) == (None, "", "", False)

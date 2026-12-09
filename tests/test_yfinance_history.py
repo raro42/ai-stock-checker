@@ -615,6 +615,13 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
     assert re.experiment_bars_prune_protect_vs_removed_delta(
         80, False, lean_bit=lean_hq
     ) == (None, "", "", False)
+    # Bool lean refuse — str(True) must not unlock Δ without a real lean.
+    assert re.experiment_bars_prune_protect_vs_removed_delta(
+        80, 20, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert re.experiment_bars_prune_protect_vs_removed_delta(
+        80, 20, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
     assert (
         re.experiment_bars_prune_protect_vs_removed_delta_lead(
             60, "wide", lean_vs_delta="align · wide"

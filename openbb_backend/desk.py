@@ -2803,10 +2803,15 @@ def screener_zero_result_missing_vs_present_delta(
     xang1234). Requires lean already spoke. Wide ≥``wide_pp`` · thin
     <``thin_pp`` · mid → ``lean vs Δ clash · lean · Δ mid`` (warn).
     Adverse ``align · hot|thin`` + Δ wide warns; ``quiet|strong`` stays
-    calm. Refuse bool — ``True→1pp`` cannot invent Δ. Returns
+    calm. Refuse bool — ``True→1pp`` cannot invent Δ; bool ``lean_bit``
+    cannot invent Δ via ``str(True)`` after lean never spoke (min-hold
+    lean refuse peer). Returns
     ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Display only — not a gate.
     """
+    # Refuse bool lean — str(True)→"True" must not unlock Δ without a real lean.
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
     if not str(lean_bit or "").strip():
         return None, "", "", False
     # Refuse bool — float(True)→1.0 cannot invent ±1pp after Δ lead size refuse.

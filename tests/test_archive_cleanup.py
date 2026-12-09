@@ -107,6 +107,13 @@ def test_archive_prune_bit_and_shares():
     assert archive_prune_protect_vs_removed_delta(
         80, False, lean_bit=lean_hq
     ) == (None, "", "", False)
+    # Bool lean refuse — str(True) must not unlock Δ without a real lean.
+    assert archive_prune_protect_vs_removed_delta(
+        80, 20, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert archive_prune_protect_vs_removed_delta(
+        80, 20, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
     assert (
         archive_prune_protect_vs_removed_delta_lead(
             60, "wide", lean_vs_delta="align · wide"

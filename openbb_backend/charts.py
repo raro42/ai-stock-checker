@@ -1345,10 +1345,15 @@ def chart_bars_prune_protect_vs_removed_delta(
     lean already spoke. Wide ≥``wide_pp`` · thin <``thin_pp`` · mid →
     ``lean vs Δ clash · lean · Δ mid`` (warn). Adverse
     ``align · hot|quiet`` + Δ wide warns; ``quiet|hot`` stays calm.
-    Refuse bool — ``True→1pp`` cannot invent Δ. Returns
+    Refuse bool — ``True→1pp`` cannot invent Δ; bool ``lean_bit`` cannot
+    invent Δ via ``str(True)`` after lean never spoke (min-hold lean
+    refuse peer). Returns
     ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a new entry gate.
     """
+    # Refuse bool lean — str(True)→"True" must not unlock Δ without a real lean.
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
     if not str(lean_bit or "").strip():
         return None, "", "", False
     # Refuse bool — float(True)→1.0 cannot invent ±1pp after Δ lead size refuse.
