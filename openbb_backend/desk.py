@@ -2475,6 +2475,7 @@ _WEIGHT_LEAN_STAGE_RES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"^Δ moods\b"), "Δ moods"),
     (re.compile(r"^junk vs ok\b"), "junk"),
     (re.compile(r"^unique vs dup\b"), "unique"),
+    (re.compile(r"^missing vs present\b"), "missing"),
     (re.compile(r"^lean vs Δ\b"), "lean"),
     (re.compile(r"^Δ lead size sides\b"), "sides"),
     (re.compile(r"^Δ lead size\b"), "size"),
@@ -2511,6 +2512,8 @@ def screener_weight_lean_meta(
     unique_vs_dup_lean_vs_delta_warn: bool = False,
     unique_vs_dup: str = "",
     unique_vs_dup_warn: bool = False,
+    zero_result_missing_vs_present: str = "",
+    zero_result_missing_vs_present_warn: bool = False,
     n_junk: int = 0,
     weight_lean: str = "",
 ) -> str:
@@ -2522,8 +2525,9 @@ def screener_weight_lean_meta(
     bit. Empty text stays ``quiet``.     Prefer junk lead/lean → lead/share →
     lean vs Δ lead moods → Δ vs Δ lead moods → Δ lead size moods →
     lean vs Δ moods → lean moods → Δ lead moods → Δ moods → lean vs Δ →
-    junk vs ok → unique lean vs Δ → unique vs dup (Yahoo mix/cascade +
-    soft-allow short lean/Δ moods + Δ lead size moods meta parity).
+    junk vs ok → unique lean vs Δ → unique vs dup → missing vs present
+    (Yahoo mix/cascade + soft-allow short lean/Δ moods + Δ lead size
+    moods meta parity + Mode A incomplete lean).
     Adverse ``align · wide`` / ``align · both clash`` /
     ``align · both adverse`` / dual-fat ``align · both N×`` and any
     ``clash`` shorten; bare junk with no warned relationship speaks
@@ -2597,6 +2601,10 @@ def screener_weight_lean_meta(
         return _hot(_chip(unique_vs_dup_lean_vs_delta))
     if unique_vs_dup_warn and str(unique_vs_dup or "").strip():
         return _hot(_chip(unique_vs_dup))
+    if zero_result_missing_vs_present_warn and str(
+        zero_result_missing_vs_present or ""
+    ).strip():
+        return _hot(_chip(zero_result_missing_vs_present))
     # tradermonty #700/#655/#812: refuse bool — int(True)→1 invents junk warn.
     if _sample_count(n_junk) > 0:
         return _hot("junk")
@@ -2724,6 +2732,47 @@ def screener_zero_result_present_share(
     return n_present, pct, severity, warn
 
 
+def screener_zero_result_missing_vs_present_lean(
+    missing_severity: str,
+    present_severity: str,
+) -> tuple[str, bool]:
+    """Lean agreement of incomplete missing vs present share bands.
+
+    Absolute ``N/3`` + ``vs N present`` hid whether the two *severity*
+    bands agree (Mode A ``missing vs ready`` lean + portfolio AI
+    speak-both-sides + xang1234). Align when ``hot|thin`` or
+    ``quiet|strong``; clash when exactly one lean spoke or the pair
+    disagrees. Adverse clash (missing hot / present thin mismatch, or
+    sole hot/thin) warns. Mid both silent. Lives under the Screener
+    weight-lean fold so the empty Total strip stays absolute+share.
+    Display only — not a gate.
+    """
+    miss = str(missing_severity or "").strip().casefold()
+    present = str(present_severity or "").strip().casefold()
+    miss_lean = miss in {"hot", "quiet"}
+    present_lean = present in {"strong", "thin"}
+    if miss_lean and present_lean:
+        matched = (miss == "hot" and present == "thin") or (
+            miss == "quiet" and present == "strong"
+        )
+        if matched:
+            return f"missing vs present align · {miss}|{present}", False
+        return (
+            f"missing vs present clash · missing {miss} · present {present}",
+            True,
+        )
+    if miss_lean != present_lean:
+        miss_label = miss if miss_lean else (miss or "ok")
+        present_label = present if present_lean else (present or "ok")
+        warn = miss == "hot" or present == "thin"
+        return (
+            "missing vs present clash · "
+            f"missing {miss_label} · present {present_label}",
+            warn,
+        )
+    return "", False
+
+
 def build_screener_opportunity_counts(
     opportunities: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
@@ -2813,7 +2862,10 @@ def build_screener_opportunity_counts(
     so bare incomplete cannot hide which Total sleeve was undetermined.
     When missing share already spoke, also ``vs N present ·
     [strong|thin] · P%`` (Mode A ready-share peer; list-present ≠
-    undetermined). Display only.
+    undetermined). When missing + present share severity bands already
+    spoke, also ``missing vs present align · hot|thin`` /
+    ``quiet|strong`` or clash under ``weight_lean`` (Mode A missing vs
+    ready lean peer; strip stays absolute+share). Display only.
     """
     empty = {
         "n_rec": 0,
@@ -2833,6 +2885,8 @@ def build_screener_opportunity_counts(
         "zero_result_present_share_pct": None,
         "zero_result_present_share_severity": "",
         "zero_result_present_share_warn": False,
+        "zero_result_missing_vs_present": "",
+        "zero_result_missing_vs_present_warn": False,
         "n_junk_rec": 0,
         "n_junk_crypto": 0,
         "n_junk_brk": 0,
@@ -2956,6 +3010,8 @@ def build_screener_opportunity_counts(
     zero_result_present_share_pct: float | None = None
     zero_result_present_share_severity = ""
     zero_result_present_share_warn = False
+    zero_result_missing_vs_present = ""
+    zero_result_missing_vs_present_warn = False
     tone = "flat"
     if overlap and n_total > 0:
         unique_share_pct = round(100.0 * n_unique / n_total, 1)
@@ -3104,6 +3160,7 @@ def build_screener_opportunity_counts(
         # xang1234 pointer: incomplete names missing sleeves.
         # portfolio AI count≠share: missing N/3 + hot|quiet after names.
         # Mode A ready peer: vs N present after missing share spoke.
+        # Mode A lean peer: missing vs present severity under weight_lean.
         zero_result_reason = explain_screener_zero_result(opportunities)
         zero_result_missing = ""
         zero_result_missing_n = 0
@@ -3114,6 +3171,8 @@ def build_screener_opportunity_counts(
         zero_result_present_share_pct: float | None = None
         zero_result_present_share_severity = ""
         zero_result_present_share_warn = False
+        zero_result_missing_vs_present = ""
+        zero_result_missing_vs_present_warn = False
         if zero_result_reason == "incomplete":
             zero_result_missing = screener_zero_result_missing_sleeves(
                 opportunities
@@ -3131,6 +3190,13 @@ def build_screener_opportunity_counts(
                     zero_result_present_share_severity,
                     zero_result_present_share_warn,
                 ) = screener_zero_result_present_share(zero_result_missing_n)
+                (
+                    zero_result_missing_vs_present,
+                    zero_result_missing_vs_present_warn,
+                ) = screener_zero_result_missing_vs_present_lean(
+                    zero_result_missing_share_severity,
+                    zero_result_present_share_severity,
+                )
         reason_bit = f" · {zero_result_reason}" if zero_result_reason else ""
         if zero_result_missing:
             reason_bit += f" · missing {zero_result_missing}"
@@ -3154,9 +3220,11 @@ def build_screener_opportunity_counts(
                     else:
                         present_bit += f" · {pct_bit}"
                 reason_bit += f" · {present_bit}"
-        weight = f"nothing current · 0{reason_bit}"
-        weight_core = weight
-        weight_lean = ""
+        weight_core = f"nothing current · 0{reason_bit}"
+        weight_lean = zero_result_missing_vs_present
+        weight = (
+            f"{weight_core} · {weight_lean}" if weight_lean else weight_core
+        )
         tone = "warn"
     else:
         weight = "row slots"
@@ -3172,6 +3240,8 @@ def build_screener_opportunity_counts(
         zero_result_present_share_pct = None
         zero_result_present_share_severity = ""
         zero_result_present_share_warn = False
+        zero_result_missing_vs_present = ""
+        zero_result_missing_vs_present_warn = False
     junk_share_pct: float | None = None
     junk_share_severity = ""
     ok_share_pct: float | None = None
@@ -3656,6 +3726,8 @@ def build_screener_opportunity_counts(
         unique_vs_dup_lean_vs_delta_warn=unique_vs_dup_lean_vs_delta_warn,
         unique_vs_dup=unique_vs_dup,
         unique_vs_dup_warn=unique_vs_dup_warn,
+        zero_result_missing_vs_present=zero_result_missing_vs_present,
+        zero_result_missing_vs_present_warn=zero_result_missing_vs_present_warn,
         n_junk=n_junk,
         weight_lean=weight_lean,
     )
@@ -3747,6 +3819,10 @@ def build_screener_opportunity_counts(
         "zero_result_present_share_pct": zero_result_present_share_pct,
         "zero_result_present_share_severity": zero_result_present_share_severity,
         "zero_result_present_share_warn": zero_result_present_share_warn,
+        "zero_result_missing_vs_present": zero_result_missing_vs_present,
+        "zero_result_missing_vs_present_warn": (
+            zero_result_missing_vs_present_warn
+        ),
         "tone": tone,
         "weight": weight,
         "weight_core": weight_core,

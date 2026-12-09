@@ -6,6 +6,7 @@ from openbb_backend.desk import (
     explain_screener_zero_result,
     screener_zero_result_missing_share,
     screener_zero_result_missing_sleeves,
+    screener_zero_result_missing_vs_present_lean,
     screener_zero_result_present_share,
     scan_list_junk_count,
     scan_list_rows,
@@ -264,6 +265,8 @@ def test_empty_and_non_mapping():
     assert empty["zero_result_present_share_pct"] is None
     assert empty["zero_result_present_share_severity"] == ""
     assert empty["zero_result_present_share_warn"] is False
+    assert empty["zero_result_missing_vs_present"] == ""
+    assert empty["zero_result_missing_vs_present_warn"] is False
     assert build_screener_opportunity_counts("bad")["n_total"] == 0
     assert build_screener_opportunity_counts("bad")["n_junk"] == 0
     assert build_screener_opportunity_counts("bad")["weight"] == "row slots"
@@ -371,6 +374,37 @@ def test_screener_zero_result_present_share_bands():
     assert warn is True
 
 
+def test_screener_zero_result_missing_vs_present_lean_bands():
+    """Mode A missing vs ready lean peer: share labels ≠ severity agreement."""
+    # Complementary adverse → align calm.
+    bit, warn = screener_zero_result_missing_vs_present_lean("hot", "thin")
+    assert bit == "missing vs present align · hot|thin"
+    assert warn is False
+    bit, warn = screener_zero_result_missing_vs_present_lean("quiet", "strong")
+    assert bit == "missing vs present align · quiet|strong"
+    assert warn is False
+    # Crossed extremes → clash warn.
+    bit, warn = screener_zero_result_missing_vs_present_lean("hot", "strong")
+    assert bit == "missing vs present clash · missing hot · present strong"
+    assert warn is True
+    bit, warn = screener_zero_result_missing_vs_present_lean("quiet", "thin")
+    assert bit == "missing vs present clash · missing quiet · present thin"
+    assert warn is True
+    # Sole lean with adverse side → clash warn.
+    bit, warn = screener_zero_result_missing_vs_present_lean("hot", "")
+    assert bit == "missing vs present clash · missing hot · present ok"
+    assert warn is True
+    bit, warn = screener_zero_result_missing_vs_present_lean("", "thin")
+    assert bit == "missing vs present clash · missing ok · present thin"
+    assert warn is True
+    # Mid both silent.
+    assert screener_zero_result_missing_vs_present_lean("", "") == ("", False)
+    assert screener_zero_result_missing_vs_present_lean("ok", "ok") == (
+        "",
+        False,
+    )
+
+
 def test_published_empty_speaks_nothing_current():
     """xang1234 #676 + tradermonty #969: empty publish ≠ quiet row slots."""
     c = build_screener_opportunity_counts(
@@ -387,6 +421,7 @@ def test_published_empty_speaks_nothing_current():
     assert c["zero_result_missing"] == ""
     assert c["zero_result_missing_n"] == 0
     assert c["zero_result_present_n"] == 0
+    assert c["zero_result_missing_vs_present"] == ""
     assert c["weight"] == "nothing current · 0 · quiet"
     assert c["weight_core"] == "nothing current · 0 · quiet"
     assert c["weight_lean"] == ""
@@ -400,10 +435,19 @@ def test_published_empty_speaks_nothing_current():
     assert bare["zero_result_present_n"] == 0
     assert bare["zero_result_present_share_severity"] == "thin"
     assert bare["zero_result_present_share_warn"] is True
-    assert bare["weight"] == (
+    assert bare["zero_result_missing_vs_present"] == (
+        "missing vs present align · hot|thin"
+    )
+    assert bare["zero_result_missing_vs_present_warn"] is False
+    assert bare["weight_core"] == (
         "nothing current · 0 · incomplete · missing rec · crypto · brk"
         " · hot · 3/3 · vs 0 present · thin · 0%"
     )
+    assert bare["weight_lean"] == "missing vs present align · hot|thin"
+    assert bare["weight"] == (
+        f"{bare['weight_core']} · {bare['weight_lean']}"
+    )
+    assert bare["weight_lean_meta"] == "quiet · 1 fold · missing"
     assert bare["tone"] == "warn"
     partial = build_screener_opportunity_counts(
         {"recommendations": [], "crypto_leaders": "bad", "stock_breakouts": []}
@@ -417,11 +461,14 @@ def test_published_empty_speaks_nothing_current():
     assert partial["zero_result_present_share_severity"] == ""
     assert partial["zero_result_present_share_warn"] is False
     assert abs(partial["zero_result_present_share_pct"] - 200.0 / 3) < 0.1
-    # mid present % prints without strong/thin (67-ish).
+    # mid both → lean silent; strip stays absolute+share.
+    assert partial["zero_result_missing_vs_present"] == ""
+    assert partial["weight_lean"] == ""
     assert partial["weight"] == (
         "nothing current · 0 · incomplete · missing crypto · 1/3"
         f" · vs 2 present · {partial['zero_result_present_share_pct']:g}%"
     )
+    assert partial["weight_core"] == partial["weight"]
     two = build_screener_opportunity_counts(
         {"recommendations": [], "crypto_leaders": None, "stock_breakouts": "x"}
     )
@@ -432,10 +479,16 @@ def test_published_empty_speaks_nothing_current():
     assert two["zero_result_present_share_severity"] == "thin"
     assert two["zero_result_present_share_warn"] is True
     assert abs(two["zero_result_present_share_pct"] - 100.0 / 3) < 0.1
-    assert two["weight"] == (
+    assert two["zero_result_missing_vs_present"] == (
+        "missing vs present align · hot|thin"
+    )
+    assert two["zero_result_missing_vs_present_warn"] is False
+    assert two["weight_core"] == (
         "nothing current · 0 · incomplete · missing crypto · brk · hot · 2/3"
         f" · vs 1 present · thin · {two['zero_result_present_share_pct']:g}%"
     )
+    assert two["weight_lean"] == "missing vs present align · hot|thin"
+    assert two["weight"] == f"{two['weight_core']} · {two['weight_lean']}"
 
 
 def test_junk_appends_on_overlap_weight():
