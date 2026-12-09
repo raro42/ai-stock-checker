@@ -426,6 +426,49 @@ def experiment_bars_prune_removed_share(
     return f"removed · {pct:.0f}%", False, pct, ""
 
 
+def experiment_bars_prune_protect_vs_removed_lean(
+    protect_severity: str,
+    removed_severity: str,
+) -> tuple[str, bool]:
+    """Lean agreement of protect vs removed share bands (display only).
+
+    Absolute protect% + removed% hid whether severity bands agree (Charts
+    ``chart_bars_prune_protect_vs_removed_lean`` / Screener unique↔dup +
+    portfolio AI speak-both-sides + xang1234). Align ``hot|quiet`` /
+    ``quiet|hot``; clash otherwise when a lean band spoke. Adverse
+    ``hot|quiet`` align and adverse clash warn. Mid both silent. Console
+    appends lean after shares so overnight logs see severity agreement.
+    Not a new entry gate.
+    """
+    prot = str(protect_severity or "").strip().casefold()
+    rem = str(removed_severity or "").strip().casefold()
+    prot_lean = prot in {"hot", "quiet"}
+    rem_lean = rem in {"hot", "quiet"}
+    if prot_lean and rem_lean:
+        matched = (prot == "hot" and rem == "quiet") or (
+            prot == "quiet" and rem == "hot"
+        )
+        if matched:
+            return (
+                f"protect vs removed align · {prot}|{rem}",
+                prot == "hot",
+            )
+        return (
+            f"protect vs removed clash · protect {prot} · removed {rem}",
+            True,
+        )
+    if prot_lean != rem_lean:
+        prot_label = prot if prot_lean else (prot or "ok")
+        rem_label = rem if rem_lean else (rem or "ok")
+        warn = prot == "hot" or rem == "quiet"
+        return (
+            f"protect vs removed clash · protect {prot_label} · "
+            f"removed {rem_label}",
+            warn,
+        )
+    return "", False
+
+
 def experiment_bars_prune_bit(
     removed: object = 0,
     protected: object = 0,
@@ -435,8 +478,9 @@ def experiment_bars_prune_bit(
 
     Speaks ``experiment bars prune · N removed · M protected`` and, when
     both sleeves spoke, ``protect [hot|quiet] · N%`` + ``removed
-    [hot|quiet] · N%`` of candidates (Charts prune speak-both-sides peer;
-    count≠share). Bool counts refuse.
+    [hot|quiet] · N%`` of candidates + protect vs removed lean when a
+    severity band spoke (Charts prune speak-both-sides peer; count≠share).
+    Bool counts refuse.
     """
     rem = coerce_nonneg_int(removed)
     prot = coerce_nonneg_int(protected)
@@ -449,16 +493,21 @@ def experiment_bars_prune_bit(
         parts.append(f"{rem_n} removed")
     if prot_n > 0:
         parts.append(f"{prot_n} protected")
-    share_bit, _, _, _ = experiment_bars_prune_protect_share(
+    share_bit, _, _, protect_sev = experiment_bars_prune_protect_share(
         rem_n, prot_n, candidates
     )
     if share_bit:
         parts.append(share_bit)
-    rem_bit, _, _, _ = experiment_bars_prune_removed_share(
+    rem_bit, _, _, rem_sev = experiment_bars_prune_removed_share(
         rem_n, prot_n, candidates
     )
     if rem_bit:
         parts.append(rem_bit)
+    lean_bit, _ = experiment_bars_prune_protect_vs_removed_lean(
+        protect_sev, rem_sev
+    )
+    if lean_bit:
+        parts.append(lean_bit)
     return " · ".join(parts)
 
 

@@ -9,6 +9,7 @@ from stock_checker.market_scanner import (
     MarketScanner,
     archive_prune_bit,
     archive_prune_protect_share,
+    archive_prune_protect_vs_removed_lean,
     archive_prune_removed_share,
 )
 
@@ -23,18 +24,21 @@ def test_archive_prune_bit_and_shares():
     assert archive_prune_bit(True, False) is None
     assert archive_prune_bit(2, 0) == "archive prune · 2 removed"
     assert archive_prune_bit(0, 1) == "archive prune · 1 protected"
-    # Both sleeves → protect + removed share (1/2=50% → both hot).
+    # Both sleeves → protect + removed share + lean (1/2=50% → both hot clash).
     assert archive_prune_bit(1, 1, 2) == (
         "archive prune · 1 removed · 1 protected · "
-        "protect hot · 50% · removed hot · 50%"
+        "protect hot · 50% · removed hot · 50% · "
+        "protect vs removed clash · protect hot · removed hot"
     )
     assert archive_prune_bit(4, 1, 5) == (
         "archive prune · 4 removed · 1 protected · "
-        "protect quiet · 20% · removed hot · 80%"
+        "protect quiet · 20% · removed hot · 80% · "
+        "protect vs removed align · quiet|hot"
     )
     assert archive_prune_bit(1, 4, 5) == (
         "archive prune · 1 removed · 4 protected · "
-        "protect hot · 80% · removed quiet · 20%"
+        "protect hot · 80% · removed quiet · 20% · "
+        "protect vs removed align · hot|quiet"
     )
     assert archive_prune_protect_share(2, 0, 2) == ("", False, None, "")
     assert archive_prune_protect_share(0, 2, 2) == ("", False, None, "")
@@ -46,6 +50,14 @@ def test_archive_prune_bit_and_shares():
     )
     assert archive_prune_removed_share(2, 0, 2) == ("", False, None, "")
     assert archive_prune_removed_share(0, 2, 2) == ("", False, None, "")
+    assert archive_prune_protect_vs_removed_lean("quiet", "hot") == (
+        "protect vs removed align · quiet|hot",
+        False,
+    )
+    assert archive_prune_protect_vs_removed_lean("hot", "quiet") == (
+        "protect vs removed align · hot|quiet",
+        True,
+    )
 
 
 def test_cleanup_old_archives(tmp_path: Path):
@@ -98,6 +110,7 @@ def test_cleanup_speaks_protect_removed_share(tmp_path: Path, capsys):
     out = capsys.readouterr().out
     assert "archive prune · 1 removed · 1 protected" in out
     assert "protect hot · 50%" in out
+    assert "protect vs removed clash · protect hot · removed hot" in out
     assert "removed hot · 50%" in out
 
 

@@ -1281,6 +1281,50 @@ def chart_bars_prune_removed_share(
     return f"removed · {pct:.0f}%", False, pct, ""
 
 
+def chart_bars_prune_protect_vs_removed_lean(
+    protect_severity: str,
+    removed_severity: str,
+) -> tuple[str, bool]:
+    """Lean agreement of protect vs removed share bands (display only).
+
+    Absolute ``protect hot|quiet · N%`` + ``removed hot|quiet · M%`` hid
+    whether the two severity bands agree (Screener unique↔dup lean / Mode A
+    missing↔ready + portfolio AI speak-both-sides + xang1234 after prune
+    removed share). Align when ``hot|quiet`` (empty-live dominate) or
+    ``quiet|hot`` (GC healthy); clash when flavors disagree or exactly one
+    lean spoke. Adverse ``hot|quiet`` align and adverse clash warn. Mid both
+    silent. Lives under the Charts bars lean fold — primary prune line stays
+    absolute+share. Not a new entry gate.
+    """
+    prot = str(protect_severity or "").strip().casefold()
+    rem = str(removed_severity or "").strip().casefold()
+    prot_lean = prot in {"hot", "quiet"}
+    rem_lean = rem in {"hot", "quiet"}
+    if prot_lean and rem_lean:
+        matched = (prot == "hot" and rem == "quiet") or (
+            prot == "quiet" and rem == "hot"
+        )
+        if matched:
+            return (
+                f"protect vs removed align · {prot}|{rem}",
+                prot == "hot",
+            )
+        return (
+            f"protect vs removed clash · protect {prot} · removed {rem}",
+            True,
+        )
+    if prot_lean != rem_lean:
+        prot_label = prot if prot_lean else (prot or "ok")
+        rem_label = rem if rem_lean else (rem or "ok")
+        warn = prot == "hot" or rem == "quiet"
+        return (
+            f"protect vs removed clash · protect {prot_label} · "
+            f"removed {rem_label}",
+            warn,
+        )
+    return "", False
+
+
 def chart_bars_prune_bit(
     removed: object = 0,
     protected: object = 0,
@@ -1393,6 +1437,9 @@ def attach_chart_bars_prune_to_glance(
     rem_bit, rem_warn, rem_pct, rem_sev = chart_bars_prune_removed_share(
         rem, prot, cand
     )
+    lean_bit, lean_warn = chart_bars_prune_protect_vs_removed_lean(
+        protect_sev, rem_sev
+    )
     base["prune_bit"] = bit
     base["prune_warn"] = warn
     base["prune_removed"] = rem
@@ -1406,6 +1453,20 @@ def attach_chart_bars_prune_to_glance(
     base["prune_removed_share_pct"] = rem_pct
     base["prune_removed_share_severity"] = rem_sev
     base["prune_removed_share_warn"] = rem_warn
+    base["prune_protect_vs_removed"] = lean_bit
+    base["prune_protect_vs_removed_warn"] = lean_warn
+    # Fold-only: absolute+share stay on the primary prune line.
+    if lean_bit:
+        prior_lean = str(base.get("lean") or "").strip()
+        joined_lean = (
+            f"{prior_lean} · {lean_bit}" if prior_lean else lean_bit
+        )
+        fold_warn = bool(base.get("lean_warn")) or lean_warn
+        base["lean"] = joined_lean
+        base["lean_warn"] = fold_warn
+        base["lean_meta"] = chart_price_bars_lean_meta(
+            joined_lean, warn=fold_warn
+        )
     if not bit:
         return base
     line = str(base.get("line") or base.get("bit_core") or base.get("bit") or "")
@@ -1415,7 +1476,7 @@ def attach_chart_bars_prune_to_glance(
     joined_core = f"{bit_core} · {bit}" if bit_core else bit
     joined_full = f"{full_bit} · {bit}" if full_bit else bit
     tone = str(base.get("tone") or "flat")
-    if warn and tone != "warn":
+    if (warn or lean_warn) and tone != "warn":
         tone = "warn"
     return {
         **base,
@@ -2023,6 +2084,8 @@ def chart_price_bars_delta_lead_size_moods(
 # ``aging vs stale`` ≠ ``aging/stale tied``.
 _PRICE_BARS_LEAN_NAME_CAP = 4
 _PRICE_BARS_LEAN_STAGE_RES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"^protect vs removed align\b"), "prune lean"),
+    (re.compile(r"^protect vs removed clash\b"), "prune lean"),
     (re.compile(r"^keep vs book align\b"), "keep/book"),
     (re.compile(r"^keep vs book clash\b"), "keep/book"),
     (re.compile(r"^kb lean vs Δ\b"), "kb lean/Δ"),

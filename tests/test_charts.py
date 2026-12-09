@@ -3016,6 +3016,7 @@ def test_chart_bars_prune_bit_and_glance_attach():
         attach_chart_bars_prune_to_glance,
         chart_bars_prune_bit,
         chart_bars_prune_protect_share,
+        chart_bars_prune_protect_vs_removed_lean,
         chart_bars_prune_removed_share,
         chart_price_bars_glance,
     )
@@ -3025,6 +3026,7 @@ def test_chart_bars_prune_bit_and_glance_attach():
     assert chart_bars_prune_bit(2, 0) == ("bars prune · 2 removed", False)
     assert chart_bars_prune_bit(0, 1) == ("bars prune · 1 protected", True)
     # Both sleeves → protect + removed share (1/2=50% → both hot; protect warns).
+    # Lean stays off the primary bit (fold-only).
     assert chart_bars_prune_bit(1, 1, 2) == (
         "bars prune · 1 removed · 1 protected · protect hot · 50%"
         " · removed hot · 50%",
@@ -3055,6 +3057,24 @@ def test_chart_bars_prune_bit_and_glance_attach():
     assert chart_bars_prune_removed_share(2, 0, 2) == ("", False, None, "")
     assert chart_bars_prune_removed_share(0, 2, 2) == ("", False, None, "")
     assert chart_bars_prune_removed_share(True, True, 2) == ("", False, None, "")
+    # Lean: complementary align / both-hot clash / mid clash.
+    assert chart_bars_prune_protect_vs_removed_lean("hot", "quiet") == (
+        "protect vs removed align · hot|quiet",
+        True,
+    )
+    assert chart_bars_prune_protect_vs_removed_lean("quiet", "hot") == (
+        "protect vs removed align · quiet|hot",
+        False,
+    )
+    assert chart_bars_prune_protect_vs_removed_lean("hot", "hot") == (
+        "protect vs removed clash · protect hot · removed hot",
+        True,
+    )
+    assert chart_bars_prune_protect_vs_removed_lean("", "hot") == (
+        "protect vs removed clash · protect ok · removed hot",
+        False,
+    )
+    assert chart_bars_prune_protect_vs_removed_lean("", "") == ("", False)
 
     quiet = attach_chart_bars_prune_to_glance(
         chart_price_bars_glance([]), {"removed": 0, "protected": 0}
@@ -3080,6 +3100,25 @@ def test_chart_bars_prune_bit_and_glance_attach():
     assert only_prune["prune_removed_share_severity"] == "hot"
     assert only_prune["prune_removed_share_warn"] is False
     assert only_prune["prune_candidates"] == 2
+    # Lean under fold — not on primary prune line.
+    assert (
+        only_prune["prune_protect_vs_removed"]
+        == "protect vs removed clash · protect hot · removed hot"
+    )
+    assert only_prune["prune_protect_vs_removed_warn"] is True
+    assert "protect vs removed clash" in only_prune["lean"]
+    assert only_prune["lean_warn"] is True
+
+    healthy = attach_chart_bars_prune_to_glance(
+        chart_price_bars_glance([]),
+        {"removed": 4, "protected": 1, "candidates": 5},
+    )
+    assert healthy["prune_protect_vs_removed"] == (
+        "protect vs removed align · quiet|hot"
+    )
+    assert healthy["prune_protect_vs_removed_warn"] is False
+    assert "protect vs removed align · quiet|hot" in healthy["lean"]
+    assert "protect vs removed" not in healthy["prune_bit"]
 
     with_keep = attach_chart_bars_prune_to_glance(
         chart_price_bars_glance(
@@ -3097,6 +3136,7 @@ def test_chart_bars_prune_bit_and_glance_attach():
     assert with_keep["line"].endswith("bars prune · 2 removed")
     assert with_keep["prune_warn"] is False
     assert with_keep["prune_protect_share_bit"] == ""
+    assert with_keep["prune_protect_vs_removed"] == ""
 
 
 def test_chart_bars_prune_stamp_legacy_quiet(tmp_path: Path):
