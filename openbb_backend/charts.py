@@ -1373,6 +1373,35 @@ def chart_bars_prune_protect_vs_removed_delta(
     return raw, "", "clash · lean · Δ mid", True
 
 
+def chart_bars_prune_protect_vs_removed_delta_lead(
+    delta_pp: float | int | None,
+    delta_severity: str,
+    *,
+    lean_vs_delta: str = "",
+) -> str:
+    """Name which sleeve owns a spoken prune protect vs removed Δ.
+
+    When lean vs Δ already spoke with a Δ (wide|thin) and ±pp ≠ 0,
+    positive ``protect% − removed%`` → ``protect``; negative → ``removed``.
+    Mid-Δ clash / 0pp stay silent. Signed pp alone hid which empty-live
+    GC sleeve owns the spread (Mode A missing vs ready Δ lead / Screener
+    incomplete missing vs present Δ lead / archive + experiment prune Δ
+    lead + portfolio AI speak-both-sides + xang1234). Returns
+    ``protect|removed`` / ``\"\"``. Display only — not a gate.
+    """
+    if not str(lean_vs_delta or "").startswith("align ·"):
+        return ""
+    if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    try:
+        pp = float(delta_pp)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return ""
+    if pp != pp or pp == 0:  # NaN or zero
+        return ""
+    return "protect" if pp > 0 else "removed"
+
+
 def chart_bars_prune_bit(
     removed: object = 0,
     protected: object = 0,
@@ -1493,6 +1522,9 @@ def attach_chart_bars_prune_to_glance(
             protect_pct, rem_pct, lean_bit=lean_bit
         )
     )
+    delta_lead = chart_bars_prune_protect_vs_removed_delta_lead(
+        delta_pp, delta_sev, lean_vs_delta=lean_vs_delta
+    )
     base["prune_bit"] = bit
     base["prune_warn"] = warn
     base["prune_removed"] = rem
@@ -1512,6 +1544,7 @@ def attach_chart_bars_prune_to_glance(
     base["prune_protect_vs_removed_delta_severity"] = delta_sev
     base["prune_protect_vs_removed_lean_vs_delta"] = lean_vs_delta
     base["prune_protect_vs_removed_lean_vs_delta_warn"] = lean_vs_delta_warn
+    base["prune_protect_vs_removed_delta_lead"] = delta_lead
     # Fold-only: absolute+share stay on the primary prune line.
     if lean_bit:
         fold_parts = [lean_bit]
@@ -1520,6 +1553,8 @@ def attach_chart_bars_prune_to_glance(
             fold_parts.append(f"Δ {delta_sev} · {sign}pp")
             if lean_vs_delta:
                 fold_parts.append(f"lean vs Δ {lean_vs_delta}")
+            if delta_lead:
+                fold_parts.append(f"Δ lead · {delta_lead}")
         elif lean_vs_delta:
             fold_parts.append(f"lean vs Δ {lean_vs_delta}")
         fold_lean = " · ".join(fold_parts)

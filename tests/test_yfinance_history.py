@@ -528,6 +528,7 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
         " · removed hot · 67%"
         " · protect vs removed clash · protect ok · removed hot"
         " · Δ wide · -33pp · lean vs Δ align · wide"
+        " · Δ lead · removed"
     )
     # Hot protect + hot removed (1/2=50% each) → lean clash + Δ thin 0pp.
     assert (
@@ -544,6 +545,7 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
         " · removed hot · 80%"
         " · protect vs removed align · quiet|hot"
         " · Δ wide · -60pp · lean vs Δ align · wide"
+        " · Δ lead · removed"
     )
     # Hot protect / quiet removed (4/5=80% · 1/5=20%) → adverse align + Δ wide warn path.
     assert (
@@ -552,6 +554,7 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
         " · removed quiet · 20%"
         " · protect vs removed align · hot|quiet"
         " · Δ wide · +60pp · lean vs Δ align · wide"
+        " · Δ lead · protect"
     )
     # Sole-side → no share (100% implied).
     assert re.experiment_bars_prune_protect_share(2, 0, 2) == (
@@ -602,6 +605,25 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
         lean_bit="protect vs removed align · quiet|hot",
     )
     assert (pp, sev, lvd, warn) == (-60, "wide", "align · wide", False)
+    assert (
+        re.experiment_bars_prune_protect_vs_removed_delta_lead(
+            60, "wide", lean_vs_delta="align · wide"
+        )
+        == "protect"
+    )
+    assert (
+        re.experiment_bars_prune_protect_vs_removed_delta_lead(
+            -60, "wide", lean_vs_delta="align · wide"
+        )
+        == "removed"
+    )
+    assert (
+        re.experiment_bars_prune_protect_vs_removed_delta_lead(
+            0, "thin", lean_vs_delta="align · thin"
+        )
+        == ""
+    )
+    assert re.experiment_bars_prune_protect_vs_removed_delta_lead(60, "wide") == ""
     # Absolute-only path (no candidates) still speaks counts; share uses rem+prot.
     # 33.3−66.7 → −33pp wide; clash lean stays calm on wide (adverse is hot|quiet only).
     assert (
@@ -610,6 +632,7 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
         " · removed hot · 67%"
         " · protect vs removed clash · protect ok · removed hot"
         " · Δ wide · -33pp · lean vs Δ align · wide"
+        " · Δ lead · removed"
     )
 
 
