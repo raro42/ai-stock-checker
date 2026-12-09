@@ -521,9 +521,44 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
     )
     assert re.experiment_bars_prune_bit(0, 0) is None
     assert re.experiment_bars_prune_bit(True, False) is None
+    # Both sleeves → protect share of candidates (1/3≈33% mid).
+    assert (
+        re.experiment_bars_prune_bit(2, 1, 3)
+        == "experiment bars prune · 2 removed · 1 protected · protect · 33%"
+    )
+    # Hot protect share (1/2=50%).
+    assert (
+        re.experiment_bars_prune_bit(1, 1, 2)
+        == "experiment bars prune · 1 removed · 1 protected · protect hot · 50%"
+    )
+    # Quiet protect share (1/5=20%).
+    assert (
+        re.experiment_bars_prune_bit(4, 1, 5)
+        == "experiment bars prune · 4 removed · 1 protected · protect quiet · 20%"
+    )
+    # Sole-side → no share (100% implied).
+    assert re.experiment_bars_prune_protect_share(2, 0, 2) == (
+        "",
+        False,
+        None,
+        "",
+    )
+    assert re.experiment_bars_prune_protect_share(0, 2, 2) == (
+        "",
+        False,
+        None,
+        "",
+    )
+    assert re.experiment_bars_prune_protect_share(True, True, 2) == (
+        "",
+        False,
+        None,
+        "",
+    )
+    # Absolute-only path (no candidates) still speaks counts; share uses rem+prot.
     assert (
         re.experiment_bars_prune_bit(2, 1)
-        == "experiment bars prune · 2 removed · 1 protected"
+        == "experiment bars prune · 2 removed · 1 protected · protect · 33%"
     )
 
 

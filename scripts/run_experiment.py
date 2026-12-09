@@ -72,6 +72,9 @@ DEFAULT_EXPERIMENT_BAR_CACHE_MAX_AGE_SEC = 7 * 24 * 3600
 DEFAULT_EXPERIMENT_BARS_KEEP_DAYS = 14
 EXPERIMENT_BARS_PRUNE_STAMP = ".last_prune"
 EXPERIMENT_BARS_PRUNE_INTERVAL_SEC = 6 * 3600
+# Protected share of aged candidates (Charts prune count≠share peer).
+EXPERIMENT_BARS_PRUNE_PROTECT_SHARE_HOT_PCT = 50.0
+EXPERIMENT_BARS_PRUNE_PROTECT_SHARE_QUIET_PCT = 25.0
 
 
 def make_backtester() -> Backtester:
@@ -336,10 +339,60 @@ def cleanup_old_experiment_bars(
     return out
 
 
+def experiment_bars_prune_protect_share(
+    removed: object = 0,
+    protected: object = 0,
+    candidates: object = 0,
+    *,
+    hot_pct: float = EXPERIMENT_BARS_PRUNE_PROTECT_SHARE_HOT_PCT,
+    quiet_pct: float = EXPERIMENT_BARS_PRUNE_PROTECT_SHARE_QUIET_PCT,
+) -> tuple[str, bool, Optional[float], str]:
+    """Protected sleeve ownership of aged experiment_bars candidates.
+
+    Absolute ``N removed · M protected`` hid whether empty-live preserve
+    dominated the GC set (Charts ``chart_bars_prune_protect_share`` +
+    portfolio AI count≠share peer). Sole-side stays silent — 100% is
+    already implied. Bool counts refuse. Display only; not a gate.
+
+    Returns ``(bit, warn, protect_pct, severity)``.
+    """
+    rem = coerce_nonneg_int(removed)
+    prot = coerce_nonneg_int(protected)
+    cand = coerce_nonneg_int(candidates)
+    rem_n = 0 if rem is None else rem
+    prot_n = 0 if prot is None else prot
+    cand_n = 0 if cand is None else cand
+    if cand_n <= 0:
+        cand_n = rem_n + prot_n
+    if rem_n <= 0 or prot_n <= 0 or cand_n <= 0:
+        return "", False, None, ""
+    pct = 100.0 * float(prot_n) / float(cand_n)
+    try:
+        hot_floor = float(hot_pct)
+    except (TypeError, ValueError):
+        hot_floor = float(EXPERIMENT_BARS_PRUNE_PROTECT_SHARE_HOT_PCT)
+    try:
+        quiet_ceil = float(quiet_pct)
+    except (TypeError, ValueError):
+        quiet_ceil = float(EXPERIMENT_BARS_PRUNE_PROTECT_SHARE_QUIET_PCT)
+    if pct >= hot_floor:
+        return f"protect hot · {pct:.0f}%", True, pct, "hot"
+    if pct <= quiet_ceil:
+        return f"protect quiet · {pct:.0f}%", False, pct, "quiet"
+    return f"protect · {pct:.0f}%", False, pct, ""
+
+
 def experiment_bars_prune_bit(
-    removed: object = 0, protected: object = 0
+    removed: object = 0,
+    protected: object = 0,
+    candidates: object = 0,
 ) -> Optional[str]:
-    """Console speak for last experiment_bars age prune (display only)."""
+    """Console speak for last experiment_bars age prune (display only).
+
+    Speaks ``experiment bars prune · N removed · M protected`` and, when
+    both sleeves spoke, ``protect [hot|quiet] · N%`` of candidates
+    (Charts prune protect-share peer; count≠share). Bool counts refuse.
+    """
     rem = coerce_nonneg_int(removed)
     prot = coerce_nonneg_int(protected)
     rem_n = 0 if rem is None else rem
@@ -351,6 +404,11 @@ def experiment_bars_prune_bit(
         parts.append(f"{rem_n} removed")
     if prot_n > 0:
         parts.append(f"{prot_n} protected")
+    share_bit, _, _, _ = experiment_bars_prune_protect_share(
+        rem_n, prot_n, candidates
+    )
+    if share_bit:
+        parts.append(share_bit)
     return " · ".join(parts)
 
 
@@ -501,7 +559,9 @@ def load_bars(
     prune = maybe_cleanup_old_experiment_bars(DATA_DIR)
     if prune is not None:
         prune_bit = experiment_bars_prune_bit(
-            prune.get("removed"), prune.get("protected")
+            prune.get("removed"),
+            prune.get("protected"),
+            prune.get("candidates"),
         )
         if prune_bit:
             print(prune_bit)
