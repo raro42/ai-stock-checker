@@ -10,6 +10,7 @@ from openbb_backend.desk import (
     screener_zero_result_missing_sleeves,
     screener_zero_result_missing_vs_present_delta,
     screener_zero_result_missing_vs_present_delta_lead,
+    screener_zero_result_missing_vs_present_delta_lead_size,
     screener_zero_result_missing_vs_present_lean,
     screener_zero_result_present_share,
     scan_list_junk_count,
@@ -276,6 +277,9 @@ def test_empty_and_non_mapping():
     assert empty["zero_result_missing_vs_present_lean_vs_delta"] == ""
     assert empty["zero_result_missing_vs_present_lean_vs_delta_warn"] is False
     assert empty["zero_result_missing_vs_present_delta_lead"] == ""
+    assert empty["zero_result_missing_vs_present_delta_lead_size"] is None
+    assert empty["zero_result_missing_vs_present_delta_lead_size_louder_pct"] is None
+    assert empty["zero_result_missing_vs_present_delta_lead_size_quieter_pct"] is None
     assert build_screener_opportunity_counts("bad")["n_total"] == 0
     assert build_screener_opportunity_counts("bad")["n_junk"] == 0
     assert build_screener_opportunity_counts("bad")["weight"] == "row slots"
@@ -509,6 +513,37 @@ def test_screener_zero_result_missing_vs_present_delta_lead_bands():
     )
 
 
+def test_screener_zero_result_missing_vs_present_delta_lead_size_bands():
+    """Mode A Δ lead size peer: lead name ≠ louder÷quieter magnitude."""
+    size, louder, quieter = screener_zero_result_missing_vs_present_delta_lead_size(
+        200.0 / 3, 100.0 / 3, delta_lead="missing"
+    )
+    assert size == 2.0
+    assert louder is not None and quieter is not None
+    assert abs(louder - 200.0 / 3) < 0.1
+    assert abs(quieter - 100.0 / 3) < 0.1
+    # Present owns the spread → same magnitude, quieter is missing%.
+    size, louder, quieter = screener_zero_result_missing_vs_present_delta_lead_size(
+        25.0, 75.0, delta_lead="present"
+    )
+    assert size == 3.0
+    assert louder == 75.0
+    assert quieter == 25.0
+    # All-missing quieter 0% / no lead / bool refuse → silent.
+    assert screener_zero_result_missing_vs_present_delta_lead_size(
+        100.0, 0.0, delta_lead="missing"
+    ) == (None, None, None)
+    assert screener_zero_result_missing_vs_present_delta_lead_size(
+        66.7, 33.3, delta_lead=""
+    ) == (None, None, None)
+    assert screener_zero_result_missing_vs_present_delta_lead_size(
+        True, 33.3, delta_lead="missing"  # type: ignore[arg-type]
+    ) == (None, None, None)
+    assert screener_zero_result_missing_vs_present_delta_lead_size(
+        None, 33.3, delta_lead="missing"
+    ) == (None, None, None)
+
+
 def test_published_empty_speaks_nothing_current():
     """xang1234 #676 + tradermonty #969: empty publish ≠ quiet row slots."""
     c = build_screener_opportunity_counts(
@@ -528,6 +563,7 @@ def test_published_empty_speaks_nothing_current():
     assert c["zero_result_missing_vs_present"] == ""
     assert c["zero_result_missing_vs_present_delta_pp"] is None
     assert c["zero_result_missing_vs_present_delta_lead"] == ""
+    assert c["zero_result_missing_vs_present_delta_lead_size"] is None
     assert c["weight"] == "nothing current · 0 · quiet"
     assert c["weight_core"] == "nothing current · 0 · quiet"
     assert c["weight_lean"] == ""
@@ -550,6 +586,8 @@ def test_published_empty_speaks_nothing_current():
     assert bare["zero_result_missing_vs_present_lean_vs_delta"] == "align · wide"
     assert bare["zero_result_missing_vs_present_lean_vs_delta_warn"] is True
     assert bare["zero_result_missing_vs_present_delta_lead"] == "missing"
+    # All-missing quieter 0% → size silent (Mode A parity).
+    assert bare["zero_result_missing_vs_present_delta_lead_size"] is None
     assert bare["weight_core"] == (
         "nothing current · 0 · incomplete · missing rec · crypto · brk"
         " · hot · 3/3 · vs 0 present · thin · 0%"
@@ -583,6 +621,7 @@ def test_published_empty_speaks_nothing_current():
     assert partial["zero_result_missing_vs_present"] == ""
     assert partial["zero_result_missing_vs_present_delta_pp"] is None
     assert partial["zero_result_missing_vs_present_delta_lead"] == ""
+    assert partial["zero_result_missing_vs_present_delta_lead_size"] is None
     assert partial["weight_lean"] == ""
     assert partial["weight"] == (
         "nothing current · 0 · incomplete · missing crypto · 1/3"
@@ -610,19 +649,35 @@ def test_published_empty_speaks_nothing_current():
     assert two["zero_result_missing_vs_present_lean_vs_delta"] == "align · wide"
     assert two["zero_result_missing_vs_present_lean_vs_delta_warn"] is True
     assert two["zero_result_missing_vs_present_delta_lead"] == "missing"
+    assert two["zero_result_missing_vs_present_delta_lead_size"] == 2.0
+    assert two["zero_result_missing_vs_present_delta_lead_size_louder_pct"] is not None
+    assert abs(
+        two["zero_result_missing_vs_present_delta_lead_size_louder_pct"]
+        - 200.0 / 3
+    ) < 0.1
+    assert two["zero_result_missing_vs_present_delta_lead_size_quieter_pct"] is not None
+    assert abs(
+        two["zero_result_missing_vs_present_delta_lead_size_quieter_pct"]
+        - 100.0 / 3
+    ) < 0.1
     assert two["weight_core"] == (
         "nothing current · 0 · incomplete · missing crypto · brk · hot · 2/3"
         f" · vs 1 present · thin · {two['zero_result_present_share_pct']:g}%"
     )
     dpp = two["zero_result_missing_vs_present_delta_pp"]
+    louder = two["zero_result_missing_vs_present_delta_lead_size_louder_pct"]
+    quieter = two["zero_result_missing_vs_present_delta_lead_size_quieter_pct"]
     assert two["weight_lean"] == (
         "missing vs present align · hot|thin"
         f" · Δ wide · +{dpp:g}pp · lean vs Δ align · wide"
         " · Δ lead · missing"
+        " · Δ lead size · 2×"
+        f" · Δ lead size sides · missing {louder:g}% · present {quieter:g}%"
     )
     assert two["weight"] == f"{two['weight_core']} · {two['weight_lean']}"
+    # Cap-4 inventory + overflow; size/sides land in ``+2``.
     assert two["weight_lean_meta"] == (
-        "align · wide · missing · Δ · lean · lead"
+        "align · wide · missing · Δ · lean · lead · +2"
     )
 
 

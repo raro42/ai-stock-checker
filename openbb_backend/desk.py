@@ -2856,6 +2856,43 @@ def screener_zero_result_missing_vs_present_delta_lead(
     return "missing" if pp > 0 else "present"
 
 
+def screener_zero_result_missing_vs_present_delta_lead_size(
+    missing_share_pct: float | int | None,
+    present_share_pct: float | int | None,
+    *,
+    delta_lead: str = "",
+) -> tuple[float | None, float | None, float | None]:
+    """How many times louder owns quieter after incomplete Δ lead.
+
+    When ``delta_lead`` already spoke (``missing|present``) and both
+    shares are known, ``Δ lead size · N×`` is louder%÷quieter%; zero
+    quieter (all-missing) stays silent. Lead name ≠ magnitude (Mode A
+    missing vs ready Δ lead size / Screener unique↔dup Δ lead size +
+    portfolio AI count≠share + xang1234). Returns
+    ``(size, louder_pct, quieter_pct)`` or ``(None, None, None)``.
+    Display only — not a gate.
+    """
+    if str(delta_lead or "").strip().casefold() not in {"missing", "present"}:
+        return None, None, None
+    # Refuse bool — float(True)→1.0 cannot invent a size ratio.
+    if isinstance(missing_share_pct, bool) or isinstance(
+        present_share_pct, bool
+    ):
+        return None, None, None
+    try:
+        miss = float(missing_share_pct)  # type: ignore[arg-type]
+        present = float(present_share_pct)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None, None, None
+    if miss != miss or present != present:  # NaN
+        return None, None, None
+    louder = max(miss, present)
+    quieter = min(miss, present)
+    if quieter <= 0:
+        return None, None, None
+    return round(louder / quieter, 2), louder, quieter
+
+
 def build_screener_opportunity_counts(
     opportunities: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
@@ -2952,9 +2989,13 @@ def build_screener_opportunity_counts(
     spoke, also ``Δ [wide|thin] · ±Npp`` + ``lean vs Δ align · wide|thin``
     / ``clash · lean · Δ mid`` (Mode A missing vs ready share Δ peer;
     lean labels ≠ how far the shares sit; adverse ``hot|thin`` + wide
-    warns). When lean vs Δ already spoke with a non-zero wide|thin Δ,
+    warns).     When lean vs Δ already spoke with a non-zero wide|thin Δ,
     also ``Δ lead · missing|present`` (Mode A missing vs ready Δ lead
-    peer; ±sign ≠ which empty-Total sleeve owns the spread). Display only.
+    peer; ±sign ≠ which empty-Total sleeve owns the spread). When Δ lead
+    already spoke and quieter% > 0, also ``Δ lead size · N×`` + named
+    sides ``missing|present N% · present|missing M%`` (Mode A / unique↔dup
+    Δ lead size peer; lead name ≠ magnitude; all-missing quieter silent).
+    Display only.
     """
     empty = {
         "n_rec": 0,
@@ -2981,6 +3022,9 @@ def build_screener_opportunity_counts(
         "zero_result_missing_vs_present_lean_vs_delta": "",
         "zero_result_missing_vs_present_lean_vs_delta_warn": False,
         "zero_result_missing_vs_present_delta_lead": "",
+        "zero_result_missing_vs_present_delta_lead_size": None,
+        "zero_result_missing_vs_present_delta_lead_size_louder_pct": None,
+        "zero_result_missing_vs_present_delta_lead_size_quieter_pct": None,
         "n_junk_rec": 0,
         "n_junk_crypto": 0,
         "n_junk_brk": 0,
@@ -3111,6 +3155,13 @@ def build_screener_opportunity_counts(
     zero_result_missing_vs_present_lean_vs_delta = ""
     zero_result_missing_vs_present_lean_vs_delta_warn = False
     zero_result_missing_vs_present_delta_lead = ""
+    zero_result_missing_vs_present_delta_lead_size: float | None = None
+    zero_result_missing_vs_present_delta_lead_size_louder_pct: float | None = (
+        None
+    )
+    zero_result_missing_vs_present_delta_lead_size_quieter_pct: float | None = (
+        None
+    )
     tone = "flat"
     if overlap and n_total > 0:
         unique_share_pct = round(100.0 * n_unique / n_total, 1)
@@ -3315,6 +3366,15 @@ def build_screener_opportunity_counts(
                         ),
                     )
                 )
+                (
+                    zero_result_missing_vs_present_delta_lead_size,
+                    zero_result_missing_vs_present_delta_lead_size_louder_pct,
+                    zero_result_missing_vs_present_delta_lead_size_quieter_pct,
+                ) = screener_zero_result_missing_vs_present_delta_lead_size(
+                    zero_result_missing_share_pct,
+                    zero_result_present_share_pct,
+                    delta_lead=zero_result_missing_vs_present_delta_lead,
+                )
         reason_bit = f" · {zero_result_reason}" if zero_result_reason else ""
         if zero_result_missing:
             reason_bit += f" · missing {zero_result_missing}"
@@ -3364,6 +3424,31 @@ def build_screener_opportunity_counts(
                 lean_bits.append(
                     f"Δ lead · {zero_result_missing_vs_present_delta_lead}"
                 )
+            if zero_result_missing_vs_present_delta_lead_size is not None:
+                lean_bits.append(
+                    "Δ lead size · "
+                    f"{zero_result_missing_vs_present_delta_lead_size:g}×"
+                )
+            if (
+                zero_result_missing_vs_present_delta_lead_size_louder_pct
+                is not None
+                and zero_result_missing_vs_present_delta_lead_size_quieter_pct
+                is not None
+                and zero_result_missing_vs_present_delta_lead
+                in {"missing", "present"}
+            ):
+                d_other = (
+                    "present"
+                    if zero_result_missing_vs_present_delta_lead == "missing"
+                    else "missing"
+                )
+                lean_bits.append(
+                    "Δ lead size sides · "
+                    f"{zero_result_missing_vs_present_delta_lead} "
+                    f"{zero_result_missing_vs_present_delta_lead_size_louder_pct:g}%"
+                    f" · {d_other} "
+                    f"{zero_result_missing_vs_present_delta_lead_size_quieter_pct:g}%"
+                )
         weight_lean = " · ".join(lean_bits)
         weight = (
             f"{weight_core} · {weight_lean}" if weight_lean else weight_core
@@ -3392,6 +3477,9 @@ def build_screener_opportunity_counts(
         zero_result_missing_vs_present_lean_vs_delta = ""
         zero_result_missing_vs_present_lean_vs_delta_warn = False
         zero_result_missing_vs_present_delta_lead = ""
+        zero_result_missing_vs_present_delta_lead_size = None
+        zero_result_missing_vs_present_delta_lead_size_louder_pct = None
+        zero_result_missing_vs_present_delta_lead_size_quieter_pct = None
     junk_share_pct: float | None = None
     junk_share_severity = ""
     ok_share_pct: float | None = None
@@ -3993,6 +4081,15 @@ def build_screener_opportunity_counts(
         ),
         "zero_result_missing_vs_present_delta_lead": (
             zero_result_missing_vs_present_delta_lead
+        ),
+        "zero_result_missing_vs_present_delta_lead_size": (
+            zero_result_missing_vs_present_delta_lead_size
+        ),
+        "zero_result_missing_vs_present_delta_lead_size_louder_pct": (
+            zero_result_missing_vs_present_delta_lead_size_louder_pct
+        ),
+        "zero_result_missing_vs_present_delta_lead_size_quieter_pct": (
+            zero_result_missing_vs_present_delta_lead_size_quieter_pct
         ),
         "tone": tone,
         "weight": weight,
