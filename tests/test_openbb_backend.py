@@ -1492,6 +1492,113 @@ def test_root_redirect_mode_a_account_preserve(tmp_path: Path, monkeypatch):
     assert "paper · account anna" in land.text
 
 
+def test_openbb_widgets_mode_a_account_ledger_dual_path(
+    tmp_path: Path, monkeypatch
+):
+    """FinRobot / Mode A: OpenBB portfolio/trades/?health honor ?account=.
+
+    Charts API already dual-pathed named ledgers; Workspace widgets still
+    read legacy root only — so a friend watching anna on desk saw MSFT on
+    OpenBB. Opportunities stay shared archive (not asserted here).
+    """
+    from stock_checker.paper_accounts import ensure_account_ledger
+
+    _seed_portfolio(tmp_path)
+    # Distinct legacy root so a wrong path cannot look like anna.
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 50000,
+                "holdings": {"MSFT": 5},
+                "avg_buy_price": {"MSFT": 200},
+                "total_fees_paid": 2,
+                "last_updated": "2026-12-10T12:00:00",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-12-10 10:00:00",
+                "type": "BUY",
+                "symbol": "MSFT",
+                "quantity": 5,
+                "price": 200,
+                "commission": 2,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    ensure_account_ledger(tmp_path, "anna")
+    anna = tmp_path / "accounts" / "anna"
+    (anna / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 90000,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 100},
+                "total_fees_paid": 1,
+                "last_updated": "2026-12-10T12:00:00",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (anna / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-12-10 09:00:00",
+                "type": "BUY",
+                "symbol": "AAPL",
+                "quantity": 10,
+                "price": 100,
+                "commission": 1,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+
+    root_rows = client.get("/portfolio_table").json()
+    assert root_rows[0]["symbol"] == "MSFT"
+    anna_rows = client.get("/portfolio_table?account=anna").json()
+    assert anna_rows[0]["symbol"] == "AAPL"
+    assert anna_rows[0]["cost_basis"] == 1000.0
+
+    root_md = client.get("/portfolio_markdown").text
+    assert "**Book:** account" not in root_md
+    assert "€50,000.00" in root_md  # legacy cash
+    anna_md = client.get("/portfolio_markdown?account=anna").text
+    assert "**Book:** account anna" in anna_md
+    assert "€90,000.00" in anna_md
+    assert "€50,000.00" not in anna_md
+
+    root_trades = client.get("/trades_table").json()
+    assert root_trades[0]["symbol"] == "MSFT"
+    anna_trades = client.get("/trades_table?account=anna").json()
+    assert anna_trades[0]["symbol"] == "AAPL"
+
+    root_h = client.get("/health").json()
+    assert root_h["ok"] is True
+    assert "account" not in root_h
+    assert root_h["portfolio_exists"] is True
+    anna_h = client.get("/health?account=anna").json()
+    assert anna_h["ok"] is True
+    assert anna_h["account"] == "anna"
+    assert anna_h["portfolio_exists"] is True
+
+    bad = client.get("/portfolio_table?account=BAD!")
+    assert bad.status_code == 400
+
+
 def test_desk_scan_log_mode_a_account_preserve(tmp_path: Path, monkeypatch):
     """FinRobot / Mode A: scan-log + Breadth day links keep ?account=."""
     from stock_checker.paper_accounts import ensure_account_ledger

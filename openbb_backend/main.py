@@ -257,9 +257,36 @@ def _coerce_trades_limit(
     return n
 
 
-def _load_trades(limit: object = DEFAULT_OPENBB_TRADES_LIMIT) -> List[Dict]:
+def _normalize_widget_account(account: object = "") -> str:
+    """Mode A account id for OpenBB widgets; invalid → 400 (desk parity).
+
+    Direct unit-test calls may pass a FastAPI ``Query()`` default object
+    when kwargs are omitted — treat non-str as legacy root (empty).
+    """
+    from stock_checker.paper_accounts import AccountIdError, normalize_account_id
+
+    raw = account if isinstance(account, str) else ""
+    try:
+        return normalize_account_id(raw)
+    except AccountIdError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _widget_ledger_dir(account: object = "") -> Path:
+    """Portfolio/trades dir for OpenBB widgets (root when account empty)."""
+    from stock_checker.paper_accounts import ledger_dir
+
+    return ledger_dir(DATA_DIR, _normalize_widget_account(account))
+
+
+def _load_trades(
+    limit: object = DEFAULT_OPENBB_TRADES_LIMIT,
+    *,
+    account: object = "",
+) -> List[Dict]:
     lim = _coerce_trades_limit(limit)
-    rows, _meta = load_jsonl_checked(DATA_DIR / "trades.jsonl")
+    ledger = _widget_ledger_dir(account)
+    rows, _meta = load_jsonl_checked(ledger / "trades.jsonl")
     return rows[-lim:]
 
 
@@ -751,14 +778,22 @@ def apps():
 
 
 @app.get("/portfolio_table")
-def portfolio_table(x_api_key: Optional[str] = Header(default=None, alias="X-API-KEY")):
+def portfolio_table(
+    account: str = Query(default=""),
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-KEY"),
+):
     """Holdings table for OpenBB.
 
     tradermonty #700/#655 + desk Overview: bool/gap qty·avg must not invent
     1-share / €1 cost rows (``True→1.0``).
+
+    Mode A: ``?account=`` selects ``accounts/<id>/`` ledger (Charts API peer);
+    bare path stays legacy root.
     """
     _check_key(x_api_key)
-    portfolio = _load_json(DATA_DIR / "portfolio.json", {})
+    aid = _normalize_widget_account(account)
+    ledger = _widget_ledger_dir(aid)
+    portfolio = _load_json(ledger / "portfolio.json", {})
     holdings = portfolio.get("holdings") or {}
     if not isinstance(holdings, dict):
         holdings = {}
@@ -788,6 +823,7 @@ def portfolio_table(x_api_key: Optional[str] = Header(default=None, alias="X-API
 
 @app.get("/portfolio_markdown")
 def portfolio_markdown(
+    account: str = Query(default=""),
     x_api_key: Optional[str] = Header(default=None, alias="X-API-KEY"),
 ):
     """Markdown summary of paper portfolio health.
@@ -798,10 +834,15 @@ def portfolio_markdown(
     xang1234 #772 incomplete-denom: bool/gap cash → Cash/Approx equity ``n/a``
     (never invent calm €0 cash + holdings-only equity as a complete book;
     Overview weight%/Charts allocation peer). Honest ``cash=0`` still sums.
+
+    Mode A: ``?account=`` selects named ledger (Charts API peer); bare stays
+    legacy root.
     """
     _check_key(x_api_key)
-    portfolio = _load_json(DATA_DIR / "portfolio.json", {})
-    trades = _load_trades(5000)
+    aid = _normalize_widget_account(account)
+    ledger = _widget_ledger_dir(aid)
+    portfolio = _load_json(ledger / "portfolio.json", {})
+    trades = _load_trades(5000, account=aid)
     sells = [t for t in trades if t.get("type") == "SELL"]
     raw_fees = portfolio.get("total_fees_paid")
     if raw_fees is None:
@@ -869,9 +910,10 @@ def portfolio_markdown(
             initial_s = "n/a"
         approx_line = "n/a"
 
+    book_line = f"- **Book:** account {aid}\n" if aid else ""
     md = f"""# Paper Portfolio
 
-- **Initial capital:** {initial_s}
+{book_line}- **Initial capital:** {initial_s}
 - **Cash:** {cash_s}
 - **Holdings (cost basis):** €{cost:,.2f}
 - **Approx equity:** {approx_line}
@@ -889,6 +931,7 @@ def portfolio_markdown(
 @app.get("/trades_table")
 def trades_table(
     limit: int = Query(40, ge=1, le=200),
+    account: str = Query(default=""),
     x_api_key: Optional[str] = Header(default=None, alias="X-API-KEY"),
 ):
     """Recent trades table.
@@ -896,10 +939,14 @@ def trades_table(
     tradermonty #700/#655 + desk Recent fills: bool/gap/0 qty·price or bad
     commission/P&L must not invent 1-share / €1 / flat +€1 Workspace rows
     (``True→1.0``). Damaged rows stay visible with nulls + ``fill_ok=False``.
+
+    Mode A: ``?account=`` selects named trades.jsonl (Charts API peer); bare
+    stays legacy root. Opportunities widget stays shared archive.
     """
     _check_key(x_api_key)
+    aid = _normalize_widget_account(account)
     rows = []
-    for t in reversed(_load_trades(limit)):
+    for t in reversed(_load_trades(limit, account=aid)):
         if not isinstance(t, dict):
             continue
         qty_ok = long_only_quantity_ok(t.get("quantity"))
@@ -1001,12 +1048,22 @@ def opportunities_markdown(
 
 
 @app.get("/health")
-def health():
-    ledger = build_ledger_health(DATA_DIR)
-    return {
+def health(account: str = Query(default="")):
+    """Liveness + ledger parse glance.
+
+    Mode A: ``?account=`` checks named book health; bare stays legacy root.
+    Opportunities / scan archive stay shared (not reported here).
+    """
+    aid = _normalize_widget_account(account)
+    book = _widget_ledger_dir(aid)
+    ledger = build_ledger_health(book)
+    out: Dict[str, Any] = {
         "ok": True,
         "time": datetime.utcnow().isoformat() + "Z",
-        "portfolio_exists": (DATA_DIR / "portfolio.json").exists(),
+        "portfolio_exists": (book / "portfolio.json").exists(),
         "ledger": ledger.get("line") or "ledger none",
         "ledger_severity": ledger.get("severity") or "",
     }
+    if aid:
+        out["account"] = aid
+    return out
