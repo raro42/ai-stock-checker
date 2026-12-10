@@ -1428,6 +1428,10 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
     assert 'stamp === "thin"' in desk_js
     # Stamp-miss ownership · thin must not double-append · thin beside agree.
     assert "ownHasThin" in desk_js
+    # Mode A: countdown reload must keep ?account= (Ops Save parity).
+    assert "function reloadSafe(" in desk_js
+    assert "window.location.search" in desk_js
+    assert "path + search" in desk_js
 
 
 def test_desk_config_api_put_stamp_miss_ownership_thin(

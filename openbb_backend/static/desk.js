@@ -337,11 +337,15 @@
   }
 
   function reloadSafe() {
+    // FinRobot / Mode A: keep ?account= (and the rest of the query) so a
+    // 5m refresh cannot bounce a named book back to legacy root — Ops Save
+    // already preserves viewing via opsConfigUrl; countdown must match.
     var path = window.location.pathname || "/desk";
     if (path.indexOf("/desk") !== 0) {
       path = "/desk";
     }
-    window.location.assign(path);
+    var search = window.location.search || "";
+    window.location.assign(path + search);
   }
 
   paint();
