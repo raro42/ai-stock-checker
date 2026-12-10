@@ -15,7 +15,7 @@
   {% endif %}
   {{ scan_freshness(snap) }}
   <p class="sysline">
-    <a href="/desk/breadth">← Back to Breadth</a>
+    <a href="{{ '/desk/breadth'|desk_href(snap.account_id) }}">← Back to Breadth</a>
     {% if archive_file %} · file {{ archive_file }}{% endif %}
   </p>
 </header>

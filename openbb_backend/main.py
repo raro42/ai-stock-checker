@@ -200,6 +200,16 @@ def _format_px(value: Any) -> str:
 
 templates.env.filters["px"] = _format_px
 
+
+def _desk_href(path: str, account_id: str = "") -> str:
+    """Jinja: keep Mode A ?account= on footer/glance desk links."""
+    from stock_checker.paper_accounts import desk_account_href
+
+    return desk_account_href(path, account_id)
+
+
+templates.env.filters["desk_href"] = _desk_href
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[

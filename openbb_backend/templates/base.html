@@ -87,9 +87,9 @@
         {% endif %}
       </div>
       <nav class="foot-nav" aria-label="Quick links">
-        <a href="/desk/ops">Runtime status</a>
-        <a href="/desk/screener">Screener</a>
-        <a href="/desk/book">Holdings &amp; fills</a>
+        <a href="{{ '/desk/ops'|desk_href(snap.account_id) }}">Runtime status</a>
+        <a href="{{ '/desk/screener'|desk_href(snap.account_id) }}">Screener</a>
+        <a href="{{ '/desk/book'|desk_href(snap.account_id) }}">Holdings &amp; fills</a>
       </nav>
     </footer>
   </div>

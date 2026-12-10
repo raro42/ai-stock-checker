@@ -96,6 +96,31 @@ def normalize_account_id(raw: str | None) -> str:
     return text
 
 
+def desk_account_href(path: str, account_id: str = "") -> str:
+    """Stamp Mode A ``?account=`` onto a desk path (hash stays after query).
+
+    Footer / glance deep-links used to drop viewing and bounce friends to
+    legacy root after Ops Save + countdown already preserved ``?account=``.
+    Idempotent when the path already carries any ``account=``; static assets
+    are left alone. Invalid ids leave the path unchanged (fail-open).
+    """
+    text = str(path or "").strip()
+    if not text or text.startswith("/desk/static"):
+        return text
+    try:
+        aid = normalize_account_id(account_id)
+    except AccountIdError:
+        return text
+    if not aid:
+        return text
+    base, hash_sep, frag = text.partition("#")
+    if "account=" in base:
+        return text
+    joiner = "&" if "?" in base else "?"
+    stamped = f"{base}{joiner}account={aid}"
+    return f"{stamped}#{frag}" if hash_sep else stamped
+
+
 def ledger_dir(data_dir: Path | str, account_id: str = "") -> Path:
     """Portfolio/trades directory for an account (root when id is empty)."""
     root = Path(data_dir)

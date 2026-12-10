@@ -1342,6 +1342,16 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
     assert resp.status_code == 200
     assert "ops shared · viewing anna" in resp.text
     assert "ops-ownership warn" in resp.text
+    # Footer quick links must keep Mode A viewing (countdown / Ops Save parity).
+    assert 'href="/desk/ops?account=anna"' in resp.text
+    assert 'href="/desk/screener?account=anna"' in resp.text
+    assert 'href="/desk/book?account=anna"' in resp.text
+    home = client.get("/desk?account=anna")
+    assert home.status_code == 200
+    # Glance deep-links stamp account before #fragment when the strip renders.
+    assert "desk_href" not in home.text  # filter applied, not leaked
+    if "pretrade-glance-link" in home.text:
+        assert 'href="/desk?account=anna"' in home.text
     cfg = client.get("/desk/api/config?account=anna")
     assert cfg.status_code == 200
     body = cfg.json()

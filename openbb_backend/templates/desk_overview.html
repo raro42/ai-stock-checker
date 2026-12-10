@@ -91,7 +91,7 @@
   <div class="strip-unreal">
     <span class="k">Unrealized</span>
     <span class="v {% if snap.unrealized_total is none %}{% elif snap.unrealized_total >= 0 %}up{% else %}down{% endif %}">
-      <a class="unreal-link" href="/desk/charts#ch-unreal"
+      <a class="unreal-link" href="{{ '/desk/charts#ch-unreal'|desk_href(snap.account_id) }}"
          title="Open unrealized P&amp;L chart">
         {% if snap.unrealized_total is none %}n/a{% else %}€{{ "{:+,.2f}".format(snap.unrealized_total) }}{% endif %}
         <small>{% if snap.unrealized_pct is none %}n/a{% else %}{{ "%+.2f"|format(snap.unrealized_pct) }}%{% endif %}</small>
@@ -470,7 +470,7 @@
     </li>
     {% endfor %}
   </ul>
-  <p class="sub"><a href="/desk/book">Full book &amp; fills →</a></p>
+  <p class="sub"><a href="{{ '/desk/book'|desk_href(snap.account_id) }}">Full book &amp; fills →</a></p>
   {% else %}
   <p class="empty">No open positions.</p>
   {% endif %}
@@ -496,7 +496,7 @@
     </li>
     {% endfor %}
   </ul>
-  <p class="sub"><a href="/desk/screener">Open screener →</a></p>
+  <p class="sub"><a href="{{ '/desk/screener'|desk_href(snap.account_id) }}">Open screener →</a></p>
   {% else %}
   <p class="empty">No scan archive yet.</p>
   {% endif %}

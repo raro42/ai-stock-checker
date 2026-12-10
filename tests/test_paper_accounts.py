@@ -16,6 +16,7 @@ from stock_checker.paper_accounts import (
     account_ledger_status,
     account_switcher_options,
     build_leaderboard,
+    desk_account_href,
     equity_cost_sort_key,
     ensure_account_ledger,
     leaderboard_absent_vs_damaged_delta,
@@ -59,6 +60,33 @@ def test_normalize_account_id() -> None:
         normalize_account_id("Anna!")
     with pytest.raises(AccountIdError):
         normalize_account_id("1bad")
+
+
+def test_desk_account_href() -> None:
+    """FinRobot viewing: stamp ?account= before #fragment; leave legacy alone."""
+    assert desk_account_href("/desk/ops", "") == "/desk/ops"
+    assert desk_account_href("/desk/ops", "anna") == "/desk/ops?account=anna"
+    assert (
+        desk_account_href("/desk/ops#soft-h", "anna")
+        == "/desk/ops?account=anna#soft-h"
+    )
+    assert (
+        desk_account_href("/desk/ops?dry_run=1", "anna")
+        == "/desk/ops?dry_run=1&account=anna"
+    )
+    # Idempotent when already stamped (any account=).
+    assert (
+        desk_account_href("/desk/ops?account=anna", "anna")
+        == "/desk/ops?account=anna"
+    )
+    assert (
+        desk_account_href("/desk/ops?account=ben#x", "anna")
+        == "/desk/ops?account=ben#x"
+    )
+    assert desk_account_href("/desk/static/desk.js", "anna") == (
+        "/desk/static/desk.js"
+    )
+    assert desk_account_href("/desk/ops", "Anna!") == "/desk/ops"
 
 
 def test_ledger_dir_and_ensure(tmp_path: Path) -> None:

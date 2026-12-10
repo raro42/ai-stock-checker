@@ -19,7 +19,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="breadth-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="breadth-glance-link" href="/desk/breadth">Full breadth →</a>
+    <a class="breadth-glance-link" href="{{ '/desk/breadth'|desk_href(snap.account_id) }}">Full breadth →</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -90,7 +90,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="pretrade-glance-body">{{ glance.notes|join("; ") if glance.notes else glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="pretrade-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="pretrade-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -119,7 +119,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="soft-allow-glance-body">{{ body_line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="soft-allow-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="soft-allow-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   {% if soft_lean %}
   <details class="soft-allow-lean{% if soft_lean_warn %} warn{% endif %}"{% if soft_lean_warn %} open{% endif %}>
@@ -153,7 +153,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="mark-coverage-glance-body">{{ glance.bit_core or glance.line or glance.bit }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="mark-coverage-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="mark-coverage-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   {% if mix_lean %}
   <details class="mark-coverage-out-mix-lean{% if mix_lean_warn %} warn{% endif %}"{% if mix_lean_warn %} open{% endif %}>
@@ -187,7 +187,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="ledger-health-glance-body">{{ glance.line or glance.bit }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="ledger-health-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="ledger-health-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   {% if ledger_lean %}
   <details class="ledger-short-lean{% if ledger_lean_warn %} warn{% endif %}"{% if ledger_lean_warn %} open{% endif %}>
@@ -220,7 +220,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="book-risk-glance-body{% if glance.concentration_warn %} warn{% endif %}">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="book-risk-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="book-risk-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -245,7 +245,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="entry-gates-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="entry-gates-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="entry-gates-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -270,7 +270,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="calm-streak-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="calm-streak-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="calm-streak-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   {% set sleeve_lean = glance.window_a_sleeve_lean|default('') %}
   {% if sleeve_lean %}
@@ -304,7 +304,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="promote-ab-glance-body">{{ glance.summary_line or glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="promote-ab-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="promote-ab-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   {% set sleeve_lean = glance.a_sleeve_lean|default('') %}
   {% if sleeve_lean %}
@@ -421,7 +421,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="crypto-policy-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="crypto-policy-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="crypto-policy-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -446,7 +446,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="exit-policy-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="exit-policy-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="exit-policy-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -471,7 +471,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="earnings-blackout-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="earnings-blackout-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="earnings-blackout-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -496,7 +496,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="ai-mode-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="ai-mode-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="ai-mode-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -521,7 +521,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="ai-roles-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="ai-roles-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="ai-roles-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -546,7 +546,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="laya-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="laya-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="laya-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -571,7 +571,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="ai-debate-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="ai-debate-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="ai-debate-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -596,7 +596,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="ai-validate-scope-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="ai-validate-scope-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="ai-validate-scope-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -621,7 +621,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="session-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="session-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="session-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -648,7 +648,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="equity-hours-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="equity-hours-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="equity-hours-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   {% if glance.venue_chips_line %}
   <p class="equity-hours-venue-chips" aria-label="Venue session chips">
@@ -699,7 +699,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="breakout-guard-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="breakout-guard-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="breakout-guard-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -724,7 +724,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="loss-rotation-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="loss-rotation-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="loss-rotation-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -749,7 +749,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="stale-rotation-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="stale-rotation-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="stale-rotation-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -775,7 +775,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="book-posture-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="book-posture-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="book-posture-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -800,7 +800,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="junk-filter-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="junk-filter-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="junk-filter-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -845,7 +845,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="universe-discovery-glance-body">{{ body_line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="universe-discovery-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="universe-discovery-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   {% if mix_lean %}
   <details class="universe-mix-lean{% if mix_warn %} warn{% endif %}"{% if mix_warn %} open{% endif %}>
@@ -906,7 +906,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="atr-display-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="atr-display-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="atr-display-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -931,7 +931,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="entry-slots-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="entry-slots-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="entry-slots-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -956,7 +956,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="promote-contract-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="promote-contract-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="promote-contract-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -981,7 +981,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="gate-roles-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="gate-roles-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="gate-roles-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -1006,7 +1006,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="gate-params-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="gate-params-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="gate-params-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -1031,7 +1031,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="book-limits-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="book-limits-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="book-limits-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -1056,7 +1056,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="rebuy-cooldown-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="rebuy-cooldown-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="rebuy-cooldown-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -1081,7 +1081,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="daily-loss-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="daily-loss-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="daily-loss-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -1109,7 +1109,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="concentration-glance-body{% if glance.warn %} warn{% endif %}">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="concentration-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="concentration-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   {% if conc_lean %}
   <details class="concentration-funds-lean{% if conc_lean_warn %} warn{% endif %}"{% if conc_lean_warn %} open{% endif %}>
@@ -1144,7 +1144,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="listed-fund-overlap-glance-body{% if glance.warn %} warn{% endif %}">{{ body_line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="listed-fund-overlap-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="listed-fund-overlap-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   {% if funds_lean %}
   <details class="listed-fund-overlap-lean{% if funds_lean_warn %} warn{% endif %}"{% if funds_lean_warn %} open{% endif %}>
@@ -1175,7 +1175,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="post-sl-cooldown-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="post-sl-cooldown-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="post-sl-cooldown-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -1200,7 +1200,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="loop-cadence-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="loop-cadence-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="loop-cadence-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -1229,7 +1229,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="improve-tick-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="improve-tick-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="improve-tick-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   {% if improve_lean %}
   <details class="improve-tick-lean{% if improve_lean_warn %} warn{% endif %}"{% if improve_lean_open %} open{% endif %}>
@@ -1260,7 +1260,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="fee-allowance-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="fee-allowance-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="fee-allowance-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -1284,7 +1284,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="fee-burn-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="fee-burn-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="fee-burn-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -1307,7 +1307,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="stuck-capital-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="stuck-capital-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="stuck-capital-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -1331,7 +1331,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="min-hold-lock-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="min-hold-lock-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="min-hold-lock-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>
@@ -1359,7 +1359,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="postmortem-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="postmortem-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="postmortem-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   {% if postmortem_lean %}
   <details class="postmortem-unmatched-lean{% if postmortem_lean_warn %} warn{% endif %}"{% if postmortem_lean_warn %} open{% endif %}>
@@ -1391,7 +1391,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <span class="next-buy-glance-body">{{ glance.line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <a class="next-buy-glance-link" href="{{ link_href }}">{{ link_label }}</a>
+    <a class="next-buy-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
   <p class="sub">{{ sub }}</p>
 </section>

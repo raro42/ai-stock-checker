@@ -376,7 +376,7 @@
     </li>
     {% endfor %}
   </ul>
-  <p class="sub"><a href="/desk/screener">Full screener →</a></p>
+  <p class="sub"><a href="{{ '/desk/screener'|desk_href(snap.account_id) }}">Full screener →</a></p>
   {% else %}
   <p class="empty">No opportunity archive yet — wait for the next scanner pass.</p>
   {% endif %}
