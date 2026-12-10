@@ -1630,6 +1630,7 @@ def test_yahoo_empty_survivors_coverage_quiet_vs_incomplete():
         yahoo_empty_survivors_missing_screens,
         yahoo_empty_survivors_missing_share,
         yahoo_empty_survivors_missing_vs_present_delta,
+        yahoo_empty_survivors_missing_vs_present_delta_lead,
         yahoo_empty_survivors_missing_vs_present_lean,
         yahoo_empty_survivors_present_share,
     )
@@ -1739,6 +1740,44 @@ def test_yahoo_empty_survivors_coverage_quiet_vs_incomplete():
     assert yahoo_empty_survivors_missing_vs_present_delta(
         100.0, False, lean_bit=lean_hot_thin
     ) == (None, "", "", False)
+    # Screener / Mode A Δ lead: signed ±pp ≠ which sleeve owns the spread.
+    assert (
+        yahoo_empty_survivors_missing_vs_present_delta_lead(
+            100.0, "wide", lean_vs_delta="align · wide"
+        )
+        == "missing"
+    )
+    assert (
+        yahoo_empty_survivors_missing_vs_present_delta_lead(
+            -100.0, "wide", lean_vs_delta="align · wide"
+        )
+        == "present"
+    )
+    assert (
+        yahoo_empty_survivors_missing_vs_present_delta_lead(
+            0.0, "thin", lean_vs_delta="align · thin"
+        )
+        == ""
+    )
+    assert (
+        yahoo_empty_survivors_missing_vs_present_delta_lead(
+            15.0, "", lean_vs_delta="clash · lean · Δ mid"
+        )
+        == ""
+    )
+    # Bool refuse — True→1pp cannot invent Δ lead · missing.
+    assert (
+        yahoo_empty_survivors_missing_vs_present_delta_lead(
+            True, "wide", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    assert (
+        yahoo_empty_survivors_missing_vs_present_delta_lead(
+            100.0, "wide", lean_vs_delta=""
+        )
+        == ""
+    )
 
 
 def test_yahoo_keep_prior_severity_cold_thin_ok():

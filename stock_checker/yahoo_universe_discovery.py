@@ -2893,6 +2893,38 @@ def yahoo_empty_survivors_missing_vs_present_delta(
     return delta_pp, "", "clash · lean · Δ mid", True
 
 
+def yahoo_empty_survivors_missing_vs_present_delta_lead(
+    delta_pp: float | int | None,
+    delta_severity: object,
+    *,
+    lean_vs_delta: str = "",
+) -> str:
+    """Name which sleeve owns a spoken incomplete missing vs present Δ.
+
+    When lean vs Δ already spoke with a Δ (wide|thin) and ±pp ≠ 0,
+    positive ``missing% − present%`` → ``missing``; negative → ``present``.
+    Mid-Δ clash / 0pp stay silent. Signed pp alone hid which empty-screens
+    sleeve owns the spread (Screener incomplete / Mode A missing vs ready
+    Δ lead + portfolio AI speak-both-sides + xang1234). Refuse bool —
+    ``True→1pp`` cannot invent lead. Returns ``missing|present`` / ``\"\"``.
+    Display only — not a gate.
+    """
+    if not str(lean_vs_delta or "").startswith("align ·"):
+        return ""
+    if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    # Refuse bool — float(True)→1.0 cannot invent Δ lead · missing.
+    if isinstance(delta_pp, bool):
+        return ""
+    try:
+        pp = float(delta_pp)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return ""
+    if pp != pp or pp == 0:  # NaN or zero
+        return ""
+    return "missing" if pp > 0 else "present"
+
+
 def count_yahoo_mover_sleeve_counts(stocks: Any) -> tuple[int, int]:
     """``(us_n, xetra_n)`` yahoo_mover rows by equity venue.
 

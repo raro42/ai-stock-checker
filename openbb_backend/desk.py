@@ -30498,6 +30498,7 @@ def build_universe_discovery_glance(
         yahoo_empty_survivors_present_share,
         yahoo_empty_survivors_missing_vs_present_lean,
         yahoo_empty_survivors_missing_vs_present_delta,
+        yahoo_empty_survivors_missing_vs_present_delta_lead,
         YAHOO_EMPTY_MISSING_SCREEN_N,
         yahoo_fail_plan_held,
         yahoo_fail_retry_remaining_sec,
@@ -30652,6 +30653,7 @@ def build_universe_discovery_glance(
     empty_missing_vs_present_delta_severity = ""
     empty_missing_vs_present_lean_vs_delta = ""
     empty_missing_vs_present_lean_vs_delta_warn = False
+    empty_missing_vs_present_delta_lead = ""
     yahoo_failed = yahoo_status == "failed" and not empty_survivors
     fail_streak = yahoo_fail_streak(uni_meta)
     claim_drops = yahoo_discovery_claim_drops(uni_meta)
@@ -32041,6 +32043,22 @@ def build_universe_discovery_glance(
                                     "lean vs Δ "
                                     f"{empty_missing_vs_present_lean_vs_delta}"
                                 )
+                            # Speak-both-sides: signed ±pp ≠ which sleeve
+                            # owns the spread (Screener / Mode A Δ lead).
+                            empty_missing_vs_present_delta_lead = (
+                                yahoo_empty_survivors_missing_vs_present_delta_lead(
+                                    empty_missing_vs_present_delta_pp,
+                                    empty_missing_vs_present_delta_severity,
+                                    lean_vs_delta=(
+                                        empty_missing_vs_present_lean_vs_delta
+                                    ),
+                                )
+                            )
+                            if empty_missing_vs_present_delta_lead:
+                                lean_bits.append(
+                                    "Δ lead · "
+                                    f"{empty_missing_vs_present_delta_lead}"
+                                )
                             empty_missing_vs_present = " · ".join(lean_bits)
                             if empty_missing_vs_present_lean_vs_delta_warn:
                                 empty_missing_vs_present_warn = True
@@ -32202,6 +32220,9 @@ def build_universe_discovery_glance(
         ),
         "yahoo_empty_missing_vs_present_lean_vs_delta_warn": bool(
             empty_missing_vs_present_lean_vs_delta_warn
+        ),
+        "yahoo_empty_missing_vs_present_delta_lead": (
+            empty_missing_vs_present_delta_lead or None
         ),
         "yahoo_prior_movers": int(yahoo_prior_movers),
         "yahoo_prior_severity": yahoo_prior_severity or None,
