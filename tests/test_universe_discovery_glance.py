@@ -872,6 +872,8 @@ def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
     assert half["yahoo_fail_error_also_vs_delta"] == "Δ thin · 0pp"
     assert half["yahoo_fail_error_also_vs_delta_pp"] == 0
     assert half["yahoo_fail_error_also_vs_delta_severity"] == "thin"
+    assert half["yahoo_fail_error_also_vs_lean_vs_delta"] == "align · thin"
+    assert half["yahoo_fail_error_also_vs_lean_vs_delta_warn"] is False
     assert half["yahoo_fail_error_also_vs_delta_lead"] == ""
     assert half["yahoo_fail_error_also_vs_delta_lead_size"] == ""
     assert half["yahoo_fail_error_also_vs_delta_lead_size_x"] is None
@@ -880,16 +882,37 @@ def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
     assert "33%" not in half["line_core"]
     assert "+held" not in half["line_core"]
     assert half["yahoo_fail_error_also_counts"] == "1 timeout · 1 held"
-    assert half["mix_lean_meta"] == "clash · +held · counts · lean · Δ"
+    assert half["mix_lean_meta"] == "clash · +held · counts · lean · Δ · +1"
     assert half["mix_lean"] == (
         "+held · 1 timeout · 1 held · clash · hidden hot · winner ok"
-        " · Δ thin · 0pp"
+        " · Δ thin · 0pp · lean vs Δ align · thin"
     )
     assert half["mix_lean_warn"] is True
     assert (
         "Yahoo fail · timeout · +held · 1 timeout · 1 held"
-        " · clash · hidden hot · winner ok · Δ thin · 0pp · 0/3 · 2×"
+        " · clash · hidden hot · winner ok · Δ thin · 0pp"
+        " · lean vs Δ align · thin · 0/3 · 2×"
     ) in half["line"]
+
+    meta["meta"]["last_yahoo_discovery_error"] = "timeout"
+    meta["meta"]["last_yahoo_timeout_fails"] = 5
+    meta["meta"]["last_yahoo_inflight_fails"] = 6
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps(meta), encoding="utf-8"
+    )
+    mid = build_universe_discovery_glance(tmp_path, now=now)
+    assert mid["yahoo_fail_error_also_vs_lean"] == (
+        "clash · hidden hot · winner ok"
+    )
+    assert mid["yahoo_fail_error_also_vs_delta"] == ""
+    assert mid["yahoo_fail_error_also_vs_delta_severity"] == ""
+    assert mid["yahoo_fail_error_also_vs_lean_vs_delta"] == (
+        "clash · lean · Δ mid"
+    )
+    assert mid["yahoo_fail_error_also_vs_lean_vs_delta_warn"] is True
+    assert mid["yahoo_fail_error_also_vs_delta_lead"] == ""
+    assert "lean vs Δ clash · lean · Δ mid" in mid["mix_lean"]
+    assert "Δ thin" not in mid["mix_lean"] and "Δ wide" not in mid["mix_lean"]
 
     meta["meta"]["last_yahoo_discovery_error"] = "inflight"
     meta["meta"]["last_yahoo_timeout_fails"] = 1
@@ -903,6 +926,8 @@ def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
     assert owned["yahoo_fail_error_also_vs_delta"] == "Δ wide · -50pp"
     assert owned["yahoo_fail_error_also_vs_delta_pp"] == -50
     assert owned["yahoo_fail_error_also_vs_delta_severity"] == "wide"
+    assert owned["yahoo_fail_error_also_vs_lean_vs_delta"] == "align · wide"
+    assert owned["yahoo_fail_error_also_vs_lean_vs_delta_warn"] is False
     assert owned["yahoo_fail_error_also_vs_delta_lead"] == "Δ lead · held"
     assert owned["yahoo_fail_error_also_vs_delta_lead_size"] == "Δ lead size · 3×"
     assert owned["yahoo_fail_error_also_vs_delta_lead_size_x"] == 3.0
@@ -952,7 +977,7 @@ def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
     )
     assert owned["mix_lean"] == (
         "+timeout · 1 timeout · 3 held · align · quiet|strong · Δ wide · -50pp"
-        " · Δ lead · held · Δ lead size · 3×"
+        " · lean vs Δ align · wide · Δ lead · held · Δ lead size · 3×"
         " · Δ lead size sides · held 3 · timeout 1"
         " · Δ lead size sides Δ wide · 2 screens"
         " · Δ lead size sides share · held 75% · timeout 25%"
@@ -961,11 +986,12 @@ def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
     )
     assert owned["mix_lean_warn"] is True
     assert owned["mix_lean_meta"] == (
-        "align · wide · +timeout · counts · lean · Δ · +7"
+        "align · wide · +timeout · counts · lean · Δ · +8"
     )
     assert (
         "Yahoo fail · inflight · +timeout · 1 timeout · 3 held"
-        " · align · quiet|strong · Δ wide · -50pp · Δ lead · held"
+        " · align · quiet|strong · Δ wide · -50pp · lean vs Δ align · wide"
+        " · Δ lead · held"
     ) in owned["line"]
     assert owned["line"].endswith("…")
 

@@ -1534,7 +1534,9 @@ def yahoo_fail_error_also_vs_delta(
 
     ``align · quiet|strong`` / ``clash · hidden hot`` hid whether the spend
     shares sit on top of each other or a wide gap. ``wide`` ≥20pp · ``thin``
-    <10pp. Mid stays silent (no lean-vs-Δ nest). Returns ``(bit, pp, severity)``.
+    <10pp. Mid stays silent on the Δ bit — pair with
+    ``yahoo_fail_error_also_vs_lean_vs_delta`` for lean-spoke + mid clash.
+    Returns ``(bit, pp, severity)``.
     """
     hidden = _yahoo_share_pct(hidden_pct)
     winner = _yahoo_share_pct(winner_pct)
@@ -1552,6 +1554,33 @@ def yahoo_fail_error_also_vs_delta(
     return f"Δ {severity} · {sign}pp", delta, severity
 
 
+def yahoo_fail_error_also_vs_lean_vs_delta(
+    lean_bit: object,
+    delta_severity: object,
+) -> tuple[str, bool]:
+    """Mix lean vs ownership-Δ when lean already spoke (display only).
+
+    Lean labels ≠ Δ mid silent / wide|thin confirm (Mode A missing↔ready /
+    Screener unique↔dup / mark-coverage out-mix / soft-allow short vs gap +
+    portfolio AI speak-both-sides + xang1234 after mix Δ alone). When lean
+    spoke: Δ wide|thin → ``align · wide|thin``; Δ mid →
+    ``clash · lean · Δ mid`` (warn). Adverse ``clash · hidden hot`` + Δ wide
+    warns; favorable ``align · quiet|strong`` stays calm even on wide.
+    Refuse bool lean — ``str(True)`` cannot unlock lean-vs-Δ after lean
+    never spoke. Returns ``(bit, warn)``. Not a gate.
+    """
+    if isinstance(lean_bit, bool) or isinstance(delta_severity, bool):
+        return "", False
+    lean = str(lean_bit or "").strip()
+    if not lean:
+        return "", False
+    sev = str(delta_severity or "").strip().casefold()
+    if sev in {"wide", "thin"}:
+        warn = sev == "wide" and lean.startswith("clash")
+        return f"align · {sev}", warn
+    return "clash · lean · Δ mid", True
+
+
 def yahoo_fail_error_also_vs_delta_lead(
     klass: str,
     delta_pp: int | None,
@@ -1561,7 +1590,8 @@ def yahoo_fail_error_also_vs_delta_lead(
 
     ``Δ wide · -50pp`` is hidden%−winner%. The sign alone hid whether
     ``timeout`` or ``held`` is louder. Zero pp and a silent mid band stay
-    quiet (no lean-vs-Δ nest). Returns ``Δ lead · timeout|held`` / ``\"\"``.
+    quiet (lean-vs-Δ mid clash covers the mid case). Returns
+    ``Δ lead · timeout|held`` / ``\"\"``.
     """
     if str(severity or "").strip().lower() not in {"wide", "thin"}:
         return ""
@@ -1860,6 +1890,7 @@ _MIX_STAGE_RES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"^(?:hot|quiet) · \d+%"), "share"),
     (re.compile(r"^\d+%"), "share"),
     (re.compile(r"^vs (?:timeout|inflight) · (?:strong · )?\d+%"), "vs"),
+    (re.compile(r"^lean vs Δ\b"), "lean/Δ"),
     (re.compile(r"^(?:align|clash) ·"), "lean"),
     (re.compile(r"^Δ lead size sides share vs gap\b"), "vs gap"),
     (re.compile(r"^Δ lead size sides share Δ\b"), "share Δ"),

@@ -47,6 +47,7 @@ from stock_checker.yahoo_universe_discovery import (
     yahoo_fail_mix_lean_meta,
     yahoo_fail_cascade_lean_meta,
     yahoo_fail_error_also_vs_lean,
+    yahoo_fail_error_also_vs_lean_vs_delta,
     yahoo_fail_error_also_vs_winner,
     yahoo_fail_error_seed_fail_vs_budget,
     yahoo_fail_error_seed_vs_fail,
@@ -393,6 +394,29 @@ def test_yahoo_fail_error_also_vs_delta_spread():
     )
     assert yahoo_fail_error_also_vs_delta(55, 45) == ("", None, "")
     assert yahoo_fail_error_also_vs_delta(None, 75) == ("", None, "")
+
+
+def test_yahoo_fail_error_also_vs_lean_vs_delta():
+    """Lean spoke ≠ Δ mid silent; confirm when both spoke (Mode A / Screener peer)."""
+    assert yahoo_fail_error_also_vs_lean_vs_delta(
+        "align · quiet|strong", "wide"
+    ) == ("align · wide", False)
+    assert yahoo_fail_error_also_vs_lean_vs_delta(
+        "clash · hidden hot · winner ok", "thin"
+    ) == ("align · thin", False)
+    assert yahoo_fail_error_also_vs_lean_vs_delta(
+        "clash · hidden hot · winner ok", "wide"
+    ) == ("align · wide", True)
+    assert yahoo_fail_error_also_vs_lean_vs_delta(
+        "clash · hidden hot · winner ok", ""
+    ) == ("clash · lean · Δ mid", True)
+    assert yahoo_fail_error_also_vs_lean_vs_delta("", "wide") == ("", False)
+    # Refuse bool lean — str(True) must not unlock lean-vs-Δ after lean never spoke.
+    assert yahoo_fail_error_also_vs_lean_vs_delta(True, "wide") == ("", False)
+    assert yahoo_fail_error_also_vs_lean_vs_delta(False, "thin") == ("", False)
+    assert yahoo_fail_error_also_vs_lean_vs_delta(
+        "align · quiet|strong", True
+    ) == ("", False)
 
 
 def test_yahoo_fail_error_also_vs_delta_lead_names_louder_side():

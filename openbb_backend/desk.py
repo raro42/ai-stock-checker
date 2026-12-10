@@ -30504,6 +30504,7 @@ def build_universe_discovery_glance(
         yahoo_fail_mix_lean_meta,
         yahoo_fail_cascade_lean_meta,
         yahoo_fail_error_also_vs_lean,
+        yahoo_fail_error_also_vs_lean_vs_delta,
         yahoo_fail_error_also_vs_winner,
         yahoo_fail_error_seed_fail_vs_budget,
         yahoo_fail_error_seed_vs_fail,
@@ -31048,6 +31049,16 @@ def build_universe_discovery_glance(
             fail_error_also_share_pct,
             fail_error_also_vs_pct,
         )
+    fail_error_also_vs_lean_vs_delta = ""
+    fail_error_also_vs_lean_vs_delta_warn = False
+    if fail_error_also_vs_lean:
+        (
+            fail_error_also_vs_lean_vs_delta,
+            fail_error_also_vs_lean_vs_delta_warn,
+        ) = yahoo_fail_error_also_vs_lean_vs_delta(
+            fail_error_also_vs_lean,
+            fail_error_also_vs_delta_severity,
+        )
     fail_error_also_vs_delta_lead = ""
     fail_error_also_vs_delta_lead_size = ""
     fail_error_also_vs_delta_lead_size_x: float | None = None
@@ -31310,11 +31321,11 @@ def build_universe_discovery_glance(
         # rounded pp band does not overstate one extra hung screen, then
         # the count-pair share (7 vs 1 is 88/12; 20 vs 14 with the same
         # 6-screen gap is 59/41), then the ownership spread (88/12 is
-        # +76pp wide; 59/41 is mid silent), then share vs gap when both
+        # +76pp wide; 59/41 is mid silent), then lean vs Δ (Δ wide|thin
+        # confirm · mid clash warn), then share vs gap when both
         # severities spoke (same lean align · crossed clash warn). Wide
         # align warns too (both sides confirm a lopsided outage; thin
-        # align stays calm). Percent sides stay silent here. Mid pp Δ
-        # stays silent (no lean-vs-Δ nest).
+        # align stays calm). Percent sides stay silent here.
         mix_lean = ""
         mix_lean_warn = False
         if fail_error and fail_error_also:
@@ -31328,6 +31339,11 @@ def build_universe_discovery_glance(
                 delta = (
                     f" · {fail_error_also_vs_delta}"
                     if fail_error_also_vs_delta
+                    else ""
+                )
+                lean_vs_delta = (
+                    f" · lean vs Δ {fail_error_also_vs_lean_vs_delta}"
+                    if fail_error_also_vs_lean_vs_delta
                     else ""
                 )
                 lead = (
@@ -31372,6 +31388,7 @@ def build_universe_discovery_glance(
                 vs = f" · {fail_error_also_vs}" if fail_error_also_vs else ""
                 lean = ""
                 delta = ""
+                lean_vs_delta = ""
                 lead = ""
                 size = ""
                 sides = ""
@@ -31381,12 +31398,13 @@ def build_universe_discovery_glance(
                 sides_share_vs_gap = ""
             mix_body = (
                 f"{fail_error_also}{counts}{share}{vs}{lean}"
-                f"{delta}{lead}{size}{sides}{sides_delta}"
+                f"{delta}{lean_vs_delta}{lead}{size}{sides}{sides_delta}"
                 f"{sides_share}{sides_share_delta}{sides_share_vs_gap}"
             )
             mix_lean = mix_body.strip(" ·")
             mix_lean_warn = bool(
                 fail_error_also_vs_lean_warn
+                or fail_error_also_vs_lean_vs_delta_warn
                 or fail_error_also_vs_delta_lead_size_sides_share_vs_gap_warn
             )
             err_bit = f" · {fail_error} · {mix_lean}"
@@ -31756,7 +31774,10 @@ def build_universe_discovery_glance(
             share_vs_gap_warn=(
                 fail_error_also_vs_delta_lead_size_sides_share_vs_gap_warn
             ),
-            lean_warn=fail_error_also_vs_lean_warn,
+            lean_warn=bool(
+                fail_error_also_vs_lean_warn
+                or fail_error_also_vs_lean_vs_delta_warn
+            ),
             mix_lean=mix_lean,
         )
         if mix_lean
@@ -31865,6 +31886,10 @@ def build_universe_discovery_glance(
         "yahoo_fail_error_also_vs_severity": fail_error_also_vs_severity,
         "yahoo_fail_error_also_vs_lean": fail_error_also_vs_lean,
         "yahoo_fail_error_also_vs_lean_warn": bool(fail_error_also_vs_lean_warn),
+        "yahoo_fail_error_also_vs_lean_vs_delta": fail_error_also_vs_lean_vs_delta,
+        "yahoo_fail_error_also_vs_lean_vs_delta_warn": bool(
+            fail_error_also_vs_lean_vs_delta_warn
+        ),
         "yahoo_fail_error_also_vs_delta": fail_error_also_vs_delta,
         "yahoo_fail_error_also_vs_delta_pp": fail_error_also_vs_delta_pp,
         "yahoo_fail_error_also_vs_delta_severity": fail_error_also_vs_delta_severity,
