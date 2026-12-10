@@ -18,6 +18,7 @@ from stock_checker.yahoo_universe_discovery import (
     yahoo_discovery_claim_drop_share,
     yahoo_discovery_claim_drops,
     yahoo_discovery_claim_drop_vs_kept,
+    yahoo_discovery_claim_drop_vs_kept_delta,
     yahoo_discovery_claim_drop_vs_kept_lean,
     yahoo_discovery_claim_drop_kept_vs_live_free,
     yahoo_discovery_claim_hung_band,
@@ -2164,6 +2165,63 @@ def test_yahoo_discovery_claim_drop_vs_kept_lean_bands():
     assert yahoo_discovery_claim_drop_vs_kept_lean("", "") == ("", False)
     assert yahoo_discovery_claim_drop_vs_kept_lean("ok", "ok") == ("", False)
     assert yahoo_discovery_claim_lean_meta("") == "quiet"
+
+
+def test_yahoo_discovery_claim_drop_vs_kept_delta_bands():
+    """Mode A / Screener share Δ after drop vs kept lean (count≠spread)."""
+    lean_hot = "drop vs kept align · hot|thin"
+    pp, sev, lvd, warn = yahoo_discovery_claim_drop_vs_kept_delta(
+        67, 33, lean_bit=lean_hot
+    )
+    assert pp == 34
+    assert sev == "wide"
+    assert lvd == "align · wide"
+    assert warn is True
+    lean_calm = "drop vs kept align · quiet|strong"
+    pp, sev, lvd, warn = yahoo_discovery_claim_drop_vs_kept_delta(
+        20, 80, lean_bit=lean_calm
+    )
+    assert pp == -60
+    assert sev == "wide"
+    assert lvd == "align · wide"
+    assert warn is False
+    lean_clash = "drop vs kept clash · drop hot · kept strong"
+    pp, sev, lvd, warn = yahoo_discovery_claim_drop_vs_kept_delta(
+        55, 45, lean_bit=lean_clash
+    )
+    assert pp == 10
+    assert sev == ""
+    assert lvd == "clash · lean · Δ mid"
+    assert warn is True
+    pp, sev, lvd, warn = yahoo_discovery_claim_drop_vs_kept_delta(
+        52, 48, lean_bit=lean_hot
+    )
+    assert pp == 4
+    assert sev == "thin"
+    assert lvd == "align · thin"
+    assert warn is False
+    # Refuse bool lean / pct invent.
+    assert yahoo_discovery_claim_drop_vs_kept_delta(67, 33, lean_bit=True) == (
+        None,
+        "",
+        "",
+        False,
+    )
+    assert yahoo_discovery_claim_drop_vs_kept_delta(
+        True, 33, lean_bit=lean_hot
+    ) == (None, "", "", False)
+    assert yahoo_discovery_claim_drop_vs_kept_delta(67, 33, lean_bit="") == (
+        None,
+        "",
+        "",
+        False,
+    )
+    assert yahoo_discovery_claim_lean_meta(
+        "vs 1 kept · thin · 33% · drop vs kept align · hot|thin"
+        " · Δ wide · +34pp · lean vs Δ align · wide",
+        warn=True,
+    ) == "warn · not thin · drop vs kept · lean/Δ"
+
     assert yahoo_discovery_claim_lean_meta("", hung=True) == "confirm · hung"
     assert (
         yahoo_discovery_claim_lean_meta("", warn=True, hung=True)

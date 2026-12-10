@@ -30457,6 +30457,7 @@ def build_universe_discovery_glance(
         yahoo_discovery_claim_drop_reasons,
         yahoo_discovery_claim_drop_share,
         yahoo_discovery_claim_drop_vs_kept,
+        yahoo_discovery_claim_drop_vs_kept_delta,
         yahoo_discovery_claim_drop_vs_kept_lean,
         yahoo_discovery_claim_drop_kept_vs_live_free,
         yahoo_discovery_claim_hung_band,
@@ -30654,6 +30655,10 @@ def build_universe_discovery_glance(
     # primary line when lean spoke so the 128-char clip stays short.
     claim_drop_vs_kept_lean_bit = ""
     claim_drop_vs_kept_lean_warn = False
+    claim_drop_vs_kept_delta_pp: int | None = None
+    claim_drop_vs_kept_delta_severity = ""
+    claim_drop_vs_kept_lean_vs_delta = ""
+    claim_drop_vs_kept_lean_vs_delta_warn = False
     claim_lean = ""
     claim_lean_warn = False
     claim_lean_meta = ""
@@ -30664,23 +30669,57 @@ def build_universe_discovery_glance(
         ) = yahoo_discovery_claim_drop_vs_kept_lean(
             claim_drop_share_severity, claim_drop_kept_severity
         )
+        if claim_drop_vs_kept_lean_bit:
+            (
+                claim_drop_vs_kept_delta_pp,
+                claim_drop_vs_kept_delta_severity,
+                claim_drop_vs_kept_lean_vs_delta,
+                claim_drop_vs_kept_lean_vs_delta_warn,
+            ) = yahoo_discovery_claim_drop_vs_kept_delta(
+                claim_drop_share_pct,
+                claim_drop_kept_pct,
+                lean_bit=claim_drop_vs_kept_lean_bit,
+            )
     if claim_drops > 0:
         share_suffix = (
             f" · {claim_drop_share_bit}" if claim_drop_share_bit else ""
         )
-        # When lean spoke, vs-kept moves under the fold with severity.
+        # When lean spoke, vs-kept moves under the fold with severity;
+        # share Δ + lean vs Δ follow (Mode A missing↔ready / Screener
+        # unique↔dup / Yahoo keep↔book + portfolio AI count≠spread).
         if claim_drop_vs_kept_lean_bit:
             kept_suffix = ""
+            delta_bit = ""
+            if claim_drop_vs_kept_delta_severity and (
+                claim_drop_vs_kept_delta_pp is not None
+            ):
+                sign = (
+                    f"+{claim_drop_vs_kept_delta_pp}"
+                    if claim_drop_vs_kept_delta_pp > 0
+                    else str(claim_drop_vs_kept_delta_pp)
+                )
+                delta_bit = (
+                    f"Δ {claim_drop_vs_kept_delta_severity} · {sign}pp"
+                )
             lean_parts = [
-                p
-                for p in (
+                part
+                for part in (
                     claim_drop_vs_kept_bit,
                     claim_drop_vs_kept_lean_bit,
+                    delta_bit,
+                    (
+                        f"lean vs Δ {claim_drop_vs_kept_lean_vs_delta}"
+                        if claim_drop_vs_kept_lean_vs_delta
+                        else ""
+                    ),
                 )
-                if p
+                if part
             ]
             claim_lean = " · ".join(lean_parts)
-            claim_lean_warn = bool(claim_drop_vs_kept_lean_warn)
+            claim_lean_warn = bool(
+                claim_drop_vs_kept_lean_warn
+                or claim_drop_vs_kept_lean_vs_delta_warn
+            )
             claim_lean_meta = yahoo_discovery_claim_lean_meta(
                 claim_lean,
                 warn=claim_lean_warn,
@@ -30723,6 +30762,10 @@ def build_universe_discovery_glance(
         claim_drop_reason_sample_gap = ""
         claim_drop_vs_kept_lean_bit = ""
         claim_drop_vs_kept_lean_warn = False
+        claim_drop_vs_kept_delta_pp = None
+        claim_drop_vs_kept_delta_severity = ""
+        claim_drop_vs_kept_lean_vs_delta = ""
+        claim_drop_vs_kept_lean_vs_delta_warn = False
         claim_lean = ""
         claim_lean_warn = False
         claim_lean_meta = ""
@@ -31997,6 +32040,16 @@ def build_universe_discovery_glance(
         ),
         "last_yahoo_claim_drop_vs_kept_lean_warn": bool(
             claim_drop_vs_kept_lean_warn
+        ),
+        "last_yahoo_claim_drop_vs_kept_delta_pp": claim_drop_vs_kept_delta_pp,
+        "last_yahoo_claim_drop_vs_kept_delta_severity": (
+            claim_drop_vs_kept_delta_severity or None
+        ),
+        "last_yahoo_claim_drop_vs_kept_lean_vs_delta": (
+            claim_drop_vs_kept_lean_vs_delta or None
+        ),
+        "last_yahoo_claim_drop_vs_kept_lean_vs_delta_warn": bool(
+            claim_drop_vs_kept_lean_vs_delta_warn
         ),
         "last_yahoo_claim_drop_dead": claim_drop_dead_n,
         "last_yahoo_claim_drop_stale": claim_drop_stale_n,

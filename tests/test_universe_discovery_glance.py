@@ -1736,19 +1736,25 @@ def test_universe_discovery_glance_claim_drop_on_success(tmp_path) -> None:
     assert g["last_yahoo_claim_drop_stale"] == 1
     assert g["last_yahoo_claim_drop_reason_lead"] is None
     assert g["last_yahoo_claim_drop_reason_sample_gap"] == "tied"
-    # Severity lean spoke → vs-kept leaves the primary clip for claim_lean.
+    # Severity lean spoke → vs-kept leaves the primary clip for claim_lean;
+    # share Δ + lean vs Δ follow (67%−33%=+34pp wide; hot|thin + wide warns).
     assert "2 claim drop · hot · 67% · tied" in g["line"]
     assert "vs 1 kept" not in g["line"]
     assert g["last_yahoo_claim_drop_vs_kept_lean"] == (
         "drop vs kept align · hot|thin"
     )
     assert g["last_yahoo_claim_drop_vs_kept_lean_warn"] is False
+    assert g["last_yahoo_claim_drop_vs_kept_delta_pp"] == 34
+    assert g["last_yahoo_claim_drop_vs_kept_delta_severity"] == "wide"
+    assert g["last_yahoo_claim_drop_vs_kept_lean_vs_delta"] == "align · wide"
+    assert g["last_yahoo_claim_drop_vs_kept_lean_vs_delta_warn"] is True
     assert g["claim_lean"] == (
         "vs 1 kept · thin · 33% · drop vs kept align · hot|thin"
+        " · Δ wide · +34pp · lean vs Δ align · wide"
     )
-    assert g["claim_lean_warn"] is False
-    assert g["claim_lean_meta"] == "confirm · not thin · drop vs kept"
-    assert g["claim_lean_open"] is False
+    assert g["claim_lean_warn"] is True
+    assert g["claim_lean_meta"] == "warn · not thin · drop vs kept · lean/Δ"
+    assert g["claim_lean_open"] is True
     assert "1 dead · 1 stale" not in g["line"]
     assert g["line"].index("2 claim drop") < g["line"].index("discovery-only")
     # Hot claim share escalates a fresh cache tone.
@@ -1966,6 +1972,11 @@ def test_universe_discovery_glance_claim_drop_kept_vs_live_free(
     assert g["last_yahoo_claim_drop_vs_kept_lean"] == (
         "drop vs kept align · hot|thin"
     )
+    assert g["last_yahoo_claim_drop_vs_kept_delta_pp"] == 34
+    assert g["last_yahoo_claim_drop_vs_kept_delta_severity"] == "wide"
+    assert g["last_yahoo_claim_drop_vs_kept_lean_vs_delta"] == "align · wide"
+    assert g["last_yahoo_claim_drop_vs_kept_lean_vs_delta_warn"] is True
+    assert "Δ wide · +34pp · lean vs Δ align · wide" in g["claim_lean"]
     assert g["last_yahoo_claim_live_vs_free_lean"] == (
         "live vs free align · hot|thin"
     )
@@ -1999,7 +2010,7 @@ def test_universe_discovery_glance_claim_drop_kept_vs_live_free(
     assert g["claim_lean_meta"] == (
         "warn · hung · not thin · hung↔ vs dk/lf · hung lf vs hung dk"
         " · hung vs drop-kept · hung vs live-free · drop-kept vs live-free"
-        " · drop vs kept · live vs free · hung band"
+        " · drop vs kept · lean/Δ · live vs free · hung band"
     )
     assert g["claim_lean_open"] is True
     # Cross meter stays under the fold — primary clip keeps drop/live lead.
