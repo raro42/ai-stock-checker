@@ -1442,6 +1442,19 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
     assert "function reloadSafe(" in desk_js
     assert "window.location.search" in desk_js
     assert "path + search" in desk_js
+    # Charts glance deep-links + /desk/api/charts fetch (JS-built) must stamp
+    # ?account= — footer/Jinja already covered; Charts SPA was still bare.
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert "function deskAccountHref(" in charts_js
+    assert 'params.get("account")' in charts_js
+    assert "deskAccountHref(\"/desk/breadth\")" in charts_js
+    assert "deskAccountHref(\"/desk/api/charts\")" in charts_js
+    assert 'link.href = "/desk' not in charts_js
 
 
 def test_desk_config_api_put_stamp_miss_ownership_thin(

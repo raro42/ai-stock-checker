@@ -34,6 +34,34 @@
       .replace(/'/g, "&#39;");
   }
 
+  /**
+   * FinRobot / Mode A: stamp ?account= onto Charts glance deep-links.
+   * Parity with desk_account_href + footer/countdown — bare /desk/* used to
+   * bounce a named book to legacy after Charts already kept the query.
+   */
+  function deskAccountHref(path) {
+    var text = String(path == null ? "" : path).trim();
+    if (!text || text.indexOf("/desk/static") === 0) {
+      return text;
+    }
+    var params = new URLSearchParams(window.location.search || "");
+    var aid = String(params.get("account") || "")
+      .trim()
+      .toLowerCase();
+    if (!aid || !/^[a-z][a-z0-9_-]{0,31}$/.test(aid)) {
+      return text;
+    }
+    var hashIdx = text.indexOf("#");
+    var base = hashIdx >= 0 ? text.slice(0, hashIdx) : text;
+    var frag = hashIdx >= 0 ? text.slice(hashIdx + 1) : "";
+    if (base.indexOf("account=") >= 0) {
+      return text;
+    }
+    var joiner = base.indexOf("?") >= 0 ? "&" : "?";
+    var stamped = base + joiner + "account=" + encodeURIComponent(aid);
+    return frag ? stamped + "#" + frag : stamped;
+  }
+
   /** Where glance strips append (Charts policy-honesty details). */
   var glanceMount = null;
 
@@ -1464,7 +1492,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "breadth-glance-link";
-    link.href = "/desk/breadth";
+    link.href = deskAccountHref("/desk/breadth");
     link.textContent = "Full breadth →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -1523,7 +1551,7 @@
     line.appendChild(sep3);
     var link = document.createElement("a");
     link.className = "pretrade-glance-link";
-    link.href = "/desk";
+    link.href = deskAccountHref("/desk");
     link.textContent = "Overview →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -1568,7 +1596,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "soft-allow-glance-link";
-    link.href = "/desk/ops#soft-h";
+    link.href = deskAccountHref("/desk/ops#soft-h");
     link.textContent = "Ops memory →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -1644,7 +1672,7 @@
     line.appendChild(sep3);
     var link = document.createElement("a");
     link.className = "book-risk-glance-link";
-    link.href = "/desk/book";
+    link.href = deskAccountHref("/desk/book");
     link.textContent = "Full book →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -1689,7 +1717,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "entry-gates-glance-link";
-    link.href = "/desk/ops#cfg-h";
+    link.href = deskAccountHref("/desk/ops#cfg-h");
     link.textContent = "Ops knobs →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -1734,7 +1762,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "calm-streak-glance-link";
-    link.href = "/desk/ops#calm-h";
+    link.href = deskAccountHref("/desk/ops#calm-h");
     link.textContent = "Ops calm →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -1801,7 +1829,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "mark-coverage-glance-link";
-    link.href = "/desk/book";
+    link.href = deskAccountHref("/desk/book");
     link.textContent = "Book marks →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -1905,7 +1933,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "ledger-health-glance-link";
-    link.href = "/desk/book";
+    link.href = deskAccountHref("/desk/book");
     link.textContent = "Book ledger →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -1950,7 +1978,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "promote-ab-glance-link";
-    link.href = "/desk/ops#ops-promote";
+    link.href = deskAccountHref("/desk/ops#ops-promote");
     link.textContent = "Ops promote →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2245,7 +2273,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "crypto-policy-glance-link";
-    link.href = "/desk/screener#crypto-h";
+    link.href = deskAccountHref("/desk/screener#crypto-h");
     link.textContent = "Screener crypto →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2290,7 +2318,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "exit-policy-glance-link";
-    link.href = "/desk/book";
+    link.href = deskAccountHref("/desk/book");
     link.textContent = "Book →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2335,7 +2363,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "earnings-blackout-glance-link";
-    link.href = "/desk/screener";
+    link.href = deskAccountHref("/desk/screener");
     link.textContent = "Screener →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2380,7 +2408,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "ai-mode-glance-link";
-    link.href = "/desk/ops#ops-ai-mode";
+    link.href = deskAccountHref("/desk/ops#ops-ai-mode");
     link.textContent = "Ops AI →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2425,7 +2453,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "ai-roles-glance-link";
-    link.href = "/desk/ideas";
+    link.href = deskAccountHref("/desk/ideas");
     link.textContent = "Ideas →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2470,7 +2498,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "laya-glance-link";
-    link.href = "/desk/ops#ops-ai-mode";
+    link.href = deskAccountHref("/desk/ops#ops-ai-mode");
     link.textContent = "Ops AI →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2515,7 +2543,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "ai-debate-glance-link";
-    link.href = "/desk/ideas#debate-h";
+    link.href = deskAccountHref("/desk/ideas#debate-h");
     link.textContent = "Ideas debates →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2560,7 +2588,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "ai-validate-scope-glance-link";
-    link.href = "/desk/ops#ops-ai-mode";
+    link.href = deskAccountHref("/desk/ops#ops-ai-mode");
     link.textContent = "Ops AI →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2605,7 +2633,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "session-glance-link";
-    link.href = "/desk/screener";
+    link.href = deskAccountHref("/desk/screener");
     link.textContent = "Screener →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2650,7 +2678,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "equity-hours-glance-link";
-    link.href = "/desk/screener";
+    link.href = deskAccountHref("/desk/screener");
     link.textContent = "Screener →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2760,7 +2788,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "breakout-guard-glance-link";
-    link.href = "/desk/screener#brk-h";
+    link.href = deskAccountHref("/desk/screener#brk-h");
     link.textContent = "Breakouts →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2806,7 +2834,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "loss-rotation-glance-link";
-    link.href = "/desk/book";
+    link.href = deskAccountHref("/desk/book");
     link.textContent = "Book →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2852,7 +2880,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "stale-rotation-glance-link";
-    link.href = "/desk/book";
+    link.href = deskAccountHref("/desk/book");
     link.textContent = "Book →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2898,7 +2926,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "book-posture-glance-link";
-    link.href = "/desk/book";
+    link.href = deskAccountHref("/desk/book");
     link.textContent = "Book →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2943,7 +2971,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "junk-filter-glance-link";
-    link.href = "/desk/screener";
+    link.href = deskAccountHref("/desk/screener");
     link.textContent = "Screener →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -2988,7 +3016,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "universe-discovery-glance-link";
-    link.href = "/desk/screener";
+    link.href = deskAccountHref("/desk/screener");
     link.textContent = "Screener →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3075,7 +3103,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "atr-display-glance-link";
-    link.href = "/desk/screener";
+    link.href = deskAccountHref("/desk/screener");
     link.textContent = "Screener →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3120,7 +3148,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "entry-slots-glance-link";
-    link.href = "/desk/screener";
+    link.href = deskAccountHref("/desk/screener");
     link.textContent = "Screener →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3165,7 +3193,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "promote-contract-glance-link";
-    link.href = "/desk/ops#ops-promote";
+    link.href = deskAccountHref("/desk/ops#ops-promote");
     link.textContent = "Ops promote →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3210,7 +3238,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "gate-roles-glance-link";
-    link.href = "/desk/ops#ops-regime";
+    link.href = deskAccountHref("/desk/ops#ops-regime");
     link.textContent = "Ops gates →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3255,7 +3283,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "gate-params-glance-link";
-    link.href = "/desk/ops#ops-regime";
+    link.href = deskAccountHref("/desk/ops#ops-regime");
     link.textContent = "Ops gates →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3312,7 +3340,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "book-limits-glance-link";
-    link.href = "/desk/ops#ops-max-pos";
+    link.href = deskAccountHref("/desk/ops#ops-max-pos");
     link.textContent = "Ops book →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3357,7 +3385,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "rebuy-cooldown-glance-link";
-    link.href = "/desk/ops#ops-min-hold";
+    link.href = deskAccountHref("/desk/ops#ops-min-hold");
     link.textContent = "Ops hold →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3402,7 +3430,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "daily-loss-glance-link";
-    link.href = "/desk#pretrade-h";
+    link.href = deskAccountHref("/desk#pretrade-h");
     link.textContent = "Pre-trade →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3448,7 +3476,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "concentration-glance-link";
-    link.href = "/desk/book";
+    link.href = deskAccountHref("/desk/book");
     link.textContent = "Book →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3493,7 +3521,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "post-sl-cooldown-glance-link";
-    link.href = "/desk#pretrade-h";
+    link.href = deskAccountHref("/desk#pretrade-h");
     link.textContent = "Pre-trade →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3538,7 +3566,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "loop-cadence-glance-link";
-    link.href = "/desk/ops#ops-scan-trade";
+    link.href = deskAccountHref("/desk/ops#ops-scan-trade");
     link.textContent = "Ops cadence →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3583,7 +3611,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "improve-tick-glance-link";
-    link.href = "/desk/ops#logs-h";
+    link.href = deskAccountHref("/desk/ops#logs-h");
     link.textContent = "Ops logs →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3628,7 +3656,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "fee-allowance-glance-link";
-    link.href = "/desk/ops#ops-fee-preset";
+    link.href = deskAccountHref("/desk/ops#ops-fee-preset");
     link.textContent = "Ops fees →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3673,7 +3701,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "fee-burn-glance-link";
-    link.href = "/desk/ops#ops-fee-preset";
+    link.href = deskAccountHref("/desk/ops#ops-fee-preset");
     link.textContent = "Ops fees →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3718,7 +3746,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "stuck-capital-glance-link";
-    link.href = "/desk/book";
+    link.href = deskAccountHref("/desk/book");
     link.textContent = "Book →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3763,7 +3791,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "min-hold-lock-glance-link";
-    link.href = "/desk/ops#ops-min-hold";
+    link.href = deskAccountHref("/desk/ops#ops-min-hold");
     link.textContent = "Ops hold →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3808,7 +3836,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "postmortem-glance-link";
-    link.href = "/desk/book#post-h";
+    link.href = deskAccountHref("/desk/book#post-h");
     link.textContent = "Book rounds →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -3854,7 +3882,7 @@
     line.appendChild(sep2);
     var link = document.createElement("a");
     link.className = "next-buy-glance-link";
-    link.href = "/desk";
+    link.href = deskAccountHref("/desk");
     link.textContent = "Overview size →";
     line.appendChild(link);
     wrap.appendChild(line);
@@ -4051,7 +4079,7 @@
   }
 
   function loadCharts(onOk, onErr) {
-    fetch("/desk/api/charts", { credentials: "same-origin" })
+    fetch(deskAccountHref("/desk/api/charts"), { credentials: "same-origin" })
       .then(function (r) {
         if (!r.ok) throw new Error("charts HTTP " + r.status);
         return r.json();
