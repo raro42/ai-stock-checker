@@ -19,6 +19,7 @@ from stock_checker.yahoo_universe_discovery import (
     yahoo_discovery_claim_drops,
     yahoo_discovery_claim_drop_vs_kept,
     yahoo_discovery_claim_drop_vs_kept_delta,
+    yahoo_discovery_claim_drop_vs_kept_delta_lead,
     yahoo_discovery_claim_drop_vs_kept_lean,
     yahoo_discovery_claim_drop_kept_vs_live_free,
     yahoo_discovery_claim_hung_band,
@@ -32,6 +33,7 @@ from stock_checker.yahoo_universe_discovery import (
     yahoo_discovery_claim_live_share,
     yahoo_discovery_claim_live_vs_free,
     yahoo_discovery_claim_live_vs_free_delta,
+    yahoo_discovery_claim_live_vs_free_delta_lead,
     yahoo_discovery_claim_live_vs_free_lean,
     yahoo_discovery_error_class,
     yahoo_discovery_error_sides,
@@ -2219,10 +2221,65 @@ def test_yahoo_discovery_claim_drop_vs_kept_delta_bands():
     )
     assert yahoo_discovery_claim_lean_meta(
         "vs 1 kept · thin · 33% · drop vs kept align · hot|thin"
-        " · Δ wide · +34pp · lean vs Δ align · wide",
+        " · Δ wide · +34pp · lean vs Δ align · wide · Δ lead · drop",
         warn=True,
     ) == "warn · not thin · drop vs kept · lean/Δ"
 
+
+def test_yahoo_discovery_claim_drop_vs_kept_delta_lead_drop_kept():
+    """Signed ±pp hid which drop|kept sleeve owns the claim-roster Δ."""
+    assert yahoo_discovery_claim_drop_vs_kept_delta_lead(34, "wide") == ""
+    assert (
+        yahoo_discovery_claim_drop_vs_kept_delta_lead(
+            34, "wide", lean_vs_delta="clash · lean · Δ mid"
+        )
+        == ""
+    )
+    assert (
+        yahoo_discovery_claim_drop_vs_kept_delta_lead(
+            34, "", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    assert (
+        yahoo_discovery_claim_drop_vs_kept_delta_lead(
+            0, "thin", lean_vs_delta="align · thin"
+        )
+        == ""
+    )
+    assert (
+        yahoo_discovery_claim_drop_vs_kept_delta_lead(
+            True, "wide", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    assert (
+        yahoo_discovery_claim_drop_vs_kept_delta_lead(
+            None, "wide", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    assert (
+        yahoo_discovery_claim_drop_vs_kept_delta_lead(
+            34, "wide", lean_vs_delta="align · wide"
+        )
+        == "drop"
+    )
+    assert (
+        yahoo_discovery_claim_drop_vs_kept_delta_lead(
+            -60, "wide", lean_vs_delta="align · wide"
+        )
+        == "kept"
+    )
+    assert (
+        yahoo_discovery_claim_drop_vs_kept_delta_lead(
+            5, "thin", lean_vs_delta="align · thin"
+        )
+        == "drop"
+    )
+
+
+def test_yahoo_discovery_claim_lean_meta_hung_confirm():
     assert yahoo_discovery_claim_lean_meta("", hung=True) == "confirm · hung"
     assert (
         yahoo_discovery_claim_lean_meta("", warn=True, hung=True)
@@ -2549,11 +2606,64 @@ def test_yahoo_discovery_claim_live_vs_free_delta_bands():
     assert (
         yahoo_discovery_claim_lean_meta(
             "vs 1 free · thin · 33% · live vs free align · hot|thin"
-            " · Δ wide · +34pp · lean vs Δ align · wide",
+            " · Δ wide · +34pp · lean vs Δ align · wide · Δ lead · live",
             warn=True,
             hung=True,
         )
         == "warn · hung · not thin · lean/Δ · live vs free"
+    )
+
+
+def test_yahoo_discovery_claim_live_vs_free_delta_lead_live_free():
+    """Signed ±pp hid which live|free sleeve owns the hung-screen Δ."""
+    assert yahoo_discovery_claim_live_vs_free_delta_lead(34, "wide") == ""
+    assert (
+        yahoo_discovery_claim_live_vs_free_delta_lead(
+            34, "wide", lean_vs_delta="clash · lean · Δ mid"
+        )
+        == ""
+    )
+    assert (
+        yahoo_discovery_claim_live_vs_free_delta_lead(
+            34, "", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    assert (
+        yahoo_discovery_claim_live_vs_free_delta_lead(
+            0, "thin", lean_vs_delta="align · thin"
+        )
+        == ""
+    )
+    assert (
+        yahoo_discovery_claim_live_vs_free_delta_lead(
+            True, "wide", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    assert (
+        yahoo_discovery_claim_live_vs_free_delta_lead(
+            None, "wide", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    assert (
+        yahoo_discovery_claim_live_vs_free_delta_lead(
+            34, "wide", lean_vs_delta="align · wide"
+        )
+        == "live"
+    )
+    assert (
+        yahoo_discovery_claim_live_vs_free_delta_lead(
+            -60, "wide", lean_vs_delta="align · wide"
+        )
+        == "free"
+    )
+    assert (
+        yahoo_discovery_claim_live_vs_free_delta_lead(
+            5, "thin", lean_vs_delta="align · thin"
+        )
+        == "live"
     )
 
 

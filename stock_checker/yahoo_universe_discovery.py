@@ -1097,6 +1097,36 @@ def yahoo_discovery_claim_drop_vs_kept_delta(
     return raw, "", "clash · lean · Δ mid", True
 
 
+def yahoo_discovery_claim_drop_vs_kept_delta_lead(
+    delta_pp: object,
+    delta_severity: str,
+    *,
+    lean_vs_delta: str = "",
+) -> str:
+    """Name which sleeve owns a spoken claim-drop vs kept Δ (display only).
+
+    When lean vs Δ already spoke with a Δ (wide|thin) and ±pp ≠ 0,
+    positive ``drop% − kept%`` → ``drop``; negative → ``kept``. Mid-Δ
+    clash / 0pp stay silent. Signed pp alone hid which claim-roster
+    sleeve owns the spread (Mode A missing↔ready Δ lead / Screener
+    unique↔dup Δ lead / Yahoo keep↔book Δ lead + portfolio AI
+    speak-both-sides + xang1234 after claim-drop vs kept share Δ).
+    Returns ``drop|kept`` / ``\"\"``. Refuse bool — ``True→1pp`` cannot
+    invent Δ lead. Not a new entry gate.
+    """
+    if not str(lean_vs_delta or "").startswith("align ·"):
+        return ""
+    if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    # tradermonty #700/#655: refuse bool — True→1pp must not invent Δ lead.
+    if not _finite_signed(delta_pp):
+        return ""
+    pp = int(delta_pp)  # type: ignore[arg-type]
+    if pp == 0:
+        return ""
+    return "drop" if pp > 0 else "kept"
+
+
 def yahoo_discovery_claim_drop_kept_vs_live_free(
     drop_kept_lean: str,
     live_free_lean: str,
@@ -1490,6 +1520,36 @@ def yahoo_discovery_claim_live_vs_free_delta(
         )
         return raw, delta_sev, lean_vs_delta, lean_vs_delta_warn
     return raw, "", "clash · lean · Δ mid", True
+
+
+def yahoo_discovery_claim_live_vs_free_delta_lead(
+    delta_pp: object,
+    delta_severity: str,
+    *,
+    lean_vs_delta: str = "",
+) -> str:
+    """Name which sleeve owns a spoken claim-live vs free Δ (display only).
+
+    When lean vs Δ already spoke with a Δ (wide|thin) and ±pp ≠ 0,
+    positive ``live% − free%`` → ``live``; negative → ``free``. Mid-Δ
+    clash / 0pp stay silent. Signed pp alone hid which hung-screen
+    sleeve owns the spread (claim-drop vs kept Δ lead / Mode A
+    missing↔ready Δ lead / Yahoo keep↔book Δ lead + portfolio AI
+    speak-both-sides + xang1234 after claim-live vs free share Δ).
+    Returns ``live|free`` / ``\"\"``. Refuse bool — ``True→1pp`` cannot
+    invent Δ lead. Not a new entry gate.
+    """
+    if not str(lean_vs_delta or "").startswith("align ·"):
+        return ""
+    if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    # tradermonty #700/#655: refuse bool — True→1pp must not invent Δ lead.
+    if not _finite_signed(delta_pp):
+        return ""
+    pp = int(delta_pp)  # type: ignore[arg-type]
+    if pp == 0:
+        return ""
+    return "live" if pp > 0 else "free"
 
 
 def yahoo_discovery_error_class(meta: Any) -> str:

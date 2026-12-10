@@ -30458,6 +30458,7 @@ def build_universe_discovery_glance(
         yahoo_discovery_claim_drop_share,
         yahoo_discovery_claim_drop_vs_kept,
         yahoo_discovery_claim_drop_vs_kept_delta,
+        yahoo_discovery_claim_drop_vs_kept_delta_lead,
         yahoo_discovery_claim_drop_vs_kept_lean,
         yahoo_discovery_claim_drop_kept_vs_live_free,
         yahoo_discovery_claim_hung_band,
@@ -30476,6 +30477,7 @@ def build_universe_discovery_glance(
         yahoo_discovery_claim_live_share,
         yahoo_discovery_claim_live_vs_free,
         yahoo_discovery_claim_live_vs_free_delta,
+        yahoo_discovery_claim_live_vs_free_delta_lead,
         yahoo_discovery_claim_live_vs_free_lean,
         yahoo_discovery_due_from_meta,
         count_yahoo_mover_stocks,
@@ -30660,6 +30662,7 @@ def build_universe_discovery_glance(
     claim_drop_vs_kept_delta_severity = ""
     claim_drop_vs_kept_lean_vs_delta = ""
     claim_drop_vs_kept_lean_vs_delta_warn = False
+    claim_drop_vs_kept_delta_lead = ""
     claim_lean = ""
     claim_lean_warn = False
     claim_lean_meta = ""
@@ -30681,13 +30684,21 @@ def build_universe_discovery_glance(
                 claim_drop_kept_pct,
                 lean_bit=claim_drop_vs_kept_lean_bit,
             )
+            claim_drop_vs_kept_delta_lead = (
+                yahoo_discovery_claim_drop_vs_kept_delta_lead(
+                    claim_drop_vs_kept_delta_pp,
+                    claim_drop_vs_kept_delta_severity,
+                    lean_vs_delta=claim_drop_vs_kept_lean_vs_delta,
+                )
+            )
     if claim_drops > 0:
         share_suffix = (
             f" · {claim_drop_share_bit}" if claim_drop_share_bit else ""
         )
         # When lean spoke, vs-kept moves under the fold with severity;
-        # share Δ + lean vs Δ follow (Mode A missing↔ready / Screener
-        # unique↔dup / Yahoo keep↔book + portfolio AI count≠spread).
+        # share Δ + lean vs Δ + Δ lead follow (Mode A missing↔ready /
+        # Screener unique↔dup / Yahoo keep↔book + portfolio AI
+        # count≠spread / speak-both-sides).
         if claim_drop_vs_kept_lean_bit:
             kept_suffix = ""
             delta_bit = ""
@@ -30711,6 +30722,11 @@ def build_universe_discovery_glance(
                     (
                         f"lean vs Δ {claim_drop_vs_kept_lean_vs_delta}"
                         if claim_drop_vs_kept_lean_vs_delta
+                        else ""
+                    ),
+                    (
+                        f"Δ lead · {claim_drop_vs_kept_delta_lead}"
+                        if claim_drop_vs_kept_delta_lead
                         else ""
                     ),
                 )
@@ -30767,6 +30783,7 @@ def build_universe_discovery_glance(
         claim_drop_vs_kept_delta_severity = ""
         claim_drop_vs_kept_lean_vs_delta = ""
         claim_drop_vs_kept_lean_vs_delta_warn = False
+        claim_drop_vs_kept_delta_lead = ""
         claim_lean = ""
         claim_lean_warn = False
         claim_lean_meta = ""
@@ -30800,6 +30817,7 @@ def build_universe_discovery_glance(
     claim_live_vs_free_delta_severity = ""
     claim_live_vs_free_lean_vs_delta = ""
     claim_live_vs_free_lean_vs_delta_warn = False
+    claim_live_vs_free_delta_lead = ""
     if claim_live > 0:
         (
             claim_live_vs_free_lean_bit,
@@ -30818,6 +30836,13 @@ def build_universe_discovery_glance(
                 claim_live_free_pct,
                 lean_bit=claim_live_vs_free_lean_bit,
             )
+            claim_live_vs_free_delta_lead = (
+                yahoo_discovery_claim_live_vs_free_delta_lead(
+                    claim_live_vs_free_delta_pp,
+                    claim_live_vs_free_delta_severity,
+                    lean_vs_delta=claim_live_vs_free_lean_vs_delta,
+                )
+            )
         # Name before share/% so the 128-char clip keeps which screen is stuck;
         # tied right after names (before %) so multi-sleeve no-owner stays.
         screens_suffix = (
@@ -30832,8 +30857,8 @@ def build_universe_discovery_glance(
             f" · {claim_live_share_bit}" if claim_live_share_bit else ""
         )
         # When lean spoke, vs-free moves under the fold with severity;
-        # share Δ + lean vs Δ follow (drop vs kept Δ parity + portfolio AI
-        # count≠spread + xang1234).
+        # share Δ + lean vs Δ + Δ lead follow (drop vs kept Δ parity +
+        # portfolio AI count≠spread / speak-both-sides + xang1234).
         if claim_live_vs_free_lean_bit:
             free_suffix = ""
             delta_bit = ""
@@ -30857,6 +30882,11 @@ def build_universe_discovery_glance(
                     (
                         f"lean vs Δ {claim_live_vs_free_lean_vs_delta}"
                         if claim_live_vs_free_lean_vs_delta
+                        else ""
+                    ),
+                    (
+                        f"Δ lead · {claim_live_vs_free_delta_lead}"
+                        if claim_live_vs_free_delta_lead
                         else ""
                     ),
                 )
@@ -30902,6 +30932,7 @@ def build_universe_discovery_glance(
         claim_live_vs_free_delta_severity = ""
         claim_live_vs_free_lean_vs_delta = ""
         claim_live_vs_free_lean_vs_delta_warn = False
+        claim_live_vs_free_delta_lead = ""
     # FinRobot + portfolio AI + xang1234: absolute drop-vs-kept lean beside
     # live-vs-free lean hid whether the two claim meters agree (fresher
     # polarity vs scan-meter / soft-allow share/lean). Sit under claim_lean.
@@ -32091,6 +32122,9 @@ def build_universe_discovery_glance(
         "last_yahoo_claim_drop_vs_kept_lean_vs_delta_warn": bool(
             claim_drop_vs_kept_lean_vs_delta_warn
         ),
+        "last_yahoo_claim_drop_vs_kept_delta_lead": (
+            claim_drop_vs_kept_delta_lead or None
+        ),
         "last_yahoo_claim_drop_dead": claim_drop_dead_n,
         "last_yahoo_claim_drop_stale": claim_drop_stale_n,
         "last_yahoo_claim_drop_reason_lead": claim_drop_reason_lead_name or None,
@@ -32123,6 +32157,9 @@ def build_universe_discovery_glance(
         ),
         "last_yahoo_claim_live_vs_free_lean_vs_delta_warn": bool(
             claim_live_vs_free_lean_vs_delta_warn
+        ),
+        "last_yahoo_claim_live_vs_free_delta_lead": (
+            claim_live_vs_free_delta_lead or None
         ),
         "last_yahoo_claim_drop_kept_vs_live_free": (
             claim_drop_kept_vs_live_free_bit or None
