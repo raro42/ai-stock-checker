@@ -2677,6 +2677,24 @@ def yahoo_empty_survivors(meta: Any) -> bool:
     return bool(meta.get("last_yahoo_prune_skipped"))
 
 
+def yahoo_empty_survivors_coverage(
+    screens_ok: object,
+    screens_failed: object,
+) -> str:
+    """``quiet`` vs ``incomplete`` for empty-survivor screen coverage.
+
+    tradermonty #1012 / #969 + Screener ``quiet|incomplete`` peer: missing
+    ``last_yahoo_screens_*`` evidence is undetermined evaluation — not a
+    measured quiet empty day. Both counts known (including measured 0) →
+    ``quiet``; either missing/unrefusable → ``incomplete``. Display only.
+    """
+    ok = coerce_nonneg_int(screens_ok)
+    failed = coerce_nonneg_int(screens_failed)
+    if ok is None or failed is None:
+        return "incomplete"
+    return "quiet"
+
+
 def count_yahoo_mover_sleeve_counts(stocks: Any) -> tuple[int, int]:
     """``(us_n, xetra_n)`` yahoo_mover rows by equity venue.
 

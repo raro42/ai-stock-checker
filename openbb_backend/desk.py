@@ -30492,6 +30492,7 @@ def build_universe_discovery_glance(
         yahoo_keep_prior_vs_book_delta_lead,
         yahoo_keep_prior_vs_book_delta_lead_size,
         yahoo_empty_survivors,
+        yahoo_empty_survivors_coverage,
         yahoo_fail_plan_held,
         yahoo_fail_retry_remaining_sec,
         yahoo_discovery_error_class,
@@ -30625,6 +30626,8 @@ def build_universe_discovery_glance(
     # Quiet filtered empty survivors are not provider death — do not speak
     # ``Yahoo fail`` (status ``empty``, or legacy failed+empty+prune_skipped).
     empty_survivors = yahoo_empty_survivors(uni_meta)
+    # Set on empty path; quiet|incomplete when survivors spoke (else "").
+    empty_coverage = ""
     yahoo_failed = yahoo_status == "failed" and not empty_survivors
     fail_streak = yahoo_fail_streak(uni_meta)
     claim_drops = yahoo_discovery_claim_drops(uni_meta)
@@ -31919,10 +31922,20 @@ def build_universe_discovery_glance(
                 or yahoo_prior_vs_book_warn
             ):
                 tone = "warn"
+            # tradermonty #1012 / #969 + Screener quiet|incomplete: missing
+            # screens meta is undetermined evaluation — bare ``empty`` cannot
+            # look like a measured quiet day. N/M already implies quiet.
+            empty_coverage = yahoo_empty_survivors_coverage(
+                screens_ok, screens_failed
+            )
             if screens_bit:
                 drop_bit = f" · empty · {screens_bit} · {prior_bit}"
+            elif empty_coverage == "incomplete":
+                drop_bit = f" · empty · incomplete · {prior_bit}"
+                tone = "warn"
             else:
-                drop_bit = f" · empty · {prior_bit}"
+                # Measured quiet with no fraction (e.g. 0+0 screens).
+                drop_bit = f" · empty · quiet · {prior_bit}"
             if retry_due:
                 drop_bit += " · retry due"
         elif prune_skipped:
@@ -32038,6 +32051,7 @@ def build_universe_discovery_glance(
         "last_yahoo_prune_skipped": prune_skipped,
         "last_yahoo_discovery_status": yahoo_status or "unknown",
         "yahoo_empty_survivors": bool(empty_survivors),
+        "yahoo_empty_coverage": empty_coverage or None,
         "yahoo_prior_movers": int(yahoo_prior_movers),
         "yahoo_prior_severity": yahoo_prior_severity or None,
         "yahoo_prior_warn": bool(yahoo_prior_warn),

@@ -1621,6 +1621,23 @@ def test_yahoo_discovery_due_from_meta_empty_survivors_uses_success_age():
     assert yahoo_fail_retry_remaining_sec(meta_timeout, now=now) == 45 * 60
 
 
+def test_yahoo_empty_survivors_coverage_quiet_vs_incomplete():
+    """tradermonty #1012 / #969: missing screens meta ≠ measured quiet empty."""
+    from stock_checker.yahoo_universe_discovery import (
+        yahoo_empty_survivors_coverage,
+    )
+
+    assert yahoo_empty_survivors_coverage(3, 0) == "quiet"
+    assert yahoo_empty_survivors_coverage(0, 0) == "quiet"
+    assert yahoo_empty_survivors_coverage(None, 0) == "incomplete"
+    assert yahoo_empty_survivors_coverage(3, None) == "incomplete"
+    assert yahoo_empty_survivors_coverage(None, None) == "incomplete"
+    # Bool refuse — True must not invent quiet via int(True)→1.
+    assert yahoo_empty_survivors_coverage(True, 0) == "incomplete"
+    assert yahoo_empty_survivors_coverage(0, True) == "incomplete"
+    assert yahoo_empty_survivors_coverage(False, False) == "incomplete"
+
+
 def test_yahoo_keep_prior_severity_cold_thin_ok():
     """xang1234 #849: bare count hid cold 0 / thin 1 vs contentful preserve."""
     from stock_checker.yahoo_universe_discovery import yahoo_keep_prior_severity
