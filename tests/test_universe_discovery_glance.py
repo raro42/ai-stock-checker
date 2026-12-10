@@ -610,8 +610,14 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert bare["yahoo_empty_present_share_warn"] is True
     assert bare["yahoo_empty_missing_vs_present"] == (
         "missing vs present align · hot|thin"
+        " · Δ wide · +100pp · lean vs Δ align · wide"
     )
-    assert bare["yahoo_empty_missing_vs_present_warn"] is False
+    # Adverse align · hot|thin + Δ wide warns (lean alone stayed calm).
+    assert bare["yahoo_empty_missing_vs_present_warn"] is True
+    assert bare["yahoo_empty_missing_vs_present_delta_pp"] == 100.0
+    assert bare["yahoo_empty_missing_vs_present_delta_severity"] == "wide"
+    assert bare["yahoo_empty_missing_vs_present_lean_vs_delta"] == "align · wide"
+    assert bare["yahoo_empty_missing_vs_present_lean_vs_delta_warn"] is True
     assert bare["yahoo_prior_movers"] == 2
     assert bare["yahoo_prior_severity"] == "ok"
     assert bare["yahoo_prior_market"] == "US-only"
@@ -641,7 +647,10 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert cold["yahoo_empty_present_share_severity"] == "thin"
     assert cold["yahoo_empty_missing_vs_present"] == (
         "missing vs present align · hot|thin"
+        " · Δ wide · +100pp · lean vs Δ align · wide"
     )
+    assert cold["yahoo_empty_missing_vs_present_delta_pp"] == 100.0
+    assert cold["yahoo_empty_missing_vs_present_warn"] is True
     assert cold["yahoo_prior_movers"] == 0
     assert cold["yahoo_prior_severity"] == "cold"
     assert cold["yahoo_prior_warn"] is True
@@ -676,7 +685,10 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert thin["yahoo_empty_present_share_severity"] == "thin"
     assert thin["yahoo_empty_missing_vs_present"] == (
         "missing vs present align · hot|thin"
+        " · Δ wide · +100pp · lean vs Δ align · wide"
     )
+    assert thin["yahoo_empty_missing_vs_present_delta_pp"] == 100.0
+    assert thin["yahoo_empty_missing_vs_present_warn"] is True
     assert thin["yahoo_prior_movers"] == 1
     assert thin["yahoo_prior_severity"] == "thin"
     assert thin["yahoo_prior_warn"] is True
@@ -864,7 +876,10 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert aligned["yahoo_empty_present_share_severity"] == "thin"
     assert aligned["yahoo_empty_missing_vs_present"] == (
         "missing vs present align · hot|thin"
+        " · Δ wide · +100pp · lean vs Δ align · wide"
     )
+    assert aligned["yahoo_empty_missing_vs_present_delta_pp"] == 100.0
+    assert aligned["yahoo_empty_missing_vs_present_warn"] is True
     assert aligned["tone"] == "warn"
     assert (
         "empty · incomplete · missing ok · fail · hot · 2/2"
@@ -893,8 +908,15 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert sole_fail["yahoo_empty_present_share_warn"] is False
     assert sole_fail["yahoo_empty_missing_vs_present"] == (
         "missing vs present clash · missing hot · present ok"
+        " · Δ thin · 0pp · lean vs Δ align · thin"
     )
     assert sole_fail["yahoo_empty_missing_vs_present_warn"] is True
+    assert sole_fail["yahoo_empty_missing_vs_present_delta_pp"] == 0.0
+    assert sole_fail["yahoo_empty_missing_vs_present_delta_severity"] == "thin"
+    assert sole_fail["yahoo_empty_missing_vs_present_lean_vs_delta"] == (
+        "align · thin"
+    )
+    assert sole_fail["yahoo_empty_missing_vs_present_lean_vs_delta_warn"] is False
     assert (
         "empty · incomplete · missing fail · hot · 1/2"
         " · vs 1 present · 50%"

@@ -30497,6 +30497,7 @@ def build_universe_discovery_glance(
         yahoo_empty_survivors_missing_share,
         yahoo_empty_survivors_present_share,
         yahoo_empty_survivors_missing_vs_present_lean,
+        yahoo_empty_survivors_missing_vs_present_delta,
         YAHOO_EMPTY_MISSING_SCREEN_N,
         yahoo_fail_plan_held,
         yahoo_fail_retry_remaining_sec,
@@ -30647,6 +30648,10 @@ def build_universe_discovery_glance(
     empty_present_share_warn = False
     empty_missing_vs_present = ""
     empty_missing_vs_present_warn = False
+    empty_missing_vs_present_delta_pp: float | None = None
+    empty_missing_vs_present_delta_severity = ""
+    empty_missing_vs_present_lean_vs_delta = ""
+    empty_missing_vs_present_lean_vs_delta_warn = False
     yahoo_failed = yahoo_status == "failed" and not empty_survivors
     fail_streak = yahoo_fail_streak(uni_meta)
     claim_drops = yahoo_discovery_claim_drops(uni_meta)
@@ -32003,6 +32008,42 @@ def build_universe_discovery_glance(
                             empty_missing_share_severity,
                             empty_present_share_severity,
                         )
+                        # Speak-both-sides: lean alone ≠ missing%−present%
+                        # spread (Screener incomplete / Mode A share Δ peer).
+                        if empty_missing_vs_present:
+                            (
+                                empty_missing_vs_present_delta_pp,
+                                empty_missing_vs_present_delta_severity,
+                                empty_missing_vs_present_lean_vs_delta,
+                                empty_missing_vs_present_lean_vs_delta_warn,
+                            ) = yahoo_empty_survivors_missing_vs_present_delta(
+                                empty_missing_share_pct,
+                                empty_present_share_pct,
+                                lean_bit=empty_missing_vs_present,
+                            )
+                            lean_bits = [empty_missing_vs_present]
+                            if (
+                                empty_missing_vs_present_delta_severity
+                                and empty_missing_vs_present_delta_pp
+                                is not None
+                            ):
+                                sign = (
+                                    f"+{empty_missing_vs_present_delta_pp:g}"
+                                    if empty_missing_vs_present_delta_pp > 0
+                                    else f"{empty_missing_vs_present_delta_pp:g}"
+                                )
+                                lean_bits.append(
+                                    f"Δ {empty_missing_vs_present_delta_severity}"
+                                    f" · {sign}pp"
+                                )
+                            if empty_missing_vs_present_lean_vs_delta:
+                                lean_bits.append(
+                                    "lean vs Δ "
+                                    f"{empty_missing_vs_present_lean_vs_delta}"
+                                )
+                            empty_missing_vs_present = " · ".join(lean_bits)
+                            if empty_missing_vs_present_lean_vs_delta_warn:
+                                empty_missing_vs_present_warn = True
                     drop_bit = (
                         f" · empty · incomplete · {miss_bit}"
                         f" · {prior_bit}"
@@ -32149,6 +32190,18 @@ def build_universe_discovery_glance(
         "yahoo_empty_missing_vs_present": empty_missing_vs_present or None,
         "yahoo_empty_missing_vs_present_warn": bool(
             empty_missing_vs_present_warn
+        ),
+        "yahoo_empty_missing_vs_present_delta_pp": (
+            empty_missing_vs_present_delta_pp
+        ),
+        "yahoo_empty_missing_vs_present_delta_severity": (
+            empty_missing_vs_present_delta_severity or None
+        ),
+        "yahoo_empty_missing_vs_present_lean_vs_delta": (
+            empty_missing_vs_present_lean_vs_delta or None
+        ),
+        "yahoo_empty_missing_vs_present_lean_vs_delta_warn": bool(
+            empty_missing_vs_present_lean_vs_delta_warn
         ),
         "yahoo_prior_movers": int(yahoo_prior_movers),
         "yahoo_prior_severity": yahoo_prior_severity or None,

@@ -1624,9 +1624,12 @@ def test_yahoo_discovery_due_from_meta_empty_survivors_uses_success_age():
 def test_yahoo_empty_survivors_coverage_quiet_vs_incomplete():
     """tradermonty #1012 / #969: missing screens meta ≠ measured quiet empty."""
     from stock_checker.yahoo_universe_discovery import (
+        YAHOO_EMPTY_MISSING_VS_PRESENT_DELTA_THIN_PP,
+        YAHOO_EMPTY_MISSING_VS_PRESENT_DELTA_WIDE_PP,
         yahoo_empty_survivors_coverage,
         yahoo_empty_survivors_missing_screens,
         yahoo_empty_survivors_missing_share,
+        yahoo_empty_survivors_missing_vs_present_delta,
         yahoo_empty_survivors_missing_vs_present_lean,
         yahoo_empty_survivors_present_share,
     )
@@ -1689,6 +1692,53 @@ def test_yahoo_empty_survivors_coverage_quiet_vs_incomplete():
     assert bit == "missing vs present clash · missing ok · present thin"
     assert warn is True
     assert yahoo_empty_survivors_missing_vs_present_lean("", "") == ("", False)
+    # Screener / Mode A share Δ: lean alone ≠ missing%−present% spread.
+    assert YAHOO_EMPTY_MISSING_VS_PRESENT_DELTA_WIDE_PP == 20.0
+    assert YAHOO_EMPTY_MISSING_VS_PRESENT_DELTA_THIN_PP == 10.0
+    lean_hot_thin = "missing vs present align · hot|thin"
+    pp, sev, lvd, lvd_warn = yahoo_empty_survivors_missing_vs_present_delta(
+        100.0, 0.0, lean_bit=lean_hot_thin
+    )
+    assert pp == 100.0
+    assert sev == "wide"
+    assert lvd == "align · wide"
+    assert lvd_warn is True
+    pp, sev, lvd, lvd_warn = yahoo_empty_survivors_missing_vs_present_delta(
+        50.0, 50.0, lean_bit="missing vs present clash · missing hot · present ok"
+    )
+    assert pp == 0.0
+    assert sev == "thin"
+    assert lvd == "align · thin"
+    assert lvd_warn is False
+    # Mid band (10–20pp exclusive of wide floor): lean spoke ≠ Δ silent.
+    pp, sev, lvd, lvd_warn = yahoo_empty_survivors_missing_vs_present_delta(
+        60.0, 45.0, lean_bit=lean_hot_thin
+    )
+    assert pp == 15.0
+    assert sev == ""
+    assert lvd == "clash · lean · Δ mid"
+    assert lvd_warn is True
+    # Quiet|strong align + wide stays calm (adverse warn is hot|thin only).
+    pp, sev, lvd, lvd_warn = yahoo_empty_survivors_missing_vs_present_delta(
+        0.0, 100.0, lean_bit="missing vs present align · quiet|strong"
+    )
+    assert pp == -100.0
+    assert sev == "wide"
+    assert lvd == "align · wide"
+    assert lvd_warn is False
+    # No lean → silent; bool refuse.
+    assert yahoo_empty_survivors_missing_vs_present_delta(
+        100.0, 0.0, lean_bit=""
+    ) == (None, "", "", False)
+    assert yahoo_empty_survivors_missing_vs_present_delta(
+        100.0, 0.0, lean_bit=True
+    ) == (None, "", "", False)
+    assert yahoo_empty_survivors_missing_vs_present_delta(
+        True, 0.0, lean_bit=lean_hot_thin
+    ) == (None, "", "", False)
+    assert yahoo_empty_survivors_missing_vs_present_delta(
+        100.0, False, lean_bit=lean_hot_thin
+    ) == (None, "", "", False)
 
 
 def test_yahoo_keep_prior_severity_cold_thin_ok():

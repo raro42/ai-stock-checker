@@ -2703,6 +2703,10 @@ YAHOO_EMPTY_MISSING_SHARE_QUIET = 25.0
 # Screener / Mode A present-share peer (2 screens meta slots).
 YAHOO_EMPTY_PRESENT_SHARE_STRONG = 75.0
 YAHOO_EMPTY_PRESENT_SHARE_THIN = 50.0
+# Incomplete missing%−present% after lean (Screener ZERO_MISSING_VS_PRESENT /
+# Mode A MISSING_VS_READY Δ peer). Wide ≥20pp · thin <10pp · mid → clash.
+YAHOO_EMPTY_MISSING_VS_PRESENT_DELTA_WIDE_PP = 20.0
+YAHOO_EMPTY_MISSING_VS_PRESENT_DELTA_THIN_PP = 10.0
 
 
 def yahoo_empty_survivors_missing_screens(
@@ -2834,6 +2838,59 @@ def yahoo_empty_survivors_missing_vs_present_lean(
             warn,
         )
     return "", False
+
+
+def yahoo_empty_survivors_missing_vs_present_delta(
+    missing_share_pct: float | int | None,
+    present_share_pct: float | int | None,
+    *,
+    lean_bit: str = "",
+    wide_pp: float = YAHOO_EMPTY_MISSING_VS_PRESENT_DELTA_WIDE_PP,
+    thin_pp: float = YAHOO_EMPTY_MISSING_VS_PRESENT_DELTA_THIN_PP,
+) -> tuple[float | None, str, str, bool]:
+    """Share Δ after incomplete missing vs present severity lean.
+
+    Lean alone hid how far ``missing% − present%`` sits (Screener
+    incomplete / Mode A missing vs ready share Δ + portfolio AI
+    count≠spread + xang1234). Requires lean already spoke. Wide
+    ≥``wide_pp`` · thin <``thin_pp`` · mid → ``lean vs Δ clash · lean ·
+    Δ mid`` (warn). Adverse ``align · hot|thin`` + Δ wide warns;
+    ``quiet|strong`` stays calm. Refuse bool — ``True→1pp`` cannot invent
+    Δ; bool ``lean_bit`` cannot invent Δ via ``str(True)`` after lean
+    never spoke. Returns
+    ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
+    Display only — not a gate.
+    """
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
+    if not str(lean_bit or "").strip():
+        return None, "", "", False
+    if isinstance(missing_share_pct, bool) or isinstance(
+        present_share_pct, bool
+    ):
+        return None, "", "", False
+    try:
+        miss = float(missing_share_pct)  # type: ignore[arg-type]
+        present = float(present_share_pct)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None, "", "", False
+    if miss != miss or present != present:  # NaN
+        return None, "", "", False
+    delta_pp = round(miss - present, 1)
+    abs_delta = abs(delta_pp)
+    delta_sev = ""
+    if abs_delta >= wide_pp:
+        delta_sev = "wide"
+    elif abs_delta < thin_pp:
+        delta_sev = "thin"
+    lean = str(lean_bit).strip()
+    if delta_sev:
+        lean_vs_delta = f"align · {delta_sev}"
+        lean_vs_delta_warn = delta_sev == "wide" and lean.startswith(
+            "missing vs present align · hot|thin"
+        )
+        return delta_pp, delta_sev, lean_vs_delta, lean_vs_delta_warn
+    return delta_pp, "", "clash · lean · Δ mid", True
 
 
 def count_yahoo_mover_sleeve_counts(stocks: Any) -> tuple[int, int]:
