@@ -1842,11 +1842,16 @@ def chart_price_bars_spoken_vs_fresh_delta(
     AI count≠spread + xang1234 severity). Requires lean already spoke.
     Wide ≥``wide_pp`` · thin <``thin_pp`` · mid → ``lean vs Δ clash · lean
     · Δ mid`` (warn). Adverse ``align · hot|thin`` + Δ wide warns;
-    ``quiet|strong`` stays calm.
+    ``quiet|strong`` stays calm. Refuse bool lean — ``str(True)`` cannot
+    unlock Δ after lean never spoke (keep-prior / prune / desk lean refuse
+    peers).
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a new entry gate.
     """
+    # Refuse bool lean — str(True)→"True" must not unlock Δ without a real lean.
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
     if not str(lean_bit or "").strip():
         return None, "", "", False
     spoken = _chart_share(spoken_share_pct)
@@ -2149,11 +2154,16 @@ def chart_price_bars_aging_stale_delta(
     (warn). Complementary ``align · hot|quiet`` / ``quiet|hot`` stay calm
     even when Δ is wide (no adverse hot|thin band pair on this sleeve).
     Desk bits use ``as Δ`` / ``as lean vs Δ`` so spoken/fresh ``Δ`` /
-    ``lean vs Δ`` on the same Charts fold stay unambiguous.
+    ``lean vs Δ`` on the same Charts fold stay unambiguous. Refuse bool
+    lean — ``str(True)`` cannot unlock Δ after lean never spoke
+    (spoken↔fresh / keep-prior / prune / desk lean refuse peers).
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a new entry gate.
     """
+    # Refuse bool lean — str(True)→"True" must not unlock Δ without a real lean.
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
     if not str(lean_bit or "").strip():
         return None, "", "", False
     aging = _chart_share(aging_share_pct)

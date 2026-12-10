@@ -1903,6 +1903,13 @@ def test_chart_price_bars_glance_share_after_spoken():
     assert chart_price_bars_spoken_vs_fresh_delta(
         66.7, 33.3, lean_bit=""
     ) == (None, "", "", False)
+    # Refuse bool lean — str(True) must not unlock Δ after lean never spoke.
+    assert chart_price_bars_spoken_vs_fresh_delta(
+        66.7, 33.3, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert chart_price_bars_spoken_vs_fresh_delta(
+        66.7, 33.3, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
     assert (
         chart_price_bars_spoken_vs_fresh_delta_lead(
             33, "wide", lean_vs_delta="align · wide"
@@ -1984,6 +1991,13 @@ def test_chart_price_bars_glance_share_after_spoken():
         "",
         False,
     )
+    # Refuse bool lean — str(True) must not unlock Δ after lean never spoke.
+    assert chart_price_bars_aging_stale_delta(
+        75, 25, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert chart_price_bars_aging_stale_delta(
+        75, 25, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
     assert (
         chart_price_bars_aging_stale_delta_lead(
             True, "wide", lean_vs_delta="align · wide"
