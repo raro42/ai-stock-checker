@@ -664,7 +664,10 @@ def favicon_root():
 
 @app.get("/desk/scan-log/{day}", response_class=HTMLResponse)
 def desk_scan_log(request: Request, day: str):
-    """Show the latest scan opportunity report for a UTC day (Breadth Recent days)."""
+    """Show the latest scan opportunity report for a UTC day (Breadth Recent days).
+
+    Mode A: honor ``?account=`` for ledger glances + nav (archive stays shared).
+    """
     path = find_day_scan_archive(DATA_DIR, day)
     if path is None or not path.is_file():
         raise HTTPException(status_code=404, detail="No scan log for that day")
@@ -675,7 +678,8 @@ def desk_scan_log(request: Request, day: str):
     # Cap huge archives for the browser view.
     if len(body) > 200_000:
         body = body[:200_000] + "\n\n… truncated …\n"
-    snap = load_desk_snapshot(DATA_DIR)
+    account_id = _desk_account_id(request)
+    snap = load_desk_snapshot(DATA_DIR, account=account_id)
     # Day-specific glance (not "latest") — StockBee-style drill-down, display only.
     day_pulse = scan_breadth_pulse_for_day(DATA_DIR, day)
     day_meta = build_breadth_day_meta(day_pulse)
@@ -688,12 +692,15 @@ def desk_scan_log(request: Request, day: str):
             else None,
         ),
     }
+    canon = f"/desk/scan-log/{day}"
+    if account_id:
+        canon = f"{canon}?account={account_id}"
     return templates.TemplateResponse(
         request=request,
         name="desk_scan_log.html",
         context={
             "snap": snap,
-            "nav": _desk_nav(),
+            "nav": _desk_nav(account_id),
             "repo": load_repo_meta(),
             "day": day,
             "day_meta": day_meta,
@@ -703,7 +710,7 @@ def desk_scan_log(request: Request, day: str):
                 "screen": "breadth",
                 "title": f"Scan log {day} — AI Stock Checker Paper Desk",
                 "description": f"Trader opportunity report for UTC day {day}.",
-                "canonical": str(request.base_url).rstrip("/") + f"/desk/scan-log/{day}",
+                "canonical": str(request.base_url).rstrip("/") + canon,
             },
         },
     )

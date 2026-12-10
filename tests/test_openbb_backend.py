@@ -1463,6 +1463,61 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
     assert "equity" in charts_body and "allocation" in charts_body
 
 
+def test_desk_scan_log_mode_a_account_preserve(tmp_path: Path, monkeypatch):
+    """FinRobot / Mode A: scan-log + Breadth day links keep ?account=."""
+    from stock_checker.paper_accounts import ensure_account_ledger
+
+    _seed_portfolio(tmp_path)
+    ensure_account_ledger(tmp_path, "anna")
+    (tmp_path / "accounts" / "anna" / "portfolio.json").write_text(
+        (tmp_path / "portfolio.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    day = "2026-09-20"
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / f"opportunities_{day.replace('-', '')}_120000.txt").write_text(
+        "TOP NAMES\nAAPL\n", encoding="utf-8"
+    )
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps(
+            [
+                {
+                    "day": day,
+                    "scan_time": f"{day}T12:00:00Z",
+                    "crypto_n": 2,
+                    "crypto_up": 1,
+                    "crypto_down": 1,
+                    "crypto_avg_chg": 0.5,
+                    "crypto_big_movers": 0,
+                    "stock_breakouts_n": 1,
+                    "stock_within_5pct_high": 0,
+                    "stock_scan_n": 4,
+                    "stock_scan_up": 2,
+                    "stock_scan_down": 2,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    breadth = client.get("/desk/breadth?account=anna")
+    assert breadth.status_code == 200
+    stamped = f"/desk/scan-log/{day}?account=anna"
+    assert stamped in breadth.text
+    assert f'href="{stamped}"' in breadth.text
+    log_page = client.get(f"/desk/scan-log/{day}?account=anna")
+    assert log_page.status_code == 200
+    assert "paper · account anna" in log_page.text
+    assert 'href="/desk/breadth?account=anna"' in log_page.text
+    assert 'href="/desk/ops?account=anna"' in log_page.text
+    assert 'href="/desk?account=anna"' in log_page.text
+
+
 def test_desk_config_api_put_stamp_miss_ownership_thin(
     tmp_path: Path, monkeypatch
 ):

@@ -751,7 +751,7 @@
         <tr{% if d.is_confirmed_thrust %} class="is-confirmed-thrust"{% elif d.is_thrust %} class="is-thrust"{% elif d.is_dual_advance %} class="is-dual-advance"{% elif d.is_tape_split %} class="is-tape-split"{% elif d.is_risk_off %} class="is-risk-off"{% elif d.is_mixed or d.tape_label == "mixed" %} class="is-mixed"{% endif %}>
           <th scope="row" class="sym">
             {% if d.has_scan_log and d.scan_log_href %}
-            <a href="{{ d.scan_log_href }}" title="Open scan log for {{ d.day }}">{{ d.day }}</a>
+            <a href="{{ d.scan_log_href|desk_href(snap.account_id) }}" title="Open scan log for {{ d.day }}">{{ d.day }}</a>
             {% else %}
             {{ d.day }}
             {% endif %}
@@ -811,7 +811,7 @@
           </td>
           <td>
             {% if d.has_scan_log and d.scan_log_href %}
-            <a class="day-log" href="{{ d.scan_log_href }}">scan log</a>
+            <a class="day-log" href="{{ d.scan_log_href|desk_href(snap.account_id) }}">scan log</a>
             {% else %}
             —
             {% endif %}
