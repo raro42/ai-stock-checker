@@ -604,9 +604,13 @@ async def desk_config_put(
 
 
 @app.get("/desk/api/charts")
-def paper_desk_charts():
-    """Equity / allocation / price series for the Charts screen."""
-    return load_chart_payload(DATA_DIR)
+def paper_desk_charts(request: Request):
+    """Equity / allocation / price series for the Charts screen.
+
+    Mode A: ``?account=`` selects the ledger for book series; opportunities
+    and ``chart_bars`` stay on the shared data root (desk snapshot peer).
+    """
+    return load_chart_payload(DATA_DIR, account=_desk_account_id(request))
 
 
 @app.get("/desk/api/logs")

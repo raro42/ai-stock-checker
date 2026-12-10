@@ -941,12 +941,118 @@ def test_equity_curve_refuses_invalid_fills(tmp_path: Path):
     assert buy["cash"] == 89999
 
 
+def test_chart_payload_mode_a_account_ledger_dual_path(
+    tmp_path: Path, monkeypatch
+):
+    """Mode A: named book series from accounts/<id>/; scan/chart_bars stay root.
+
+    Charts SPA already stamps ?account= onto /desk/api/charts — without dual
+    path the payload kept speaking legacy root equity while Overview showed
+    the named book (FinRobot task-ownership + desk snapshot peer).
+    """
+    from stock_checker.paper_accounts import ensure_account_ledger
+
+    _seed(tmp_path)
+    # Distinct legacy root so a wrong path cannot look like anna.
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 50000,
+                "holdings": {"MSFT": 5},
+                "avg_buy_price": {"MSFT": 200},
+                "total_fees_paid": 2,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-07-21 10:00:00",
+                "type": "BUY",
+                "symbol": "MSFT",
+                "quantity": 5,
+                "price": 200,
+                "commission": 2,
+                "cash_remaining": 89998,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    ensure_account_ledger(tmp_path, "anna")
+    anna = tmp_path / "accounts" / "anna"
+    (anna / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 90000,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 100},
+                "total_fees_paid": 1,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (anna / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-07-20 10:00:00",
+                "type": "BUY",
+                "symbol": "AAPL",
+                "quantity": 10,
+                "price": 100,
+                "commission": 1,
+                "cash_remaining": 89999,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    # Shared scan breakout only on root — must still color price panels.
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-07-22T12:00:00Z",
+                "stock_breakouts": [{"symbol": "NVDA", "score": 80}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+
+    root_payload = load_chart_payload(tmp_path)
+    assert root_payload.get("account") == ""
+    assert any(p.get("label", "").startswith("BUY MSFT") for p in root_payload["equity"])
+    assert not any(
+        p.get("label", "").startswith("BUY AAPL") for p in root_payload["equity"]
+    )
+
+    anna_payload = load_chart_payload(tmp_path, account="anna")
+    assert anna_payload.get("account") == "anna"
+    assert any(
+        p.get("label", "").startswith("BUY AAPL") for p in anna_payload["equity"]
+    )
+    assert not any(
+        p.get("label", "").startswith("BUY MSFT") for p in anna_payload["equity"]
+    )
+    # Allocation sleeves follow the named ledger (not legacy MSFT).
+    alloc_syms = {r.get("symbol") for r in anna_payload["allocation"]}
+    assert "AAPL" in alloc_syms
+    assert "MSFT" not in alloc_syms
+    # Shared scan archive still feeds Charts (not emptied under accounts/anna/).
+    assert anna_payload["scan_freshness"]["ready"] is True
+
+
 def test_chart_payload_offline(tmp_path: Path, monkeypatch):
     _seed(tmp_path)
     monkeypatch.setenv("DESK_LIVE_MARKS", "0")
     monkeypatch.setenv("DESK_CHART_LIVE", "0")
     payload = load_chart_payload(tmp_path)
     assert "equity" in payload and "allocation" in payload
+    assert payload.get("account") == ""
     assert "from_buy" in payload
     assert "breadth_glance" in payload
     assert payload["breadth_glance"]["ready"] is False

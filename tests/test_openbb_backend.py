@@ -1455,6 +1455,12 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
     assert "deskAccountHref(\"/desk/breadth\")" in charts_js
     assert "deskAccountHref(\"/desk/api/charts\")" in charts_js
     assert 'link.href = "/desk' not in charts_js
+    # Mode A dual-path: API must honor ?account= for book series (not stamp-only).
+    charts_anna = client.get("/desk/api/charts?account=anna")
+    assert charts_anna.status_code == 200
+    charts_body = charts_anna.json()
+    assert charts_body.get("account") == "anna"
+    assert "equity" in charts_body and "allocation" in charts_body
 
 
 def test_desk_config_api_put_stamp_miss_ownership_thin(

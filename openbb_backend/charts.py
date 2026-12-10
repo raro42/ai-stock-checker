@@ -78,6 +78,11 @@ def _chart_delta_pp(value: object) -> int | None:
     return int(value)  # type: ignore[arg-type]
 
 
+def _chart_shared_dir(data_dir: Path, shared_dir: Path | None) -> Path:
+    """Shared root for opportunities / chart_bars / Ops config (Mode A)."""
+    return Path(shared_dir) if shared_dir is not None else Path(data_dir)
+
+
 def _load_json(path: Path, default: Any) -> Any:
     """Parse JSON via desk lean-checked loader (xang1234 #498 / #540)."""
     from openbb_backend.desk import load_json_checked
@@ -356,15 +361,22 @@ def build_equity_curve(data_dir: Path) -> list[dict[str, Any]]:
     return points
 
 
-def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
+def build_allocation(
+    data_dir: Path, *, account: str | None = None
+) -> list[dict[str, Any]]:
     from openbb_backend.desk import load_desk_snapshot
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
 
     # Cost/scan marks only — keep chart payload snappy.
+    # Mode A: named ``account`` selects ledger; scan marks stay on shared root.
     snap = load_desk_snapshot(
         data_dir,
+        account=account,
         live_marks=False,
         price_fetcher=lambda _s: {},
     )
+    aid = normalize_account_id(account)
+    ledger = ledger_dir(data_dir, aid)
     # Prefer MTM values from snapshot holdings (refuse bool/gap invent).
     # Carry marked so cost-shadow sleeves sort after dual prints (Overview
     # holdings_market_value_sort_key peer — fat unmarked cost ≠ top sleeve).
@@ -417,7 +429,7 @@ def build_allocation(data_dir: Path) -> list[dict[str, Any]]:
     # Honest ``cash=0`` still charts. Equity denom needs readable cash —
     # holdings-only ÷ invested invents calm 100% ownership when cash is
     # damaged (xang1234 #772 incomplete-denom / portfolio AI count≠share).
-    portfolio = _load_json(data_dir / "portfolio.json", {})
+    portfolio = _load_json(ledger / "portfolio.json", {})
     cash = _curve_cash(
         portfolio.get("cash") if isinstance(portfolio, dict) else None
     )
@@ -3155,6 +3167,7 @@ def fetch_price_history(
 def build_price_panels(
     data_dir: Path,
     *,
+    shared_dir: Path | None = None,
     days: object = 90,
     live: Optional[bool] = None,
     breakouts_n: object = None,
@@ -3178,12 +3191,14 @@ def build_price_panels(
         PRICE_PANEL_SYMBOLS_CAP if symbols_n is None else symbols_n,
         PRICE_PANEL_SYMBOLS_CAP,
     )
+    # Mode A: ledger holdings + shared opportunities / chart_bars.
+    shared = _chart_shared_dir(data_dir, shared_dir)
     portfolio = _load_json(data_dir / "portfolio.json", {})
     # Usable qty·avg only — bare holdings keys invent relative-price panels
     # from bool/gap lots (crypto-policy / listed-fund / open-slot peers).
     holdings = _usable_open_symbols(portfolio)
     # Also include top scan breakouts for color
-    opp, _pin = _load_opportunities(data_dir)
+    opp, _pin = _load_opportunities(shared)
     breakouts = opp.get("stock_breakouts")
     extras: list[str] = []
     if isinstance(breakouts, list):
@@ -3195,11 +3210,11 @@ def build_price_panels(
         if s and s not in symbols:
             symbols.append(str(s))
     symbols = symbols[:sym_cap]
-    names = resolve_symbol_names(symbols, data_dir, live=False)
+    names = resolve_symbol_names(symbols, shared, live=False)
     panels = []
     for sym in symbols:
         pts = fetch_price_history(
-            sym, data_dir, days=days_n, live=live, interval="1d"
+            sym, shared, days=days_n, live=live, interval="1d"
         )
         if len(pts) < 2:
             continue
@@ -3224,7 +3239,7 @@ def build_price_panels(
         bar_meta = chart_last_bar_meta(indexed)
         # xang1234 #847/#849: empty-live stamp on chart_bars → panel flag
         # for book-level keep-prior glance (breadth/regime peer).
-        cache_path = _cache_path(data_dir, sym, interval="1d")
+        cache_path = _cache_path(shared, sym, interval="1d")
         kept = False
         if cache_path is not None:
             kept = chart_cache_empty_live_kept(_load_json(cache_path, {}))
@@ -3297,6 +3312,7 @@ def from_buy_move_sort_key(
 def build_from_buy_panels(
     data_dir: Path,
     *,
+    shared_dir: Path | None = None,
     days: object = 180,
     live: Optional[bool] = None,
     symbols_n: object = None,
@@ -3316,11 +3332,13 @@ def build_from_buy_panels(
         FROM_BUY_PANEL_SYMBOLS_CAP if symbols_n is None else symbols_n,
         FROM_BUY_PANEL_SYMBOLS_CAP,
     )
+    # Mode A: ledger lots + shared scan marks / chart_bars.
+    shared = _chart_shared_dir(data_dir, shared_dir)
     portfolio = _load_json(data_dir / "portfolio.json", {})
     holdings = portfolio.get("holdings") or {}
     avg = portfolio.get("avg_buy_price") or {}
     entry_times = _load_json(data_dir / "entry_times.json", {})
-    opportunities, _pin = _load_opportunities(data_dir)
+    opportunities, _pin = _load_opportunities(shared)
     from openbb_backend.desk import _coerce_entry_ts, _prices_from_scan
 
     marks = _prices_from_scan(opportunities)
@@ -3328,7 +3346,7 @@ def build_from_buy_panels(
     # consume the panel budget and hide real open names (price-panel /
     # mark-coverage / open-slot peers).
     symbols = _usable_open_symbols(portfolio)[:sym_cap]
-    names = resolve_symbol_names(symbols, data_dir, live=False)
+    names = resolve_symbol_names(symbols, shared, live=False)
     panels: list[dict[str, Any]] = []
 
     for sym in symbols:
@@ -3355,12 +3373,12 @@ def build_from_buy_panels(
             hist_days = min(hist_days, 7 if interval == "15m" else 30)
 
         hist = fetch_price_history(
-            sym, data_dir, days=hist_days, live=live, interval=interval
+            sym, shared, days=hist_days, live=live, interval=interval
         )
         # Fall back to daily if intraday empty (offline / provider gap).
         if len(hist) < 2 and interval != "1d":
             hist = fetch_price_history(
-                sym, data_dir, days=days_n, live=live, interval="1d"
+                sym, shared, days=days_n, live=live, interval="1d"
             )
             interval = "1d"
 
@@ -3519,7 +3537,11 @@ def _close_on_or_before(
 
 
 def build_unrealized_curve(
-    data_dir: Path, *, days: object = 180, live: Optional[bool] = None
+    data_dir: Path,
+    *,
+    shared_dir: Path | None = None,
+    days: object = 180,
+    live: Optional[bool] = None,
 ) -> list[dict[str, Any]]:
     """Open-book unrealized € / % vs cost (matches Overview). No forecast."""
     if live is None:
@@ -3532,6 +3554,8 @@ def build_unrealized_curve(
     days_n = _coerce_chart_days(days, default=180)
     from openbb_backend.desk import _coerce_entry_ts
 
+    # Mode A: ledger lots + shared chart_bars.
+    shared = _chart_shared_dir(data_dir, shared_dir)
     portfolio = _load_json(data_dir / "portfolio.json", {})
     holdings = portfolio.get("holdings") or {}
     avg = portfolio.get("avg_buy_price") or {}
@@ -3578,7 +3602,7 @@ def build_unrealized_curve(
     day_set: set = set()
     for sym in lots:
         hist = fetch_price_history(
-            sym, data_dir, days=max(days_n, 120), live=live
+            sym, shared, days=max(days_n, 120), live=live
         )
         series: list[tuple[datetime, float]] = []
         for p in hist:
@@ -4051,12 +4075,16 @@ def _ai_validate_scope_glance_from_config(data_dir: Path) -> dict[str, Any]:
     return build_ai_validate_scope_glance({"ai_mode": cfg.get("ai_mode")})
 
 
-def _rebuy_cooldown_glance_from_data(data_dir: Path) -> dict[str, Any]:
+def _rebuy_cooldown_glance_from_data(
+    data_dir: Path, *, shared_dir: Path | None = None
+) -> dict[str, Any]:
     """Anti flip-flop rebuy cooldown from exit_times.json (display only)."""
     from openbb_backend.desk import build_rebuy_cooldown_glance
     from stock_checker.trader_config import load_trader_config
 
-    cfg = load_trader_config(data_dir)
+    # Mode A: exit_times on ledger; Ops hold floor on shared root.
+    shared = _chart_shared_dir(data_dir, shared_dir)
+    cfg = load_trader_config(shared)
     exit_times = _load_json(data_dir / "exit_times.json", {})
     if not isinstance(exit_times, dict):
         exit_times = {}
@@ -4124,15 +4152,19 @@ def _fee_burn_glance_from_portfolio(
     return build_fee_burn_glance(fees, initial, realized_pnl=realized)
 
 
-def _fee_allowance_glance_from_data(data_dir: Path) -> dict[str, Any]:
+def _fee_allowance_glance_from_data(
+    data_dir: Path, *, shared_dir: Path | None = None
+) -> dict[str, Any]:
     """Free monthly legs left from portfolio + Ops fee preset (display only)."""
     from openbb_backend.desk import build_fee_allowance_glance
     from stock_checker.trader_config import load_trader_config
 
+    # Mode A: allowance counters on ledger; fee preset on shared Ops.
+    shared = _chart_shared_dir(data_dir, shared_dir)
     portfolio = _load_json(data_dir / "portfolio.json", {})
     if not isinstance(portfolio, dict):
         portfolio = {}
-    cfg = load_trader_config(data_dir)
+    cfg = load_trader_config(shared)
     allowance_month = str(portfolio.get("fee_allowance_month") or "")
     current_month = datetime.now(timezone.utc).strftime("%Y-%m")
     used_raw = portfolio.get("fee_allowance_used")
@@ -4154,7 +4186,9 @@ def _fee_allowance_glance_from_data(data_dir: Path) -> dict[str, Any]:
     )
 
 
-def _stuck_capital_glance_from_data(data_dir: Path) -> dict[str, Any]:
+def _stuck_capital_glance_from_data(
+    data_dir: Path, *, shared_dir: Path | None = None
+) -> dict[str, Any]:
     """A15 min-hold underwater glance from portfolio + scan marks (display only)."""
     import time
 
@@ -4167,14 +4201,16 @@ def _stuck_capital_glance_from_data(data_dir: Path) -> dict[str, Any]:
     )
     from stock_checker.trader_config import load_trader_config
 
+    # Mode A: ledger lots + shared scan marks / Ops hold floor.
+    shared = _chart_shared_dir(data_dir, shared_dir)
     portfolio = _load_json(data_dir / "portfolio.json", {})
     if not isinstance(portfolio, dict):
         portfolio = {}
     entry_times = _load_json(data_dir / "entry_times.json", {})
     if not isinstance(entry_times, dict):
         entry_times = {}
-    opp, _pin = _load_opportunities(data_dir)
-    cfg = load_trader_config(data_dir)
+    opp, _pin = _load_opportunities(shared)
+    cfg = load_trader_config(shared)
     # Refuse bool min_hold — True→1h invents early stuck unlock.
     min_hold_s = max(4.0, _chart_hold_hours(cfg.get("min_hold_hours"))) * 3600.0
     holdings = portfolio.get("holdings") or {}
@@ -4221,15 +4257,19 @@ def _stuck_capital_glance_from_data(data_dir: Path) -> dict[str, Any]:
 
 
 
-def _book_posture_glance_from_data(data_dir: Path) -> dict[str, Any]:
+def _book_posture_glance_from_data(
+    data_dir: Path, *, shared_dir: Path | None = None
+) -> dict[str, Any]:
     """Live posture slots from portfolio (no cost-flat trim guess; display only)."""
     from openbb_backend.desk import build_book_posture_glance
     from stock_checker.trader_config import load_trader_config
 
+    # Mode A: ledger open lots + shared Ops slot/hold knobs.
+    shared = _chart_shared_dir(data_dir, shared_dir)
     portfolio = _load_json(data_dir / "portfolio.json", {})
     if not isinstance(portfolio, dict):
         portfolio = {}
-    cfg = load_trader_config(data_dir)
+    cfg = load_trader_config(shared)
     # Usable qty·avg only — bool/gap avg must not invent a posture slot
     # (next-buy / book-risk / Overview peer).
     rows = [
@@ -4245,7 +4285,9 @@ def _book_posture_glance_from_data(data_dir: Path) -> dict[str, Any]:
     )
 
 
-def _min_hold_lock_glance_from_data(data_dir: Path) -> dict[str, Any]:
+def _min_hold_lock_glance_from_data(
+    data_dir: Path, *, shared_dir: Path | None = None
+) -> dict[str, Any]:
     """Open lots still inside min-hold (display only; pairs with stuck-capital)."""
     import time
 
@@ -4253,13 +4295,15 @@ def _min_hold_lock_glance_from_data(data_dir: Path) -> dict[str, Any]:
     from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
     from stock_checker.trader_config import load_trader_config
 
+    # Mode A: ledger lots + shared Ops hold floor.
+    shared = _chart_shared_dir(data_dir, shared_dir)
     portfolio = _load_json(data_dir / "portfolio.json", {})
     if not isinstance(portfolio, dict):
         portfolio = {}
     entry_times = _load_json(data_dir / "entry_times.json", {})
     if not isinstance(entry_times, dict):
         entry_times = {}
-    cfg = load_trader_config(data_dir)
+    cfg = load_trader_config(shared)
     min_hold_h = _chart_hold_hours(cfg.get("min_hold_hours"))
     # Usable qty·avg only — bool/gap avg must not invent a lock row
     # (promote A/B open count / book-posture / Overview peer).
@@ -4303,7 +4347,9 @@ def _postmortem_glance_from_data(data_dir: Path) -> dict[str, Any]:
     return build_postmortem_glance(closed_rounds(trades, limit=POSTMORTEM_LIMIT))
 
 
-def load_chart_payload(data_dir: Path) -> dict[str, Any]:
+def load_chart_payload(
+    data_dir: Path, *, account: str | None = None
+) -> dict[str, Any]:
     # Local import keeps charts free of desk module load at import time.
     from openbb_backend.desk import (
         build_breadth_glance,
@@ -4328,29 +4374,36 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
         memory_advisory_clock_tones,
         scan_list_rows,
     )
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
     from stock_checker.risk_halts import pretrade_status
+
+    # Mode A dual-path (FinRobot task-ownership + desk snapshot peer):
+    # ledger = portfolio/trades/entry_times; root = opp/chart_bars/Ops.
+    root = Path(data_dir)
+    aid = normalize_account_id(account)
+    ledger = ledger_dir(root, aid)
 
     # xang1234 #867/#868/#869: throttled chart_bars run retention (protect
     # empty-live stamps). Desk reloads share one prune window via stamp;
     # glance speaks last removed/protected counts (silent GC ≠ honesty).
-    maybe_cleanup_old_chart_bars(data_dir)
-    bars_prune = read_chart_bars_prune_stamp(data_dir)
+    maybe_cleanup_old_chart_bars(root)
+    bars_prune = read_chart_bars_prune_stamp(root)
 
-    opp, archive_res = _load_opportunities(data_dir)
+    opp, archive_res = _load_opportunities(root)
     scan_time = str(opp.get("scan_time") or "")
-    portfolio = _load_json(data_dir / "portfolio.json", {})
+    portfolio = _load_json(ledger / "portfolio.json", {})
     if not isinstance(portfolio, dict):
         portfolio = {}
     # tradermonty #700/#655: bool/gap start must not invent €1 pretrade capital.
     initial = _curve_cash(portfolio.get("initial_cash"))
     if initial is None:
         initial = 0.0
-    pretrade_level, pretrade_notes = pretrade_status(data_dir, initial_cash=initial)
-    laya_tone, debate_tone = memory_advisory_clock_tones(data_dir)
-    price_panels = build_price_panels(data_dir)
-    concentration_glance = _concentration_glance_from_portfolio(
-        data_dir, portfolio
-    )
+    # Pretrade / fee-burn / day-loss read ledger trades+fees.
+    pretrade_level, pretrade_notes = pretrade_status(ledger, initial_cash=initial)
+    laya_tone, debate_tone = memory_advisory_clock_tones(root)
+    price_panels = build_price_panels(ledger, shared_dir=root)
+    # Concentration / next-buy / book-risk: portfolio from ledger, Ops on root.
+    concentration_glance = _concentration_glance_from_portfolio(root, portfolio)
     listed_fund_overlap_glance = _listed_fund_overlap_glance_from_portfolio(
         portfolio, concentration_glance=concentration_glance
     )
@@ -4360,15 +4413,16 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
         concentration_glance, listed_fund_overlap_glance
     )
 
-    allocation_rows = build_allocation(data_dir)
+    allocation_rows = build_allocation(root, account=aid)
     allocation_open, allocation_open_pct = allocation_open_pnl_pair(
         allocation_rows
     )
-    unrealized_rows = build_unrealized_curve(data_dir)
-    next_buy_g = _next_buy_glance_from_portfolio(data_dir, portfolio)
+    unrealized_rows = build_unrealized_curve(ledger, shared_dir=root)
+    next_buy_g = _next_buy_glance_from_portfolio(root, portfolio)
     payload = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "equity": build_equity_curve(data_dir),
+        "account": aid,
+        "equity": build_equity_curve(ledger),
         "unrealized": unrealized_rows,
         # Path tip alone hid current open €·% vs Allocation pie center
         # (holdings / stuck / allocation open-book peers).
@@ -4386,10 +4440,10 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
         "price_bars_glance": attach_chart_bars_prune_to_glance(
             chart_price_bars_glance(price_panels), bars_prune
         ),
-        "from_buy": build_from_buy_panels(data_dir),
+        "from_buy": build_from_buy_panels(ledger, shared_dir=root),
         "breadth_glance": build_breadth_glance(
-            _latest_scan_breadth_pulse(data_dir),
-            history=_scan_breadth_history_rows(data_dir),
+            _latest_scan_breadth_pulse(root),
+            history=_scan_breadth_history_rows(root),
         ),
         "scan_freshness": build_scan_freshness(
             scan_time,
@@ -4405,14 +4459,14 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
         "pretrade_glance": build_pretrade_glance(pretrade_level, pretrade_notes),
         "next_buy_glance": next_buy_g,
         "soft_allow_glance": _soft_allow_glance_from_data(
-            data_dir,
+            root,
             scan_time=scan_time,
             laya_freshness=laya_tone,
             debate_freshness=debate_tone,
         ),
-        "entry_gates_glance": _entry_gates_glance_from_config(data_dir),
-        "calm_streak_glance": _calm_streak_glance_from_data(data_dir),
-        "promote_ab_glance": _promote_ab_glance_from_data(data_dir),
+        "entry_gates_glance": _entry_gates_glance_from_config(root),
+        "calm_streak_glance": _calm_streak_glance_from_data(root),
+        "promote_ab_glance": _promote_ab_glance_from_data(root),
         "crypto_policy_glance": _crypto_policy_glance_from_portfolio(
             portfolio,
             ref_eur=next_buy_g.get("eur") if isinstance(next_buy_g, dict) else None,
@@ -4421,11 +4475,11 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
             ref_eur=next_buy_g.get("eur") if isinstance(next_buy_g, dict) else None
         ),
         "earnings_blackout_glance": build_earnings_blackout_glance(),
-        "ai_mode_glance": _ai_mode_glance_from_config(data_dir),
+        "ai_mode_glance": _ai_mode_glance_from_config(root),
         "ai_roles_glance": build_ai_roles_glance(),
-        "laya_glance": build_laya_glance(data_dir, scan_time=scan_time),
-        "ai_debate_glance": build_ai_debate_glance(data_dir, scan_time=scan_time),
-        "ai_validate_scope_glance": _ai_validate_scope_glance_from_config(data_dir),
+        "laya_glance": build_laya_glance(root, scan_time=scan_time),
+        "ai_debate_glance": build_ai_debate_glance(root, scan_time=scan_time),
+        "ai_validate_scope_glance": _ai_validate_scope_glance_from_config(root),
         "session_glance": build_session_glance(),
         "equity_hours_glance": build_equity_hours_glance(),
         "breakout_guard_glance": build_breakout_guard_glance(),
@@ -4435,36 +4489,46 @@ def load_chart_payload(data_dir: Path) -> dict[str, Any]:
         "stale_rotation_glance": build_stale_rotation_glance(
             ref_eur=next_buy_g.get("eur") if isinstance(next_buy_g, dict) else None
         ),
-        "book_posture_glance": _book_posture_glance_from_data(data_dir),
+        "book_posture_glance": _book_posture_glance_from_data(
+            ledger, shared_dir=root
+        ),
         "junk_filter_glance": build_junk_filter_glance(),
-        "universe_discovery_glance": build_universe_discovery_glance(data_dir),
+        "universe_discovery_glance": build_universe_discovery_glance(root),
         "atr_display_glance": build_atr_display_glance(
             scan_list_rows(opp.get("crypto_leaders"))
             + scan_list_rows(opp.get("stock_breakouts"))
             + scan_list_rows(opp.get("recommendations"))
         ),
         "entry_slots_glance": build_entry_slots_glance(),
-        "promote_contract_glance": _promote_contract_glance_from_config(data_dir),
-        "gate_roles_glance": _gate_roles_glance_from_config(data_dir),
+        "promote_contract_glance": _promote_contract_glance_from_config(root),
+        "gate_roles_glance": _gate_roles_glance_from_config(root),
         "gate_params_glance": build_gate_params_glance(),
-        "book_limits_glance": _book_limits_glance_from_config(data_dir),
-        "rebuy_cooldown_glance": _rebuy_cooldown_glance_from_data(data_dir),
-        "daily_loss_glance": _daily_loss_glance_from_data(data_dir, portfolio),
+        "book_limits_glance": _book_limits_glance_from_config(root),
+        "rebuy_cooldown_glance": _rebuy_cooldown_glance_from_data(
+            ledger, shared_dir=root
+        ),
+        "daily_loss_glance": _daily_loss_glance_from_data(ledger, portfolio),
         "concentration_glance": concentration_glance,
         "listed_fund_overlap_glance": listed_fund_overlap_glance,
-        "post_sl_cooldown_glance": _post_sl_cooldown_glance_from_data(data_dir),
-        "loop_cadence_glance": _loop_cadence_glance_from_config(data_dir),
+        "post_sl_cooldown_glance": _post_sl_cooldown_glance_from_data(ledger),
+        "loop_cadence_glance": _loop_cadence_glance_from_config(root),
         "improve_tick_glance": _improve_tick_glance_from_data(
-            data_dir, scan_time=scan_time
+            root, scan_time=scan_time
         ),
-        "fee_allowance_glance": _fee_allowance_glance_from_data(data_dir),
-        "fee_burn_glance": _fee_burn_glance_from_portfolio(data_dir, portfolio),
-        "stuck_capital_glance": _stuck_capital_glance_from_data(data_dir),
-        "min_hold_lock_glance": _min_hold_lock_glance_from_data(data_dir),
-        "postmortem_glance": _postmortem_glance_from_data(data_dir),
-        "book_risk_glance": _book_risk_glance_from_portfolio(data_dir, portfolio),
-        "mark_coverage": _mark_coverage_from_data(data_dir, portfolio),
-        "ledger_health": _ledger_health_from_data(data_dir),
+        "fee_allowance_glance": _fee_allowance_glance_from_data(
+            ledger, shared_dir=root
+        ),
+        "fee_burn_glance": _fee_burn_glance_from_portfolio(ledger, portfolio),
+        "stuck_capital_glance": _stuck_capital_glance_from_data(
+            ledger, shared_dir=root
+        ),
+        "min_hold_lock_glance": _min_hold_lock_glance_from_data(
+            ledger, shared_dir=root
+        ),
+        "postmortem_glance": _postmortem_glance_from_data(ledger),
+        "book_risk_glance": _book_risk_glance_from_portfolio(root, portfolio),
+        "mark_coverage": _mark_coverage_from_data(root, portfolio),
+        "ledger_health": _ledger_health_from_data(ledger),
     }
     # Charts JS reads these; a missing key fell back to the static category
     # index and hid a hot fee / stale Yahoo glance inside the fold.
