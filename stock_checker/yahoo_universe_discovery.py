@@ -2695,6 +2695,25 @@ def yahoo_empty_survivors_coverage(
     return "quiet"
 
 
+def yahoo_empty_survivors_missing_screens(
+    screens_ok: object,
+    screens_failed: object,
+) -> str:
+    """Short names of missing/unrefusable empty-survivor screen meta.
+
+    Screener incomplete sleeve pointer peer (tradermonty #969): bare
+    ``incomplete`` cannot hide whether ``last_yahoo_screens_ok`` and/or
+    ``last_yahoo_screens_failed`` is undetermined. Quiet (both known) →
+    ``\"\"``. Labels ``ok`` / ``fail``. Display only — not a gate.
+    """
+    bits: list[str] = []
+    if coerce_nonneg_int(screens_ok) is None:
+        bits.append("ok")
+    if coerce_nonneg_int(screens_failed) is None:
+        bits.append("fail")
+    return " · ".join(bits)
+
+
 def count_yahoo_mover_sleeve_counts(stocks: Any) -> tuple[int, int]:
     """``(us_n, xetra_n)`` yahoo_mover rows by equity venue.
 

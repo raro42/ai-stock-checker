@@ -1625,6 +1625,7 @@ def test_yahoo_empty_survivors_coverage_quiet_vs_incomplete():
     """tradermonty #1012 / #969: missing screens meta ≠ measured quiet empty."""
     from stock_checker.yahoo_universe_discovery import (
         yahoo_empty_survivors_coverage,
+        yahoo_empty_survivors_missing_screens,
     )
 
     assert yahoo_empty_survivors_coverage(3, 0) == "quiet"
@@ -1636,6 +1637,15 @@ def test_yahoo_empty_survivors_coverage_quiet_vs_incomplete():
     assert yahoo_empty_survivors_coverage(True, 0) == "incomplete"
     assert yahoo_empty_survivors_coverage(0, True) == "incomplete"
     assert yahoo_empty_survivors_coverage(False, False) == "incomplete"
+    # Screener incomplete sleeve pointer peer: name which meta is undetermined.
+    assert yahoo_empty_survivors_missing_screens(3, 0) == ""
+    assert yahoo_empty_survivors_missing_screens(0, 0) == ""
+    assert yahoo_empty_survivors_missing_screens(None, 0) == "ok"
+    assert yahoo_empty_survivors_missing_screens(3, None) == "fail"
+    assert yahoo_empty_survivors_missing_screens(None, None) == "ok · fail"
+    assert yahoo_empty_survivors_missing_screens(True, 0) == "ok"
+    assert yahoo_empty_survivors_missing_screens(0, True) == "fail"
+    assert yahoo_empty_survivors_missing_screens(False, False) == "ok · fail"
 
 
 def test_yahoo_keep_prior_severity_cold_thin_ok():

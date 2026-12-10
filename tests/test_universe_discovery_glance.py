@@ -522,6 +522,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert g["tone"] == "warn"
     assert "Yahoo fail" not in g["line_core"]
     assert g["yahoo_empty_coverage"] == "quiet"
+    assert g["yahoo_empty_missing"] is None
     assert (
         "empty · 3/3 · keep prior · ok · 2 · US-only · of book fat · 67%"
         in g["line_core"]
@@ -593,12 +594,15 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     bare = build_universe_discovery_glance(tmp_path, now=now)
     assert bare["yahoo_empty_survivors"] is True
     assert bare["yahoo_empty_coverage"] == "incomplete"
+    assert bare["yahoo_empty_missing"] == "ok · fail"
     assert bare["yahoo_prior_movers"] == 2
     assert bare["yahoo_prior_severity"] == "ok"
     assert bare["yahoo_prior_market"] == "US-only"
     assert bare["tone"] == "warn"
+    # line_core clips ~128c; missing pointer + keep prior must speak (of-book
+    # % lives in fields when the absolute strip is truncated).
     assert (
-        "empty · incomplete · keep prior · ok · 2 · US-only · of book fat · 67%"
+        "empty · incomplete · missing ok · fail · keep prior · ok · 2 · US-only"
         in bare["line_core"]
     )
     assert bare["yahoo_prior_vs_book"] in bare["line"]
@@ -621,7 +625,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert cold["yahoo_prior_vs_book"] is None
     assert cold["yahoo_prior_vs_book_delta_pp"] is None
     assert cold["tone"] == "warn"
-    assert "empty · incomplete · keep prior · cold · 0" in cold["line_core"]
+    assert "empty · incomplete · missing ok · fail · keep prior · cold · 0" in cold["line_core"]
     assert "US-only" not in cold["line_core"]
     assert "of book" not in cold["line_core"]
     assert "keep vs book" not in cold["line"]
@@ -654,7 +658,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert thin["yahoo_prior_vs_book_warn"] is True
     assert thin["tone"] == "warn"
     assert (
-        "empty · incomplete · keep prior · thin · 1 · US-only · of book fat · 50%"
+        "empty · incomplete · missing ok · fail · keep prior · thin · 1 · US-only"
         in thin["line_core"]
     )
     assert thin["yahoo_prior_vs_book"] in thin["line"]
@@ -674,7 +678,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert xetra_only["yahoo_prior_market"] == "Xetra-only"
     assert xetra_only["yahoo_prior_market_pct"] == 100
     assert (
-        "empty · incomplete · keep prior · thin · 1 · Xetra-only · of book fat · 50%"
+        "empty · incomplete · missing ok · fail · keep prior · thin · 1 · Xetra-only"
         in xetra_only["line_core"]
     )
     # Mixed US+Xetra movers speak lead % (absolute N hid venue ownership).
@@ -708,7 +712,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert unknown["yahoo_prior_market"] == "unknown"
     assert unknown["yahoo_prior_market_pct"] is None
     assert (
-        "empty · incomplete · keep prior · ok · 2 · venue unknown · of book fat · 67%"
+        "empty · incomplete · missing ok · fail · keep prior · ok · 2 · venue unknown"
         in unknown["line_core"]
     )
     # Absolute ok · 2 of a large curated book speaks of book thin · 4% + clash + Δ wide.
@@ -748,7 +752,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert thin_share["yahoo_prior_vs_book_warn"] is True
     assert thin_share["tone"] == "warn"
     assert (
-        "empty · incomplete · keep prior · ok · 2 · US-only · of book thin · 4%"
+        "empty · incomplete · missing ok · fail · keep prior · ok · 2 · US-only"
         in thin_share["line_core"]
     )
     assert thin_share["yahoo_prior_vs_book"] in thin_share["line"]
@@ -789,13 +793,27 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert aligned["yahoo_prior_vs_book_delta_lead_size_quieter_pct"] == 20
     assert aligned["yahoo_prior_vs_book_warn"] is False
     assert aligned["yahoo_empty_coverage"] == "incomplete"
+    assert aligned["yahoo_empty_missing"] == "ok · fail"
     assert aligned["tone"] == "warn"
     assert (
-        "empty · incomplete · keep prior · ok · 2 · US-only · of book ok · 20%"
+        "empty · incomplete · missing ok · fail · keep prior · ok · 2 · US-only"
         in aligned["line_core"]
     )
     assert aligned["yahoo_prior_vs_book"] in aligned["line"]
     assert "keep vs book" not in aligned["line_core"]
+    # Sole missing screens_failed names fail only (ok known).
+    meta["meta"]["last_yahoo_screens_ok"] = 0
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps(meta), encoding="utf-8"
+    )
+    sole_fail = build_universe_discovery_glance(tmp_path, now=now)
+    assert sole_fail["yahoo_empty_coverage"] == "incomplete"
+    assert sole_fail["yahoo_empty_missing"] == "fail"
+    assert (
+        "empty · incomplete · missing fail · keep prior"
+        in sole_fail["line_core"]
+    )
+    assert "missing ok · fail" not in sole_fail["line_core"]
 
 
 def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
