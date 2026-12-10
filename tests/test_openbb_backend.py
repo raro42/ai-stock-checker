@@ -162,7 +162,9 @@ def test_portfolio_endpoints_direct(tmp_path: Path, monkeypatch):
     trades = backend.trades_table(limit=10)
     assert trades[0]["symbol"] == "AAPL"
     assert backend.health()["ok"] is True
-    home = backend.root()
+    from starlette.testclient import TestClient
+
+    home = TestClient(backend.app).get("/", follow_redirects=False)
     assert home.status_code == 302
     assert home.headers["location"] == "/desk"
     widgets = json.loads((Path(backend.__file__).parent / "widgets.json").read_text())
@@ -1461,6 +1463,33 @@ def test_desk_ops_shared_ownership_named_account(tmp_path: Path, monkeypatch):
     charts_body = charts_anna.json()
     assert charts_body.get("account") == "anna"
     assert "equity" in charts_body and "allocation" in charts_body
+
+
+def test_root_redirect_mode_a_account_preserve(tmp_path: Path, monkeypatch):
+    """FinRobot / Mode A: /?account= must land on /desk?account= (not bare /desk)."""
+    from stock_checker.paper_accounts import ensure_account_ledger
+
+    _seed_portfolio(tmp_path)
+    ensure_account_ledger(tmp_path, "anna")
+    (tmp_path / "accounts" / "anna" / "portfolio.json").write_text(
+        (tmp_path / "portfolio.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    bare = client.get("/", follow_redirects=False)
+    assert bare.status_code == 302
+    assert bare.headers["location"] == "/desk"
+    named = client.get("/?account=anna", follow_redirects=False)
+    assert named.status_code == 302
+    assert named.headers["location"] == "/desk?account=anna"
+    # Follow once: named book surface, not legacy root label.
+    land = client.get("/?account=anna", follow_redirects=True)
+    assert land.status_code == 200
+    assert "paper · account anna" in land.text
 
 
 def test_desk_scan_log_mode_a_account_preserve(tmp_path: Path, monkeypatch):

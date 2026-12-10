@@ -264,9 +264,15 @@ def _load_trades(limit: object = DEFAULT_OPENBB_TRADES_LIMIT) -> List[Dict]:
 
 
 @app.get("/")
-def root():
-    """Browser home is the desk. Widget discovery stays on /widgets.json."""
-    return RedirectResponse(url="/desk", status_code=302)
+def root(request: Request):
+    """Browser home is the desk. Widget discovery stays on /widgets.json.
+
+    Mode A / FinRobot task-ownership: keep ``?account=`` (full query) so a
+    shared-host bookmark ``/?account=anna`` cannot bounce to legacy ``/desk``.
+    """
+    q = request.url.query
+    url = f"/desk?{q}" if q else "/desk"
+    return RedirectResponse(url=url, status_code=302)
 
 
 @app.get("/desk/api")
