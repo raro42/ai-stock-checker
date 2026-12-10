@@ -171,6 +171,33 @@ def test_portfolio_endpoints_direct(tmp_path: Path, monkeypatch):
     assert "portfolio_markdown" in widgets
 
 
+def test_openbb_widgets_json_mode_a_account_param():
+    """FinRobot / Mode A: widgets.json advertises account for ledger widgets.
+
+    Query dual-path already works; Workspace discovery stayed bare until friends
+    knew to type ?account= by hand. Opportunities stay shared (no account param).
+    """
+    widgets = json.loads((Path(backend.__file__).parent / "widgets.json").read_text())
+    for key in ("portfolio_markdown", "portfolio_table", "trades_table"):
+        params = widgets[key].get("params") or []
+        account = next((p for p in params if p.get("paramName") == "account"), None)
+        assert account is not None, f"{key} missing account param"
+        assert account.get("type") == "text"
+        assert account.get("value") == ""
+        assert "Mode A" in (account.get("description") or "")
+    opp_params = widgets["opportunities_markdown"].get("params") or []
+    assert not any(p.get("paramName") == "account" for p in opp_params)
+    from starlette.testclient import TestClient
+
+    resp = TestClient(backend.app).get("/widgets.json")
+    assert resp.status_code == 200
+    live = resp.json()
+    assert any(
+        p.get("paramName") == "account"
+        for p in (live["portfolio_table"].get("params") or [])
+    )
+
+
 def test_portfolio_widgets_refuse_invalid_invents(tmp_path: Path, monkeypatch):
     """tradermonty #700/#655: OpenBB widgets must not invent €1 from bool marks."""
     data = tmp_path

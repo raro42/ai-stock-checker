@@ -1,25 +1,43 @@
 {
   "portfolio_markdown": {
     "name": "Paper Portfolio Summary",
-    "description": "AI Stock Checker paper portfolio cash, fees, and approx equity",
+    "description": "AI Stock Checker paper portfolio cash, fees, and approx equity (optional Mode A account)",
     "category": "AI Stock Checker",
     "type": "markdown",
     "endpoint": "portfolio_markdown",
     "gridData": { "w": 20, "h": 8 },
-    "source": "ai-stock-checker"
+    "source": "ai-stock-checker",
+    "params": [
+      {
+        "paramName": "account",
+        "value": "",
+        "label": "Account",
+        "type": "text",
+        "description": "Mode A named book id (e.g. desk, anna). Empty = legacy root ledger."
+      }
+    ]
   },
   "portfolio_table": {
     "name": "Paper Holdings",
-    "description": "Current paper holdings with average buy price",
+    "description": "Current paper holdings with average buy price (optional Mode A account)",
     "category": "AI Stock Checker",
     "type": "table",
     "endpoint": "portfolio_table",
     "gridData": { "w": 20, "h": 10 },
-    "source": "ai-stock-checker"
+    "source": "ai-stock-checker",
+    "params": [
+      {
+        "paramName": "account",
+        "value": "",
+        "label": "Account",
+        "type": "text",
+        "description": "Mode A named book id (e.g. desk, anna). Empty = legacy root ledger."
+      }
+    ]
   },
   "trades_table": {
     "name": "Recent Paper Trades",
-    "description": "Latest paper trades including fees and realized P&L",
+    "description": "Latest paper trades including fees and realized P&L (optional Mode A account)",
     "category": "AI Stock Checker",
     "type": "table",
     "endpoint": "trades_table",
@@ -32,12 +50,19 @@
         "label": "Limit",
         "type": "number",
         "description": "Number of recent trades"
+      },
+      {
+        "paramName": "account",
+        "value": "",
+        "label": "Account",
+        "type": "text",
+        "description": "Mode A named book id (e.g. desk, anna). Empty = legacy root ledger."
       }
     ]
   },
   "opportunities_markdown": {
     "name": "Latest Opportunities",
-    "description": "Latest archived market opportunity list from scanner",
+    "description": "Latest archived market opportunity list from scanner (shared host archive; not per-account)",
     "category": "AI Stock Checker",
     "type": "markdown",
     "endpoint": "opportunities_markdown",

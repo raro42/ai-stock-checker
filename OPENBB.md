@@ -55,12 +55,14 @@ curl -s http://127.0.0.1:7779/widgets.json | head
 
 Widgets:
 
-| Widget | Endpoint |
-|--------|----------|
-| Paper Portfolio Summary | `/portfolio_markdown` |
-| Paper Holdings | `/portfolio_table` |
-| Recent Paper Trades | `/trades_table` |
-| Latest Opportunities | `/opportunities_markdown` |
+| Widget | Endpoint | Mode A `account` |
+|--------|----------|------------------|
+| Paper Portfolio Summary | `/portfolio_markdown` | optional text param (empty = legacy root) |
+| Paper Holdings | `/portfolio_table` | optional text param (empty = legacy root) |
+| Recent Paper Trades | `/trades_table` | optional text param (+ `limit`) |
+| Latest Opportunities | `/opportunities_markdown` | none — shared host scan archive |
+
+Discovery (`/widgets.json`) advertises the `account` text field so Workspace can bind a named book (`desk`, `anna`, …) without hand-editing the query. Bare / empty stays the legacy root ledger. See [MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md).
 
 ## Research layer vs execution
 
