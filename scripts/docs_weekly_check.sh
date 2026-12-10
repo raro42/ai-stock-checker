@@ -63,11 +63,14 @@ if ! grep -q 'github.com/raro42/ai-stock-checker' FRIENDS.md; then
   fail=1
 fi
 
-# Non-history docs must not advertise obsolete entrypoints / toy capital
+# Non-history docs / product code must not advertise obsolete entrypoints /
+# toy capital. Offline pytest fixtures may assert formatted €10,000 bits —
+# that is not product advertising (tradermonty #660 / #1016: clear scheduled
+# docs-check false failures; genuine product hits still fail).
 stale_hits="$(git grep -nE 'enhanced-paper-trader|€10,000|€10000|scan every 5 minutes' -- \
   ':!docs/history/**' ':!CHANGELOG.md' ':!IMPROVEMENT.md' ':!USAGE.md' ':!PAPER_TRADING.md' \
   ':!MONITORING.md' ':!plan.md' ':!ENHANCED_SYSTEM_README.md' ':!scripts/docs_weekly_check.sh' \
-  ':!AGENTS.md' 2>/dev/null || true)"
+  ':!AGENTS.md' ':!tests/**' 2>/dev/null || true)"
 # AGENTS may mention obsolete names only as forbidden examples — checked separately:
 if git grep -nE 'enhanced-paper-trader' -- AGENTS.md 2>/dev/null | grep -viE 'not obsolete|forbidden|never|do not|prefer' >/dev/null; then
   echo "STALE AGENTS.md: enhanced-paper-trader mentioned without forbid context"
