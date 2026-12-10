@@ -30494,6 +30494,8 @@ def build_universe_discovery_glance(
         yahoo_empty_survivors,
         yahoo_empty_survivors_coverage,
         yahoo_empty_survivors_missing_screens,
+        yahoo_empty_survivors_missing_share,
+        YAHOO_EMPTY_MISSING_SCREEN_N,
         yahoo_fail_plan_held,
         yahoo_fail_retry_remaining_sec,
         yahoo_discovery_error_class,
@@ -30631,6 +30633,11 @@ def build_universe_discovery_glance(
     empty_coverage = ""
     # Incomplete sleeve pointer (ok · fail) when coverage undetermined.
     empty_missing = ""
+    # Screener incomplete missing share peer: N/2 ownership after names.
+    empty_missing_n = 0
+    empty_missing_share_pct: float | None = None
+    empty_missing_share_severity = ""
+    empty_missing_share_warn = False
     yahoo_failed = yahoo_status == "failed" and not empty_survivors
     fail_streak = yahoo_fail_streak(uni_meta)
     claim_drops = yahoo_discovery_claim_drops(uni_meta)
@@ -31936,12 +31943,32 @@ def build_universe_discovery_glance(
             elif empty_coverage == "incomplete":
                 # Screener incomplete sleeve pointer peer: name ok/fail so
                 # bare incomplete cannot hide which screens meta is undetermined.
+                # Screener missing share / FinRobot incomplete≠measured: also
+                # speak N/2 + hot|quiet so absolute names ≠ ownership.
                 empty_missing = yahoo_empty_survivors_missing_screens(
                     screens_ok, screens_failed
                 )
                 if empty_missing:
+                    (
+                        empty_missing_n,
+                        empty_missing_share_pct,
+                        empty_missing_share_severity,
+                        empty_missing_share_warn,
+                    ) = yahoo_empty_survivors_missing_share(empty_missing)
+                    miss_bit = f"missing {empty_missing}"
+                    if empty_missing_n > 0:
+                        share_bit = (
+                            f"{empty_missing_n}/{YAHOO_EMPTY_MISSING_SCREEN_N}"
+                        )
+                        if empty_missing_share_severity:
+                            miss_bit += (
+                                f" · {empty_missing_share_severity}"
+                                f" · {share_bit}"
+                            )
+                        else:
+                            miss_bit += f" · {share_bit}"
                     drop_bit = (
-                        f" · empty · incomplete · missing {empty_missing}"
+                        f" · empty · incomplete · {miss_bit}"
                         f" · {prior_bit}"
                     )
                 else:
@@ -32067,6 +32094,12 @@ def build_universe_discovery_glance(
         "yahoo_empty_survivors": bool(empty_survivors),
         "yahoo_empty_coverage": empty_coverage or None,
         "yahoo_empty_missing": empty_missing or None,
+        "yahoo_empty_missing_n": int(empty_missing_n),
+        "yahoo_empty_missing_share_pct": empty_missing_share_pct,
+        "yahoo_empty_missing_share_severity": (
+            empty_missing_share_severity or None
+        ),
+        "yahoo_empty_missing_share_warn": bool(empty_missing_share_warn),
         "yahoo_prior_movers": int(yahoo_prior_movers),
         "yahoo_prior_severity": yahoo_prior_severity or None,
         "yahoo_prior_warn": bool(yahoo_prior_warn),

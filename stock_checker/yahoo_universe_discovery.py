@@ -2695,6 +2695,13 @@ def yahoo_empty_survivors_coverage(
     return "quiet"
 
 
+# Empty-survivor incomplete screens meta ownership (Screener zero-result
+# missing share peer / FinRobot incomplete≠measured): ok + fail = 2 slots.
+YAHOO_EMPTY_MISSING_SCREEN_N = 2
+YAHOO_EMPTY_MISSING_SHARE_HOT = 50.0
+YAHOO_EMPTY_MISSING_SHARE_QUIET = 25.0
+
+
 def yahoo_empty_survivors_missing_screens(
     screens_ok: object,
     screens_failed: object,
@@ -2712,6 +2719,39 @@ def yahoo_empty_survivors_missing_screens(
     if coerce_nonneg_int(screens_failed) is None:
         bits.append("fail")
     return " · ".join(bits)
+
+
+def yahoo_empty_survivors_missing_share(
+    missing: str,
+) -> tuple[int, float | None, str, bool]:
+    """Ownership of undetermined empty-survivor screens meta.
+
+    When missing ok/fail names already spoke, also return ``n/2`` +
+    ``hot|quiet`` so absolute ``missing ok`` cannot hide whether one
+    field or both are undetermined (Screener incomplete missing share /
+    FinRobot keyless-fallback incomplete≠measured peer). hot ≥50% ·
+    quiet ≤25% · mid shows ``n/2`` only. Empty missing →
+    ``(0, None, \"\", False)``. Display only — not a gate.
+    """
+    if not isinstance(missing, str) or not missing.strip():
+        return 0, None, "", False
+    n = len([p for p in missing.split(" · ") if p.strip()])
+    if n <= 0:
+        return 0, None, "", False
+    total = YAHOO_EMPTY_MISSING_SCREEN_N
+    if total <= 0:
+        return n, None, "", False
+    if n > total:
+        n = total
+    pct = 100.0 * n / total
+    severity = ""
+    warn = False
+    if pct >= YAHOO_EMPTY_MISSING_SHARE_HOT:
+        severity = "hot"
+        warn = True
+    elif pct <= YAHOO_EMPTY_MISSING_SHARE_QUIET:
+        severity = "quiet"
+    return n, pct, severity, warn
 
 
 def count_yahoo_mover_sleeve_counts(stocks: Any) -> tuple[int, int]:

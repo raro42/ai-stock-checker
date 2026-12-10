@@ -1626,6 +1626,7 @@ def test_yahoo_empty_survivors_coverage_quiet_vs_incomplete():
     from stock_checker.yahoo_universe_discovery import (
         yahoo_empty_survivors_coverage,
         yahoo_empty_survivors_missing_screens,
+        yahoo_empty_survivors_missing_share,
     )
 
     assert yahoo_empty_survivors_coverage(3, 0) == "quiet"
@@ -1646,6 +1647,16 @@ def test_yahoo_empty_survivors_coverage_quiet_vs_incomplete():
     assert yahoo_empty_survivors_missing_screens(True, 0) == "ok"
     assert yahoo_empty_survivors_missing_screens(0, True) == "fail"
     assert yahoo_empty_survivors_missing_screens(False, False) == "ok · fail"
+    # Screener incomplete missing share peer: absolute names ≠ N/2 ownership.
+    assert yahoo_empty_survivors_missing_share("") == (0, None, "", False)
+    assert yahoo_empty_survivors_missing_share("ok") == (1, 50.0, "hot", True)
+    assert yahoo_empty_survivors_missing_share("fail") == (1, 50.0, "hot", True)
+    assert yahoo_empty_survivors_missing_share("ok · fail") == (
+        2,
+        100.0,
+        "hot",
+        True,
+    )
 
 
 def test_yahoo_keep_prior_severity_cold_thin_ok():
