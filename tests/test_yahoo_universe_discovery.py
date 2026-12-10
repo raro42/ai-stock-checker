@@ -31,6 +31,7 @@ from stock_checker.yahoo_universe_discovery import (
     yahoo_discovery_claim_live,
     yahoo_discovery_claim_live_share,
     yahoo_discovery_claim_live_vs_free,
+    yahoo_discovery_claim_live_vs_free_delta,
     yahoo_discovery_claim_live_vs_free_lean,
     yahoo_discovery_error_class,
     yahoo_discovery_error_sides,
@@ -2493,6 +2494,66 @@ def test_yahoo_discovery_claim_live_vs_free_lean_bands():
             "confirm · hung · not thin · drop vs kept · live vs free"
             " · hung band"
         )
+    )
+
+
+def test_yahoo_discovery_claim_live_vs_free_delta_bands():
+    """Drop vs kept share Δ parity after live vs free lean (count≠spread)."""
+    lean_hot = "live vs free align · hot|thin"
+    pp, sev, lvd, warn = yahoo_discovery_claim_live_vs_free_delta(
+        67, 33, lean_bit=lean_hot
+    )
+    assert pp == 34
+    assert sev == "wide"
+    assert lvd == "align · wide"
+    assert warn is True
+    lean_calm = "live vs free align · quiet|strong"
+    pp, sev, lvd, warn = yahoo_discovery_claim_live_vs_free_delta(
+        20, 80, lean_bit=lean_calm
+    )
+    assert pp == -60
+    assert sev == "wide"
+    assert lvd == "align · wide"
+    assert warn is False
+    lean_clash = "live vs free clash · live hot · free strong"
+    pp, sev, lvd, warn = yahoo_discovery_claim_live_vs_free_delta(
+        55, 45, lean_bit=lean_clash
+    )
+    assert pp == 10
+    assert sev == ""
+    assert lvd == "clash · lean · Δ mid"
+    assert warn is True
+    pp, sev, lvd, warn = yahoo_discovery_claim_live_vs_free_delta(
+        52, 48, lean_bit=lean_hot
+    )
+    assert pp == 4
+    assert sev == "thin"
+    assert lvd == "align · thin"
+    assert warn is False
+    # Refuse bool lean / pct invent.
+    assert yahoo_discovery_claim_live_vs_free_delta(67, 33, lean_bit=True) == (
+        None,
+        "",
+        "",
+        False,
+    )
+    assert yahoo_discovery_claim_live_vs_free_delta(
+        True, 33, lean_bit=lean_hot
+    ) == (None, "", "", False)
+    assert yahoo_discovery_claim_live_vs_free_delta(67, 33, lean_bit="") == (
+        None,
+        "",
+        "",
+        False,
+    )
+    assert (
+        yahoo_discovery_claim_lean_meta(
+            "vs 1 free · thin · 33% · live vs free align · hot|thin"
+            " · Δ wide · +34pp · lean vs Δ align · wide",
+            warn=True,
+            hung=True,
+        )
+        == "warn · hung · not thin · lean/Δ · live vs free"
     )
 
 

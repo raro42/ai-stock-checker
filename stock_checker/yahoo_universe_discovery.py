@@ -357,10 +357,13 @@ YAHOO_CLAIM_DROP_SHARE_QUIET = 25
 # Remaining screens after claim drop spoke (share ≠ usable roster).
 YAHOO_CLAIM_DROP_KEPT_SHARE_STRONG = 75
 YAHOO_CLAIM_DROP_KEPT_SHARE_THIN = 50
-# Drop vs kept share Δ after lean (Mode A missing↔ready / Screener unique↔dup
-# + portfolio AI count≠spread + xang1234): lean labels ≠ how far drop%−kept% sits.
+# Drop vs kept / live vs free share Δ after lean (Mode A missing↔ready /
+# Screener unique↔dup + portfolio AI count≠spread + xang1234): lean labels ≠
+# how far left%−right% sits.
 YAHOO_CLAIM_DROP_VS_KEPT_DELTA_WIDE_PP = 20
 YAHOO_CLAIM_DROP_VS_KEPT_DELTA_THIN_PP = 10
+YAHOO_CLAIM_LIVE_VS_FREE_DELTA_WIDE_PP = YAHOO_CLAIM_DROP_VS_KEPT_DELTA_WIDE_PP
+YAHOO_CLAIM_LIVE_VS_FREE_DELTA_THIN_PP = YAHOO_CLAIM_DROP_VS_KEPT_DELTA_THIN_PP
 # Named class owns the mix when its share of timeout+inflight is this high.
 YAHOO_FAIL_ALSO_WINNER_STRONG = 75
 # Hidden% − winner% after mix lean spoke (labels ≠ how far the shares sit).
@@ -1422,6 +1425,71 @@ def yahoo_discovery_claim_live_vs_free_lean(
             warn,
         )
     return "", False
+
+
+def yahoo_discovery_claim_live_vs_free_delta(
+    live_share_pct: object,
+    free_share_pct: object,
+    *,
+    lean_bit: object = "",
+    wide_pp: float = YAHOO_CLAIM_LIVE_VS_FREE_DELTA_WIDE_PP,
+    thin_pp: float = YAHOO_CLAIM_LIVE_VS_FREE_DELTA_THIN_PP,
+) -> tuple[int | None, str, str, bool]:
+    """Share Δ after claim-live vs free severity lean (display only).
+
+    Lean alone hid how far ``live% − free%`` sits (claim-drop vs kept share Δ
+    / Mode A missing↔ready / Screener unique↔dup / Yahoo keep↔book +
+    portfolio AI count≠spread + xang1234). Requires lean already spoke.
+    Wide ≥``wide_pp`` · thin <``thin_pp`` · mid → ``clash · lean · Δ mid``
+    (warn). Adverse ``clash`` / ``align · hot|thin`` + Δ wide warns;
+    ``quiet|strong`` stays calm even on wide. Refuse bool lean — ``str(True)``
+    cannot unlock Δ after lean never spoke; refuse bool pct — ``True→1pp``
+    cannot invent Δ.
+
+    Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
+    Not a new entry gate.
+    """
+    # Refuse bool lean — str(True)→"True" must not unlock Δ without a real lean.
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
+    if not str(lean_bit or "").strip():
+        return None, "", "", False
+    # Refuse bool pct — True→1 / False→0 must not invent a mid/thin Δ.
+    if isinstance(live_share_pct, bool) or isinstance(free_share_pct, bool):
+        return None, "", "", False
+    live = coerce_nonneg_int(live_share_pct)
+    free = coerce_nonneg_int(free_share_pct)
+    if live is None or free is None or live > 100 or free > 100:
+        return None, "", "", False
+    raw = int(live - free)
+    abs_delta = abs(raw)
+    try:
+        wide_floor = float(wide_pp)
+    except (TypeError, ValueError):
+        wide_floor = float(YAHOO_CLAIM_LIVE_VS_FREE_DELTA_WIDE_PP)
+    try:
+        thin_ceil = float(thin_pp)
+    except (TypeError, ValueError):
+        thin_ceil = float(YAHOO_CLAIM_LIVE_VS_FREE_DELTA_THIN_PP)
+    if thin_ceil < 0:
+        thin_ceil = float(YAHOO_CLAIM_LIVE_VS_FREE_DELTA_THIN_PP)
+    if wide_floor <= thin_ceil:
+        wide_floor = float(YAHOO_CLAIM_LIVE_VS_FREE_DELTA_WIDE_PP)
+        thin_ceil = float(YAHOO_CLAIM_LIVE_VS_FREE_DELTA_THIN_PP)
+    delta_sev = ""
+    if abs_delta >= wide_floor:
+        delta_sev = "wide"
+    elif abs_delta < thin_ceil:
+        delta_sev = "thin"
+    lean = str(lean_bit).strip()
+    if delta_sev:
+        lean_vs_delta = f"align · {delta_sev}"
+        lean_vs_delta_warn = delta_sev == "wide" and (
+            lean.startswith("live vs free clash")
+            or lean.startswith("live vs free align · hot|thin")
+        )
+        return raw, delta_sev, lean_vs_delta, lean_vs_delta_warn
+    return raw, "", "clash · lean · Δ mid", True
 
 
 def yahoo_discovery_error_class(meta: Any) -> str:

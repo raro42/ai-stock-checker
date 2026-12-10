@@ -1921,18 +1921,24 @@ def test_universe_discovery_glance_claim_live_share_hot(tmp_path) -> None:
         "live vs free align · hot|thin"
     )
     assert g["last_yahoo_claim_live_vs_free_lean_warn"] is False
+    assert g["last_yahoo_claim_live_vs_free_delta_pp"] == 34
+    assert g["last_yahoo_claim_live_vs_free_delta_severity"] == "wide"
+    assert g["last_yahoo_claim_live_vs_free_lean_vs_delta"] == "align · wide"
+    assert g["last_yahoo_claim_live_vs_free_lean_vs_delta_warn"] is True
     assert g["last_yahoo_claim_hung_vs_live_free"] == (
         "clash · hung vs live-free · live-free align"
     )
     assert g["last_yahoo_claim_hung_vs_live_free_warn"] is True
     assert g["claim_lean"] == (
         "vs 1 free · thin · 33% · live vs free align · hot|thin"
+        " · Δ wide · +34pp · lean vs Δ align · wide"
         " · hung band · hot"
         " · clash · hung vs live-free · live-free align"
     )
     assert g["claim_lean_warn"] is True
     assert g["claim_lean_meta"] == (
-        "warn · hung · not thin · hung vs live-free · live vs free · hung band"
+        "warn · hung · not thin · hung vs live-free · lean/Δ"
+        " · live vs free · hung band"
     )
     assert g["claim_lean_open"] is True
     assert g["line"].index("in gainers · losers") < g["line"].index("tied")
@@ -1980,6 +1986,12 @@ def test_universe_discovery_glance_claim_drop_kept_vs_live_free(
     assert g["last_yahoo_claim_live_vs_free_lean"] == (
         "live vs free align · hot|thin"
     )
+    assert g["last_yahoo_claim_live_vs_free_delta_pp"] == 34
+    assert g["last_yahoo_claim_live_vs_free_delta_severity"] == "wide"
+    assert g["last_yahoo_claim_live_vs_free_lean_vs_delta"] == "align · wide"
+    assert g["last_yahoo_claim_live_vs_free_lean_vs_delta_warn"] is True
+    assert "Δ wide · +34pp · lean vs Δ align · wide" in g["claim_lean"]
+    assert g["claim_lean"].count("Δ wide · +34pp · lean vs Δ align · wide") == 2
     assert g["last_yahoo_claim_drop_kept_vs_live_free"] == (
         "drop-kept vs live-free align · both align"
     )
