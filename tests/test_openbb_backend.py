@@ -1648,6 +1648,15 @@ def test_desk_html_screens(tmp_path: Path, monkeypatch):
     assert "Desk screens" in resp.text
     assert "refresh-eta" in resp.text
     assert 'data-seconds="300"' in resp.text
+    assert "Auto-refresh pauses while the tab is idle" in resp.text
+    # xang1234 #874: idle tab pauses Ops SSE + resets refresh countdown.
+    desk_js = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "desk.js"
+    ).read_text(encoding="utf-8")
+    assert "paused · tab idle" in desk_js
+    assert 'el.textContent = "paused"' in desk_js
+    assert "left = total" in desk_js
+    assert "visibilitychange" in desk_js
     assert "fonts.googleapis" not in resp.text
     assert "GitHub" in resp.text
     assert resp.headers.get("content-security-policy", "").find("img-src 'self'") >= 0

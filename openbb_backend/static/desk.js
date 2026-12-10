@@ -231,17 +231,30 @@
       });
     }
 
-    function connect() {
-      if (!sourceEl || !viewEl) {
-        return;
-      }
+    function disconnect(reason) {
       if (es) {
         es.close();
         es = null;
       }
+      if (reason) {
+        setMeta(reason);
+      }
+    }
+
+    // clear:false keeps the buffer when resuming after tab-idle pause
+    // (xang1234 #874 — stop idle Ops SSE / UI polling).
+    function connect(opts) {
+      if (!sourceEl || !viewEl) {
+        return;
+      }
+      opts = opts || {};
+      var clear = opts.clear !== false;
+      disconnect();
       var source = sourceEl.value || "trader";
-      viewEl.textContent = "";
-      stickBottom = true;
+      if (clear) {
+        viewEl.textContent = "";
+        stickBottom = true;
+      }
       setMeta("Connecting " + source + "…");
       es = new EventSource("/desk/api/logs/" + encodeURIComponent(source) + "/stream");
       es.onopen = function () {
@@ -265,13 +278,27 @@
     }
 
     if (sourceEl) {
-      sourceEl.addEventListener("change", connect);
+      sourceEl.addEventListener("change", function () {
+        connect({ clear: true });
+      });
     }
-    connect();
-    window.addEventListener("beforeunload", function () {
-      if (es) {
-        es.close();
+    if (!document.hidden) {
+      connect({ clear: true });
+    } else {
+      setMeta(
+        ((sourceEl && sourceEl.value) || "trader") + " · paused · tab idle"
+      );
+    }
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) {
+        var src = (sourceEl && sourceEl.value) || "trader";
+        disconnect(src + " · paused · tab idle");
+        return;
       }
+      connect({ clear: false });
+    });
+    window.addEventListener("beforeunload", function () {
+      disconnect();
     });
   }
 
@@ -299,6 +326,13 @@
   }
 
   function paint() {
+    // Idle tab: speak pause (xang1234 #874) — do not look like a live countdown.
+    if (document.hidden) {
+      el.textContent = "paused";
+      el.title = "Tab idle — countdown resets when you return";
+      return;
+    }
+    el.title = "Auto-refresh pauses while the tab is idle";
     el.textContent = formatLeft(left);
   }
 
@@ -311,6 +345,17 @@
   }
 
   paint();
+
+  // Resume after idle resets the full window so a long background stay
+  // cannot fire an immediate stale reload (xang1234 #874 cut idle poll).
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) {
+      paint();
+      return;
+    }
+    left = total;
+    paint();
+  });
 
   window.setInterval(function () {
     if (document.hidden) {
