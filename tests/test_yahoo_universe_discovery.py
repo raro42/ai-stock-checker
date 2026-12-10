@@ -20,6 +20,7 @@ from stock_checker.yahoo_universe_discovery import (
     yahoo_discovery_claim_drop_vs_kept,
     yahoo_discovery_claim_drop_vs_kept_delta,
     yahoo_discovery_claim_drop_vs_kept_delta_lead,
+    yahoo_discovery_claim_drop_vs_kept_delta_lead_size,
     yahoo_discovery_claim_drop_vs_kept_lean,
     yahoo_discovery_claim_drop_kept_vs_live_free,
     yahoo_discovery_claim_hung_band,
@@ -34,6 +35,7 @@ from stock_checker.yahoo_universe_discovery import (
     yahoo_discovery_claim_live_vs_free,
     yahoo_discovery_claim_live_vs_free_delta,
     yahoo_discovery_claim_live_vs_free_delta_lead,
+    yahoo_discovery_claim_live_vs_free_delta_lead_size,
     yahoo_discovery_claim_live_vs_free_lean,
     yahoo_discovery_error_class,
     yahoo_discovery_error_sides,
@@ -2221,7 +2223,8 @@ def test_yahoo_discovery_claim_drop_vs_kept_delta_bands():
     )
     assert yahoo_discovery_claim_lean_meta(
         "vs 1 kept · thin · 33% · drop vs kept align · hot|thin"
-        " · Δ wide · +34pp · lean vs Δ align · wide · Δ lead · drop",
+        " · Δ wide · +34pp · lean vs Δ align · wide · Δ lead · drop"
+        " · Δ lead size · 2.03× · Δ lead size sides · drop 67% · kept 33%",
         warn=True,
     ) == "warn · not thin · drop vs kept · lean/Δ"
 
@@ -2277,6 +2280,45 @@ def test_yahoo_discovery_claim_drop_vs_kept_delta_lead_drop_kept():
         )
         == "drop"
     )
+
+
+def test_yahoo_discovery_claim_drop_vs_kept_delta_lead_size_ratio():
+    """Δ lead name hid how many times louder owns quieter on claim-drop."""
+    assert yahoo_discovery_claim_drop_vs_kept_delta_lead_size(67) == (
+        None,
+        None,
+        None,
+    )
+    assert yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
+        67, delta_lead=""
+    ) == (None, None, None)
+    assert yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
+        True, delta_lead="drop"
+    ) == (None, None, None)
+    assert yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
+        None, delta_lead="drop"
+    ) == (None, None, None)
+    assert yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
+        101, delta_lead="drop"
+    ) == (None, None, None)
+    assert yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
+        100, delta_lead="drop"
+    ) == (None, None, None)
+    assert yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
+        0, delta_lead="kept"
+    ) == (None, None, None)
+    assert yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
+        67, delta_lead="drop"
+    ) == (2.03, 67, 33)
+    assert yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
+        4, delta_lead="kept"
+    ) == (24.0, 96, 4)
+    assert yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
+        20, delta_lead="kept"
+    ) == (4.0, 80, 20)
+    assert yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
+        50, delta_lead="drop"
+    ) == (1.0, 50, 50)
 
 
 def test_yahoo_discovery_claim_lean_meta_hung_confirm():
@@ -2606,7 +2648,8 @@ def test_yahoo_discovery_claim_live_vs_free_delta_bands():
     assert (
         yahoo_discovery_claim_lean_meta(
             "vs 1 free · thin · 33% · live vs free align · hot|thin"
-            " · Δ wide · +34pp · lean vs Δ align · wide · Δ lead · live",
+            " · Δ wide · +34pp · lean vs Δ align · wide · Δ lead · live"
+            " · Δ lead size · 2.03× · Δ lead size sides · live 67% · free 33%",
             warn=True,
             hung=True,
         )
@@ -2665,6 +2708,45 @@ def test_yahoo_discovery_claim_live_vs_free_delta_lead_live_free():
         )
         == "live"
     )
+
+
+def test_yahoo_discovery_claim_live_vs_free_delta_lead_size_ratio():
+    """Δ lead name hid how many times louder owns quieter on claim-live."""
+    assert yahoo_discovery_claim_live_vs_free_delta_lead_size(67) == (
+        None,
+        None,
+        None,
+    )
+    assert yahoo_discovery_claim_live_vs_free_delta_lead_size(
+        67, delta_lead=""
+    ) == (None, None, None)
+    assert yahoo_discovery_claim_live_vs_free_delta_lead_size(
+        True, delta_lead="live"
+    ) == (None, None, None)
+    assert yahoo_discovery_claim_live_vs_free_delta_lead_size(
+        None, delta_lead="live"
+    ) == (None, None, None)
+    assert yahoo_discovery_claim_live_vs_free_delta_lead_size(
+        101, delta_lead="live"
+    ) == (None, None, None)
+    assert yahoo_discovery_claim_live_vs_free_delta_lead_size(
+        100, delta_lead="live"
+    ) == (None, None, None)
+    assert yahoo_discovery_claim_live_vs_free_delta_lead_size(
+        0, delta_lead="free"
+    ) == (None, None, None)
+    assert yahoo_discovery_claim_live_vs_free_delta_lead_size(
+        67, delta_lead="live"
+    ) == (2.03, 67, 33)
+    assert yahoo_discovery_claim_live_vs_free_delta_lead_size(
+        4, delta_lead="free"
+    ) == (24.0, 96, 4)
+    assert yahoo_discovery_claim_live_vs_free_delta_lead_size(
+        20, delta_lead="free"
+    ) == (4.0, 80, 20)
+    assert yahoo_discovery_claim_live_vs_free_delta_lead_size(
+        50, delta_lead="live"
+    ) == (1.0, 50, 50)
 
 
 def test_yahoo_discovery_claim_drop_kept_vs_live_free_bands():

@@ -1749,9 +1749,13 @@ def test_universe_discovery_glance_claim_drop_on_success(tmp_path) -> None:
     assert g["last_yahoo_claim_drop_vs_kept_lean_vs_delta"] == "align · wide"
     assert g["last_yahoo_claim_drop_vs_kept_lean_vs_delta_warn"] is True
     assert g["last_yahoo_claim_drop_vs_kept_delta_lead"] == "drop"
+    assert g["last_yahoo_claim_drop_vs_kept_delta_lead_size"] == 2.03
+    assert g["last_yahoo_claim_drop_vs_kept_delta_lead_size_louder_pct"] == 67
+    assert g["last_yahoo_claim_drop_vs_kept_delta_lead_size_quieter_pct"] == 33
     assert g["claim_lean"] == (
         "vs 1 kept · thin · 33% · drop vs kept align · hot|thin"
         " · Δ wide · +34pp · lean vs Δ align · wide · Δ lead · drop"
+        " · Δ lead size · 2.03× · Δ lead size sides · drop 67% · kept 33%"
     )
     assert g["claim_lean_warn"] is True
     assert g["claim_lean_meta"] == "warn · not thin · drop vs kept · lean/Δ"
@@ -1927,6 +1931,9 @@ def test_universe_discovery_glance_claim_live_share_hot(tmp_path) -> None:
     assert g["last_yahoo_claim_live_vs_free_lean_vs_delta"] == "align · wide"
     assert g["last_yahoo_claim_live_vs_free_lean_vs_delta_warn"] is True
     assert g["last_yahoo_claim_live_vs_free_delta_lead"] == "live"
+    assert g["last_yahoo_claim_live_vs_free_delta_lead_size"] == 2.03
+    assert g["last_yahoo_claim_live_vs_free_delta_lead_size_louder_pct"] == 67
+    assert g["last_yahoo_claim_live_vs_free_delta_lead_size_quieter_pct"] == 33
     assert g["last_yahoo_claim_hung_vs_live_free"] == (
         "clash · hung vs live-free · live-free align"
     )
@@ -1934,6 +1941,7 @@ def test_universe_discovery_glance_claim_live_share_hot(tmp_path) -> None:
     assert g["claim_lean"] == (
         "vs 1 free · thin · 33% · live vs free align · hot|thin"
         " · Δ wide · +34pp · lean vs Δ align · wide · Δ lead · live"
+        " · Δ lead size · 2.03× · Δ lead size sides · live 67% · free 33%"
         " · hung band · hot"
         " · clash · hung vs live-free · live-free align"
     )
@@ -1985,9 +1993,11 @@ def test_universe_discovery_glance_claim_drop_kept_vs_live_free(
     assert g["last_yahoo_claim_drop_vs_kept_lean_vs_delta"] == "align · wide"
     assert g["last_yahoo_claim_drop_vs_kept_lean_vs_delta_warn"] is True
     assert g["last_yahoo_claim_drop_vs_kept_delta_lead"] == "drop"
-    assert "Δ wide · +34pp · lean vs Δ align · wide · Δ lead · drop" in g[
-        "claim_lean"
-    ]
+    assert g["last_yahoo_claim_drop_vs_kept_delta_lead_size"] == 2.03
+    assert (
+        "Δ wide · +34pp · lean vs Δ align · wide · Δ lead · drop"
+        " · Δ lead size · 2.03× · Δ lead size sides · drop 67% · kept 33%"
+    ) in g["claim_lean"]
     assert g["last_yahoo_claim_live_vs_free_lean"] == (
         "live vs free align · hot|thin"
     )
@@ -1996,10 +2006,13 @@ def test_universe_discovery_glance_claim_drop_kept_vs_live_free(
     assert g["last_yahoo_claim_live_vs_free_lean_vs_delta"] == "align · wide"
     assert g["last_yahoo_claim_live_vs_free_lean_vs_delta_warn"] is True
     assert g["last_yahoo_claim_live_vs_free_delta_lead"] == "live"
-    assert "Δ wide · +34pp · lean vs Δ align · wide · Δ lead · live" in g[
-        "claim_lean"
-    ]
+    assert g["last_yahoo_claim_live_vs_free_delta_lead_size"] == 2.03
+    assert (
+        "Δ wide · +34pp · lean vs Δ align · wide · Δ lead · live"
+        " · Δ lead size · 2.03× · Δ lead size sides · live 67% · free 33%"
+    ) in g["claim_lean"]
     assert g["claim_lean"].count("Δ wide · +34pp · lean vs Δ align · wide") == 2
+    assert g["claim_lean"].count("Δ lead size · 2.03×") == 2
     assert g["last_yahoo_claim_drop_kept_vs_live_free"] == (
         "drop-kept vs live-free align · both align"
     )

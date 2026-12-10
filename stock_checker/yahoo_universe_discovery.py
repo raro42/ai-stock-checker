@@ -1127,6 +1127,36 @@ def yahoo_discovery_claim_drop_vs_kept_delta_lead(
     return "drop" if pp > 0 else "kept"
 
 
+def yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
+    drop_share_pct: object,
+    *,
+    delta_lead: str = "",
+) -> tuple[float | None, int | None, int | None]:
+    """How many times louder owns quieter after drop|kept Δ lead.
+
+    When ``delta_lead`` already spoke (``drop|kept``) and drop % is known,
+    ``Δ lead size · N×`` is louder%÷quieter% (``kept = 100 − drop``);
+    zero quieter (all drop / all kept) stays silent. Lead name ≠ magnitude
+    (Mode A missing↔ready / Screener unique↔dup / Yahoo keep↔book Δ lead
+    size + portfolio AI count≠share + xang1234 after claim-drop vs kept
+    Δ lead). Returns ``(size, louder_pct, quieter_pct)`` or
+    ``(None, None, None)``. Refuse bool — ``True→1%`` cannot invent
+    ``Δ lead size · 1×``. Not a new entry gate.
+    """
+    lead = str(delta_lead or "").strip().casefold()
+    if lead not in {"drop", "kept"}:
+        return None, None, None
+    drop = _yahoo_share_pct(drop_share_pct)
+    if drop is None or drop > 100:
+        return None, None, None
+    kept = 100 - drop
+    louder = max(drop, kept)
+    quieter = min(drop, kept)
+    if quieter <= 0:
+        return None, None, None
+    return round(louder / quieter, 2), louder, quieter
+
+
 def yahoo_discovery_claim_drop_kept_vs_live_free(
     drop_kept_lean: str,
     live_free_lean: str,
@@ -1550,6 +1580,36 @@ def yahoo_discovery_claim_live_vs_free_delta_lead(
     if pp == 0:
         return ""
     return "live" if pp > 0 else "free"
+
+
+def yahoo_discovery_claim_live_vs_free_delta_lead_size(
+    live_share_pct: object,
+    *,
+    delta_lead: str = "",
+) -> tuple[float | None, int | None, int | None]:
+    """How many times louder owns quieter after live|free Δ lead.
+
+    When ``delta_lead`` already spoke (``live|free``) and live % is known,
+    ``Δ lead size · N×`` is louder%÷quieter% (``free = 100 − live``);
+    zero quieter (all live / all free) stays silent. Lead name ≠ magnitude
+    (claim-drop vs kept Δ lead size / Mode A missing↔ready / Yahoo
+    keep↔book Δ lead size + portfolio AI count≠share + xang1234 after
+    claim-live vs free Δ lead). Returns ``(size, louder_pct, quieter_pct)``
+    or ``(None, None, None)``. Refuse bool — ``True→1%`` cannot invent
+    ``Δ lead size · 1×``. Not a new entry gate.
+    """
+    lead = str(delta_lead or "").strip().casefold()
+    if lead not in {"live", "free"}:
+        return None, None, None
+    live = _yahoo_share_pct(live_share_pct)
+    if live is None or live > 100:
+        return None, None, None
+    free = 100 - live
+    louder = max(live, free)
+    quieter = min(live, free)
+    if quieter <= 0:
+        return None, None, None
+    return round(louder / quieter, 2), louder, quieter
 
 
 def yahoo_discovery_error_class(meta: Any) -> str:
