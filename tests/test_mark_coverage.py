@@ -475,6 +475,13 @@ def test_mark_coverage_out_mix_delta_helpers() -> None:
     assert mark_coverage_out_mix_delta(
         True, 25, lean_bit=lean_hot_quiet  # type: ignore[arg-type]
     ) == (None, "", "", False)
+    # Refuse bool lean — str(True) must not unlock Δ after lean never spoke.
+    assert mark_coverage_out_mix_delta(
+        75, 25, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert mark_coverage_out_mix_delta(
+        75, 25, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
 
 
 def test_mark_coverage_out_mix_delta_lead_helpers() -> None:

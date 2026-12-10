@@ -995,6 +995,13 @@ def test_postmortem_unmatched_vs_matched_delta_helpers() -> None:
         "",
         False,
     )
+    # Refuse bool lean — str(True) must not unlock Δ after lean never spoke.
+    assert postmortem_unmatched_vs_matched_delta(
+        75, 25, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert postmortem_unmatched_vs_matched_delta(
+        75, 25, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
     assert (
         postmortem_unmatched_vs_matched_delta_lead(
             True, "wide", lean_vs_delta="align · wide"

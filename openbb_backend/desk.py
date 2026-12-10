@@ -4386,8 +4386,12 @@ def mark_coverage_out_mix_delta(
     ``align · hot|quiet`` + Δ wide warns; ``quiet|hot`` stays calm.
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
-    Not a new entry gate.
+    Refuse bool lean — ``str(True)`` cannot unlock Δ after lean never spoke
+    (keep-prior / Mode A / Screener lean refuse peers). Not a new entry gate.
     """
+    # Refuse bool lean — str(True)→"True" must not unlock Δ without a real lean.
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
     if not str(lean_bit or "").strip():
         return None, "", "", False
     never_p = _fill_signed(never_share_pct)
@@ -4998,8 +5002,12 @@ def ledger_short_vs_long_delta(
     calm.
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
-    Not a new entry gate.
+    Refuse bool lean — ``str(True)`` cannot unlock Δ after lean never spoke
+    (keep-prior / Mode A / Screener lean refuse peers). Not a new entry gate.
     """
+    # Refuse bool lean — str(True)→"True" must not unlock Δ without a real lean.
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
     if not str(lean_bit or "").strip():
         return None, "", "", False
     sh = _sample_share(short_share_pct)
@@ -40034,8 +40042,12 @@ def postmortem_unmatched_vs_matched_delta(
     ``quiet|strong`` stays calm.
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
-    Not a new entry gate.
+    Refuse bool lean — ``str(True)`` cannot unlock Δ after lean never spoke
+    (keep-prior / Mode A / Screener lean refuse peers). Not a new entry gate.
     """
+    # Refuse bool lean — str(True)→"True" must not unlock Δ without a real lean.
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
     if not str(lean_bit or "").strip():
         return None, "", "", False
     um = _sample_share(unmatched_share_pct)

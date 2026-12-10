@@ -692,6 +692,13 @@ def test_ledger_short_vs_long_delta_bool_refuse() -> None:
         "",
         False,
     )
+    # Refuse bool lean — str(True) must not unlock Δ after lean never spoke.
+    assert ledger_short_vs_long_delta(
+        25, 75, lean_bit=True  # type: ignore[arg-type]
+    ) == (None, "", "", False)
+    assert ledger_short_vs_long_delta(
+        25, 75, lean_bit=False  # type: ignore[arg-type]
+    ) == (None, "", "", False)
     assert (
         ledger_short_vs_long_delta_lead(
             True, "wide", lean_vs_delta="align · wide"
