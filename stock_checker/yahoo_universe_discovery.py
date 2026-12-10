@@ -2700,6 +2700,9 @@ def yahoo_empty_survivors_coverage(
 YAHOO_EMPTY_MISSING_SCREEN_N = 2
 YAHOO_EMPTY_MISSING_SHARE_HOT = 50.0
 YAHOO_EMPTY_MISSING_SHARE_QUIET = 25.0
+# Screener / Mode A present-share peer (2 screens meta slots).
+YAHOO_EMPTY_PRESENT_SHARE_STRONG = 75.0
+YAHOO_EMPTY_PRESENT_SHARE_THIN = 50.0
 
 
 def yahoo_empty_survivors_missing_screens(
@@ -2752,6 +2755,85 @@ def yahoo_empty_survivors_missing_share(
     elif pct <= YAHOO_EMPTY_MISSING_SHARE_QUIET:
         severity = "quiet"
     return n, pct, severity, warn
+
+
+def yahoo_empty_survivors_present_share(
+    n_missing: object,
+) -> tuple[int, float | None, str, bool]:
+    """Remaining known screens meta after incomplete missing share.
+
+    When missing share already spoke, also return ``vs N present ·
+    [strong|thin] · P%`` so undetermined ownership alone cannot hide
+    usable ok/fail coverage (Screener ``vs N present`` / Mode A
+    ``vs N ready`` peer). strong ≥75% · thin <50% · mid shows % only;
+    all-missing ``vs 0 present · thin · 0%``. ``n_missing`` ≤0 → silent.
+    Refuse bool — ``int(True)→1`` cannot invent ``vs 1 present``.
+    Display only — not a gate.
+    """
+    if isinstance(n_missing, bool):
+        return 0, None, "", False
+    try:
+        missing_n = int(n_missing)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return 0, None, "", False
+    if missing_n <= 0:
+        return 0, None, "", False
+    total = YAHOO_EMPTY_MISSING_SCREEN_N
+    if total <= 0:
+        return 0, None, "", False
+    if missing_n > total:
+        missing_n = total
+    n_present = total - missing_n
+    pct = 100.0 * n_present / total
+    severity = ""
+    warn = False
+    if pct >= YAHOO_EMPTY_PRESENT_SHARE_STRONG:
+        severity = "strong"
+    elif pct < YAHOO_EMPTY_PRESENT_SHARE_THIN:
+        severity = "thin"
+        warn = True
+    return n_present, pct, severity, warn
+
+
+def yahoo_empty_survivors_missing_vs_present_lean(
+    missing_severity: object,
+    present_severity: object,
+) -> tuple[str, bool]:
+    """Lean agreement of incomplete missing vs present share bands.
+
+    Absolute ``N/2`` + ``vs N present`` hid whether the two *severity*
+    bands agree (Screener incomplete missing vs present lean / Mode A
+    missing vs ready + portfolio AI speak-both-sides + xang1234). Align
+    when ``hot|thin`` or ``quiet|strong``; clash when exactly one lean
+    spoke or the pair disagrees. Adverse clash (missing hot / present
+    thin mismatch, or sole hot/thin) warns. Mid both silent. Lives under
+    the Universe empty-lean fold so the empty strip stays absolute+share.
+    Display only — not a gate.
+    """
+    miss = str(missing_severity or "").strip().casefold()
+    present = str(present_severity or "").strip().casefold()
+    miss_lean = miss in {"hot", "quiet"}
+    present_lean = present in {"strong", "thin"}
+    if miss_lean and present_lean:
+        matched = (miss == "hot" and present == "thin") or (
+            miss == "quiet" and present == "strong"
+        )
+        if matched:
+            return f"missing vs present align · {miss}|{present}", False
+        return (
+            f"missing vs present clash · missing {miss} · present {present}",
+            True,
+        )
+    if miss_lean != present_lean:
+        miss_label = miss if miss_lean else (miss or "ok")
+        present_label = present if present_lean else (present or "ok")
+        warn = miss == "hot" or present == "thin"
+        return (
+            "missing vs present clash · "
+            f"missing {miss_label} · present {present_label}",
+            warn,
+        )
+    return "", False
 
 
 def count_yahoo_mover_sleeve_counts(stocks: Any) -> tuple[int, int]:

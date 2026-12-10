@@ -30495,6 +30495,8 @@ def build_universe_discovery_glance(
         yahoo_empty_survivors_coverage,
         yahoo_empty_survivors_missing_screens,
         yahoo_empty_survivors_missing_share,
+        yahoo_empty_survivors_present_share,
+        yahoo_empty_survivors_missing_vs_present_lean,
         YAHOO_EMPTY_MISSING_SCREEN_N,
         yahoo_fail_plan_held,
         yahoo_fail_retry_remaining_sec,
@@ -30638,6 +30640,13 @@ def build_universe_discovery_glance(
     empty_missing_share_pct: float | None = None
     empty_missing_share_severity = ""
     empty_missing_share_warn = False
+    # Screener / Mode A vs-present remainder after missing share.
+    empty_present_n = 0
+    empty_present_share_pct: float | None = None
+    empty_present_share_severity = ""
+    empty_present_share_warn = False
+    empty_missing_vs_present = ""
+    empty_missing_vs_present_warn = False
     yahoo_failed = yahoo_status == "failed" and not empty_survivors
     fail_streak = yahoo_fail_streak(uni_meta)
     claim_drops = yahoo_discovery_claim_drops(uni_meta)
@@ -31967,6 +31976,33 @@ def build_universe_discovery_glance(
                             )
                         else:
                             miss_bit += f" · {share_bit}"
+                        # Speak-both-sides: undetermined % ≠ silent present.
+                        (
+                            empty_present_n,
+                            empty_present_share_pct,
+                            empty_present_share_severity,
+                            empty_present_share_warn,
+                        ) = yahoo_empty_survivors_present_share(
+                            empty_missing_n
+                        )
+                        present_bit = f"vs {empty_present_n} present"
+                        if empty_present_share_pct is not None:
+                            pct_bit = f"{empty_present_share_pct:g}%"
+                            if empty_present_share_severity:
+                                present_bit += (
+                                    f" · {empty_present_share_severity}"
+                                    f" · {pct_bit}"
+                                )
+                            else:
+                                present_bit += f" · {pct_bit}"
+                        miss_bit += f" · {present_bit}"
+                        (
+                            empty_missing_vs_present,
+                            empty_missing_vs_present_warn,
+                        ) = yahoo_empty_survivors_missing_vs_present_lean(
+                            empty_missing_share_severity,
+                            empty_present_share_severity,
+                        )
                     drop_bit = (
                         f" · empty · incomplete · {miss_bit}"
                         f" · {prior_bit}"
@@ -32004,6 +32040,10 @@ def build_universe_discovery_glance(
         # meters; full ``line`` joins lean for tests (MonsterDeveloper fold).
         if yahoo_prior_vs_book:
             line = f"{line_core} · {yahoo_prior_vs_book}"
+        # Incomplete missing vs present lean: strip stays absolute+share;
+        # full ``line`` joins empty lean for tests / fold.
+        if empty_missing_vs_present:
+            line = f"{line} · {empty_missing_vs_present}"
         streak_lean = ""
         streak_lean_warn = False
         error_lean = ""
@@ -32100,6 +32140,16 @@ def build_universe_discovery_glance(
             empty_missing_share_severity or None
         ),
         "yahoo_empty_missing_share_warn": bool(empty_missing_share_warn),
+        "yahoo_empty_present_n": int(empty_present_n),
+        "yahoo_empty_present_share_pct": empty_present_share_pct,
+        "yahoo_empty_present_share_severity": (
+            empty_present_share_severity or None
+        ),
+        "yahoo_empty_present_share_warn": bool(empty_present_share_warn),
+        "yahoo_empty_missing_vs_present": empty_missing_vs_present or None,
+        "yahoo_empty_missing_vs_present_warn": bool(
+            empty_missing_vs_present_warn
+        ),
         "yahoo_prior_movers": int(yahoo_prior_movers),
         "yahoo_prior_severity": yahoo_prior_severity or None,
         "yahoo_prior_warn": bool(yahoo_prior_warn),

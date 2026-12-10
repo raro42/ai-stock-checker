@@ -1627,6 +1627,8 @@ def test_yahoo_empty_survivors_coverage_quiet_vs_incomplete():
         yahoo_empty_survivors_coverage,
         yahoo_empty_survivors_missing_screens,
         yahoo_empty_survivors_missing_share,
+        yahoo_empty_survivors_missing_vs_present_lean,
+        yahoo_empty_survivors_present_share,
     )
 
     assert yahoo_empty_survivors_coverage(3, 0) == "quiet"
@@ -1657,6 +1659,36 @@ def test_yahoo_empty_survivors_coverage_quiet_vs_incomplete():
         "hot",
         True,
     )
+    # Screener / Mode A vs-present: missing% alone ≠ known screens remainder.
+    assert yahoo_empty_survivors_present_share(0) == (0, None, "", False)
+    assert yahoo_empty_survivors_present_share(-1) == (0, None, "", False)
+    assert yahoo_empty_survivors_present_share("bad") == (0, None, "", False)
+    # Bool refuse — int(True)→1 cannot invent vs 1 present · mid.
+    assert yahoo_empty_survivors_present_share(True) == (0, None, "", False)
+    assert yahoo_empty_survivors_present_share(False) == (0, None, "", False)
+    # 2 missing → 0 present · thin · 0%.
+    assert yahoo_empty_survivors_present_share(2) == (0, 0.0, "thin", True)
+    # 1 missing → 1 present · mid 50% (no strong/thin).
+    assert yahoo_empty_survivors_present_share(1) == (1, 50.0, "", False)
+    # Clamp over-total missing to all-missing present.
+    assert yahoo_empty_survivors_present_share(99) == (0, 0.0, "thin", True)
+    # Screener incomplete lean peer: share labels ≠ severity agreement.
+    bit, warn = yahoo_empty_survivors_missing_vs_present_lean("hot", "thin")
+    assert bit == "missing vs present align · hot|thin"
+    assert warn is False
+    bit, warn = yahoo_empty_survivors_missing_vs_present_lean("quiet", "strong")
+    assert bit == "missing vs present align · quiet|strong"
+    assert warn is False
+    bit, warn = yahoo_empty_survivors_missing_vs_present_lean("hot", "strong")
+    assert bit == "missing vs present clash · missing hot · present strong"
+    assert warn is True
+    bit, warn = yahoo_empty_survivors_missing_vs_present_lean("hot", "")
+    assert bit == "missing vs present clash · missing hot · present ok"
+    assert warn is True
+    bit, warn = yahoo_empty_survivors_missing_vs_present_lean("", "thin")
+    assert bit == "missing vs present clash · missing ok · present thin"
+    assert warn is True
+    assert yahoo_empty_survivors_missing_vs_present_lean("", "") == ("", False)
 
 
 def test_yahoo_keep_prior_severity_cold_thin_ok():
