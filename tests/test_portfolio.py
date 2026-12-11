@@ -339,6 +339,7 @@ def test_count_skipped_holdings_ghost_null_qty():
         count_skipped_holdings,
         holding_qty_is_quiet_zero,
         positions_with_skipped_label,
+        skipped_holdings_share,
         unsupported_short_symbols,
     )
 
@@ -359,6 +360,12 @@ def test_count_skipped_holdings_ghost_null_qty():
     assert set(shorts) == {"SHORT", "ZERO"}
     # Short-refuse names excluded → ghost + junk only.
     assert count_skipped_holdings(holdings, avg, exclude_symbols=shorts) == 2
-    assert positions_with_skipped_label(1, 2) == "1 · 2 skipped"
+    # 2 skipped of 1+2 = 67% → hot (absolute K ≠ ownership).
+    assert positions_with_skipped_label(1, 2) == "1 · 2 skipped · hot · 67%"
+    assert positions_with_skipped_label(1, 1) == "1 · 1 skipped · hot · 50%"
+    assert positions_with_skipped_label(3, 1) == "3 · 1 skipped · quiet · 25%"
     assert positions_with_skipped_label(0, 0) == "0"
+    # Bool refuse — True must not invent 100% ownership.
+    assert skipped_holdings_share(True, 0) == (None, "", False)
+    assert skipped_holdings_share(1, True) == (None, "", False)
     assert count_skipped_holdings(None, {}) == 0

@@ -5155,13 +5155,18 @@ def build_ledger_health(
     first) so lead name alone does not hide magnitude or which share owns
     quieter. Ghost ``qty is None`` claims speak ``K skipped holdings``
     (OpenBB holdings-thin peer; short-refuse names excluded) so
-    ``ledger ok`` cannot hide silent Overview ``continue``. Missing both
+    ``ledger ok`` cannot hide silent Overview ``continue``. When skipped
+    already spoke, also speak ownership ``hot|quiet · P%`` of
+    usable+skipped open-lot claims (absolute K ≠ book share). Missing both
     files stays silent. Not an entry gate.
     """
     from stock_checker.portfolio import (
         count_skipped_holdings,
         readable_book_symbol_count,
+        skipped_holdings_share,
+        skipped_holdings_share_suffix,
         unsupported_short_symbols,
+        usable_open_symbols_from_maps,
     )
 
     empty = {
@@ -5180,6 +5185,9 @@ def build_ledger_health(
         "short_count": 0,
         "short_symbols": [],
         "holdings_skipped": 0,
+        "holdings_skipped_share_pct": None,
+        "holdings_skipped_share_severity": "",
+        "holdings_skipped_share_warn": False,
         "n_book": 0,
         "short_share_pct": None,
         "short_share_severity": "",
@@ -5240,6 +5248,9 @@ def build_ledger_health(
 
     short_syms: list[str] = []
     holdings_skipped = 0
+    holdings_skipped_share_pct: float | None = None
+    holdings_skipped_share_severity = ""
+    holdings_skipped_share_warn = False
     n_book = 0
     short_share_pct: float | None = None
     short_share_severity = ""
@@ -5424,10 +5435,19 @@ def build_ledger_health(
         if holdings_skipped > 0:
             if severity != "bad":
                 severity = "thin"
+            n_usable = len(usable_open_symbols_from_maps(holdings, avg_buy))
+            (
+                holdings_skipped_share_pct,
+                holdings_skipped_share_severity,
+                holdings_skipped_share_warn,
+            ) = skipped_holdings_share(holdings_skipped, n_usable)
             skip_label = (
                 "1 skipped holding"
                 if holdings_skipped == 1
                 else f"{holdings_skipped} skipped holdings"
+            )
+            skip_label += skipped_holdings_share_suffix(
+                holdings_skipped, n_usable
             )
             problems.append(skip_label)
 
@@ -5453,6 +5473,9 @@ def build_ledger_health(
         "short_count": len(short_syms),
         "short_symbols": short_syms,
         "holdings_skipped": holdings_skipped,
+        "holdings_skipped_share_pct": holdings_skipped_share_pct,
+        "holdings_skipped_share_severity": holdings_skipped_share_severity,
+        "holdings_skipped_share_warn": holdings_skipped_share_warn,
         "n_book": n_book,
         "short_share_pct": short_share_pct,
         "short_share_severity": short_share_severity,

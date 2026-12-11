@@ -208,14 +208,62 @@ def count_skipped_holdings(
     return n
 
 
+# Absolute K skipped ≠ ownership of the open-lot claim set (usable+skipped).
+SKIPPED_HOLDINGS_SHARE_HOT = 50.0
+SKIPPED_HOLDINGS_SHARE_QUIET = 25.0
+
+
+def skipped_holdings_share(
+    n_skipped: Any,
+    n_usable: Any,
+) -> tuple[Optional[float], str, bool]:
+    """Ownership of skipped claims among usable+skipped open lots.
+
+    Returns ``(pct, severity, warn)``. hot ≥50 · quiet ≤25 · mid % only.
+    Bool / non-finite refuse (``True→1`` must not invent ``100%``). Absolute
+    ``K skipped`` alone hid whether ghosts own most of the book — portfolio AI
+    count≠share + xang1234 after desk skipped-holdings absolute. Display only.
+    """
+    skipped = coerce_nonneg_int(n_skipped)
+    usable = coerce_nonneg_int(n_usable)
+    if skipped is None or usable is None:
+        return None, "", False
+    k = int(skipped)
+    n = int(usable)
+    if k <= 0:
+        return None, "", False
+    denom = n + k
+    if denom <= 0:
+        return None, "", False
+    pct = round(100.0 * k / denom)
+    if pct >= SKIPPED_HOLDINGS_SHARE_HOT:
+        return float(pct), "hot", True
+    if pct <= SKIPPED_HOLDINGS_SHARE_QUIET:
+        return float(pct), "quiet", False
+    return float(pct), "", False
+
+
+def skipped_holdings_share_suffix(
+    n_skipped: Any,
+    n_usable: Any,
+) -> str:
+    """`` · hot|quiet · N%`` / `` · N%`` when skipped share spoke, else ``\"\"``."""
+    pct, severity, _warn = skipped_holdings_share(n_skipped, n_usable)
+    if pct is None:
+        return ""
+    if severity:
+        return f" · {severity} · {int(pct)}%"
+    return f" · {int(pct)}%"
+
+
 def positions_with_skipped_label(n_pos: Any, n_skipped: Any) -> str:
-    """``N`` or ``N · K skipped`` for Positions / Overview empty honesty."""
+    """``N`` or ``N · K skipped[ · hot|quiet · P%]`` for Positions honesty."""
     pos = coerce_nonneg_int(n_pos)
     skipped = coerce_nonneg_int(n_skipped)
     n = int(pos) if pos is not None else 0
     k = int(skipped) if skipped is not None else 0
     if k > 0:
-        return f"{n} · {k} skipped"
+        return f"{n} · {k} skipped{skipped_holdings_share_suffix(k, n)}"
     return str(n)
 
 

@@ -443,9 +443,10 @@ def _widget_holdings_skipped_count(account_id: str) -> int:
 def _widget_holdings_status(account_id: str) -> str:
     """Widget holdings honesty: ``ok`` / ``thin`` / ``missing`` / ``damaged``.
 
-    Peer of ``trades_status``: markdown/table already speak ``N · K skipped``,
-    but ``/health`` with only ``ledger_status=ok`` hid null-qty ghosts.
-    ``thin`` = usable book with ≥1 skipped claim. Display only; not a gate.
+    Peer of ``trades_status``: markdown/table already speak
+    ``N · K skipped · hot|quiet · P%``, but ``/health`` with only
+    ``ledger_status=ok`` hid null-qty ghosts. ``thin`` = usable book with
+    ≥1 skipped claim. Display only; not a gate.
     """
     st = _widget_ledger_file_status(account_id)
     if st != "ok":
@@ -471,7 +472,7 @@ def _widget_holdings_skipped_label(n_skipped: int) -> str | None:
 
 
 def _widget_positions_label(n_pos: int, n_skipped: int) -> str:
-    """``Positions`` cell: absolute readable count, or ``N · K skipped``."""
+    """``Positions`` cell: ``N`` or ``N · K skipped · hot|quiet · P%``."""
     return positions_with_skipped_label(n_pos, n_skipped)
 
 
@@ -1194,7 +1195,7 @@ def portfolio_markdown(
 - **Trades logged:** {trades_logged_s}
 - **Updated:** {portfolio.get("last_updated", "n/a")}
 
-> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; Positions ``N · K skipped`` when ghost open-lot keys (null qty) sit beside readable lots.
+> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped).
 """
     return PlainTextResponse(md)
 
@@ -1515,9 +1516,11 @@ def health(account: str = Query(default="")):
     shell (named **or** legacy — desk pin peer). Also speaks ``trades_status``
     (``ok`` / ``thin`` / ``missing`` / ``damaged``) so an ok portfolio cannot
     hide a missing/damaged/partial ``trades.jsonl`` shard (desk ledger-health
-    peer). Also speaks ``holdings_status`` (``ok`` / ``thin`` / ``missing`` /
-    ``damaged``) + ``holdings_skipped`` so ``ledger_status=ok`` cannot hide
-    null-qty ghost lots that markdown/table already name (trades thin peer).
+    peer).     Also speaks ``holdings_status`` (``ok`` / ``thin`` / ``missing`` /
+    ``damaged``) + ``holdings_skipped`` + skipped share
+    (``holdings_skipped_share_pct`` / ``_severity``) so ``ledger_status=ok``
+    cannot hide null-qty ghost lots or that absolute K ≠ ownership of the
+    open-lot claim set (trades thin peer; portfolio AI count≠share).
     Opportunities / scan archive stay shared (not reported here).
     """
     aid = _normalize_widget_account(account)
@@ -1532,7 +1535,14 @@ def health(account: str = Query(default="")):
         "ledger_status": _widget_ledger_file_status(aid),
         "trades_status": _widget_trades_file_status(aid),
         "holdings_status": _widget_holdings_status(aid),
-        "holdings_skipped": _widget_holdings_skipped_count(aid),
+        "holdings_skipped": int(ledger.get("holdings_skipped") or 0)
+        if _widget_ledger_file_status(aid) == "ok"
+        else 0,
+        "holdings_skipped_share_pct": ledger.get("holdings_skipped_share_pct"),
+        "holdings_skipped_share_severity": ledger.get(
+            "holdings_skipped_share_severity"
+        )
+        or "",
     }
     if aid:
         out["account"] = aid

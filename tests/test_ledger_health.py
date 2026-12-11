@@ -207,7 +207,11 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     assert g["severity"] == "thin"
     assert g["tone"] == "warn"
     assert g["holdings_skipped"] == 1
-    assert g["line"] == "ledger thin · 1 skipped holding"
+    # 1 skipped of 1 usable + 1 skipped = 50% → hot (count ≠ share).
+    assert g["holdings_skipped_share_pct"] == 50.0
+    assert g["holdings_skipped_share_severity"] == "hot"
+    assert g["holdings_skipped_share_warn"] is True
+    assert g["line"] == "ledger thin · 1 skipped holding · hot · 50%"
 
     # Clean book stays ok / 0 skipped.
     (tmp_path / "portfolio.json").write_text(
@@ -222,6 +226,7 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     clean = build_ledger_health(tmp_path)
     assert clean["severity"] == "ok"
     assert clean["holdings_skipped"] == 0
+    assert clean["holdings_skipped_share_pct"] is None
     assert clean["line"] == "ledger ok"
 
     # Short refuse owns ≤0 — do not double-label as skipped.
@@ -237,8 +242,9 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     both = build_ledger_health(tmp_path)
     assert both["severity"] == "bad"
     assert both["holdings_skipped"] == 1
+    assert both["holdings_skipped_share_pct"] == 50.0
     assert "short refuse" in both["line"]
-    assert "1 skipped holding" in both["line"]
+    assert "1 skipped holding · hot · 50%" in both["line"]
 
 
 def test_ledger_short_refuse_refuses_bool_name_cap(tmp_path: Path) -> None:
@@ -470,6 +476,15 @@ def test_ledger_short_refuse_share_mid(tmp_path: Path) -> None:
                     "AAPL": 1,
                     "MSFT": 1,
                     "NVDA": 1,
+                },
+                # Usable longs need avg — missing avg would invent skipped
+                # ghosts and speak skipped-share hot beside short mid %.
+                "avg_buy_price": {
+                    "TSLA": 10.0,
+                    "ZERO": 1.0,
+                    "AAPL": 10.0,
+                    "MSFT": 10.0,
+                    "NVDA": 10.0,
                 },
             }
         )
