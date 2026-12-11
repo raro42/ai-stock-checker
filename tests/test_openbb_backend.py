@@ -1974,6 +1974,98 @@ def test_openbb_widgets_missing_damaged_trades_shard_honesty(
     assert anna_h["trades_status"] == "missing"
 
 
+def test_openbb_widgets_skipped_holdings_honesty(
+    tmp_path: Path, monkeypatch
+):
+    """Null/ghost open-lot keys must not look like a smaller clean book.
+
+    xang1234 #885 + portfolio AI + tradermonty #700: ``_portfolio_lots_ok``
+    tolerates ``qty is None`` (ledger stays ok) while ``/portfolio_table``
+    silent-``continue`` hid the ghost beside GOOD — calm ``Positions: 1``.
+    Bool/gap lots still mark the whole book ``damaged`` (existing path).
+    Quiet numeric zero lots stay silent (not skipped).
+    """
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    from starlette.testclient import TestClient
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 9000,
+                "holdings": {
+                    "GOOD": 2,
+                    "GHOST": None,
+                    "ZERO": 0,
+                },
+                "avg_buy_price": {
+                    "GOOD": 50,
+                    "GHOST": 10,
+                    "ZERO": 10,
+                },
+                "total_fees_paid": 1,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    client = TestClient(backend.app)
+
+    rows = client.get("/portfolio_table").json()
+    assert len(rows) == 2
+    assert rows[0]["symbol"] == "skipped holdings · 1 unreadable lot"
+    assert rows[0]["quantity"] is None
+    assert rows[1]["symbol"] == "GOOD"
+    assert rows[1]["quantity"] == 2.0
+    md = client.get("/portfolio_markdown").text
+    assert "**Positions:** 1 · 1 skipped" in md
+    assert "**Holdings (cost basis):** €100.00" in md
+    h = client.get("/health").json()
+    assert h["ledger_status"] == "ok"
+
+    # Ghost-only holdings → sentinel (not calm cash-only [])
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 10000,
+                "holdings": {"GHOST": None},
+                "avg_buy_price": {"GHOST": 10},
+                "total_fees_paid": 0,
+            }
+        ),
+        encoding="utf-8",
+    )
+    all_ghost = client.get("/portfolio_table").json()
+    assert len(all_ghost) == 1
+    assert all_ghost[0]["symbol"] == "skipped holdings · 1 unreadable lot"
+    all_md = client.get("/portfolio_markdown").text
+    assert "**Positions:** 0 · 1 skipped" in all_md
+
+    # Named Mode A parity
+    anna = tmp_path / "accounts" / "anna"
+    anna.mkdir(parents=True, exist_ok=True)
+    (anna / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 9000,
+                "holdings": {"GOOD": 1, "GHOST": None},
+                "avg_buy_price": {"GOOD": 100, "GHOST": 1},
+                "total_fees_paid": 0,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (anna / "trades.jsonl").write_text("", encoding="utf-8")
+    anna_rows = client.get("/portfolio_table?account=anna").json()
+    assert anna_rows[0]["symbol"] == "skipped holdings · 1 unreadable lot"
+    assert anna_rows[1]["symbol"] == "GOOD"
+    anna_md = client.get("/portfolio_markdown?account=anna").text
+    assert "**Positions:** 1 · 1 skipped" in anna_md
+
+
 def test_openbb_widgets_thin_trades_shard_honesty(
     tmp_path: Path, monkeypatch
 ):

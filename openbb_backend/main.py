@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
+import numbers
 import os
 from datetime import datetime
 from pathlib import Path
@@ -410,6 +412,74 @@ def _widget_trades_thin_label(account_id: str) -> str | None:
     bad = _widget_trades_thin_bad_lines(account_id)
     line_word = "line" if bad == 1 else "lines"
     return f"thin trades · {bad} bad {line_word}"
+
+
+def _holding_qty_is_quiet_zero(qty: object) -> bool:
+    """Finite numeric ``0`` is not an open lot (silent skip).
+
+    Bool / ``None`` / NaN / non-numeric claims are unreadable junk — not quiet
+    zero. Display only; not a gate.
+    """
+    if isinstance(qty, bool) or not isinstance(qty, numbers.Real):
+        return False
+    q = float(qty)
+    return math.isfinite(q) and q == 0.0
+
+
+def _count_skipped_holdings(holdings: dict, avg: dict) -> int:
+    """Count open-lot claims that fail qty/avg refuse (not quiet zero).
+
+    xang1234 #885 + portfolio AI + tradermonty #700: ``qty is None`` stays
+    ledger-ok (``_portfolio_lots_ok``) but silent ``continue`` hid ghosts so
+    ``/portfolio_table`` looked like a smaller clean book. Bool/gap lots still
+    mark the whole book damaged. Display only; not a gate.
+    """
+    n = 0
+    for _sym, qty in holdings.items():
+        if long_only_quantity_ok(qty) and fill_price_ok(avg.get(_sym)):
+            continue
+        if _holding_qty_is_quiet_zero(qty):
+            continue
+        n += 1
+    return n
+
+
+def _widget_holdings_skipped_label(n_skipped: int) -> str | None:
+    """Warn label when some holding claims are unreadable.
+
+    Peer of ``thin trades · K bad line(s)``: usable rows stay, but the table
+    must not look clean. Display only; not a gate.
+    """
+    from stock_checker.technical_indicators import coerce_nonneg_int
+
+    n = coerce_nonneg_int(n_skipped)
+    if n is None or n <= 0:
+        return None
+    lot_word = "lot" if n == 1 else "lots"
+    return f"skipped holdings · {n} unreadable {lot_word}"
+
+
+def _widget_positions_label(n_pos: int, n_skipped: int) -> str:
+    """``Positions`` cell: absolute readable count, or ``N · K skipped``."""
+    from stock_checker.technical_indicators import coerce_nonneg_int
+
+    pos = coerce_nonneg_int(n_pos)
+    skipped = coerce_nonneg_int(n_skipped)
+    n = int(pos) if pos is not None else 0
+    k = int(skipped) if skipped is not None else 0
+    if k > 0:
+        return f"{n} · {k} skipped"
+    return str(n)
+
+
+def _widget_portfolio_sentinel_row(symbol: str) -> Dict:
+    """Single unusable/warn row for OpenBB portfolio table widgets."""
+    return {
+        "symbol": symbol,
+        "quantity": None,
+        "avg_buy_price": None,
+        "cost_basis": None,
+    }
 
 
 def _widget_trades_sentinel_row(symbol: str) -> Dict:
@@ -936,20 +1006,16 @@ def portfolio_table(
 
     Mode A: ``?account=`` selects ``accounts/<id>/`` ledger (Charts API peer);
     bare path stays legacy root. Missing/damaged ledgers (named **or** legacy)
-    speak a sentinel row (not a quiet empty ``[]``).
+    speak a sentinel row (not a quiet empty ``[]``). Ghost open-lot claims
+    (``qty is None``, ledger still ok) prepend ``skipped holdings · K
+    unreadable`` so silent refuse cannot look like a smaller clean book
+    (thin-trades peer). Bool/gap lots still wipe as ``damaged ledger``.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
     unusable = _widget_unusable_ledger_label(aid)
     if unusable:
-        return [
-            {
-                "symbol": unusable,
-                "quantity": None,
-                "avg_buy_price": None,
-                "cost_basis": None,
-            }
-        ]
+        return [_widget_portfolio_sentinel_row(unusable)]
     ledger = _widget_ledger_dir(aid)
     portfolio = _load_json(ledger / "portfolio.json", {})
     holdings = portfolio.get("holdings") or {}
@@ -976,6 +1042,11 @@ def portfolio_table(
             }
         )
     rows.sort(key=lambda r: r["cost_basis"], reverse=True)
+    skip_label = _widget_holdings_skipped_label(
+        _count_skipped_holdings(holdings, avg)
+    )
+    if skip_label:
+        return [_widget_portfolio_sentinel_row(skip_label), *rows]
     return rows
 
 
@@ -999,7 +1070,9 @@ def portfolio_markdown(
     book is ok but ``trades.jsonl`` is absent/corrupt, ``Trades logged`` /
     realized speak ``missing|damaged trades`` / ``n/a`` (not calm ``0`` /
     ``€0.00``). Partial ``thin`` shards keep usable fills but speak
-    ``N · thin · K bad line(s)`` (desk ledger-thin peer).
+    ``N · thin · K bad line(s)`` (desk ledger-thin peer). Ghost open-lot
+    claims (``qty is None``) speak ``Positions: N · K skipped`` (thin-trades
+    peer; bool/gap lots still wipe as damaged ledger).
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -1077,6 +1150,8 @@ def portfolio_markdown(
             continue
         cost += float(q) * float(buy_raw)
         n_pos += 1
+    n_skipped = _count_skipped_holdings(holdings, avg)
+    positions_s = _widget_positions_label(n_pos, n_skipped)
     if cash_readable:
         cash_s = f"€{cash:,.2f}"
         approx_equity = float(cash) + cost
@@ -1110,13 +1185,13 @@ def portfolio_markdown(
 - **Cash:** {cash_s}
 - **Holdings (cost basis):** €{cost:,.2f}
 - **Approx equity:** {approx_line}
-- **Positions:** {n_pos}
+- **Positions:** {positions_s}
 - **Fees paid:** {fees_s}
 - **Realized P&L (sells):** {realized_s}
 - **Trades logged:** {trades_logged_s}
 - **Updated:** {portfolio.get("last_updated", "n/a")}
 
-> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged.
+> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; Positions ``N · K skipped`` when ghost open-lot keys (null qty) sit beside readable lots.
 """
     return PlainTextResponse(md)
 
