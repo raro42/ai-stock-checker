@@ -340,6 +340,8 @@ def test_count_skipped_holdings_ghost_null_qty():
         holding_qty_is_quiet_zero,
         positions_with_skipped_label,
         skipped_holdings_share,
+        skipped_holdings_usable_share,
+        skipped_holdings_vs_usable_lean,
         unsupported_short_symbols,
     )
 
@@ -360,23 +362,38 @@ def test_count_skipped_holdings_ghost_null_qty():
     assert set(shorts) == {"SHORT", "ZERO"}
     # Short-refuse names excluded → ghost + junk only.
     assert count_skipped_holdings(holdings, avg, exclude_symbols=shorts) == 2
-    from stock_checker.portfolio import skipped_holdings_usable_share
-
     # 2 skipped of 1+2 = 67% → hot; usable 33% → thin (absolute K ≠ ownership).
+    # Positions strip stays absolute+share+vs usable (lean is ledger-fold only).
     assert (
         positions_with_skipped_label(1, 2)
         == "1 · 2 skipped · hot · 67% · vs 1 usable · thin · 33%"
     )
-    # 50/50 → skipped hot · 50%; usable mid · 50% (thin is <50).
+    assert skipped_holdings_vs_usable_lean("hot", "thin") == (
+        "skipped vs usable align · hot|thin",
+        False,
+    )
+    # 50/50 → skipped hot · 50%; usable mid · 50% (thin is <50) → clash.
     assert (
         positions_with_skipped_label(1, 1)
         == "1 · 1 skipped · hot · 50% · vs 1 usable · 50%"
+    )
+    assert skipped_holdings_vs_usable_lean("hot", "") == (
+        "skipped vs usable clash · skipped hot · usable ok",
+        True,
     )
     assert (
         positions_with_skipped_label(3, 1)
         == "3 · 1 skipped · quiet · 25% · vs 3 usable · strong · 75%"
     )
+    assert skipped_holdings_vs_usable_lean("quiet", "strong") == (
+        "skipped vs usable align · quiet|strong",
+        False,
+    )
     assert positions_with_skipped_label(0, 0) == "0"
+    # Mid both silent; bool severity refuse.
+    assert skipped_holdings_vs_usable_lean("", "") == ("", False)
+    assert skipped_holdings_vs_usable_lean(True, "thin") == ("", False)
+    assert skipped_holdings_vs_usable_lean("hot", False) == ("", False)
     # Bool refuse — True must not invent 100% ownership / vs 1 usable.
     assert skipped_holdings_share(True, 0) == (None, "", False)
     assert skipped_holdings_share(1, True) == (None, "", False)

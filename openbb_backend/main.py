@@ -1532,10 +1532,12 @@ def health(account: str = Query(default="")):
     peer).     Also speaks ``holdings_status`` (``ok`` / ``thin`` / ``missing`` /
     ``damaged``) + ``holdings_skipped`` + skipped share
     (``holdings_skipped_share_pct`` / ``_severity``) + usable remainder
-    (``holdings_usable`` / ``holdings_usable_share_*``) so ``ledger_status=ok``
+    (``holdings_usable`` / ``holdings_usable_share_*``) + skipped vs usable
+    lean (``holdings_skipped_vs_usable_lean``) so ``ledger_status=ok``
     cannot hide null-qty ghost lots, that absolute K ≠ ownership of the
-    open-lot claim set, or that skipped% alone hid usable lots (trades thin
-    peer; Mode A vs ready / Screener vs present; portfolio AI count≠share).
+    open-lot claim set, that skipped% alone hid usable lots, or that share
+    labels alone hid severity agreement (trades thin peer; Mode A vs ready
+    lean / Screener vs present lean; portfolio AI speak-both-sides).
     Opportunities / scan archive stay shared (not reported here).
     """
     aid = _normalize_widget_account(account)
@@ -1567,6 +1569,15 @@ def health(account: str = Query(default="")):
             "holdings_usable_share_severity"
         )
         or "",
+        "holdings_skipped_vs_usable_lean": ledger.get(
+            "holdings_skipped_vs_usable_lean"
+        )
+        or "",
+        "holdings_skipped_vs_usable_lean_warn": bool(
+            ledger.get("holdings_skipped_vs_usable_lean_warn")
+        )
+        if ledger_ok
+        else False,
     }
     if aid:
         out["account"] = aid

@@ -292,11 +292,57 @@ def skipped_holdings_usable_share_suffix(
     return f" · vs {n} usable · {int(pct)}%"
 
 
+def skipped_holdings_vs_usable_lean(
+    skipped_severity: Any,
+    usable_severity: Any,
+) -> tuple[str, bool]:
+    """Lean agreement of skipped vs usable share bands (display only).
+
+    Absolute ``hot|quiet · P%`` + ``vs N usable · strong|thin · P%`` hid
+    whether the two *severity* bands agree (Mode A ``missing vs ready`` /
+    Screener ``missing vs present`` lean + portfolio AI speak-both-sides +
+    xang1234). Align when ``hot|thin`` or ``quiet|strong``; clash when
+    exactly one lean spoke or the pair disagrees. Adverse clash (skipped
+    hot / usable thin mismatch, or sole hot/thin) warns. Mid both silent.
+    Refuse bool severity — ``str(True)`` must not invent lean. Not a gate.
+    """
+    if isinstance(skipped_severity, bool) or isinstance(usable_severity, bool):
+        return "", False
+    skip = str(skipped_severity or "").strip().casefold()
+    usable = str(usable_severity or "").strip().casefold()
+    skip_lean = skip in {"hot", "quiet"}
+    usable_lean = usable in {"strong", "thin"}
+    if skip_lean and usable_lean:
+        matched = (skip == "hot" and usable == "thin") or (
+            skip == "quiet" and usable == "strong"
+        )
+        if matched:
+            return f"skipped vs usable align · {skip}|{usable}", False
+        return (
+            f"skipped vs usable clash · skipped {skip} · usable {usable}",
+            True,
+        )
+    if skip_lean != usable_lean:
+        skip_label = skip if skip_lean else (skip or "ok")
+        usable_label = usable if usable_lean else (usable or "ok")
+        warn = skip == "hot" or usable == "thin"
+        return (
+            "skipped vs usable clash · "
+            f"skipped {skip_label} · usable {usable_label}",
+            warn,
+        )
+    return "", False
+
+
 def skipped_holdings_share_suffix(
     n_skipped: Any,
     n_usable: Any,
 ) -> str:
-    """`` · hot|quiet · N%`` + `` · vs N usable · …`` when skipped share spoke."""
+    """`` · hot|quiet · N%`` + `` · vs N usable · …`` when skipped share spoke.
+
+    Severity lean lives under ledger lean fold (not Positions strip) so
+    absolute+share+vs usable stay short — Mode A / Screener lean-fold peer.
+    """
     pct, severity, _warn = skipped_holdings_share(n_skipped, n_usable)
     if pct is None:
         return ""

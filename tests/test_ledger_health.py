@@ -215,6 +215,14 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     assert g["holdings_usable_share_pct"] == 50.0
     assert g["holdings_usable_share_severity"] == ""
     assert g["holdings_usable_share_warn"] is False
+    # hot + mid usable → clash (lean fold; line stays absolute+share+vs usable).
+    assert (
+        g["holdings_skipped_vs_usable_lean"]
+        == "skipped vs usable clash · skipped hot · usable ok"
+    )
+    assert g["holdings_skipped_vs_usable_lean_warn"] is True
+    assert g["lean"] == "skipped vs usable clash · skipped hot · usable ok"
+    assert g["lean_warn"] is True
     assert (
         g["line"]
         == "ledger thin · 1 skipped holding · hot · 50% · vs 1 usable · 50%"

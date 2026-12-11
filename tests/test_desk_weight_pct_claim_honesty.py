@@ -206,15 +206,26 @@ def test_desk_skipped_holdings_ghost_null_qty(
     )
     assert snap["ledger_health"]["holdings_skipped_share_pct"] == 50.0
     assert snap["ledger_health"]["holdings_usable_share_pct"] == 50.0
+    assert (
+        snap["ledger_health"]["holdings_skipped_vs_usable_lean"]
+        == "skipped vs usable clash · skipped hot · usable ok"
+    )
+    assert snap["ledger_health"]["holdings_skipped_vs_usable_lean_warn"] is True
+    assert (
+        "skipped vs usable clash · skipped hot · usable ok"
+        in snap["ledger_health"]["lean"]
+    )
 
     client = TestClient(backend.app)
     overview = client.get("/desk")
     assert overview.status_code == 200
     assert "1 · 1 skipped · hot · 50% · vs 1 usable · 50%" in overview.text
+    assert "skipped vs usable clash · skipped hot · usable ok" in overview.text
     assert "ghost open-lot keys skipped" in overview.text
     book = client.get("/desk/book")
     assert book.status_code == 200
     assert "1 · 1 skipped · hot · 50% · vs 1 usable · 50%" in book.text
+    assert "skipped vs usable clash · skipped hot · usable ok" in book.text
 
     # All-ghost book must not speak calm empty.
     _write_book(
