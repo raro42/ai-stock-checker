@@ -45,6 +45,7 @@ from openbb_backend.desk import (
     screener_zero_result_missing_share,
     screener_zero_result_missing_sleeves,
     screener_zero_result_missing_vs_present_delta,
+    screener_zero_result_missing_vs_present_delta_lead,
     screener_zero_result_missing_vs_present_lean,
     screener_zero_result_present_share,
 )
@@ -1079,7 +1080,11 @@ def _opportunity_markdown_zero_result(data: object) -> str:
     already spoke, also speak ``Δ wide|thin · ±Npp`` + ``lean vs Δ
     align|clash`` so lean alone cannot hide missing%−present% spread
     (Screener incomplete share Δ + Mode A missing vs ready share Δ +
-    portfolio AI count≠spread + xang1234). Display only.
+    portfolio AI count≠spread + xang1234). When lean vs Δ already spoke
+    with a non-zero wide|thin Δ, also speak ``Δ lead · missing|present``
+    so signed ±pp alone cannot hide which empty-Total sleeve owns the
+    spread (Screener incomplete Δ lead + Mode A missing vs ready Δ lead
+    + portfolio AI speak-both-sides + xang1234). Display only.
     """
     payload = data if isinstance(data, dict) else None
     reason = explain_screener_zero_result(payload)
@@ -1128,6 +1133,13 @@ def _opportunity_markdown_zero_result(data: object) -> str:
             bit = f"{bit} · Δ {delta_sev} · {sign}pp"
         if lean_vs_delta:
             bit = f"{bit} · lean vs Δ {lean_vs_delta}"
+        delta_lead = screener_zero_result_missing_vs_present_delta_lead(
+            delta_pp,
+            delta_sev,
+            lean_vs_delta=lean_vs_delta,
+        )
+        if delta_lead:
+            bit = f"{bit} · Δ lead · {delta_lead}"
     return bit
 
 
@@ -1167,7 +1179,9 @@ def _opportunities_markdown_body(
     zero object rows speaks ``nothing current · 0 · quiet|incomplete`` (not
     calm ``# No recommendations``); incomplete also speaks missing share +
     vs present + missing vs present align|clash when both severity bands
-    spoke; crypto/brk sleeves still list when rec alone is empty.
+    spoke + share Δ / lean vs Δ + ``Δ lead · missing|present`` when lean
+    vs Δ already spoke with a non-zero wide|thin Δ; crypto/brk sleeves
+    still list when rec alone is empty.
     """
     # True→1 must not invent a one-name / one-char OpenBB strip.
     recs_cap = _coerce_opportunity_strip_limit(
