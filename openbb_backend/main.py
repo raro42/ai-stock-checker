@@ -44,6 +44,7 @@ from openbb_backend.desk import (
     scan_breadth_pulse_for_day,
     screener_zero_result_missing_share,
     screener_zero_result_missing_sleeves,
+    screener_zero_result_missing_vs_present_lean,
     screener_zero_result_present_share,
 )
 
@@ -1070,7 +1071,10 @@ def _opportunity_markdown_zero_result(data: object) -> str:
     rows when only the recommendations sleeve was empty. Incomplete also
     speaks missing share ``· hot|quiet · N/3`` + ``vs N present ·
     [strong|thin] · P%`` so absolute ``missing crypto`` cannot hide
-    ownership or usable remainder (Screener desk peer). Display only.
+    ownership or usable remainder (Screener desk peer). When both share
+    severity bands already spoke, also speak ``missing vs present
+    align|clash`` so share labels cannot hide severity agreement (Mode A
+    missing vs ready lean + Screener weight-lean fold peer). Display only.
     """
     payload = data if isinstance(data, dict) else None
     reason = explain_screener_zero_result(payload)
@@ -1103,7 +1107,13 @@ def _opportunity_markdown_zero_result(data: object) -> str:
             present_bit = f"{present_bit} · {present_sev} · {pct_bit}"
         else:
             present_bit = f"{present_bit} · {pct_bit}"
-    return f"{bit} · {present_bit}"
+    bit = f"{bit} · {present_bit}"
+    lean_bit, _lean_warn = screener_zero_result_missing_vs_present_lean(
+        miss_sev, present_sev
+    )
+    if lean_bit:
+        bit = f"{bit} · {lean_bit}"
+    return bit
 
 
 def _opportunity_markdown_row(row: object) -> str | None:
@@ -1141,7 +1151,8 @@ def _opportunities_markdown_body(
     tradermonty #1018 CANSLIM ZERO_RESULT_REASON + Screener Total: JSON with
     zero object rows speaks ``nothing current · 0 · quiet|incomplete`` (not
     calm ``# No recommendations``); incomplete also speaks missing share +
-    vs present; crypto/brk sleeves still list when rec alone is empty.
+    vs present + missing vs present align|clash when both severity bands
+    spoke; crypto/brk sleeves still list when rec alone is empty.
     """
     # True→1 must not invent a one-name / one-char OpenBB strip.
     recs_cap = _coerce_opportunity_strip_limit(

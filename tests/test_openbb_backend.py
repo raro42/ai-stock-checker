@@ -581,11 +581,14 @@ def test_opportunities_markdown_zero_result_quiet_incomplete_and_other_sleeves(
     assert "missing crypto" in md
     assert "brk" in md
     # 2/3 missing → hot · 2/3 + vs 1 present · thin · 33.333…%
+    # + complementary lean align · hot|thin (Screener weight-lean peer)
     assert " · hot · 2/3" in md
     assert "vs 1 present · thin ·" in md
+    assert "missing vs present align · hot|thin" in md
     assert "# No recommendations" not in md
 
     # One missing sleeve → mid share (n/3 only) + vs 2 present · mid %
+    # (both mid → lean silent)
     one_miss = {
         "scan_time": "2026-12-11T00:00:00",
         "recommendations": [],
@@ -601,6 +604,7 @@ def test_opportunities_markdown_zero_result_quiet_incomplete_and_other_sleeves(
     assert " · 1/3" in md
     assert " · hot ·" not in md  # mid band — severity silent
     assert "vs 2 present ·" in md
+    assert "missing vs present" not in md  # mid both → lean silent
     assert "# No recommendations" not in md
 
     # Rec empty but crypto has a row — must not look like a calm empty day.
