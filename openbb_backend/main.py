@@ -385,7 +385,8 @@ def _widget_unusable_trades_label(account_id: str) -> str | None:
     already names the shard; OpenBB trades widgets must not stay silent.
     Portfolio-level ``missing|damaged ledger`` still wins when the book itself
     is unusable. ``thin`` is usable-but-warn (not unusable) — see
-    ``_widget_trades_logged_label``. Display only; not a gate.
+    ``_widget_trades_logged_label`` / ``_widget_trades_thin_label``. Display
+    only; not a gate.
     """
     st = _widget_trades_file_status(account_id)
     if st == "missing":
@@ -393,6 +394,36 @@ def _widget_unusable_trades_label(account_id: str) -> str | None:
     if st == "damaged":
         return "damaged trades"
     return None
+
+
+def _widget_trades_thin_label(account_id: str) -> str | None:
+    """Warn label when the fills shard is partial (``thin``).
+
+    xang1234 #885 + portfolio AI: markdown/health already speak thin, but a
+    Workspace ``/trades_table`` that only lists clean fills looks like a
+    clean book. Prepend this as a ``fill_ok=False`` sentinel (usable rows
+    stay) so the table itself refuses quiet-clean publish. Display only;
+    not a gate.
+    """
+    if _widget_trades_file_status(account_id) != "thin":
+        return None
+    bad = _widget_trades_thin_bad_lines(account_id)
+    line_word = "line" if bad == 1 else "lines"
+    return f"thin trades · {bad} bad {line_word}"
+
+
+def _widget_trades_sentinel_row(symbol: str) -> Dict:
+    """Single unusable/warn row for OpenBB trades table widgets."""
+    return {
+        "timestamp": None,
+        "type": "—",
+        "symbol": symbol,
+        "quantity": None,
+        "price": None,
+        "commission": None,
+        "profit_loss": None,
+        "fill_ok": False,
+    }
 
 
 def _load_trades(
@@ -1106,39 +1137,19 @@ def trades_table(
     stays legacy root. Missing/damaged ledgers (named **or** legacy) speak a
     sentinel row (not a quiet empty ``[]``). When the book is ok but
     ``trades.jsonl`` is absent/corrupt, speak ``missing trades`` /
-    ``damaged trades`` (not calm empty fills). Opportunities stays shared
-    archive.
+    ``damaged trades`` (not calm empty fills). Partial ``thin`` shards keep
+    usable fills but prepend ``thin trades · K bad line(s)``
+    (``fill_ok=False``) so the table itself cannot look clean after
+    markdown/health already warned. Opportunities stays shared archive.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
     unusable = _widget_unusable_ledger_label(aid)
     if unusable:
-        return [
-            {
-                "timestamp": None,
-                "type": "—",
-                "symbol": unusable,
-                "quantity": None,
-                "price": None,
-                "commission": None,
-                "profit_loss": None,
-                "fill_ok": False,
-            }
-        ]
+        return [_widget_trades_sentinel_row(unusable)]
     trades_bad = _widget_unusable_trades_label(aid)
     if trades_bad:
-        return [
-            {
-                "timestamp": None,
-                "type": "—",
-                "symbol": trades_bad,
-                "quantity": None,
-                "price": None,
-                "commission": None,
-                "profit_loss": None,
-                "fill_ok": False,
-            }
-        ]
+        return [_widget_trades_sentinel_row(trades_bad)]
     rows = []
     for t in reversed(_load_trades(limit, account=aid)):
         if not isinstance(t, dict):
@@ -1159,6 +1170,9 @@ def trades_table(
                 "fill_ok": fill_ok,
             }
         )
+    thin_label = _widget_trades_thin_label(aid)
+    if thin_label:
+        return [_widget_trades_sentinel_row(thin_label), *rows]
     return rows
 
 

@@ -1981,6 +1981,8 @@ def test_openbb_widgets_thin_trades_shard_honesty(
 
     xang1234 #885 + portfolio AI + tradermonty #411: good rows still speak,
     but ``trades_status=ok`` + bare ``Trades logged: N`` hid dropped junk.
+    Table also prepends a ``thin trades · K bad line(s)`` warn sentinel so
+    Workspace fill lists cannot look clean after markdown/health already spoke.
     """
     monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
     monkeypatch.setattr(backend, "API_KEY", "")
@@ -2012,8 +2014,11 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     assert "**Trades logged:** 2 · thin · 1 bad line" in thin_md
     assert "**Realized P&L (sells):** €9.00" in thin_md
     thin_trades = client.get("/trades_table").json()
-    assert len(thin_trades) == 2
-    assert {r["symbol"] for r in thin_trades} == {"AAPL", "MSFT"}
+    # Warn sentinel first (refuse quiet-clean table) + usable fills
+    assert len(thin_trades) == 3
+    assert thin_trades[0]["symbol"] == "thin trades · 1 bad line"
+    assert thin_trades[0]["fill_ok"] is False
+    assert {r["symbol"] for r in thin_trades[1:]} == {"AAPL", "MSFT"}
     thin_h = client.get("/health").json()
     assert thin_h["ledger_status"] == "ok"
     assert thin_h["trades_status"] == "thin"
@@ -2032,6 +2037,10 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     )
     anna_md = client.get("/portfolio_markdown?account=anna").text
     assert "**Trades logged:** 2 · thin · 1 bad line" in anna_md
+    anna_trades = client.get("/trades_table?account=anna").json()
+    assert anna_trades[0]["symbol"] == "thin trades · 1 bad line"
+    assert anna_trades[0]["fill_ok"] is False
+    assert len(anna_trades) == 3
     anna_h = client.get("/health?account=anna").json()
     assert anna_h["account"] == "anna"
     assert anna_h["trades_status"] == "thin"
