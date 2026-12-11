@@ -66,6 +66,7 @@ from stock_checker.portfolio import (
     fill_price_ok,
     long_only_quantity_ok,
     positions_with_skipped_label,
+    skipped_holdings_share_suffix,
 )
 from openbb_backend.desk_logs import LOG_SOURCES, follow_log, list_log_sources, read_log_tail
 from openbb_backend.repo_meta import load_repo_meta
@@ -456,19 +457,29 @@ def _widget_holdings_status(account_id: str) -> str:
     return "ok"
 
 
-def _widget_holdings_skipped_label(n_skipped: int) -> str | None:
+def _widget_holdings_skipped_label(
+    n_skipped: int, n_usable: int = 0
+) -> str | None:
     """Warn label when some holding claims are unreadable.
 
     Peer of ``thin trades · K bad line(s)``: usable rows stay, but the table
-    must not look clean. Display only; not a gate.
+    must not look clean. Speaks ownership ``· hot|quiet · P%`` +
+    ``· vs N usable · [strong|thin] · P%`` so absolute K alone cannot hide
+    whether ghosts own most of the claim set or usable remainder
+    (markdown/health peer). Display only; not a gate.
     """
     from stock_checker.technical_indicators import coerce_nonneg_int
 
     n = coerce_nonneg_int(n_skipped)
     if n is None or n <= 0:
         return None
+    usable = coerce_nonneg_int(n_usable)
+    u = int(usable) if usable is not None else 0
     lot_word = "lot" if n == 1 else "lots"
-    return f"skipped holdings · {n} unreadable {lot_word}"
+    return (
+        f"skipped holdings · {n} unreadable {lot_word}"
+        f"{skipped_holdings_share_suffix(n, u)}"
+    )
 
 
 def _widget_positions_label(n_pos: int, n_skipped: int) -> str:
@@ -1012,8 +1023,9 @@ def portfolio_table(
     bare path stays legacy root. Missing/damaged ledgers (named **or** legacy)
     speak a sentinel row (not a quiet empty ``[]``). Ghost open-lot claims
     (``qty is None``, ledger still ok) prepend ``skipped holdings · K
-    unreadable`` so silent refuse cannot look like a smaller clean book
-    (thin-trades peer). Bool/gap lots still wipe as ``damaged ledger``.
+    unreadable · hot|quiet · P% · vs N usable · …`` so silent refuse cannot
+    look like a smaller clean book (thin-trades peer; markdown/health share
+    parity). Bool/gap lots still wipe as ``damaged ledger``.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -1047,7 +1059,8 @@ def portfolio_table(
         )
     rows.sort(key=lambda r: r["cost_basis"], reverse=True)
     skip_label = _widget_holdings_skipped_label(
-        count_skipped_holdings(holdings, avg)
+        count_skipped_holdings(holdings, avg),
+        len(rows),
     )
     if skip_label:
         return [_widget_portfolio_sentinel_row(skip_label), *rows]
@@ -1518,14 +1531,17 @@ def health(account: str = Query(default="")):
     hide a missing/damaged/partial ``trades.jsonl`` shard (desk ledger-health
     peer).     Also speaks ``holdings_status`` (``ok`` / ``thin`` / ``missing`` /
     ``damaged``) + ``holdings_skipped`` + skipped share
-    (``holdings_skipped_share_pct`` / ``_severity``) so ``ledger_status=ok``
-    cannot hide null-qty ghost lots or that absolute K ≠ ownership of the
-    open-lot claim set (trades thin peer; portfolio AI count≠share).
+    (``holdings_skipped_share_pct`` / ``_severity``) + usable remainder
+    (``holdings_usable`` / ``holdings_usable_share_*``) so ``ledger_status=ok``
+    cannot hide null-qty ghost lots, that absolute K ≠ ownership of the
+    open-lot claim set, or that skipped% alone hid usable lots (trades thin
+    peer; Mode A vs ready / Screener vs present; portfolio AI count≠share).
     Opportunities / scan archive stay shared (not reported here).
     """
     aid = _normalize_widget_account(account)
     book = _widget_ledger_dir(aid)
     ledger = build_ledger_health(book)
+    ledger_ok = _widget_ledger_file_status(aid) == "ok"
     out: Dict[str, Any] = {
         "ok": True,
         "time": datetime.utcnow().isoformat() + "Z",
@@ -1536,11 +1552,19 @@ def health(account: str = Query(default="")):
         "trades_status": _widget_trades_file_status(aid),
         "holdings_status": _widget_holdings_status(aid),
         "holdings_skipped": int(ledger.get("holdings_skipped") or 0)
-        if _widget_ledger_file_status(aid) == "ok"
+        if ledger_ok
         else 0,
         "holdings_skipped_share_pct": ledger.get("holdings_skipped_share_pct"),
         "holdings_skipped_share_severity": ledger.get(
             "holdings_skipped_share_severity"
+        )
+        or "",
+        "holdings_usable": int(ledger.get("holdings_usable") or 0)
+        if ledger_ok
+        else 0,
+        "holdings_usable_share_pct": ledger.get("holdings_usable_share_pct"),
+        "holdings_usable_share_severity": ledger.get(
+            "holdings_usable_share_severity"
         )
         or "",
     }

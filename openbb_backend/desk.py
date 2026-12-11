@@ -5157,14 +5157,18 @@ def build_ledger_health(
     (OpenBB holdings-thin peer; short-refuse names excluded) so
     ``ledger ok`` cannot hide silent Overview ``continue``. When skipped
     already spoke, also speak ownership ``hot|quiet · P%`` of
-    usable+skipped open-lot claims (absolute K ≠ book share). Missing both
-    files stays silent. Not an entry gate.
+    usable+skipped open-lot claims (absolute K ≠ book share). When skipped
+    share already spoke, also speak ``vs N usable · [strong|thin] · P%`` so
+    skipped% alone cannot hide usable remainder (Mode A ``vs N ready`` /
+    Screener ``vs N present`` peer). Missing both files stays silent. Not an
+    entry gate.
     """
     from stock_checker.portfolio import (
         count_skipped_holdings,
         readable_book_symbol_count,
         skipped_holdings_share,
         skipped_holdings_share_suffix,
+        skipped_holdings_usable_share,
         unsupported_short_symbols,
         usable_open_symbols_from_maps,
     )
@@ -5188,6 +5192,10 @@ def build_ledger_health(
         "holdings_skipped_share_pct": None,
         "holdings_skipped_share_severity": "",
         "holdings_skipped_share_warn": False,
+        "holdings_usable": 0,
+        "holdings_usable_share_pct": None,
+        "holdings_usable_share_severity": "",
+        "holdings_usable_share_warn": False,
         "n_book": 0,
         "short_share_pct": None,
         "short_share_severity": "",
@@ -5251,6 +5259,10 @@ def build_ledger_health(
     holdings_skipped_share_pct: float | None = None
     holdings_skipped_share_severity = ""
     holdings_skipped_share_warn = False
+    holdings_usable = 0
+    holdings_usable_share_pct: float | None = None
+    holdings_usable_share_severity = ""
+    holdings_usable_share_warn = False
     n_book = 0
     short_share_pct: float | None = None
     short_share_severity = ""
@@ -5436,11 +5448,20 @@ def build_ledger_health(
             if severity != "bad":
                 severity = "thin"
             n_usable = len(usable_open_symbols_from_maps(holdings, avg_buy))
+            holdings_usable = n_usable
             (
                 holdings_skipped_share_pct,
                 holdings_skipped_share_severity,
                 holdings_skipped_share_warn,
             ) = skipped_holdings_share(holdings_skipped, n_usable)
+            (
+                _usable_n,
+                holdings_usable_share_pct,
+                holdings_usable_share_severity,
+                holdings_usable_share_warn,
+            ) = skipped_holdings_usable_share(holdings_skipped, n_usable)
+            if _usable_n is not None:
+                holdings_usable = int(_usable_n)
             skip_label = (
                 "1 skipped holding"
                 if holdings_skipped == 1
@@ -5476,6 +5497,10 @@ def build_ledger_health(
         "holdings_skipped_share_pct": holdings_skipped_share_pct,
         "holdings_skipped_share_severity": holdings_skipped_share_severity,
         "holdings_skipped_share_warn": holdings_skipped_share_warn,
+        "holdings_usable": holdings_usable,
+        "holdings_usable_share_pct": holdings_usable_share_pct,
+        "holdings_usable_share_severity": holdings_usable_share_severity,
+        "holdings_usable_share_warn": holdings_usable_share_warn,
         "n_book": n_book,
         "short_share_pct": short_share_pct,
         "short_share_severity": short_share_severity,

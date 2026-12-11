@@ -195,19 +195,26 @@ def test_desk_skipped_holdings_ghost_null_qty(
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     assert snap["holdings_skipped"] == 1
     assert snap["positions"] == 1
-    assert snap["positions_label"] == "1 · 1 skipped · hot · 50%"
+    assert (
+        snap["positions_label"]
+        == "1 · 1 skipped · hot · 50% · vs 1 usable · 50%"
+    )
     assert snap["ledger_health"]["severity"] == "thin"
-    assert "1 skipped holding · hot · 50%" in snap["ledger_health"]["line"]
+    assert (
+        "1 skipped holding · hot · 50% · vs 1 usable · 50%"
+        in snap["ledger_health"]["line"]
+    )
     assert snap["ledger_health"]["holdings_skipped_share_pct"] == 50.0
+    assert snap["ledger_health"]["holdings_usable_share_pct"] == 50.0
 
     client = TestClient(backend.app)
     overview = client.get("/desk")
     assert overview.status_code == 200
-    assert "1 · 1 skipped · hot · 50%" in overview.text
+    assert "1 · 1 skipped · hot · 50% · vs 1 usable · 50%" in overview.text
     assert "ghost open-lot keys skipped" in overview.text
     book = client.get("/desk/book")
     assert book.status_code == 200
-    assert "1 · 1 skipped · hot · 50%" in book.text
+    assert "1 · 1 skipped · hot · 50% · vs 1 usable · 50%" in book.text
 
     # All-ghost book must not speak calm empty.
     _write_book(
@@ -223,7 +230,10 @@ def test_desk_skipped_holdings_ghost_null_qty(
     empty_snap = load_desk_snapshot(tmp_path, live_marks=False)
     assert empty_snap["positions"] == 0
     assert empty_snap["holdings_skipped"] == 1
-    assert empty_snap["positions_label"] == "0 · 1 skipped · hot · 100%"
+    assert (
+        empty_snap["positions_label"]
+        == "0 · 1 skipped · hot · 100% · vs 0 usable · thin · 0%"
+    )
     empty_ov = client.get("/desk")
     assert empty_ov.status_code == 200
     assert "not a clean empty book" in empty_ov.text

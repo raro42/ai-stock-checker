@@ -243,21 +243,72 @@ def skipped_holdings_share(
     return float(pct), "", False
 
 
+# Absolute skipped% alone hid usable remainder (Mode A vs ready / Screener vs present).
+SKIPPED_HOLDINGS_USABLE_SHARE_STRONG = 75.0
+SKIPPED_HOLDINGS_USABLE_SHARE_THIN = 50.0
+
+
+def skipped_holdings_usable_share(
+    n_skipped: Any,
+    n_usable: Any,
+) -> tuple[Optional[int], Optional[float], str, bool]:
+    """Usable ownership of usable+skipped when skipped share already spoke.
+
+    Returns ``(n_usable, pct, severity, warn)``. strong ≥75 · thin <50 · mid %
+    only; all-skipped ``vs 0 usable · thin · 0%``. Bool / non-finite refuse.
+    Skipped% alone hid whether the book still has usable lots — Mode A
+    ``vs N ready`` / Screener ``vs N present`` + portfolio AI speak-both-sides
+    + xang1234 after skipped-holdings share. Display only.
+    """
+    skipped = coerce_nonneg_int(n_skipped)
+    usable = coerce_nonneg_int(n_usable)
+    if skipped is None or usable is None:
+        return None, None, "", False
+    k = int(skipped)
+    n = int(usable)
+    if k <= 0:
+        return None, None, "", False
+    denom = n + k
+    if denom <= 0:
+        return None, None, "", False
+    pct = round(100.0 * n / denom)
+    if pct >= SKIPPED_HOLDINGS_USABLE_SHARE_STRONG:
+        return n, float(pct), "strong", False
+    if pct < SKIPPED_HOLDINGS_USABLE_SHARE_THIN:
+        return n, float(pct), "thin", True
+    return n, float(pct), "", False
+
+
+def skipped_holdings_usable_share_suffix(
+    n_skipped: Any,
+    n_usable: Any,
+) -> str:
+    """`` · vs N usable · strong|thin · P%`` when usable share spoke, else ``\"\"``."""
+    n, pct, severity, _warn = skipped_holdings_usable_share(n_skipped, n_usable)
+    if n is None or pct is None:
+        return ""
+    if severity:
+        return f" · vs {n} usable · {severity} · {int(pct)}%"
+    return f" · vs {n} usable · {int(pct)}%"
+
+
 def skipped_holdings_share_suffix(
     n_skipped: Any,
     n_usable: Any,
 ) -> str:
-    """`` · hot|quiet · N%`` / `` · N%`` when skipped share spoke, else ``\"\"``."""
+    """`` · hot|quiet · N%`` + `` · vs N usable · …`` when skipped share spoke."""
     pct, severity, _warn = skipped_holdings_share(n_skipped, n_usable)
     if pct is None:
         return ""
     if severity:
-        return f" · {severity} · {int(pct)}%"
-    return f" · {int(pct)}%"
+        base = f" · {severity} · {int(pct)}%"
+    else:
+        base = f" · {int(pct)}%"
+    return base + skipped_holdings_usable_share_suffix(n_skipped, n_usable)
 
 
 def positions_with_skipped_label(n_pos: Any, n_skipped: Any) -> str:
-    """``N`` or ``N · K skipped[ · hot|quiet · P%]`` for Positions honesty."""
+    """``N`` or ``N · K skipped[ · hot|quiet · P% · vs N usable · …]``."""
     pos = coerce_nonneg_int(n_pos)
     skipped = coerce_nonneg_int(n_skipped)
     n = int(pos) if pos is not None else 0

@@ -2014,21 +2014,26 @@ def test_openbb_widgets_skipped_holdings_honesty(
 
     rows = client.get("/portfolio_table").json()
     assert len(rows) == 2
-    assert rows[0]["symbol"] == "skipped holdings · 1 unreadable lot"
+    assert rows[0]["symbol"] == (
+        "skipped holdings · 1 unreadable lot · hot · 50% · vs 1 usable · 50%"
+    )
     assert rows[0]["quantity"] is None
     assert rows[1]["symbol"] == "GOOD"
     assert rows[1]["quantity"] == 2.0
     md = client.get("/portfolio_markdown").text
-    assert "**Positions:** 1 · 1 skipped · hot · 50%" in md
+    assert "**Positions:** 1 · 1 skipped · hot · 50% · vs 1 usable · 50%" in md
     assert "**Holdings (cost basis):** €100.00" in md
     h = client.get("/health").json()
     assert h["ledger_status"] == "ok"
     # Health must not stay calm ok after markdown/table already named ghosts
-    # (trades_status=thin peer). Absolute K ≠ ownership share.
+    # (trades_status=thin peer). Absolute K ≠ ownership share; skipped% ≠ usable.
     assert h["holdings_status"] == "thin"
     assert h["holdings_skipped"] == 1
     assert h["holdings_skipped_share_pct"] == 50.0
     assert h["holdings_skipped_share_severity"] == "hot"
+    assert h["holdings_usable"] == 1
+    assert h["holdings_usable_share_pct"] == 50.0
+    assert h["holdings_usable_share_severity"] == ""
 
     # Ghost-only holdings → sentinel (not calm cash-only [])
     (tmp_path / "portfolio.json").write_text(
@@ -2045,15 +2050,24 @@ def test_openbb_widgets_skipped_holdings_honesty(
     )
     all_ghost = client.get("/portfolio_table").json()
     assert len(all_ghost) == 1
-    assert all_ghost[0]["symbol"] == "skipped holdings · 1 unreadable lot"
+    assert all_ghost[0]["symbol"] == (
+        "skipped holdings · 1 unreadable lot · hot · 100%"
+        " · vs 0 usable · thin · 0%"
+    )
     all_md = client.get("/portfolio_markdown").text
-    assert "**Positions:** 0 · 1 skipped · hot · 100%" in all_md
+    assert (
+        "**Positions:** 0 · 1 skipped · hot · 100% · vs 0 usable · thin · 0%"
+        in all_md
+    )
     all_h = client.get("/health").json()
     assert all_h["ledger_status"] == "ok"
     assert all_h["holdings_status"] == "thin"
     assert all_h["holdings_skipped"] == 1
     assert all_h["holdings_skipped_share_pct"] == 100.0
     assert all_h["holdings_skipped_share_severity"] == "hot"
+    assert all_h["holdings_usable"] == 0
+    assert all_h["holdings_usable_share_pct"] == 0.0
+    assert all_h["holdings_usable_share_severity"] == "thin"
 
     # Clean book → holdings_status ok (not stuck thin)
     (tmp_path / "portfolio.json").write_text(
@@ -2073,6 +2087,7 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert clean_h["holdings_status"] == "ok"
     assert clean_h["holdings_skipped"] == 0
     assert clean_h["holdings_skipped_share_pct"] is None
+    assert clean_h["holdings_usable_share_pct"] is None
 
     # Named Mode A parity
     anna = tmp_path / "accounts" / "anna"
@@ -2091,16 +2106,24 @@ def test_openbb_widgets_skipped_holdings_honesty(
     )
     (anna / "trades.jsonl").write_text("", encoding="utf-8")
     anna_rows = client.get("/portfolio_table?account=anna").json()
-    assert anna_rows[0]["symbol"] == "skipped holdings · 1 unreadable lot"
+    assert anna_rows[0]["symbol"] == (
+        "skipped holdings · 1 unreadable lot · hot · 50% · vs 1 usable · 50%"
+    )
     assert anna_rows[1]["symbol"] == "GOOD"
     anna_md = client.get("/portfolio_markdown?account=anna").text
-    assert "**Positions:** 1 · 1 skipped · hot · 50%" in anna_md
+    assert (
+        "**Positions:** 1 · 1 skipped · hot · 50% · vs 1 usable · 50%"
+        in anna_md
+    )
     anna_h = client.get("/health?account=anna").json()
     assert anna_h["ledger_status"] == "ok"
     assert anna_h["holdings_status"] == "thin"
     assert anna_h["holdings_skipped"] == 1
     assert anna_h["holdings_skipped_share_pct"] == 50.0
     assert anna_h["holdings_skipped_share_severity"] == "hot"
+    assert anna_h["holdings_usable"] == 1
+    assert anna_h["holdings_usable_share_pct"] == 50.0
+    assert anna_h["holdings_usable_share_severity"] == ""
 
 
 def test_openbb_widgets_thin_trades_shard_honesty(

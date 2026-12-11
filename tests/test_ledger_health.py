@@ -207,11 +207,18 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     assert g["severity"] == "thin"
     assert g["tone"] == "warn"
     assert g["holdings_skipped"] == 1
-    # 1 skipped of 1 usable + 1 skipped = 50% → hot (count ≠ share).
+    # 1 skipped of 1 usable + 1 skipped = 50% → hot; usable mid · 50% (thin <50).
     assert g["holdings_skipped_share_pct"] == 50.0
     assert g["holdings_skipped_share_severity"] == "hot"
     assert g["holdings_skipped_share_warn"] is True
-    assert g["line"] == "ledger thin · 1 skipped holding · hot · 50%"
+    assert g["holdings_usable"] == 1
+    assert g["holdings_usable_share_pct"] == 50.0
+    assert g["holdings_usable_share_severity"] == ""
+    assert g["holdings_usable_share_warn"] is False
+    assert (
+        g["line"]
+        == "ledger thin · 1 skipped holding · hot · 50% · vs 1 usable · 50%"
+    )
 
     # Clean book stays ok / 0 skipped.
     (tmp_path / "portfolio.json").write_text(
@@ -227,6 +234,7 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     assert clean["severity"] == "ok"
     assert clean["holdings_skipped"] == 0
     assert clean["holdings_skipped_share_pct"] is None
+    assert clean["holdings_usable_share_pct"] is None
     assert clean["line"] == "ledger ok"
 
     # Short refuse owns ≤0 — do not double-label as skipped.
@@ -243,8 +251,9 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     assert both["severity"] == "bad"
     assert both["holdings_skipped"] == 1
     assert both["holdings_skipped_share_pct"] == 50.0
+    assert both["holdings_usable"] == 1
     assert "short refuse" in both["line"]
-    assert "1 skipped holding · hot · 50%" in both["line"]
+    assert "1 skipped holding · hot · 50% · vs 1 usable · 50%" in both["line"]
 
 
 def test_ledger_short_refuse_refuses_bool_name_cap(tmp_path: Path) -> None:
