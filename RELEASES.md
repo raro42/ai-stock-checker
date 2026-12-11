@@ -21,7 +21,7 @@ Skip a release for pure chore/docs typos unless bundled with the above.
 2. `main` is green locally: `docker run --rm ai-stock-checker pytest -q -m "not network"`
 3. Desk up: `./scripts/smoke_desk_http.sh`
 4. Refresh screenshots if UI changed: capture tab PNGs → `./scripts/make_desk_tour_gif.sh`
-5. `./scripts/cut_release.sh vX.Y.Z` — refuses to tag if CHANGELOG lacks that version; creates annotated tag + GitHub Release
+5. `./scripts/cut_release.sh vX.Y.Z` — refuses to tag if CHANGELOG lacks that version **or** the section body is empty; publishes the `## [vX.Y.Z]` bullets as the GitHub Release body (not commit subjects alone); creates annotated tag + GitHub Release
 
 Versioning: **semver**. Bump **minor** for user-visible desk/trader features; **patch** for fixes; **major** only for breaking compose/CLI contracts.
 

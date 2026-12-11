@@ -32,12 +32,23 @@ if ! grep -qE "^\[${VER}\]: https://github.com/raro42/ai-stock-checker/releases/
   exit 1
 fi
 
+# Release body must come from the checked-out CHANGELOG section (xang1234
+# empty-body when notes file was missing on a fresh runner). Heading-only
+# stubs refuse so friends never get a blank GitHub Release.
+SECTION="$(python3 -m stock_checker.changelog_notes "$VER" --file CHANGELOG.md)" || {
+  echo "Refuse release: CHANGELOG section for ${VER} is missing or empty."
+  echo "See RELEASES.md — move Unreleased bullets into ## [${VER}] first."
+  exit 1
+}
+
 PREV="$(git describe --tags --abbrev=0 2>/dev/null || echo "")"
 NOTES="$(mktemp)"
 {
   echo "## What's new in ${VER}"
   echo
-  echo "User-facing history: [CHANGELOG.md](https://github.com/raro42/ai-stock-checker/blob/main/CHANGELOG.md) (**${VER}**)."
+  printf '%s\n' "$SECTION"
+  echo
+  echo "Full history: [CHANGELOG.md](https://github.com/raro42/ai-stock-checker/blob/main/CHANGELOG.md) (**${VER}**)."
   echo
   if [[ -n "$PREV" ]]; then
     echo "Since ${PREV} (commits):"
@@ -60,6 +71,13 @@ NOTES="$(mktemp)"
   echo
   echo "Screenshots: see README."
 } >"$NOTES"
+
+# Belt: never call gh with an empty notes file (xang1234 release-body honesty).
+if [[ ! -s "$NOTES" ]] || ! grep -q '[^[:space:]]' "$NOTES"; then
+  echo "Refuse release: generated notes file is empty."
+  rm -f "$NOTES"
+  exit 1
+fi
 
 git tag -a "$VER" -m "Release ${VER}"
 git push origin "$VER"
