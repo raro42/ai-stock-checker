@@ -290,6 +290,24 @@ def _widget_named_ledger_status(account_id: str) -> str:
     return account_ledger_status(DATA_DIR, account_id)
 
 
+def _widget_unusable_ledger_label(account_id: str) -> str | None:
+    """Speak label for unusable named Mode A books, else ``None``.
+
+    xang1234 #885 prior-volume epoch fence adapted: do not publish a quiet
+    empty holdings/trades table when the named ledger epoch is unusable
+    (absent/corrupt) — that silent ``[]`` looks like a calm empty book.
+    Display only; not a gate.
+    """
+    if not account_id:
+        return None
+    st = _widget_named_ledger_status(account_id)
+    if st == "missing":
+        return "missing ledger"
+    if st == "damaged":
+        return "damaged ledger"
+    return None
+
+
 def _load_trades(
     limit: object = DEFAULT_OPENBB_TRADES_LIMIT,
     *,
@@ -799,10 +817,21 @@ def portfolio_table(
     1-share / €1 cost rows (``True→1.0``).
 
     Mode A: ``?account=`` selects ``accounts/<id>/`` ledger (Charts API peer);
-    bare path stays legacy root.
+    bare path stays legacy root. Named missing/damaged ledgers speak a
+    sentinel row (not a quiet empty ``[]``).
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
+    unusable = _widget_unusable_ledger_label(aid)
+    if unusable:
+        return [
+            {
+                "symbol": unusable,
+                "quantity": None,
+                "avg_buy_price": None,
+                "cost_basis": None,
+            }
+        ]
     ledger = _widget_ledger_dir(aid)
     portfolio = _load_json(ledger / "portfolio.json", {})
     holdings = portfolio.get("holdings") or {}
@@ -852,19 +881,17 @@ def portfolio_markdown(
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
-    if aid:
-        st = _widget_named_ledger_status(aid)
-        if st in {"missing", "damaged"}:
-            label = "missing ledger" if st == "missing" else "damaged ledger"
-            md = f"""# Paper Portfolio
+    unusable = _widget_unusable_ledger_label(aid)
+    if unusable:
+        md = f"""# Paper Portfolio
 
-- **Book:** account {aid} · {label}
+- **Book:** account {aid} · {unusable}
 
 > Named Mode A book is unusable — not a €0 reset. Create/reset with
 > `python3 scripts/reset_paper_portfolio.py --account {aid}` (or fix corrupt
 > `data/accounts/{aid}/portfolio.json`). Desk Overview speaks the same status.
 """
-            return PlainTextResponse(md)
+        return PlainTextResponse(md)
     ledger = _widget_ledger_dir(aid)
     portfolio = _load_json(ledger / "portfolio.json", {})
     trades = _load_trades(5000, account=aid)
@@ -966,10 +993,25 @@ def trades_table(
     (``True→1.0``). Damaged rows stay visible with nulls + ``fill_ok=False``.
 
     Mode A: ``?account=`` selects named trades.jsonl (Charts API peer); bare
-    stays legacy root. Opportunities widget stays shared archive.
+    stays legacy root. Named missing/damaged ledgers speak a sentinel row
+    (not a quiet empty ``[]``). Opportunities widget stays shared archive.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
+    unusable = _widget_unusable_ledger_label(aid)
+    if unusable:
+        return [
+            {
+                "timestamp": None,
+                "type": "—",
+                "symbol": unusable,
+                "quantity": None,
+                "price": None,
+                "commission": None,
+                "profit_loss": None,
+                "fill_ok": False,
+            }
+        ]
     rows = []
     for t in reversed(_load_trades(limit, account=aid)):
         if not isinstance(t, dict):

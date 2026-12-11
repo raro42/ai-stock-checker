@@ -1684,6 +1684,14 @@ def test_openbb_widgets_mode_a_missing_damaged_ledger_honesty(
     miss_md = client.get("/portfolio_markdown?account=ghost").text
     assert "**Book:** account ghost · missing ledger" in miss_md
     assert "Initial capital" not in miss_md
+    miss_rows = client.get("/portfolio_table?account=ghost").json()
+    assert len(miss_rows) == 1
+    assert miss_rows[0]["symbol"] == "missing ledger"
+    assert miss_rows[0]["quantity"] is None
+    miss_trades = client.get("/trades_table?account=ghost").json()
+    assert len(miss_trades) == 1
+    assert miss_trades[0]["symbol"] == "missing ledger"
+    assert miss_trades[0]["fill_ok"] is False
     miss_h = client.get("/health?account=ghost").json()
     assert miss_h["account"] == "ghost"
     assert miss_h["ledger_status"] == "missing"
@@ -1692,6 +1700,14 @@ def test_openbb_widgets_mode_a_missing_damaged_ledger_honesty(
     dmg_md = client.get("/portfolio_markdown?account=broken").text
     assert "**Book:** account broken · damaged ledger" in dmg_md
     assert "Initial capital" not in dmg_md
+    dmg_rows = client.get("/portfolio_table?account=broken").json()
+    assert len(dmg_rows) == 1
+    assert dmg_rows[0]["symbol"] == "damaged ledger"
+    assert dmg_rows[0]["cost_basis"] is None
+    dmg_trades = client.get("/trades_table?account=broken").json()
+    assert len(dmg_trades) == 1
+    assert dmg_trades[0]["symbol"] == "damaged ledger"
+    assert dmg_trades[0]["type"] == "—"
     dmg_h = client.get("/health?account=broken").json()
     assert dmg_h["account"] == "broken"
     assert dmg_h["ledger_status"] == "damaged"

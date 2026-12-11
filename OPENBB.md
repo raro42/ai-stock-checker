@@ -62,7 +62,7 @@ Widgets:
 | Recent Paper Trades | `/trades_table` | optional text param (+ `limit`) |
 | Latest Opportunities | `/opportunities_markdown` | none — shared host scan archive |
 
-Discovery (`/widgets.json`) advertises the `account` text field so Workspace can bind a named book (`desk`, `anna`, …) without hand-editing the query. The default app layout (`/apps.json`) stamps `account: ""` on portfolio/trades widgets (empty = legacy root) and leaves opportunities unparametrized. Bare / empty stays the legacy root ledger. Named books with a missing or corrupt `portfolio.json` speak `missing ledger` / `damaged ledger` on the summary widget (and `ledger_status` on `/health`) so Workspace cannot mistake an empty shell for a reset book. See [MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md).
+Discovery (`/widgets.json`) advertises the `account` text field so Workspace can bind a named book (`desk`, `anna`, …) without hand-editing the query. The default app layout (`/apps.json`) stamps `account: ""` on portfolio/trades widgets (empty = legacy root) and leaves opportunities unparametrized. Bare / empty stays the legacy root ledger. Named books with a missing or corrupt `portfolio.json` speak `missing ledger` / `damaged ledger` on the summary widget, as a sentinel row on holdings/trades tables (not a quiet empty `[]`), and as `ledger_status` on `/health` so Workspace cannot mistake an empty shell for a reset book. See [MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md).
 
 ## Research layer vs execution
 
