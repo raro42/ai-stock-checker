@@ -1974,6 +1974,69 @@ def test_openbb_widgets_missing_damaged_trades_shard_honesty(
     assert anna_h["trades_status"] == "missing"
 
 
+def test_openbb_widgets_thin_trades_shard_honesty(
+    tmp_path: Path, monkeypatch
+):
+    """Desk ledger-thin peer: partial trades.jsonl must not look clean.
+
+    xang1234 #885 + portfolio AI + tradermonty #411: good rows still speak,
+    but ``trades_status=ok`` + bare ``Trades logged: N`` hid dropped junk.
+    """
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    from starlette.testclient import TestClient
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 9000,
+                "holdings": {"AAPL": 1},
+                "avg_buy_price": {"AAPL": 100},
+                "total_fees_paid": 1,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        '{"type":"BUY","symbol":"AAPL","quantity":1,"price":100,'
+        '"commission":1}\n'
+        "not-json\n"
+        '{"type":"SELL","symbol":"MSFT","quantity":1,"price":110,'
+        '"commission":1,"profit_loss":9}\n',
+        encoding="utf-8",
+    )
+    client = TestClient(backend.app)
+
+    thin_md = client.get("/portfolio_markdown").text
+    assert "**Trades logged:** 2 · thin · 1 bad line" in thin_md
+    assert "**Realized P&L (sells):** €9.00" in thin_md
+    thin_trades = client.get("/trades_table").json()
+    assert len(thin_trades) == 2
+    assert {r["symbol"] for r in thin_trades} == {"AAPL", "MSFT"}
+    thin_h = client.get("/health").json()
+    assert thin_h["ledger_status"] == "ok"
+    assert thin_h["trades_status"] == "thin"
+    assert "ledger thin" in thin_h["ledger"]
+
+    # Named Mode A parity
+    anna = tmp_path / "accounts" / "anna"
+    anna.mkdir(parents=True, exist_ok=True)
+    (anna / "portfolio.json").write_text(
+        (tmp_path / "portfolio.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    (anna / "trades.jsonl").write_text(
+        (tmp_path / "trades.jsonl").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    anna_md = client.get("/portfolio_markdown?account=anna").text
+    assert "**Trades logged:** 2 · thin · 1 bad line" in anna_md
+    anna_h = client.get("/health?account=anna").json()
+    assert anna_h["account"] == "anna"
+    assert anna_h["trades_status"] == "thin"
+
+
 def test_desk_scan_log_mode_a_account_preserve(tmp_path: Path, monkeypatch):
     """FinRobot / Mode A: scan-log + Breadth day links keep ?account=."""
     from stock_checker.paper_accounts import ensure_account_ledger

@@ -323,11 +323,12 @@ def _widget_unusable_ledger_label(account_id: str) -> str | None:
 
 
 def _widget_trades_file_status(account_id: str) -> str:
-    """Widget ``trades.jsonl`` status: ``ok`` / ``missing`` / ``damaged``.
+    """Widget ``trades.jsonl`` status: ``ok`` / ``thin`` / ``missing`` / ``damaged``.
 
-    ``thin`` (some good rows) stays ``ok`` for sentinel purposes — rows still
-    speak. ``malformed`` / ``unreadable`` → ``damaged``. An empty but present
-    file is genuine zero fills (``ok``). Display only; not a gate.
+    ``thin`` (some good rows + dropped junk) keeps usable fills but must not
+    look like a clean ledger — desk ``build_ledger_health`` already warns.
+    ``malformed`` / ``unreadable`` → ``damaged``. An empty but present file is
+    genuine zero fills (``ok``). Display only; not a gate.
     """
     path = _widget_ledger_dir(account_id) / "trades.jsonl"
     _rows, meta = load_jsonl_checked(path)
@@ -336,7 +337,43 @@ def _widget_trades_file_status(account_id: str) -> str:
         return "missing"
     if state in ("malformed", "unreadable"):
         return "damaged"
+    if state == "thin":
+        return "thin"
     return "ok"
+
+
+def _widget_trades_thin_bad_lines(account_id: str) -> int:
+    """Dropped junk line count when the fills shard is ``thin``, else ``0``.
+
+    tradermonty #700/#655: refuse bool so ``True`` cannot invent ``1 bad line``.
+    Display only; not a gate.
+    """
+    from stock_checker.technical_indicators import coerce_nonneg_int
+
+    if _widget_trades_file_status(account_id) != "thin":
+        return 0
+    _rows, meta = load_jsonl_checked(
+        _widget_ledger_dir(account_id) / "trades.jsonl"
+    )
+    n = coerce_nonneg_int(meta.get("bad"))
+    return int(n) if n is not None else 0
+
+
+def _widget_trades_logged_label(account_id: str, n_trades: int) -> str:
+    """``Trades logged`` cell: absolute count, or missing/damaged/thin honesty.
+
+    Thin keeps usable fills (not a sentinel wipe) but names dropped junk so a
+    partial shard cannot look like a clean ``N`` book (desk ledger-thin peer).
+    Display only; not a gate.
+    """
+    bad_label = _widget_unusable_trades_label(account_id)
+    if bad_label:
+        return bad_label
+    if _widget_trades_file_status(account_id) == "thin":
+        bad = _widget_trades_thin_bad_lines(account_id)
+        line_word = "line" if bad == 1 else "lines"
+        return f"{n_trades} · thin · {bad} bad {line_word}"
+    return str(n_trades)
 
 
 def _widget_unusable_trades_label(account_id: str) -> str | None:
@@ -347,7 +384,8 @@ def _widget_unusable_trades_label(account_id: str) -> str | None:
     wholly corrupt looks like a never-traded book. Desk ``build_ledger_health``
     already names the shard; OpenBB trades widgets must not stay silent.
     Portfolio-level ``missing|damaged ledger`` still wins when the book itself
-    is unusable. Display only; not a gate.
+    is unusable. ``thin`` is usable-but-warn (not unusable) — see
+    ``_widget_trades_logged_label``. Display only; not a gate.
     """
     st = _widget_trades_file_status(account_id)
     if st == "missing":
@@ -929,7 +967,8 @@ def portfolio_markdown(
     instead of a quiet empty €n/a book (desk Overview / pin peer). When the
     book is ok but ``trades.jsonl`` is absent/corrupt, ``Trades logged`` /
     realized speak ``missing|damaged trades`` / ``n/a`` (not calm ``0`` /
-    ``€0.00``).
+    ``€0.00``). Partial ``thin`` shards keep usable fills but speak
+    ``N · thin · K bad line(s)`` (desk ledger-thin peer).
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -985,7 +1024,7 @@ def portfolio_markdown(
         realized_s = f"€{sum(realized_parts):,.2f}"
     else:
         realized_s = "n/a"
-    trades_logged_s = trades_bad if trades_bad else str(len(trades))
+    trades_logged_s = _widget_trades_logged_label(aid, len(trades))
     cash = _coerce_desk_cash(portfolio.get("cash"))
     cash_readable = cash is not None
     # Claim honesty: missing/bool start capital stays None — never invent €0
@@ -1382,9 +1421,9 @@ def health(account: str = Query(default="")):
     Always speaks ``ledger_status`` (``ok`` / ``missing`` / ``damaged``) for
     the resolved book so ``portfolio_exists`` alone cannot hide a corrupt
     shell (named **or** legacy — desk pin peer). Also speaks ``trades_status``
-    so an ok portfolio cannot hide a missing/damaged ``trades.jsonl`` shard
-    (desk ledger-health peer). Opportunities / scan archive stay shared
-    (not reported here).
+    (``ok`` / ``thin`` / ``missing`` / ``damaged``) so an ok portfolio cannot
+    hide a missing/damaged/partial ``trades.jsonl`` shard (desk ledger-health
+    peer). Opportunities / scan archive stay shared (not reported here).
     """
     aid = _normalize_widget_account(account)
     book = _widget_ledger_dir(aid)
