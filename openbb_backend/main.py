@@ -46,6 +46,7 @@ from openbb_backend.desk import (
     screener_zero_result_missing_sleeves,
     screener_zero_result_missing_vs_present_delta,
     screener_zero_result_missing_vs_present_delta_lead,
+    screener_zero_result_missing_vs_present_delta_lead_size,
     screener_zero_result_missing_vs_present_lean,
     screener_zero_result_present_share,
 )
@@ -1084,7 +1085,12 @@ def _opportunity_markdown_zero_result(data: object) -> str:
     with a non-zero wide|thin Δ, also speak ``Δ lead · missing|present``
     so signed ±pp alone cannot hide which empty-Total sleeve owns the
     spread (Screener incomplete Δ lead + Mode A missing vs ready Δ lead
-    + portfolio AI speak-both-sides + xang1234). Display only.
+    + portfolio AI speak-both-sides + xang1234). When Δ lead already spoke
+    and quieter% > 0, also speak ``Δ lead size · N×`` + named
+    ``Δ lead size sides · missing|present N% · present|missing M%`` so
+    lead name alone cannot hide magnitude (Screener incomplete Δ lead
+    size + Mode A missing vs ready Δ lead size + portfolio AI
+    count≠share + xang1234; all-missing quieter silent). Display only.
     """
     payload = data if isinstance(data, dict) else None
     reason = explain_screener_zero_result(payload)
@@ -1140,6 +1146,25 @@ def _opportunity_markdown_zero_result(data: object) -> str:
         )
         if delta_lead:
             bit = f"{bit} · Δ lead · {delta_lead}"
+            size, louder_pct, quieter_pct = (
+                screener_zero_result_missing_vs_present_delta_lead_size(
+                    miss_pct,
+                    present_pct,
+                    delta_lead=delta_lead,
+                )
+            )
+            if size is not None:
+                bit = f"{bit} · Δ lead size · {size:g}×"
+            if (
+                louder_pct is not None
+                and quieter_pct is not None
+                and delta_lead in {"missing", "present"}
+            ):
+                other = "present" if delta_lead == "missing" else "missing"
+                bit = (
+                    f"{bit} · Δ lead size sides · {delta_lead} "
+                    f"{louder_pct:g}% · {other} {quieter_pct:g}%"
+                )
     return bit
 
 
