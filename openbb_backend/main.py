@@ -279,28 +279,29 @@ def _widget_ledger_dir(account: object = "") -> Path:
     return ledger_dir(DATA_DIR, _normalize_widget_account(account))
 
 
-def _widget_named_ledger_status(account_id: str) -> str:
-    """Named Mode A book status for OpenBB widgets: ``ok`` / ``missing`` / ``damaged``.
+def _widget_ledger_file_status(account_id: str) -> str:
+    """Widget ledger ``portfolio.json`` status: ``ok`` / ``missing`` / ``damaged``.
 
-    Empty account_id (legacy root) → ``ok`` (race-board parity — never a
-    missing named shell). Display only; not a gate.
+    Reads the resolved book path (named ``accounts/<id>/`` **or** legacy root).
+    Race-board ``account_ledger_status(\"\")`` still returns ``ok`` for named-shell
+    math — OpenBB widgets must not inherit that silence when root is corrupt.
+    Display only; not a gate.
     """
-    from stock_checker.paper_accounts import account_ledger_status
+    from stock_checker.paper_accounts import _portfolio_file_status
 
-    return account_ledger_status(DATA_DIR, account_id)
+    return _portfolio_file_status(_widget_ledger_dir(account_id) / "portfolio.json")
 
 
 def _widget_unusable_ledger_label(account_id: str) -> str | None:
-    """Speak label for unusable named Mode A books, else ``None``.
+    """Speak label for unusable widget books (named **or** legacy), else ``None``.
 
     xang1234 #885 prior-volume epoch fence adapted: do not publish a quiet
-    empty holdings/trades table when the named ledger epoch is unusable
+    empty holdings/trades table when the ledger epoch is unusable
     (absent/corrupt) — that silent ``[]`` looks like a calm empty book.
+    Desk pin already speaks legacy root via ``_portfolio_file_status``.
     Display only; not a gate.
     """
-    if not account_id:
-        return None
-    st = _widget_named_ledger_status(account_id)
+    st = _widget_ledger_file_status(account_id)
     if st == "missing":
         return "missing ledger"
     if st == "damaged":
@@ -817,8 +818,8 @@ def portfolio_table(
     1-share / €1 cost rows (``True→1.0``).
 
     Mode A: ``?account=`` selects ``accounts/<id>/`` ledger (Charts API peer);
-    bare path stays legacy root. Named missing/damaged ledgers speak a
-    sentinel row (not a quiet empty ``[]``).
+    bare path stays legacy root. Missing/damaged ledgers (named **or** legacy)
+    speak a sentinel row (not a quiet empty ``[]``).
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -876,20 +877,34 @@ def portfolio_markdown(
     Overview weight%/Charts allocation peer). Honest ``cash=0`` still sums.
 
     Mode A: ``?account=`` selects named ledger (Charts API peer); bare stays
-    legacy root. Named missing/damaged ledgers speak honesty instead of a
-    quiet empty €n/a book (desk Overview missing/damaged peer).
+    legacy root. Missing/damaged ledgers (named **or** legacy) speak honesty
+    instead of a quiet empty €n/a book (desk Overview / pin peer).
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
     unusable = _widget_unusable_ledger_label(aid)
     if unusable:
+        if aid:
+            book_bit = f"account {aid} · {unusable}"
+            hint = (
+                f"Named Mode A book is unusable — not a €0 reset. Create/reset with\n"
+                f"> `python3 scripts/reset_paper_portfolio.py --account {aid}` "
+                f"(or fix corrupt\n"
+                f"> `data/accounts/{aid}/portfolio.json`). Desk Overview speaks "
+                f"the same status."
+            )
+        else:
+            book_bit = f"legacy · {unusable}"
+            hint = (
+                "Legacy root book is unusable — not a €0 reset. Create/reset with\n"
+                "> `python3 scripts/reset_paper_portfolio.py` (or fix corrupt\n"
+                "> `data/portfolio.json`). Desk pin speaks the same status."
+            )
         md = f"""# Paper Portfolio
 
-- **Book:** account {aid} · {unusable}
+- **Book:** {book_bit}
 
-> Named Mode A book is unusable — not a €0 reset. Create/reset with
-> `python3 scripts/reset_paper_portfolio.py --account {aid}` (or fix corrupt
-> `data/accounts/{aid}/portfolio.json`). Desk Overview speaks the same status.
+> {hint}
 """
         return PlainTextResponse(md)
     ledger = _widget_ledger_dir(aid)
@@ -993,8 +1008,8 @@ def trades_table(
     (``True→1.0``). Damaged rows stay visible with nulls + ``fill_ok=False``.
 
     Mode A: ``?account=`` selects named trades.jsonl (Charts API peer); bare
-    stays legacy root. Named missing/damaged ledgers speak a sentinel row
-    (not a quiet empty ``[]``). Opportunities widget stays shared archive.
+    stays legacy root. Missing/damaged ledgers (named **or** legacy) speak a
+    sentinel row (not a quiet empty ``[]``). Opportunities stays shared archive.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -1119,9 +1134,10 @@ def health(account: str = Query(default="")):
     """Liveness + ledger parse glance.
 
     Mode A: ``?account=`` checks named book health; bare stays legacy root.
-    Named books also speak ``ledger_status`` (``ok`` / ``missing`` /
-    ``damaged``) so ``portfolio_exists`` alone cannot hide a corrupt shell.
-    Opportunities / scan archive stay shared (not reported here).
+    Always speaks ``ledger_status`` (``ok`` / ``missing`` / ``damaged``) for
+    the resolved book so ``portfolio_exists`` alone cannot hide a corrupt
+    shell (named **or** legacy — desk pin peer). Opportunities / scan archive
+    stay shared (not reported here).
     """
     aid = _normalize_widget_account(account)
     book = _widget_ledger_dir(aid)
@@ -1132,8 +1148,8 @@ def health(account: str = Query(default="")):
         "portfolio_exists": (book / "portfolio.json").exists(),
         "ledger": ledger.get("line") or "ledger none",
         "ledger_severity": ledger.get("severity") or "",
+        "ledger_status": _widget_ledger_file_status(aid),
     }
     if aid:
         out["account"] = aid
-        out["ledger_status"] = _widget_named_ledger_status(aid)
     return out

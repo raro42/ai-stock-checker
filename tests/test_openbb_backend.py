@@ -231,7 +231,12 @@ def test_openbb_apps_json_mode_a_account_params():
 
 
 def test_portfolio_widgets_refuse_invalid_invents(tmp_path: Path, monkeypatch):
-    """tradermonty #700/#655: OpenBB widgets must not invent €1 from bool marks."""
+    """tradermonty #700/#655 + Mode A: bool money/lots → damaged, not €1 invent.
+
+    ``_portfolio_file_status`` marks bool cash/qty as ``damaged`` (desk pin peer).
+    OpenBB must speak the sentinel — not a calm GOOD row with n/a cash that
+    still looks like a usable book.
+    """
     data = tmp_path
     (data / "portfolio.json").write_text(
         json.dumps(
@@ -241,6 +246,34 @@ def test_portfolio_widgets_refuse_invalid_invents(tmp_path: Path, monkeypatch):
                 "holdings": {"GOOD": 2, "BAD": True, "ZERO": 0},
                 "avg_buy_price": {"GOOD": 50, "BAD": 10, "ZERO": 10, "GHOST": True},
                 "total_fees_paid": True,
+                "last_updated": "2026-11-17T00:00:00",
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    monkeypatch.setattr(backend, "API_KEY", "")
+
+    rows = backend.portfolio_table()
+    assert len(rows) == 1
+    assert rows[0]["symbol"] == "damaged ledger"
+    assert rows[0]["quantity"] is None
+    md = backend.portfolio_markdown().body.decode()
+    assert "**Book:** legacy · damaged ledger" in md
+    assert "Initial capital" not in md
+    assert "€1.00" not in md
+
+
+def test_portfolio_widgets_skip_zero_lots_keep_good(tmp_path: Path, monkeypatch):
+    """Readable money: skip non-positive lots; keep GOOD (no bool invents)."""
+    data = tmp_path
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100_000,
+                "cash": 99_900,
+                "holdings": {"GOOD": 2, "ZERO": 0},
+                "avg_buy_price": {"GOOD": 50, "ZERO": 10},
+                "total_fees_paid": 12.5,
                 "last_updated": "2026-11-17T00:00:00",
             }
         )
@@ -278,22 +311,15 @@ def test_portfolio_widgets_refuse_invalid_invents(tmp_path: Path, monkeypatch):
     assert len(rows) == 1
     assert rows[0]["symbol"] == "GOOD"
     assert rows[0]["quantity"] == 2.0
-    assert rows[0]["avg_buy_price"] == 50.0
     assert rows[0]["cost_basis"] == 100.0
 
     md = backend.portfolio_markdown().body.decode()
-    assert "**Initial capital:** n/a" in md  # missing seed — not invent €0.00
-    # xang1234 #772: bool cash → Cash/Approx equity n/a (not invent €0 +
-    # holdings-only equity as a complete book).
-    assert "**Cash:** n/a" in md
-    assert "**Approx equity:** n/a" in md
-    assert "**Cash:** €0.00" not in md
-    assert "**Fees paid:** n/a" in md
-    assert "**Fees paid:** €0.00" not in md
+    assert "**Cash:** €99,900.00" in md
+    assert "**Fees paid:** €12.50" in md
     assert "**Holdings (cost basis):** €100.00" in md
     assert "**Positions:** 1" in md
     assert "**Realized P&L (sells):** €5.50" in md
-    assert "€1.00" not in md  # True must not invent €1 anywhere
+    assert "€1.00" not in md
 
 
 def test_portfolio_markdown_realized_na_when_all_sell_pnl_unreadable(
@@ -1717,7 +1743,56 @@ def test_openbb_widgets_mode_a_missing_damaged_ledger_honesty(
     # anna was never seeded here — also missing
     assert ok_h.get("ledger_status") == "missing"
     root_h = client.get("/health").json()
-    assert "ledger_status" not in root_h  # legacy root stays race-board silent
+    # Seeded root portfolio → ok (race-board silence is paper_accounts only)
+    assert root_h.get("ledger_status") == "ok"
+
+
+def test_openbb_widgets_legacy_root_missing_damaged_ledger_honesty(
+    tmp_path: Path, monkeypatch
+):
+    """xang1234 #885 + portfolio AI: legacy root OpenBB refuses quiet empty.
+
+    Named Mode A honesty already spoke; bare widgets still used ``_load_json``
+    → ``{}`` / ``[]`` when root ``portfolio.json`` was absent/corrupt — calm
+    empty book lie. Desk pin already reads root via ``_portfolio_file_status``.
+    """
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+
+    miss_md = client.get("/portfolio_markdown").text
+    assert "**Book:** legacy · missing ledger" in miss_md
+    assert "Initial capital" not in miss_md
+    miss_rows = client.get("/portfolio_table").json()
+    assert len(miss_rows) == 1
+    assert miss_rows[0]["symbol"] == "missing ledger"
+    assert miss_rows[0]["quantity"] is None
+    miss_trades = client.get("/trades_table").json()
+    assert len(miss_trades) == 1
+    assert miss_trades[0]["symbol"] == "missing ledger"
+    assert miss_trades[0]["fill_ok"] is False
+    miss_h = client.get("/health").json()
+    assert "account" not in miss_h
+    assert miss_h["ledger_status"] == "missing"
+    assert miss_h["portfolio_exists"] is False
+
+    (tmp_path / "portfolio.json").write_text("{not-json", encoding="utf-8")
+    dmg_md = client.get("/portfolio_markdown").text
+    assert "**Book:** legacy · damaged ledger" in dmg_md
+    assert "Initial capital" not in dmg_md
+    dmg_rows = client.get("/portfolio_table").json()
+    assert len(dmg_rows) == 1
+    assert dmg_rows[0]["symbol"] == "damaged ledger"
+    assert dmg_rows[0]["cost_basis"] is None
+    dmg_trades = client.get("/trades_table").json()
+    assert len(dmg_trades) == 1
+    assert dmg_trades[0]["symbol"] == "damaged ledger"
+    assert dmg_trades[0]["type"] == "—"
+    dmg_h = client.get("/health").json()
+    assert dmg_h["ledger_status"] == "damaged"
+    assert dmg_h["portfolio_exists"] is True  # file exists; content unusable
 
 
 def test_desk_scan_log_mode_a_account_preserve(tmp_path: Path, monkeypatch):
