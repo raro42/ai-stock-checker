@@ -5153,9 +5153,13 @@ def build_ledger_health(
     spoke and quieter% > 0, also speak ``Δ lead size · N×`` +
     ``Δ lead size sides · short|long N% · long|short M%`` (louder slot
     first) so lead name alone does not hide magnitude or which share owns
-    quieter. Missing both files stays silent. Not an entry gate.
+    quieter. Ghost ``qty is None`` claims speak ``K skipped holdings``
+    (OpenBB holdings-thin peer; short-refuse names excluded) so
+    ``ledger ok`` cannot hide silent Overview ``continue``. Missing both
+    files stays silent. Not an entry gate.
     """
     from stock_checker.portfolio import (
+        count_skipped_holdings,
         readable_book_symbol_count,
         unsupported_short_symbols,
     )
@@ -5175,6 +5179,7 @@ def build_ledger_health(
         "good_lines": 0,
         "short_count": 0,
         "short_symbols": [],
+        "holdings_skipped": 0,
         "n_book": 0,
         "short_share_pct": None,
         "short_share_severity": "",
@@ -5234,6 +5239,7 @@ def build_ledger_health(
         problems.append("trades unreadable")
 
     short_syms: list[str] = []
+    holdings_skipped = 0
     n_book = 0
     short_share_pct: float | None = None
     short_share_severity = ""
@@ -5261,7 +5267,13 @@ def build_ledger_health(
     lean_warn = False
     if port_state == "ok" and isinstance(port_doc, dict):
         holdings = port_doc.get("holdings")
+        avg_buy = port_doc.get("avg_buy_price")
         short_syms = unsupported_short_symbols(holdings)
+        # OpenBB holdings-thin peer: ghost ``qty is None`` (and other
+        # non-usable claims) after short-refuse names are excluded.
+        holdings_skipped = count_skipped_holdings(
+            holdings, avg_buy, exclude_symbols=short_syms
+        )
         # Finite-numeric qty only — bool/gap junk must not invent book slots
         # or dilute short-share % (xang1234 refuse-shadow + portfolio AI).
         n_book = readable_book_symbol_count(holdings)
@@ -5409,6 +5421,16 @@ def build_ledger_health(
                 lean = " · ".join(lean_parts)
             problems.append(short_bit)
 
+        if holdings_skipped > 0:
+            if severity != "bad":
+                severity = "thin"
+            skip_label = (
+                "1 skipped holding"
+                if holdings_skipped == 1
+                else f"{holdings_skipped} skipped holdings"
+            )
+            problems.append(skip_label)
+
     if severity == "ok":
         line = "ledger ok"
     else:
@@ -5430,6 +5452,7 @@ def build_ledger_health(
         "good_lines": _sample_count(trades.get("good")),
         "short_count": len(short_syms),
         "short_symbols": short_syms,
+        "holdings_skipped": holdings_skipped,
         "n_book": n_book,
         "short_share_pct": short_share_pct,
         "short_share_severity": short_share_severity,
@@ -45046,7 +45069,13 @@ def load_desk_snapshot(
         avg = {}
     now = time.time()
 
-    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
+    from stock_checker.portfolio import (
+        count_skipped_holdings,
+        fill_price_ok,
+        long_only_quantity_ok,
+        positions_with_skipped_label,
+        unsupported_short_symbols,
+    )
 
     # Usable lots only — bool/0/gap qty·avg cannot invent Overview €1 rows.
     usable_holdings: dict[str, float] = {}
@@ -45057,6 +45086,11 @@ def load_desk_snapshot(
         if not fill_price_ok(buy_raw):
             continue
         usable_holdings[str(symbol)] = float(qty)
+    # OpenBB holdings-thin peer: ghost ``qty is None`` must not look like a
+    # calm empty / smaller book after silent continue (short refuse excluded).
+    holdings_skipped = count_skipped_holdings(
+        holdings, avg, exclude_symbols=unsupported_short_symbols(holdings)
+    )
 
     scan_prices = _prices_from_scan(opportunities)
     marks = dict(scan_prices)
@@ -46171,6 +46205,10 @@ def load_desk_snapshot(
         "cash_of_book_pct": cash_of_book_pct,
         "cash_bit": cash_of_book_bit(cash_of_book_eur, cash_of_book_pct),
         "positions": len(rows),
+        "holdings_skipped": holdings_skipped,
+        "positions_label": positions_with_skipped_label(
+            len(rows), holdings_skipped
+        ),
         "holdings": rows,
         "stuck_underwater": stuck,
         "stuck_note": build_stuck_capital_note(stuck),

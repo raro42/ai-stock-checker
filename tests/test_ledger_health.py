@@ -189,6 +189,58 @@ def test_ledger_missing_portfolio_with_fills_is_thin(tmp_path: Path) -> None:
     assert g["line"] == "ledger thin · no portfolio"
 
 
+def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
+    """xang1234 #885 desk parity: null-qty ghosts thin the ledger (not calm ok)."""
+    import json
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "cash": 1000,
+                "holdings": {"GOOD": 2, "GHOST": None},
+                "avg_buy_price": {"GOOD": 10.0, "GHOST": 5.0},
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text('{"type":"BUY","symbol":"GOOD"}\n')
+    g = build_ledger_health(tmp_path)
+    assert g["severity"] == "thin"
+    assert g["tone"] == "warn"
+    assert g["holdings_skipped"] == 1
+    assert g["line"] == "ledger thin · 1 skipped holding"
+
+    # Clean book stays ok / 0 skipped.
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "cash": 1000,
+                "holdings": {"GOOD": 2},
+                "avg_buy_price": {"GOOD": 10.0},
+            }
+        )
+    )
+    clean = build_ledger_health(tmp_path)
+    assert clean["severity"] == "ok"
+    assert clean["holdings_skipped"] == 0
+    assert clean["line"] == "ledger ok"
+
+    # Short refuse owns ≤0 — do not double-label as skipped.
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "cash": 1000,
+                "holdings": {"GOOD": 2, "SHORT": -1, "GHOST": None},
+                "avg_buy_price": {"GOOD": 10.0, "SHORT": 3.0, "GHOST": 5.0},
+            }
+        )
+    )
+    both = build_ledger_health(tmp_path)
+    assert both["severity"] == "bad"
+    assert both["holdings_skipped"] == 1
+    assert "short refuse" in both["line"]
+    assert "1 skipped holding" in both["line"]
+
+
 def test_ledger_short_refuse_refuses_bool_name_cap(tmp_path: Path) -> None:
     """True→1 must not invent a one-name short strip via short_syms[:True]."""
     import json

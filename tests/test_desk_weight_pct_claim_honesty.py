@@ -173,6 +173,62 @@ def test_weight_pct_computes_when_cash_zero_readable(tmp_path: Path) -> None:
     assert es.get("eur") == 0.0
 
 
+def test_desk_skipped_holdings_ghost_null_qty(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """xang1234 #885 desk parity: null-qty ghosts thin ledger + Overview/Book."""
+    from openbb_backend import main as backend
+    from starlette.testclient import TestClient
+
+    _write_book(
+        tmp_path,
+        {
+            "cash": 10_000,
+            "initial_cash": 10_000,
+            "holdings": {"GOOD": 2, "GHOST": None},
+            "avg_buy_price": {"GOOD": 100.0, "GHOST": 50.0},
+            "total_fees_paid": 0,
+        },
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["holdings_skipped"] == 1
+    assert snap["positions"] == 1
+    assert snap["positions_label"] == "1 · 1 skipped"
+    assert snap["ledger_health"]["severity"] == "thin"
+    assert "1 skipped holding" in snap["ledger_health"]["line"]
+
+    client = TestClient(backend.app)
+    overview = client.get("/desk")
+    assert overview.status_code == 200
+    assert "1 · 1 skipped" in overview.text
+    assert "ghost open-lot keys skipped" in overview.text
+    book = client.get("/desk/book")
+    assert book.status_code == 200
+    assert "1 · 1 skipped" in book.text
+
+    # All-ghost book must not speak calm empty.
+    _write_book(
+        tmp_path,
+        {
+            "cash": 10_000,
+            "initial_cash": 10_000,
+            "holdings": {"GHOST": None},
+            "avg_buy_price": {"GHOST": 50.0},
+            "total_fees_paid": 0,
+        },
+    )
+    empty_snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert empty_snap["positions"] == 0
+    assert empty_snap["holdings_skipped"] == 1
+    assert empty_snap["positions_label"] == "0 · 1 skipped"
+    empty_ov = client.get("/desk")
+    assert empty_ov.status_code == 200
+    assert "not a clean empty book" in empty_ov.text
+    assert "No open positions." not in empty_ov.text
+
+
 def test_overview_html_cash_na_when_unreadable(
     tmp_path: Path, monkeypatch
 ) -> None:

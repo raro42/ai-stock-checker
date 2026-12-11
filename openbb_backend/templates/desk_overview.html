@@ -451,7 +451,11 @@
 
 <section class="block" aria-labelledby="hold-h">
   <h2 id="hold-h">Top holdings</h2>
+  {% set n_skipped = snap.holdings_skipped|default(0) %}
   {% if snap.holdings %}
+  {% if n_skipped and n_skipped > 0 %}
+  <p class="sub warn">{{ snap.positions_label|default(snap.positions) }} · ghost open-lot keys skipped</p>
+  {% endif %}
   <ul class="holds">
     {% for h in snap.holdings[:5] %}
     <li>
@@ -470,6 +474,9 @@
     </li>
     {% endfor %}
   </ul>
+  <p class="sub"><a href="{{ '/desk/book'|desk_href(snap.account_id) }}">Full book &amp; fills →</a></p>
+  {% elif n_skipped and n_skipped > 0 %}
+  <p class="empty warn">{{ snap.positions_label|default('0 · skipped') }} · ghost open-lot keys · not a clean empty book</p>
   <p class="sub"><a href="{{ '/desk/book'|desk_href(snap.account_id) }}">Full book &amp; fills →</a></p>
   {% else %}
   <p class="empty">No open positions.</p>

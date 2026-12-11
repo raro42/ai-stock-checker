@@ -6,7 +6,6 @@ from __future__ import annotations
 import asyncio
 import json
 import math
-import numbers
 import os
 from datetime import datetime
 from pathlib import Path
@@ -62,7 +61,12 @@ from stock_checker.opportunity_archive import (
     opportunity_publish_usable,
     opportunity_results_have_content,
 )
-from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
+from stock_checker.portfolio import (
+    count_skipped_holdings,
+    fill_price_ok,
+    long_only_quantity_ok,
+    positions_with_skipped_label,
+)
 from openbb_backend.desk_logs import LOG_SOURCES, follow_log, list_log_sources, read_log_tail
 from openbb_backend.repo_meta import load_repo_meta
 
@@ -414,36 +418,6 @@ def _widget_trades_thin_label(account_id: str) -> str | None:
     return f"thin trades · {bad} bad {line_word}"
 
 
-def _holding_qty_is_quiet_zero(qty: object) -> bool:
-    """Finite numeric ``0`` is not an open lot (silent skip).
-
-    Bool / ``None`` / NaN / non-numeric claims are unreadable junk — not quiet
-    zero. Display only; not a gate.
-    """
-    if isinstance(qty, bool) or not isinstance(qty, numbers.Real):
-        return False
-    q = float(qty)
-    return math.isfinite(q) and q == 0.0
-
-
-def _count_skipped_holdings(holdings: dict, avg: dict) -> int:
-    """Count open-lot claims that fail qty/avg refuse (not quiet zero).
-
-    xang1234 #885 + portfolio AI + tradermonty #700: ``qty is None`` stays
-    ledger-ok (``_portfolio_lots_ok``) but silent ``continue`` hid ghosts so
-    ``/portfolio_table`` looked like a smaller clean book. Bool/gap lots still
-    mark the whole book damaged. Display only; not a gate.
-    """
-    n = 0
-    for _sym, qty in holdings.items():
-        if long_only_quantity_ok(qty) and fill_price_ok(avg.get(_sym)):
-            continue
-        if _holding_qty_is_quiet_zero(qty):
-            continue
-        n += 1
-    return n
-
-
 def _widget_holdings_skipped_count(account_id: str) -> int:
     """Ghost open-lot count when the book is readable, else ``0``.
 
@@ -463,7 +437,7 @@ def _widget_holdings_skipped_count(account_id: str) -> int:
     avg = portfolio.get("avg_buy_price") or {}
     if not isinstance(avg, dict):
         avg = {}
-    return _count_skipped_holdings(holdings, avg)
+    return count_skipped_holdings(holdings, avg)
 
 
 def _widget_holdings_status(account_id: str) -> str:
@@ -498,15 +472,7 @@ def _widget_holdings_skipped_label(n_skipped: int) -> str | None:
 
 def _widget_positions_label(n_pos: int, n_skipped: int) -> str:
     """``Positions`` cell: absolute readable count, or ``N · K skipped``."""
-    from stock_checker.technical_indicators import coerce_nonneg_int
-
-    pos = coerce_nonneg_int(n_pos)
-    skipped = coerce_nonneg_int(n_skipped)
-    n = int(pos) if pos is not None else 0
-    k = int(skipped) if skipped is not None else 0
-    if k > 0:
-        return f"{n} · {k} skipped"
-    return str(n)
+    return positions_with_skipped_label(n_pos, n_skipped)
 
 
 def _widget_portfolio_sentinel_row(symbol: str) -> Dict:
@@ -1080,7 +1046,7 @@ def portfolio_table(
         )
     rows.sort(key=lambda r: r["cost_basis"], reverse=True)
     skip_label = _widget_holdings_skipped_label(
-        _count_skipped_holdings(holdings, avg)
+        count_skipped_holdings(holdings, avg)
     )
     if skip_label:
         return [_widget_portfolio_sentinel_row(skip_label), *rows]
@@ -1187,7 +1153,7 @@ def portfolio_markdown(
             continue
         cost += float(q) * float(buy_raw)
         n_pos += 1
-    n_skipped = _count_skipped_holdings(holdings, avg)
+    n_skipped = count_skipped_holdings(holdings, avg)
     positions_s = _widget_positions_label(n_pos, n_skipped)
     if cash_readable:
         cash_s = f"€{cash:,.2f}"

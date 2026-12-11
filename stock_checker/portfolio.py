@@ -160,6 +160,65 @@ def usable_open_symbols_from_maps(
     return out
 
 
+def holding_qty_is_quiet_zero(quantity: Any) -> bool:
+    """True for numeric ``0`` lots (not bool / ``None`` / NaN).
+
+    Quiet flat claims stay silent on skipped-holdings honesty; ghost
+    ``qty is None`` must still speak. Display only; not a gate.
+    """
+    if isinstance(quantity, bool) or not isinstance(quantity, numbers.Real):
+        return False
+    q = float(quantity)
+    return math.isfinite(q) and q == 0.0
+
+
+def count_skipped_holdings(
+    holdings: Any,
+    avg_buy_price: Any = None,
+    *,
+    exclude_symbols: Any = None,
+) -> int:
+    """Count open-lot claims that fail qty/avg refuse (not quiet zero).
+
+    xang1234 #885 + portfolio AI + tradermonty #700: ``qty is None`` stays
+    ledger-ok (``_portfolio_lots_ok``) but silent Overview ``continue`` hid
+    ghosts so the book looked smaller/clean. Bool/gap lots still damage Mode A
+    ledgers; desk load still speaks them. Finite ≤0 shorts can be excluded when
+    short-refuse already owns them. Display only; not a gate.
+    """
+    if not isinstance(holdings, dict):
+        return 0
+    avg: Any = avg_buy_price if isinstance(avg_buy_price, dict) else {}
+    excl: set[str] = set()
+    if isinstance(exclude_symbols, (list, tuple, set)):
+        for raw in exclude_symbols:
+            name = str(raw or "").strip().upper()
+            if name:
+                excl.add(name)
+    n = 0
+    for sym, qty in holdings.items():
+        name = str(sym or "").strip().upper()
+        if name and name in excl:
+            continue
+        if long_only_quantity_ok(qty) and fill_price_ok(avg.get(sym)):
+            continue
+        if holding_qty_is_quiet_zero(qty):
+            continue
+        n += 1
+    return n
+
+
+def positions_with_skipped_label(n_pos: Any, n_skipped: Any) -> str:
+    """``N`` or ``N · K skipped`` for Positions / Overview empty honesty."""
+    pos = coerce_nonneg_int(n_pos)
+    skipped = coerce_nonneg_int(n_skipped)
+    n = int(pos) if pos is not None else 0
+    k = int(skipped) if skipped is not None else 0
+    if k > 0:
+        return f"{n} · {k} skipped"
+    return str(n)
+
+
 class Portfolio:
     """Manage portfolio with cash, holdings, and transaction tracking."""
 

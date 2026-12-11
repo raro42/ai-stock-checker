@@ -331,3 +331,34 @@ def test_unsupported_short_refuses_bool_gap_invent():
     assert readable_book_symbol_count(holdings) == 3
     assert readable_book_symbol_count(None) == 0
     assert unsupported_short_symbols(None) == []
+
+
+def test_count_skipped_holdings_ghost_null_qty():
+    """xang1234 #885: null-qty ghosts speak; quiet 0 stays silent; shorts excludable."""
+    from stock_checker.portfolio import (
+        count_skipped_holdings,
+        holding_qty_is_quiet_zero,
+        positions_with_skipped_label,
+        unsupported_short_symbols,
+    )
+
+    holdings = {
+        "GOOD": 2,
+        "GHOST": None,
+        "ZERO": 0,
+        "SHORT": -1,
+        "JUNK": True,
+    }
+    avg = {"GOOD": 10.0, "GHOST": 5.0, "ZERO": 1.0, "SHORT": 2.0, "JUNK": 3.0}
+    assert holding_qty_is_quiet_zero(0) is True
+    assert holding_qty_is_quiet_zero(None) is False
+    assert holding_qty_is_quiet_zero(True) is False
+    # Ghost + short + junk (quiet zero silent; GOOD usable).
+    assert count_skipped_holdings(holdings, avg) == 3
+    shorts = unsupported_short_symbols(holdings)
+    assert set(shorts) == {"SHORT", "ZERO"}
+    # Short-refuse names excluded → ghost + junk only.
+    assert count_skipped_holdings(holdings, avg, exclude_symbols=shorts) == 2
+    assert positions_with_skipped_label(1, 2) == "1 · 2 skipped"
+    assert positions_with_skipped_label(0, 0) == "0"
+    assert count_skipped_holdings(None, {}) == 0

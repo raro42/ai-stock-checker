@@ -652,7 +652,11 @@
 <section class="block" aria-labelledby="hold-h">
   <h2 id="hold-h">Holdings</h2>
   <p class="sub">Dashed line = your average buy. Start/end times on the path are that lot’s window (a 1h crypto hold and a 200d stock are not the same scale).</p>
+  {% set n_skipped = snap.holdings_skipped|default(0) %}
   {% if snap.holdings %}
+  {% if n_skipped and n_skipped > 0 %}
+  <p class="sub warn">{{ snap.positions_label|default(snap.positions) }} · ghost open-lot keys skipped</p>
+  {% endif %}
   <ul class="holds">
     {% for h in snap.holdings %}
     <li>
@@ -675,6 +679,8 @@
     </li>
     {% endfor %}
   </ul>
+  {% elif n_skipped and n_skipped > 0 %}
+  <p class="empty warn">{{ snap.positions_label|default('0 · skipped') }} · ghost open-lot keys · not a clean empty book</p>
   {% else %}
   <p class="empty">No open positions.</p>
   {% endif %}
