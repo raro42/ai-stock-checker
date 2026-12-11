@@ -279,6 +279,17 @@ def _widget_ledger_dir(account: object = "") -> Path:
     return ledger_dir(DATA_DIR, _normalize_widget_account(account))
 
 
+def _widget_named_ledger_status(account_id: str) -> str:
+    """Named Mode A book status for OpenBB widgets: ``ok`` / ``missing`` / ``damaged``.
+
+    Empty account_id (legacy root) → ``ok`` (race-board parity — never a
+    missing named shell). Display only; not a gate.
+    """
+    from stock_checker.paper_accounts import account_ledger_status
+
+    return account_ledger_status(DATA_DIR, account_id)
+
+
 def _load_trades(
     limit: object = DEFAULT_OPENBB_TRADES_LIMIT,
     *,
@@ -836,10 +847,24 @@ def portfolio_markdown(
     Overview weight%/Charts allocation peer). Honest ``cash=0`` still sums.
 
     Mode A: ``?account=`` selects named ledger (Charts API peer); bare stays
-    legacy root.
+    legacy root. Named missing/damaged ledgers speak honesty instead of a
+    quiet empty €n/a book (desk Overview missing/damaged peer).
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
+    if aid:
+        st = _widget_named_ledger_status(aid)
+        if st in {"missing", "damaged"}:
+            label = "missing ledger" if st == "missing" else "damaged ledger"
+            md = f"""# Paper Portfolio
+
+- **Book:** account {aid} · {label}
+
+> Named Mode A book is unusable — not a €0 reset. Create/reset with
+> `python3 scripts/reset_paper_portfolio.py --account {aid}` (or fix corrupt
+> `data/accounts/{aid}/portfolio.json`). Desk Overview speaks the same status.
+"""
+            return PlainTextResponse(md)
     ledger = _widget_ledger_dir(aid)
     portfolio = _load_json(ledger / "portfolio.json", {})
     trades = _load_trades(5000, account=aid)
@@ -1052,6 +1077,8 @@ def health(account: str = Query(default="")):
     """Liveness + ledger parse glance.
 
     Mode A: ``?account=`` checks named book health; bare stays legacy root.
+    Named books also speak ``ledger_status`` (``ok`` / ``missing`` /
+    ``damaged``) so ``portfolio_exists`` alone cannot hide a corrupt shell.
     Opportunities / scan archive stay shared (not reported here).
     """
     aid = _normalize_widget_account(account)
@@ -1066,4 +1093,5 @@ def health(account: str = Query(default="")):
     }
     if aid:
         out["account"] = aid
+        out["ledger_status"] = _widget_named_ledger_status(aid)
     return out

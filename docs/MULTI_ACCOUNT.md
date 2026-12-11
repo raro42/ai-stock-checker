@@ -25,6 +25,7 @@ Goal: friends compete with separate paper portfolios and see how books evolve, w
 | OpenBB widgets dual-path | `/portfolio_table` · `/portfolio_markdown` · `/trades_table` · `/health?account=` use named ledger; markdown speaks `Book: account <id>`; `/opportunities_markdown` stays shared archive |
 | OpenBB widgets.json `account` | Workspace discovery advertises optional text `account` on portfolio + trades widgets (empty = legacy); opportunities stays unparametrized (shared archive) — [OPENBB.md](../OPENBB.md) |
 | OpenBB apps.json `account` | Default Paper Desk app layout stamps `account: ""` on portfolio + trades (empty = legacy); opportunities stays `{}`; app description names Mode A — so Workspace layout matches widgets.json discovery |
+| OpenBB missing/damaged honesty | Named `?account=` with absent/corrupt `portfolio.json` — `/portfolio_markdown` speaks `missing ledger` / `damaged ledger` (not a quiet €n/a book); `/health` adds `ledger_status` (`ok`/`missing`/`damaged`) so `portfolio_exists` alone cannot hide a corrupt shell |
 | Scan-log viewing | `/desk/scan-log/{day}?account=` loads named-book glances + nav; Breadth Recent days stamps `?account=` onto day/scan-log links (archive body stays shared root) |
 | Root redirect | `/?account=` → `/desk?account=` (bare `/` still → `/desk`) so shared-host bookmarks cannot bounce named books to legacy |
 | Shared market state | Scan archives, soft-allow, Yahoo rings, Ops knobs on `DATA_DIR` root |

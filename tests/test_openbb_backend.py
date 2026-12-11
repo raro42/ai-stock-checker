@@ -1653,9 +1653,55 @@ def test_openbb_widgets_mode_a_account_ledger_dual_path(
     assert anna_h["ok"] is True
     assert anna_h["account"] == "anna"
     assert anna_h["portfolio_exists"] is True
+    assert anna_h["ledger_status"] == "ok"
 
     bad = client.get("/portfolio_table?account=BAD!")
     assert bad.status_code == 400
+
+
+def test_openbb_widgets_mode_a_missing_damaged_ledger_honesty(
+    tmp_path: Path, monkeypatch
+):
+    """FinRobot / Mode A / xang1234: OpenBB speaks missing|damaged ledger.
+
+    Dual-path + widgets.json/apps.json already route named books; a missing
+    or corrupt shell must not look like a quiet empty €n/a Workspace book
+    (desk Overview missing/damaged peer).
+    """
+    _seed_portfolio(tmp_path)
+    # Empty shell dir without portfolio.json → missing
+    (tmp_path / "accounts" / "ghost").mkdir(parents=True, exist_ok=True)
+    # Corrupt portfolio → damaged
+    bad = tmp_path / "accounts" / "broken"
+    bad.mkdir(parents=True, exist_ok=True)
+    (bad / "portfolio.json").write_text("{not-json", encoding="utf-8")
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+
+    miss_md = client.get("/portfolio_markdown?account=ghost").text
+    assert "**Book:** account ghost · missing ledger" in miss_md
+    assert "Initial capital" not in miss_md
+    miss_h = client.get("/health?account=ghost").json()
+    assert miss_h["account"] == "ghost"
+    assert miss_h["ledger_status"] == "missing"
+    assert miss_h["portfolio_exists"] is False
+
+    dmg_md = client.get("/portfolio_markdown?account=broken").text
+    assert "**Book:** account broken · damaged ledger" in dmg_md
+    assert "Initial capital" not in dmg_md
+    dmg_h = client.get("/health?account=broken").json()
+    assert dmg_h["account"] == "broken"
+    assert dmg_h["ledger_status"] == "damaged"
+    assert dmg_h["portfolio_exists"] is True  # file exists; content unusable
+
+    ok_h = client.get("/health?account=anna").json()
+    # anna was never seeded here — also missing
+    assert ok_h.get("ledger_status") == "missing"
+    root_h = client.get("/health").json()
+    assert "ledger_status" not in root_h  # legacy root stays race-board silent
 
 
 def test_desk_scan_log_mode_a_account_preserve(tmp_path: Path, monkeypatch):
