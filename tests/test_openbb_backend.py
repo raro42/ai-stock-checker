@@ -2023,6 +2023,10 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert "**Holdings (cost basis):** €100.00" in md
     h = client.get("/health").json()
     assert h["ledger_status"] == "ok"
+    # Health must not stay calm ok after markdown/table already named ghosts
+    # (trades_status=thin peer).
+    assert h["holdings_status"] == "thin"
+    assert h["holdings_skipped"] == 1
 
     # Ghost-only holdings → sentinel (not calm cash-only [])
     (tmp_path / "portfolio.json").write_text(
@@ -2042,6 +2046,28 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert all_ghost[0]["symbol"] == "skipped holdings · 1 unreadable lot"
     all_md = client.get("/portfolio_markdown").text
     assert "**Positions:** 0 · 1 skipped" in all_md
+    all_h = client.get("/health").json()
+    assert all_h["ledger_status"] == "ok"
+    assert all_h["holdings_status"] == "thin"
+    assert all_h["holdings_skipped"] == 1
+
+    # Clean book → holdings_status ok (not stuck thin)
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 9000,
+                "holdings": {"GOOD": 2, "ZERO": 0},
+                "avg_buy_price": {"GOOD": 50, "ZERO": 10},
+                "total_fees_paid": 1,
+            }
+        ),
+        encoding="utf-8",
+    )
+    clean_h = client.get("/health").json()
+    assert clean_h["ledger_status"] == "ok"
+    assert clean_h["holdings_status"] == "ok"
+    assert clean_h["holdings_skipped"] == 0
 
     # Named Mode A parity
     anna = tmp_path / "accounts" / "anna"
@@ -2064,6 +2090,10 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert anna_rows[1]["symbol"] == "GOOD"
     anna_md = client.get("/portfolio_markdown?account=anna").text
     assert "**Positions:** 1 · 1 skipped" in anna_md
+    anna_h = client.get("/health?account=anna").json()
+    assert anna_h["ledger_status"] == "ok"
+    assert anna_h["holdings_status"] == "thin"
+    assert anna_h["holdings_skipped"] == 1
 
 
 def test_openbb_widgets_thin_trades_shard_honesty(

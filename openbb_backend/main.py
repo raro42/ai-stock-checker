@@ -444,6 +444,43 @@ def _count_skipped_holdings(holdings: dict, avg: dict) -> int:
     return n
 
 
+def _widget_holdings_skipped_count(account_id: str) -> int:
+    """Ghost open-lot count when the book is readable, else ``0``.
+
+    Missing/damaged ledger already speaks via ``ledger_status`` — do not invent
+    skipped lots from ``_load_json``→``{}``. Display only; not a gate.
+    """
+    if _widget_ledger_file_status(account_id) != "ok":
+        return 0
+    portfolio = _load_json(
+        _widget_ledger_dir(account_id) / "portfolio.json", {}
+    )
+    if not isinstance(portfolio, dict):
+        return 0
+    holdings = portfolio.get("holdings") or {}
+    if not isinstance(holdings, dict):
+        holdings = {}
+    avg = portfolio.get("avg_buy_price") or {}
+    if not isinstance(avg, dict):
+        avg = {}
+    return _count_skipped_holdings(holdings, avg)
+
+
+def _widget_holdings_status(account_id: str) -> str:
+    """Widget holdings honesty: ``ok`` / ``thin`` / ``missing`` / ``damaged``.
+
+    Peer of ``trades_status``: markdown/table already speak ``N · K skipped``,
+    but ``/health`` with only ``ledger_status=ok`` hid null-qty ghosts.
+    ``thin`` = usable book with ≥1 skipped claim. Display only; not a gate.
+    """
+    st = _widget_ledger_file_status(account_id)
+    if st != "ok":
+        return st
+    if _widget_holdings_skipped_count(account_id) > 0:
+        return "thin"
+    return "ok"
+
+
 def _widget_holdings_skipped_label(n_skipped: int) -> str | None:
     """Warn label when some holding claims are unreadable.
 
@@ -1512,7 +1549,10 @@ def health(account: str = Query(default="")):
     shell (named **or** legacy — desk pin peer). Also speaks ``trades_status``
     (``ok`` / ``thin`` / ``missing`` / ``damaged``) so an ok portfolio cannot
     hide a missing/damaged/partial ``trades.jsonl`` shard (desk ledger-health
-    peer). Opportunities / scan archive stay shared (not reported here).
+    peer). Also speaks ``holdings_status`` (``ok`` / ``thin`` / ``missing`` /
+    ``damaged``) + ``holdings_skipped`` so ``ledger_status=ok`` cannot hide
+    null-qty ghost lots that markdown/table already name (trades thin peer).
+    Opportunities / scan archive stay shared (not reported here).
     """
     aid = _normalize_widget_account(account)
     book = _widget_ledger_dir(aid)
@@ -1525,6 +1565,8 @@ def health(account: str = Query(default="")):
         "ledger_severity": ledger.get("severity") or "",
         "ledger_status": _widget_ledger_file_status(aid),
         "trades_status": _widget_trades_file_status(aid),
+        "holdings_status": _widget_holdings_status(aid),
+        "holdings_skipped": _widget_holdings_skipped_count(aid),
     }
     if aid:
         out["account"] = aid
