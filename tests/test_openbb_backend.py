@@ -1818,6 +1818,7 @@ def test_openbb_widgets_mode_a_missing_damaged_ledger_honesty(
     miss_h = client.get("/health?account=ghost").json()
     assert miss_h["account"] == "ghost"
     assert miss_h["ledger_status"] == "missing"
+    assert miss_h["trades_status"] == "missing"
     assert miss_h["portfolio_exists"] is False
 
     dmg_md = client.get("/portfolio_markdown?account=broken").text
@@ -1834,14 +1835,17 @@ def test_openbb_widgets_mode_a_missing_damaged_ledger_honesty(
     dmg_h = client.get("/health?account=broken").json()
     assert dmg_h["account"] == "broken"
     assert dmg_h["ledger_status"] == "damaged"
+    assert dmg_h["trades_status"] == "missing"
     assert dmg_h["portfolio_exists"] is True  # file exists; content unusable
 
     ok_h = client.get("/health?account=anna").json()
     # anna was never seeded here — also missing
     assert ok_h.get("ledger_status") == "missing"
+    assert ok_h.get("trades_status") == "missing"
     root_h = client.get("/health").json()
     # Seeded root portfolio → ok (race-board silence is paper_accounts only)
     assert root_h.get("ledger_status") == "ok"
+    assert root_h.get("trades_status") == "ok"
 
 
 def test_openbb_widgets_legacy_root_missing_damaged_ledger_honesty(
@@ -1873,6 +1877,7 @@ def test_openbb_widgets_legacy_root_missing_damaged_ledger_honesty(
     miss_h = client.get("/health").json()
     assert "account" not in miss_h
     assert miss_h["ledger_status"] == "missing"
+    assert miss_h["trades_status"] == "missing"
     assert miss_h["portfolio_exists"] is False
 
     (tmp_path / "portfolio.json").write_text("{not-json", encoding="utf-8")
@@ -1889,7 +1894,84 @@ def test_openbb_widgets_legacy_root_missing_damaged_ledger_honesty(
     assert dmg_trades[0]["type"] == "—"
     dmg_h = client.get("/health").json()
     assert dmg_h["ledger_status"] == "damaged"
+    assert dmg_h["trades_status"] == "missing"
     assert dmg_h["portfolio_exists"] is True  # file exists; content unusable
+
+
+def test_openbb_widgets_missing_damaged_trades_shard_honesty(
+    tmp_path: Path, monkeypatch
+):
+    """xang1234 #885 + portfolio AI + tradermonty #411: trades shard alone.
+
+    Portfolio-ok books still returned calm ``[]`` / ``Trades logged: 0`` /
+    ``€0.00`` realized when ``trades.jsonl`` was absent or wholly corrupt —
+    never-traded lie. Desk ``build_ledger_health`` already names the shard.
+    """
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    from starlette.testclient import TestClient
+
+    # Usable portfolio, no trades file → missing trades (not calm empty fills)
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 10000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+            }
+        ),
+        encoding="utf-8",
+    )
+    client = TestClient(backend.app)
+
+    miss_md = client.get("/portfolio_markdown").text
+    assert "**Trades logged:** missing trades" in miss_md
+    assert "**Realized P&L (sells):** n/a" in miss_md
+    miss_trades = client.get("/trades_table").json()
+    assert len(miss_trades) == 1
+    assert miss_trades[0]["symbol"] == "missing trades"
+    assert miss_trades[0]["fill_ok"] is False
+    miss_h = client.get("/health").json()
+    assert miss_h["ledger_status"] == "ok"
+    assert miss_h["trades_status"] == "missing"
+
+    # Present but wholly corrupt → damaged trades
+    (tmp_path / "trades.jsonl").write_text("not-json\n{]\n", encoding="utf-8")
+    dmg_md = client.get("/portfolio_markdown").text
+    assert "**Trades logged:** damaged trades" in dmg_md
+    assert "**Realized P&L (sells):** n/a" in dmg_md
+    dmg_trades = client.get("/trades_table").json()
+    assert len(dmg_trades) == 1
+    assert dmg_trades[0]["symbol"] == "damaged trades"
+    assert dmg_trades[0]["type"] == "—"
+    dmg_h = client.get("/health").json()
+    assert dmg_h["ledger_status"] == "ok"
+    assert dmg_h["trades_status"] == "damaged"
+
+    # Empty but present file → genuine zero fills (calm [] / 0 is honest)
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    ok_md = client.get("/portfolio_markdown").text
+    assert "**Trades logged:** 0" in ok_md
+    assert "**Realized P&L (sells):** €0.00" in ok_md
+    assert client.get("/trades_table").json() == []
+    ok_h = client.get("/health").json()
+    assert ok_h["trades_status"] == "ok"
+
+    # Named Mode A parity
+    anna = tmp_path / "accounts" / "anna"
+    anna.mkdir(parents=True, exist_ok=True)
+    (anna / "portfolio.json").write_text(
+        (tmp_path / "portfolio.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    anna_miss = client.get("/trades_table?account=anna").json()
+    assert anna_miss[0]["symbol"] == "missing trades"
+    anna_h = client.get("/health?account=anna").json()
+    assert anna_h["account"] == "anna"
+    assert anna_h["ledger_status"] == "ok"
+    assert anna_h["trades_status"] == "missing"
 
 
 def test_desk_scan_log_mode_a_account_preserve(tmp_path: Path, monkeypatch):

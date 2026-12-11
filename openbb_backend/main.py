@@ -322,6 +322,41 @@ def _widget_unusable_ledger_label(account_id: str) -> str | None:
     return None
 
 
+def _widget_trades_file_status(account_id: str) -> str:
+    """Widget ``trades.jsonl`` status: ``ok`` / ``missing`` / ``damaged``.
+
+    ``thin`` (some good rows) stays ``ok`` for sentinel purposes — rows still
+    speak. ``malformed`` / ``unreadable`` → ``damaged``. An empty but present
+    file is genuine zero fills (``ok``). Display only; not a gate.
+    """
+    path = _widget_ledger_dir(account_id) / "trades.jsonl"
+    _rows, meta = load_jsonl_checked(path)
+    state = str(meta.get("state") or "missing")
+    if state == "missing":
+        return "missing"
+    if state in ("malformed", "unreadable"):
+        return "damaged"
+    return "ok"
+
+
+def _widget_unusable_trades_label(account_id: str) -> str | None:
+    """Speak when the fills shard alone is unusable (portfolio may still be ok).
+
+    xang1234 #885 + portfolio AI + tradermonty #411: quiet ``[]`` / ``Trades
+    logged: 0`` / calm ``€0.00`` realized when ``trades.jsonl`` is absent or
+    wholly corrupt looks like a never-traded book. Desk ``build_ledger_health``
+    already names the shard; OpenBB trades widgets must not stay silent.
+    Portfolio-level ``missing|damaged ledger`` still wins when the book itself
+    is unusable. Display only; not a gate.
+    """
+    st = _widget_trades_file_status(account_id)
+    if st == "missing":
+        return "missing trades"
+    if st == "damaged":
+        return "damaged trades"
+    return None
+
+
 def _load_trades(
     limit: object = DEFAULT_OPENBB_TRADES_LIMIT,
     *,
@@ -891,7 +926,10 @@ def portfolio_markdown(
 
     Mode A: ``?account=`` selects named ledger (Charts API peer); bare stays
     legacy root. Missing/damaged ledgers (named **or** legacy) speak honesty
-    instead of a quiet empty €n/a book (desk Overview / pin peer).
+    instead of a quiet empty €n/a book (desk Overview / pin peer). When the
+    book is ok but ``trades.jsonl`` is absent/corrupt, ``Trades logged`` /
+    realized speak ``missing|damaged trades`` / ``n/a`` (not calm ``0`` /
+    ``€0.00``).
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -922,7 +960,8 @@ def portfolio_markdown(
         return PlainTextResponse(md)
     ledger = _widget_ledger_dir(aid)
     portfolio = _load_json(ledger / "portfolio.json", {})
-    trades = _load_trades(5000, account=aid)
+    trades_bad = _widget_unusable_trades_label(aid)
+    trades = [] if trades_bad else _load_trades(5000, account=aid)
     sells = [t for t in trades if t.get("type") == "SELL"]
     raw_fees = portfolio.get("total_fees_paid")
     if raw_fees is None:
@@ -932,17 +971,21 @@ def portfolio_markdown(
         fees_s = f"€{fees:,.2f}" if fees is not None else "n/a"
     # Charts fee-burn / Overview peer: sells with only bool/gap P&L → n/a
     # (never invent calm +€0.00 closed book). No sells → honest €0.
+    # Missing/damaged trades shard → n/a (not invent calm €0 closed book).
     realized_parts: list[float] = []
     for t in sells:
         pl = _curve_signed(t.get("profit_loss"))
         if pl is not None:
             realized_parts.append(pl)
-    if not sells:
+    if trades_bad:
+        realized_s = "n/a"
+    elif not sells:
         realized_s = "€0.00"
     elif realized_parts:
         realized_s = f"€{sum(realized_parts):,.2f}"
     else:
         realized_s = "n/a"
+    trades_logged_s = trades_bad if trades_bad else str(len(trades))
     cash = _coerce_desk_cash(portfolio.get("cash"))
     cash_readable = cash is not None
     # Claim honesty: missing/bool start capital stays None — never invent €0
@@ -1000,10 +1043,10 @@ def portfolio_markdown(
 - **Positions:** {n_pos}
 - **Fees paid:** {fees_s}
 - **Realized P&L (sells):** {realized_s}
-- **Trades logged:** {len(trades)}
+- **Trades logged:** {trades_logged_s}
 - **Updated:** {portfolio.get("last_updated", "n/a")}
 
-> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable.
+> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged.
 """
     return PlainTextResponse(md)
 
@@ -1022,7 +1065,10 @@ def trades_table(
 
     Mode A: ``?account=`` selects named trades.jsonl (Charts API peer); bare
     stays legacy root. Missing/damaged ledgers (named **or** legacy) speak a
-    sentinel row (not a quiet empty ``[]``). Opportunities stays shared archive.
+    sentinel row (not a quiet empty ``[]``). When the book is ok but
+    ``trades.jsonl`` is absent/corrupt, speak ``missing trades`` /
+    ``damaged trades`` (not calm empty fills). Opportunities stays shared
+    archive.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -1033,6 +1079,20 @@ def trades_table(
                 "timestamp": None,
                 "type": "—",
                 "symbol": unusable,
+                "quantity": None,
+                "price": None,
+                "commission": None,
+                "profit_loss": None,
+                "fill_ok": False,
+            }
+        ]
+    trades_bad = _widget_unusable_trades_label(aid)
+    if trades_bad:
+        return [
+            {
+                "timestamp": None,
+                "type": "—",
+                "symbol": trades_bad,
                 "quantity": None,
                 "price": None,
                 "commission": None,
@@ -1321,8 +1381,10 @@ def health(account: str = Query(default="")):
     Mode A: ``?account=`` checks named book health; bare stays legacy root.
     Always speaks ``ledger_status`` (``ok`` / ``missing`` / ``damaged``) for
     the resolved book so ``portfolio_exists`` alone cannot hide a corrupt
-    shell (named **or** legacy — desk pin peer). Opportunities / scan archive
-    stay shared (not reported here).
+    shell (named **or** legacy — desk pin peer). Also speaks ``trades_status``
+    so an ok portfolio cannot hide a missing/damaged ``trades.jsonl`` shard
+    (desk ledger-health peer). Opportunities / scan archive stay shared
+    (not reported here).
     """
     aid = _normalize_widget_account(account)
     book = _widget_ledger_dir(aid)
@@ -1334,6 +1396,7 @@ def health(account: str = Query(default="")):
         "ledger": ledger.get("line") or "ledger none",
         "ledger_severity": ledger.get("severity") or "",
         "ledger_status": _widget_ledger_file_status(aid),
+        "trades_status": _widget_trades_file_status(aid),
     }
     if aid:
         out["account"] = aid
