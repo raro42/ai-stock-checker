@@ -639,6 +639,52 @@ def test_opportunities_markdown_damaged_json_beats_calm_txt_twin(
     assert "incomplete" not in body
 
 
+def test_opportunities_markdown_missing_json_beats_calm_txt_twin(
+    tmp_path: Path,
+) -> None:
+    """xang1234 #885 + portfolio AI: absent JSON > calm txt twin.
+
+    Preferring ``.txt`` whenever it existed hid a deleted / never-written
+    machine publish behind ``Total Recommendations: 0``. Twin alone ≠
+    usable JSON — speak ``missing`` (not damaged / quiet|incomplete).
+    """
+    from openbb_backend.main import _opportunities_markdown_body
+
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / "opportunities_latest.txt").write_text(
+        "PRE-MARKET OPPORTUNITY LIST\n"
+        "SUMMARY:\n"
+        "  Total Recommendations: 0\n"
+        "End of Report\n",
+        encoding="utf-8",
+    )
+
+    body = _opportunities_markdown_body(tmp_path)
+    assert "nothing current · 0 · missing" in body
+    assert "damaged" not in body
+    assert "quiet" not in body
+    assert "incomplete" not in body
+    assert "Total Recommendations: 0" not in body
+    assert "PRE-MARKET OPPORTUNITY LIST" not in body
+
+    # Contentful twin without JSON is still missing (not a Workspace publish).
+    (arch / "opportunities_latest.txt").write_text(
+        "# From orphan twin\nKEEP AAPL\n",
+        encoding="utf-8",
+    )
+    body = _opportunities_markdown_body(tmp_path)
+    assert "nothing current · 0 · missing" in body
+    assert "KEEP AAPL" not in body
+    assert "From orphan twin" not in body
+
+    # Neither JSON nor twin → real empty archive (not a fake missing twin).
+    (arch / "opportunities_latest.txt").unlink()
+    body = _opportunities_markdown_body(tmp_path)
+    assert "No opportunity archive yet" in body
+    assert "missing" not in body
+
+
 def test_heal_skips_malformed_newest_publish(tmp_path: Path) -> None:
     """xang1234 8d447fa: refuse malformed session — pin usable older only."""
     arch = tmp_path / "archive"
