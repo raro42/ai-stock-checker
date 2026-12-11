@@ -580,6 +580,27 @@ def test_opportunities_markdown_zero_result_quiet_incomplete_and_other_sleeves(
     assert "nothing current · 0 · incomplete" in md
     assert "missing crypto" in md
     assert "brk" in md
+    # 2/3 missing → hot · 2/3 + vs 1 present · thin · 33.333…%
+    assert " · hot · 2/3" in md
+    assert "vs 1 present · thin ·" in md
+    assert "# No recommendations" not in md
+
+    # One missing sleeve → mid share (n/3 only) + vs 2 present · mid %
+    one_miss = {
+        "scan_time": "2026-12-11T00:00:00",
+        "recommendations": [],
+        "crypto_leaders": [],
+        "stock_breakouts": None,
+    }
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(one_miss), encoding="utf-8"
+    )
+    md = backend.opportunities_markdown().body.decode()
+    assert "nothing current · 0 · incomplete" in md
+    assert "missing brk" in md
+    assert " · 1/3" in md
+    assert " · hot ·" not in md  # mid band — severity silent
+    assert "vs 2 present ·" in md
     assert "# No recommendations" not in md
 
     # Rec empty but crypto has a row — must not look like a calm empty day.

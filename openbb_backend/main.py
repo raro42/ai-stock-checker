@@ -34,6 +34,7 @@ from openbb_backend.desk import (
     build_breadth_day_meta,
     build_breadth_glance,
     build_ledger_health,
+    SCREENER_ZERO_RESULT_SLEEVE_N,
     explain_screener_zero_result,
     find_day_scan_archive,
     load_desk_snapshot,
@@ -41,7 +42,9 @@ from openbb_backend.desk import (
     load_jsonl_checked,
     resolve_opportunities_archive,
     scan_breadth_pulse_for_day,
+    screener_zero_result_missing_share,
     screener_zero_result_missing_sleeves,
+    screener_zero_result_present_share,
 )
 
 # OpenBB /opportunities_markdown ceilings — bare ``recs[:15]`` /
@@ -1064,19 +1067,43 @@ def _opportunity_markdown_zero_result(data: object) -> str:
     """Speak empty Total like Screener (tradermonty #969/#1018).
 
     Bare ``# No recommendations`` hid quiet≠incomplete and hid crypto/brk
-    rows when only the recommendations sleeve was empty. Display only.
+    rows when only the recommendations sleeve was empty. Incomplete also
+    speaks missing share ``· hot|quiet · N/3`` + ``vs N present ·
+    [strong|thin] · P%`` so absolute ``missing crypto`` cannot hide
+    ownership or usable remainder (Screener desk peer). Display only.
     """
-    reason = explain_screener_zero_result(data if isinstance(data, dict) else None)
+    payload = data if isinstance(data, dict) else None
+    reason = explain_screener_zero_result(payload)
     if not reason:
         reason = "incomplete"
     bit = f"# nothing current · 0 · {reason}"
-    if reason == "incomplete":
-        missing = screener_zero_result_missing_sleeves(
-            data if isinstance(data, dict) else None
-        )
-        if missing:
-            bit = f"{bit} · missing {missing}"
-    return bit
+    if reason != "incomplete":
+        return bit
+    missing = screener_zero_result_missing_sleeves(payload)
+    if not missing:
+        return bit
+    bit = f"{bit} · missing {missing}"
+    n_missing, _miss_pct, miss_sev, _miss_warn = screener_zero_result_missing_share(
+        missing
+    )
+    if n_missing <= 0:
+        return bit
+    share_bit = f"{n_missing}/{SCREENER_ZERO_RESULT_SLEEVE_N}"
+    if miss_sev:
+        bit = f"{bit} · {miss_sev} · {share_bit}"
+    else:
+        bit = f"{bit} · {share_bit}"
+    n_present, present_pct, present_sev, _present_warn = (
+        screener_zero_result_present_share(n_missing)
+    )
+    present_bit = f"vs {n_present} present"
+    if present_pct is not None:
+        pct_bit = f"{present_pct:g}%"
+        if present_sev:
+            present_bit = f"{present_bit} · {present_sev} · {pct_bit}"
+        else:
+            present_bit = f"{present_bit} · {pct_bit}"
+    return f"{bit} · {present_bit}"
 
 
 def _opportunity_markdown_row(row: object) -> str | None:
@@ -1113,8 +1140,8 @@ def _opportunities_markdown_body(
 
     tradermonty #1018 CANSLIM ZERO_RESULT_REASON + Screener Total: JSON with
     zero object rows speaks ``nothing current · 0 · quiet|incomplete`` (not
-    calm ``# No recommendations``); crypto/brk sleeves still list when rec
-    alone is empty.
+    calm ``# No recommendations``); incomplete also speaks missing share +
+    vs present; crypto/brk sleeves still list when rec alone is empty.
     """
     # True→1 must not invent a one-name / one-char OpenBB strip.
     recs_cap = _coerce_opportunity_strip_limit(
@@ -1174,7 +1201,8 @@ def opportunities_markdown(
     tradermonty #700/#655 + desk Opportunities: bool/gap scores speak ``n/a``
     on the JSON fallback path (``True→1.0`` refuse). Strip/body ceilings also
     refuse bool invent (``[:15]`` / ``[:12000]`` peers). Empty Total speaks
-    Screener ``nothing current · quiet|incomplete`` (tradermonty #1018 peer).
+    Screener ``nothing current · quiet|incomplete`` (+ incomplete missing
+    share / vs present — tradermonty #1018/#969 peer).
     """
     _check_key(x_api_key)
     return PlainTextResponse(_opportunities_markdown_body(DATA_DIR))
