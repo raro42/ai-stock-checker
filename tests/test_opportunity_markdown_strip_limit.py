@@ -84,7 +84,24 @@ def test_opportunities_markdown_refuses_bool_body_chars(tmp_path: Path) -> None:
     arch.mkdir()
     twin = "# Twin body\n" + ("KEEPME " * 40)
     (arch / "opportunities_latest.txt").write_text(twin)
-    (arch / "opportunities_latest.json").write_text("{}")
+    # Contentful JSON so empty-Total ZERO_RESULT does not override the twin
+    # (xang1234 #885 empty-json beats calm txt — separate test).
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "recommendations": [
+                    {
+                        "symbol": "AAPL",
+                        "asset_class": "stock",
+                        "score": 1,
+                        "reasoning": "x",
+                    }
+                ],
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+            }
+        )
+    )
 
     body_true = _opportunities_markdown_body(tmp_path, body_n=True)
     assert body_true.startswith("# Twin body")

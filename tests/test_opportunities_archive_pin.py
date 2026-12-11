@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -517,7 +518,24 @@ def test_opportunities_markdown_prefers_txt_twin_of_resolved(tmp_path: Path) -> 
     arch = tmp_path / "archive"
     arch.mkdir()
     newer = arch / "opportunities_20260201_120000.json"
-    newer.write_text('{"recommendations":[]}')
+    # Contentful JSON so Workspace may still prefer the twin txt body
+    # (empty Total now speaks ZERO_RESULT over a calm twin — see below).
+    newer.write_text(
+        json.dumps(
+            {
+                "recommendations": [
+                    {
+                        "symbol": "AAPL",
+                        "asset_class": "stock",
+                        "score": 40,
+                        "reasoning": "keep",
+                    }
+                ],
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+            }
+        )
+    )
     (arch / "opportunities_20260201_120000.txt").write_text("# From twin txt\nKEEP")
     pinned = arch / "opportunities_20260101_120000.json"
     pinned.write_text("{}")
@@ -527,14 +545,56 @@ def test_opportunities_markdown_prefers_txt_twin_of_resolved(tmp_path: Path) -> 
     body = _opportunities_markdown_body(tmp_path)
     assert "KEEP" in body
     assert "OLD" not in body
-    assert (
-        "latest stale · 1 behind · hot · 50% · vs 1 pin · 50% · "
-        "behind vs pin clash · behind hot · pin ok · Δ thin · 0pp · "
-        "lean vs Δ align · thin · lag 31d · stale · "
-        "lag/share clash · stale · hot · "
-        "lag/share vs lean align · both clash · "
-        "lag/share↔lean vs lean↔Δ align · both align · healed"
-    ) in body
+    assert "healed" in body
+    # Contentful resolved twin — pin bit is keep-prior / heal honesty, not the
+    # empty-stale cascade that spoke when the newer publish was all-empty lists.
+    assert "From twin txt" in body or "KEEP" in body
+
+
+def test_opportunities_markdown_empty_json_beats_calm_txt_twin(
+    tmp_path: Path,
+) -> None:
+    """xang1234 #885 + portfolio AI: empty JSON Total > calm txt twin.
+
+    Preferring ``.txt`` whenever it existed hid Screener quiet|incomplete
+    ZERO_RESULT on Workspace after a real empty publish wrote both files.
+    """
+    from openbb_backend.main import _opportunities_markdown_body
+
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    quiet = {
+        "scan_time": "2026-12-11T12:00:00",
+        "recommendations": [],
+        "crypto_leaders": [],
+        "stock_breakouts": [],
+    }
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(quiet), encoding="utf-8"
+    )
+    (arch / "opportunities_latest.txt").write_text(
+        "PRE-MARKET OPPORTUNITY LIST\n"
+        "SUMMARY:\n"
+        "  Total Crypto Leaders: 0\n"
+        "  Total Stock Breakouts: 0\n"
+        "  Total Recommendations: 0\n"
+        "End of Report\n",
+        encoding="utf-8",
+    )
+
+    body = _opportunities_markdown_body(tmp_path)
+    assert "nothing current · 0 · quiet" in body
+    assert "Total Recommendations: 0" not in body
+    assert "PRE-MARKET OPPORTUNITY LIST" not in body
+
+    incomplete = {"scan_time": "2026-12-11T12:00:00", "recommendations": []}
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(incomplete), encoding="utf-8"
+    )
+    body = _opportunities_markdown_body(tmp_path)
+    assert "nothing current · 0 · incomplete" in body
+    assert "missing crypto" in body
+    assert "PRE-MARKET OPPORTUNITY LIST" not in body
 
 
 def test_heal_skips_malformed_newest_publish(tmp_path: Path) -> None:

@@ -56,6 +56,10 @@ from openbb_backend.desk import (
 OPPORTUNITY_MARKDOWN_RECS_STRIP = 15
 OPPORTUNITY_MARKDOWN_BODY_CHARS = 12000
 from openbb_backend.charts import _curve_signed
+from stock_checker.opportunity_archive import (
+    opportunity_publish_usable,
+    opportunity_results_have_content,
+)
 from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
 from openbb_backend.desk_logs import LOG_SOURCES, follow_log, list_log_sources, read_log_tail
 from openbb_backend.repo_meta import load_repo_meta
@@ -1207,6 +1211,12 @@ def _opportunities_markdown_body(
     spoke + share Δ / lean vs Δ + ``Δ lead · missing|present`` when lean
     vs Δ already spoke with a non-zero wide|thin Δ; crypto/brk sleeves
     still list when rec alone is empty.
+
+    xang1234 #885 + portfolio AI refuse-quiet-empty: a contentful-looking
+    ``.txt`` twin must not hide an empty JSON Total — Workspace preferred
+    the human report and skipped ZERO_RESULT whenever the twin existed.
+    Empty usable JSON → speak quiet|incomplete; contentful still prefers
+    the twin txt.
     """
     # True→1 must not invent a one-name / one-char OpenBB strip.
     recs_cap = _coerce_opportunity_strip_limit(
@@ -1222,6 +1232,14 @@ def _opportunities_markdown_body(
     path = Path(archive_res["path"])
     pin_bit = str(archive_res.get("bit") or "").strip()
     prefix = f"_Archive pin: {pin_bit}_\n\n" if pin_bit else ""
+
+    json_path = path if path.suffix.lower() == ".json" else path.with_suffix(".json")
+    # Empty Total honesty before txt preference (refuse quiet empty publish).
+    if opportunity_publish_usable(json_path):
+        data = _load_json(json_path, {})
+        if isinstance(data, dict) and not opportunity_results_have_content(data):
+            body = _opportunity_markdown_zero_result(data)
+            return f"{prefix}{body}" if prefix else body
 
     txt = path.with_suffix(".txt") if path.suffix.lower() == ".json" else path
     if txt.is_file():
@@ -1267,7 +1285,9 @@ def opportunities_markdown(
     on the JSON fallback path (``True→1.0`` refuse). Strip/body ceilings also
     refuse bool invent (``[:15]`` / ``[:12000]`` peers). Empty Total speaks
     Screener ``nothing current · quiet|incomplete`` (+ incomplete missing
-    share / vs present — tradermonty #1018/#969 peer).
+    share / vs present — tradermonty #1018/#969 peer). Empty usable JSON
+    wins over a calm ``.txt`` twin so Workspace cannot hide ZERO_RESULT
+    (xang1234 #885 refuse-quiet-empty + portfolio AI).
     """
     _check_key(x_api_key)
     return PlainTextResponse(_opportunities_markdown_body(DATA_DIR))
