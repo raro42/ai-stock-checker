@@ -34,12 +34,14 @@ from openbb_backend.desk import (
     build_breadth_day_meta,
     build_breadth_glance,
     build_ledger_health,
+    explain_screener_zero_result,
     find_day_scan_archive,
     load_desk_snapshot,
     load_json_checked,
     load_jsonl_checked,
     resolve_opportunities_archive,
     scan_breadth_pulse_for_day,
+    screener_zero_result_missing_sleeves,
 )
 
 # OpenBB /opportunities_markdown ceilings — bare ``recs[:15]`` /
@@ -1050,6 +1052,45 @@ def trades_table(
     return rows
 
 
+# Screener Total sleeves for OpenBB JSON fallback (desk zero-result peer).
+_OPPORTUNITY_MARKDOWN_SLEEVES = (
+    ("recommendations", "rec"),
+    ("crypto_leaders", "crypto"),
+    ("stock_breakouts", "brk"),
+)
+
+
+def _opportunity_markdown_zero_result(data: object) -> str:
+    """Speak empty Total like Screener (tradermonty #969/#1018).
+
+    Bare ``# No recommendations`` hid quiet≠incomplete and hid crypto/brk
+    rows when only the recommendations sleeve was empty. Display only.
+    """
+    reason = explain_screener_zero_result(data if isinstance(data, dict) else None)
+    if not reason:
+        reason = "incomplete"
+    bit = f"# nothing current · 0 · {reason}"
+    if reason == "incomplete":
+        missing = screener_zero_result_missing_sleeves(
+            data if isinstance(data, dict) else None
+        )
+        if missing:
+            bit = f"{bit} · missing {missing}"
+    return bit
+
+
+def _opportunity_markdown_row(row: object) -> str | None:
+    """One markdown bullet; bool/gap score → ``n/a`` (never ``True→1``)."""
+    if not isinstance(row, dict):
+        return None
+    score = _coerce_desk_score(row.get("score"))
+    score_s = f"{score:g}" if score is not None else "n/a"
+    return (
+        f"- **{row.get('symbol')}** ({row.get('asset_class')}) "
+        f"score={score_s} — {row.get('reasoning')}"
+    )
+
+
 def _opportunities_markdown_body(
     data_dir: Path,
     *,
@@ -1069,6 +1110,11 @@ def _opportunities_markdown_body(
     Workspace strip via ``recs[:True]`` / one-char txt via ``body[:True]``;
     ``False→0`` must not wipe (desk Opportunities strip peer — OpenBB widget
     was still bare ``[:15]`` / ``[:12000]``).
+
+    tradermonty #1018 CANSLIM ZERO_RESULT_REASON + Screener Total: JSON with
+    zero object rows speaks ``nothing current · 0 · quiet|incomplete`` (not
+    calm ``# No recommendations``); crypto/brk sleeves still list when rec
+    alone is empty.
     """
     # True→1 must not invent a one-name / one-char OpenBB strip.
     recs_cap = _coerce_opportunity_strip_limit(
@@ -1094,22 +1140,26 @@ def _opportunities_markdown_body(
         data = _load_json(path, {})
         if not isinstance(data, dict):
             data = {}
-        recs = data.get("recommendations") or []
-        if not isinstance(recs, list):
-            recs = []
         lines = ["# Latest opportunities", ""]
         shown = 0
-        for r in recs[:recs_cap]:
-            if not isinstance(r, dict):
+        for key, _label in _OPPORTUNITY_MARKDOWN_SLEEVES:
+            rows = data.get(key)
+            if not isinstance(rows, list):
                 continue
-            score = _coerce_desk_score(r.get("score"))
-            score_s = f"{score:g}" if score is not None else "n/a"
-            lines.append(
-                f"- **{r.get('symbol')}** ({r.get('asset_class')}) "
-                f"score={score_s} — {r.get('reasoning')}"
-            )
-            shown += 1
-        body = "\n".join(lines) if shown else "# No recommendations"
+            for row in rows:
+                if shown >= recs_cap:
+                    break
+                bullet = _opportunity_markdown_row(row)
+                if bullet is None:
+                    continue
+                lines.append(bullet)
+                shown += 1
+            if shown >= recs_cap:
+                break
+        if shown:
+            body = "\n".join(lines)
+        else:
+            body = _opportunity_markdown_zero_result(data)
         return f"{prefix}{body}" if prefix else body
 
     return "# No opportunity archive yet\nRun intelligent-trader scans first."
@@ -1123,7 +1173,8 @@ def opportunities_markdown(
 
     tradermonty #700/#655 + desk Opportunities: bool/gap scores speak ``n/a``
     on the JSON fallback path (``True→1.0`` refuse). Strip/body ceilings also
-    refuse bool invent (``[:15]`` / ``[:12000]`` peers).
+    refuse bool invent (``[:15]`` / ``[:12000]`` peers). Empty Total speaks
+    Screener ``nothing current · quiet|incomplete`` (tradermonty #1018 peer).
     """
     _check_key(x_api_key)
     return PlainTextResponse(_opportunities_markdown_body(DATA_DIR))

@@ -545,6 +545,67 @@ def test_opportunities_markdown_refuses_invalid_score(tmp_path: Path, monkeypatc
     assert "score=1" not in md  # True must not invent 1
 
 
+def test_opportunities_markdown_zero_result_quiet_incomplete_and_other_sleeves(
+    tmp_path: Path, monkeypatch
+):
+    """tradermonty #1018 + Screener: empty Total speaks quiet|incomplete.
+
+    Bare ``# No recommendations`` hid answered empty vs undetermined coverage
+    and hid crypto/brk rows when only the recommendations sleeve was empty.
+    """
+    data = tmp_path
+    arch = data / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    monkeypatch.setattr(backend, "API_KEY", "")
+
+    quiet = {
+        "scan_time": "2026-12-11T00:00:00",
+        "recommendations": [],
+        "crypto_leaders": [],
+        "stock_breakouts": [],
+    }
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(quiet), encoding="utf-8"
+    )
+    md = backend.opportunities_markdown().body.decode()
+    assert "nothing current · 0 · quiet" in md
+    assert "# No recommendations" not in md
+
+    incomplete = {"scan_time": "2026-12-11T00:00:00", "recommendations": []}
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(incomplete), encoding="utf-8"
+    )
+    md = backend.opportunities_markdown().body.decode()
+    assert "nothing current · 0 · incomplete" in md
+    assert "missing crypto" in md
+    assert "brk" in md
+    assert "# No recommendations" not in md
+
+    # Rec empty but crypto has a row — must not look like a calm empty day.
+    crypto_only = {
+        "scan_time": "2026-12-11T00:00:00",
+        "recommendations": [],
+        "crypto_leaders": [
+            {
+                "symbol": "BTC-USD",
+                "asset_class": "crypto",
+                "score": 55.0,
+                "reasoning": "leader",
+            }
+        ],
+        "stock_breakouts": [],
+    }
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(crypto_only), encoding="utf-8"
+    )
+    md = backend.opportunities_markdown().body.decode()
+    assert "BTC-USD" in md
+    assert "score=55" in md
+    assert "nothing current" not in md
+    assert "# No recommendations" not in md
+
+
 def test_coerce_desk_mark_refuses_invalid():
     assert _coerce_desk_mark(105.0) == 105.0
     assert _coerce_desk_mark(True) is None
