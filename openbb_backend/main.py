@@ -44,6 +44,7 @@ from openbb_backend.desk import (
     scan_breadth_pulse_for_day,
     screener_zero_result_missing_share,
     screener_zero_result_missing_sleeves,
+    screener_zero_result_missing_vs_present_delta,
     screener_zero_result_missing_vs_present_lean,
     screener_zero_result_present_share,
 )
@@ -1074,7 +1075,11 @@ def _opportunity_markdown_zero_result(data: object) -> str:
     ownership or usable remainder (Screener desk peer). When both share
     severity bands already spoke, also speak ``missing vs present
     align|clash`` so share labels cannot hide severity agreement (Mode A
-    missing vs ready lean + Screener weight-lean fold peer). Display only.
+    missing vs ready lean + Screener weight-lean fold peer). When lean
+    already spoke, also speak ``Δ wide|thin · ±Npp`` + ``lean vs Δ
+    align|clash`` so lean alone cannot hide missing%−present% spread
+    (Screener incomplete share Δ + Mode A missing vs ready share Δ +
+    portfolio AI count≠spread + xang1234). Display only.
     """
     payload = data if isinstance(data, dict) else None
     reason = explain_screener_zero_result(payload)
@@ -1087,7 +1092,7 @@ def _opportunity_markdown_zero_result(data: object) -> str:
     if not missing:
         return bit
     bit = f"{bit} · missing {missing}"
-    n_missing, _miss_pct, miss_sev, _miss_warn = screener_zero_result_missing_share(
+    n_missing, miss_pct, miss_sev, _miss_warn = screener_zero_result_missing_share(
         missing
     )
     if n_missing <= 0:
@@ -1113,6 +1118,16 @@ def _opportunity_markdown_zero_result(data: object) -> str:
     )
     if lean_bit:
         bit = f"{bit} · {lean_bit}"
+        delta_pp, delta_sev, lean_vs_delta, _lvd_warn = (
+            screener_zero_result_missing_vs_present_delta(
+                miss_pct, present_pct, lean_bit=lean_bit
+            )
+        )
+        if delta_sev and delta_pp is not None:
+            sign = f"+{delta_pp:g}" if delta_pp > 0 else f"{delta_pp:g}"
+            bit = f"{bit} · Δ {delta_sev} · {sign}pp"
+        if lean_vs_delta:
+            bit = f"{bit} · lean vs Δ {lean_vs_delta}"
     return bit
 
 
