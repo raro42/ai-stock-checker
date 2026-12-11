@@ -198,6 +198,38 @@ def test_openbb_widgets_json_mode_a_account_param():
     )
 
 
+def test_openbb_apps_json_mode_a_account_params():
+    """FinRobot / Mode A: apps.json default layout stamps account="" on ledgers.
+
+    widgets.json already advertises the param; the Paper Desk app layout still
+    used bare {} so Workspace could hide that empty = legacy root. Opportunities
+    stay unparametrized (shared archive).
+    """
+    apps = json.loads((Path(backend.__file__).parent / "apps.json").read_text())
+    assert isinstance(apps, list) and apps
+    desk = apps[0]
+    assert "Mode A" in (desk.get("description") or "")
+    layout = desk["tabs"]["desk"]["layout"]
+    by_id = {row["i"]: row for row in layout}
+    for key in ("portfolio_markdown", "portfolio_table", "trades_table"):
+        params = (by_id[key].get("state") or {}).get("params") or {}
+        assert "account" in params, f"{key} missing account in apps layout"
+        assert params["account"] == ""
+    opp_params = (by_id["opportunities_markdown"].get("state") or {}).get("params") or {}
+    assert "account" not in opp_params
+    from starlette.testclient import TestClient
+
+    resp = TestClient(backend.app).get("/apps.json")
+    assert resp.status_code == 200
+    live = resp.json()
+    live_layout = live[0]["tabs"]["desk"]["layout"]
+    live_by_id = {row["i"]: row for row in live_layout}
+    assert live_by_id["portfolio_table"]["state"]["params"]["account"] == ""
+    assert "account" not in (
+        (live_by_id["opportunities_markdown"].get("state") or {}).get("params") or {}
+    )
+
+
 def test_portfolio_widgets_refuse_invalid_invents(tmp_path: Path, monkeypatch):
     """tradermonty #700/#655: OpenBB widgets must not invent €1 from bool marks."""
     data = tmp_path
