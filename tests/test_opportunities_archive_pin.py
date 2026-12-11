@@ -597,6 +597,48 @@ def test_opportunities_markdown_empty_json_beats_calm_txt_twin(
     assert "PRE-MARKET OPPORTUNITY LIST" not in body
 
 
+def test_opportunities_markdown_damaged_json_beats_calm_txt_twin(
+    tmp_path: Path,
+) -> None:
+    """xang1234 #885 + portfolio AI: damaged JSON > calm txt twin.
+
+    Preferring ``.txt`` whenever it existed hid a truncated / wrong-container
+    publish behind ``Total Recommendations: 0``. Presence alone ≠ usable —
+    speak ``damaged`` (not quiet|incomplete from ``_load_json``→``{}``).
+    """
+    from openbb_backend.main import _opportunities_markdown_body
+
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / "opportunities_latest.json").write_text("{not-json", encoding="utf-8")
+    (arch / "opportunities_latest.txt").write_text(
+        "PRE-MARKET OPPORTUNITY LIST\n"
+        "SUMMARY:\n"
+        "  Total Recommendations: 0\n"
+        "End of Report\n",
+        encoding="utf-8",
+    )
+
+    body = _opportunities_markdown_body(tmp_path)
+    assert "nothing current · 0 · damaged" in body
+    assert "quiet" not in body.split("damaged", 1)[0]
+    assert "incomplete" not in body
+    assert "Total Recommendations: 0" not in body
+    assert "PRE-MARKET OPPORTUNITY LIST" not in body
+
+    # Wrong-container object (array) is also unusable — same refuse.
+    (arch / "opportunities_latest.json").write_text("[]", encoding="utf-8")
+    body = _opportunities_markdown_body(tmp_path)
+    assert "nothing current · 0 · damaged" in body
+    assert "Total Recommendations: 0" not in body
+
+    # Damaged alone (no twin) must not invent incomplete empty via ``{}``.
+    (arch / "opportunities_latest.txt").unlink()
+    body = _opportunities_markdown_body(tmp_path)
+    assert "nothing current · 0 · damaged" in body
+    assert "incomplete" not in body
+
+
 def test_heal_skips_malformed_newest_publish(tmp_path: Path) -> None:
     """xang1234 8d447fa: refuse malformed session — pin usable older only."""
     arch = tmp_path / "archive"

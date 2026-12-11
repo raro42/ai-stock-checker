@@ -1217,6 +1217,12 @@ def _opportunities_markdown_body(
     the human report and skipped ZERO_RESULT whenever the twin existed.
     Empty usable JSON → speak quiet|incomplete; contentful still prefers
     the twin txt.
+
+    Same refuse when the resolved JSON **exists but is unusable** (truncated /
+    wrong-container / non-object): a calm ``Total Recommendations: 0`` twin
+    must not hide ``damaged`` — ``_load_json``→``{}`` also lied as incomplete
+    empty. Speak ``nothing current · 0 · damaged`` (distinct from
+    quiet|incomplete).
     """
     # True→1 must not invent a one-name / one-char OpenBB strip.
     recs_cap = _coerce_opportunity_strip_limit(
@@ -1234,12 +1240,16 @@ def _opportunities_markdown_body(
     prefix = f"_Archive pin: {pin_bit}_\n\n" if pin_bit else ""
 
     json_path = path if path.suffix.lower() == ".json" else path.with_suffix(".json")
-    # Empty Total honesty before txt preference (refuse quiet empty publish).
+    # Empty / damaged honesty before txt preference (refuse quiet empty publish).
     if opportunity_publish_usable(json_path):
         data = _load_json(json_path, {})
         if isinstance(data, dict) and not opportunity_results_have_content(data):
             body = _opportunity_markdown_zero_result(data)
             return f"{prefix}{body}" if prefix else body
+    elif json_path.is_file():
+        # Presence alone ≠ usable — do not prefer a calm twin or invent quiet.
+        body = "# nothing current · 0 · damaged"
+        return f"{prefix}{body}" if prefix else body
 
     txt = path.with_suffix(".txt") if path.suffix.lower() == ".json" else path
     if txt.is_file():
@@ -1286,7 +1296,8 @@ def opportunities_markdown(
     refuse bool invent (``[:15]`` / ``[:12000]`` peers). Empty Total speaks
     Screener ``nothing current · quiet|incomplete`` (+ incomplete missing
     share / vs present — tradermonty #1018/#969 peer). Empty usable JSON
-    wins over a calm ``.txt`` twin so Workspace cannot hide ZERO_RESULT
+    wins over a calm ``.txt`` twin so Workspace cannot hide ZERO_RESULT;
+    unusable/damaged JSON also refuses the twin and speaks ``damaged``
     (xang1234 #885 refuse-quiet-empty + portfolio AI).
     """
     _check_key(x_api_key)
