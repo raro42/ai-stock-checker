@@ -590,6 +590,36 @@ def _safe_chart_cache_token(raw: str) -> str | None:
     return text
 
 
+def _normalize_chart_cache_symbol(raw: object) -> str:
+    """Share-class alias normalize for chart_bars identity (BRK.B ≡ BRK-B).
+
+    tradermonty #1025 FTD snapshot CSV symbol column: compare after
+    upper + ``.``→``-`` so basename/path alone cannot invent another
+    name's history. Display only / cache refuse — not a gate.
+    """
+    return str(raw or "").strip().upper().replace(".", "-")
+
+
+def _chart_cache_symbol_matches(cached_symbol: object, requested: str) -> bool:
+    """True when chart_bars JSON ``symbol`` may serve ``requested``.
+
+    tradermonty #1025: mismatched identity → treat file as missing (do
+    not serve ``QQQ`` rows as ``^GSPC`` / ``MSFT`` as ``AAPL``). Blank /
+    missing ``symbol`` counts as the requested name (legacy caches +
+    #1025 blank CSV cell). Non-string refuse. Dot/dash aliases match.
+    """
+    if cached_symbol is None:
+        return True
+    if not isinstance(cached_symbol, str):
+        return False
+    cell = cached_symbol.strip()
+    if not cell:
+        return True
+    return _normalize_chart_cache_symbol(cell) == _normalize_chart_cache_symbol(
+        requested
+    )
+
+
 def _cache_path(
     data_dir: Path, symbol: str, interval: str = "1d"
 ) -> Path | None:
@@ -3076,9 +3106,18 @@ def fetch_price_history(
     cached = _load_json(path, {})
     # Intraday moves faster — shorter cache TTL.
     max_age = 45 * 60 if interval != "1d" else 6 * 3600
-    parsed = _parse_chart_points(cached.get("points"))
-    cleaned = _dedupe_daily_chart_points(parsed, interval=interval)
-    fetched_at = _coerce_chart_fetched_at(cached.get("fetched_at"))
+    # tradermonty #1025: basename alone ≠ identity — refuse wrong-symbol
+    # JSON (serve as missing, not as the requested name's history).
+    cached_sym = cached.get("symbol") if isinstance(cached, dict) else None
+    symbol_ok = _chart_cache_symbol_matches(cached_sym, symbol)
+    if symbol_ok:
+        parsed = _parse_chart_points(cached.get("points"))
+        cleaned = _dedupe_daily_chart_points(parsed, interval=interval)
+        fetched_at = _coerce_chart_fetched_at(cached.get("fetched_at"))
+    else:
+        parsed = []
+        cleaned = []
+        fetched_at = None
 
     def _write_cache(
         points: list[dict[str, Any]],
@@ -3104,7 +3143,8 @@ def fetch_price_history(
         # Persist honest series when read-side collapse dropped phantoms
         # (xang1234 #847 keep cache keys consistent after repair).
         # Keep any empty-live stamp already on disk (TTL hit ≠ new preserve).
-        if len(points) >= len(parsed) or fetched_at is None:
+        # Never rewrite under a mismatched identity (treat as missing).
+        if not symbol_ok or len(points) >= len(parsed) or fetched_at is None:
             return
         kept = cached.get("empty_live_kept_at") if isinstance(cached, dict) else None
         kept_s = (
@@ -3126,7 +3166,7 @@ def fetch_price_history(
         )
 
     if (
-        cached.get("symbol") == symbol
+        symbol_ok
         and cached.get("interval", "1d") == interval
         and cleaned
         and fetched_at is not None

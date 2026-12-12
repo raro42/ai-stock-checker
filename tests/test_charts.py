@@ -3105,6 +3105,64 @@ def test_chart_cache_path_stays_under_chart_bars(tmp_path: Path):
     assert fetch_price_history("", tmp_path, live=False) == []
 
 
+def test_chart_cache_refuses_wrong_symbol_identity(tmp_path: Path, monkeypatch):
+    """tradermonty #1025: AAPL.json holding MSFT rows → treat as missing."""
+    from openbb_backend.charts import (
+        _chart_cache_symbol_matches,
+        _normalize_chart_cache_symbol,
+        fetch_price_history,
+    )
+
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    assert _normalize_chart_cache_symbol("brk.b") == "BRK-B"
+    assert _chart_cache_symbol_matches("BRK.B", "BRK-B") is True
+    assert _chart_cache_symbol_matches("brk-b", "BRK.B") is True
+    assert _chart_cache_symbol_matches("", "AAPL") is True
+    assert _chart_cache_symbol_matches(None, "AAPL") is True
+    assert _chart_cache_symbol_matches("MSFT", "AAPL") is False
+    assert _chart_cache_symbol_matches(True, "AAPL") is False  # type: ignore[arg-type]
+
+    cache = tmp_path / "chart_bars"
+    cache.mkdir()
+    pts = [{"t": "2026-07-01T00:00:00Z", "close": 100.0}]
+    # Basename says AAPL but payload names MSFT — refuse quiet wrong history.
+    (cache / "AAPL.json").write_text(
+        json.dumps(
+            {
+                "symbol": "MSFT",
+                "interval": "1d",
+                "fetched_at": 9e12,
+                "points": pts,
+            }
+        )
+    )
+    assert fetch_price_history("AAPL", tmp_path, live=False) == []
+    # Blank symbol cell still serves (legacy + #1025 blank CSV cell).
+    (cache / "AAPL.json").write_text(
+        json.dumps(
+            {
+                "symbol": "  ",
+                "interval": "1d",
+                "fetched_at": 9e12,
+                "points": pts,
+            }
+        )
+    )
+    assert fetch_price_history("AAPL", tmp_path, live=False) == pts
+    # Dot/dash share-class alias still hits.
+    (cache / "BRK-B.json").write_text(
+        json.dumps(
+            {
+                "symbol": "BRK.B",
+                "interval": "1d",
+                "fetched_at": 9e12,
+                "points": pts,
+            }
+        )
+    )
+    assert fetch_price_history("BRK-B", tmp_path, live=False) == pts
+
+
 def _age_chart_cache(path: Path, days: int) -> None:
     ts = (datetime.now() - timedelta(days=days)).timestamp()
     os.utime(path, (ts, ts))
