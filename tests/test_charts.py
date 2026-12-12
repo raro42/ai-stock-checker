@@ -3163,6 +3163,65 @@ def test_chart_cache_refuses_wrong_symbol_identity(tmp_path: Path, monkeypatch):
     assert fetch_price_history("BRK-B", tmp_path, live=False) == pts
 
 
+def test_chart_cache_refuses_wrong_interval_identity(tmp_path: Path, monkeypatch):
+    """tradermonty #1025 peer: 15m path holding 1d rows → treat as missing."""
+    from openbb_backend.charts import (
+        _chart_cache_interval_matches,
+        _normalize_chart_cache_interval,
+        fetch_price_history,
+    )
+
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    assert _normalize_chart_cache_interval("daily") == "1d"
+    assert _normalize_chart_cache_interval("1H") == "60m"
+    assert _chart_cache_interval_matches("1d", "daily") is True
+    assert _chart_cache_interval_matches("60m", "1h") is True
+    assert _chart_cache_interval_matches("", "15m") is True
+    assert _chart_cache_interval_matches(None, "15m") is True
+    assert _chart_cache_interval_matches("1d", "15m") is False
+    assert _chart_cache_interval_matches(True, "1d") is False  # type: ignore[arg-type]
+
+    cache = tmp_path / "chart_bars"
+    cache.mkdir()
+    pts = [{"t": "2026-07-01T00:00:00Z", "close": 100.0}]
+    # Path says 15m but payload names 1d — refuse quiet wrong cadence.
+    (cache / "AAPL_15m.json").write_text(
+        json.dumps(
+            {
+                "symbol": "AAPL",
+                "interval": "1d",
+                "fetched_at": 9e12,
+                "points": pts,
+            }
+        )
+    )
+    assert fetch_price_history("AAPL", tmp_path, live=False, interval="15m") == []
+    # Blank interval cell still serves (legacy omit / blank).
+    (cache / "AAPL_15m.json").write_text(
+        json.dumps(
+            {
+                "symbol": "AAPL",
+                "interval": "  ",
+                "fetched_at": 9e12,
+                "points": pts,
+            }
+        )
+    )
+    assert fetch_price_history("AAPL", tmp_path, live=False, interval="15m") == pts
+    # Daily alias still hits on the daily path.
+    (cache / "AAPL.json").write_text(
+        json.dumps(
+            {
+                "symbol": "AAPL",
+                "interval": "daily",
+                "fetched_at": 9e12,
+                "points": pts,
+            }
+        )
+    )
+    assert fetch_price_history("AAPL", tmp_path, live=False, interval="1d") == pts
+
+
 def _age_chart_cache(path: Path, days: int) -> None:
     ts = (datetime.now() - timedelta(days=days)).timestamp()
     os.utime(path, (ts, ts))

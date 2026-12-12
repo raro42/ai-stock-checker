@@ -620,6 +620,42 @@ def _chart_cache_symbol_matches(cached_symbol: object, requested: str) -> bool:
     )
 
 
+def _normalize_chart_cache_interval(raw: object) -> str:
+    """Normalize chart_bars interval identity (``1d``≡``daily``, ``60m``≡``1h``).
+
+    tradermonty #1025 peer after symbol: path token alone cannot invent
+    another cadence's bars. Display / cache refuse — not a gate.
+    """
+    text = str(raw or "").strip().lower()
+    if text in {"1d", "d", "day", "daily"}:
+        return "1d"
+    if text in {"60m", "1h", "60min", "60mins"}:
+        return "60m"
+    return text
+
+
+def _chart_cache_interval_matches(
+    cached_interval: object, requested: str
+) -> bool:
+    """True when chart_bars JSON ``interval`` may serve ``requested``.
+
+    Wrong cadence → treat file as missing (do not empty-live-preserve
+    ``1d`` rows under a ``15m`` request or vice versa). Blank / missing
+    ``interval`` counts as the requested cadence (legacy daily caches).
+    Non-string refuse. Daily / hourly aliases match.
+    """
+    if cached_interval is None:
+        return True
+    if not isinstance(cached_interval, str):
+        return False
+    cell = cached_interval.strip()
+    if not cell:
+        return True
+    return _normalize_chart_cache_interval(
+        cell
+    ) == _normalize_chart_cache_interval(requested)
+
+
 def _cache_path(
     data_dir: Path, symbol: str, interval: str = "1d"
 ) -> Path | None:
@@ -3107,10 +3143,14 @@ def fetch_price_history(
     # Intraday moves faster — shorter cache TTL.
     max_age = 45 * 60 if interval != "1d" else 6 * 3600
     # tradermonty #1025: basename alone ≠ identity — refuse wrong-symbol
-    # JSON (serve as missing, not as the requested name's history).
+    # / wrong-interval JSON (serve as missing, not as the requested
+    # name's history or another cadence's bars via empty-live preserve).
     cached_sym = cached.get("symbol") if isinstance(cached, dict) else None
+    cached_iv = cached.get("interval") if isinstance(cached, dict) else None
     symbol_ok = _chart_cache_symbol_matches(cached_sym, symbol)
-    if symbol_ok:
+    interval_ok = _chart_cache_interval_matches(cached_iv, interval)
+    identity_ok = symbol_ok and interval_ok
+    if identity_ok:
         parsed = _parse_chart_points(cached.get("points"))
         cleaned = _dedupe_daily_chart_points(parsed, interval=interval)
         fetched_at = _coerce_chart_fetched_at(cached.get("fetched_at"))
@@ -3144,7 +3184,7 @@ def fetch_price_history(
         # (xang1234 #847 keep cache keys consistent after repair).
         # Keep any empty-live stamp already on disk (TTL hit ≠ new preserve).
         # Never rewrite under a mismatched identity (treat as missing).
-        if not symbol_ok or len(points) >= len(parsed) or fetched_at is None:
+        if not identity_ok or len(points) >= len(parsed) or fetched_at is None:
             return
         kept = cached.get("empty_live_kept_at") if isinstance(cached, dict) else None
         kept_s = (
@@ -3166,8 +3206,7 @@ def fetch_price_history(
         )
 
     if (
-        symbol_ok
-        and cached.get("interval", "1d") == interval
+        identity_ok
         and cleaned
         and fetched_at is not None
         and (time.time() - fetched_at) < max_age
