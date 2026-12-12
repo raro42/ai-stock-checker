@@ -2067,6 +2067,7 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert h["thin_shards_vs_ok_delta_severity"] == "thin"
     assert h["thin_shards_vs_ok_lean_vs_delta"] == "align · thin"
     assert h["thin_shards_vs_ok_lean_vs_delta_warn"] is False
+    assert h["thin_shards_vs_ok_delta_lead"] == ""
 
     # Ghost-only holdings → sentinel (not calm cash-only [])
     (tmp_path / "portfolio.json").write_text(
@@ -2310,7 +2311,7 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     assert both_h["trades_status"] == "thin"
     assert both_h["holdings_status"] == "thin"
     assert both_h["thin_shards"] == (
-        "thin shards align · both thin · hot · 2/2 · vs 0 ok · thin · 0% · thin vs ok align · hot|thin · Δ wide · +100pp · lean vs Δ align · wide"
+        "thin shards align · both thin · hot · 2/2 · vs 0 ok · thin · 0% · thin vs ok align · hot|thin · Δ wide · +100pp · lean vs Δ align · wide · Δ lead · thin"
     )
     assert both_h["thin_shards_warn"] is True
     assert both_h["thin_shards_n"] == 2
@@ -2321,11 +2322,12 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     assert both_h["thin_shards_ok_share_severity"] == "thin"
     assert both_h["thin_shards_vs_ok_lean"] == "thin vs ok align · hot|thin"
     assert both_h["thin_shards_vs_ok_lean_warn"] is False
-    # 100−0 = +100pp → wide; adverse hot|thin + wide warns.
+    # 100−0 = +100pp → wide; adverse hot|thin + wide warns; lead thin.
     assert both_h["thin_shards_vs_ok_delta_pp"] == 100
     assert both_h["thin_shards_vs_ok_delta_severity"] == "wide"
     assert both_h["thin_shards_vs_ok_lean_vs_delta"] == "align · wide"
     assert both_h["thin_shards_vs_ok_lean_vs_delta_warn"] is True
+    assert both_h["thin_shards_vs_ok_delta_lead"] == "thin"
 
 
 def test_desk_scan_log_mode_a_account_preserve(tmp_path: Path, monkeypatch):

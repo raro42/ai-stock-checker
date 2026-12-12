@@ -248,6 +248,8 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     assert g["thin_shards_vs_ok_delta_severity"] == "thin"
     assert g["thin_shards_vs_ok_lean_vs_delta"] == "align · thin"
     assert g["thin_shards_vs_ok_lean_vs_delta_warn"] is False
+    # 0pp → thin-shards Δ lead silent.
+    assert g["thin_shards_vs_ok_delta_lead"] == ""
     assert g["lean"] == (
         "skipped vs usable clash · skipped hot · usable ok"
         " · Δ thin · 0pp · lean vs Δ align · thin"
@@ -314,6 +316,7 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     assert clean["thin_shards_vs_ok_delta_severity"] == ""
     assert clean["thin_shards_vs_ok_lean_vs_delta"] == ""
     assert clean["thin_shards_vs_ok_lean_vs_delta_warn"] is False
+    assert clean["thin_shards_vs_ok_delta_lead"] == ""
     assert clean["line"] == "ledger ok"
 
     # Short refuse owns ≤0 — do not double-label as skipped.

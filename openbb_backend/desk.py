@@ -5178,9 +5178,11 @@ def build_ledger_health(
     N/2`` so absolute trades thin / skipped holdings alone cannot hide
     dual vs sole partial shards or whether one of two shard slots or both
     are thin, plus thin vs ok lean + share Δ so lean alone cannot hide
-    thin%−ok% (Mode A Δ size moods / desk vs open + Yahoo missing share +
-    OpenBB ``/health`` peer). Missing both files stays silent. Not an
-    entry gate.
+    thin%−ok%, plus ``Δ lead · thin|ok`` when lean vs Δ spoke with a
+    non-zero wide|thin Δ so signed ±pp alone cannot hide which shard
+    sleeve owns the spread (Mode A Δ size moods / desk vs open + Yahoo
+    missing share + OpenBB ``/health`` peer). Missing both files stays
+    silent. Not an entry gate.
     """
     from stock_checker.portfolio import (
         count_skipped_holdings,
@@ -5244,6 +5246,7 @@ def build_ledger_health(
         "thin_shards_vs_ok_delta_severity": "",
         "thin_shards_vs_ok_lean_vs_delta": "",
         "thin_shards_vs_ok_lean_vs_delta_warn": False,
+        "thin_shards_vs_ok_delta_lead": "",
         "n_book": 0,
         "short_share_pct": None,
         "short_share_severity": "",
@@ -5337,6 +5340,7 @@ def build_ledger_health(
     thin_shards_vs_ok_delta_severity = ""
     thin_shards_vs_ok_lean_vs_delta = ""
     thin_shards_vs_ok_lean_vs_delta_warn = False
+    thin_shards_vs_ok_delta_lead = ""
     n_book = 0
     short_share_pct: float | None = None
     short_share_severity = ""
@@ -5662,6 +5666,7 @@ def build_ledger_health(
         thin_shards_vs_ok_delta_severity,
         thin_shards_vs_ok_lean_vs_delta,
         thin_shards_vs_ok_lean_vs_delta_warn,
+        thin_shards_vs_ok_delta_lead,
     ) = ledger_thin_shards_bit(trades_mood_st, holdings_mood_st)
     if thin_shards:
         lean = f"{lean} · {thin_shards}" if lean else thin_shards
@@ -5741,6 +5746,7 @@ def build_ledger_health(
         "thin_shards_vs_ok_lean_vs_delta_warn": (
             thin_shards_vs_ok_lean_vs_delta_warn
         ),
+        "thin_shards_vs_ok_delta_lead": thin_shards_vs_ok_delta_lead,
         "n_book": n_book,
         "short_share_pct": short_share_pct,
         "short_share_severity": short_share_severity,

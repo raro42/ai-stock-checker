@@ -674,6 +674,38 @@ def ledger_thin_shards_vs_ok_delta(
     return raw, "", "clash · lean · Δ mid", True
 
 
+def ledger_thin_shards_vs_ok_delta_lead(
+    delta_pp: Any,
+    delta_severity: Any,
+    *,
+    lean_vs_delta: Any = "",
+) -> str:
+    """Name which slot owns a spoken thin vs ok Δ (display only).
+
+    When lean vs Δ already spoke with a Δ (wide|thin) and ±pp ≠ 0,
+    positive ``thin% − ok%`` → ``thin``; negative → ``ok``. Mid-Δ clash /
+    0pp stay silent. Signed pp alone hid which shard sleeve owns the
+    spread (Mode A missing vs ready Δ lead / Screener missing vs present /
+    skipped vs usable Δ lead + portfolio AI speak-both-sides + xang1234).
+    Refuse bool ``delta_pp`` — ``True→1pp`` must not invent lead. Returns
+    ``thin|ok`` / ``\"\"``. Not a gate.
+    """
+    if not str(lean_vs_delta or "").startswith("align ·"):
+        return ""
+    if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    # Refuse bool — float(True)→1.0 cannot invent Δ lead · thin.
+    if isinstance(delta_pp, bool):
+        return ""
+    try:
+        pp = float(delta_pp)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return ""
+    if pp != pp or pp == 0:  # NaN or zero
+        return ""
+    return "thin" if pp > 0 else "ok"
+
+
 def ledger_thin_shards_bit(
     trades_status: Any,
     holdings_status: Any,
@@ -692,20 +724,23 @@ def ledger_thin_shards_bit(
     str,
     str,
     bool,
+    str,
 ]:
-    """Mood + ownership share + vs-ok remainder + severity lean + share Δ.
+    """Mood + ownership share + vs-ok remainder + severity lean + share Δ + Δ lead.
 
     Returns ``(bit, warn, n_thin, share_pct, share_severity, n_ok, ok_pct,
     ok_severity, lean, lean_warn, delta_pp, delta_severity, lean_vs_delta,
-    lean_vs_delta_warn)``. Share appends `` · hot|quiet · N/2`` (or mid
-    `` · N/2``) then `` · vs N ok · …`` onto the mood bit when mood already
-    spoke; lean appends `` · thin vs ok align|clash · …`` when both share
-    severity bands already spoke; share Δ appends `` · Δ wide|thin · ±Npp``
-    + `` · lean vs Δ align|clash · …`` when lean already spoke — absolute
-    dual/sole labels alone hid ownership, thin% alone hid usable ok
-    remainder, share labels alone hid severity agreement, and lean alone
-    hid thin%−ok% spread. Warn if mood, thin share, ok share, lean, or
-    lean-vs-Δ warns.
+    lean_vs_delta_warn, delta_lead)``. Share appends `` · hot|quiet · N/2``
+    (or mid `` · N/2``) then `` · vs N ok · …`` onto the mood bit when mood
+    already spoke; lean appends `` · thin vs ok align|clash · …`` when both
+    share severity bands already spoke; share Δ appends
+    `` · Δ wide|thin · ±Npp`` + `` · lean vs Δ align|clash · …`` when lean
+    already spoke; Δ lead appends `` · Δ lead · thin|ok`` when lean vs Δ
+    spoke with a non-zero wide|thin Δ — absolute dual/sole labels alone hid
+    ownership, thin% alone hid usable ok remainder, share labels alone hid
+    severity agreement, lean alone hid thin%−ok% spread, and signed ±pp
+    alone hid which sleeve owns the spread. Warn if mood, thin share, ok
+    share, lean, or lean-vs-Δ warns.
     """
     mood, mood_warn = ledger_thin_shards_mood(trades_status, holdings_status)
     n, pct, severity, share_warn = ledger_thin_shards_share(
@@ -719,6 +754,9 @@ def ledger_thin_shards_bit(
         ledger_thin_shards_vs_ok_delta(
             pct, ok_pct, lean_bit=lean
         )
+    )
+    delta_lead = ledger_thin_shards_vs_ok_delta_lead(
+        delta_pp, delta_sev, lean_vs_delta=lean_vs_delta
     )
     if not mood:
         return (
@@ -736,6 +774,7 @@ def ledger_thin_shards_bit(
             "",
             "",
             False,
+            "",
         )
     if n > 0 and pct is not None:
         share_bit = f"{n}/{LEDGER_THIN_SHARDS_N}"
@@ -751,6 +790,8 @@ def ledger_thin_shards_bit(
                 mood = f"{mood} · Δ {delta_sev} · {sign}pp"
             if lean_vs_delta:
                 mood = f"{mood} · lean vs Δ {lean_vs_delta}"
+            if delta_lead:
+                mood = f"{mood} · Δ lead · {delta_lead}"
     return (
         mood,
         bool(
@@ -772,6 +813,7 @@ def ledger_thin_shards_bit(
         delta_sev,
         lean_vs_delta,
         lean_vs_delta_warn,
+        delta_lead,
     )
 
 

@@ -343,6 +343,7 @@ def test_count_skipped_holdings_ghost_null_qty():
         ledger_thin_shards_ok_share,
         ledger_thin_shards_share,
         ledger_thin_shards_vs_ok_delta,
+        ledger_thin_shards_vs_ok_delta_lead,
         ledger_thin_shards_vs_ok_lean,
         positions_with_skipped_label,
         skipped_holdings_share,
@@ -546,7 +547,23 @@ def test_count_skipped_holdings_ghost_null_qty():
         45,
         lean_bit="thin vs ok clash · thin hot · ok ok",
     ) == (10, "", "clash · lean · Δ mid", True)
-    # Sole thin: hot + mid ok → clash; 0pp → thin Δ; both thin → wide Δ.
+    # Δ lead: signed ±pp alone hid which sleeve owns the spread.
+    assert ledger_thin_shards_vs_ok_delta_lead(
+        0, "thin", lean_vs_delta="align · thin"
+    ) == ""
+    assert ledger_thin_shards_vs_ok_delta_lead(
+        100, "wide", lean_vs_delta="align · wide"
+    ) == "thin"
+    assert ledger_thin_shards_vs_ok_delta_lead(
+        -100, "wide", lean_vs_delta="align · wide"
+    ) == "ok"
+    assert ledger_thin_shards_vs_ok_delta_lead(
+        True, "wide", lean_vs_delta="align · wide"
+    ) == ""
+    assert ledger_thin_shards_vs_ok_delta_lead(
+        100, "wide", lean_vs_delta="clash · lean · Δ mid"
+    ) == ""
+    # Sole thin: hot + mid ok → clash; 0pp → thin Δ (no lead); both thin → wide + lead thin.
     assert ledger_thin_shards_bit("thin", "ok") == (
         "thin shards clash · trades thin · holdings ok · hot · 1/2"
         " · vs 1 ok · 50% · thin vs ok clash · thin hot · ok ok"
@@ -564,11 +581,12 @@ def test_count_skipped_holdings_ghost_null_qty():
         "thin",
         "align · thin",
         False,
+        "",
     )
     assert ledger_thin_shards_bit("thin", "thin") == (
         "thin shards align · both thin · hot · 2/2 · vs 0 ok · thin · 0%"
         " · thin vs ok align · hot|thin"
-        " · Δ wide · +100pp · lean vs Δ align · wide",
+        " · Δ wide · +100pp · lean vs Δ align · wide · Δ lead · thin",
         True,
         2,
         100.0,
@@ -582,6 +600,7 @@ def test_count_skipped_holdings_ghost_null_qty():
         "wide",
         "align · wide",
         True,
+        "thin",
     )
     assert ledger_thin_shards_bit("ok", "ok") == (
         "",
@@ -598,6 +617,7 @@ def test_count_skipped_holdings_ghost_null_qty():
         "",
         "",
         False,
+        "",
     )
     # Bool lean refuse — True must not unlock Δ; empty lean silent.
     assert skipped_holdings_vs_usable_delta(50, 50, lean_bit=True) == (
