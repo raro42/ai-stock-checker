@@ -338,6 +338,7 @@ def test_count_skipped_holdings_ghost_null_qty():
     from stock_checker.portfolio import (
         count_skipped_holdings,
         holding_qty_is_quiet_zero,
+        ledger_thin_shards_mood,
         positions_with_skipped_label,
         skipped_holdings_share,
         skipped_holdings_usable_share,
@@ -461,6 +462,24 @@ def test_count_skipped_holdings_ghost_null_qty():
     assert skipped_holdings_vs_usable_lean("", "") == ("", False)
     assert skipped_holdings_vs_usable_lean(True, "thin") == ("", False)
     assert skipped_holdings_vs_usable_lean("hot", False) == ("", False)
+    # Thin-shards mood: dual partial / sole / calm / missing / bool refuse.
+    assert ledger_thin_shards_mood("thin", "thin") == (
+        "thin shards align · both thin",
+        True,
+    )
+    assert ledger_thin_shards_mood("thin", "ok") == (
+        "thin shards clash · trades thin · holdings ok",
+        True,
+    )
+    assert ledger_thin_shards_mood("ok", "thin") == (
+        "thin shards clash · holdings thin · trades ok",
+        True,
+    )
+    assert ledger_thin_shards_mood("ok", "ok") == ("", False)
+    assert ledger_thin_shards_mood("missing", "thin") == ("", False)
+    assert ledger_thin_shards_mood("thin", "damaged") == ("", False)
+    assert ledger_thin_shards_mood(True, "thin") == ("", False)
+    assert ledger_thin_shards_mood("thin", False) == ("", False)
     # Bool lean refuse — True must not unlock Δ; empty lean silent.
     assert skipped_holdings_vs_usable_delta(50, 50, lean_bit=True) == (
         None,

@@ -2046,6 +2046,12 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert h["holdings_skipped_vs_usable_lean_vs_delta_warn"] is False
     assert h["holdings_skipped_vs_usable_delta_lead"] == ""
     assert h["holdings_skipped_vs_usable_delta_lead_size"] is None
+    # Empty trades.jsonl is ok — sole holdings thin must speak clash (not silent).
+    assert h["trades_status"] == "ok"
+    assert h["thin_shards"] == (
+        "thin shards clash · holdings thin · trades ok"
+    )
+    assert h["thin_shards_warn"] is True
 
     # Ghost-only holdings → sentinel (not calm cash-only [])
     (tmp_path / "portfolio.json").write_text(
@@ -2119,6 +2125,8 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert clean_h["holdings_skipped_vs_usable_lean_vs_delta"] == ""
     assert clean_h["holdings_skipped_vs_usable_delta_lead"] == ""
     assert clean_h["holdings_skipped_vs_usable_delta_lead_size"] is None
+    assert clean_h["thin_shards"] == ""
+    assert clean_h["thin_shards_warn"] is False
 
     # Named Mode A parity
     anna = tmp_path / "accounts" / "anna"
@@ -2216,7 +2224,13 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     thin_h = client.get("/health").json()
     assert thin_h["ledger_status"] == "ok"
     assert thin_h["trades_status"] == "thin"
+    assert thin_h["holdings_status"] == "ok"
     assert "ledger thin" in thin_h["ledger"]
+    # Sole trades thin must speak clash (holdings ok cannot hide fills partial).
+    assert thin_h["thin_shards"] == (
+        "thin shards clash · trades thin · holdings ok"
+    )
+    assert thin_h["thin_shards_warn"] is True
 
     # Named Mode A parity
     anna = tmp_path / "accounts" / "anna"
@@ -2238,6 +2252,29 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     anna_h = client.get("/health?account=anna").json()
     assert anna_h["account"] == "anna"
     assert anna_h["trades_status"] == "thin"
+    assert anna_h["thin_shards"] == (
+        "thin shards clash · trades thin · holdings ok"
+    )
+    assert anna_h["thin_shards_warn"] is True
+
+    # Dual thin: trades junk + ghost lot → align · both thin.
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 9000,
+                "holdings": {"AAPL": 1, "GHOST": None},
+                "avg_buy_price": {"AAPL": 100, "GHOST": 10},
+                "total_fees_paid": 1,
+            }
+        ),
+        encoding="utf-8",
+    )
+    both_h = client.get("/health").json()
+    assert both_h["trades_status"] == "thin"
+    assert both_h["holdings_status"] == "thin"
+    assert both_h["thin_shards"] == "thin shards align · both thin"
+    assert both_h["thin_shards_warn"] is True
 
 
 def test_desk_scan_log_mode_a_account_preserve(tmp_path: Path, monkeypatch):

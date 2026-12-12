@@ -5172,10 +5172,16 @@ def build_ledger_health(
     When lean vs Δ already spoke with a non-zero Δ, also speak
     ``Δ lead · skipped|usable`` so signed ±pp alone cannot hide which
     open-lot claim sleeve owns the spread (Mode A / Screener / short↔long
-    Δ lead peer). Missing both files stays silent. Not an entry gate.
+    Δ lead peer). When trades + holdings thin statuses are both known
+    (``ok``/``thin``), also speak ``thin shards align · both thin`` /
+    ``clash · trades|holdings thin · … ok`` so absolute trades thin /
+    skipped holdings alone cannot hide dual vs sole partial shards
+    (Mode A Δ size moods / desk vs open + OpenBB ``/health`` peer).
+    Missing both files stays silent. Not an entry gate.
     """
     from stock_checker.portfolio import (
         count_skipped_holdings,
+        ledger_thin_shards_mood,
         readable_book_symbol_count,
         skipped_holdings_share,
         skipped_holdings_share_suffix,
@@ -5221,6 +5227,8 @@ def build_ledger_health(
         "holdings_skipped_vs_usable_delta_lead_size": None,
         "holdings_skipped_vs_usable_delta_lead_size_louder_pct": None,
         "holdings_skipped_vs_usable_delta_lead_size_quieter_pct": None,
+        "thin_shards": "",
+        "thin_shards_warn": False,
         "n_book": 0,
         "short_share_pct": None,
         "short_share_severity": "",
@@ -5300,6 +5308,8 @@ def build_ledger_health(
     holdings_skipped_vs_usable_delta_lead_size_quieter_pct: float | None = (
         None
     )
+    thin_shards = ""
+    thin_shards_warn = False
     n_book = 0
     short_share_pct: float | None = None
     short_share_severity = ""
@@ -5593,6 +5603,31 @@ def build_ledger_health(
             )
             problems.append(skip_label)
 
+    # Map desk shard states → OpenBB health ok/thin vocabulary for dual mood.
+    if trades_state == "thin":
+        trades_mood_st = "thin"
+    elif trades_state in ("malformed", "unreadable", "missing"):
+        trades_mood_st = (
+            "missing" if trades_state == "missing" else "damaged"
+        )
+    else:
+        trades_mood_st = "ok"
+    if port_state in ("malformed", "unreadable", "missing"):
+        holdings_mood_st = (
+            "missing" if port_state == "missing" else "damaged"
+        )
+    elif holdings_skipped > 0:
+        holdings_mood_st = "thin"
+    else:
+        holdings_mood_st = "ok"
+    thin_shards, thin_shards_warn = ledger_thin_shards_mood(
+        trades_mood_st, holdings_mood_st
+    )
+    if thin_shards:
+        lean = f"{lean} · {thin_shards}" if lean else thin_shards
+        if thin_shards_warn:
+            lean_warn = True
+
     if severity == "ok":
         line = "ledger ok"
     else:
@@ -5650,6 +5685,8 @@ def build_ledger_health(
         "holdings_skipped_vs_usable_delta_lead_size_quieter_pct": (
             holdings_skipped_vs_usable_delta_lead_size_quieter_pct
         ),
+        "thin_shards": thin_shards,
+        "thin_shards_warn": thin_shards_warn,
         "n_book": n_book,
         "short_share_pct": short_share_pct,
         "short_share_severity": short_share_severity,

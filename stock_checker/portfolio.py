@@ -454,6 +454,35 @@ def skipped_holdings_vs_usable_delta_lead_size(
     return round(louder / quieter, 2), louder, quieter
 
 
+def ledger_thin_shards_mood(
+    trades_status: Any,
+    holdings_status: Any,
+) -> tuple[str, bool]:
+    """Trades vs holdings thin agree/clash (display only).
+
+    Absolute ``trades_status`` / ``holdings_status`` alone hid whether both
+    shards are partial or only one is (Mode A Δ size moods / desk vs open
+    mood + portfolio AI speak-both-sides + xang1234 refuse-quiet-clean-
+    publish after skipped-holdings left dual thin unlabeled). Compares only
+    ``ok``/``thin``; missing/damaged stay on their own fields. Returns
+    ``(bit, warn)`` — empty when silent; warn whenever any thin spoke.
+    Refuse bool statuses. Not a gate.
+    """
+    if isinstance(trades_status, bool) or isinstance(holdings_status, bool):
+        return "", False
+    trades = str(trades_status or "").strip().casefold()
+    holdings = str(holdings_status or "").strip().casefold()
+    if trades not in {"ok", "thin"} or holdings not in {"ok", "thin"}:
+        return "", False
+    if trades == "ok" and holdings == "ok":
+        return "", False
+    if trades == "thin" and holdings == "thin":
+        return "thin shards align · both thin", True
+    if trades == "thin":
+        return "thin shards clash · trades thin · holdings ok", True
+    return "thin shards clash · holdings thin · trades ok", True
+
+
 def skipped_holdings_share_suffix(
     n_skipped: Any,
     n_usable: Any,

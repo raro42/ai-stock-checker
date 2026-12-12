@@ -64,6 +64,7 @@ from stock_checker.opportunity_archive import (
 from stock_checker.portfolio import (
     count_skipped_holdings,
     fill_price_ok,
+    ledger_thin_shards_mood,
     long_only_quantity_ok,
     positions_with_skipped_label,
     skipped_holdings_share_suffix,
@@ -1536,20 +1537,27 @@ def health(account: str = Query(default="")):
     lean (``holdings_skipped_vs_usable_lean``) + share Δ
     (``holdings_skipped_vs_usable_delta_*`` / ``lean_vs_delta``) + Δ lead
     (``holdings_skipped_vs_usable_delta_lead``) + Δ lead size
-    (``holdings_skipped_vs_usable_delta_lead_size`` / louder|quieter %) so
+    (``holdings_skipped_vs_usable_delta_lead_size`` / louder|quieter %) +
+    thin-shards mood (``thin_shards`` / ``thin_shards_warn``) so
     ``ledger_status=ok`` cannot hide null-qty ghost lots, that absolute K ≠
     ownership of the open-lot claim set, that skipped% alone hid usable lots,
     that share labels alone hid severity agreement, that lean alone hid
     skipped%−usable% spread, that signed ±pp alone hid which sleeve owns
-    the spread, or that lead name alone hid how many times louder owns
-    quieter (trades thin peer; Mode A vs ready lean/Δ / Δ lead / Δ lead size /
-    Screener vs present; portfolio AI speak-both-sides).
+    the spread, that lead name alone hid how many times louder owns quieter,
+    or that absolute ``trades_status`` / ``holdings_status`` alone hid whether
+    both shards are partial or only one is (Mode A Δ size moods / desk vs
+    open; Screener vs present; portfolio AI speak-both-sides).
     Opportunities / scan archive stay shared (not reported here).
     """
     aid = _normalize_widget_account(account)
     book = _widget_ledger_dir(aid)
     ledger = build_ledger_health(book)
     ledger_ok = _widget_ledger_file_status(aid) == "ok"
+    trades_st = _widget_trades_file_status(aid)
+    holdings_st = _widget_holdings_status(aid)
+    thin_shards, thin_shards_warn = ledger_thin_shards_mood(
+        trades_st, holdings_st
+    )
     out: Dict[str, Any] = {
         "ok": True,
         "time": datetime.utcnow().isoformat() + "Z",
@@ -1557,8 +1565,10 @@ def health(account: str = Query(default="")):
         "ledger": ledger.get("line") or "ledger none",
         "ledger_severity": ledger.get("severity") or "",
         "ledger_status": _widget_ledger_file_status(aid),
-        "trades_status": _widget_trades_file_status(aid),
-        "holdings_status": _widget_holdings_status(aid),
+        "trades_status": trades_st,
+        "holdings_status": holdings_st,
+        "thin_shards": thin_shards,
+        "thin_shards_warn": thin_shards_warn,
         "holdings_skipped": int(ledger.get("holdings_skipped") or 0)
         if ledger_ok
         else 0,
