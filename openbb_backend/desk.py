@@ -5177,7 +5177,8 @@ def build_ledger_health(
     ``clash · trades|holdings thin · … ok`` + ownership `` · hot|quiet ·
     N/2`` so absolute trades thin / skipped holdings alone cannot hide
     dual vs sole partial shards or whether one of two shard slots or both
-    are thin (Mode A Δ size moods / desk vs open + Yahoo missing share +
+    are thin, plus thin vs ok lean + share Δ so lean alone cannot hide
+    thin%−ok% (Mode A Δ size moods / desk vs open + Yahoo missing share +
     OpenBB ``/health`` peer). Missing both files stays silent. Not an
     entry gate.
     """
@@ -5239,6 +5240,10 @@ def build_ledger_health(
         "thin_shards_ok_share_severity": "",
         "thin_shards_vs_ok_lean": "",
         "thin_shards_vs_ok_lean_warn": False,
+        "thin_shards_vs_ok_delta_pp": None,
+        "thin_shards_vs_ok_delta_severity": "",
+        "thin_shards_vs_ok_lean_vs_delta": "",
+        "thin_shards_vs_ok_lean_vs_delta_warn": False,
         "n_book": 0,
         "short_share_pct": None,
         "short_share_severity": "",
@@ -5328,6 +5333,10 @@ def build_ledger_health(
     thin_shards_ok_share_severity = ""
     thin_shards_vs_ok_lean = ""
     thin_shards_vs_ok_lean_warn = False
+    thin_shards_vs_ok_delta_pp: int | None = None
+    thin_shards_vs_ok_delta_severity = ""
+    thin_shards_vs_ok_lean_vs_delta = ""
+    thin_shards_vs_ok_lean_vs_delta_warn = False
     n_book = 0
     short_share_pct: float | None = None
     short_share_severity = ""
@@ -5649,6 +5658,10 @@ def build_ledger_health(
         thin_shards_ok_share_severity,
         thin_shards_vs_ok_lean,
         thin_shards_vs_ok_lean_warn,
+        thin_shards_vs_ok_delta_pp,
+        thin_shards_vs_ok_delta_severity,
+        thin_shards_vs_ok_lean_vs_delta,
+        thin_shards_vs_ok_lean_vs_delta_warn,
     ) = ledger_thin_shards_bit(trades_mood_st, holdings_mood_st)
     if thin_shards:
         lean = f"{lean} · {thin_shards}" if lean else thin_shards
@@ -5722,6 +5735,12 @@ def build_ledger_health(
         "thin_shards_ok_share_severity": thin_shards_ok_share_severity,
         "thin_shards_vs_ok_lean": thin_shards_vs_ok_lean,
         "thin_shards_vs_ok_lean_warn": thin_shards_vs_ok_lean_warn,
+        "thin_shards_vs_ok_delta_pp": thin_shards_vs_ok_delta_pp,
+        "thin_shards_vs_ok_delta_severity": thin_shards_vs_ok_delta_severity,
+        "thin_shards_vs_ok_lean_vs_delta": thin_shards_vs_ok_lean_vs_delta,
+        "thin_shards_vs_ok_lean_vs_delta_warn": (
+            thin_shards_vs_ok_lean_vs_delta_warn
+        ),
         "n_book": n_book,
         "short_share_pct": short_share_pct,
         "short_share_severity": short_share_severity,

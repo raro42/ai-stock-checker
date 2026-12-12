@@ -625,22 +625,87 @@ def ledger_thin_shards_vs_ok_lean(
     return "", False
 
 
+# Lean alone hid thin%−ok% (Mode A / Screener / skipped vs usable Δ peer).
+LEDGER_THIN_SHARDS_VS_OK_DELTA_WIDE_PP = 20.0
+LEDGER_THIN_SHARDS_VS_OK_DELTA_THIN_PP = 10.0
+
+
+def ledger_thin_shards_vs_ok_delta(
+    thin_share_pct: Any,
+    ok_share_pct: Any,
+    *,
+    lean_bit: Any = "",
+    wide_pp: float = LEDGER_THIN_SHARDS_VS_OK_DELTA_WIDE_PP,
+    thin_pp: float = LEDGER_THIN_SHARDS_VS_OK_DELTA_THIN_PP,
+) -> tuple[Optional[int], str, str, bool]:
+    """Share Δ after thin vs ok severity lean (display only).
+
+    Lean alone hid how far ``thin% − ok%`` sits (Mode A missing vs ready /
+    Screener missing vs present / skipped vs usable share Δ + portfolio AI
+    count≠spread + xang1234). Requires lean already spoke. Wide ≥``wide_pp``
+    · thin <``thin_pp`` · mid → ``clash · lean · Δ mid`` (warn). Adverse
+    ``align · hot|thin`` + Δ wide warns; ``quiet|strong`` stays calm.
+    Refuse bool ``lean_bit`` — ``str(True)`` must not unlock Δ after lean
+    never spoke. Returns
+    ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
+    Not a gate.
+    """
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
+    if not str(lean_bit or "").strip():
+        return None, "", "", False
+    thin = _coerce_skipped_share_pct(thin_share_pct)
+    ok = _coerce_skipped_share_pct(ok_share_pct)
+    if thin is None or ok is None:
+        return None, "", "", False
+    raw = int(round(thin - ok))
+    abs_delta = abs(raw)
+    delta_sev = ""
+    if abs_delta >= wide_pp:
+        delta_sev = "wide"
+    elif abs_delta < thin_pp:
+        delta_sev = "thin"
+    if delta_sev:
+        lean_vs_delta = f"align · {delta_sev}"
+        lean_vs_delta_warn = delta_sev == "wide" and str(lean_bit).startswith(
+            "thin vs ok align · hot|thin"
+        )
+        return raw, delta_sev, lean_vs_delta, lean_vs_delta_warn
+    return raw, "", "clash · lean · Δ mid", True
+
+
 def ledger_thin_shards_bit(
     trades_status: Any,
     holdings_status: Any,
 ) -> tuple[
-    str, bool, int, Optional[float], str, int, Optional[float], str, str, bool
+    str,
+    bool,
+    int,
+    Optional[float],
+    str,
+    int,
+    Optional[float],
+    str,
+    str,
+    bool,
+    Optional[int],
+    str,
+    str,
+    bool,
 ]:
-    """Mood + ownership share + vs-ok remainder + severity lean.
+    """Mood + ownership share + vs-ok remainder + severity lean + share Δ.
 
     Returns ``(bit, warn, n_thin, share_pct, share_severity, n_ok, ok_pct,
-    ok_severity, lean, lean_warn)``. Share appends `` · hot|quiet · N/2``
-    (or mid `` · N/2``) then `` · vs N ok · …`` onto the mood bit when mood
-    already spoke; lean appends `` · thin vs ok align|clash · …`` when both
-    share severity bands already spoke — absolute dual/sole labels alone
-    hid ownership, thin% alone hid usable ok remainder, and share labels
-    alone hid severity agreement. Warn if mood, thin share, ok share, or
-    lean warns.
+    ok_severity, lean, lean_warn, delta_pp, delta_severity, lean_vs_delta,
+    lean_vs_delta_warn)``. Share appends `` · hot|quiet · N/2`` (or mid
+    `` · N/2``) then `` · vs N ok · …`` onto the mood bit when mood already
+    spoke; lean appends `` · thin vs ok align|clash · …`` when both share
+    severity bands already spoke; share Δ appends `` · Δ wide|thin · ±Npp``
+    + `` · lean vs Δ align|clash · …`` when lean already spoke — absolute
+    dual/sole labels alone hid ownership, thin% alone hid usable ok
+    remainder, share labels alone hid severity agreement, and lean alone
+    hid thin%−ok% spread. Warn if mood, thin share, ok share, lean, or
+    lean-vs-Δ warns.
     """
     mood, mood_warn = ledger_thin_shards_mood(trades_status, holdings_status)
     n, pct, severity, share_warn = ledger_thin_shards_share(
@@ -650,8 +715,28 @@ def ledger_thin_shards_bit(
         trades_status, holdings_status
     )
     lean, lean_warn = ledger_thin_shards_vs_ok_lean(severity, ok_severity)
+    delta_pp, delta_sev, lean_vs_delta, lean_vs_delta_warn = (
+        ledger_thin_shards_vs_ok_delta(
+            pct, ok_pct, lean_bit=lean
+        )
+    )
     if not mood:
-        return "", False, 0, None, "", 0, None, "", "", False
+        return (
+            "",
+            False,
+            0,
+            None,
+            "",
+            0,
+            None,
+            "",
+            "",
+            False,
+            None,
+            "",
+            "",
+            False,
+        )
     if n > 0 and pct is not None:
         share_bit = f"{n}/{LEDGER_THIN_SHARDS_N}"
         if severity:
@@ -661,9 +746,20 @@ def ledger_thin_shards_bit(
         mood += ledger_thin_shards_ok_share_suffix(trades_status, holdings_status)
         if lean:
             mood = f"{mood} · {lean}"
+            if delta_sev and delta_pp is not None:
+                sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
+                mood = f"{mood} · Δ {delta_sev} · {sign}pp"
+            if lean_vs_delta:
+                mood = f"{mood} · lean vs Δ {lean_vs_delta}"
     return (
         mood,
-        bool(mood_warn or share_warn or ok_warn or lean_warn),
+        bool(
+            mood_warn
+            or share_warn
+            or ok_warn
+            or lean_warn
+            or lean_vs_delta_warn
+        ),
         n,
         pct,
         severity,
@@ -672,6 +768,10 @@ def ledger_thin_shards_bit(
         ok_severity,
         lean,
         lean_warn,
+        delta_pp,
+        delta_sev,
+        lean_vs_delta,
+        lean_vs_delta_warn,
     )
 
 
