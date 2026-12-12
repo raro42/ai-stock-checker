@@ -459,6 +459,60 @@ def test_experiment_cache_refuses_wrong_interval_identity(tmp_path, monkeypatch)
     assert [b["close"] for b in out["SPY"]] == [8.5]
 
 
+def test_experiment_contentful_write_stamps_identity(tmp_path, monkeypatch):
+    """Contentful Yahoo refresh stamps symbol+interval (Charts write peer).
+
+    Bare-list writes used to drop identity after a successful refresh so a
+    renamed file could quiet-score again; always-envelope closes that hole.
+    """
+    import json
+    from datetime import datetime
+
+    import pandas as pd
+
+    import scripts.run_experiment as re
+
+    monkeypatch.setattr(re, "DATA_DIR", tmp_path)
+    frame = pd.DataFrame(
+        {
+            "Open": [8.0],
+            "High": [9.0],
+            "Low": [7.5],
+            "Close": [8.5],
+            "Volume": [100.0],
+        },
+        index=[datetime(2024, 1, 1)],
+    )
+
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        return_value=frame,
+    ):
+        out = re.load_bars(["SPY"])
+    assert [b["close"] for b in out["SPY"]] == [8.5]
+    on_disk = json.loads((tmp_path / "SPY.json").read_text())
+    assert isinstance(on_disk, dict)
+    assert on_disk.get("symbol") == "SPY"
+    assert on_disk.get("interval") == "1d"
+    assert "empty_live_kept_at" not in on_disk
+    assert [row["close"] for row in on_disk["bars"]] == [8.5]
+    # Not age-GC protected (contentful ≠ empty-live preserve).
+    assert re.experiment_bar_cache_protected(tmp_path / "SPY.json") is False
+
+    # Rename stamped SPY → MSFT.json: refuse quiet wrong-symbol (not basename).
+    (tmp_path / "MSFT.json").write_text(json.dumps(on_disk))
+
+    def _boom(*_a, **_k):
+        raise TimeoutError("yfinance history MSFT timed out after 20s")
+
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history", _boom
+    ):
+        renamed = re.load_bars(["MSFT"])
+    assert "MSFT" in renamed
+    assert renamed["MSFT"][0]["close"] != 8.5
+
+
 def test_run_experiment_load_bars_cache_collapses_same_day(
     tmp_path, monkeypatch
 ):
@@ -511,9 +565,14 @@ def test_run_experiment_load_bars_cache_collapses_same_day(
     out = re.load_bars(["SPY"])
     assert [b["close"] for b in out["SPY"]] == [8.5, 10.5, 11.0]
     # Honest rewrite so next overnight tick cannot re-inflate phantoms.
+    # Contentful collapse stamps identity (Charts write peer) — not a bare list.
     rewritten = json.loads(cache.read_text())
-    assert len(rewritten) == 3
-    assert rewritten[1]["close"] == 10.5
+    assert isinstance(rewritten, dict)
+    assert rewritten.get("symbol") == "SPY"
+    assert rewritten.get("interval") == "1d"
+    assert "empty_live_kept_at" not in rewritten
+    assert len(rewritten["bars"]) == 3
+    assert rewritten["bars"][1]["close"] == 10.5
 
 
 def test_run_experiment_load_bars_yahoo_dedupes_calendar_day(
@@ -553,7 +612,12 @@ def test_run_experiment_load_bars_yahoo_dedupes_calendar_day(
         out = re.load_bars(["QQQ"])
     assert [b["close"] for b in out["QQQ"]] == [8.5, 10.5, 11.0]
     cached = json.loads((tmp_path / "QQQ.json").read_text())
-    assert len(cached) == 3
+    # Contentful Yahoo write stamps symbol+interval (not a bare list).
+    assert isinstance(cached, dict)
+    assert cached.get("symbol") == "QQQ"
+    assert cached.get("interval") == "1d"
+    assert "empty_live_kept_at" not in cached
+    assert len(cached["bars"]) == 3
 
 
 def test_coerce_experiment_bar_cache_max_age_sec_refuses_bool():

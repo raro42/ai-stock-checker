@@ -260,13 +260,13 @@ def _experiment_cache_interval_matches(
 def _parse_experiment_bar_doc(
     raw: object,
 ) -> Tuple[Optional[List], Optional[str], object, object]:
-    """Accept bare bar list or envelope with empty-live stamp.
+    """Accept bare bar list or identity envelope (Charts chart_bars peer).
 
-    Legacy caches are a JSON list; empty-live preserve writes
-    ``{"bars": [...], "empty_live_kept_at": "...", "symbol": "...",
-    "interval": "1d"}`` so age GC can protect (Charts chart_bars peer).
-    Returns ``(rows, kept_at, symbol_cell, interval_cell)`` — identity
-    cells are ``None`` for bare lists / missing key (legacy allow).
+    Legacy caches are a JSON list; new writes use
+    ``{"bars": [...], "symbol": "...", "interval": "1d"}`` (+ optional
+    ``empty_live_kept_at`` for age-GC protect). Returns
+    ``(rows, kept_at, symbol_cell, interval_cell)`` — identity cells are
+    ``None`` for bare lists / missing key (legacy allow).
     """
     if isinstance(raw, list):
         return raw, None, None, None
@@ -295,22 +295,26 @@ def _write_experiment_bar_cache(
     preserve_mtime: Optional[float] = None,
     symbol: Optional[str] = None,
 ) -> None:
-    """Persist bars; envelope when empty-live stamp is set (Charts peer)."""
+    """Persist bars as an identity envelope (Charts chart_bars peer).
+
+    Always stamps ``interval=1d`` (+ ``symbol`` when known) so a contentful
+    Yahoo refresh cannot re-drop identity back to a bare list that basename
+    alone would quiet-score after a rename. ``empty_live_kept_at`` remains
+    optional (age-GC protect only when set). Legacy bare-list *reads* still
+    allow missing identity cells.
+    """
     rows = _serialize_ohlcv_bars(bars)
+    payload: dict = {
+        "bars": rows,
+        # tradermonty #1025 — stamp daily so a renamed intraday file
+        # cannot quiet-score as overnight bars (Charts write peer).
+        "interval": EXPERIMENT_BARS_INTERVAL,
+    }
+    if symbol:
+        payload["symbol"] = str(symbol)
     if empty_live_kept_at:
-        payload: dict = {
-            "bars": rows,
-            "empty_live_kept_at": str(empty_live_kept_at),
-            # tradermonty #1025 interval peer — stamp daily so a renamed
-            # intraday file cannot quiet-score as overnight bars.
-            "interval": EXPERIMENT_BARS_INTERVAL,
-        }
-        if symbol:
-            payload["symbol"] = str(symbol)
-        out_payload: object = payload
-    else:
-        out_payload = rows
-    cache.write_text(json.dumps(out_payload) + "\n")
+        payload["empty_live_kept_at"] = str(empty_live_kept_at)
+    cache.write_text(json.dumps(payload) + "\n")
     if preserve_mtime is not None and math.isfinite(float(preserve_mtime)):
         import os
 
@@ -966,7 +970,9 @@ def load_bars(
                     before_n=len(bars),
                     preserve_mtime=prior_mtime,
                     empty_live_kept_at=kept_at,
-                    symbol=symbol if kept_at else None,
+                    # Stamp identity even when collapsing a legacy bare list
+                    # (Charts write peer — basename alone ≠ identity).
+                    symbol=symbol,
                 )
                 out[symbol] = cleaned
                 if is_stale:
@@ -1013,8 +1019,9 @@ def load_bars(
                     continue
                 cache = DATA_DIR / f"{symbol}.json"
                 try:
-                    # Bare list clears any prior empty-live stamp.
-                    _write_experiment_bar_cache(cache, bars)
+                    # Contentful write clears empty-live stamp but keeps
+                    # symbol+interval identity (Charts write peer).
+                    _write_experiment_bar_cache(cache, bars, symbol=symbol)
                 except OSError:
                     pass
                 out[symbol] = bars
