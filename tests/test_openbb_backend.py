@@ -2281,6 +2281,11 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     )
     anna_md = client.get("/portfolio_markdown?account=anna").text
     assert "**Trades logged:** 2 · thin · 1 bad line" in anna_md
+    assert (
+        "**Ledger shards:** thin shards clash · trades thin · holdings ok"
+        " · hot · 1/2 · vs 1 ok · 50% · thin vs ok clash · thin hot · ok ok"
+        " · Δ thin · 0pp · lean vs Δ align · thin"
+    ) in anna_md
     anna_trades = client.get("/trades_table?account=anna").json()
     assert anna_trades[0]["symbol"] == "thin trades · 1 bad line"
     assert anna_trades[0]["fill_ok"] is False
@@ -2328,6 +2333,14 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     assert both_h["thin_shards_vs_ok_lean_vs_delta"] == "align · wide"
     assert both_h["thin_shards_vs_ok_lean_vs_delta_warn"] is True
     assert both_h["thin_shards_vs_ok_delta_lead"] == "thin"
+    # Summary widget parity: dual thin cannot stay health-only.
+    both_md = client.get("/portfolio_markdown").text
+    assert (
+        "**Ledger shards:** thin shards align · both thin · hot · 2/2"
+        " · vs 0 ok · thin · 0% · thin vs ok align · hot|thin"
+        " · Δ wide · +100pp · lean vs Δ align · wide · Δ lead · thin"
+    ) in both_md
+    assert "**Positions:**" in both_md and "skipped" in both_md
 
 
 def test_desk_scan_log_mode_a_account_preserve(tmp_path: Path, monkeypatch):

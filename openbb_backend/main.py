@@ -1090,7 +1090,12 @@ def portfolio_markdown(
     ``€0.00``). Partial ``thin`` shards keep usable fills but speak
     ``N · thin · K bad line(s)`` (desk ledger-thin peer). Ghost open-lot
     claims (``qty is None``) speak ``Positions: N · K skipped`` (thin-trades
-    peer; bool/gap lots still wipe as damaged ledger).
+    peer; bool/gap lots still wipe as damaged ledger). When trades and/or
+    holdings are ``thin``, also speak ``Ledger shards:`` with the same
+    thin-shards mood bit as ``/health`` so absolute per-field thin labels
+    alone cannot hide dual vs sole partial shards on the summary widget
+    (xang1234 #885 refuse-quiet-clean-publish + portfolio AI speak-both-sides
+    after health-only left markdown open).
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -1170,6 +1175,15 @@ def portfolio_markdown(
         n_pos += 1
     n_skipped = count_skipped_holdings(holdings, avg)
     positions_s = _widget_positions_label(n_pos, n_skipped)
+    # Health thin-shards peer: sole-field thin on Trades/Positions hid dual
+    # vs sole partial on the summary strip.
+    thin_shards, *_rest = ledger_thin_shards_bit(
+        _widget_trades_file_status(aid),
+        _widget_holdings_status(aid),
+    )
+    shards_line = (
+        f"- **Ledger shards:** {thin_shards}\n" if thin_shards else ""
+    )
     if cash_readable:
         cash_s = f"€{cash:,.2f}"
         approx_equity = float(cash) + cost
@@ -1204,12 +1218,12 @@ def portfolio_markdown(
 - **Holdings (cost basis):** €{cost:,.2f}
 - **Approx equity:** {approx_line}
 - **Positions:** {positions_s}
-- **Fees paid:** {fees_s}
+{shards_line}- **Fees paid:** {fees_s}
 - **Realized P&L (sells):** {realized_s}
 - **Trades logged:** {trades_logged_s}
 - **Updated:** {portfolio.get("last_updated", "n/a")}
 
-> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped).
+> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole).
 """
     return PlainTextResponse(md)
 
