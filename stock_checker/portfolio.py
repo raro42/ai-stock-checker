@@ -211,6 +211,9 @@ def count_skipped_holdings(
 # Absolute K skipped ≠ ownership of the open-lot claim set (usable+skipped).
 SKIPPED_HOLDINGS_SHARE_HOT = 50.0
 SKIPPED_HOLDINGS_SHARE_QUIET = 25.0
+# Share Δ after skipped vs usable lean (Mode A MISSING_VS_READY_DELTA_* peer).
+SKIPPED_HOLDINGS_VS_USABLE_DELTA_WIDE_PP = 20.0
+SKIPPED_HOLDINGS_VS_USABLE_DELTA_THIN_PP = 10.0
 
 
 def skipped_holdings_share(
@@ -332,6 +335,57 @@ def skipped_holdings_vs_usable_lean(
             warn,
         )
     return "", False
+
+
+def _coerce_skipped_share_pct(value: Any) -> Optional[float]:
+    """Finite share % (may be 0), else None — never ``float(True)→1``."""
+    if value is None or not _finite_signed(value):
+        return None
+    return float(value)  # type: ignore[arg-type]
+
+
+def skipped_holdings_vs_usable_delta(
+    skipped_share_pct: Any,
+    usable_share_pct: Any,
+    *,
+    lean_bit: Any = "",
+    wide_pp: float = SKIPPED_HOLDINGS_VS_USABLE_DELTA_WIDE_PP,
+    thin_pp: float = SKIPPED_HOLDINGS_VS_USABLE_DELTA_THIN_PP,
+) -> tuple[Optional[int], str, str, bool]:
+    """Share Δ after skipped vs usable severity lean (display only).
+
+    Lean alone hid how far ``skipped% − usable%`` sits (Mode A missing vs
+    ready share Δ / Screener missing vs present / ledger short↔long +
+    portfolio AI count≠spread + xang1234). Requires lean already spoke.
+    Wide ≥``wide_pp`` · thin <``thin_pp`` · mid → ``clash · lean · Δ mid``
+    (warn). Adverse ``align · hot|thin`` + Δ wide warns; ``quiet|strong``
+    stays calm. Refuse bool ``lean_bit`` — ``str(True)`` must not unlock Δ
+    after lean never spoke. Returns
+    ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
+    Not a gate.
+    """
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
+    if not str(lean_bit or "").strip():
+        return None, "", "", False
+    skip = _coerce_skipped_share_pct(skipped_share_pct)
+    usable = _coerce_skipped_share_pct(usable_share_pct)
+    if skip is None or usable is None:
+        return None, "", "", False
+    raw = int(round(skip - usable))
+    abs_delta = abs(raw)
+    delta_sev = ""
+    if abs_delta >= wide_pp:
+        delta_sev = "wide"
+    elif abs_delta < thin_pp:
+        delta_sev = "thin"
+    if delta_sev:
+        lean_vs_delta = f"align · {delta_sev}"
+        lean_vs_delta_warn = delta_sev == "wide" and str(lean_bit).startswith(
+            "skipped vs usable align · hot|thin"
+        )
+        return raw, delta_sev, lean_vs_delta, lean_vs_delta_warn
+    return raw, "", "clash · lean · Δ mid", True
 
 
 def skipped_holdings_share_suffix(

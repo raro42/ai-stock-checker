@@ -1533,11 +1533,13 @@ def health(account: str = Query(default="")):
     ``damaged``) + ``holdings_skipped`` + skipped share
     (``holdings_skipped_share_pct`` / ``_severity``) + usable remainder
     (``holdings_usable`` / ``holdings_usable_share_*``) + skipped vs usable
-    lean (``holdings_skipped_vs_usable_lean``) so ``ledger_status=ok``
-    cannot hide null-qty ghost lots, that absolute K ≠ ownership of the
-    open-lot claim set, that skipped% alone hid usable lots, or that share
-    labels alone hid severity agreement (trades thin peer; Mode A vs ready
-    lean / Screener vs present lean; portfolio AI speak-both-sides).
+    lean (``holdings_skipped_vs_usable_lean``) + share Δ
+    (``holdings_skipped_vs_usable_delta_*`` / ``lean_vs_delta``) so
+    ``ledger_status=ok`` cannot hide null-qty ghost lots, that absolute K ≠
+    ownership of the open-lot claim set, that skipped% alone hid usable lots,
+    that share labels alone hid severity agreement, or that lean alone hid
+    skipped%−usable% spread (trades thin peer; Mode A vs ready lean/Δ /
+    Screener vs present; portfolio AI speak-both-sides).
     Opportunities / scan archive stay shared (not reported here).
     """
     aid = _normalize_widget_account(account)
@@ -1575,6 +1577,22 @@ def health(account: str = Query(default="")):
         or "",
         "holdings_skipped_vs_usable_lean_warn": bool(
             ledger.get("holdings_skipped_vs_usable_lean_warn")
+        )
+        if ledger_ok
+        else False,
+        "holdings_skipped_vs_usable_delta_pp": ledger.get(
+            "holdings_skipped_vs_usable_delta_pp"
+        ),
+        "holdings_skipped_vs_usable_delta_severity": ledger.get(
+            "holdings_skipped_vs_usable_delta_severity"
+        )
+        or "",
+        "holdings_skipped_vs_usable_lean_vs_delta": ledger.get(
+            "holdings_skipped_vs_usable_lean_vs_delta"
+        )
+        or "",
+        "holdings_skipped_vs_usable_lean_vs_delta_warn": bool(
+            ledger.get("holdings_skipped_vs_usable_lean_vs_delta_warn")
         )
         if ledger_ok
         else False,

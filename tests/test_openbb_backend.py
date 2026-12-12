@@ -2034,12 +2034,16 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert h["holdings_usable"] == 1
     assert h["holdings_usable_share_pct"] == 50.0
     assert h["holdings_usable_share_severity"] == ""
-    # hot + mid usable → clash (Mode A / Screener lean peer; fold/API only).
+    # hot + mid usable → clash; 0pp → thin Δ (Mode A / Screener Δ peer).
     assert (
         h["holdings_skipped_vs_usable_lean"]
         == "skipped vs usable clash · skipped hot · usable ok"
     )
     assert h["holdings_skipped_vs_usable_lean_warn"] is True
+    assert h["holdings_skipped_vs_usable_delta_pp"] == 0
+    assert h["holdings_skipped_vs_usable_delta_severity"] == "thin"
+    assert h["holdings_skipped_vs_usable_lean_vs_delta"] == "align · thin"
+    assert h["holdings_skipped_vs_usable_lean_vs_delta_warn"] is False
 
     # Ghost-only holdings → sentinel (not calm cash-only [])
     (tmp_path / "portfolio.json").write_text(
@@ -2079,6 +2083,11 @@ def test_openbb_widgets_skipped_holdings_honesty(
         == "skipped vs usable align · hot|thin"
     )
     assert all_h["holdings_skipped_vs_usable_lean_warn"] is False
+    # 100−0 = +100pp → wide; adverse hot|thin + wide warns.
+    assert all_h["holdings_skipped_vs_usable_delta_pp"] == 100
+    assert all_h["holdings_skipped_vs_usable_delta_severity"] == "wide"
+    assert all_h["holdings_skipped_vs_usable_lean_vs_delta"] == "align · wide"
+    assert all_h["holdings_skipped_vs_usable_lean_vs_delta_warn"] is True
 
     # Clean book → holdings_status ok (not stuck thin)
     (tmp_path / "portfolio.json").write_text(
@@ -2101,6 +2110,8 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert clean_h["holdings_usable_share_pct"] is None
     assert clean_h["holdings_skipped_vs_usable_lean"] == ""
     assert clean_h["holdings_skipped_vs_usable_lean_warn"] is False
+    assert clean_h["holdings_skipped_vs_usable_delta_pp"] is None
+    assert clean_h["holdings_skipped_vs_usable_lean_vs_delta"] == ""
 
     # Named Mode A parity
     anna = tmp_path / "accounts" / "anna"
@@ -2142,6 +2153,10 @@ def test_openbb_widgets_skipped_holdings_honesty(
         == "skipped vs usable clash · skipped hot · usable ok"
     )
     assert anna_h["holdings_skipped_vs_usable_lean_warn"] is True
+    assert anna_h["holdings_skipped_vs_usable_delta_pp"] == 0
+    assert anna_h["holdings_skipped_vs_usable_delta_severity"] == "thin"
+    assert anna_h["holdings_skipped_vs_usable_lean_vs_delta"] == "align · thin"
+    assert anna_h["holdings_skipped_vs_usable_lean_vs_delta_warn"] is False
 
 
 def test_openbb_widgets_thin_trades_shard_honesty(

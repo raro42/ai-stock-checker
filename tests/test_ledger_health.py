@@ -215,13 +215,20 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     assert g["holdings_usable_share_pct"] == 50.0
     assert g["holdings_usable_share_severity"] == ""
     assert g["holdings_usable_share_warn"] is False
-    # hot + mid usable → clash (lean fold; line stays absolute+share+vs usable).
+    # hot + mid usable → clash; 0pp → thin Δ · lean vs Δ align · thin.
     assert (
         g["holdings_skipped_vs_usable_lean"]
         == "skipped vs usable clash · skipped hot · usable ok"
     )
     assert g["holdings_skipped_vs_usable_lean_warn"] is True
-    assert g["lean"] == "skipped vs usable clash · skipped hot · usable ok"
+    assert g["holdings_skipped_vs_usable_delta_pp"] == 0
+    assert g["holdings_skipped_vs_usable_delta_severity"] == "thin"
+    assert g["holdings_skipped_vs_usable_lean_vs_delta"] == "align · thin"
+    assert g["holdings_skipped_vs_usable_lean_vs_delta_warn"] is False
+    assert g["lean"] == (
+        "skipped vs usable clash · skipped hot · usable ok"
+        " · Δ thin · 0pp · lean vs Δ align · thin"
+    )
     assert g["lean_warn"] is True
     assert (
         g["line"]
@@ -425,8 +432,13 @@ def test_ledger_short_refuse_share_quiet(tmp_path: Path) -> None:
         ["AAPL", "MSFT", "NVDA", "META", "AMZN", "GOOG"]
     ):
         holdings[sym] = float(i + 1)
+    # Usable longs need avg — missing avg invents skipped ghosts and
+    # skipped vs usable share Δ (hot|thin + wide) would flip lean_warn.
+    avg = {sym: 10.0 for sym in holdings}
     (tmp_path / "portfolio.json").write_text(
-        json.dumps({"cash": 1000, "holdings": holdings})
+        json.dumps(
+            {"cash": 1000, "holdings": holdings, "avg_buy_price": avg}
+        )
     )
     (tmp_path / "trades.jsonl").write_text("{}\n")
     g = build_ledger_health(tmp_path)
