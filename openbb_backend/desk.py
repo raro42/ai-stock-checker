@@ -38741,9 +38741,37 @@ def fees_of_start_bit(
     return ""
 
 
+def realized_unreadable_suffix(n_sells: Any, n_readable: Any) -> str:
+    """`` · thin · K unreadable`` when some closed-round P&Ls are unreadable.
+
+    tradermonty short-income unresolved: a non-empty short list of empty
+    periods was treated as a decided threshold reject — count evidence
+    complete only when every sell carries a finite P&L. Partial readable
+    sums must not look like a calm full closed book. All-readable silent;
+    all-unreadable / no sells stay on the caller's ``n/a`` / €0 path.
+    Bool refuse. Display only; not a gate.
+    """
+    if isinstance(n_sells, bool) or isinstance(n_readable, bool):
+        return ""
+    try:
+        sells = int(n_sells)
+        readable = int(n_readable)
+    except (TypeError, ValueError):
+        return ""
+    if sells <= 0 or readable <= 0:
+        return ""
+    bad = sells - readable
+    if bad <= 0:
+        return ""
+    return f" · thin · {bad} unreadable"
+
+
 def realized_of_start_bit(
     eur: float | None,
     pct: float | None = None,
+    *,
+    n_sells: int = 0,
+    n_readable: int | None = None,
 ) -> str:
     """Overview Realized — ``€±N · ±P%`` of start when both readable.
 
@@ -38751,17 +38779,24 @@ def realized_of_start_bit(
     fee-burn / speak-both-sides; fee_burn already compares fees vs realized
     €). Empty when both unreadable (template speaks ``n/a``). Signed cents +
     one-decimal % (peer fees strip; closes can be loss). Never invent calm
-    ±€0 / ±0% from unreadable sells/start. Display only; not a gate.
+    ±€0 / ±0% from unreadable sells/start. When some sells lack readable
+    P&L, append `` · thin · K unreadable`` (tradermonty short-income
+    unresolved — partial evidence ≠ complete closed book). Display only;
+    not a gate.
     """
     e = _fill_signed(eur)
     p = _fill_signed(pct)
     if e is not None and p is not None:
-        return f"€{e:+,.2f} · {p:+.1f}%"
-    if e is not None:
-        return f"€{e:+,.2f}"
-    if p is not None:
-        return f"{p:+.1f}%"
-    return ""
+        bit = f"€{e:+,.2f} · {p:+.1f}%"
+    elif e is not None:
+        bit = f"€{e:+,.2f}"
+    elif p is not None:
+        bit = f"{p:+.1f}%"
+    else:
+        return ""
+    if n_readable is not None:
+        bit += realized_unreadable_suffix(n_sells, n_readable)
+    return bit
 
 
 def _stuck_capital_bit(row: Mapping[str, Any]) -> str:
@@ -45609,6 +45644,8 @@ def load_desk_snapshot(
     # Refuse bool/gap/NaN P&L — parity with realized_pnl_for_utc_day / Charts.
     # No sells → honest €0. Sells exist but every P&L unreadable → None (never
     # invent calm +€0.00 / fees>P&L vs a flat zero book — Charts fee-burn peer).
+    # Partial readable + unreadable → keep € sum but speak thin (tradermonty
+    # short-income unresolved — incomplete close evidence ≠ calm full book).
     realized_parts: list[float] = []
     for t in sells:
         pl = _fill_signed(t.get("profit_loss"))
@@ -45620,6 +45657,7 @@ def load_desk_snapshot(
         realized = sum(realized_parts)
     else:
         realized = None
+    realized_readable_n = len(realized_parts)
 
     # Realized strip: bare € hid % of start after fees €·%.
     # No sells → honest ±€0; sells with every P&L unreadable → n/a.
@@ -46605,7 +46643,13 @@ def load_desk_snapshot(
         "realized_of_start_eur": realized_of_start_eur,
         "realized_of_start_pct": realized_of_start_pct,
         "realized_bit": realized_of_start_bit(
-            realized_of_start_eur, realized_of_start_pct
+            realized_of_start_eur,
+            realized_of_start_pct,
+            n_sells=len(sells),
+            n_readable=realized_readable_n if sells else None,
+        ),
+        "realized_unreadable": (
+            max(0, len(sells) - realized_readable_n) if sells else 0
         ),
         "trade_count": len(trades),
         "buy_count": len(buys),

@@ -11,6 +11,7 @@ from openbb_backend.desk import (
     fees_of_start_bit,
     load_desk_snapshot,
     realized_of_start_bit,
+    realized_unreadable_suffix,
 )
 
 
@@ -56,6 +57,15 @@ def test_realized_of_start_bit_euro_beside_pct() -> None:
     assert realized_of_start_bit(None, 2.0) == "+2.0%"
     assert realized_of_start_bit(None, None) == ""
     assert realized_of_start_bit(True, True) == ""  # type: ignore[arg-type]
+    # Partial unreadable closes → thin (tradermonty short-income unresolved).
+    assert (
+        realized_of_start_bit(5.5, n_sells=2, n_readable=1)
+        == "€+5.50 · thin · 1 unreadable"
+    )
+    assert realized_of_start_bit(5.5, n_sells=1, n_readable=1) == "€+5.50"
+    assert realized_unreadable_suffix(2, 1) == " · thin · 1 unreadable"
+    assert realized_unreadable_suffix(2, 2) == ""
+    assert realized_unreadable_suffix(True, 1) == ""  # type: ignore[arg-type]
 
 
 def test_weight_pct_none_when_cash_bool(tmp_path: Path) -> None:
@@ -610,6 +620,7 @@ def test_realized_na_when_sell_pnl_unreadable(
     assert snap["realized_of_start_eur"] is None
     assert snap["realized_of_start_pct"] is None
     assert snap["realized_bit"] == ""
+    assert snap["realized_unreadable"] == 1
     monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
     monkeypatch.setenv("DESK_LIVE_MARKS", "0")
     client = TestClient(backend.app)
@@ -620,6 +631,45 @@ def test_realized_na_when_sell_pnl_unreadable(
     assert "n/a" in realized_strip[1][:80]
     assert "€+0.00" not in realized_strip[1][:80]
     assert "€0.00" not in realized_strip[1][:80]
+
+
+def test_realized_thin_when_some_sell_pnl_unreadable(tmp_path: Path) -> None:
+    """Mixed readable + bool sell P&L → € sum · thin (not calm complete book)."""
+    _write_book(
+        tmp_path,
+        {
+            "cash": 90_000,
+            "initial_cash": 100_000,
+            "holdings": {},
+            "avg_buy_price": {},
+            "total_fees_paid": 0,
+        },
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "type": "SELL",
+                "symbol": "OK",
+                "profit_loss": 5.5,
+                "timestamp": "2026-12-01T12:00:00+00:00",
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "type": "SELL",
+                "symbol": "BAD",
+                "profit_loss": True,
+                "timestamp": "2026-12-01T13:00:00+00:00",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["realized"] == 5.5
+    assert snap["realized_unreadable"] == 1
+    assert snap["realized_bit"] == "€+5.50 · +0.0% · thin · 1 unreadable"
 
 
 def test_fees_of_start_euro_beside_pct(tmp_path: Path) -> None:

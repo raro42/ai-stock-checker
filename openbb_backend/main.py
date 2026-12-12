@@ -42,6 +42,7 @@ from openbb_backend.desk import (
     load_json_checked,
     load_jsonl_checked,
     resolve_opportunities_archive,
+    realized_unreadable_suffix,
     scan_breadth_pulse_for_day,
     screener_zero_result_missing_share,
     screener_zero_result_missing_sleeves,
@@ -1163,6 +1164,8 @@ def portfolio_markdown(
     # Charts fee-burn / Overview peer: sells with only bool/gap P&L → n/a
     # (never invent calm +€0.00 closed book). No sells → honest €0.
     # Missing/damaged trades shard → n/a (not invent calm €0 closed book).
+    # Partial readable + unreadable → € sum · thin · K unreadable
+    # (tradermonty short-income unresolved — incomplete ≠ calm full book).
     realized_parts: list[float] = []
     for t in sells:
         pl = _curve_signed(t.get("profit_loss"))
@@ -1173,7 +1176,10 @@ def portfolio_markdown(
     elif not sells:
         realized_s = "€0.00"
     elif realized_parts:
-        realized_s = f"€{sum(realized_parts):,.2f}"
+        realized_s = (
+            f"€{sum(realized_parts):,.2f}"
+            + realized_unreadable_suffix(len(sells), len(realized_parts))
+        )
     else:
         realized_s = "n/a"
     trades_logged_s = _widget_trades_logged_label(aid, len(trades))
@@ -1248,7 +1254,7 @@ def portfolio_markdown(
 - **Trades logged:** {trades_logged_s}
 - **Updated:** {portfolio.get("last_updated", "n/a")}
 
-> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole).
+> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole).
 """
     return PlainTextResponse(md)
 
