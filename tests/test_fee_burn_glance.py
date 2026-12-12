@@ -155,7 +155,7 @@ def test_fee_burn_glance_fees_vs_zero_realized_after_sells() -> None:
 
 
 def test_fee_burn_glance_realized_thin_unreadable() -> None:
-    """Partial readable closes → vs € · thin + share + vs readable + lean."""
+    """Partial readable closes → vs € · thin + share + vs readable + lean + Δ."""
     g = build_fee_burn_glance(
         50.0,
         10_000.0,
@@ -179,11 +179,18 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
         == "unreadable vs readable clash · unreadable hot · readable ok"
     )
     assert g["realized_unreadable_vs_readable_lean_warn"] is True
+    # 50%−50% → thin Δ 0pp (lean alone ≠ spread distance).
+    assert g["realized_unreadable_vs_readable_delta_pp"] == 0
+    assert g["realized_unreadable_vs_readable_delta_severity"] == "thin"
+    assert (
+        g["realized_unreadable_vs_readable_lean_vs_delta"] == "align · thin"
+    )
+    assert g["realized_unreadable_vs_readable_lean_vs_delta_warn"] is False
     assert (
         "vs €5.50 P&L · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
         in g["line"]
     )
-    # Lean may clip under FEE_BURN_LINE_CHARS — meta still speaks.
+    # Lean/Δ may clip under FEE_BURN_LINE_CHARS — meta still speaks.
     assert g["line"].endswith("…") or "unreadable vs readable clash" in g["line"]
     # Quiet unreadable + strong readable (1 of 5 = 20% / 80%).
     qshare = build_fee_burn_glance(
@@ -205,9 +212,27 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
         == "unreadable vs readable align · quiet|strong"
     )
     assert qshare["realized_unreadable_vs_readable_lean_warn"] is False
+    assert qshare["realized_unreadable_vs_readable_delta_pp"] == -60
+    assert qshare["realized_unreadable_vs_readable_delta_severity"] == "wide"
+    assert (
+        qshare["realized_unreadable_vs_readable_lean_vs_delta"] == "align · wide"
+    )
+    # quiet|strong + wide stays calm (adverse warn is hot|thin only).
+    assert qshare["realized_unreadable_vs_readable_lean_vs_delta_warn"] is False
     # Line may clip under FEE_BURN_LINE_CHARS — meta + prefix still speak.
     assert "· quiet · 20% · vs 4 readable" in qshare["line"]
     assert qshare["line"].endswith("…") or "strong · 80%" in qshare["line"]
+    # Adverse align · hot|thin + wide Δ warns.
+    hot = build_fee_burn_glance(
+        50.0,
+        10_000.0,
+        realized_pnl=5.5,
+        n_sells=4,
+        n_readable=1,
+    )
+    assert hot["realized_unreadable_vs_readable_delta_pp"] == 50
+    assert hot["realized_unreadable_vs_readable_delta_severity"] == "wide"
+    assert hot["realized_unreadable_vs_readable_lean_vs_delta_warn"] is True
     # All-readable stays silent on thin.
     quiet = build_fee_burn_glance(
         50.0, 10_000.0, realized_pnl=5.5, n_sells=1, n_readable=1
@@ -216,6 +241,7 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     assert quiet["realized_unreadable_share_pct"] is None
     assert quiet["realized_readable_n"] is None
     assert quiet["realized_unreadable_vs_readable_lean"] == ""
+    assert quiet["realized_unreadable_vs_readable_delta_pp"] is None
     assert "thin" not in quiet["line"]
     assert "readable" not in quiet["line"]
     # Bool refuse → no invent thin.
@@ -230,6 +256,7 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     assert bad["realized_unreadable_share_pct"] is None
     assert bad["realized_readable_n"] is None
     assert bad["realized_unreadable_vs_readable_lean"] == ""
+    assert bad["realized_unreadable_vs_readable_delta_pp"] is None
     assert "thin" not in bad["line"]
 
 

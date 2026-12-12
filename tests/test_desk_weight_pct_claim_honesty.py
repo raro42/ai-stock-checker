@@ -57,29 +57,33 @@ def test_realized_of_start_bit_euro_beside_pct() -> None:
     assert realized_of_start_bit(None, 2.0) == "+2.0%"
     assert realized_of_start_bit(None, None) == ""
     assert realized_of_start_bit(True, True) == ""  # type: ignore[arg-type]
-    # Partial unreadable closes → thin + share + vs readable + lean.
+    # Partial unreadable closes → thin + share + vs readable + lean + Δ.
     assert realized_of_start_bit(5.5, n_sells=2, n_readable=1) == (
         "€+5.50 · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
         " · unreadable vs readable clash · unreadable hot · readable ok"
+        " · Δ thin · 0pp · lean vs Δ align · thin"
     )
     assert realized_of_start_bit(5.5, n_sells=1, n_readable=1) == "€+5.50"
     assert realized_unreadable_suffix(2, 1) == (
         " · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
         " · unreadable vs readable clash · unreadable hot · readable ok"
+        " · Δ thin · 0pp · lean vs Δ align · thin"
     )
     assert realized_unreadable_suffix(5, 4) == (
         " · thin · 1 unreadable · quiet · 20% · vs 4 readable · strong · 80%"
         " · unreadable vs readable align · quiet|strong"
+        " · Δ wide · -60pp · lean vs Δ align · wide"
     )
-    # Mid both severities → share+vs readable only (lean silent).
+    # Mid both severities → share+vs readable only (lean silent → no Δ).
     assert (
         realized_unreadable_suffix(3, 2)
         == " · thin · 1 unreadable · 33% · vs 2 readable · 67%"
     )
-    # Readable thin (<50%): 1 of 4 closes → align · hot|thin.
+    # Readable thin (<50%): 1 of 4 closes → align · hot|thin + adverse wide Δ.
     assert realized_unreadable_suffix(4, 1) == (
         " · thin · 3 unreadable · hot · 75% · vs 1 readable · thin · 25%"
         " · unreadable vs readable align · hot|thin"
+        " · Δ wide · +50pp · lean vs Δ align · wide"
     )
     assert realized_unreadable_suffix(2, 2) == ""
     assert realized_unreadable_suffix(True, 1) == ""  # type: ignore[arg-type]
@@ -689,10 +693,11 @@ def test_realized_thin_when_some_sell_pnl_unreadable(tmp_path: Path) -> None:
     assert snap["realized_bit"] == (
         "€+5.50 · +0.0% · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
         " · unreadable vs readable clash · unreadable hot · readable ok"
+        " · Δ thin · 0pp · lean vs Δ align · thin"
     )
     # Fee-burn vs bit parity (Charts peer) — partial € ≠ calm full P&L;
     # absolute K alone hid ownership share; unreadable% alone hid usable;
-    # share labels alone hid severity agreement (lean).
+    # share labels alone hid severity agreement (lean); lean alone hid Δ.
     fb = snap.get("fee_burn_glance") or {}
     assert fb.get("ready") is True
     assert fb.get("realized_unreadable") == 1
@@ -706,11 +711,16 @@ def test_realized_thin_when_some_sell_pnl_unreadable(tmp_path: Path) -> None:
         == "unreadable vs readable clash · unreadable hot · readable ok"
     )
     assert fb.get("realized_unreadable_vs_readable_lean_warn") is True
+    assert fb.get("realized_unreadable_vs_readable_delta_pp") == 0
+    assert fb.get("realized_unreadable_vs_readable_delta_severity") == "thin"
+    assert fb.get("realized_unreadable_vs_readable_lean_vs_delta") == (
+        "align · thin"
+    )
     assert (
         "vs €5.50 P&L · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
         in str(fb.get("line") or "")
     )
-    # Fee-burn line may clip lean — Overview realized_bit + meta still speak.
+    # Fee-burn line may clip lean/Δ — Overview realized_bit + meta still speak.
     assert str(fb.get("line") or "").endswith("…") or (
         "unreadable vs readable clash" in str(fb.get("line") or "")
     )

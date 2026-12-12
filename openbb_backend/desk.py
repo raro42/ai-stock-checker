@@ -38475,6 +38475,10 @@ def build_fee_burn_glance(
         "realized_readable_share_warn": False,
         "realized_unreadable_vs_readable_lean": "",
         "realized_unreadable_vs_readable_lean_warn": False,
+        "realized_unreadable_vs_readable_delta_pp": None,
+        "realized_unreadable_vs_readable_delta_severity": "",
+        "realized_unreadable_vs_readable_lean_vs_delta": "",
+        "realized_unreadable_vs_readable_lean_vs_delta_warn": False,
     }
     # tradermonty #700/#655: refuse bool — True→€1 fees / €1 start / flat €1 P&L.
     # None fees = desk unreadable (fees_readable=False) — never invent calm
@@ -38519,6 +38523,10 @@ def build_fee_burn_glance(
             "realized_readable_share_warn": False,
             "realized_unreadable_vs_readable_lean": "",
             "realized_unreadable_vs_readable_lean_warn": False,
+            "realized_unreadable_vs_readable_delta_pp": None,
+            "realized_unreadable_vs_readable_delta_severity": "",
+            "realized_unreadable_vs_readable_lean_vs_delta": "",
+            "realized_unreadable_vs_readable_lean_vs_delta_warn": False,
         }
     init_v = float(initial)  # type: ignore[arg-type]
     if fees is None:
@@ -38546,6 +38554,10 @@ def build_fee_burn_glance(
             "realized_readable_share_warn": False,
             "realized_unreadable_vs_readable_lean": "",
             "realized_unreadable_vs_readable_lean_warn": False,
+            "realized_unreadable_vs_readable_delta_pp": None,
+            "realized_unreadable_vs_readable_delta_severity": "",
+            "realized_unreadable_vs_readable_lean_vs_delta": "",
+            "realized_unreadable_vs_readable_lean_vs_delta_warn": False,
         }
     if fee_v is None:
         return empty
@@ -38571,6 +38583,10 @@ def build_fee_burn_glance(
     readable_warn = False
     lean_bit = ""
     lean_warn = False
+    delta_pp: int | None = None
+    delta_sev = ""
+    lean_vs_delta = ""
+    lean_vs_delta_warn = False
     if n_readable is not None and realized_v is not None:
         thin_sfx = realized_unreadable_suffix(n_sells, n_readable)
         share_pct, share_sev, share_warn = realized_unreadable_share(
@@ -38581,6 +38597,11 @@ def build_fee_burn_glance(
         )
         lean_bit, lean_warn = realized_unreadable_vs_readable_lean(
             share_sev, readable_sev
+        )
+        delta_pp, delta_sev, lean_vs_delta, lean_vs_delta_warn = (
+            realized_unreadable_vs_readable_delta(
+                share_pct, readable_pct, lean_bit=lean_bit
+            )
         )
         if thin_sfx and not isinstance(n_sells, bool) and not isinstance(
             n_readable, bool
@@ -38657,6 +38678,10 @@ def build_fee_burn_glance(
         "realized_readable_share_warn": readable_warn,
         "realized_unreadable_vs_readable_lean": lean_bit,
         "realized_unreadable_vs_readable_lean_warn": lean_warn,
+        "realized_unreadable_vs_readable_delta_pp": delta_pp,
+        "realized_unreadable_vs_readable_delta_severity": delta_sev,
+        "realized_unreadable_vs_readable_lean_vs_delta": lean_vs_delta,
+        "realized_unreadable_vs_readable_lean_vs_delta_warn": lean_vs_delta_warn,
     }
 
 
@@ -38984,8 +39009,94 @@ def realized_unreadable_vs_readable_lean_suffix(
     return f" · {bit}"
 
 
+# Lean alone hid unreadable%−readable% spread (skipped vs usable /
+# Mode A missing vs ready / Screener missing vs present share Δ peers).
+REALIZED_UNREADABLE_VS_READABLE_DELTA_WIDE_PP = 20.0
+REALIZED_UNREADABLE_VS_READABLE_DELTA_THIN_PP = 10.0
+
+
+def _coerce_realized_share_pct(value: Any) -> float | None:
+    """Finite share % (may be 0), else None — never ``float(True)→1``."""
+    from stock_checker.technical_indicators import _finite_signed
+
+    if value is None or isinstance(value, bool) or not _finite_signed(value):
+        return None
+    return float(value)  # type: ignore[arg-type]
+
+
+def realized_unreadable_vs_readable_delta(
+    unreadable_share_pct: Any,
+    readable_share_pct: Any,
+    *,
+    lean_bit: Any = "",
+    wide_pp: float = REALIZED_UNREADABLE_VS_READABLE_DELTA_WIDE_PP,
+    thin_pp: float = REALIZED_UNREADABLE_VS_READABLE_DELTA_THIN_PP,
+) -> tuple[int | None, str, str, bool]:
+    """Share Δ after unreadable vs readable severity lean (display only).
+
+    Lean alone hid how far ``unreadable% − readable%`` sits (skipped vs
+    usable / Mode A missing vs ready / Screener missing vs present /
+    thin-shards vs ok share Δ + portfolio AI count≠spread + xang1234).
+    Requires lean already spoke. Wide ≥``wide_pp`` · thin <``thin_pp`` ·
+    mid → ``clash · lean · Δ mid`` (warn). Adverse ``align · hot|thin`` +
+    Δ wide warns; ``quiet|strong`` stays calm. Refuse bool ``lean_bit`` —
+    ``str(True)`` must not unlock Δ after lean never spoke. Returns
+    ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
+    Not a gate.
+    """
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
+    if not str(lean_bit or "").strip():
+        return None, "", "", False
+    bad = _coerce_realized_share_pct(unreadable_share_pct)
+    good = _coerce_realized_share_pct(readable_share_pct)
+    if bad is None or good is None:
+        return None, "", "", False
+    raw = int(round(bad - good))
+    abs_delta = abs(raw)
+    delta_sev = ""
+    if abs_delta >= wide_pp:
+        delta_sev = "wide"
+    elif abs_delta < thin_pp:
+        delta_sev = "thin"
+    if delta_sev:
+        lean_vs_delta = f"align · {delta_sev}"
+        lean_vs_delta_warn = delta_sev == "wide" and str(lean_bit).startswith(
+            "unreadable vs readable align · hot|thin"
+        )
+        return raw, delta_sev, lean_vs_delta, lean_vs_delta_warn
+    return raw, "", "clash · lean · Δ mid", True
+
+
+def realized_unreadable_vs_readable_delta_suffix(
+    n_sells: Any, n_readable: Any
+) -> str:
+    """`` · Δ wide|thin · ±Npp · lean vs Δ …`` when lean already spoke."""
+    share_pct, bad_sev, _w = realized_unreadable_share(n_sells, n_readable)
+    _n, readable_pct, good_sev, _gw = realized_unreadable_readable_share(
+        n_sells, n_readable
+    )
+    lean_bit, _lw = realized_unreadable_vs_readable_lean(bad_sev, good_sev)
+    delta_pp, delta_sev, lean_vs_delta, _dw = (
+        realized_unreadable_vs_readable_delta(
+            share_pct, readable_pct, lean_bit=lean_bit
+        )
+    )
+    if not lean_bit or delta_pp is None:
+        return ""
+    parts: list[str] = []
+    if delta_sev:
+        sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
+        parts.append(f"Δ {delta_sev} · {sign}pp")
+    if lean_vs_delta:
+        parts.append(f"lean vs Δ {lean_vs_delta}")
+    if not parts:
+        return ""
+    return " · " + " · ".join(parts)
+
+
 def realized_unreadable_suffix(n_sells: Any, n_readable: Any) -> str:
-    """`` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …][ · lean]``.
+    """`` · thin · K unreadable[ · share][ · vs readable][ · lean][ · Δ]``.
 
     tradermonty short-income unresolved: a non-empty short list of empty
     periods was treated as a decided threshold reject — count evidence
@@ -38993,9 +39104,10 @@ def realized_unreadable_suffix(n_sells: Any, n_readable: Any) -> str:
     sums must not look like a calm full closed book. Absolute K alone hid
     ownership share (portfolio AI count≠share); unreadable% alone hid
     usable remainder (skipped vs usable peer); share labels alone hid
-    severity agreement (lean peer). All-readable silent; all-unreadable /
-    no sells stay on the caller's ``n/a`` / €0 path. Bool refuse. Display
-    only; not a gate.
+    severity agreement (lean peer); lean alone hid unreadable%−readable%
+    spread (share Δ peer). All-readable silent; all-unreadable / no sells
+    stay on the caller's ``n/a`` / €0 path. Bool refuse. Display only;
+    not a gate.
     """
     if isinstance(n_sells, bool) or isinstance(n_readable, bool):
         return ""
@@ -39014,6 +39126,7 @@ def realized_unreadable_suffix(n_sells: Any, n_readable: Any) -> str:
         + realized_unreadable_share_suffix(sells, readable)
         + realized_unreadable_readable_share_suffix(sells, readable)
         + realized_unreadable_vs_readable_lean_suffix(sells, readable)
+        + realized_unreadable_vs_readable_delta_suffix(sells, readable)
     )
 
 
@@ -39032,9 +39145,10 @@ def realized_of_start_bit(
     one-decimal % (peer fees strip; closes can be loss). Never invent calm
     ±€0 / ±0% from unreadable sells/start. When some sells lack readable
     P&L, append `` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …]
-    [ · lean]`` (tradermonty short-income unresolved — partial evidence ≠
-    complete closed book; absolute K alone hid ownership; unreadable% alone
-    hid usable remainder; share labels alone hid severity agreement).
+    [ · lean][ · Δ …]`` (tradermonty short-income unresolved — partial
+    evidence ≠ complete closed book; absolute K alone hid ownership;
+    unreadable% alone hid usable remainder; share labels alone hid severity
+    agreement; lean alone hid unreadable%−readable% spread).
     Display only; not a gate.
     """
     e = _fill_signed(eur)
