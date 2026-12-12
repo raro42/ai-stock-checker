@@ -38443,10 +38443,11 @@ def build_fee_burn_glance(
     ceiling / remaining headroom (daily-loss peer), and when known fees vs
     realized sell P&L so friends see churn eat edge before the 2% pretrade
     WARN. When some sells lack finite P&L, append
-    `` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …]`` on the
-    vs bit (Overview Realized / OpenBB markdown peer — partial € sum ≠ calm
-    full closed book; absolute K alone hid ownership; unreadable% alone hid
-    usable remainder). Not an entry gate.
+    `` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …][ · lean]``
+    on the vs bit (Overview Realized / OpenBB markdown peer — partial € sum
+    ≠ calm full closed book; absolute K alone hid ownership; unreadable%
+    alone hid usable remainder; share labels alone hid severity agreement).
+    Not an entry gate.
     """
     from stock_checker.technical_indicators import _finite_signed
 
@@ -38472,6 +38473,8 @@ def build_fee_burn_glance(
         "realized_readable_share_pct": None,
         "realized_readable_share_severity": "",
         "realized_readable_share_warn": False,
+        "realized_unreadable_vs_readable_lean": "",
+        "realized_unreadable_vs_readable_lean_warn": False,
     }
     # tradermonty #700/#655: refuse bool — True→€1 fees / €1 start / flat €1 P&L.
     # None fees = desk unreadable (fees_readable=False) — never invent calm
@@ -38514,6 +38517,8 @@ def build_fee_burn_glance(
             "realized_readable_share_pct": None,
             "realized_readable_share_severity": "",
             "realized_readable_share_warn": False,
+            "realized_unreadable_vs_readable_lean": "",
+            "realized_unreadable_vs_readable_lean_warn": False,
         }
     init_v = float(initial)  # type: ignore[arg-type]
     if fees is None:
@@ -38539,6 +38544,8 @@ def build_fee_burn_glance(
             "realized_readable_share_pct": None,
             "realized_readable_share_severity": "",
             "realized_readable_share_warn": False,
+            "realized_unreadable_vs_readable_lean": "",
+            "realized_unreadable_vs_readable_lean_warn": False,
         }
     if fee_v is None:
         return empty
@@ -38562,6 +38569,8 @@ def build_fee_burn_glance(
     readable_pct: float | None = None
     readable_sev = ""
     readable_warn = False
+    lean_bit = ""
+    lean_warn = False
     if n_readable is not None and realized_v is not None:
         thin_sfx = realized_unreadable_suffix(n_sells, n_readable)
         share_pct, share_sev, share_warn = realized_unreadable_share(
@@ -38569,6 +38578,9 @@ def build_fee_burn_glance(
         )
         readable_n, readable_pct, readable_sev, readable_warn = (
             realized_unreadable_readable_share(n_sells, n_readable)
+        )
+        lean_bit, lean_warn = realized_unreadable_vs_readable_lean(
+            share_sev, readable_sev
         )
         if thin_sfx and not isinstance(n_sells, bool) and not isinstance(
             n_readable, bool
@@ -38643,6 +38655,8 @@ def build_fee_burn_glance(
         "realized_readable_share_pct": readable_pct,
         "realized_readable_share_severity": readable_sev,
         "realized_readable_share_warn": readable_warn,
+        "realized_unreadable_vs_readable_lean": lean_bit,
+        "realized_unreadable_vs_readable_lean_warn": lean_warn,
     }
 
 
@@ -38911,17 +38925,77 @@ def realized_unreadable_readable_share_suffix(
     return f" · vs {n} readable · {int(pct)}%"
 
 
+def realized_unreadable_vs_readable_lean(
+    unreadable_severity: Any,
+    readable_severity: Any,
+) -> tuple[str, bool]:
+    """Lean agreement of unreadable vs readable share bands (display only).
+
+    Absolute ``hot|quiet · P%`` + ``vs N readable · strong|thin · P%`` hid
+    whether the two *severity* bands agree (skipped vs usable / Mode A
+    missing vs ready / Screener missing vs present lean + portfolio AI
+    speak-both-sides + xang1234). Align when ``hot|thin`` or
+    ``quiet|strong``; clash when exactly one lean spoke or the pair
+    disagrees. Adverse clash (unreadable hot / readable thin mismatch, or
+    sole hot/thin) warns. Mid both silent. Refuse bool severity —
+    ``str(True)`` must not invent lean. Not a gate.
+    """
+    if isinstance(unreadable_severity, bool) or isinstance(
+        readable_severity, bool
+    ):
+        return "", False
+    bad = str(unreadable_severity or "").strip().casefold()
+    good = str(readable_severity or "").strip().casefold()
+    bad_lean = bad in {"hot", "quiet"}
+    good_lean = good in {"strong", "thin"}
+    if bad_lean and good_lean:
+        matched = (bad == "hot" and good == "thin") or (
+            bad == "quiet" and good == "strong"
+        )
+        if matched:
+            return f"unreadable vs readable align · {bad}|{good}", False
+        return (
+            f"unreadable vs readable clash · unreadable {bad} · readable {good}",
+            True,
+        )
+    if bad_lean != good_lean:
+        bad_label = bad if bad_lean else (bad or "ok")
+        good_label = good if good_lean else (good or "ok")
+        warn = bad == "hot" or good == "thin"
+        return (
+            "unreadable vs readable clash · "
+            f"unreadable {bad_label} · readable {good_label}",
+            warn,
+        )
+    return "", False
+
+
+def realized_unreadable_vs_readable_lean_suffix(
+    n_sells: Any, n_readable: Any
+) -> str:
+    """`` · unreadable vs readable align|clash …`` when lean spoke."""
+    _pct, bad_sev, _w = realized_unreadable_share(n_sells, n_readable)
+    _n, _rpct, good_sev, _gw = realized_unreadable_readable_share(
+        n_sells, n_readable
+    )
+    bit, _warn = realized_unreadable_vs_readable_lean(bad_sev, good_sev)
+    if not bit:
+        return ""
+    return f" · {bit}"
+
+
 def realized_unreadable_suffix(n_sells: Any, n_readable: Any) -> str:
-    """`` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …]``.
+    """`` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …][ · lean]``.
 
     tradermonty short-income unresolved: a non-empty short list of empty
     periods was treated as a decided threshold reject — count evidence
     complete only when every sell carries a finite P&L. Partial readable
     sums must not look like a calm full closed book. Absolute K alone hid
     ownership share (portfolio AI count≠share); unreadable% alone hid
-    usable remainder (skipped vs usable peer). All-readable silent;
-    all-unreadable / no sells stay on the caller's ``n/a`` / €0 path.
-    Bool refuse. Display only; not a gate.
+    usable remainder (skipped vs usable peer); share labels alone hid
+    severity agreement (lean peer). All-readable silent; all-unreadable /
+    no sells stay on the caller's ``n/a`` / €0 path. Bool refuse. Display
+    only; not a gate.
     """
     if isinstance(n_sells, bool) or isinstance(n_readable, bool):
         return ""
@@ -38939,6 +39013,7 @@ def realized_unreadable_suffix(n_sells: Any, n_readable: Any) -> str:
         f" · thin · {bad} unreadable"
         + realized_unreadable_share_suffix(sells, readable)
         + realized_unreadable_readable_share_suffix(sells, readable)
+        + realized_unreadable_vs_readable_lean_suffix(sells, readable)
     )
 
 
@@ -38956,10 +39031,11 @@ def realized_of_start_bit(
     €). Empty when both unreadable (template speaks ``n/a``). Signed cents +
     one-decimal % (peer fees strip; closes can be loss). Never invent calm
     ±€0 / ±0% from unreadable sells/start. When some sells lack readable
-    P&L, append `` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …]``
-    (tradermonty short-income unresolved — partial evidence ≠ complete closed
-    book; absolute K alone hid ownership; unreadable% alone hid usable
-    remainder). Display only; not a gate.
+    P&L, append `` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …]
+    [ · lean]`` (tradermonty short-income unresolved — partial evidence ≠
+    complete closed book; absolute K alone hid ownership; unreadable% alone
+    hid usable remainder; share labels alone hid severity agreement).
+    Display only; not a gate.
     """
     e = _fill_signed(eur)
     p = _fill_signed(pct)
