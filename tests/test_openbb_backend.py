@@ -319,7 +319,10 @@ def test_portfolio_widgets_skip_zero_lots_keep_good(tmp_path: Path, monkeypatch)
     assert "**Holdings (cost basis):** €100.00" in md
     assert "**Positions:** 1" in md
     # Partial unreadable sell P&L → thin (tradermonty short-income unresolved).
-    assert "**Realized P&L (sells):** €5.50 · thin · 1 unreadable" in md
+    assert (
+        "**Realized P&L (sells):** €5.50 · thin · 1 unreadable · hot · 50%"
+        in md
+    )
     assert "€1.00" not in md
 
 
