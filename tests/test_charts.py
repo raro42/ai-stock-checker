@@ -1255,7 +1255,12 @@ def test_chart_fee_burn_glance_realized_thin_unreadable(
     assert glance["realized_unreadable"] == 1
     assert glance["realized_unreadable_share_pct"] == 50.0
     assert glance["realized_unreadable_share_severity"] == "hot"
-    assert "vs €5.50 P&L · thin · 1 unreadable · hot · 50%" in glance["line"]
+    assert glance["realized_readable_n"] == 1
+    assert glance["realized_readable_share_pct"] == 50.0
+    assert (
+        "vs €5.50 P&L · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
+        in glance["line"]
+    )
 
 
 def test_chart_payload_stuck_capital_glance(tmp_path: Path, monkeypatch):

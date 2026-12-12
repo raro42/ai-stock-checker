@@ -38443,9 +38443,10 @@ def build_fee_burn_glance(
     ceiling / remaining headroom (daily-loss peer), and when known fees vs
     realized sell P&L so friends see churn eat edge before the 2% pretrade
     WARN. When some sells lack finite P&L, append
-    `` · thin · K unreadable[ · hot|quiet · P%]`` on the vs bit (Overview
-    Realized / OpenBB markdown peer — partial € sum ≠ calm full closed book;
-    absolute K alone hid ownership). Not an entry gate.
+    `` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …]`` on the
+    vs bit (Overview Realized / OpenBB markdown peer — partial € sum ≠ calm
+    full closed book; absolute K alone hid ownership; unreadable% alone hid
+    usable remainder). Not an entry gate.
     """
     from stock_checker.technical_indicators import _finite_signed
 
@@ -38467,6 +38468,10 @@ def build_fee_burn_glance(
         "realized_unreadable_share_pct": None,
         "realized_unreadable_share_severity": "",
         "realized_unreadable_share_warn": False,
+        "realized_readable_n": None,
+        "realized_readable_share_pct": None,
+        "realized_readable_share_severity": "",
+        "realized_readable_share_warn": False,
     }
     # tradermonty #700/#655: refuse bool — True→€1 fees / €1 start / flat €1 P&L.
     # None fees = desk unreadable (fees_readable=False) — never invent calm
@@ -38505,6 +38510,10 @@ def build_fee_burn_glance(
             "realized_unreadable_share_pct": None,
             "realized_unreadable_share_severity": "",
             "realized_unreadable_share_warn": False,
+            "realized_readable_n": None,
+            "realized_readable_share_pct": None,
+            "realized_readable_share_severity": "",
+            "realized_readable_share_warn": False,
         }
     init_v = float(initial)  # type: ignore[arg-type]
     if fees is None:
@@ -38526,6 +38535,10 @@ def build_fee_burn_glance(
             "realized_unreadable_share_pct": None,
             "realized_unreadable_share_severity": "",
             "realized_unreadable_share_warn": False,
+            "realized_readable_n": None,
+            "realized_readable_share_pct": None,
+            "realized_readable_share_severity": "",
+            "realized_readable_share_warn": False,
         }
     if fee_v is None:
         return empty
@@ -38545,10 +38558,17 @@ def build_fee_burn_glance(
     share_pct: float | None = None
     share_sev = ""
     share_warn = False
+    readable_n: int | None = None
+    readable_pct: float | None = None
+    readable_sev = ""
+    readable_warn = False
     if n_readable is not None and realized_v is not None:
         thin_sfx = realized_unreadable_suffix(n_sells, n_readable)
         share_pct, share_sev, share_warn = realized_unreadable_share(
             n_sells, n_readable
+        )
+        readable_n, readable_pct, readable_sev, readable_warn = (
+            realized_unreadable_readable_share(n_sells, n_readable)
         )
         if thin_sfx and not isinstance(n_sells, bool) and not isinstance(
             n_readable, bool
@@ -38619,6 +38639,10 @@ def build_fee_burn_glance(
         "realized_unreadable_share_pct": share_pct,
         "realized_unreadable_share_severity": share_sev,
         "realized_unreadable_share_warn": share_warn,
+        "realized_readable_n": readable_n,
+        "realized_readable_share_pct": readable_pct,
+        "realized_readable_share_severity": readable_sev,
+        "realized_readable_share_warn": readable_warn,
     }
 
 
@@ -38834,14 +38858,68 @@ def realized_unreadable_share_suffix(n_sells: Any, n_readable: Any) -> str:
     return f" · {int(pct)}%"
 
 
+# Unreadable% alone hid usable close remainder (skipped vs usable /
+# Mode A vs ready / Screener vs present — portfolio AI speak-both-sides).
+REALIZED_READABLE_SHARE_STRONG = 75.0
+REALIZED_READABLE_SHARE_THIN = 50.0
+
+
+def realized_unreadable_readable_share(
+    n_sells: Any,
+    n_readable: Any,
+) -> tuple[int | None, float | None, str, bool]:
+    """Readable ownership of closed sells when unreadable share already spoke.
+
+    Returns ``(n_readable, pct, severity, warn)``. strong ≥75 · thin <50 ·
+    mid % only. Bool / non-finite refuse. Unreadable% alone hid whether the
+    close sample still has usable P&Ls — skipped ``vs N usable`` / Mode A
+    ``vs N ready`` / Screener ``vs N present`` + portfolio AI speak-both-sides
+    + xang1234 after realized/fee-burn thin share. Display only; not a gate.
+    """
+    from stock_checker.technical_indicators import coerce_nonneg_int
+
+    sells = coerce_nonneg_int(n_sells)
+    readable = coerce_nonneg_int(n_readable)
+    if sells is None or readable is None:
+        return None, None, "", False
+    n = int(sells)
+    r = int(readable)
+    if n <= 0 or r < 0:
+        return None, None, "", False
+    bad = n - r
+    if bad <= 0:
+        return None, None, "", False
+    pct = round(100.0 * r / n)
+    if pct >= REALIZED_READABLE_SHARE_STRONG:
+        return r, float(pct), "strong", False
+    if pct < REALIZED_READABLE_SHARE_THIN:
+        return r, float(pct), "thin", True
+    return r, float(pct), "", False
+
+
+def realized_unreadable_readable_share_suffix(
+    n_sells: Any, n_readable: Any
+) -> str:
+    """`` · vs N readable · strong|thin · P%`` when readable share spoke."""
+    n, pct, severity, _warn = realized_unreadable_readable_share(
+        n_sells, n_readable
+    )
+    if n is None or pct is None:
+        return ""
+    if severity:
+        return f" · vs {n} readable · {severity} · {int(pct)}%"
+    return f" · vs {n} readable · {int(pct)}%"
+
+
 def realized_unreadable_suffix(n_sells: Any, n_readable: Any) -> str:
-    """`` · thin · K unreadable[ · hot|quiet · P%]`` when some P&Ls unreadable.
+    """`` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …]``.
 
     tradermonty short-income unresolved: a non-empty short list of empty
     periods was treated as a decided threshold reject — count evidence
     complete only when every sell carries a finite P&L. Partial readable
     sums must not look like a calm full closed book. Absolute K alone hid
-    ownership share (portfolio AI count≠share). All-readable silent;
+    ownership share (portfolio AI count≠share); unreadable% alone hid
+    usable remainder (skipped vs usable peer). All-readable silent;
     all-unreadable / no sells stay on the caller's ``n/a`` / €0 path.
     Bool refuse. Display only; not a gate.
     """
@@ -38860,6 +38938,7 @@ def realized_unreadable_suffix(n_sells: Any, n_readable: Any) -> str:
     return (
         f" · thin · {bad} unreadable"
         + realized_unreadable_share_suffix(sells, readable)
+        + realized_unreadable_readable_share_suffix(sells, readable)
     )
 
 
@@ -38877,9 +38956,10 @@ def realized_of_start_bit(
     €). Empty when both unreadable (template speaks ``n/a``). Signed cents +
     one-decimal % (peer fees strip; closes can be loss). Never invent calm
     ±€0 / ±0% from unreadable sells/start. When some sells lack readable
-    P&L, append `` · thin · K unreadable[ · hot|quiet · P%]`` (tradermonty
-    short-income unresolved — partial evidence ≠ complete closed book;
-    absolute K alone hid ownership). Display only; not a gate.
+    P&L, append `` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …]``
+    (tradermonty short-income unresolved — partial evidence ≠ complete closed
+    book; absolute K alone hid ownership; unreadable% alone hid usable
+    remainder). Display only; not a gate.
     """
     e = _fill_signed(eur)
     p = _fill_signed(pct)

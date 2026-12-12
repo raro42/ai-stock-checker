@@ -155,7 +155,7 @@ def test_fee_burn_glance_fees_vs_zero_realized_after_sells() -> None:
 
 
 def test_fee_burn_glance_realized_thin_unreadable() -> None:
-    """Partial readable closes → vs € · thin + share (not calm full book)."""
+    """Partial readable closes → vs € · thin + share + vs readable."""
     g = build_fee_burn_glance(
         50.0,
         10_000.0,
@@ -169,8 +169,15 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     assert g["realized_unreadable_share_pct"] == 50.0
     assert g["realized_unreadable_share_severity"] == "hot"
     assert g["realized_unreadable_share_warn"] is True
-    assert "vs €5.50 P&L · thin · 1 unreadable · hot · 50%" in g["line"]
-    # Quiet share band (1 of 5 = 20%).
+    assert g["realized_readable_n"] == 1
+    assert g["realized_readable_share_pct"] == 50.0
+    assert g["realized_readable_share_severity"] == ""
+    assert g["realized_readable_share_warn"] is False
+    assert (
+        "vs €5.50 P&L · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
+        in g["line"]
+    )
+    # Quiet unreadable + strong readable (1 of 5 = 20% / 80%).
     qshare = build_fee_burn_glance(
         50.0,
         10_000.0,
@@ -182,14 +189,21 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     assert qshare["realized_unreadable_share_pct"] == 20.0
     assert qshare["realized_unreadable_share_severity"] == "quiet"
     assert qshare["realized_unreadable_share_warn"] is False
-    assert "· quiet · 20%" in qshare["line"]
+    assert qshare["realized_readable_n"] == 4
+    assert qshare["realized_readable_share_pct"] == 80.0
+    assert qshare["realized_readable_share_severity"] == "strong"
+    # Line may clip under FEE_BURN_LINE_CHARS — meta + prefix still speak.
+    assert "· quiet · 20% · vs 4 readable" in qshare["line"]
+    assert qshare["line"].endswith("…") or "strong · 80%" in qshare["line"]
     # All-readable stays silent on thin.
     quiet = build_fee_burn_glance(
         50.0, 10_000.0, realized_pnl=5.5, n_sells=1, n_readable=1
     )
     assert quiet["realized_unreadable"] == 0
     assert quiet["realized_unreadable_share_pct"] is None
+    assert quiet["realized_readable_n"] is None
     assert "thin" not in quiet["line"]
+    assert "readable" not in quiet["line"]
     # Bool refuse → no invent thin.
     bad = build_fee_burn_glance(
         50.0,
@@ -200,6 +214,7 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     )
     assert bad["realized_unreadable"] == 0
     assert bad["realized_unreadable_share_pct"] is None
+    assert bad["realized_readable_n"] is None
     assert "thin" not in bad["line"]
 
 

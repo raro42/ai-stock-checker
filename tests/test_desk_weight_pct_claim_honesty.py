@@ -57,17 +57,29 @@ def test_realized_of_start_bit_euro_beside_pct() -> None:
     assert realized_of_start_bit(None, 2.0) == "+2.0%"
     assert realized_of_start_bit(None, None) == ""
     assert realized_of_start_bit(True, True) == ""  # type: ignore[arg-type]
-    # Partial unreadable closes → thin + ownership share (count≠share).
+    # Partial unreadable closes → thin + ownership share + vs readable remainder.
     assert (
         realized_of_start_bit(5.5, n_sells=2, n_readable=1)
-        == "€+5.50 · thin · 1 unreadable · hot · 50%"
+        == "€+5.50 · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
     )
     assert realized_of_start_bit(5.5, n_sells=1, n_readable=1) == "€+5.50"
     assert (
-        realized_unreadable_suffix(2, 1) == " · thin · 1 unreadable · hot · 50%"
+        realized_unreadable_suffix(2, 1)
+        == " · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
     )
-    assert realized_unreadable_suffix(5, 4) == " · thin · 1 unreadable · quiet · 20%"
-    assert realized_unreadable_suffix(3, 2) == " · thin · 1 unreadable · 33%"
+    assert (
+        realized_unreadable_suffix(5, 4)
+        == " · thin · 1 unreadable · quiet · 20% · vs 4 readable · strong · 80%"
+    )
+    assert (
+        realized_unreadable_suffix(3, 2)
+        == " · thin · 1 unreadable · 33% · vs 2 readable · 67%"
+    )
+    # Readable thin (<50%): 1 of 4 closes.
+    assert (
+        realized_unreadable_suffix(4, 1)
+        == " · thin · 3 unreadable · hot · 75% · vs 1 readable · thin · 25%"
+    )
     assert realized_unreadable_suffix(2, 2) == ""
     assert realized_unreadable_suffix(True, 1) == ""  # type: ignore[arg-type]
 
@@ -675,18 +687,21 @@ def test_realized_thin_when_some_sell_pnl_unreadable(tmp_path: Path) -> None:
     assert snap["realized_unreadable"] == 1
     assert (
         snap["realized_bit"]
-        == "€+5.50 · +0.0% · thin · 1 unreadable · hot · 50%"
+        == "€+5.50 · +0.0% · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
     )
     # Fee-burn vs bit parity (Charts peer) — partial € ≠ calm full P&L;
-    # absolute K alone hid ownership share.
+    # absolute K alone hid ownership share; unreadable% alone hid usable.
     fb = snap.get("fee_burn_glance") or {}
     assert fb.get("ready") is True
     assert fb.get("realized_unreadable") == 1
     assert fb.get("realized_unreadable_share_pct") == 50.0
     assert fb.get("realized_unreadable_share_severity") == "hot"
     assert fb.get("realized_unreadable_share_warn") is True
-    assert "vs €5.50 P&L · thin · 1 unreadable · hot · 50%" in str(
-        fb.get("line") or ""
+    assert fb.get("realized_readable_n") == 1
+    assert fb.get("realized_readable_share_pct") == 50.0
+    assert (
+        "vs €5.50 P&L · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
+        in str(fb.get("line") or "")
     )
 
 
