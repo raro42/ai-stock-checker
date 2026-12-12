@@ -2012,14 +2012,25 @@ def test_openbb_widgets_skipped_holdings_honesty(
     (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
     client = TestClient(backend.app)
 
+    sole_holdings_thin = (
+        "thin shards clash · holdings thin · trades ok · hot · 1/2 · vs 1 ok · 50%"
+        " · thin vs ok clash · thin hot · ok ok · Δ thin · 0pp · lean vs Δ align · thin"
+    )
     rows = client.get("/portfolio_table").json()
-    assert len(rows) == 2
-    assert rows[0]["symbol"] == (
+    # Thin-shards first (refuse quiet-clean opposite/sole) + skipped + usable.
+    assert len(rows) == 3
+    assert rows[0]["symbol"] == sole_holdings_thin
+    assert rows[0]["quantity"] is None
+    assert rows[1]["symbol"] == (
         "skipped holdings · 1 unreadable lot · hot · 50% · vs 1 usable · 50%"
     )
-    assert rows[0]["quantity"] is None
-    assert rows[1]["symbol"] == "GOOD"
-    assert rows[1]["quantity"] == 2.0
+    assert rows[1]["quantity"] is None
+    assert rows[2]["symbol"] == "GOOD"
+    assert rows[2]["quantity"] == 2.0
+    # Trades table must not look calm when only holdings are thin.
+    sole_hold_trades = client.get("/trades_table").json()
+    assert sole_hold_trades[0]["symbol"] == sole_holdings_thin
+    assert sole_hold_trades[0]["fill_ok"] is False
     md = client.get("/portfolio_markdown").text
     assert "**Positions:** 1 · 1 skipped · hot · 50% · vs 1 usable · 50%" in md
     assert "**Holdings (cost basis):** €100.00" in md
@@ -2048,10 +2059,7 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert h["holdings_skipped_vs_usable_delta_lead_size"] is None
     # Empty trades.jsonl is ok — sole holdings thin must speak clash + 1/2 + 0pp Δ.
     assert h["trades_status"] == "ok"
-    assert h["thin_shards"] == (
-        "thin shards clash · holdings thin · trades ok · hot · 1/2 · vs 1 ok · 50% · thin vs ok clash · thin hot · ok ok"
-        " · Δ thin · 0pp · lean vs Δ align · thin"
-    )
+    assert h["thin_shards"] == sole_holdings_thin
     assert h["thin_shards_warn"] is True
     assert h["thin_shards_n"] == 1
     assert h["thin_shards_share_pct"] == 50.0
@@ -2083,8 +2091,11 @@ def test_openbb_widgets_skipped_holdings_honesty(
         encoding="utf-8",
     )
     all_ghost = client.get("/portfolio_table").json()
-    assert len(all_ghost) == 1
-    assert all_ghost[0]["symbol"] == (
+    assert len(all_ghost) == 2
+    assert all_ghost[0]["symbol"].startswith(
+        "thin shards clash · holdings thin · trades ok"
+    )
+    assert all_ghost[1]["symbol"] == (
         "skipped holdings · 1 unreadable lot · hot · 100%"
         " · vs 0 usable · thin · 0%"
     )
@@ -2174,9 +2185,13 @@ def test_openbb_widgets_skipped_holdings_honesty(
     (anna / "trades.jsonl").write_text("", encoding="utf-8")
     anna_rows = client.get("/portfolio_table?account=anna").json()
     assert anna_rows[0]["symbol"] == (
+        "thin shards clash · holdings thin · trades ok · hot · 1/2 · vs 1 ok · 50%"
+        " · thin vs ok clash · thin hot · ok ok · Δ thin · 0pp · lean vs Δ align · thin"
+    )
+    assert anna_rows[1]["symbol"] == (
         "skipped holdings · 1 unreadable lot · hot · 50% · vs 1 usable · 50%"
     )
-    assert anna_rows[1]["symbol"] == "GOOD"
+    assert anna_rows[2]["symbol"] == "GOOD"
     anna_md = client.get("/portfolio_markdown?account=anna").text
     assert (
         "**Positions:** 1 · 1 skipped · hot · 50% · vs 1 usable · 50%"
@@ -2245,24 +2260,33 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     )
     client = TestClient(backend.app)
 
+    sole_trades_thin = (
+        "thin shards clash · trades thin · holdings ok · hot · 1/2 · vs 1 ok · 50%"
+        " · thin vs ok clash · thin hot · ok ok · Δ thin · 0pp · lean vs Δ align · thin"
+    )
     thin_md = client.get("/portfolio_markdown").text
     assert "**Trades logged:** 2 · thin · 1 bad line" in thin_md
     assert "**Realized P&L (sells):** €9.00" in thin_md
     thin_trades = client.get("/trades_table").json()
-    # Warn sentinel first (refuse quiet-clean table) + usable fills
-    assert len(thin_trades) == 3
-    assert thin_trades[0]["symbol"] == "thin trades · 1 bad line"
+    # Thin-shards + thin-trades warn + usable fills (refuse quiet-clean table).
+    assert len(thin_trades) == 4
+    assert thin_trades[0]["symbol"] == sole_trades_thin
     assert thin_trades[0]["fill_ok"] is False
-    assert {r["symbol"] for r in thin_trades[1:]} == {"AAPL", "MSFT"}
+    assert thin_trades[1]["symbol"] == "thin trades · 1 bad line"
+    assert thin_trades[1]["fill_ok"] is False
+    assert {r["symbol"] for r in thin_trades[2:]} == {"AAPL", "MSFT"}
+    # Holdings table must not look calm when only trades are thin.
+    thin_hold = client.get("/portfolio_table").json()
+    assert thin_hold[0]["symbol"] == sole_trades_thin
+    assert thin_hold[0]["quantity"] is None
+    assert thin_hold[1]["symbol"] == "AAPL"
     thin_h = client.get("/health").json()
     assert thin_h["ledger_status"] == "ok"
     assert thin_h["trades_status"] == "thin"
     assert thin_h["holdings_status"] == "ok"
     assert "ledger thin" in thin_h["ledger"]
     # Sole trades thin must speak clash + hot · 1/2 (holdings ok cannot hide).
-    assert thin_h["thin_shards"] == (
-        "thin shards clash · trades thin · holdings ok · hot · 1/2 · vs 1 ok · 50% · thin vs ok clash · thin hot · ok ok · Δ thin · 0pp · lean vs Δ align · thin"
-    )
+    assert thin_h["thin_shards"] == sole_trades_thin
     assert thin_h["thin_shards_warn"] is True
     assert thin_h["thin_shards_n"] == 1
     assert thin_h["thin_shards_share_pct"] == 50.0
@@ -2287,19 +2311,23 @@ def test_openbb_widgets_thin_trades_shard_honesty(
         " · Δ thin · 0pp · lean vs Δ align · thin"
     ) in anna_md
     anna_trades = client.get("/trades_table?account=anna").json()
-    assert anna_trades[0]["symbol"] == "thin trades · 1 bad line"
-    assert anna_trades[0]["fill_ok"] is False
-    assert len(anna_trades) == 3
+    assert anna_trades[0]["symbol"] == sole_trades_thin
+    assert anna_trades[1]["symbol"] == "thin trades · 1 bad line"
+    assert anna_trades[1]["fill_ok"] is False
+    assert len(anna_trades) == 4
     anna_h = client.get("/health?account=anna").json()
     assert anna_h["account"] == "anna"
     assert anna_h["trades_status"] == "thin"
-    assert anna_h["thin_shards"] == (
-        "thin shards clash · trades thin · holdings ok · hot · 1/2 · vs 1 ok · 50% · thin vs ok clash · thin hot · ok ok · Δ thin · 0pp · lean vs Δ align · thin"
-    )
+    assert anna_h["thin_shards"] == sole_trades_thin
     assert anna_h["thin_shards_warn"] is True
     assert anna_h["thin_shards_n"] == 1
 
     # Dual thin: trades junk + ghost lot → align · both thin · hot · 2/2.
+    both_thin = (
+        "thin shards align · both thin · hot · 2/2 · vs 0 ok · thin · 0%"
+        " · thin vs ok align · hot|thin · Δ wide · +100pp · lean vs Δ align · wide"
+        " · Δ lead · thin"
+    )
     (tmp_path / "portfolio.json").write_text(
         json.dumps(
             {
@@ -2315,9 +2343,7 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     both_h = client.get("/health").json()
     assert both_h["trades_status"] == "thin"
     assert both_h["holdings_status"] == "thin"
-    assert both_h["thin_shards"] == (
-        "thin shards align · both thin · hot · 2/2 · vs 0 ok · thin · 0% · thin vs ok align · hot|thin · Δ wide · +100pp · lean vs Δ align · wide · Δ lead · thin"
-    )
+    assert both_h["thin_shards"] == both_thin
     assert both_h["thin_shards_warn"] is True
     assert both_h["thin_shards_n"] == 2
     assert both_h["thin_shards_share_pct"] == 100.0
@@ -2333,7 +2359,7 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     assert both_h["thin_shards_vs_ok_lean_vs_delta"] == "align · wide"
     assert both_h["thin_shards_vs_ok_lean_vs_delta_warn"] is True
     assert both_h["thin_shards_vs_ok_delta_lead"] == "thin"
-    # Summary widget parity: dual thin cannot stay health-only.
+    # Summary + table widget parity: dual thin cannot stay health-only.
     both_md = client.get("/portfolio_markdown").text
     assert (
         "**Ledger shards:** thin shards align · both thin · hot · 2/2"
@@ -2341,6 +2367,13 @@ def test_openbb_widgets_thin_trades_shard_honesty(
         " · Δ wide · +100pp · lean vs Δ align · wide · Δ lead · thin"
     ) in both_md
     assert "**Positions:**" in both_md and "skipped" in both_md
+    both_hold = client.get("/portfolio_table").json()
+    assert both_hold[0]["symbol"] == both_thin
+    assert both_hold[1]["symbol"].startswith("skipped holdings ·")
+    assert both_hold[2]["symbol"] == "AAPL"
+    both_trades = client.get("/trades_table").json()
+    assert both_trades[0]["symbol"] == both_thin
+    assert both_trades[1]["symbol"] == "thin trades · 1 bad line"
 
 
 def test_desk_scan_log_mode_a_account_preserve(tmp_path: Path, monkeypatch):

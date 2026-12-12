@@ -483,6 +483,24 @@ def _widget_holdings_skipped_label(
     )
 
 
+def _widget_thin_shards_label(account_id: str) -> str | None:
+    """Dual vs sole thin-shards bit for OpenBB table sentinels.
+
+    Markdown/health already speak ``Ledger shards:`` / ``thin_shards``, but a
+    Workspace holdings table that only shows ``skipped holdings · …`` (or a
+    trades table that only shows ``thin trades · …``) hides whether the *other*
+    shard is also partial — and a clean opposite table looks calm when sole
+    thin sits on the sibling widget. Same mood bit as ``/health`` (xang1234
+    #885 refuse-quiet-clean-publish + portfolio AI speak-both-sides). Display
+    only; not a gate.
+    """
+    bit, *_rest = ledger_thin_shards_bit(
+        _widget_trades_file_status(account_id),
+        _widget_holdings_status(account_id),
+    )
+    return bit or None
+
+
 def _widget_positions_label(n_pos: int, n_skipped: int) -> str:
     """``Positions`` cell: ``N`` or ``N · K skipped · hot|quiet · P%``."""
     return positions_with_skipped_label(n_pos, n_skipped)
@@ -1026,7 +1044,10 @@ def portfolio_table(
     (``qty is None``, ledger still ok) prepend ``skipped holdings · K
     unreadable · hot|quiet · P% · vs N usable · …`` so silent refuse cannot
     look like a smaller clean book (thin-trades peer; markdown/health share
-    parity). Bool/gap lots still wipe as ``damaged ledger``.
+    parity). When trades and/or holdings are ``thin``, also prepend the same
+    thin-shards mood bit as ``/health`` / markdown ``Ledger shards:`` so a
+    holdings table cannot hide dual vs sole partial (or look clean when only
+    trades are thin). Bool/gap lots still wipe as ``damaged ledger``.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -1059,13 +1080,17 @@ def portfolio_table(
             }
         )
     rows.sort(key=lambda r: r["cost_basis"], reverse=True)
+    out = list(rows)
     skip_label = _widget_holdings_skipped_label(
         count_skipped_holdings(holdings, avg),
         len(rows),
     )
     if skip_label:
-        return [_widget_portfolio_sentinel_row(skip_label), *rows]
-    return rows
+        out = [_widget_portfolio_sentinel_row(skip_label), *out]
+    shards = _widget_thin_shards_label(aid)
+    if shards:
+        out = [_widget_portfolio_sentinel_row(shards), *out]
+    return out
 
 
 @app.get("/portfolio_markdown")
@@ -1247,7 +1272,10 @@ def trades_table(
     ``damaged trades`` (not calm empty fills). Partial ``thin`` shards keep
     usable fills but prepend ``thin trades · K bad line(s)``
     (``fill_ok=False``) so the table itself cannot look clean after
-    markdown/health already warned. Opportunities stays shared archive.
+    markdown/health already warned. When trades and/or holdings are ``thin``,
+    also prepend the same thin-shards mood bit as ``/health`` / markdown so a
+    trades table cannot hide dual vs sole partial (or look clean when only
+    holdings are thin). Opportunities stays shared archive.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -1277,10 +1305,14 @@ def trades_table(
                 "fill_ok": fill_ok,
             }
         )
+    out = list(rows)
     thin_label = _widget_trades_thin_label(aid)
     if thin_label:
-        return [_widget_trades_sentinel_row(thin_label), *rows]
-    return rows
+        out = [_widget_trades_sentinel_row(thin_label), *out]
+    shards = _widget_thin_shards_label(aid)
+    if shards:
+        out = [_widget_trades_sentinel_row(shards), *out]
+    return out
 
 
 # Screener Total sleeves for OpenBB JSON fallback (desk zero-result peer).
