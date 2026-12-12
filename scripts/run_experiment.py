@@ -217,29 +217,70 @@ def _experiment_cache_symbol_matches(
     ) == _normalize_experiment_cache_symbol(requested)
 
 
+# Overnight harness always loads Yahoo daily bars — Charts #1025 interval peer.
+EXPERIMENT_BARS_INTERVAL = "1d"
+
+
+def _normalize_experiment_cache_interval(raw: object) -> str:
+    """Normalize experiment_bars interval identity (``1d``≡``daily``).
+
+    tradermonty #1025 / Charts chart_bars peer after symbol: basename alone
+    cannot invent another cadence's bars into overnight ``val_score``.
+    """
+    text = str(raw or "").strip().lower()
+    if text in {"1d", "d", "day", "daily"}:
+        return "1d"
+    if text in {"60m", "1h", "60min", "60mins"}:
+        return "60m"
+    return text
+
+
+def _experiment_cache_interval_matches(
+    cached_interval: object, requested: str = EXPERIMENT_BARS_INTERVAL
+) -> bool:
+    """True when experiment_bars JSON ``interval`` may serve ``requested``.
+
+    Wrong cadence → treat file as missing (do not score ``15m`` rows as
+    daily overnight bars). Blank / missing ``interval`` counts as the
+    requested cadence (legacy bare list / omit). Non-string refuse.
+    Daily / hourly aliases match Charts chart_bars.
+    """
+    if cached_interval is None:
+        return True
+    if not isinstance(cached_interval, str):
+        return False
+    cell = cached_interval.strip()
+    if not cell:
+        return True
+    return _normalize_experiment_cache_interval(
+        cell
+    ) == _normalize_experiment_cache_interval(requested)
+
+
 def _parse_experiment_bar_doc(
     raw: object,
-) -> Tuple[Optional[List], Optional[str], object]:
+) -> Tuple[Optional[List], Optional[str], object, object]:
     """Accept bare bar list or envelope with empty-live stamp.
 
     Legacy caches are a JSON list; empty-live preserve writes
-    ``{"bars": [...], "empty_live_kept_at": "...", "symbol": "..."}`` so
-    age GC can protect (Charts chart_bars peer). Returns
-    ``(rows, kept_at, symbol_cell)`` — ``symbol_cell`` is ``None`` for
-    bare lists / missing key (legacy allow).
+    ``{"bars": [...], "empty_live_kept_at": "...", "symbol": "...",
+    "interval": "1d"}`` so age GC can protect (Charts chart_bars peer).
+    Returns ``(rows, kept_at, symbol_cell, interval_cell)`` — identity
+    cells are ``None`` for bare lists / missing key (legacy allow).
     """
     if isinstance(raw, list):
-        return raw, None, None
+        return raw, None, None, None
     if not isinstance(raw, dict):
-        return None, None, None
+        return None, None, None, None
     bars = raw.get("bars")
     if not isinstance(bars, list):
-        return None, None, None
+        return None, None, None, None
     kept = raw.get("empty_live_kept_at")
     kept_at = kept.strip() if isinstance(kept, str) and kept.strip() else None
     # Absent key → None (legacy allow); present bool/num still checked.
     symbol_cell = raw["symbol"] if "symbol" in raw else None
-    return bars, kept_at, symbol_cell
+    interval_cell = raw["interval"] if "interval" in raw else None
+    return bars, kept_at, symbol_cell, interval_cell
 
 
 def _experiment_empty_live_stamp() -> str:
@@ -260,6 +301,9 @@ def _write_experiment_bar_cache(
         payload: dict = {
             "bars": rows,
             "empty_live_kept_at": str(empty_live_kept_at),
+            # tradermonty #1025 interval peer — stamp daily so a renamed
+            # intraday file cannot quiet-score as overnight bars.
+            "interval": EXPERIMENT_BARS_INTERVAL,
         }
         if symbol:
             payload["symbol"] = str(symbol)
@@ -319,7 +363,7 @@ def experiment_bar_cache_protected(path: Path) -> bool:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError, TypeError, ValueError):
         return False
-    _, kept, _ = _parse_experiment_bar_doc(raw)
+    _, kept, _, _ = _parse_experiment_bar_doc(raw)
     return kept is not None
 
 
@@ -870,13 +914,18 @@ def load_bars(
             except (OSError, json.JSONDecodeError, TypeError, ValueError):
                 missing.append(symbol)
                 continue
-            rows, kept_at, cached_sym = _parse_experiment_bar_doc(raw)
+            rows, kept_at, cached_sym, cached_iv = _parse_experiment_bar_doc(
+                raw
+            )
             if rows is None:
                 missing.append(symbol)
                 continue
             # tradermonty #1025: basename alone ≠ identity — refuse
-            # wrong-symbol envelopes (Charts chart_bars peer).
+            # wrong-symbol / wrong-interval envelopes (Charts peer).
             if not _experiment_cache_symbol_matches(cached_sym, symbol):
+                missing.append(symbol)
+                continue
+            if not _experiment_cache_interval_matches(cached_iv):
                 missing.append(symbol)
                 continue
             bars = []

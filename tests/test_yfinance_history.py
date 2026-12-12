@@ -398,6 +398,67 @@ def test_experiment_cache_refuses_wrong_symbol_identity(tmp_path, monkeypatch):
     assert [b["close"] for b in out["BRK-B"]] == [8.5]
 
 
+def test_experiment_cache_refuses_wrong_interval_identity(tmp_path, monkeypatch):
+    """tradermonty #1025 peer: SPY.json holding 15m rows → treat as missing."""
+    import json
+
+    import scripts.run_experiment as re
+
+    monkeypatch.setattr(re, "DATA_DIR", tmp_path)
+    assert re._normalize_experiment_cache_interval("daily") == "1d"
+    assert re._normalize_experiment_cache_interval("1H") == "60m"
+    assert re._experiment_cache_interval_matches("1d") is True
+    assert re._experiment_cache_interval_matches("daily") is True
+    assert re._experiment_cache_interval_matches("") is True
+    assert re._experiment_cache_interval_matches(None) is True
+    assert re._experiment_cache_interval_matches("15m") is False
+    assert re._experiment_cache_interval_matches(True) is False  # type: ignore[arg-type]
+
+    bar = {
+        "date": "2024-01-01T00:00:00",
+        "open": 8.0,
+        "high": 9.0,
+        "low": 7.5,
+        "close": 8.5,
+        "volume": 100.0,
+    }
+    # Basename daily path but payload names 15m — refuse quiet wrong cadence.
+    (tmp_path / "SPY.json").write_text(
+        json.dumps({"symbol": "SPY", "interval": "15m", "bars": [bar]})
+    )
+
+    def _boom(*_a, **_k):
+        raise TimeoutError("yfinance history SPY timed out after 20s")
+
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history", _boom
+    ):
+        out = re.load_bars(["SPY"])
+    # Treated as missing → synthetic (not the cached 15m close 8.5).
+    assert "SPY" in out
+    assert out["SPY"][0]["close"] != 8.5
+
+    # Blank interval cell still serves (legacy omit / blank).
+    (tmp_path / "SPY.json").write_text(
+        json.dumps({"symbol": "SPY", "interval": "  ", "bars": [bar]})
+    )
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history", _boom
+    ):
+        out = re.load_bars(["SPY"])
+    assert [b["close"] for b in out["SPY"]] == [8.5]
+
+    # Daily alias still hits.
+    (tmp_path / "SPY.json").write_text(
+        json.dumps({"symbol": "SPY", "interval": "daily", "bars": [bar]})
+    )
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history", _boom
+    ):
+        out = re.load_bars(["SPY"])
+    assert [b["close"] for b in out["SPY"]] == [8.5]
+
+
 def test_run_experiment_load_bars_cache_collapses_same_day(
     tmp_path, monkeypatch
 ):
@@ -814,6 +875,7 @@ def test_run_experiment_empty_live_stamps_envelope_for_age_gc(
     assert isinstance(on_disk, dict)
     assert on_disk.get("empty_live_kept_at")
     assert on_disk.get("symbol") == "SPY"
+    assert on_disk.get("interval") == "1d"
     assert [row["close"] for row in on_disk["bars"]] == [8.5]
     assert re.experiment_bar_cache_protected(cache)
 
