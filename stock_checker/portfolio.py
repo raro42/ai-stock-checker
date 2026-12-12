@@ -454,6 +454,12 @@ def skipped_holdings_vs_usable_delta_lead_size(
     return round(louder / quieter, 2), louder, quieter
 
 
+# Two ok|thin shard slots (trades · holdings). Absolute mood labels ≠ N/2.
+LEDGER_THIN_SHARDS_N = 2
+LEDGER_THIN_SHARDS_SHARE_HOT = 50.0
+LEDGER_THIN_SHARDS_SHARE_QUIET = 25.0
+
+
 def ledger_thin_shards_mood(
     trades_status: Any,
     holdings_status: Any,
@@ -481,6 +487,71 @@ def ledger_thin_shards_mood(
     if trades == "thin":
         return "thin shards clash · trades thin · holdings ok", True
     return "thin shards clash · holdings thin · trades ok", True
+
+
+def ledger_thin_shards_share(
+    trades_status: Any,
+    holdings_status: Any,
+) -> tuple[int, Optional[float], str, bool]:
+    """Ownership of thin shards among the two ok|thin slots.
+
+    When mood already spoke (any thin in ``ok``/``thin`` domain), also
+    return ``n/2`` + ``hot|quiet`` so absolute align/clash labels cannot
+    hide whether one shard slot or both are partial (Yahoo empty missing
+    share / Screener incomplete / Mode A missing share + portfolio AI
+    count≠share + xang1234). hot ≥50 · quiet ≤25 · mid ``n/2`` only.
+    Missing/damaged / bool / both-ok → ``(0, None, \"\", False)``.
+    Display only — not a gate.
+    """
+    if isinstance(trades_status, bool) or isinstance(holdings_status, bool):
+        return 0, None, "", False
+    trades = str(trades_status or "").strip().casefold()
+    holdings = str(holdings_status or "").strip().casefold()
+    if trades not in {"ok", "thin"} or holdings not in {"ok", "thin"}:
+        return 0, None, "", False
+    n = int(trades == "thin") + int(holdings == "thin")
+    if n <= 0:
+        return 0, None, "", False
+    total = LEDGER_THIN_SHARDS_N
+    if total <= 0:
+        return n, None, "", False
+    if n > total:
+        n = total
+    pct = 100.0 * n / total
+    severity = ""
+    warn = False
+    if pct >= LEDGER_THIN_SHARDS_SHARE_HOT:
+        severity = "hot"
+        warn = True
+    elif pct <= LEDGER_THIN_SHARDS_SHARE_QUIET:
+        severity = "quiet"
+    return n, pct, severity, warn
+
+
+def ledger_thin_shards_bit(
+    trades_status: Any,
+    holdings_status: Any,
+) -> tuple[str, bool, int, Optional[float], str]:
+    """Mood + ownership share for trades↔holdings thin shards.
+
+    Returns ``(bit, warn, n_thin, share_pct, share_severity)``. Share
+    appends `` · hot|quiet · N/2`` (or mid `` · N/2``) onto the mood bit
+    when mood already spoke — absolute dual/sole labels alone hid
+    ownership of the two shard slots. Warn if mood or share warns.
+    """
+    mood, mood_warn = ledger_thin_shards_mood(trades_status, holdings_status)
+    n, pct, severity, share_warn = ledger_thin_shards_share(
+        trades_status, holdings_status
+    )
+    if not mood:
+        return "", False, 0, None, ""
+    if n > 0 and pct is not None:
+        share_bit = f"{n}/{LEDGER_THIN_SHARDS_N}"
+        if severity:
+            mood = f"{mood} · {severity} · {share_bit}"
+        else:
+            mood = f"{mood} · {share_bit}"
+    return mood, bool(mood_warn or share_warn), n, pct, severity
 
 
 def skipped_holdings_share_suffix(

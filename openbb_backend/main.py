@@ -64,7 +64,7 @@ from stock_checker.opportunity_archive import (
 from stock_checker.portfolio import (
     count_skipped_holdings,
     fill_price_ok,
-    ledger_thin_shards_mood,
+    ledger_thin_shards_bit,
     long_only_quantity_ok,
     positions_with_skipped_label,
     skipped_holdings_share_suffix,
@@ -1538,15 +1538,18 @@ def health(account: str = Query(default="")):
     (``holdings_skipped_vs_usable_delta_*`` / ``lean_vs_delta``) + Δ lead
     (``holdings_skipped_vs_usable_delta_lead``) + Δ lead size
     (``holdings_skipped_vs_usable_delta_lead_size`` / louder|quieter %) +
-    thin-shards mood (``thin_shards`` / ``thin_shards_warn``) so
+    thin-shards mood + ownership share (``thin_shards`` /
+    ``thin_shards_warn`` / ``thin_shards_n`` / ``thin_shards_share_*``) so
     ``ledger_status=ok`` cannot hide null-qty ghost lots, that absolute K ≠
     ownership of the open-lot claim set, that skipped% alone hid usable lots,
     that share labels alone hid severity agreement, that lean alone hid
     skipped%−usable% spread, that signed ±pp alone hid which sleeve owns
     the spread, that lead name alone hid how many times louder owns quieter,
-    or that absolute ``trades_status`` / ``holdings_status`` alone hid whether
-    both shards are partial or only one is (Mode A Δ size moods / desk vs
-    open; Screener vs present; portfolio AI speak-both-sides).
+    that absolute ``trades_status`` / ``holdings_status`` alone hid whether
+    both shards are partial or only one is, or that absolute align/clash
+    alone hid whether one of two shard slots or both are thin (Mode A Δ
+    size moods / desk vs open; Yahoo missing share; Screener vs present;
+    portfolio AI count≠share / speak-both-sides).
     Opportunities / scan archive stay shared (not reported here).
     """
     aid = _normalize_widget_account(account)
@@ -1555,9 +1558,13 @@ def health(account: str = Query(default="")):
     ledger_ok = _widget_ledger_file_status(aid) == "ok"
     trades_st = _widget_trades_file_status(aid)
     holdings_st = _widget_holdings_status(aid)
-    thin_shards, thin_shards_warn = ledger_thin_shards_mood(
-        trades_st, holdings_st
-    )
+    (
+        thin_shards,
+        thin_shards_warn,
+        thin_shards_n,
+        thin_shards_share_pct,
+        thin_shards_share_severity,
+    ) = ledger_thin_shards_bit(trades_st, holdings_st)
     out: Dict[str, Any] = {
         "ok": True,
         "time": datetime.utcnow().isoformat() + "Z",
@@ -1569,6 +1576,9 @@ def health(account: str = Query(default="")):
         "holdings_status": holdings_st,
         "thin_shards": thin_shards,
         "thin_shards_warn": thin_shards_warn,
+        "thin_shards_n": thin_shards_n,
+        "thin_shards_share_pct": thin_shards_share_pct,
+        "thin_shards_share_severity": thin_shards_share_severity,
         "holdings_skipped": int(ledger.get("holdings_skipped") or 0)
         if ledger_ok
         else 0,

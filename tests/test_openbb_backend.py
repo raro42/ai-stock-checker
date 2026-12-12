@@ -2046,12 +2046,15 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert h["holdings_skipped_vs_usable_lean_vs_delta_warn"] is False
     assert h["holdings_skipped_vs_usable_delta_lead"] == ""
     assert h["holdings_skipped_vs_usable_delta_lead_size"] is None
-    # Empty trades.jsonl is ok — sole holdings thin must speak clash (not silent).
+    # Empty trades.jsonl is ok — sole holdings thin must speak clash + 1/2.
     assert h["trades_status"] == "ok"
     assert h["thin_shards"] == (
-        "thin shards clash · holdings thin · trades ok"
+        "thin shards clash · holdings thin · trades ok · hot · 1/2"
     )
     assert h["thin_shards_warn"] is True
+    assert h["thin_shards_n"] == 1
+    assert h["thin_shards_share_pct"] == 50.0
+    assert h["thin_shards_share_severity"] == "hot"
 
     # Ghost-only holdings → sentinel (not calm cash-only [])
     (tmp_path / "portfolio.json").write_text(
@@ -2127,6 +2130,9 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert clean_h["holdings_skipped_vs_usable_delta_lead_size"] is None
     assert clean_h["thin_shards"] == ""
     assert clean_h["thin_shards_warn"] is False
+    assert clean_h["thin_shards_n"] == 0
+    assert clean_h["thin_shards_share_pct"] is None
+    assert clean_h["thin_shards_share_severity"] == ""
 
     # Named Mode A parity
     anna = tmp_path / "accounts" / "anna"
@@ -2174,6 +2180,11 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert anna_h["holdings_skipped_vs_usable_lean_vs_delta_warn"] is False
     assert anna_h["holdings_skipped_vs_usable_delta_lead"] == ""
     assert anna_h["holdings_skipped_vs_usable_delta_lead_size"] is None
+    assert anna_h["thin_shards"] == (
+        "thin shards clash · holdings thin · trades ok · hot · 1/2"
+    )
+    assert anna_h["thin_shards_n"] == 1
+    assert anna_h["thin_shards_share_severity"] == "hot"
 
 
 def test_openbb_widgets_thin_trades_shard_honesty(
@@ -2226,11 +2237,14 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     assert thin_h["trades_status"] == "thin"
     assert thin_h["holdings_status"] == "ok"
     assert "ledger thin" in thin_h["ledger"]
-    # Sole trades thin must speak clash (holdings ok cannot hide fills partial).
+    # Sole trades thin must speak clash + hot · 1/2 (holdings ok cannot hide).
     assert thin_h["thin_shards"] == (
-        "thin shards clash · trades thin · holdings ok"
+        "thin shards clash · trades thin · holdings ok · hot · 1/2"
     )
     assert thin_h["thin_shards_warn"] is True
+    assert thin_h["thin_shards_n"] == 1
+    assert thin_h["thin_shards_share_pct"] == 50.0
+    assert thin_h["thin_shards_share_severity"] == "hot"
 
     # Named Mode A parity
     anna = tmp_path / "accounts" / "anna"
@@ -2253,11 +2267,12 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     assert anna_h["account"] == "anna"
     assert anna_h["trades_status"] == "thin"
     assert anna_h["thin_shards"] == (
-        "thin shards clash · trades thin · holdings ok"
+        "thin shards clash · trades thin · holdings ok · hot · 1/2"
     )
     assert anna_h["thin_shards_warn"] is True
+    assert anna_h["thin_shards_n"] == 1
 
-    # Dual thin: trades junk + ghost lot → align · both thin.
+    # Dual thin: trades junk + ghost lot → align · both thin · hot · 2/2.
     (tmp_path / "portfolio.json").write_text(
         json.dumps(
             {
@@ -2273,8 +2288,13 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     both_h = client.get("/health").json()
     assert both_h["trades_status"] == "thin"
     assert both_h["holdings_status"] == "thin"
-    assert both_h["thin_shards"] == "thin shards align · both thin"
+    assert both_h["thin_shards"] == (
+        "thin shards align · both thin · hot · 2/2"
+    )
     assert both_h["thin_shards_warn"] is True
+    assert both_h["thin_shards_n"] == 2
+    assert both_h["thin_shards_share_pct"] == 100.0
+    assert both_h["thin_shards_share_severity"] == "hot"
 
 
 def test_desk_scan_log_mode_a_account_preserve(tmp_path: Path, monkeypatch):

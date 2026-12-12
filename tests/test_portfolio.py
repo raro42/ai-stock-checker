@@ -338,7 +338,9 @@ def test_count_skipped_holdings_ghost_null_qty():
     from stock_checker.portfolio import (
         count_skipped_holdings,
         holding_qty_is_quiet_zero,
+        ledger_thin_shards_bit,
         ledger_thin_shards_mood,
+        ledger_thin_shards_share,
         positions_with_skipped_label,
         skipped_holdings_share,
         skipped_holdings_usable_share,
@@ -480,6 +482,28 @@ def test_count_skipped_holdings_ghost_null_qty():
     assert ledger_thin_shards_mood("thin", "damaged") == ("", False)
     assert ledger_thin_shards_mood(True, "thin") == ("", False)
     assert ledger_thin_shards_mood("thin", False) == ("", False)
+    # Thin-shards share: absolute mood ≠ N/2 ownership (Yahoo missing share peer).
+    assert ledger_thin_shards_share("thin", "thin") == (2, 100.0, "hot", True)
+    assert ledger_thin_shards_share("thin", "ok") == (1, 50.0, "hot", True)
+    assert ledger_thin_shards_share("ok", "thin") == (1, 50.0, "hot", True)
+    assert ledger_thin_shards_share("ok", "ok") == (0, None, "", False)
+    assert ledger_thin_shards_share("missing", "thin") == (0, None, "", False)
+    assert ledger_thin_shards_share(True, "thin") == (0, None, "", False)
+    assert ledger_thin_shards_bit("thin", "ok") == (
+        "thin shards clash · trades thin · holdings ok · hot · 1/2",
+        True,
+        1,
+        50.0,
+        "hot",
+    )
+    assert ledger_thin_shards_bit("thin", "thin") == (
+        "thin shards align · both thin · hot · 2/2",
+        True,
+        2,
+        100.0,
+        "hot",
+    )
+    assert ledger_thin_shards_bit("ok", "ok") == ("", False, 0, None, "")
     # Bool lean refuse — True must not unlock Δ; empty lean silent.
     assert skipped_holdings_vs_usable_delta(50, 50, lean_bit=True) == (
         None,

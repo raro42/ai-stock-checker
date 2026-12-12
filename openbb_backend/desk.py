@@ -5174,14 +5174,16 @@ def build_ledger_health(
     open-lot claim sleeve owns the spread (Mode A / Screener / short↔long
     Δ lead peer). When trades + holdings thin statuses are both known
     (``ok``/``thin``), also speak ``thin shards align · both thin`` /
-    ``clash · trades|holdings thin · … ok`` so absolute trades thin /
-    skipped holdings alone cannot hide dual vs sole partial shards
-    (Mode A Δ size moods / desk vs open + OpenBB ``/health`` peer).
-    Missing both files stays silent. Not an entry gate.
+    ``clash · trades|holdings thin · … ok`` + ownership `` · hot|quiet ·
+    N/2`` so absolute trades thin / skipped holdings alone cannot hide
+    dual vs sole partial shards or whether one of two shard slots or both
+    are thin (Mode A Δ size moods / desk vs open + Yahoo missing share +
+    OpenBB ``/health`` peer). Missing both files stays silent. Not an
+    entry gate.
     """
     from stock_checker.portfolio import (
         count_skipped_holdings,
-        ledger_thin_shards_mood,
+        ledger_thin_shards_bit,
         readable_book_symbol_count,
         skipped_holdings_share,
         skipped_holdings_share_suffix,
@@ -5229,6 +5231,9 @@ def build_ledger_health(
         "holdings_skipped_vs_usable_delta_lead_size_quieter_pct": None,
         "thin_shards": "",
         "thin_shards_warn": False,
+        "thin_shards_n": 0,
+        "thin_shards_share_pct": None,
+        "thin_shards_share_severity": "",
         "n_book": 0,
         "short_share_pct": None,
         "short_share_severity": "",
@@ -5310,6 +5315,9 @@ def build_ledger_health(
     )
     thin_shards = ""
     thin_shards_warn = False
+    thin_shards_n = 0
+    thin_shards_share_pct: float | None = None
+    thin_shards_share_severity = ""
     n_book = 0
     short_share_pct: float | None = None
     short_share_severity = ""
@@ -5620,9 +5628,13 @@ def build_ledger_health(
         holdings_mood_st = "thin"
     else:
         holdings_mood_st = "ok"
-    thin_shards, thin_shards_warn = ledger_thin_shards_mood(
-        trades_mood_st, holdings_mood_st
-    )
+    (
+        thin_shards,
+        thin_shards_warn,
+        thin_shards_n,
+        thin_shards_share_pct,
+        thin_shards_share_severity,
+    ) = ledger_thin_shards_bit(trades_mood_st, holdings_mood_st)
     if thin_shards:
         lean = f"{lean} · {thin_shards}" if lean else thin_shards
         if thin_shards_warn:
@@ -5687,6 +5699,9 @@ def build_ledger_health(
         ),
         "thin_shards": thin_shards,
         "thin_shards_warn": thin_shards_warn,
+        "thin_shards_n": thin_shards_n,
+        "thin_shards_share_pct": thin_shards_share_pct,
+        "thin_shards_share_severity": thin_shards_share_severity,
         "n_book": n_book,
         "short_share_pct": short_share_pct,
         "short_share_severity": short_share_severity,
