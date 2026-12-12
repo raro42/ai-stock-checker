@@ -5169,7 +5169,10 @@ def build_ledger_health(
     spoke, also speak ``Δ wide|thin · ±Npp`` + ``lean vs Δ align · wide|thin``
     / ``clash · lean · Δ mid`` so lean alone cannot hide skipped%−usable%
     spread (Mode A missing vs ready share Δ / Screener / short↔long peer).
-    Missing both files stays silent. Not an entry gate.
+    When lean vs Δ already spoke with a non-zero Δ, also speak
+    ``Δ lead · skipped|usable`` so signed ±pp alone cannot hide which
+    open-lot claim sleeve owns the spread (Mode A / Screener / short↔long
+    Δ lead peer). Missing both files stays silent. Not an entry gate.
     """
     from stock_checker.portfolio import (
         count_skipped_holdings,
@@ -5178,6 +5181,7 @@ def build_ledger_health(
         skipped_holdings_share_suffix,
         skipped_holdings_usable_share,
         skipped_holdings_vs_usable_delta,
+        skipped_holdings_vs_usable_delta_lead,
         skipped_holdings_vs_usable_lean,
         unsupported_short_symbols,
         usable_open_symbols_from_maps,
@@ -5212,6 +5216,7 @@ def build_ledger_health(
         "holdings_skipped_vs_usable_delta_severity": "",
         "holdings_skipped_vs_usable_lean_vs_delta": "",
         "holdings_skipped_vs_usable_lean_vs_delta_warn": False,
+        "holdings_skipped_vs_usable_delta_lead": "",
         "n_book": 0,
         "short_share_pct": None,
         "short_share_severity": "",
@@ -5285,6 +5290,7 @@ def build_ledger_health(
     holdings_skipped_vs_usable_delta_severity = ""
     holdings_skipped_vs_usable_lean_vs_delta = ""
     holdings_skipped_vs_usable_lean_vs_delta_warn = False
+    holdings_skipped_vs_usable_delta_lead = ""
     n_book = 0
     short_share_pct: float | None = None
     short_share_severity = ""
@@ -5523,6 +5529,17 @@ def build_ledger_health(
                     )
                     if holdings_skipped_vs_usable_lean_vs_delta_warn:
                         lean_warn = True
+                holdings_skipped_vs_usable_delta_lead = (
+                    skipped_holdings_vs_usable_delta_lead(
+                        holdings_skipped_vs_usable_delta_pp,
+                        holdings_skipped_vs_usable_delta_severity,
+                        lean_vs_delta=holdings_skipped_vs_usable_lean_vs_delta,
+                    )
+                )
+                if holdings_skipped_vs_usable_delta_lead:
+                    lean_parts_skip.append(
+                        f"Δ lead · {holdings_skipped_vs_usable_delta_lead}"
+                    )
                 skip_lean_bit = " · ".join(lean_parts_skip)
                 lean = f"{lean} · {skip_lean_bit}" if lean else skip_lean_bit
             skip_label = (
@@ -5579,6 +5596,9 @@ def build_ledger_health(
         ),
         "holdings_skipped_vs_usable_lean_vs_delta_warn": (
             holdings_skipped_vs_usable_lean_vs_delta_warn
+        ),
+        "holdings_skipped_vs_usable_delta_lead": (
+            holdings_skipped_vs_usable_delta_lead
         ),
         "n_book": n_book,
         "short_share_pct": short_share_pct,

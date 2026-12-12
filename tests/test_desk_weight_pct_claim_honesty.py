@@ -220,11 +220,13 @@ def test_desk_skipped_holdings_ghost_null_qty(
         snap["ledger_health"]["holdings_skipped_vs_usable_lean_vs_delta"]
         == "align · thin"
     )
+    assert snap["ledger_health"]["holdings_skipped_vs_usable_delta_lead"] == ""
     assert (
         "skipped vs usable clash · skipped hot · usable ok"
         " · Δ thin · 0pp · lean vs Δ align · thin"
         in snap["ledger_health"]["lean"]
     )
+    assert "Δ lead ·" not in snap["ledger_health"]["lean"]
 
     client = TestClient(backend.app)
     overview = client.get("/desk")
@@ -258,10 +260,16 @@ def test_desk_skipped_holdings_ghost_null_qty(
         empty_snap["positions_label"]
         == "0 · 1 skipped · hot · 100% · vs 0 usable · thin · 0%"
     )
+    assert (
+        empty_snap["ledger_health"]["holdings_skipped_vs_usable_delta_lead"]
+        == "skipped"
+    )
+    assert "Δ lead · skipped" in empty_snap["ledger_health"]["lean"]
     empty_ov = client.get("/desk")
     assert empty_ov.status_code == 200
     assert "not a clean empty book" in empty_ov.text
     assert "No open positions." not in empty_ov.text
+    assert "Δ lead · skipped" in empty_ov.text
 
 
 def test_overview_html_cash_na_when_unreadable(

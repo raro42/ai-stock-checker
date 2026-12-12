@@ -388,6 +388,39 @@ def skipped_holdings_vs_usable_delta(
     return raw, "", "clash · lean · Δ mid", True
 
 
+def skipped_holdings_vs_usable_delta_lead(
+    delta_pp: Any,
+    delta_severity: Any,
+    *,
+    lean_vs_delta: Any = "",
+) -> str:
+    """Name which slot owns a spoken skipped vs usable Δ (display only).
+
+    When lean vs Δ already spoke with a Δ (wide|thin) and ±pp ≠ 0,
+    positive ``skipped% − usable%`` → ``skipped``; negative → ``usable``.
+    Mid-Δ clash / 0pp stay silent. Signed pp alone hid which open-lot
+    claim sleeve owns the spread (Mode A missing vs ready Δ lead /
+    Screener missing vs present / ledger short↔long + portfolio AI
+    speak-both-sides + xang1234). Refuse bool ``delta_pp`` —
+    ``True→1pp`` must not invent lead. Returns ``skipped|usable`` /
+    ``\"\"``. Not a gate.
+    """
+    if not str(lean_vs_delta or "").startswith("align ·"):
+        return ""
+    if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    # Refuse bool — float(True)→1.0 cannot invent Δ lead · skipped.
+    if isinstance(delta_pp, bool):
+        return ""
+    try:
+        pp = float(delta_pp)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return ""
+    if pp != pp or pp == 0:  # NaN or zero
+        return ""
+    return "skipped" if pp > 0 else "usable"
+
+
 def skipped_holdings_share_suffix(
     n_skipped: Any,
     n_usable: Any,

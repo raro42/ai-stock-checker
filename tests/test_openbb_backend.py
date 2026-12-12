@@ -2044,6 +2044,7 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert h["holdings_skipped_vs_usable_delta_severity"] == "thin"
     assert h["holdings_skipped_vs_usable_lean_vs_delta"] == "align · thin"
     assert h["holdings_skipped_vs_usable_lean_vs_delta_warn"] is False
+    assert h["holdings_skipped_vs_usable_delta_lead"] == ""
 
     # Ghost-only holdings → sentinel (not calm cash-only [])
     (tmp_path / "portfolio.json").write_text(
@@ -2088,6 +2089,8 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert all_h["holdings_skipped_vs_usable_delta_severity"] == "wide"
     assert all_h["holdings_skipped_vs_usable_lean_vs_delta"] == "align · wide"
     assert all_h["holdings_skipped_vs_usable_lean_vs_delta_warn"] is True
+    # +100pp → Δ lead · skipped (signed pp ≠ ownership sleeve).
+    assert all_h["holdings_skipped_vs_usable_delta_lead"] == "skipped"
 
     # Clean book → holdings_status ok (not stuck thin)
     (tmp_path / "portfolio.json").write_text(
@@ -2112,6 +2115,7 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert clean_h["holdings_skipped_vs_usable_lean_warn"] is False
     assert clean_h["holdings_skipped_vs_usable_delta_pp"] is None
     assert clean_h["holdings_skipped_vs_usable_lean_vs_delta"] == ""
+    assert clean_h["holdings_skipped_vs_usable_delta_lead"] == ""
 
     # Named Mode A parity
     anna = tmp_path / "accounts" / "anna"
@@ -2157,6 +2161,7 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert anna_h["holdings_skipped_vs_usable_delta_severity"] == "thin"
     assert anna_h["holdings_skipped_vs_usable_lean_vs_delta"] == "align · thin"
     assert anna_h["holdings_skipped_vs_usable_lean_vs_delta_warn"] is False
+    assert anna_h["holdings_skipped_vs_usable_delta_lead"] == ""
 
 
 def test_openbb_widgets_thin_trades_shard_honesty(

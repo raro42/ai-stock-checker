@@ -225,6 +225,8 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     assert g["holdings_skipped_vs_usable_delta_severity"] == "thin"
     assert g["holdings_skipped_vs_usable_lean_vs_delta"] == "align · thin"
     assert g["holdings_skipped_vs_usable_lean_vs_delta_warn"] is False
+    # 0pp → Δ lead silent.
+    assert g["holdings_skipped_vs_usable_delta_lead"] == ""
     assert g["lean"] == (
         "skipped vs usable clash · skipped hot · usable ok"
         " · Δ thin · 0pp · lean vs Δ align · thin"
@@ -234,6 +236,25 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
         g["line"]
         == "ledger thin · 1 skipped holding · hot · 50% · vs 1 usable · 50%"
     )
+
+    # 2 ghosts + 1 usable → 67/33 · +34pp wide · Δ lead · skipped.
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "cash": 1000,
+                "holdings": {"GOOD": 2, "G1": None, "G2": None},
+                "avg_buy_price": {"GOOD": 10.0, "G1": 5.0, "G2": 5.0},
+            }
+        )
+    )
+    wide = build_ledger_health(tmp_path)
+    assert wide["holdings_skipped"] == 2
+    assert wide["holdings_skipped_share_pct"] == 67.0
+    assert wide["holdings_usable_share_pct"] == 33.0
+    assert wide["holdings_skipped_vs_usable_delta_pp"] == 34
+    assert wide["holdings_skipped_vs_usable_delta_severity"] == "wide"
+    assert wide["holdings_skipped_vs_usable_delta_lead"] == "skipped"
+    assert "Δ lead · skipped" in wide["lean"]
 
     # Clean book stays ok / 0 skipped.
     (tmp_path / "portfolio.json").write_text(
@@ -250,6 +271,7 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     assert clean["holdings_skipped"] == 0
     assert clean["holdings_skipped_share_pct"] is None
     assert clean["holdings_usable_share_pct"] is None
+    assert clean["holdings_skipped_vs_usable_delta_lead"] == ""
     assert clean["line"] == "ledger ok"
 
     # Short refuse owns ≤0 — do not double-label as skipped.
@@ -599,17 +621,18 @@ def test_ledger_short_refuse_vs_long_tied(tmp_path: Path) -> None:
     """Equal short/long counts speak short/long tied (no strict lead)."""
     import json
 
+    # avg required so longs are usable (missing avg invents skipped ghosts
+    # and skipped vs usable Δ lead would speak beside short↔long).
+    holdings = {
+        "TSLA": -1,
+        "ZERO": 0,
+        "AAPL": 1,
+        "MSFT": 1,
+    }
+    avg = {sym: 10.0 for sym in holdings}
     (tmp_path / "portfolio.json").write_text(
         json.dumps(
-            {
-                "cash": 1000,
-                "holdings": {
-                    "TSLA": -1,
-                    "ZERO": 0,
-                    "AAPL": 1,
-                    "MSFT": 1,
-                },
-            }
+            {"cash": 1000, "holdings": holdings, "avg_buy_price": avg}
         )
     )
     (tmp_path / "trades.jsonl").write_text("{}\n")

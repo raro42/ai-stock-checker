@@ -342,6 +342,7 @@ def test_count_skipped_holdings_ghost_null_qty():
         skipped_holdings_share,
         skipped_holdings_usable_share,
         skipped_holdings_vs_usable_delta,
+        skipped_holdings_vs_usable_delta_lead,
         skipped_holdings_vs_usable_lean,
         unsupported_short_symbols,
     )
@@ -373,10 +374,16 @@ def test_count_skipped_holdings_ghost_null_qty():
         "skipped vs usable align · hot|thin",
         False,
     )
-    # 67−33 = +34pp → wide; adverse hot|thin + wide warns.
+    # 67−33 = +34pp → wide; adverse hot|thin + wide warns; Δ lead · skipped.
     assert skipped_holdings_vs_usable_delta(
         67, 33, lean_bit="skipped vs usable align · hot|thin"
     ) == (34, "wide", "align · wide", True)
+    assert (
+        skipped_holdings_vs_usable_delta_lead(
+            34, "wide", lean_vs_delta="align · wide"
+        )
+        == "skipped"
+    )
     # 50/50 → skipped hot · 50%; usable mid · 50% (thin is <50) → clash.
     assert (
         positions_with_skipped_label(1, 1)
@@ -386,10 +393,16 @@ def test_count_skipped_holdings_ghost_null_qty():
         "skipped vs usable clash · skipped hot · usable ok",
         True,
     )
-    # 0pp after clash lean → thin Δ · lean vs Δ align · thin (calm).
+    # 0pp after clash lean → thin Δ · lean vs Δ align · thin (calm); lead silent.
     assert skipped_holdings_vs_usable_delta(
         50, 50, lean_bit="skipped vs usable clash · skipped hot · usable ok"
     ) == (0, "thin", "align · thin", False)
+    assert (
+        skipped_holdings_vs_usable_delta_lead(
+            0, "thin", lean_vs_delta="align · thin"
+        )
+        == ""
+    )
     assert (
         positions_with_skipped_label(3, 1)
         == "3 · 1 skipped · quiet · 25% · vs 3 usable · strong · 75%"
@@ -398,10 +411,33 @@ def test_count_skipped_holdings_ghost_null_qty():
         "skipped vs usable align · quiet|strong",
         False,
     )
-    # quiet|strong + wide Δ stays calm (not adverse).
+    # quiet|strong + wide Δ stays calm (not adverse); Δ lead · usable.
     assert skipped_holdings_vs_usable_delta(
         25, 75, lean_bit="skipped vs usable align · quiet|strong"
     ) == (-50, "wide", "align · wide", False)
+    assert (
+        skipped_holdings_vs_usable_delta_lead(
+            -50, "wide", lean_vs_delta="align · wide"
+        )
+        == "usable"
+    )
+    # Bool / mid-clash / empty lean_vs_delta refuse lead.
+    assert (
+        skipped_holdings_vs_usable_delta_lead(
+            True, "wide", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    assert (
+        skipped_holdings_vs_usable_delta_lead(
+            34, "wide", lean_vs_delta="clash · lean · Δ mid"
+        )
+        == ""
+    )
+    assert (
+        skipped_holdings_vs_usable_delta_lead(34, "wide", lean_vs_delta="")
+        == ""
+    )
     assert positions_with_skipped_label(0, 0) == "0"
     # Mid both silent; bool severity refuse.
     assert skipped_holdings_vs_usable_lean("", "") == ("", False)
