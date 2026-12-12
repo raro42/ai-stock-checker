@@ -225,8 +225,9 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     assert g["holdings_skipped_vs_usable_delta_severity"] == "thin"
     assert g["holdings_skipped_vs_usable_lean_vs_delta"] == "align · thin"
     assert g["holdings_skipped_vs_usable_lean_vs_delta_warn"] is False
-    # 0pp → Δ lead silent.
+    # 0pp → Δ lead + size silent.
     assert g["holdings_skipped_vs_usable_delta_lead"] == ""
+    assert g["holdings_skipped_vs_usable_delta_lead_size"] is None
     assert g["lean"] == (
         "skipped vs usable clash · skipped hot · usable ok"
         " · Δ thin · 0pp · lean vs Δ align · thin"
@@ -254,7 +255,14 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     assert wide["holdings_skipped_vs_usable_delta_pp"] == 34
     assert wide["holdings_skipped_vs_usable_delta_severity"] == "wide"
     assert wide["holdings_skipped_vs_usable_delta_lead"] == "skipped"
+    assert wide["holdings_skipped_vs_usable_delta_lead_size"] == 2.03
+    assert wide["holdings_skipped_vs_usable_delta_lead_size_louder_pct"] == 67.0
+    assert (
+        wide["holdings_skipped_vs_usable_delta_lead_size_quieter_pct"] == 33.0
+    )
     assert "Δ lead · skipped" in wide["lean"]
+    assert "Δ lead size · 2.03×" in wide["lean"]
+    assert "Δ lead size sides · skipped 67% · usable 33%" in wide["lean"]
 
     # Clean book stays ok / 0 skipped.
     (tmp_path / "portfolio.json").write_text(
@@ -272,6 +280,7 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     assert clean["holdings_skipped_share_pct"] is None
     assert clean["holdings_usable_share_pct"] is None
     assert clean["holdings_skipped_vs_usable_delta_lead"] == ""
+    assert clean["holdings_skipped_vs_usable_delta_lead_size"] is None
     assert clean["line"] == "ledger ok"
 
     # Short refuse owns ≤0 — do not double-label as skipped.

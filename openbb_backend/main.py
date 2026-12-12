@@ -1535,12 +1535,14 @@ def health(account: str = Query(default="")):
     (``holdings_usable`` / ``holdings_usable_share_*``) + skipped vs usable
     lean (``holdings_skipped_vs_usable_lean``) + share Δ
     (``holdings_skipped_vs_usable_delta_*`` / ``lean_vs_delta``) + Δ lead
-    (``holdings_skipped_vs_usable_delta_lead``) so
+    (``holdings_skipped_vs_usable_delta_lead``) + Δ lead size
+    (``holdings_skipped_vs_usable_delta_lead_size`` / louder|quieter %) so
     ``ledger_status=ok`` cannot hide null-qty ghost lots, that absolute K ≠
     ownership of the open-lot claim set, that skipped% alone hid usable lots,
     that share labels alone hid severity agreement, that lean alone hid
-    skipped%−usable% spread, or that signed ±pp alone hid which sleeve owns
-    the spread (trades thin peer; Mode A vs ready lean/Δ / Δ lead /
+    skipped%−usable% spread, that signed ±pp alone hid which sleeve owns
+    the spread, or that lead name alone hid how many times louder owns
+    quieter (trades thin peer; Mode A vs ready lean/Δ / Δ lead / Δ lead size /
     Screener vs present; portfolio AI speak-both-sides).
     Opportunities / scan archive stay shared (not reported here).
     """
@@ -1602,6 +1604,15 @@ def health(account: str = Query(default="")):
             "holdings_skipped_vs_usable_delta_lead"
         )
         or "",
+        "holdings_skipped_vs_usable_delta_lead_size": ledger.get(
+            "holdings_skipped_vs_usable_delta_lead_size"
+        ),
+        "holdings_skipped_vs_usable_delta_lead_size_louder_pct": ledger.get(
+            "holdings_skipped_vs_usable_delta_lead_size_louder_pct"
+        ),
+        "holdings_skipped_vs_usable_delta_lead_size_quieter_pct": ledger.get(
+            "holdings_skipped_vs_usable_delta_lead_size_quieter_pct"
+        ),
     }
     if aid:
         out["account"] = aid

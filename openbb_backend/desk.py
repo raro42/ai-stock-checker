@@ -5182,6 +5182,7 @@ def build_ledger_health(
         skipped_holdings_usable_share,
         skipped_holdings_vs_usable_delta,
         skipped_holdings_vs_usable_delta_lead,
+        skipped_holdings_vs_usable_delta_lead_size,
         skipped_holdings_vs_usable_lean,
         unsupported_short_symbols,
         usable_open_symbols_from_maps,
@@ -5217,6 +5218,9 @@ def build_ledger_health(
         "holdings_skipped_vs_usable_lean_vs_delta": "",
         "holdings_skipped_vs_usable_lean_vs_delta_warn": False,
         "holdings_skipped_vs_usable_delta_lead": "",
+        "holdings_skipped_vs_usable_delta_lead_size": None,
+        "holdings_skipped_vs_usable_delta_lead_size_louder_pct": None,
+        "holdings_skipped_vs_usable_delta_lead_size_quieter_pct": None,
         "n_book": 0,
         "short_share_pct": None,
         "short_share_severity": "",
@@ -5291,6 +5295,11 @@ def build_ledger_health(
     holdings_skipped_vs_usable_lean_vs_delta = ""
     holdings_skipped_vs_usable_lean_vs_delta_warn = False
     holdings_skipped_vs_usable_delta_lead = ""
+    holdings_skipped_vs_usable_delta_lead_size: float | None = None
+    holdings_skipped_vs_usable_delta_lead_size_louder_pct: float | None = None
+    holdings_skipped_vs_usable_delta_lead_size_quieter_pct: float | None = (
+        None
+    )
     n_book = 0
     short_share_pct: float | None = None
     short_share_severity = ""
@@ -5540,6 +5549,38 @@ def build_ledger_health(
                     lean_parts_skip.append(
                         f"Δ lead · {holdings_skipped_vs_usable_delta_lead}"
                     )
+                (
+                    holdings_skipped_vs_usable_delta_lead_size,
+                    holdings_skipped_vs_usable_delta_lead_size_louder_pct,
+                    holdings_skipped_vs_usable_delta_lead_size_quieter_pct,
+                ) = skipped_holdings_vs_usable_delta_lead_size(
+                    holdings_skipped_share_pct,
+                    holdings_usable_share_pct,
+                    delta_lead=holdings_skipped_vs_usable_delta_lead,
+                )
+                if holdings_skipped_vs_usable_delta_lead_size is not None:
+                    lean_parts_skip.append(
+                        "Δ lead size · "
+                        f"{holdings_skipped_vs_usable_delta_lead_size:g}×"
+                    )
+                if (
+                    holdings_skipped_vs_usable_delta_lead_size_louder_pct
+                    is not None
+                    and holdings_skipped_vs_usable_delta_lead_size_quieter_pct
+                    is not None
+                ):
+                    d_other = (
+                        "usable"
+                        if holdings_skipped_vs_usable_delta_lead == "skipped"
+                        else "skipped"
+                    )
+                    lean_parts_skip.append(
+                        "Δ lead size sides · "
+                        f"{holdings_skipped_vs_usable_delta_lead} "
+                        f"{holdings_skipped_vs_usable_delta_lead_size_louder_pct:g}% · "
+                        f"{d_other} "
+                        f"{holdings_skipped_vs_usable_delta_lead_size_quieter_pct:g}%"
+                    )
                 skip_lean_bit = " · ".join(lean_parts_skip)
                 lean = f"{lean} · {skip_lean_bit}" if lean else skip_lean_bit
             skip_label = (
@@ -5599,6 +5640,15 @@ def build_ledger_health(
         ),
         "holdings_skipped_vs_usable_delta_lead": (
             holdings_skipped_vs_usable_delta_lead
+        ),
+        "holdings_skipped_vs_usable_delta_lead_size": (
+            holdings_skipped_vs_usable_delta_lead_size
+        ),
+        "holdings_skipped_vs_usable_delta_lead_size_louder_pct": (
+            holdings_skipped_vs_usable_delta_lead_size_louder_pct
+        ),
+        "holdings_skipped_vs_usable_delta_lead_size_quieter_pct": (
+            holdings_skipped_vs_usable_delta_lead_size_quieter_pct
         ),
         "n_book": n_book,
         "short_share_pct": short_share_pct,

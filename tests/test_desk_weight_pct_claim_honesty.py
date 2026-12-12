@@ -264,7 +264,15 @@ def test_desk_skipped_holdings_ghost_null_qty(
         empty_snap["ledger_health"]["holdings_skipped_vs_usable_delta_lead"]
         == "skipped"
     )
+    # Quieter usable 0% → size silent (all-skipped).
+    assert (
+        empty_snap["ledger_health"][
+            "holdings_skipped_vs_usable_delta_lead_size"
+        ]
+        is None
+    )
     assert "Δ lead · skipped" in empty_snap["ledger_health"]["lean"]
+    assert "Δ lead size" not in empty_snap["ledger_health"]["lean"]
     empty_ov = client.get("/desk")
     assert empty_ov.status_code == 200
     assert "not a clean empty book" in empty_ov.text

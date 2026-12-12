@@ -421,6 +421,39 @@ def skipped_holdings_vs_usable_delta_lead(
     return "skipped" if pp > 0 else "usable"
 
 
+def skipped_holdings_vs_usable_delta_lead_size(
+    skipped_share_pct: Any,
+    usable_share_pct: Any,
+    *,
+    delta_lead: Any = "",
+) -> tuple[Optional[float], Optional[float], Optional[float]]:
+    """How many times louder owns quieter after Δ lead (display only).
+
+    When ``delta_lead`` already spoke (``skipped|usable``) and both shares
+    are known, ``Δ lead size · N×`` is louder%÷quieter%; zero quieter
+    (all-skipped / all-usable) stays silent. Lead name ≠ magnitude (Mode A
+    missing vs ready Δ lead size / Screener missing vs present / ledger
+    short↔long + portfolio AI count≠share + xang1234). Refuse bool
+    ``delta_lead`` — ``str(True)`` must not unlock size. Returns
+    ``(size, louder_pct, quieter_pct)`` or ``(None, None, None)``. Not a
+    gate.
+    """
+    if isinstance(delta_lead, bool):
+        return None, None, None
+    lead = str(delta_lead or "").strip().casefold()
+    if lead not in {"skipped", "usable"}:
+        return None, None, None
+    skip = _coerce_skipped_share_pct(skipped_share_pct)
+    usable = _coerce_skipped_share_pct(usable_share_pct)
+    if skip is None or usable is None:
+        return None, None, None
+    louder = max(skip, usable)
+    quieter = min(skip, usable)
+    if quieter <= 0:
+        return None, None, None
+    return round(louder / quieter, 2), louder, quieter
+
+
 def skipped_holdings_share_suffix(
     n_skipped: Any,
     n_usable: Any,

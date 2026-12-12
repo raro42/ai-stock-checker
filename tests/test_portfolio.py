@@ -343,6 +343,7 @@ def test_count_skipped_holdings_ghost_null_qty():
         skipped_holdings_usable_share,
         skipped_holdings_vs_usable_delta,
         skipped_holdings_vs_usable_delta_lead,
+        skipped_holdings_vs_usable_delta_lead_size,
         skipped_holdings_vs_usable_lean,
         unsupported_short_symbols,
     )
@@ -384,6 +385,10 @@ def test_count_skipped_holdings_ghost_null_qty():
         )
         == "skipped"
     )
+    # Lead name ≠ magnitude — 67÷33 ≈ 2.03×; named skipped|usable sides.
+    assert skipped_holdings_vs_usable_delta_lead_size(
+        67, 33, delta_lead="skipped"
+    ) == (2.03, 67.0, 33.0)
     # 50/50 → skipped hot · 50%; usable mid · 50% (thin is <50) → clash.
     assert (
         positions_with_skipped_label(1, 1)
@@ -421,6 +426,9 @@ def test_count_skipped_holdings_ghost_null_qty():
         )
         == "usable"
     )
+    assert skipped_holdings_vs_usable_delta_lead_size(
+        25, 75, delta_lead="usable"
+    ) == (3.0, 75.0, 25.0)
     # Bool / mid-clash / empty lean_vs_delta refuse lead.
     assert (
         skipped_holdings_vs_usable_delta_lead(
@@ -438,6 +446,16 @@ def test_count_skipped_holdings_ghost_null_qty():
         skipped_holdings_vs_usable_delta_lead(34, "wide", lean_vs_delta="")
         == ""
     )
+    # Size refuse: bool lead / empty lead / zero quieter / all-skipped.
+    assert skipped_holdings_vs_usable_delta_lead_size(
+        67, 33, delta_lead=True
+    ) == (None, None, None)
+    assert skipped_holdings_vs_usable_delta_lead_size(
+        67, 33, delta_lead=""
+    ) == (None, None, None)
+    assert skipped_holdings_vs_usable_delta_lead_size(
+        100, 0, delta_lead="skipped"
+    ) == (None, None, None)
     assert positions_with_skipped_label(0, 0) == "0"
     # Mid both silent; bool severity refuse.
     assert skipped_holdings_vs_usable_lean("", "") == ("", False)
