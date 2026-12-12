@@ -338,6 +338,66 @@ def test_run_experiment_history_timeout_uses_synthetic(tmp_path, monkeypatch):
     assert len(out["SPY"]) > 0
 
 
+def test_experiment_cache_refuses_wrong_symbol_identity(tmp_path, monkeypatch):
+    """tradermonty #1025: SPY.json holding MSFT bars → treat as missing."""
+    import json
+
+    import scripts.run_experiment as re
+
+    monkeypatch.setattr(re, "DATA_DIR", tmp_path)
+    assert re._normalize_experiment_cache_symbol("brk.b") == "BRK-B"
+    assert re._experiment_cache_symbol_matches("BRK.B", "BRK-B") is True
+    assert re._experiment_cache_symbol_matches("brk-b", "BRK.B") is True
+    assert re._experiment_cache_symbol_matches("", "SPY") is True
+    assert re._experiment_cache_symbol_matches(None, "SPY") is True
+    assert re._experiment_cache_symbol_matches("MSFT", "SPY") is False
+    assert re._experiment_cache_symbol_matches(True, "SPY") is False  # type: ignore[arg-type]
+
+    bar = {
+        "date": "2024-01-01T00:00:00",
+        "open": 8.0,
+        "high": 9.0,
+        "low": 7.5,
+        "close": 8.5,
+        "volume": 100.0,
+    }
+    # Basename says SPY but envelope names MSFT — refuse quiet wrong history.
+    (tmp_path / "SPY.json").write_text(
+        json.dumps({"symbol": "MSFT", "bars": [bar]})
+    )
+
+    def _boom(*_a, **_k):
+        raise TimeoutError("yfinance history SPY timed out after 20s")
+
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history", _boom
+    ):
+        out = re.load_bars(["SPY"])
+    # Treated as missing → synthetic (not the cached MSFT close 8.5).
+    assert "SPY" in out
+    assert out["SPY"][0]["close"] != 8.5
+
+    # Blank symbol cell still serves (legacy + #1025 blank CSV cell).
+    (tmp_path / "SPY.json").write_text(
+        json.dumps({"symbol": "  ", "bars": [bar]})
+    )
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history", _boom
+    ):
+        out = re.load_bars(["SPY"])
+    assert [b["close"] for b in out["SPY"]] == [8.5]
+
+    # Dot/dash share-class alias still hits.
+    (tmp_path / "BRK-B.json").write_text(
+        json.dumps({"symbol": "BRK.B", "bars": [bar]})
+    )
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history", _boom
+    ):
+        out = re.load_bars(["BRK-B"])
+    assert [b["close"] for b in out["BRK-B"]] == [8.5]
+
+
 def test_run_experiment_load_bars_cache_collapses_same_day(
     tmp_path, monkeypatch
 ):
@@ -753,6 +813,7 @@ def test_run_experiment_empty_live_stamps_envelope_for_age_gc(
     on_disk = json.loads(cache.read_text())
     assert isinstance(on_disk, dict)
     assert on_disk.get("empty_live_kept_at")
+    assert on_disk.get("symbol") == "SPY"
     assert [row["close"] for row in on_disk["bars"]] == [8.5]
     assert re.experiment_bar_cache_protected(cache)
 

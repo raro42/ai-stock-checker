@@ -190,26 +190,56 @@ def _serialize_ohlcv_bars(bars: List[Dict]) -> List[Dict]:
     return out
 
 
+def _normalize_experiment_cache_symbol(raw: object) -> str:
+    """Share-class alias normalize (BRK.B ≡ BRK-B) — Charts #1025 peer."""
+    return str(raw or "").strip().upper().replace(".", "-")
+
+
+def _experiment_cache_symbol_matches(
+    cached_symbol: object, requested: str
+) -> bool:
+    """True when experiment_bars JSON ``symbol`` may serve ``requested``.
+
+    tradermonty #1025 / Charts chart_bars peer: mismatched identity → treat
+    file as missing (do not score ``MSFT`` bars as ``SPY``). Blank / missing
+    ``symbol`` counts as the requested name (legacy bare list + blank cell).
+    Non-string refuse. Dot/dash aliases match.
+    """
+    if cached_symbol is None:
+        return True
+    if not isinstance(cached_symbol, str):
+        return False
+    cell = cached_symbol.strip()
+    if not cell:
+        return True
+    return _normalize_experiment_cache_symbol(
+        cell
+    ) == _normalize_experiment_cache_symbol(requested)
+
+
 def _parse_experiment_bar_doc(
     raw: object,
-) -> Tuple[Optional[List], Optional[str]]:
+) -> Tuple[Optional[List], Optional[str], object]:
     """Accept bare bar list or envelope with empty-live stamp.
 
     Legacy caches are a JSON list; empty-live preserve writes
-    ``{"bars": [...], "empty_live_kept_at": "..."}`` so age GC can protect
-    (Charts chart_bars peer). Returns ``(rows, kept_at)``.
+    ``{"bars": [...], "empty_live_kept_at": "...", "symbol": "..."}`` so
+    age GC can protect (Charts chart_bars peer). Returns
+    ``(rows, kept_at, symbol_cell)`` — ``symbol_cell`` is ``None`` for
+    bare lists / missing key (legacy allow).
     """
     if isinstance(raw, list):
-        return raw, None
+        return raw, None, None
     if not isinstance(raw, dict):
-        return None, None
+        return None, None, None
     bars = raw.get("bars")
     if not isinstance(bars, list):
-        return None, None
+        return None, None, None
     kept = raw.get("empty_live_kept_at")
-    if isinstance(kept, str) and kept.strip():
-        return bars, kept.strip()
-    return bars, None
+    kept_at = kept.strip() if isinstance(kept, str) and kept.strip() else None
+    # Absent key → None (legacy allow); present bool/num still checked.
+    symbol_cell = raw["symbol"] if "symbol" in raw else None
+    return bars, kept_at, symbol_cell
 
 
 def _experiment_empty_live_stamp() -> str:
@@ -222,17 +252,21 @@ def _write_experiment_bar_cache(
     *,
     empty_live_kept_at: Optional[str] = None,
     preserve_mtime: Optional[float] = None,
+    symbol: Optional[str] = None,
 ) -> None:
     """Persist bars; envelope when empty-live stamp is set (Charts peer)."""
     rows = _serialize_ohlcv_bars(bars)
     if empty_live_kept_at:
-        payload: object = {
+        payload: dict = {
             "bars": rows,
             "empty_live_kept_at": str(empty_live_kept_at),
         }
+        if symbol:
+            payload["symbol"] = str(symbol)
+        out_payload: object = payload
     else:
-        payload = rows
-    cache.write_text(json.dumps(payload) + "\n")
+        out_payload = rows
+    cache.write_text(json.dumps(out_payload) + "\n")
     if preserve_mtime is not None and math.isfinite(float(preserve_mtime)):
         import os
 
@@ -247,6 +281,7 @@ def _rewrite_collapsed_bar_cache(
     before_n: int,
     preserve_mtime: Optional[float] = None,
     empty_live_kept_at: Optional[str] = None,
+    symbol: Optional[str] = None,
 ) -> None:
     """Persist honest series when read-side collapse dropped phantoms.
 
@@ -262,6 +297,7 @@ def _rewrite_collapsed_bar_cache(
             bars,
             empty_live_kept_at=empty_live_kept_at,
             preserve_mtime=preserve_mtime,
+            symbol=symbol,
         )
     except OSError:
         return
@@ -283,7 +319,7 @@ def experiment_bar_cache_protected(path: Path) -> bool:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError, TypeError, ValueError):
         return False
-    _, kept = _parse_experiment_bar_doc(raw)
+    _, kept, _ = _parse_experiment_bar_doc(raw)
     return kept is not None
 
 
@@ -834,8 +870,13 @@ def load_bars(
             except (OSError, json.JSONDecodeError, TypeError, ValueError):
                 missing.append(symbol)
                 continue
-            rows, kept_at = _parse_experiment_bar_doc(raw)
+            rows, kept_at, cached_sym = _parse_experiment_bar_doc(raw)
             if rows is None:
+                missing.append(symbol)
+                continue
+            # tradermonty #1025: basename alone ≠ identity — refuse
+            # wrong-symbol envelopes (Charts chart_bars peer).
+            if not _experiment_cache_symbol_matches(cached_sym, symbol):
                 missing.append(symbol)
                 continue
             bars = []
@@ -876,6 +917,7 @@ def load_bars(
                     before_n=len(bars),
                     preserve_mtime=prior_mtime,
                     empty_live_kept_at=kept_at,
+                    symbol=symbol if kept_at else None,
                 )
                 out[symbol] = cleaned
                 if is_stale:
@@ -913,6 +955,7 @@ def load_bars(
                                 out[symbol],
                                 empty_live_kept_at=_experiment_empty_live_stamp(),
                                 preserve_mtime=prior_mtime,
+                                symbol=symbol,
                             )
                         except OSError:
                             pass
@@ -948,6 +991,7 @@ def load_bars(
                             out[symbol],
                             empty_live_kept_at=_experiment_empty_live_stamp(),
                             preserve_mtime=prior_mtime,
+                            symbol=symbol,
                         )
                     except OSError:
                         pass
