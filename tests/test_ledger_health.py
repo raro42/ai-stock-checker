@@ -230,16 +230,19 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     assert g["holdings_skipped_vs_usable_delta_lead_size"] is None
     # Holdings thin + trades ok → dual-shard clash + hot · 1/2 ownership.
     assert g["thin_shards"] == (
-        "thin shards clash · holdings thin · trades ok · hot · 1/2"
+        "thin shards clash · holdings thin · trades ok · hot · 1/2 · vs 1 ok · 50%"
     )
     assert g["thin_shards_warn"] is True
     assert g["thin_shards_n"] == 1
     assert g["thin_shards_share_pct"] == 50.0
     assert g["thin_shards_share_severity"] == "hot"
+    assert g["thin_shards_ok"] == 1
+    assert g["thin_shards_ok_share_pct"] == 50.0
+    assert g["thin_shards_ok_share_severity"] == ""
     assert g["lean"] == (
         "skipped vs usable clash · skipped hot · usable ok"
         " · Δ thin · 0pp · lean vs Δ align · thin"
-        " · thin shards clash · holdings thin · trades ok · hot · 1/2"
+        " · thin shards clash · holdings thin · trades ok · hot · 1/2 · vs 1 ok · 50%"
     )
     assert g["lean_warn"] is True
     assert (

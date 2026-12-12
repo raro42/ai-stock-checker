@@ -458,6 +458,10 @@ def skipped_holdings_vs_usable_delta_lead_size(
 LEDGER_THIN_SHARDS_N = 2
 LEDGER_THIN_SHARDS_SHARE_HOT = 50.0
 LEDGER_THIN_SHARDS_SHARE_QUIET = 25.0
+# Thin% alone hid ok remainder (Mode A vs ready / Screener vs present /
+# skipped vs usable peer).
+LEDGER_THIN_SHARDS_OK_SHARE_STRONG = 75.0
+LEDGER_THIN_SHARDS_OK_SHARE_THIN = 50.0
 
 
 def ledger_thin_shards_mood(
@@ -528,30 +532,95 @@ def ledger_thin_shards_share(
     return n, pct, severity, warn
 
 
+def ledger_thin_shards_ok_share(
+    trades_status: Any,
+    holdings_status: Any,
+) -> tuple[int, Optional[float], str, bool]:
+    """Remaining ok shard slots after thin share already spoke.
+
+    When thin share already spoke, also return ``vs N ok ·
+    [strong|thin] · P%`` so thin% alone cannot hide usable ok remainder
+    (Mode A ``vs N ready`` / Screener ``vs N present`` / skipped
+    ``vs N usable`` + portfolio AI speak-both-sides + xang1234).
+    strong ≥75 · thin <50 · mid % only; both-thin ``vs 0 ok · thin · 0%``.
+    Bool / missing/damaged / both-ok → ``(0, None, \"\", False)``.
+    Display only — not a gate.
+    """
+    n_thin, _pct, _sev, _warn = ledger_thin_shards_share(
+        trades_status, holdings_status
+    )
+    if n_thin <= 0:
+        return 0, None, "", False
+    total = LEDGER_THIN_SHARDS_N
+    if total <= 0:
+        return 0, None, "", False
+    if n_thin > total:
+        n_thin = total
+    n_ok = total - n_thin
+    pct = 100.0 * n_ok / total
+    severity = ""
+    warn = False
+    if pct >= LEDGER_THIN_SHARDS_OK_SHARE_STRONG:
+        severity = "strong"
+    elif pct < LEDGER_THIN_SHARDS_OK_SHARE_THIN:
+        severity = "thin"
+        warn = True
+    return n_ok, pct, severity, warn
+
+
+def ledger_thin_shards_ok_share_suffix(
+    trades_status: Any,
+    holdings_status: Any,
+) -> str:
+    """`` · vs N ok · strong|thin · P%`` when ok share spoke, else ``\"\"``."""
+    n_ok, pct, severity, _warn = ledger_thin_shards_ok_share(
+        trades_status, holdings_status
+    )
+    if pct is None:
+        return ""
+    if severity:
+        return f" · vs {n_ok} ok · {severity} · {int(pct)}%"
+    return f" · vs {n_ok} ok · {int(pct)}%"
+
+
 def ledger_thin_shards_bit(
     trades_status: Any,
     holdings_status: Any,
-) -> tuple[str, bool, int, Optional[float], str]:
-    """Mood + ownership share for trades↔holdings thin shards.
+) -> tuple[str, bool, int, Optional[float], str, int, Optional[float], str]:
+    """Mood + ownership share + vs-ok remainder for trades↔holdings thin shards.
 
-    Returns ``(bit, warn, n_thin, share_pct, share_severity)``. Share
-    appends `` · hot|quiet · N/2`` (or mid `` · N/2``) onto the mood bit
-    when mood already spoke — absolute dual/sole labels alone hid
-    ownership of the two shard slots. Warn if mood or share warns.
+    Returns ``(bit, warn, n_thin, share_pct, share_severity, n_ok, ok_pct,
+    ok_severity)``. Share appends `` · hot|quiet · N/2`` (or mid `` · N/2``)
+    then `` · vs N ok · …`` onto the mood bit when mood already spoke —
+    absolute dual/sole labels alone hid ownership, and thin% alone hid
+    usable ok remainder. Warn if mood, thin share, or ok share warns.
     """
     mood, mood_warn = ledger_thin_shards_mood(trades_status, holdings_status)
     n, pct, severity, share_warn = ledger_thin_shards_share(
         trades_status, holdings_status
     )
+    n_ok, ok_pct, ok_severity, ok_warn = ledger_thin_shards_ok_share(
+        trades_status, holdings_status
+    )
     if not mood:
-        return "", False, 0, None, ""
+        return "", False, 0, None, "", 0, None, ""
     if n > 0 and pct is not None:
         share_bit = f"{n}/{LEDGER_THIN_SHARDS_N}"
         if severity:
             mood = f"{mood} · {severity} · {share_bit}"
         else:
             mood = f"{mood} · {share_bit}"
-    return mood, bool(mood_warn or share_warn), n, pct, severity
+        mood += ledger_thin_shards_ok_share_suffix(trades_status, holdings_status)
+    return (
+        mood,
+        bool(mood_warn or share_warn or ok_warn),
+        n,
+        pct,
+        severity,
+        n_ok,
+        ok_pct,
+        ok_severity,
+    )
 
 
 def skipped_holdings_share_suffix(

@@ -340,6 +340,7 @@ def test_count_skipped_holdings_ghost_null_qty():
         holding_qty_is_quiet_zero,
         ledger_thin_shards_bit,
         ledger_thin_shards_mood,
+        ledger_thin_shards_ok_share,
         ledger_thin_shards_share,
         positions_with_skipped_label,
         skipped_holdings_share,
@@ -489,21 +490,43 @@ def test_count_skipped_holdings_ghost_null_qty():
     assert ledger_thin_shards_share("ok", "ok") == (0, None, "", False)
     assert ledger_thin_shards_share("missing", "thin") == (0, None, "", False)
     assert ledger_thin_shards_share(True, "thin") == (0, None, "", False)
+    # Thin% alone hid ok remainder (Mode A vs ready / Screener vs present peer).
+    assert ledger_thin_shards_ok_share("thin", "thin") == (0, 0.0, "thin", True)
+    assert ledger_thin_shards_ok_share("thin", "ok") == (1, 50.0, "", False)
+    assert ledger_thin_shards_ok_share("ok", "thin") == (1, 50.0, "", False)
+    assert ledger_thin_shards_ok_share("ok", "ok") == (0, None, "", False)
+    assert ledger_thin_shards_ok_share(True, "thin") == (0, None, "", False)
     assert ledger_thin_shards_bit("thin", "ok") == (
-        "thin shards clash · trades thin · holdings ok · hot · 1/2",
+        "thin shards clash · trades thin · holdings ok · hot · 1/2"
+        " · vs 1 ok · 50%",
         True,
         1,
         50.0,
         "hot",
+        1,
+        50.0,
+        "",
     )
     assert ledger_thin_shards_bit("thin", "thin") == (
-        "thin shards align · both thin · hot · 2/2",
+        "thin shards align · both thin · hot · 2/2 · vs 0 ok · thin · 0%",
         True,
         2,
         100.0,
         "hot",
+        0,
+        0.0,
+        "thin",
     )
-    assert ledger_thin_shards_bit("ok", "ok") == ("", False, 0, None, "")
+    assert ledger_thin_shards_bit("ok", "ok") == (
+        "",
+        False,
+        0,
+        None,
+        "",
+        0,
+        None,
+        "",
+    )
     # Bool lean refuse — True must not unlock Δ; empty lean silent.
     assert skipped_holdings_vs_usable_delta(50, 50, lean_bit=True) == (
         None,

@@ -1539,17 +1539,19 @@ def health(account: str = Query(default="")):
     (``holdings_skipped_vs_usable_delta_lead``) + Δ lead size
     (``holdings_skipped_vs_usable_delta_lead_size`` / louder|quieter %) +
     thin-shards mood + ownership share (``thin_shards`` /
-    ``thin_shards_warn`` / ``thin_shards_n`` / ``thin_shards_share_*``) so
+    ``thin_shards_warn`` / ``thin_shards_n`` / ``thin_shards_share_*``) +
+    vs-ok remainder (``thin_shards_ok`` / ``thin_shards_ok_share_*``) so
     ``ledger_status=ok`` cannot hide null-qty ghost lots, that absolute K ≠
     ownership of the open-lot claim set, that skipped% alone hid usable lots,
     that share labels alone hid severity agreement, that lean alone hid
     skipped%−usable% spread, that signed ±pp alone hid which sleeve owns
     the spread, that lead name alone hid how many times louder owns quieter,
     that absolute ``trades_status`` / ``holdings_status`` alone hid whether
-    both shards are partial or only one is, or that absolute align/clash
-    alone hid whether one of two shard slots or both are thin (Mode A Δ
-    size moods / desk vs open; Yahoo missing share; Screener vs present;
-    portfolio AI count≠share / speak-both-sides).
+    both shards are partial or only one is, that absolute align/clash alone
+    hid whether one of two shard slots or both are thin, or that thin% alone
+    hid usable ok remainder (Mode A Δ size moods / desk vs open; Yahoo
+    missing share / vs present; Screener vs present; portfolio AI
+    count≠share / speak-both-sides).
     Opportunities / scan archive stay shared (not reported here).
     """
     aid = _normalize_widget_account(account)
@@ -1564,6 +1566,9 @@ def health(account: str = Query(default="")):
         thin_shards_n,
         thin_shards_share_pct,
         thin_shards_share_severity,
+        thin_shards_ok,
+        thin_shards_ok_share_pct,
+        thin_shards_ok_share_severity,
     ) = ledger_thin_shards_bit(trades_st, holdings_st)
     out: Dict[str, Any] = {
         "ok": True,
@@ -1579,6 +1584,9 @@ def health(account: str = Query(default="")):
         "thin_shards_n": thin_shards_n,
         "thin_shards_share_pct": thin_shards_share_pct,
         "thin_shards_share_severity": thin_shards_share_severity,
+        "thin_shards_ok": thin_shards_ok,
+        "thin_shards_ok_share_pct": thin_shards_ok_share_pct,
+        "thin_shards_ok_share_severity": thin_shards_ok_share_severity,
         "holdings_skipped": int(ledger.get("holdings_skipped") or 0)
         if ledger_ok
         else 0,
