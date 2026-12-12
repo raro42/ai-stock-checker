@@ -642,7 +642,7 @@ def test_realized_thin_when_some_sell_pnl_unreadable(tmp_path: Path) -> None:
             "initial_cash": 100_000,
             "holdings": {},
             "avg_buy_price": {},
-            "total_fees_paid": 0,
+            "total_fees_paid": 50,
         },
     )
     (tmp_path / "trades.jsonl").write_text(
@@ -670,6 +670,11 @@ def test_realized_thin_when_some_sell_pnl_unreadable(tmp_path: Path) -> None:
     assert snap["realized"] == 5.5
     assert snap["realized_unreadable"] == 1
     assert snap["realized_bit"] == "€+5.50 · +0.0% · thin · 1 unreadable"
+    # Fee-burn vs bit parity (Charts peer) — partial € ≠ calm full P&L.
+    fb = snap.get("fee_burn_glance") or {}
+    assert fb.get("ready") is True
+    assert fb.get("realized_unreadable") == 1
+    assert "vs €5.50 P&L · thin · 1 unreadable" in str(fb.get("line") or "")
 
 
 def test_fees_of_start_euro_beside_pct(tmp_path: Path) -> None:

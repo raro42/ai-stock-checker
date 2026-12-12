@@ -4144,12 +4144,22 @@ def _fee_burn_glance_from_portfolio(
         if isinstance(t, dict) and str(t.get("type") or "").upper() == "SELL"
     ]
     realized: float | None = None
+    n_readable: int | None = None
     if sells:
         parts = [_curve_signed(t.get("profit_loss")) for t in sells]
         readable = [p for p in parts if p is not None]
+        n_readable = len(readable)
         # All sells unreadable → None (do not invent flat €0 vs fees).
+        # Partial readable → sum + thin · K unreadable on vs bit
+        # (Overview Realized / OpenBB markdown peer).
         realized = sum(readable) if readable else None
-    return build_fee_burn_glance(fees, initial, realized_pnl=realized)
+    return build_fee_burn_glance(
+        fees,
+        initial,
+        realized_pnl=realized,
+        n_sells=len(sells),
+        n_readable=n_readable,
+    )
 
 
 def _fee_allowance_glance_from_data(

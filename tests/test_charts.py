@@ -1203,6 +1203,59 @@ def test_chart_payload_fee_burn_glance(tmp_path: Path, monkeypatch):
     assert "high" in glance["line"]
 
 
+def test_chart_fee_burn_glance_realized_thin_unreadable(
+    tmp_path: Path, monkeypatch
+):
+    """Partial sell P&L → fee-burn vs bit speaks thin (Overview Realized peer)."""
+    from openbb_backend.charts import _fee_burn_glance_from_portfolio
+
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 9000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 50,
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-12-01 12:00:00",
+                "type": "SELL",
+                "symbol": "OK",
+                "quantity": 1,
+                "price": 100,
+                "profit_loss": 5.5,
+                "commission": 1,
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "timestamp": "2026-12-01 13:00:00",
+                "type": "SELL",
+                "symbol": "BAD",
+                "quantity": 1,
+                "price": 100,
+                "profit_loss": True,
+                "commission": 1,
+            }
+        )
+        + "\n"
+    )
+    portfolio = json.loads((tmp_path / "portfolio.json").read_text())
+    glance = _fee_burn_glance_from_portfolio(tmp_path, portfolio)
+    assert glance["ready"] is True
+    assert glance["realized"] == 5.5
+    assert glance["realized_unreadable"] == 1
+    assert "vs €5.50 P&L · thin · 1 unreadable" in glance["line"]
+
+
 def test_chart_payload_stuck_capital_glance(tmp_path: Path, monkeypatch):
     import time
 

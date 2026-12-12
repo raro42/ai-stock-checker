@@ -38433,6 +38433,8 @@ def build_fee_burn_glance(
     *,
     threshold: float = 0.02,
     realized_pnl: float | None = None,
+    n_sells: object = 0,
+    n_readable: object = None,
     line_n: object = None,
 ) -> dict[str, Any]:
     """Compact fee-drag line (portfolio AI / summarize_trades honesty; display only).
@@ -38440,7 +38442,9 @@ def build_fee_burn_glance(
     Overview strip shows raw fees; this line adds % of start, the euro warn
     ceiling / remaining headroom (daily-loss peer), and when known fees vs
     realized sell P&L so friends see churn eat edge before the 2% pretrade
-    WARN. Not an entry gate.
+    WARN. When some sells lack finite P&L, append `` · thin · K unreadable``
+    on the vs bit (Overview Realized / OpenBB markdown peer — partial € sum
+    ≠ calm full closed book). Not an entry gate.
     """
     from stock_checker.technical_indicators import _finite_signed
 
@@ -38458,6 +38462,7 @@ def build_fee_burn_glance(
         "high": False,
         "realized": None,
         "fees_gt_realized": False,
+        "realized_unreadable": 0,
     }
     # tradermonty #700/#655: refuse bool — True→€1 fees / €1 start / flat €1 P&L.
     # None fees = desk unreadable (fees_readable=False) — never invent calm
@@ -38492,6 +38497,7 @@ def build_fee_burn_glance(
             "high": False,
             "realized": None,
             "fees_gt_realized": False,
+            "realized_unreadable": 0,
         }
     init_v = float(initial)  # type: ignore[arg-type]
     if fees is None:
@@ -38509,6 +38515,7 @@ def build_fee_burn_glance(
             "high": False,
             "realized": None,
             "fees_gt_realized": False,
+            "realized_unreadable": 0,
         }
     if fee_v is None:
         return empty
@@ -38519,6 +38526,20 @@ def build_fee_burn_glance(
         realized_v = float(realized_pnl)  # type: ignore[arg-type]
     else:
         realized_v = None
+    # tradermonty short-income unresolved + Overview Realized thin peer:
+    # partial readable P&L must not look like a calm full closed book on
+    # the vs bit. Bool/gap refuse → silent 0 (caller still owns all-n/a).
+    thin_sfx = ""
+    realized_unreadable = 0
+    if n_readable is not None and realized_v is not None:
+        thin_sfx = realized_unreadable_suffix(n_sells, n_readable)
+        if thin_sfx and not isinstance(n_sells, bool) and not isinstance(
+            n_readable, bool
+        ):
+            try:
+                realized_unreadable = max(0, int(n_sells) - int(n_readable))
+            except (TypeError, ValueError):
+                realized_unreadable = 0
     ratio = fee_v / init_v
     from stock_checker.fee_burn import _coerce_fee_burn_pct
 
@@ -38544,7 +38565,9 @@ def build_fee_burn_glance(
     else:
         status = "quiet"
     vs_bit = (
-        f" · vs €{realized_v:,.2f} P&L" if realized_v is not None else ""
+        f" · vs €{realized_v:,.2f} P&L{thin_sfx}"
+        if realized_v is not None
+        else ""
     )
     if over_thr:
         line = (
@@ -38575,6 +38598,7 @@ def build_fee_burn_glance(
         "high": high,
         "realized": realized_v,
         "fees_gt_realized": fees_gt,
+        "realized_unreadable": realized_unreadable,
     }
 
 
@@ -46633,6 +46657,8 @@ def load_desk_snapshot(
             fees if fees_readable else None,
             initial,
             realized_pnl=realized if sells else None,
+            n_sells=len(sells),
+            n_readable=realized_readable_n if sells else None,
         ),
         "stuck_capital_glance": build_stuck_capital_glance(stuck),
         "min_hold_lock_glance": build_min_hold_lock_glance(

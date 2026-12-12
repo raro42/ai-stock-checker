@@ -154,6 +154,37 @@ def test_fee_burn_glance_fees_vs_zero_realized_after_sells() -> None:
     assert g["headroom_eur"] == 150.0
 
 
+def test_fee_burn_glance_realized_thin_unreadable() -> None:
+    """Partial readable closes → vs € · thin (not calm full closed book)."""
+    g = build_fee_burn_glance(
+        50.0,
+        10_000.0,
+        realized_pnl=5.5,
+        n_sells=2,
+        n_readable=1,
+    )
+    assert g["ready"] is True
+    assert g["realized"] == 5.5
+    assert g["realized_unreadable"] == 1
+    assert "vs €5.50 P&L · thin · 1 unreadable" in g["line"]
+    # All-readable stays silent on thin.
+    quiet = build_fee_burn_glance(
+        50.0, 10_000.0, realized_pnl=5.5, n_sells=1, n_readable=1
+    )
+    assert quiet["realized_unreadable"] == 0
+    assert "thin" not in quiet["line"]
+    # Bool refuse → no invent thin.
+    bad = build_fee_burn_glance(
+        50.0,
+        10_000.0,
+        realized_pnl=5.5,
+        n_sells=True,  # type: ignore[arg-type]
+        n_readable=1,
+    )
+    assert bad["realized_unreadable"] == 0
+    assert "thin" not in bad["line"]
+
+
 def test_clip_fee_burn_line_refuses_bool_ceiling() -> None:
     """True→1 must not invent line[:True]; False must not wipe via [:False]."""
     long = "x" * 120
