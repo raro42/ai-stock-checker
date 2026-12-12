@@ -583,17 +583,64 @@ def ledger_thin_shards_ok_share_suffix(
     return f" · vs {n_ok} ok · {int(pct)}%"
 
 
+def ledger_thin_shards_vs_ok_lean(
+    thin_severity: Any,
+    ok_severity: Any,
+) -> tuple[str, bool]:
+    """Lean agreement of thin vs ok share bands (display only).
+
+    Absolute ``hot|quiet · N/2`` + ``vs N ok · strong|thin · P%`` hid
+    whether the two *severity* bands agree (Mode A ``missing vs ready`` /
+    Screener ``missing vs present`` / skipped ``vs usable`` lean +
+    portfolio AI speak-both-sides + xang1234). Align when ``hot|thin`` or
+    ``quiet|strong``; clash when exactly one lean spoke or the pair
+    disagrees. Adverse clash (thin hot / ok thin mismatch, or sole
+    hot/thin) warns. Mid both silent. Refuse bool severity —
+    ``str(True)`` must not invent lean. Not a gate.
+    """
+    if isinstance(thin_severity, bool) or isinstance(ok_severity, bool):
+        return "", False
+    thin = str(thin_severity or "").strip().casefold()
+    ok = str(ok_severity or "").strip().casefold()
+    thin_lean = thin in {"hot", "quiet"}
+    ok_lean = ok in {"strong", "thin"}
+    if thin_lean and ok_lean:
+        matched = (thin == "hot" and ok == "thin") or (
+            thin == "quiet" and ok == "strong"
+        )
+        if matched:
+            return f"thin vs ok align · {thin}|{ok}", False
+        return (
+            f"thin vs ok clash · thin {thin} · ok {ok}",
+            True,
+        )
+    if thin_lean != ok_lean:
+        thin_label = thin if thin_lean else (thin or "ok")
+        ok_label = ok if ok_lean else (ok or "ok")
+        warn = thin == "hot" or ok == "thin"
+        return (
+            f"thin vs ok clash · thin {thin_label} · ok {ok_label}",
+            warn,
+        )
+    return "", False
+
+
 def ledger_thin_shards_bit(
     trades_status: Any,
     holdings_status: Any,
-) -> tuple[str, bool, int, Optional[float], str, int, Optional[float], str]:
-    """Mood + ownership share + vs-ok remainder for trades↔holdings thin shards.
+) -> tuple[
+    str, bool, int, Optional[float], str, int, Optional[float], str, str, bool
+]:
+    """Mood + ownership share + vs-ok remainder + severity lean.
 
     Returns ``(bit, warn, n_thin, share_pct, share_severity, n_ok, ok_pct,
-    ok_severity)``. Share appends `` · hot|quiet · N/2`` (or mid `` · N/2``)
-    then `` · vs N ok · …`` onto the mood bit when mood already spoke —
-    absolute dual/sole labels alone hid ownership, and thin% alone hid
-    usable ok remainder. Warn if mood, thin share, or ok share warns.
+    ok_severity, lean, lean_warn)``. Share appends `` · hot|quiet · N/2``
+    (or mid `` · N/2``) then `` · vs N ok · …`` onto the mood bit when mood
+    already spoke; lean appends `` · thin vs ok align|clash · …`` when both
+    share severity bands already spoke — absolute dual/sole labels alone
+    hid ownership, thin% alone hid usable ok remainder, and share labels
+    alone hid severity agreement. Warn if mood, thin share, ok share, or
+    lean warns.
     """
     mood, mood_warn = ledger_thin_shards_mood(trades_status, holdings_status)
     n, pct, severity, share_warn = ledger_thin_shards_share(
@@ -602,8 +649,9 @@ def ledger_thin_shards_bit(
     n_ok, ok_pct, ok_severity, ok_warn = ledger_thin_shards_ok_share(
         trades_status, holdings_status
     )
+    lean, lean_warn = ledger_thin_shards_vs_ok_lean(severity, ok_severity)
     if not mood:
-        return "", False, 0, None, "", 0, None, ""
+        return "", False, 0, None, "", 0, None, "", "", False
     if n > 0 and pct is not None:
         share_bit = f"{n}/{LEDGER_THIN_SHARDS_N}"
         if severity:
@@ -611,15 +659,19 @@ def ledger_thin_shards_bit(
         else:
             mood = f"{mood} · {share_bit}"
         mood += ledger_thin_shards_ok_share_suffix(trades_status, holdings_status)
+        if lean:
+            mood = f"{mood} · {lean}"
     return (
         mood,
-        bool(mood_warn or share_warn or ok_warn),
+        bool(mood_warn or share_warn or ok_warn or lean_warn),
         n,
         pct,
         severity,
         n_ok,
         ok_pct,
         ok_severity,
+        lean,
+        lean_warn,
     )
 
 

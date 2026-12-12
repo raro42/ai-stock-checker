@@ -224,12 +224,12 @@ def test_desk_skipped_holdings_ghost_null_qty(
     assert (
         "skipped vs usable clash · skipped hot · usable ok"
         " · Δ thin · 0pp · lean vs Δ align · thin"
-        " · thin shards clash · holdings thin · trades ok · hot · 1/2 · vs 1 ok · 50%"
+        " · thin shards clash · holdings thin · trades ok · hot · 1/2 · vs 1 ok · 50% · thin vs ok clash · thin hot · ok ok"
         in snap["ledger_health"]["lean"]
     )
     assert "Δ lead ·" not in snap["ledger_health"]["lean"]
     assert snap["ledger_health"]["thin_shards"] == (
-        "thin shards clash · holdings thin · trades ok · hot · 1/2 · vs 1 ok · 50%"
+        "thin shards clash · holdings thin · trades ok · hot · 1/2 · vs 1 ok · 50% · thin vs ok clash · thin hot · ok ok"
     )
     assert snap["ledger_health"]["thin_shards_warn"] is True
     assert snap["ledger_health"]["thin_shards_n"] == 1
@@ -244,7 +244,7 @@ def test_desk_skipped_holdings_ghost_null_qty(
     assert "Δ thin · 0pp" in overview.text
     assert "lean vs Δ align · thin" in overview.text
     assert (
-        "thin shards clash · holdings thin · trades ok · hot · 1/2 · vs 1 ok · 50%"
+        "thin shards clash · holdings thin · trades ok · hot · 1/2 · vs 1 ok · 50% · thin vs ok clash · thin hot · ok ok"
         in overview.text
     )
     assert "ghost open-lot keys skipped" in overview.text
@@ -254,7 +254,7 @@ def test_desk_skipped_holdings_ghost_null_qty(
     assert "skipped vs usable clash · skipped hot · usable ok" in book.text
     assert "Δ thin · 0pp" in book.text
     assert (
-        "thin shards clash · holdings thin · trades ok · hot · 1/2 · vs 1 ok · 50%"
+        "thin shards clash · holdings thin · trades ok · hot · 1/2 · vs 1 ok · 50% · thin vs ok clash · thin hot · ok ok"
         in book.text
     )
 

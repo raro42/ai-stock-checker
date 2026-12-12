@@ -5237,6 +5237,8 @@ def build_ledger_health(
         "thin_shards_ok": 0,
         "thin_shards_ok_share_pct": None,
         "thin_shards_ok_share_severity": "",
+        "thin_shards_vs_ok_lean": "",
+        "thin_shards_vs_ok_lean_warn": False,
         "n_book": 0,
         "short_share_pct": None,
         "short_share_severity": "",
@@ -5324,6 +5326,8 @@ def build_ledger_health(
     thin_shards_ok = 0
     thin_shards_ok_share_pct: float | None = None
     thin_shards_ok_share_severity = ""
+    thin_shards_vs_ok_lean = ""
+    thin_shards_vs_ok_lean_warn = False
     n_book = 0
     short_share_pct: float | None = None
     short_share_severity = ""
@@ -5643,6 +5647,8 @@ def build_ledger_health(
         thin_shards_ok,
         thin_shards_ok_share_pct,
         thin_shards_ok_share_severity,
+        thin_shards_vs_ok_lean,
+        thin_shards_vs_ok_lean_warn,
     ) = ledger_thin_shards_bit(trades_mood_st, holdings_mood_st)
     if thin_shards:
         lean = f"{lean} · {thin_shards}" if lean else thin_shards
@@ -5714,6 +5720,8 @@ def build_ledger_health(
         "thin_shards_ok": thin_shards_ok,
         "thin_shards_ok_share_pct": thin_shards_ok_share_pct,
         "thin_shards_ok_share_severity": thin_shards_ok_share_severity,
+        "thin_shards_vs_ok_lean": thin_shards_vs_ok_lean,
+        "thin_shards_vs_ok_lean_warn": thin_shards_vs_ok_lean_warn,
         "n_book": n_book,
         "short_share_pct": short_share_pct,
         "short_share_severity": short_share_severity,
