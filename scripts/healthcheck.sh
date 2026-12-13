@@ -48,13 +48,19 @@ ai_mode="$(
   fi
 )"
 # Probe loopback + docker0 tunnel bind (amvara8) — not 127.0.0.1 alone.
-ollama_base="$(python3 -m stock_checker.ollama_endpoint 2>/dev/null || true)"
+# FinRobot classify: keep stderr ``unreachable · connect|timeout|…`` (do not
+# discard) so bare "not reachable" cannot hide tunnel vs timeout.
+_ollama_err="$(mktemp)"
+ollama_base="$(python3 -m stock_checker.ollama_endpoint 2>"$_ollama_err" || true)"
+ollama_bit="$(head -n1 "$_ollama_err" 2>/dev/null | tr -d '\r' || true)"
+rm -f "$_ollama_err"
+ollama_bit="${ollama_bit:-unreachable · unknown}"
 if [[ -n "${ollama_base}" ]]; then
   ok "ollama ${ollama_base}"
 elif [[ "${ai_mode}" == "off" ]]; then
-  echo "WARN ollama not reachable (AI_MODE=off — optional)"
+  echo "WARN ollama ${ollama_bit} (AI_MODE=off — optional)"
 else
-  bad "ollama not reachable — ollama serve / amvara8 tunnel"
+  bad "ollama ${ollama_bit} — ollama serve / amvara8 tunnel"
 fi
 
 if pgrep -f 'run_ollama_autoresearch_loop.sh' >/dev/null 2>&1; then

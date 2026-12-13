@@ -71,17 +71,23 @@ ai_mode() {
 
 check_ollama() {
   # Loopback-only lied when the amvara8 tunnel binds docker0 (172.17.0.1).
-  ollama_base="$(python3 -m stock_checker.ollama_endpoint 2>/dev/null || true)"
+  # FinRobot classify: keep stderr bit so bare "not reachable" cannot hide why.
+  local _err ollama_bit
+  _err="$(mktemp)"
+  ollama_base="$(python3 -m stock_checker.ollama_endpoint 2>"$_err" || true)"
+  ollama_bit="$(head -n1 "$_err" 2>/dev/null | tr -d '\r' || true)"
+  rm -f "$_err"
+  ollama_bit="${ollama_bit:-unreachable · unknown}"
   if [[ -n "${ollama_base}" ]]; then
     log "OK: ollama reachable (${ollama_base})"
     export OLLAMA_HOST="${ollama_base}"
     return
   fi
   if [[ "$(ai_mode)" == "off" ]]; then
-    log "WARN: ollama not reachable (AI_MODE=off — skip)"
+    log "WARN: ollama ${ollama_bit} (AI_MODE=off — skip)"
     return
   fi
-  mark_agent "ollama not reachable (127.0.0.1 / docker0 :11434) — start ollama serve or amvara8 tunnel"
+  mark_agent "ollama ${ollama_bit} — ollama serve / amvara8 tunnel"
 }
 
 check_openbb_http() {
@@ -102,9 +108,13 @@ check_openbb_http() {
 ensure_ollama_loop() {
   # Keep the supervisor process up 24/7; the loop itself sleeps outside
   # 23:00–05:00 Europe/Berlin and will not run experiments during the day.
-  ollama_base="$(python3 -m stock_checker.ollama_endpoint 2>/dev/null || true)"
+  local _err ollama_bit
+  _err="$(mktemp)"
+  ollama_base="$(python3 -m stock_checker.ollama_endpoint 2>"$_err" || true)"
+  ollama_bit="$(head -n1 "$_err" 2>/dev/null | tr -d '\r' || true)"
+  rm -f "$_err"
   if [[ -z "${ollama_base}" ]]; then
-    log "SKIP: ollama autoresearch loop (ollama not reachable)"
+    log "SKIP: ollama autoresearch loop (${ollama_bit:-unreachable · unknown})"
     return
   fi
   export OLLAMA_HOST="${ollama_base}"

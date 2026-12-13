@@ -18,7 +18,11 @@ if command -v docker >/dev/null 2>&1; then
 fi
 
 # Resolve usable host Ollama (loopback or docker0 tunnel) — not 127.0.0.1 alone.
-ollama_base="$(python3 -m stock_checker.ollama_endpoint 2>/dev/null || true)"
+# FinRobot classify: keep stderr ``unreachable · connect|…`` for skip honesty.
+_ollama_err="$(mktemp)"
+ollama_base="$(python3 -m stock_checker.ollama_endpoint 2>"$_ollama_err" || true)"
+ollama_bit="$(head -n1 "$_ollama_err" 2>/dev/null | tr -d '\r' || true)"
+rm -f "$_ollama_err"
 if [[ -n "${ollama_base}" ]]; then
   export OLLAMA_HOST="${ollama_base}"
 fi
@@ -32,7 +36,7 @@ for s in run_watchdog_loop run_github_watch_loop run_improve_loop run_ollama_aut
     continue
   fi
   if [ "$s" = "run_ollama_autoresearch_loop" ] && ! ollama_up; then
-    echo "skip: $s (ollama not reachable)"
+    echo "skip: $s (${ollama_bit:-unreachable · unknown})"
     continue
   fi
   if [ "$s" = "run_ollama_autoresearch_loop" ]; then

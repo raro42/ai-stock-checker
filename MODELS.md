@@ -65,7 +65,8 @@ amvara3 has no GPU Ollama. amvara8 does. Public `:11434` is firewalled.
 On amvara3, tunnel it over SSH (binds **docker0** `172.17.0.1:11434`, not loopback).
 Compose keeps `OLLAMA_HOST=http://host.docker.internal:11434`. Host
 healthcheck/watchdog/autoresearch resolve via `python3 -m stock_checker.ollama_endpoint`
-(loopback → docker0).
+(loopback → docker0). On fail they speak FinRobot classes
+(`unreachable · connect|timeout|…`) — not a bare “not reachable”.
 
 ```bash
 sudo ./scripts/install_ollama_tunnel_amvara8.sh

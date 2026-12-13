@@ -178,6 +178,41 @@ def format_ollama_unreachable_bit(code: object | None) -> str:
     return f"unreachable · {raw}"
 
 
+def coerce_ollama_unreachable_bit(raw: object | None) -> str:
+    """Accept a probe code or CLI stderr line → ``unreachable · code``.
+
+    Healthcheck/watchdog capture ``python3 -m …`` stderr; refuse bool/blank
+    so ``True`` cannot invent ``unreachable · true``.
+    """
+    if raw is None or isinstance(raw, bool):
+        return ""
+    text = str(raw).strip()
+    if not text:
+        return ""
+    line = text.splitlines()[0].strip()
+    low = line.casefold()
+    if low.startswith("unreachable ·"):
+        code = low.split("·", 1)[-1].strip()
+        return format_ollama_unreachable_bit(code)
+    return format_ollama_unreachable_bit(line)
+
+
+def healthcheck_ollama_down_line(
+    code_or_bit: object | None = None,
+    *,
+    ai_mode_off: bool = False,
+) -> str:
+    """Ops line when every host probe fails (FinRobot classify honesty).
+
+    Display/ops only — not a trade gate. Default bit is ``unreachable · unknown``
+    when code/bit is missing or refused.
+    """
+    bit = coerce_ollama_unreachable_bit(code_or_bit) or "unreachable · unknown"
+    if ai_mode_off:
+        return f"ollama {bit} (AI_MODE=off — optional)"
+    return f"ollama {bit} — ollama serve / amvara8 tunnel"
+
+
 def probe_base_url_status(
     base: str, *, timeout: float = 2.0
 ) -> tuple[bool, str]:

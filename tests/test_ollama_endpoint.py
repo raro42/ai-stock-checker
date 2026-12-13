@@ -8,7 +8,9 @@ import urllib.error
 from stock_checker.ollama_endpoint import (
     candidate_base_urls,
     classify_ollama_error,
+    coerce_ollama_unreachable_bit,
     format_ollama_unreachable_bit,
+    healthcheck_ollama_down_line,
     resolve_base_url,
     resolve_base_url_status,
 )
@@ -104,3 +106,37 @@ def test_format_ollama_unreachable_bit() -> None:
     assert format_ollama_unreachable_bit("ok") == ""
     assert format_ollama_unreachable_bit(True) == ""
     assert format_ollama_unreachable_bit("bogus") == ""
+
+
+def test_coerce_ollama_unreachable_bit_from_stderr() -> None:
+    """Healthcheck captures CLI stderr — parse line or bare code."""
+    assert (
+        coerce_ollama_unreachable_bit("unreachable · connect\n")
+        == "unreachable · connect"
+    )
+    assert coerce_ollama_unreachable_bit("timeout") == "unreachable · timeout"
+    assert coerce_ollama_unreachable_bit(True) == ""
+    assert coerce_ollama_unreachable_bit("") == ""
+    assert coerce_ollama_unreachable_bit("unreachable · bogush") == ""
+
+
+def test_healthcheck_ollama_down_line() -> None:
+    """FinRobot classify on host healthcheck — not bare 'not reachable'."""
+    assert (
+        healthcheck_ollama_down_line("connect")
+        == "ollama unreachable · connect — ollama serve / amvara8 tunnel"
+    )
+    assert (
+        healthcheck_ollama_down_line(
+            "unreachable · timeout", ai_mode_off=True
+        )
+        == "ollama unreachable · timeout (AI_MODE=off — optional)"
+    )
+    assert (
+        healthcheck_ollama_down_line(None)
+        == "ollama unreachable · unknown — ollama serve / amvara8 tunnel"
+    )
+    assert (
+        healthcheck_ollama_down_line(True)
+        == "ollama unreachable · unknown — ollama serve / amvara8 tunnel"
+    )
