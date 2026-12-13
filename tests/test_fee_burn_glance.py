@@ -186,6 +186,7 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
         g["realized_unreadable_vs_readable_lean_vs_delta"] == "align · thin"
     )
     assert g["realized_unreadable_vs_readable_lean_vs_delta_warn"] is False
+    assert g["realized_unreadable_vs_readable_delta_lead"] == ""
     assert (
         "vs €5.50 P&L · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
         in g["line"]
@@ -219,6 +220,7 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     )
     # quiet|strong + wide stays calm (adverse warn is hot|thin only).
     assert qshare["realized_unreadable_vs_readable_lean_vs_delta_warn"] is False
+    assert qshare["realized_unreadable_vs_readable_delta_lead"] == "readable"
     # Line may clip under FEE_BURN_LINE_CHARS — meta + prefix still speak.
     assert "· quiet · 20% · vs 4 readable" in qshare["line"]
     assert qshare["line"].endswith("…") or "strong · 80%" in qshare["line"]
@@ -233,6 +235,7 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     assert hot["realized_unreadable_vs_readable_delta_pp"] == 50
     assert hot["realized_unreadable_vs_readable_delta_severity"] == "wide"
     assert hot["realized_unreadable_vs_readable_lean_vs_delta_warn"] is True
+    assert hot["realized_unreadable_vs_readable_delta_lead"] == "unreadable"
     # All-readable stays silent on thin.
     quiet = build_fee_burn_glance(
         50.0, 10_000.0, realized_pnl=5.5, n_sells=1, n_readable=1
@@ -242,6 +245,7 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     assert quiet["realized_readable_n"] is None
     assert quiet["realized_unreadable_vs_readable_lean"] == ""
     assert quiet["realized_unreadable_vs_readable_delta_pp"] is None
+    assert quiet["realized_unreadable_vs_readable_delta_lead"] == ""
     assert "thin" not in quiet["line"]
     assert "readable" not in quiet["line"]
     # Bool refuse → no invent thin.
@@ -257,6 +261,7 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     assert bad["realized_readable_n"] is None
     assert bad["realized_unreadable_vs_readable_lean"] == ""
     assert bad["realized_unreadable_vs_readable_delta_pp"] is None
+    assert bad["realized_unreadable_vs_readable_delta_lead"] == ""
     assert "thin" not in bad["line"]
 
 

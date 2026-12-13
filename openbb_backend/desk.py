@@ -38479,6 +38479,7 @@ def build_fee_burn_glance(
         "realized_unreadable_vs_readable_delta_severity": "",
         "realized_unreadable_vs_readable_lean_vs_delta": "",
         "realized_unreadable_vs_readable_lean_vs_delta_warn": False,
+        "realized_unreadable_vs_readable_delta_lead": "",
     }
     # tradermonty #700/#655: refuse bool — True→€1 fees / €1 start / flat €1 P&L.
     # None fees = desk unreadable (fees_readable=False) — never invent calm
@@ -38527,6 +38528,7 @@ def build_fee_burn_glance(
             "realized_unreadable_vs_readable_delta_severity": "",
             "realized_unreadable_vs_readable_lean_vs_delta": "",
             "realized_unreadable_vs_readable_lean_vs_delta_warn": False,
+            "realized_unreadable_vs_readable_delta_lead": "",
         }
     init_v = float(initial)  # type: ignore[arg-type]
     if fees is None:
@@ -38558,6 +38560,7 @@ def build_fee_burn_glance(
             "realized_unreadable_vs_readable_delta_severity": "",
             "realized_unreadable_vs_readable_lean_vs_delta": "",
             "realized_unreadable_vs_readable_lean_vs_delta_warn": False,
+            "realized_unreadable_vs_readable_delta_lead": "",
         }
     if fee_v is None:
         return empty
@@ -38587,6 +38590,7 @@ def build_fee_burn_glance(
     delta_sev = ""
     lean_vs_delta = ""
     lean_vs_delta_warn = False
+    delta_lead = ""
     if n_readable is not None and realized_v is not None:
         thin_sfx = realized_unreadable_suffix(n_sells, n_readable)
         share_pct, share_sev, share_warn = realized_unreadable_share(
@@ -38602,6 +38606,9 @@ def build_fee_burn_glance(
             realized_unreadable_vs_readable_delta(
                 share_pct, readable_pct, lean_bit=lean_bit
             )
+        )
+        delta_lead = realized_unreadable_vs_readable_delta_lead(
+            delta_pp, delta_sev, lean_vs_delta=lean_vs_delta
         )
         if thin_sfx and not isinstance(n_sells, bool) and not isinstance(
             n_readable, bool
@@ -38682,6 +38689,7 @@ def build_fee_burn_glance(
         "realized_unreadable_vs_readable_delta_severity": delta_sev,
         "realized_unreadable_vs_readable_lean_vs_delta": lean_vs_delta,
         "realized_unreadable_vs_readable_lean_vs_delta_warn": lean_vs_delta_warn,
+        "realized_unreadable_vs_readable_delta_lead": delta_lead,
     }
 
 
@@ -39071,7 +39079,7 @@ def realized_unreadable_vs_readable_delta(
 def realized_unreadable_vs_readable_delta_suffix(
     n_sells: Any, n_readable: Any
 ) -> str:
-    """`` · Δ wide|thin · ±Npp · lean vs Δ …`` when lean already spoke."""
+    """`` · Δ wide|thin · ±Npp · lean vs Δ …[ · Δ lead]`` when lean spoke."""
     share_pct, bad_sev, _w = realized_unreadable_share(n_sells, n_readable)
     _n, readable_pct, good_sev, _gw = realized_unreadable_readable_share(
         n_sells, n_readable
@@ -39090,9 +39098,46 @@ def realized_unreadable_vs_readable_delta_suffix(
         parts.append(f"Δ {delta_sev} · {sign}pp")
     if lean_vs_delta:
         parts.append(f"lean vs Δ {lean_vs_delta}")
+    lead = realized_unreadable_vs_readable_delta_lead(
+        delta_pp, delta_sev, lean_vs_delta=lean_vs_delta
+    )
+    if lead:
+        parts.append(f"Δ lead · {lead}")
     if not parts:
         return ""
     return " · " + " · ".join(parts)
+
+
+def realized_unreadable_vs_readable_delta_lead(
+    delta_pp: Any,
+    delta_severity: Any,
+    *,
+    lean_vs_delta: Any = "",
+) -> str:
+    """Name which sleeve owns a spoken unreadable vs readable Δ.
+
+    When lean vs Δ already spoke with a Δ (wide|thin) and ±pp ≠ 0,
+    positive ``unreadable% − readable%`` → ``unreadable``; negative →
+    ``readable``. Mid-Δ clash / 0pp stay silent. Signed pp alone hid
+    which close-evidence sleeve owns the spread (skipped vs usable /
+    Mode A missing vs ready / Screener missing vs present / thin-shards
+    vs ok Δ lead + portfolio AI speak-both-sides + xang1234). Refuse
+    bool — ``True→1pp`` cannot invent lead. Returns
+    ``unreadable|readable`` / ``""``. Display only — not a gate.
+    """
+    if not str(lean_vs_delta or "").startswith("align ·"):
+        return ""
+    if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    if isinstance(delta_pp, bool):
+        return ""
+    try:
+        pp = float(delta_pp)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return ""
+    if pp != pp or pp == 0:  # NaN or zero
+        return ""
+    return "unreadable" if pp > 0 else "readable"
 
 
 def realized_unreadable_suffix(n_sells: Any, n_readable: Any) -> str:
@@ -39105,7 +39150,8 @@ def realized_unreadable_suffix(n_sells: Any, n_readable: Any) -> str:
     ownership share (portfolio AI count≠share); unreadable% alone hid
     usable remainder (skipped vs usable peer); share labels alone hid
     severity agreement (lean peer); lean alone hid unreadable%−readable%
-    spread (share Δ peer). All-readable silent; all-unreadable / no sells
+    spread (share Δ peer); signed ±pp alone hid which sleeve owns the
+    spread (Δ lead peer). All-readable silent; all-unreadable / no sells
     stay on the caller's ``n/a`` / €0 path. Bool refuse. Display only;
     not a gate.
     """
@@ -39145,10 +39191,11 @@ def realized_of_start_bit(
     one-decimal % (peer fees strip; closes can be loss). Never invent calm
     ±€0 / ±0% from unreadable sells/start. When some sells lack readable
     P&L, append `` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …]
-    [ · lean][ · Δ …]`` (tradermonty short-income unresolved — partial
-    evidence ≠ complete closed book; absolute K alone hid ownership;
+    [ · lean][ · Δ …][ · Δ lead …]`` (tradermonty short-income unresolved —
+    partial evidence ≠ complete closed book; absolute K alone hid ownership;
     unreadable% alone hid usable remainder; share labels alone hid severity
-    agreement; lean alone hid unreadable%−readable% spread).
+    agreement; lean alone hid unreadable%−readable% spread; signed ±pp alone
+    hid which sleeve owns the spread).
     Display only; not a gate.
     """
     e = _fill_signed(eur)
