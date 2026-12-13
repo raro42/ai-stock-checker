@@ -163,7 +163,11 @@ def test_portfolio_endpoints_direct(tmp_path: Path, monkeypatch):
     assert "Paper Portfolio" in md
     trades = backend.trades_table(limit=10)
     assert trades[0]["symbol"] == "AAPL"
-    assert backend.health()["ok"] is True
+    h0 = backend.health()
+    assert h0["ok"] is True
+    assert "ai_mode" in h0
+    assert "llm_unreachable" in h0
+    assert "ai" in h0
     from starlette.testclient import TestClient
 
     home = TestClient(backend.app).get("/", follow_redirects=False)
@@ -1737,6 +1741,57 @@ def test_root_redirect_mode_a_account_preserve(tmp_path: Path, monkeypatch):
     land = client.get("/?account=anna", follow_redirects=True)
     assert land.status_code == 200
     assert "paper · account anna" in land.text
+
+
+def test_openbb_health_finrobot_last_known_llm(tmp_path: Path, monkeypatch):
+    """FinRobot: /health speaks last-known unreachable from AI memory.
+
+    Liveness stays ok; Workspace cannot hide a dead Ollama behind ledger-ok.
+    Shared DATA_DIR — named ?account= does not fork AI memory. ai_mode=off
+    stays quiet.
+    """
+    from stock_checker.ai_validate_memory import record_ai_validate
+
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    (tmp_path / "trader_config.json").write_text(
+        json.dumps({"ai_mode": "validate", "ai_model": "gemma4:latest"}),
+        encoding="utf-8",
+    )
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "llm_unreachable": "connect",
+            "reasons": ["ollama_error:connect"],
+        },
+        symbol="AAPL",
+        kept=True,
+    )
+    h = backend.health()
+    assert h["ok"] is True
+    assert h["ai_mode"] == "validate"
+    assert h["llm_unreachable"] == "connect"
+    assert "unreachable · connect" in h["ai"]
+    assert "last known" in h["ai"]
+    assert h["llm_unreachable_freshness"] in {"", "fresh", "aging", "stale"}
+
+    named = backend.health(account="anna")
+    assert named["ok"] is True
+    assert named["account"] == "anna"
+    assert named["llm_unreachable"] == "connect"
+
+    (tmp_path / "trader_config.json").write_text(
+        json.dumps({"ai_mode": "off"}),
+        encoding="utf-8",
+    )
+    off = backend.health()
+    assert off["ok"] is True
+    assert off["ai_mode"] == "off"
+    assert off["llm_unreachable"] == ""
+    assert "unreachable" not in off["ai"]
 
 
 def test_openbb_widgets_mode_a_account_ledger_dual_path(

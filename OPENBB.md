@@ -38,6 +38,8 @@ open http://127.0.0.1:7779/desk
 curl -s http://127.0.0.1:7779/widgets.json | head
 ```
 
+`/health` stays `ok: true` for liveness. It also speaks shared FinRobot last-known LLM class (`ai_mode` / `llm_unreachable` / `ai`) from AI validate memory so Workspace cannot hide a dead Ollama behind a calm ledger — not a live probe; `ai_mode=off` stays quiet; Mode A `?account=` does not fork AI memory.
+
 ### Connect in OpenBB Workspace
 
 1. Open [Connections](https://pro.openbb.co/app/connections) → **Connect Backend**

@@ -32,6 +32,7 @@ from openbb_backend.desk import (
     _coerce_opportunity_strip_limit,
     _fill_commission,
     _fill_signed,
+    build_ai_mode_glance,
     build_breadth_day_meta,
     build_breadth_glance,
     build_ledger_health,
@@ -1583,6 +1584,44 @@ def opportunities_markdown(
     return PlainTextResponse(_opportunities_markdown_body(DATA_DIR))
 
 
+def _widget_ai_health(data_dir: Path) -> dict[str, Any]:
+    """FinRobot last-known LLM class for ``/health`` (no live probe).
+
+    Shared host ``DATA_DIR`` (not Mode A ``?account=``). ``ai_mode=off``
+    stays quiet. Liveness ``ok`` is unchanged — dead Ollama is honesty,
+    not a down backend.
+    """
+    from stock_checker.ai_validate_memory import (
+        last_llm_unreachable_detail_from_memory,
+    )
+    from stock_checker.trader_config import load_trader_config
+
+    cfg = load_trader_config(data_dir)
+    ai_mode = str(cfg.get("ai_mode") or "off")
+    detail = (
+        last_llm_unreachable_detail_from_memory(data_dir)
+        if ai_mode != "off"
+        else {"code": "", "at": ""}
+    )
+    glance = build_ai_mode_glance(
+        {
+            "ai_mode": ai_mode,
+            "ai_model": str(cfg.get("ai_model") or "gemma4:latest"),
+            "ai_multi_role": bool(cfg.get("ai_multi_role", True)),
+            "llm_unreachable": detail.get("code") or "",
+            "llm_unreachable_at": detail.get("at") or "",
+        }
+    )
+    return {
+        "ai_mode": str(glance.get("ai_mode") or "off"),
+        "llm_unreachable": str(glance.get("llm_unreachable") or ""),
+        "llm_unreachable_freshness": str(
+            glance.get("llm_unreachable_freshness") or ""
+        ),
+        "ai": str(glance.get("line") or ""),
+    }
+
+
 @app.get("/health")
 def health(account: str = Query(default="")):
     """Liveness + ledger parse glance.
@@ -1621,6 +1660,12 @@ def health(account: str = Query(default="")):
     (Mode A Δ size moods / desk vs open; Yahoo missing share / vs present;
     Screener vs present; portfolio AI count≠share / speak-both-sides).
     Opportunities / scan archive stay shared (not reported here).
+    Also speaks shared FinRobot last-known LLM class (``ai_mode`` /
+    ``llm_unreachable`` / ``llm_unreachable_freshness`` / ``ai``) from AI
+    validate memory so ``ok: true`` cannot hide a dead Ollama while Ops
+    glance already named ``unreachable · connect`` (not a live probe;
+    ``ai_mode=off`` stays quiet; Mode A ``?account=`` does not fork AI
+    memory).
     """
     aid = _normalize_widget_account(account)
     book = _widget_ledger_dir(aid)
@@ -1726,6 +1771,7 @@ def health(account: str = Query(default="")):
             "holdings_skipped_vs_usable_delta_lead_size_quieter_pct"
         ),
     }
+    out.update(_widget_ai_health(DATA_DIR))
     if aid:
         out["account"] = aid
     return out
