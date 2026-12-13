@@ -1794,6 +1794,52 @@ def test_openbb_health_finrobot_last_known_llm(tmp_path: Path, monkeypatch):
     assert "unreachable" not in off["ai"]
 
 
+def test_openbb_portfolio_markdown_finrobot_last_known_llm(
+    tmp_path: Path, monkeypatch
+):
+    """FinRobot: /portfolio_markdown speaks last-known unreachable.
+
+    Health-only left Workspace summary looking like a calm book while Ops
+    already named a dead Ollama. Shared DATA_DIR — named ?account= does not
+    fork AI memory. ai_mode=off stays quiet on unreachable.
+    """
+    from stock_checker.ai_validate_memory import record_ai_validate
+
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    (tmp_path / "trader_config.json").write_text(
+        json.dumps({"ai_mode": "validate", "ai_model": "gemma4:latest"}),
+        encoding="utf-8",
+    )
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "llm_unreachable": "connect",
+            "reasons": ["ollama_error:connect"],
+        },
+        symbol="AAPL",
+        kept=True,
+    )
+    md = backend.portfolio_markdown().body.decode()
+    assert "**AI:**" in md
+    assert "unreachable · connect" in md
+    assert "last known" in md
+
+    named = backend.portfolio_markdown(account="anna").body.decode()
+    assert "unreachable · connect" in named
+
+    (tmp_path / "trader_config.json").write_text(
+        json.dumps({"ai_mode": "off"}),
+        encoding="utf-8",
+    )
+    off_md = backend.portfolio_markdown().body.decode()
+    assert "unreachable" not in off_md
+    assert "rules only" in off_md
+
+
 def test_openbb_widgets_mode_a_account_ledger_dual_path(
     tmp_path: Path, monkeypatch
 ):

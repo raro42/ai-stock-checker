@@ -1128,7 +1128,10 @@ def portfolio_markdown(
     thin-shards mood bit as ``/health`` so absolute per-field thin labels
     alone cannot hide dual vs sole partial shards on the summary widget
     (xang1234 #885 refuse-quiet-clean-publish + portfolio AI speak-both-sides
-    after health-only left markdown open).
+    after health-only left markdown open). Also speaks shared FinRobot
+    last-known LLM class as ``AI:`` (``/health`` ``ai`` peer) so a calm
+    book summary cannot hide a dead Ollama; ``ai_mode=off`` stays rules-only
+    quiet on unreachable; Mode A ``?account=`` does not fork AI memory.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -1150,10 +1153,12 @@ def portfolio_markdown(
                 "> `python3 scripts/reset_paper_portfolio.py` (or fix corrupt\n"
                 "> `data/portfolio.json`). Desk pin speaks the same status."
             )
+        ai_line = str(_widget_ai_health(DATA_DIR).get("ai") or "").strip()
+        ai_md = f"- **AI:** {ai_line}\n" if ai_line else ""
         md = f"""# Paper Portfolio
 
 - **Book:** {book_bit}
-
+{ai_md}
 > {hint}
 """
         return PlainTextResponse(md)
@@ -1249,6 +1254,8 @@ def portfolio_markdown(
         approx_line = "n/a"
 
     book_line = f"- **Book:** account {aid}\n" if aid else ""
+    ai_line = str(_widget_ai_health(DATA_DIR).get("ai") or "").strip()
+    ai_md = f"- **AI:** {ai_line}\n" if ai_line else ""
     md = f"""# Paper Portfolio
 
 {book_line}- **Initial capital:** {initial_s}
@@ -1259,9 +1266,9 @@ def portfolio_markdown(
 {shards_line}- **Fees paid:** {fees_s}
 - **Realized P&L (sells):** {realized_s}
 - **Trades logged:** {trades_logged_s}
-- **Updated:** {portfolio.get("last_updated", "n/a")}
+{ai_md}- **Updated:** {portfolio.get("last_updated", "n/a")}
 
-> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole).
+> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory).
 """
     return PlainTextResponse(md)
 
