@@ -43281,6 +43281,59 @@ def breadth_history_gap_adjacent_share_suffix(
     return f" · vs {n} adjacent · {int(pct)}%"
 
 
+def breadth_history_gap_vs_adjacent_lean(
+    gap_severity: Any,
+    adjacent_severity: Any,
+) -> tuple[str, bool]:
+    """Lean agreement of history-gap vs adjacent share bands (display only).
+
+    Absolute ``hot|quiet · P%`` + ``vs N adjacent · strong|thin · P%`` hid
+    whether the two *severity* bands agree (Mode A ``missing vs ready`` /
+    skipped ``vs usable`` lean + portfolio AI speak-both-sides + xang1234
+    #901/#902 after vs adjacent). Align when ``hot|thin`` or ``quiet|strong``;
+    clash when exactly one lean spoke or the pair disagrees. Adverse clash
+    (gaps hot / adjacent thin mismatch, or sole hot/thin) warns. Mid both
+    silent. Refuse bool severity — ``str(True)`` must not invent lean. Not a
+    gate.
+    """
+    if isinstance(gap_severity, bool) or isinstance(adjacent_severity, bool):
+        return "", False
+    gap = str(gap_severity or "").strip().casefold()
+    adj = str(adjacent_severity or "").strip().casefold()
+    gap_lean = gap in {"hot", "quiet"}
+    adj_lean = adj in {"strong", "thin"}
+    if gap_lean and adj_lean:
+        matched = (gap == "hot" and adj == "thin") or (
+            gap == "quiet" and adj == "strong"
+        )
+        if matched:
+            return f"gaps vs adjacent align · {gap}|{adj}", False
+        return (
+            f"gaps vs adjacent clash · gaps {gap} · adjacent {adj}",
+            True,
+        )
+    if gap_lean != adj_lean:
+        gap_label = gap if gap_lean else (gap or "ok")
+        adj_label = adj if adj_lean else (adj or "ok")
+        warn = gap == "hot" or adj == "thin"
+        return (
+            f"gaps vs adjacent clash · gaps {gap_label} · adjacent {adj_label}",
+            warn,
+        )
+    return "", False
+
+
+def breadth_history_gap_vs_adjacent_lean_suffix(
+    gap_severity: Any,
+    adjacent_severity: Any,
+) -> str:
+    """`` · gaps vs adjacent align|clash · …`` when lean already spoke."""
+    bit, _warn = breadth_history_gap_vs_adjacent_lean(gap_severity, adjacent_severity)
+    if not bit:
+        return ""
+    return f" · {bit}"
+
+
 def breadth_prev_tape_label(
     rows: list[dict[str, Any]],
     *,
@@ -44665,6 +44718,8 @@ def build_breadth_tape_summary(
         "history_gaps_adjacent_share_pct": None,
         "history_gaps_adjacent_share_severity": "",
         "history_gaps_adjacent_share_warn": False,
+        "history_gaps_vs_adjacent_lean": "",
+        "history_gaps_vs_adjacent_lean_warn": False,
         "flip_density_pct": None,
         "dual_streak": 0,
         "split_streak": 0,
@@ -44865,11 +44920,17 @@ def build_breadth_tape_summary(
     adj_n, adj_pct, adj_sev, adj_warn = breadth_history_gap_adjacent_share(
         history_gaps, neighbor_n
     )
+    gap_vs_adj_lean, gap_vs_adj_lean_warn = breadth_history_gap_vs_adjacent_lean(
+        gap_share_sev, adj_sev
+    )
     if history_gaps > 0:
         gap_bit = f"history gaps · {history_gaps}"
         gap_bit += breadth_history_gap_share_suffix(history_gaps, neighbor_n)
         gap_bit += breadth_history_gap_adjacent_share_suffix(
             history_gaps, neighbor_n
+        )
+        gap_bit += breadth_history_gap_vs_adjacent_lean_suffix(
+            gap_share_sev, adj_sev
         )
         bits.append(gap_bit)
     # Distribution bits live on chop_line (Breadth details), not primary line.
@@ -44929,6 +44990,8 @@ def build_breadth_tape_summary(
         "history_gaps_adjacent_share_pct": adj_pct,
         "history_gaps_adjacent_share_severity": adj_sev,
         "history_gaps_adjacent_share_warn": bool(adj_warn),
+        "history_gaps_vs_adjacent_lean": gap_vs_adj_lean,
+        "history_gaps_vs_adjacent_lean_warn": bool(gap_vs_adj_lean_warn),
         "flip_density_pct": flip_density,
         "dual_streak": dual_streak,
         "split_streak": split_streak,

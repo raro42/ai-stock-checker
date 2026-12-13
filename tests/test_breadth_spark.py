@@ -24,6 +24,8 @@ from openbb_backend.desk import (
     breadth_history_gap_count,
     breadth_history_gap_share,
     breadth_history_gap_share_suffix,
+    breadth_history_gap_vs_adjacent_lean,
+    breadth_history_gap_vs_adjacent_lean_suffix,
     breadth_keep_prior_bit,
     breadth_keep_prior_market_mix,
     breadth_keep_prior_severity,
@@ -342,10 +344,15 @@ def test_breadth_session_adjacent_and_history_gaps():
     assert s["history_gaps_adjacent_share_pct"] == 0.0
     assert s["history_gaps_adjacent_share_severity"] == "thin"
     assert s["history_gaps_adjacent_share_warn"] is True
+    assert s["history_gaps_vs_adjacent_lean"] == "gaps vs adjacent align · hot|thin"
+    assert s["history_gaps_vs_adjacent_lean_warn"] is False
     assert s["tape_flip"] is False
     assert s["flip_n"] == 0
     assert s["pair_n"] == 0
-    assert "history gaps · 1 · hot · 100% · vs 0 adjacent · thin · 0%" in s["line"]
+    assert (
+        "history gaps · 1 · hot · 100% · vs 0 adjacent · thin · 0%"
+        " · gaps vs adjacent align · hot|thin"
+    ) in s["line"]
     assert "flipped" not in s["line"]
     assert breadth_tape_flip_streak(gapped) == 0
     assert breadth_days_since_tape_flip(gapped) is None
@@ -384,7 +391,9 @@ def test_breadth_history_gap_share():
     assert s["history_gaps_adjacent_n"] == 2
     assert s["history_gaps_adjacent_share_pct"] == 67.0
     assert s["history_gaps_adjacent_share_severity"] == ""
+    assert s["history_gaps_vs_adjacent_lean"] == ""
     assert "history gaps · 1 · 33% · vs 2 adjacent · 67%" in s["line"]
+    assert "gaps vs adjacent" not in s["line"]
     # Continuous neighbors stay quiet on the gap bit.
     cont = build_breadth_tape_summary(
         [
@@ -423,6 +432,48 @@ def test_breadth_history_gap_adjacent_share():
     assert breadth_history_gap_adjacent_share(0, 4) == (None, None, "", False)
     assert breadth_history_gap_adjacent_share(True, 4) == (None, None, "", False)
     assert breadth_history_gap_adjacent_share(1, True) == (None, None, "", False)
+
+
+def test_breadth_history_gap_vs_adjacent_lean():
+    """Share bands alone ≠ severity agreement (Mode A / skipped vs usable lean)."""
+    bit, warn = breadth_history_gap_vs_adjacent_lean("hot", "thin")
+    assert bit == "gaps vs adjacent align · hot|thin" and warn is False
+    assert (
+        breadth_history_gap_vs_adjacent_lean_suffix("hot", "thin")
+        == " · gaps vs adjacent align · hot|thin"
+    )
+    bit, warn = breadth_history_gap_vs_adjacent_lean("quiet", "strong")
+    assert bit == "gaps vs adjacent align · quiet|strong" and warn is False
+    bit, warn = breadth_history_gap_vs_adjacent_lean("hot", "strong")
+    assert bit == "gaps vs adjacent clash · gaps hot · adjacent strong"
+    assert warn is True
+    bit, warn = breadth_history_gap_vs_adjacent_lean("hot", "")
+    assert bit == "gaps vs adjacent clash · gaps hot · adjacent ok"
+    assert warn is True
+    bit, warn = breadth_history_gap_vs_adjacent_lean("", "thin")
+    assert bit == "gaps vs adjacent clash · gaps ok · adjacent thin"
+    assert warn is True
+    # Mid both / bool refuse stay silent.
+    assert breadth_history_gap_vs_adjacent_lean("", "") == ("", False)
+    assert breadth_history_gap_vs_adjacent_lean(True, "thin") == ("", False)
+    assert breadth_history_gap_vs_adjacent_lean("hot", True) == ("", False)
+    assert breadth_history_gap_vs_adjacent_lean_suffix("", "") == ""
+    # Quiet+strong on tape summary (1 gap / 4 neighbors).
+    quiet_strong = [
+        {"day": "2026-09-01", "tape_label": "risk-on"},
+        {"day": "2026-09-02", "tape_label": "mixed"},
+        {"day": "2026-09-03", "tape_label": "risk-off"},
+        {"day": "2026-09-04", "tape_label": "mixed"},
+        {"day": "2026-09-08", "tape_label": "risk-on"},  # Tue — skipped Mon
+    ]
+    s = build_breadth_tape_summary(quiet_strong)
+    assert s["history_gaps"] == 1
+    assert s["neighbor_n"] == 4
+    assert s["history_gaps_share_severity"] == "quiet"
+    assert s["history_gaps_adjacent_share_severity"] == "strong"
+    assert s["history_gaps_vs_adjacent_lean"] == "gaps vs adjacent align · quiet|strong"
+    assert s["history_gaps_vs_adjacent_lean_warn"] is False
+    assert "gaps vs adjacent align · quiet|strong" in s["line"]
 
 
 def test_breadth_prev_tape_label():
