@@ -33374,7 +33374,9 @@ def build_ai_mode_glance(
     ``ollama_probe_code`` is set (FinRobot llm_probe class — Ops stamps
     last-known from AI validate memory; live probe still deferred), append
     ``unreachable · connect|timeout|…`` so bare validate/full cannot hide a
-    dead local endpoint. Not a new gate — config mirror only.
+    dead local endpoint. Also speak ``last known [age] [fresh|aging|stale]``
+    from ``llm_unreachable_at`` so a memory class cannot look like a live
+    probe (portfolio AI / xang1234 claim honesty). Not a new gate.
     """
     empty: dict[str, Any] = {
         "ready": False,
@@ -33385,6 +33387,9 @@ def build_ai_mode_glance(
         "ai_multi_role": False,
         "model_short": "",
         "llm_unreachable": "",
+        "llm_unreachable_at": "",
+        "llm_unreachable_freshness": "",
+        "llm_unreachable_age_label": "",
     }
     if not isinstance(runtime, dict):
         return empty
@@ -33418,10 +33423,31 @@ def build_ai_mode_glance(
     if unreachable_raw is None or isinstance(unreachable_raw, bool):
         unreachable_raw = runtime.get("ollama_probe_code")
     unreachable_bit = ""
+    unreachable_at = ""
+    unreachable_freshness = ""
+    unreachable_age_label = ""
     if mode != "off" and not isinstance(unreachable_raw, bool):
         unreachable_bit = format_ollama_unreachable_bit(unreachable_raw)
         if unreachable_bit:
-            line = f"{line} · {unreachable_bit}"
+            # Last-known provenance — bare class ≠ live probe.
+            at_raw = runtime.get("llm_unreachable_at")
+            if at_raw is not None and not isinstance(at_raw, bool):
+                unreachable_at = str(at_raw).strip()
+            last_known = "last known"
+            if unreachable_at:
+                fresh = build_scan_freshness(unreachable_at)
+                age_label = str(fresh.get("age_label") or "").strip()
+                fresh_tone = str(fresh.get("tone") or "").strip()
+                if age_label:
+                    unreachable_age_label = age_label
+                    last_known = f"{last_known} {age_label}"
+                if fresh_tone and fresh_tone != "unknown":
+                    unreachable_freshness = fresh_tone
+                    last_known = f"{last_known} · {fresh_tone}"
+                elif fresh_tone == "unknown":
+                    unreachable_freshness = "unknown"
+                    last_known = f"{last_known} · unknown"
+            line = f"{line} · {unreachable_bit} · {last_known}"
             tone = "warn"
 
     # True→1 must not invent a one-char AI-mode strip via line[:True]
@@ -33440,6 +33466,13 @@ def build_ai_mode_glance(
             if unreachable_bit and unreachable_raw is not None
             and not isinstance(unreachable_raw, bool)
             else ""
+        ),
+        "llm_unreachable_at": unreachable_at if unreachable_bit else "",
+        "llm_unreachable_freshness": (
+            unreachable_freshness if unreachable_bit else ""
+        ),
+        "llm_unreachable_age_label": (
+            unreachable_age_label if unreachable_bit else ""
         ),
     }
 
@@ -42381,12 +42414,18 @@ def _trader_runtime_view(*, viewing: str | None = None) -> dict[str, Any]:
 
     # FinRobot llm_probe: last-known classify from AI validate memory (no
     # live multi-candidate probe — that stays deferred for latency).
-    # Newest unavailable → code; newer success clears stale unreachable.
-    from stock_checker.ai_validate_memory import last_llm_unreachable_from_memory
-
-    llm_unreachable = (
-        last_llm_unreachable_from_memory(data_dir) if ai_mode != "off" else ""
+    # Newest unavailable → code + at; newer success clears stale unreachable.
+    from stock_checker.ai_validate_memory import (
+        last_llm_unreachable_detail_from_memory,
     )
+
+    llm_detail = (
+        last_llm_unreachable_detail_from_memory(data_dir)
+        if ai_mode != "off"
+        else {"code": "", "at": ""}
+    )
+    llm_unreachable = str(llm_detail.get("code") or "")
+    llm_unreachable_at = str(llm_detail.get("at") or "")
 
     return {
         "trader_version": __version__,
@@ -42399,6 +42438,7 @@ def _trader_runtime_view(*, viewing: str | None = None) -> dict[str, Any]:
         "llm_backend": llm_backend,
         "llm_key_set": key_set,
         "llm_unreachable": llm_unreachable,
+        "llm_unreachable_at": llm_unreachable_at,
         "ai_multi_role": bool(cfg.get("ai_multi_role", True)),
         # Match docker-compose intelligent-trader defaults (not live-parsed argv).
         # Prefer Ops/file knobs over hard-coded compose display defaults.

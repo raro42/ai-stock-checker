@@ -16,6 +16,7 @@ from openbb_backend.desk import (
 from stock_checker.ai_multi_role import consensus_from_multi_role
 from stock_checker.ai_validate_memory import (
     _score,
+    last_llm_unreachable_detail_from_memory,
     last_llm_unreachable_from_memory,
     latest_ai_actions,
     latest_ai_confidences,
@@ -74,6 +75,9 @@ def test_last_llm_unreachable_from_memory_finrobot(tmp_path: Path) -> None:
     events = load_ai_validate_memory(tmp_path)
     assert events[0]["llm_unreachable"] == "connect"
     assert last_llm_unreachable_from_memory(tmp_path) == "connect"
+    detail = last_llm_unreachable_detail_from_memory(tmp_path)
+    assert detail["code"] == "connect"
+    assert detail["at"] == events[0]["at"]
 
     # Bool refuse on stamped field → unknown (never invent ``ok`` / ``true``).
     record_ai_validate(

@@ -31,7 +31,11 @@ def test_ai_mode_glance_off() -> None:
 
 
 def test_ai_mode_glance_unreachable_finrobot_class() -> None:
-    """FinRobot llm_probe: validate + dead endpoint speaks unreachable · connect."""
+    """FinRobot llm_probe: validate + dead endpoint speaks unreachable · connect.
+
+    Bare class also speaks ``last known`` so memory cannot look like a live
+    probe; with ``llm_unreachable_at`` also age + fresh|aging|stale.
+    """
     g = build_ai_mode_glance(
         {
             "ai_mode": "validate",
@@ -43,7 +47,27 @@ def test_ai_mode_glance_unreachable_finrobot_class() -> None:
     assert g["ready"] is True
     assert g["tone"] == "warn"
     assert "unreachable · connect" in g["line"]
+    assert "last known" in g["line"]
     assert g["llm_unreachable"] == "connect"
+    assert g["llm_unreachable_freshness"] == ""
+    # Stamp age → RyanJHamby fresh/aging/stale (scan freshness peer).
+    from datetime import datetime, timezone
+
+    at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    g_at = build_ai_mode_glance(
+        {
+            "ai_mode": "validate",
+            "ai_model": "gemma4:latest",
+            "ai_multi_role": True,
+            "llm_unreachable": "timeout",
+            "llm_unreachable_at": at,
+        }
+    )
+    assert "unreachable · timeout" in g_at["line"]
+    assert "last known" in g_at["line"]
+    assert g_at["llm_unreachable_at"] == at
+    assert g_at["llm_unreachable_freshness"] == "fresh"
+    assert g_at["llm_unreachable_age_label"]
     # Bool refuse — True must not invent unreachable · true
     g_bool = build_ai_mode_glance(
         {
@@ -205,9 +229,12 @@ def test_ai_mode_glance_snapshot_last_known_unreachable(
     )
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     assert snap["runtime"]["llm_unreachable"] == "connect"
+    assert snap["runtime"]["llm_unreachable_at"]
     g = snap["ai_mode_glance"]
     assert g["tone"] == "warn"
     assert "unreachable · connect" in g["line"]
+    assert "last known" in g["line"]
+    assert g["llm_unreachable_freshness"] in {"fresh", "aging", "stale"}
 
     # Off mode must not surface last-known (rules-only path).
     (tmp_path / "trader_config.json").write_text(
@@ -216,6 +243,7 @@ def test_ai_mode_glance_snapshot_last_known_unreachable(
     )
     snap_off = load_desk_snapshot(tmp_path, live_marks=False)
     assert snap_off["runtime"]["llm_unreachable"] == ""
+    assert snap_off["runtime"]["llm_unreachable_at"] == ""
     assert "unreachable" not in snap_off["ai_mode_glance"]["line"]
 
 

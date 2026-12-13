@@ -351,15 +351,19 @@ def _coerce_event_llm_unreachable(ai_result: dict[str, Any]) -> str:
     return _normalize_llm_unreachable_code(raw, blob=blob)
 
 
-def last_llm_unreachable_from_memory(data_dir: Path | str) -> str:
-    """Newest AI-validate ring → FinRobot classify when still unreachable.
+def _empty_llm_unreachable_detail() -> dict[str, str]:
+    return {"code": "", "at": ""}
 
-    Walks newest→oldest. First ``parse_mode=unavailable`` speaks its
-    ``llm_unreachable`` (or re-classifies reasons/consensus). A newer
-    contentful debate clears the bit so Ops cannot keep a stale
-    ``unreachable · connect`` after recovery. Empty memory → ``\"\"``.
-    Zero-latency Ops stamp — **not** a live multi-candidate probe.
-    Display/ops honesty only — not a trade gate.
+
+def last_llm_unreachable_detail_from_memory(
+    data_dir: Path | str,
+) -> dict[str, str]:
+    """Newest unavailable → ``{code, at}`` (FinRobot last-known honesty).
+
+    Same walk as ``last_llm_unreachable_from_memory``, but keeps the event
+    ``at`` stamp so Ops/AI-mode glance can speak age / fresh|aging|stale
+    and refuse to look like a live multi-candidate probe. Empty → both
+    fields ``\"\"``. Display/ops honesty only — not a trade gate.
     """
     for ev in reversed(load_ai_validate_memory(data_dir)):
         if not isinstance(ev, dict):
@@ -376,12 +380,34 @@ def last_llm_unreachable_from_memory(data_dir: Path | str) -> str:
                 blob_parts.append(str(consensus))
             blob = " ".join(blob_parts).strip()
             if raw is None or isinstance(raw, bool) or not str(raw).strip():
-                return _normalize_llm_unreachable_code(None, blob=blob)
-            return _normalize_llm_unreachable_code(raw, blob=blob)
+                code = _normalize_llm_unreachable_code(None, blob=blob)
+            else:
+                code = _normalize_llm_unreachable_code(raw, blob=blob)
+            at_raw = ev.get("at")
+            at = (
+                ""
+                if at_raw is None or isinstance(at_raw, bool)
+                else str(at_raw).strip()
+            )
+            return {"code": code, "at": at}
         # Newer success / contentful debate → recovered (clear stale bit).
         if mode or str(ev.get("action") or "").strip():
-            return ""
-    return ""
+            return _empty_llm_unreachable_detail()
+    return _empty_llm_unreachable_detail()
+
+
+def last_llm_unreachable_from_memory(data_dir: Path | str) -> str:
+    """Newest AI-validate ring → FinRobot classify when still unreachable.
+
+    Walks newest→oldest. First ``parse_mode=unavailable`` speaks its
+    ``llm_unreachable`` (or re-classifies reasons/consensus). A newer
+    contentful debate clears the bit so Ops cannot keep a stale
+    ``unreachable · connect`` after recovery. Empty memory → ``\"\"``.
+    Zero-latency Ops stamp — **not** a live multi-candidate probe.
+    Prefer ``last_llm_unreachable_detail_from_memory`` when age/at matter.
+    Display/ops honesty only — not a trade gate.
+    """
+    return last_llm_unreachable_detail_from_memory(data_dir)["code"]
 
 
 def record_ai_validate(
