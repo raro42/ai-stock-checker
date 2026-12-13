@@ -38480,6 +38480,9 @@ def build_fee_burn_glance(
         "realized_unreadable_vs_readable_lean_vs_delta": "",
         "realized_unreadable_vs_readable_lean_vs_delta_warn": False,
         "realized_unreadable_vs_readable_delta_lead": "",
+        "realized_unreadable_vs_readable_delta_lead_size": None,
+        "realized_unreadable_vs_readable_delta_lead_size_louder_pct": None,
+        "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": None,
     }
     # tradermonty #700/#655: refuse bool — True→€1 fees / €1 start / flat €1 P&L.
     # None fees = desk unreadable (fees_readable=False) — never invent calm
@@ -38529,6 +38532,9 @@ def build_fee_burn_glance(
             "realized_unreadable_vs_readable_lean_vs_delta": "",
             "realized_unreadable_vs_readable_lean_vs_delta_warn": False,
             "realized_unreadable_vs_readable_delta_lead": "",
+            "realized_unreadable_vs_readable_delta_lead_size": None,
+            "realized_unreadable_vs_readable_delta_lead_size_louder_pct": None,
+            "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": None,
         }
     init_v = float(initial)  # type: ignore[arg-type]
     if fees is None:
@@ -38561,6 +38567,9 @@ def build_fee_burn_glance(
             "realized_unreadable_vs_readable_lean_vs_delta": "",
             "realized_unreadable_vs_readable_lean_vs_delta_warn": False,
             "realized_unreadable_vs_readable_delta_lead": "",
+            "realized_unreadable_vs_readable_delta_lead_size": None,
+            "realized_unreadable_vs_readable_delta_lead_size_louder_pct": None,
+            "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": None,
         }
     if fee_v is None:
         return empty
@@ -38591,6 +38600,9 @@ def build_fee_burn_glance(
     lean_vs_delta = ""
     lean_vs_delta_warn = False
     delta_lead = ""
+    delta_lead_size: float | None = None
+    delta_lead_size_louder: float | None = None
+    delta_lead_size_quieter: float | None = None
     if n_readable is not None and realized_v is not None:
         thin_sfx = realized_unreadable_suffix(n_sells, n_readable)
         share_pct, share_sev, share_warn = realized_unreadable_share(
@@ -38609,6 +38621,13 @@ def build_fee_burn_glance(
         )
         delta_lead = realized_unreadable_vs_readable_delta_lead(
             delta_pp, delta_sev, lean_vs_delta=lean_vs_delta
+        )
+        (
+            delta_lead_size,
+            delta_lead_size_louder,
+            delta_lead_size_quieter,
+        ) = realized_unreadable_vs_readable_delta_lead_size(
+            share_pct, readable_pct, delta_lead=delta_lead
         )
         if thin_sfx and not isinstance(n_sells, bool) and not isinstance(
             n_readable, bool
@@ -38690,6 +38709,13 @@ def build_fee_burn_glance(
         "realized_unreadable_vs_readable_lean_vs_delta": lean_vs_delta,
         "realized_unreadable_vs_readable_lean_vs_delta_warn": lean_vs_delta_warn,
         "realized_unreadable_vs_readable_delta_lead": delta_lead,
+        "realized_unreadable_vs_readable_delta_lead_size": delta_lead_size,
+        "realized_unreadable_vs_readable_delta_lead_size_louder_pct": (
+            delta_lead_size_louder
+        ),
+        "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": (
+            delta_lead_size_quieter
+        ),
     }
 
 
@@ -39079,7 +39105,7 @@ def realized_unreadable_vs_readable_delta(
 def realized_unreadable_vs_readable_delta_suffix(
     n_sells: Any, n_readable: Any
 ) -> str:
-    """`` · Δ wide|thin · ±Npp · lean vs Δ …[ · Δ lead]`` when lean spoke."""
+    """`` · Δ … · lean vs Δ …[ · Δ lead][ · size · sides]`` when lean spoke."""
     share_pct, bad_sev, _w = realized_unreadable_share(n_sells, n_readable)
     _n, readable_pct, good_sev, _gw = realized_unreadable_readable_share(
         n_sells, n_readable
@@ -39103,6 +39129,19 @@ def realized_unreadable_vs_readable_delta_suffix(
     )
     if lead:
         parts.append(f"Δ lead · {lead}")
+    size, louder_pct, quieter_pct = (
+        realized_unreadable_vs_readable_delta_lead_size(
+            share_pct, readable_pct, delta_lead=lead
+        )
+    )
+    if size is not None:
+        parts.append(f"Δ lead size · {size:g}×")
+    if louder_pct is not None and quieter_pct is not None and lead:
+        other = "readable" if lead == "unreadable" else "unreadable"
+        parts.append(
+            f"Δ lead size sides · {lead} {louder_pct:g}% · "
+            f"{other} {quieter_pct:g}%"
+        )
     if not parts:
         return ""
     return " · " + " · ".join(parts)
@@ -39140,8 +39179,41 @@ def realized_unreadable_vs_readable_delta_lead(
     return "unreadable" if pp > 0 else "readable"
 
 
+def realized_unreadable_vs_readable_delta_lead_size(
+    unreadable_share_pct: Any,
+    readable_share_pct: Any,
+    *,
+    delta_lead: Any = "",
+) -> tuple[float | None, float | None, float | None]:
+    """How many times louder owns quieter after realized Δ lead.
+
+    When ``delta_lead`` already spoke (``unreadable|readable``) and both
+    shares are known, ``Δ lead size · N×`` is louder%÷quieter%; zero
+    quieter (all-unreadable / all-readable) stays silent. Lead name ≠
+    magnitude (skipped vs usable / Mode A missing vs ready / Screener
+    missing vs present Δ lead size + portfolio AI count≠share +
+    xang1234). Refuse bool ``delta_lead`` — ``str(True)`` must not unlock
+    size. Returns ``(size, louder_pct, quieter_pct)`` or
+    ``(None, None, None)``. Display only — not a gate.
+    """
+    if isinstance(delta_lead, bool):
+        return None, None, None
+    lead = str(delta_lead or "").strip().casefold()
+    if lead not in {"unreadable", "readable"}:
+        return None, None, None
+    bad = _coerce_realized_share_pct(unreadable_share_pct)
+    good = _coerce_realized_share_pct(readable_share_pct)
+    if bad is None or good is None:
+        return None, None, None
+    louder = max(bad, good)
+    quieter = min(bad, good)
+    if quieter <= 0:
+        return None, None, None
+    return round(louder / quieter, 2), louder, quieter
+
+
 def realized_unreadable_suffix(n_sells: Any, n_readable: Any) -> str:
-    """`` · thin · K unreadable[ · share][ · vs readable][ · lean][ · Δ]``.
+    """`` · thin · K unreadable[ · share][ · vs][ · lean][ · Δ][ · size]``.
 
     tradermonty short-income unresolved: a non-empty short list of empty
     periods was treated as a decided threshold reject — count evidence
@@ -39151,9 +39223,10 @@ def realized_unreadable_suffix(n_sells: Any, n_readable: Any) -> str:
     usable remainder (skipped vs usable peer); share labels alone hid
     severity agreement (lean peer); lean alone hid unreadable%−readable%
     spread (share Δ peer); signed ±pp alone hid which sleeve owns the
-    spread (Δ lead peer). All-readable silent; all-unreadable / no sells
-    stay on the caller's ``n/a`` / €0 path. Bool refuse. Display only;
-    not a gate.
+    spread (Δ lead peer); lead name alone hid how many times louder owns
+    quieter (Δ lead size peer). All-readable silent; all-unreadable / no
+    sells stay on the caller's ``n/a`` / €0 path. Bool refuse. Display
+    only; not a gate.
     """
     if isinstance(n_sells, bool) or isinstance(n_readable, bool):
         return ""
@@ -39191,11 +39264,12 @@ def realized_of_start_bit(
     one-decimal % (peer fees strip; closes can be loss). Never invent calm
     ±€0 / ±0% from unreadable sells/start. When some sells lack readable
     P&L, append `` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …]
-    [ · lean][ · Δ …][ · Δ lead …]`` (tradermonty short-income unresolved —
-    partial evidence ≠ complete closed book; absolute K alone hid ownership;
-    unreadable% alone hid usable remainder; share labels alone hid severity
-    agreement; lean alone hid unreadable%−readable% spread; signed ±pp alone
-    hid which sleeve owns the spread).
+    [ · lean][ · Δ …][ · Δ lead …][ · size · sides]`` (tradermonty
+    short-income unresolved — partial evidence ≠ complete closed book;
+    absolute K alone hid ownership; unreadable% alone hid usable remainder;
+    share labels alone hid severity agreement; lean alone hid
+    unreadable%−readable% spread; signed ±pp alone hid which sleeve owns
+    the spread; lead name alone hid louder÷quieter magnitude).
     Display only; not a gate.
     """
     e = _fill_signed(eur)

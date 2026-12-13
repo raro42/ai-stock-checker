@@ -187,6 +187,12 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     )
     assert g["realized_unreadable_vs_readable_lean_vs_delta_warn"] is False
     assert g["realized_unreadable_vs_readable_delta_lead"] == ""
+    # 0pp thin → no lead → size silent (lead name ≠ invent magnitude).
+    assert g["realized_unreadable_vs_readable_delta_lead_size"] is None
+    assert g["realized_unreadable_vs_readable_delta_lead_size_louder_pct"] is None
+    assert (
+        g["realized_unreadable_vs_readable_delta_lead_size_quieter_pct"] is None
+    )
     assert (
         "vs €5.50 P&L · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
         in g["line"]
@@ -221,6 +227,16 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     # quiet|strong + wide stays calm (adverse warn is hot|thin only).
     assert qshare["realized_unreadable_vs_readable_lean_vs_delta_warn"] is False
     assert qshare["realized_unreadable_vs_readable_delta_lead"] == "readable"
+    # Lead name ≠ magnitude — 80÷20 = 4× + named sides.
+    assert qshare["realized_unreadable_vs_readable_delta_lead_size"] == 4.0
+    assert (
+        qshare["realized_unreadable_vs_readable_delta_lead_size_louder_pct"]
+        == 80.0
+    )
+    assert (
+        qshare["realized_unreadable_vs_readable_delta_lead_size_quieter_pct"]
+        == 20.0
+    )
     # Line may clip under FEE_BURN_LINE_CHARS — meta + prefix still speak.
     assert "· quiet · 20% · vs 4 readable" in qshare["line"]
     assert qshare["line"].endswith("…") or "strong · 80%" in qshare["line"]
@@ -236,6 +252,12 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     assert hot["realized_unreadable_vs_readable_delta_severity"] == "wide"
     assert hot["realized_unreadable_vs_readable_lean_vs_delta_warn"] is True
     assert hot["realized_unreadable_vs_readable_delta_lead"] == "unreadable"
+    # 75÷25 = 3× + named unreadable|readable sides.
+    assert hot["realized_unreadable_vs_readable_delta_lead_size"] == 3.0
+    assert hot["realized_unreadable_vs_readable_delta_lead_size_louder_pct"] == 75.0
+    assert (
+        hot["realized_unreadable_vs_readable_delta_lead_size_quieter_pct"] == 25.0
+    )
     # All-readable stays silent on thin.
     quiet = build_fee_burn_glance(
         50.0, 10_000.0, realized_pnl=5.5, n_sells=1, n_readable=1
@@ -246,6 +268,7 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     assert quiet["realized_unreadable_vs_readable_lean"] == ""
     assert quiet["realized_unreadable_vs_readable_delta_pp"] is None
     assert quiet["realized_unreadable_vs_readable_delta_lead"] == ""
+    assert quiet["realized_unreadable_vs_readable_delta_lead_size"] is None
     assert "thin" not in quiet["line"]
     assert "readable" not in quiet["line"]
     # Bool refuse → no invent thin.
@@ -262,6 +285,7 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     assert bad["realized_unreadable_vs_readable_lean"] == ""
     assert bad["realized_unreadable_vs_readable_delta_pp"] is None
     assert bad["realized_unreadable_vs_readable_delta_lead"] == ""
+    assert bad["realized_unreadable_vs_readable_delta_lead_size"] is None
     assert "thin" not in bad["line"]
 
 

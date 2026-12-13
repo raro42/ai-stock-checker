@@ -73,6 +73,7 @@ def test_realized_of_start_bit_euro_beside_pct() -> None:
         " · thin · 1 unreadable · quiet · 20% · vs 4 readable · strong · 80%"
         " · unreadable vs readable align · quiet|strong"
         " · Δ wide · -60pp · lean vs Δ align · wide · Δ lead · readable"
+        " · Δ lead size · 4× · Δ lead size sides · readable 80% · unreadable 20%"
     )
     # Mid both severities → share+vs readable only (lean silent → no Δ).
     assert (
@@ -84,6 +85,7 @@ def test_realized_of_start_bit_euro_beside_pct() -> None:
         " · thin · 3 unreadable · hot · 75% · vs 1 readable · thin · 25%"
         " · unreadable vs readable align · hot|thin"
         " · Δ wide · +50pp · lean vs Δ align · wide · Δ lead · unreadable"
+        " · Δ lead size · 3× · Δ lead size sides · unreadable 75% · readable 25%"
     )
     assert realized_unreadable_suffix(2, 2) == ""
     assert realized_unreadable_suffix(True, 1) == ""  # type: ignore[arg-type]
@@ -717,6 +719,8 @@ def test_realized_thin_when_some_sell_pnl_unreadable(tmp_path: Path) -> None:
         "align · thin"
     )
     assert fb.get("realized_unreadable_vs_readable_delta_lead") == ""
+    # 0pp thin → no lead → size silent.
+    assert fb.get("realized_unreadable_vs_readable_delta_lead_size") is None
     assert (
         "vs €5.50 P&L · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
         in str(fb.get("line") or "")
