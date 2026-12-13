@@ -16,6 +16,7 @@ from openbb_backend.desk import (
 from stock_checker.ai_multi_role import consensus_from_multi_role
 from stock_checker.ai_validate_memory import (
     _score,
+    last_llm_unreachable_from_memory,
     latest_ai_actions,
     latest_ai_confidences,
     latest_ai_gated,
@@ -48,6 +49,78 @@ def test_record_refuses_bool_score(tmp_path: Path) -> None:
     events = load_ai_validate_memory(tmp_path)
     assert len(events) == 1
     assert events[0]["score"] is None
+
+
+def test_last_llm_unreachable_from_memory_finrobot(tmp_path: Path) -> None:
+    """FinRobot classify: newest unavailable stamps Ops; success clears.
+
+    Zero-latency last-known from AI validate ring — not a live probe.
+    """
+    assert last_llm_unreachable_from_memory(tmp_path) == ""
+
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "confidence": "LOW",
+            "score": 0,
+            "parse_mode": "unavailable",
+            "llm_unreachable": "connect",
+            "reasons": ["ollama_error:connect tunnel down"],
+        },
+        symbol="AAPL",
+        kept=True,
+    )
+    events = load_ai_validate_memory(tmp_path)
+    assert events[0]["llm_unreachable"] == "connect"
+    assert last_llm_unreachable_from_memory(tmp_path) == "connect"
+
+    # Bool refuse on stamped field → unknown (never invent ``ok`` / ``true``).
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "llm_unreachable": True,
+            "reasons": [],
+        },
+        symbol="MSFT",
+        kept=True,
+    )
+    assert load_ai_validate_memory(tmp_path)[-1]["llm_unreachable"] == "unknown"
+    assert last_llm_unreachable_from_memory(tmp_path) == "unknown"
+
+    # Newer contentful debate clears stale unreachable (recovered).
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "BUY",
+            "confidence": "HIGH",
+            "score": 55,
+            "parse_mode": "json",
+            "reasons": ["momentum"],
+        },
+        symbol="NVDA",
+        kept=True,
+    )
+    assert load_ai_validate_memory(tmp_path)[-1]["llm_unreachable"] == ""
+    assert last_llm_unreachable_from_memory(tmp_path) == ""
+
+
+def test_record_unavailable_classifies_from_reasons(tmp_path: Path) -> None:
+    """Missing llm_unreachable field → classify reasons (timeout)."""
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "reasons": ["ollama_error:timeout read timed out"],
+        },
+        symbol="META",
+        kept=True,
+    )
+    assert load_ai_validate_memory(tmp_path)[0]["llm_unreachable"] == "timeout"
+    assert last_llm_unreachable_from_memory(tmp_path) == "timeout"
 
 
 def test_record_ai_validate_writes_utf8(tmp_path: Path, monkeypatch) -> None:

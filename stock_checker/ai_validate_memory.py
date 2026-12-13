@@ -289,6 +289,101 @@ def summarize_ai_debates(data_dir: Path | str) -> dict[str, Any]:
     }
 
 
+def _normalize_llm_unreachable_code(raw: object | None, *, blob: str = "") -> str:
+    """Map a stamped field / reason blob → FinRobot probe code (not ``ok``).
+
+    Bare codes (``connect``) and ``unreachable · connect`` bits are accepted
+    without re-running free-text classify. Bool / blank / ``ok`` → ``unknown``.
+    """
+    from stock_checker.ollama_endpoint import (
+        OLLAMA_PROBE_CODES,
+        classify_ollama_error,
+        coerce_ollama_unreachable_bit,
+        format_ollama_unreachable_bit,
+    )
+
+    if raw is not None and not isinstance(raw, bool):
+        bit = coerce_ollama_unreachable_bit(raw)
+        if bit:
+            # ``unreachable · connect`` → ``connect``
+            code = bit.split("·", 1)[-1].strip().casefold()
+            if code in OLLAMA_PROBE_CODES and code != "ok":
+                return code
+        low = str(raw).strip().casefold()
+        if low in OLLAMA_PROBE_CODES and low != "ok":
+            return low
+        # Stamped ``ollama_error:timeout`` style still classifies.
+        code = classify_ollama_error(raw)
+        if code in OLLAMA_PROBE_CODES and code != "ok":
+            return code
+    if blob.strip():
+        code = classify_ollama_error(blob)
+        if code in OLLAMA_PROBE_CODES and code != "ok":
+            return code
+    # Prefer format check so unknown stays in vocabulary.
+    if format_ollama_unreachable_bit("unknown"):
+        return "unknown"
+    return "unknown"
+
+
+def _coerce_event_llm_unreachable(ai_result: dict[str, Any]) -> str:
+    """FinRobot classify code for an unavailable validate row (or ``\"\"``).
+
+    Only stamps when ``parse_mode=unavailable``. Prefers ``llm_unreachable``
+    on the payload; else classifies reasons / ai_reasoning. Bool refuse →
+    ``unknown``. Display/ops only — not a gate.
+    """
+    mode = str(ai_result.get("parse_mode") or "").strip().lower()
+    if mode != "unavailable":
+        return ""
+    raw = ai_result.get("llm_unreachable")
+    blob_parts: list[str] = []
+    reasons = ai_result.get("reasons")
+    if isinstance(reasons, list):
+        blob_parts.extend(str(x) for x in reasons if x is not None)
+    for key in ("ai_reasoning", "reasoning"):
+        extra = ai_result.get(key)
+        if extra is not None and not isinstance(extra, bool):
+            blob_parts.append(str(extra))
+    blob = " ".join(blob_parts).strip()
+    if raw is None or isinstance(raw, bool):
+        return _normalize_llm_unreachable_code(None, blob=blob)
+    return _normalize_llm_unreachable_code(raw, blob=blob)
+
+
+def last_llm_unreachable_from_memory(data_dir: Path | str) -> str:
+    """Newest AI-validate ring → FinRobot classify when still unreachable.
+
+    Walks newest→oldest. First ``parse_mode=unavailable`` speaks its
+    ``llm_unreachable`` (or re-classifies reasons/consensus). A newer
+    contentful debate clears the bit so Ops cannot keep a stale
+    ``unreachable · connect`` after recovery. Empty memory → ``\"\"``.
+    Zero-latency Ops stamp — **not** a live multi-candidate probe.
+    Display/ops honesty only — not a trade gate.
+    """
+    for ev in reversed(load_ai_validate_memory(data_dir)):
+        if not isinstance(ev, dict):
+            continue
+        mode = str(ev.get("parse_mode") or "").strip().lower()
+        if mode == "unavailable":
+            raw = ev.get("llm_unreachable")
+            blob_parts: list[str] = []
+            reasons = ev.get("reasons")
+            if isinstance(reasons, list):
+                blob_parts.extend(str(x) for x in reasons if x is not None)
+            consensus = ev.get("consensus")
+            if consensus is not None and not isinstance(consensus, bool):
+                blob_parts.append(str(consensus))
+            blob = " ".join(blob_parts).strip()
+            if raw is None or isinstance(raw, bool) or not str(raw).strip():
+                return _normalize_llm_unreachable_code(None, blob=blob)
+            return _normalize_llm_unreachable_code(raw, blob=blob)
+        # Newer success / contentful debate → recovered (clear stale bit).
+        if mode or str(ev.get("action") or "").strip():
+            return ""
+    return ""
+
+
 def record_ai_validate(
     data_dir: Path | str,
     ai_result: dict[str, Any] | None,
@@ -321,6 +416,7 @@ def record_ai_validate(
         "confidence": confidence,
         "score": _score(ai_result.get("score")),
         "parse_mode": str(ai_result.get("parse_mode") or ""),
+        "llm_unreachable": _coerce_event_llm_unreachable(ai_result),
         "multi_role_gated": bool(ai_result.get("multi_role_gated")),
         "bull_bias": str(ai_result.get("bull_bias") or "").upper(),
         "bear_bias": str(ai_result.get("bear_bias") or "").upper(),

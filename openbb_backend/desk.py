@@ -33371,7 +33371,8 @@ def build_ai_mode_glance(
 
     Shows Ops ai_mode / model / ai_multi_role so friends see whether rules-only,
     validate, or full LLM path is live. When ``llm_unreachable`` /
-    ``ollama_probe_code`` is set (FinRobot llm_probe class), append
+    ``ollama_probe_code`` is set (FinRobot llm_probe class — Ops stamps
+    last-known from AI validate memory; live probe still deferred), append
     ``unreachable · connect|timeout|…`` so bare validate/full cannot hide a
     dead local endpoint. Not a new gate — config mirror only.
     """
@@ -42378,6 +42379,15 @@ def _trader_runtime_view(*, viewing: str | None = None) -> dict[str, Any]:
     else:
         calm_required_days = 30
 
+    # FinRobot llm_probe: last-known classify from AI validate memory (no
+    # live multi-candidate probe — that stays deferred for latency).
+    # Newest unavailable → code; newer success clears stale unreachable.
+    from stock_checker.ai_validate_memory import last_llm_unreachable_from_memory
+
+    llm_unreachable = (
+        last_llm_unreachable_from_memory(data_dir) if ai_mode != "off" else ""
+    )
+
     return {
         "trader_version": __version__,
         "python_expected": py_pin["expected"],
@@ -42388,6 +42398,7 @@ def _trader_runtime_view(*, viewing: str | None = None) -> dict[str, Any]:
         "ai_model": ai_model,
         "llm_backend": llm_backend,
         "llm_key_set": key_set,
+        "llm_unreachable": llm_unreachable,
         "ai_multi_role": bool(cfg.get("ai_multi_role", True)),
         # Match docker-compose intelligent-trader defaults (not live-parsed argv).
         # Prefer Ops/file knobs over hard-coded compose display defaults.

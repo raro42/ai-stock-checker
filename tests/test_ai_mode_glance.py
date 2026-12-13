@@ -169,6 +169,56 @@ def test_ai_mode_glance_in_snapshot(tmp_path) -> None:
     assert "multi-role" in g["line"]
 
 
+def test_ai_mode_glance_snapshot_last_known_unreachable(
+    tmp_path, monkeypatch
+) -> None:
+    """FinRobot: Ops runtime stamps last-known classify from AI memory.
+
+    No live probe — validate memory unavailable → glance ``unreachable ·
+    connect``; ai_mode=off stays quiet. Runtime view reads ``DATA_DIR``.
+    """
+    import json
+
+    from stock_checker.ai_validate_memory import record_ai_validate
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    (tmp_path / "portfolio.json").write_text(
+        '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
+        '"total_fees_paid": 0}',
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    (tmp_path / "trader_config.json").write_text(
+        json.dumps({"ai_mode": "validate", "ai_model": "gemma4:latest"}),
+        encoding="utf-8",
+    )
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "llm_unreachable": "connect",
+            "reasons": ["ollama_error:connect"],
+        },
+        symbol="AAPL",
+        kept=True,
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["runtime"]["llm_unreachable"] == "connect"
+    g = snap["ai_mode_glance"]
+    assert g["tone"] == "warn"
+    assert "unreachable · connect" in g["line"]
+
+    # Off mode must not surface last-known (rules-only path).
+    (tmp_path / "trader_config.json").write_text(
+        json.dumps({"ai_mode": "off"}),
+        encoding="utf-8",
+    )
+    snap_off = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap_off["runtime"]["llm_unreachable"] == ""
+    assert "unreachable" not in snap_off["ai_mode_glance"]["line"]
+
+
 def test_ai_mode_glance_in_chart_payload(tmp_path) -> None:
     (tmp_path / "portfolio.json").write_text(
         '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
