@@ -103,11 +103,20 @@ def test_opportunities_markdown_refuses_bool_body_chars(tmp_path: Path) -> None:
         )
     )
 
+    def _twin_body(md: str) -> str:
+        # FinRobot AI last-known prefix (health peer) sits above the twin.
+        marker = "# Twin body"
+        idx = md.find(marker)
+        assert idx >= 0
+        return md[idx:]
+
     body_true = _opportunities_markdown_body(tmp_path, body_n=True)
-    assert body_true.startswith("# Twin body")
-    assert "KEEPME" in body_true
-    assert len(body_true) == len(twin)  # under default 12000 → full twin
+    twin_true = _twin_body(body_true)
+    assert twin_true.startswith("# Twin body")
+    assert "KEEPME" in twin_true
+    assert len(twin_true) == len(twin)  # under default 12000 → full twin
 
     body_clip = _opportunities_markdown_body(tmp_path, body_n=20)
-    assert body_clip == twin[:20]
-    assert len(body_clip) == 20
+    twin_clip = _twin_body(body_clip)
+    assert twin_clip == twin[:20]
+    assert len(twin_clip) == 20

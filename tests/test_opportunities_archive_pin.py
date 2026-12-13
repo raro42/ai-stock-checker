@@ -682,7 +682,10 @@ def test_opportunities_markdown_missing_json_beats_calm_txt_twin(
     (arch / "opportunities_latest.txt").unlink()
     body = _opportunities_markdown_body(tmp_path)
     assert "No opportunity archive yet" in body
-    assert "missing" not in body
+    # Pin omitted on empty archive; AI last-known may still speak (not "missing").
+    assert "Archive pin" not in body
+    assert " · missing" not in body
+    assert "0 · missing" not in body
 
 
 def test_heal_skips_malformed_newest_publish(tmp_path: Path) -> None:

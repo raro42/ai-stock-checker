@@ -1840,6 +1840,60 @@ def test_openbb_portfolio_markdown_finrobot_last_known_llm(
     assert "rules only" in off_md
 
 
+def test_opportunities_markdown_speaks_last_known_llm_unreachable(
+    tmp_path: Path, monkeypatch
+):
+    """FinRobot llm_probe: opportunities speak shared last-known LLM class.
+
+    Health / portfolio_markdown / Charts already named unreachable; a calm
+    Workspace opportunities pin must not hide a dead Ollama. ``ai_mode=off``
+    stays rules-only quiet on unreachable. Shared archive — not per-account.
+    """
+    from stock_checker.ai_validate_memory import record_ai_validate
+
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    (tmp_path / "trader_config.json").write_text(
+        json.dumps({"ai_mode": "validate", "ai_model": "gemma4:latest"}),
+        encoding="utf-8",
+    )
+    quiet = {
+        "scan_time": "2026-12-14T00:00:00",
+        "recommendations": [],
+        "crypto_leaders": [],
+        "stock_breakouts": [],
+    }
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(quiet), encoding="utf-8"
+    )
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "llm_unreachable": "timeout",
+            "reasons": ["ollama_error:timeout"],
+        },
+        symbol="MSFT",
+        kept=True,
+    )
+    md = backend.opportunities_markdown().body.decode()
+    assert "**AI:**" in md
+    assert "unreachable · timeout" in md
+    assert "last known" in md
+    assert "nothing current · 0 · quiet" in md
+
+    (tmp_path / "trader_config.json").write_text(
+        json.dumps({"ai_mode": "off"}),
+        encoding="utf-8",
+    )
+    off_md = backend.opportunities_markdown().body.decode()
+    assert "unreachable" not in off_md
+    assert "rules only" in off_md
+
+
 def test_openbb_widgets_mode_a_account_ledger_dual_path(
     tmp_path: Path, monkeypatch
 ):

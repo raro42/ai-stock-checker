@@ -1500,6 +1500,12 @@ def _opportunities_markdown_body(
     remains: a calm ``Total Recommendations: 0`` (or contentful) report must
     not hide ``missing`` — twin alone ≠ a machine publish. Speak
     ``nothing current · 0 · missing`` (distinct from damaged / quiet).
+
+    FinRobot llm_probe + portfolio AI: also speak shared last-known LLM class
+    as ``AI:`` (``/health`` / ``/portfolio_markdown`` / Charts peer) so a calm
+    opportunities widget cannot hide a dead Ollama; ``ai_mode=off`` stays
+    rules-only quiet on unreachable; Mode A does not fork AI memory (shared
+    archive + shared host config).
     """
     # True→1 must not invent a one-name / one-char OpenBB strip.
     recs_cap = _coerce_opportunity_strip_limit(
@@ -1514,7 +1520,14 @@ def _opportunities_markdown_body(
     archive_res = resolve_opportunities_archive(data_dir)
     path = Path(archive_res["path"])
     pin_bit = str(archive_res.get("bit") or "").strip()
-    prefix = f"_Archive pin: {pin_bit}_\n\n" if pin_bit else ""
+    pin_prefix = f"_Archive pin: {pin_bit}_\n\n" if pin_bit else ""
+    ai_line = str(_widget_ai_health(data_dir).get("ai") or "").strip()
+    ai_prefix = f"- **AI:** {ai_line}\n\n" if ai_line else ""
+
+    def _finish(body: str, *, use_pin: bool = True) -> str:
+        # Empty-archive path historically omitted the pin (no publish to age).
+        head = (pin_prefix if use_pin else "") + ai_prefix
+        return f"{head}{body}" if head else body
 
     json_path = path if path.suffix.lower() == ".json" else path.with_suffix(".json")
     txt = path.with_suffix(".txt") if path.suffix.lower() == ".json" else path
@@ -1522,16 +1535,13 @@ def _opportunities_markdown_body(
     if opportunity_publish_usable(json_path):
         data = _load_json(json_path, {})
         if isinstance(data, dict) and not opportunity_results_have_content(data):
-            body = _opportunity_markdown_zero_result(data)
-            return f"{prefix}{body}" if prefix else body
+            return _finish(_opportunity_markdown_zero_result(data))
     elif json_path.is_file():
         # Presence alone ≠ usable — do not prefer a calm twin or invent quiet.
-        body = "# nothing current · 0 · damaged"
-        return f"{prefix}{body}" if prefix else body
+        return _finish("# nothing current · 0 · damaged")
     elif txt.is_file():
         # Twin alone ≠ machine publish — do not hide absent JSON.
-        body = "# nothing current · 0 · missing"
-        return f"{prefix}{body}" if prefix else body
+        return _finish("# nothing current · 0 · missing")
 
     if txt.is_file():
         # tradermonty #737: locale/undecodable twin must not invent garbled
@@ -1540,7 +1550,7 @@ def _opportunities_markdown_body(
             body = txt.read_text(encoding="utf-8")[:body_cap]
         except (OSError, UnicodeDecodeError):
             body = "# nothing current · 0 · damaged"
-        return f"{prefix}{body}" if prefix else body
+        return _finish(body)
 
     if path.is_file():
         data = _load_json(path, {})
@@ -1566,9 +1576,13 @@ def _opportunities_markdown_body(
             body = "\n".join(lines)
         else:
             body = _opportunity_markdown_zero_result(data)
-        return f"{prefix}{body}" if prefix else body
+        return _finish(body)
 
-    return "# No opportunity archive yet\nRun intelligent-trader scans first."
+    # No pin — nothing published to age (AI last-known still speaks).
+    return _finish(
+        "# No opportunity archive yet\nRun intelligent-trader scans first.",
+        use_pin=False,
+    )
 
 
 @app.get("/opportunities_markdown")
@@ -1585,7 +1599,11 @@ def opportunities_markdown(
     wins over a calm ``.txt`` twin so Workspace cannot hide ZERO_RESULT;
     unusable/damaged JSON also refuses the twin and speaks ``damaged``;
     absent JSON with a twin leftover speaks ``missing``
-    (xang1234 #885 refuse-quiet-empty + portfolio AI).
+    (xang1234 #885 refuse-quiet-empty + portfolio AI). Also speaks shared
+    FinRobot last-known LLM class as ``AI:`` (``/health`` /
+    ``/portfolio_markdown`` / Charts peer) so Workspace opportunities cannot
+    hide a dead Ollama behind a calm archive pin; ``ai_mode=off`` stays
+    rules-only quiet on unreachable.
     """
     _check_key(x_api_key)
     return PlainTextResponse(_opportunities_markdown_body(DATA_DIR))
