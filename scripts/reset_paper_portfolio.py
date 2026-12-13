@@ -25,7 +25,16 @@ def _summarize_trades(trades_path: Path) -> Dict:
             "realized_pnl_approx": 0.0,
             "symbols": {},
         }
-    lines = [ln for ln in trades_path.read_text().splitlines() if ln.strip()]
+    try:
+        # tradermonty #737: match utf-8 trade readers — locale must not
+        # invent a garbled fee/PnL history summary.
+        lines = [
+            ln
+            for ln in trades_path.read_text(encoding="utf-8").splitlines()
+            if ln.strip()
+        ]
+    except UnicodeDecodeError:
+        lines = []
     for ln in lines:
         try:
             row = json.loads(ln)
@@ -103,7 +112,9 @@ def write_history_markdown(
         "",
     ]
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("\n".join(lines))
+    # tradermonty #737: history markdown may carry Xetra notes / non-ASCII
+    # symbols — locale write must not leave an unreadable reset note.
+    out.write_text("\n".join(lines), encoding="utf-8")
 
 
 def main() -> None:
@@ -167,8 +178,12 @@ def main() -> None:
     portfolio_path = data_dir / "portfolio.json"
     if portfolio_path.exists():
         try:
-            old_portfolio = json.loads(portfolio_path.read_text())
-        except json.JSONDecodeError:
+            # tradermonty #737: utf-8 read parity with DataPersistence /
+            # load_json_checked — undecodable bytes are not a fake book.
+            old_portfolio = json.loads(
+                portfolio_path.read_text(encoding="utf-8")
+            )
+        except (json.JSONDecodeError, UnicodeDecodeError):
             old_portfolio = {}
 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -226,22 +241,30 @@ def main() -> None:
         "reset_note": f"Fresh start; kept {','.join(holdings) or 'none'}; prior book archived",
         "last_updated": datetime.now().isoformat(),
     }
-    (data_dir / "portfolio.json").write_text(json.dumps(portfolio, indent=2))
-    (data_dir / "trades.jsonl").write_text("")
+    # tradermonty #737: utf-8 write parity with DataPersistence / Mode A
+    # ledger loads — locale default must not leave an unreadable reset book.
+    (data_dir / "portfolio.json").write_text(
+        json.dumps(portfolio, indent=2) + "\n", encoding="utf-8"
+    )
+    (data_dir / "trades.jsonl").write_text("", encoding="utf-8")
     # Preserve entry times only for kept symbols
     entry_src = data_dir / "entry_times.json"
     entry: Dict = {}
     if entry_src.exists():
         try:
-            old_entry = json.loads(entry_src.read_text() or "{}")
+            old_entry = json.loads(
+                entry_src.read_text(encoding="utf-8") or "{}"
+            )
             entry = {k: v for k, v in old_entry.items() if k in holdings}
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, UnicodeDecodeError):
             entry = {}
     # If missing entry time for kept symbol, set now (anti-churn min-hold starts fresh)
     now_ts = datetime.now().timestamp()
     for sym in holdings:
         entry.setdefault(sym, now_ts)
-    (data_dir / "entry_times.json").write_text(json.dumps(entry, indent=2))
+    (data_dir / "entry_times.json").write_text(
+        json.dumps(entry, indent=2) + "\n", encoding="utf-8"
+    )
 
     who = f" account={account_id}" if account_id else ""
     print(

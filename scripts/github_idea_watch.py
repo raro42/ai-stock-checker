@@ -260,7 +260,8 @@ def next_sleep_seconds(state: dict[str, Any], now: Optional[datetime] = None) ->
 
 
 def load_watchlist(path: Path) -> list[dict[str, str]]:
-    data = json.loads(path.read_text())
+    # tradermonty #737: utf-8 read — locale must not mangle why-notes.
+    data = json.loads(path.read_text(encoding="utf-8"))
     repos = data.get("repos") or []
     out = []
     for row in repos:
@@ -275,14 +276,19 @@ def load_state(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {"repos": {}}
     try:
-        return json.loads(path.read_text())
-    except (json.JSONDecodeError, OSError):
+        # tradermonty #737: undecodable bytes → empty state (not a crash /
+        # locale-garbled cadence map).
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError):
         return {"repos": {}}
 
 
 def save_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2) + "\n")
+    # tradermonty #737: utf-8 write parity with load_state / digest readers.
+    path.write_text(
+        json.dumps(payload, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 class GitHubClient:
@@ -1114,16 +1120,19 @@ def run_watch(
 
     save_json(state_path, state)
     save_json(state_dir / "latest.json", digest)
-    (state_dir / "next_sleep_sec").write_text(str(sleep_sec) + "\n")
+    (state_dir / "next_sleep_sec").write_text(
+        str(sleep_sec) + "\n", encoding="utf-8"
+    )
     md = render_markdown(digest)
-    (state_dir / "latest.md").write_text(md)
+    # Digests may carry non-ASCII commit subjects / descriptions.
+    (state_dir / "latest.md").write_text(md, encoding="utf-8")
 
     if archive and (digest.get("update_count") or checked > 0):
         hist = ROOT / "docs" / "history"
         hist.mkdir(parents=True, exist_ok=True)
         dated = hist / f"github_watch_{_today()}.md"
-        dated.write_text(md)
-        (hist / "github_watch_latest.md").write_text(md)
+        dated.write_text(md, encoding="utf-8")
+        (hist / "github_watch_latest.md").write_text(md, encoding="utf-8")
 
     return digest
 
@@ -1132,8 +1141,8 @@ def _load_json(path: Path, default: Any) -> Any:
     if not path.exists():
         return default
     try:
-        return json.loads(path.read_text())
-    except (json.JSONDecodeError, OSError):
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError):
         return default
 
 

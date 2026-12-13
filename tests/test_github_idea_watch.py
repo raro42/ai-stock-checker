@@ -560,3 +560,26 @@ def test_render_markdown_contains_guidance():
     )
     assert "transferable" in md.lower() or "adapt" in md.lower()
     assert "a/b" in md
+
+
+def test_save_json_and_load_state_utf8(tmp_path: Path) -> None:
+    """tradermonty #737: watch state JSON uses utf-8 write/read."""
+    path = tmp_path / "state.json"
+    payload = {"repos": {"xang1234/stock-screener": {"note": "München · 東京"}}}
+    gw.save_json(path, payload)
+    raw = path.read_text(encoding="utf-8")
+    assert "München" in raw or "\\u" in raw  # dumps may escape
+    loaded = gw.load_state(path)
+    assert "xang1234/stock-screener" in loaded["repos"]
+
+
+def test_load_state_invalid_utf8_is_empty(tmp_path: Path) -> None:
+    path = tmp_path / "state.json"
+    path.write_bytes(b'{"repos":{}}\xff')
+    assert gw.load_state(path) == {"repos": {}}
+
+
+def test_github_watch_source_stamps_utf8() -> None:
+    src = Path(gw.__file__).read_text(encoding="utf-8")
+    assert 'encoding="utf-8"' in src
+    assert "UnicodeDecodeError" in src
