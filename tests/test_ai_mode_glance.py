@@ -258,3 +258,55 @@ def test_ai_mode_glance_in_chart_payload(tmp_path) -> None:
     assert g["ready"] is True
     assert g["ai_mode"] in {"off", "validate", "full"}
     assert "multi-role" in g["line"]
+
+
+def test_ai_mode_glance_chart_payload_last_known_unreachable(
+    tmp_path, monkeypatch
+) -> None:
+    """FinRobot: Charts speaks last-known LLM class (Ops/health peer).
+
+    Config-only Charts glance hid a dead Ollama while desk Ops /
+    ``/health`` / ``/portfolio_markdown`` already named unreachable.
+    Shared root memory only — Mode A ``?account=`` does not fork AI.
+    ``ai_mode=off`` stays quiet. Display only — not a gate.
+    """
+    import json
+
+    from stock_checker.ai_validate_memory import record_ai_validate
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    (tmp_path / "portfolio.json").write_text(
+        '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
+        '"total_fees_paid": 0}',
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    (tmp_path / "trader_config.json").write_text(
+        json.dumps({"ai_mode": "validate", "ai_model": "gemma4:latest"}),
+        encoding="utf-8",
+    )
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "llm_unreachable": "timeout",
+            "reasons": ["ollama_error:timeout"],
+        },
+        symbol="MSFT",
+        kept=True,
+    )
+    g = load_chart_payload(tmp_path)["ai_mode_glance"]
+    assert g["tone"] == "warn"
+    assert "unreachable · timeout" in g["line"]
+    assert "last known" in g["line"]
+    assert g["llm_unreachable"] == "timeout"
+    assert g["llm_unreachable_freshness"] in {"fresh", "aging", "stale"}
+
+    (tmp_path / "trader_config.json").write_text(
+        json.dumps({"ai_mode": "off"}),
+        encoding="utf-8",
+    )
+    g_off = load_chart_payload(tmp_path)["ai_mode_glance"]
+    assert "unreachable" not in g_off["line"]
+    assert g_off.get("llm_unreachable") in {"", None}

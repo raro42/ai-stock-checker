@@ -38,7 +38,7 @@ open http://127.0.0.1:7779/desk
 curl -s http://127.0.0.1:7779/widgets.json | head
 ```
 
-`/health` stays `ok: true` for liveness. It also speaks shared FinRobot last-known LLM class (`ai_mode` / `llm_unreachable` / `ai`) from AI validate memory so Workspace cannot hide a dead Ollama behind a calm ledger — not a live probe; `ai_mode=off` stays quiet; Mode A `?account=` does not fork AI memory. `/portfolio_markdown` speaks the same class as `AI:` (health `ai` peer) so the summary widget cannot look like a healthy book while Ops already named `unreachable · connect`.
+`/health` stays `ok: true` for liveness. It also speaks shared FinRobot last-known LLM class (`ai_mode` / `llm_unreachable` / `ai`) from AI validate memory so Workspace cannot hide a dead Ollama behind a calm ledger — not a live probe; `ai_mode=off` stays quiet; Mode A `?account=` does not fork AI memory. `/portfolio_markdown` speaks the same class as `AI:` (health `ai` peer) so the summary widget cannot look like a healthy book while Ops already named `unreachable · connect`. Desk Charts `ai_mode_glance` speaks the same last-known class (shared root memory) so the Charts policy strip cannot stay calm while Ops / health / markdown already warn.
 
 ### Connect in OpenBB Workspace
 

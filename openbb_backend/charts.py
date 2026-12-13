@@ -4134,16 +4134,33 @@ def _improve_tick_glance_from_data(
 
 
 def _ai_mode_glance_from_config(data_dir: Path) -> dict[str, Any]:
-    """AI mode · model · multi-role from Ops file (display only)."""
+    """AI mode · model · multi-role + FinRobot last-known LLM class.
+
+    Shared host ``data_dir`` (Mode A ledger does not fork AI memory).
+    Same last-known unreachable as desk Ops / OpenBB ``/health`` /
+    ``/portfolio_markdown`` — no live multi-candidate probe. ``ai_mode=off``
+    stays quiet. Display only — not a gate.
+    """
     from openbb_backend.desk import build_ai_mode_glance
+    from stock_checker.ai_validate_memory import (
+        last_llm_unreachable_detail_from_memory,
+    )
     from stock_checker.trader_config import load_trader_config
 
     cfg = load_trader_config(data_dir)
+    ai_mode = str(cfg.get("ai_mode") or "off")
+    detail = (
+        last_llm_unreachable_detail_from_memory(data_dir)
+        if ai_mode != "off"
+        else {"code": "", "at": ""}
+    )
     return build_ai_mode_glance(
         {
-            "ai_mode": cfg.get("ai_mode"),
+            "ai_mode": ai_mode,
             "ai_model": cfg.get("ai_model"),
             "ai_multi_role": cfg.get("ai_multi_role", True),
+            "llm_unreachable": detail.get("code") or "",
+            "llm_unreachable_at": detail.get("at") or "",
         }
     )
 
