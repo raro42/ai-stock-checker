@@ -43394,11 +43394,43 @@ def breadth_history_gap_vs_adjacent_delta(
     return raw, "", "clash · lean · Δ mid", True
 
 
+def breadth_history_gap_vs_adjacent_delta_lead(
+    delta_pp: Any,
+    delta_severity: Any,
+    *,
+    lean_vs_delta: Any = "",
+) -> str:
+    """Name which sleeve owns a spoken history-gap vs adjacent Δ.
+
+    When lean vs Δ already spoke with a Δ (wide|thin) and ±pp ≠ 0,
+    positive ``gap% − adjacent%`` → ``gaps``; negative → ``adjacent``.
+    Mid-Δ clash / 0pp stay silent. Signed pp alone hid which tape-neighbor
+    sleeve owns the spread (skipped vs usable / Mode A missing vs ready /
+    Screener missing vs present / realized thin Δ lead + portfolio AI
+    speak-both-sides + xang1234 #901/#902 after share Δ). Refuse bool
+    ``delta_pp`` — ``True→1pp`` must not invent lead. Returns
+    ``gaps|adjacent`` / ``\"\"``. Display only — not a gate.
+    """
+    if not str(lean_vs_delta or "").startswith("align ·"):
+        return ""
+    if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    if isinstance(delta_pp, bool):
+        return ""
+    try:
+        pp = float(delta_pp)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return ""
+    if pp != pp or pp == 0:  # NaN or zero
+        return ""
+    return "gaps" if pp > 0 else "adjacent"
+
+
 def breadth_history_gap_vs_adjacent_delta_suffix(
     history_gaps: Any,
     neighbor_n: Any,
 ) -> str:
-    """`` · Δ wide|thin · ±Npp · lean vs Δ …`` when lean already spoke."""
+    """`` · Δ wide|thin · ±Npp · lean vs Δ … · Δ lead · gaps|adjacent``."""
     gap_pct, gap_sev, _gw = breadth_history_gap_share(history_gaps, neighbor_n)
     _n, adj_pct, adj_sev, _aw = breadth_history_gap_adjacent_share(
         history_gaps, neighbor_n
@@ -43415,6 +43447,11 @@ def breadth_history_gap_vs_adjacent_delta_suffix(
         parts.append(f"Δ {delta_sev} · {sign}pp")
     if lean_vs_delta:
         parts.append(f"lean vs Δ {lean_vs_delta}")
+    lead = breadth_history_gap_vs_adjacent_delta_lead(
+        delta_pp, delta_sev, lean_vs_delta=lean_vs_delta
+    )
+    if lead:
+        parts.append(f"Δ lead · {lead}")
     if not parts:
         return ""
     return " · " + " · ".join(parts)
@@ -44810,6 +44847,7 @@ def build_breadth_tape_summary(
         "history_gaps_vs_adjacent_delta_severity": "",
         "history_gaps_vs_adjacent_lean_vs_delta": "",
         "history_gaps_vs_adjacent_lean_vs_delta_warn": False,
+        "history_gaps_vs_adjacent_delta_lead": "",
         "flip_density_pct": None,
         "dual_streak": 0,
         "split_streak": 0,
@@ -45018,6 +45056,11 @@ def build_breadth_tape_summary(
             gap_share_pct, adj_pct, lean_bit=gap_vs_adj_lean
         )
     )
+    gap_vs_adj_delta_lead = breadth_history_gap_vs_adjacent_delta_lead(
+        gap_vs_adj_delta_pp,
+        gap_vs_adj_delta_sev,
+        lean_vs_delta=gap_vs_adj_lean_vs_delta,
+    )
     if history_gaps > 0:
         gap_bit = f"history gaps · {history_gaps}"
         gap_bit += breadth_history_gap_share_suffix(history_gaps, neighbor_n)
@@ -45096,6 +45139,7 @@ def build_breadth_tape_summary(
         "history_gaps_vs_adjacent_lean_vs_delta_warn": bool(
             gap_vs_adj_lean_vs_delta_warn
         ),
+        "history_gaps_vs_adjacent_delta_lead": gap_vs_adj_delta_lead,
         "flip_density_pct": flip_density,
         "dual_streak": dual_streak,
         "split_streak": split_streak,
