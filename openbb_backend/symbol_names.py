@@ -79,8 +79,8 @@ def _load_cache(path: Path) -> dict[str, str]:
     if not path.exists():
         return {}
     try:
-        raw = json.loads(path.read_text())
-    except (json.JSONDecodeError, OSError):
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError):
         return {}
     if isinstance(raw, dict) and isinstance(raw.get("names"), dict):
         return {str(k): str(v) for k, v in raw["names"].items() if v}
@@ -95,7 +95,7 @@ def _save_cache(path: Path, names: dict[str, str]) -> None:
         "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "names": dict(sorted(names.items())),
     }
-    path.write_text(json.dumps(payload, indent=2) + "\n")
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
 def crypto_fallback_name(symbol: str) -> Optional[str]:

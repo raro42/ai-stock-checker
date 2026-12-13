@@ -353,7 +353,8 @@ def record_ai_validate(
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
             json.dumps({"updated_at": events[-1]["at"], "events": events}, indent=2)
-            + "\n"
+            + "\n",
+            encoding="utf-8",
         )
     except OSError:
         pass

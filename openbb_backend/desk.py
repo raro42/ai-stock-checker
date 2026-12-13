@@ -42514,7 +42514,9 @@ def _upsert_scan_breadth_daily(
         kept = kept[-30:]
         try:
             data_dir.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(kept, indent=2) + "\n")
+            path.write_text(
+                json.dumps(kept, indent=2) + "\n", encoding="utf-8"
+            )
         except OSError:
             return _annotate_scan_history(data_dir, rows[-14:])
         return _annotate_scan_history(data_dir, kept[-14:])
@@ -42526,7 +42528,7 @@ def _upsert_scan_breadth_daily(
     out = out[-30:]
     try:
         data_dir.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(out, indent=2) + "\n")
+        path.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     except OSError:
         return _annotate_scan_history(data_dir, rows[-14:])
     return _annotate_scan_history(data_dir, out[-14:])

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Tests for symbol long-name resolution."""
 
+import json
 from pathlib import Path
 
 from openbb_backend.symbol_names import (
+    _save_cache,
     crypto_fallback_name,
     display_name,
     resolve_symbol_names,
@@ -61,3 +63,23 @@ def test_fetch_yfinance_name_timeout_falls_back(monkeypatch):
     )
     assert sn._fetch_yfinance_name("ZZZ") is None
     assert sn._fetch_yfinance_name("BTC-USD") == "Bitcoin"
+
+
+def test_symbol_names_cache_writes_utf8(tmp_path: Path, monkeypatch):
+    """tradermonty #737: symbol_names.json write stamps utf-8 (not locale)."""
+    seen: dict[str, object] = {}
+    real_write = Path.write_text
+
+    def _spy(self: Path, data, encoding=None, errors=None, newline=None):
+        if self.name == "symbol_names.json":
+            seen["encoding"] = encoding
+        return real_write(
+            self, data, encoding=encoding, errors=errors, newline=newline
+        )
+
+    monkeypatch.setattr(Path, "write_text", _spy)
+    path = tmp_path / "symbol_names.json"
+    _save_cache(path, {"SAP.DE": "SAP SE"})
+    assert seen.get("encoding") == "utf-8"
+    raw = path.read_text(encoding="utf-8")
+    assert json.loads(raw)["names"]["SAP.DE"] == "SAP SE"

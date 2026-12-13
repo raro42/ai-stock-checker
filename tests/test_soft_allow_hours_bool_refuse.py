@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -98,3 +99,22 @@ def test_record_soft_allow_refuses_bool_cap(tmp_path: Path) -> None:
     record_soft_allow(tmp_path, "regime", "unknown — b", cap=2)
     record_soft_allow(tmp_path, "regime", "unknown — c", cap=2)
     assert len(load_soft_allows(tmp_path)) == 2
+
+
+def test_record_soft_allow_writes_utf8(tmp_path: Path, monkeypatch) -> None:
+    """tradermonty #737: gate_soft_allows.json write stamps utf-8 (not locale)."""
+    seen: dict[str, object] = {}
+    real_write = Path.write_text
+
+    def _spy(self: Path, data, encoding=None, errors=None, newline=None):
+        if self.name == "gate_soft_allows.json":
+            seen["encoding"] = encoding
+        return real_write(
+            self, data, encoding=encoding, errors=errors, newline=newline
+        )
+
+    monkeypatch.setattr(Path, "write_text", _spy)
+    record_soft_allow(tmp_path, "regime", "unknown — no SPY bars")
+    assert seen.get("encoding") == "utf-8"
+    raw = (tmp_path / "gate_soft_allows.json").read_text(encoding="utf-8")
+    assert json.loads(raw)["events"][0]["gate"] == "regime"

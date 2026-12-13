@@ -50,6 +50,35 @@ def test_record_refuses_bool_score(tmp_path: Path) -> None:
     assert events[0]["score"] is None
 
 
+def test_record_ai_validate_writes_utf8(tmp_path: Path, monkeypatch) -> None:
+    """tradermonty #737: ai_validate_memory.json write stamps utf-8 (not locale)."""
+    seen: dict[str, object] = {}
+    real_write = Path.write_text
+
+    def _spy(self: Path, data, encoding=None, errors=None, newline=None):
+        if self.name == "ai_validate_memory.json":
+            seen["encoding"] = encoding
+        return real_write(
+            self, data, encoding=encoding, errors=errors, newline=newline
+        )
+
+    monkeypatch.setattr(Path, "write_text", _spy)
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "confidence": "LOW",
+            "score": 0,
+            "reasons": ["SAP · Xetra note"],
+        },
+        symbol="SAP.DE",
+        kept=False,
+    )
+    assert seen.get("encoding") == "utf-8"
+    raw = (tmp_path / "ai_validate_memory.json").read_text(encoding="utf-8")
+    assert json.loads(raw)["events"][0]["symbol"] == "SAP.DE"
+
+
 def test_record_and_recent_ai_debates(tmp_path: Path) -> None:
     ai = consensus_from_multi_role(
         {

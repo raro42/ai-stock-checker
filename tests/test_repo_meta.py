@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Offline tests for desk repo footer metadata."""
 
+import json
+from pathlib import Path
+
 from openbb_backend.repo_meta import (
     BUILD_INFO_SHORT_SHA_CHARS,
     REPO_SHORT_SHA_CHARS,
@@ -8,6 +11,7 @@ from openbb_backend.repo_meta import (
     _coerce_repo_short_sha_chars,
     _parse_git_date,
     load_repo_meta,
+    write_build_info,
 )
 
 
@@ -92,3 +96,23 @@ def test_load_repo_meta_fallback_sha_refuses_bool_ceiling() -> None:
         short_sha_n=3,
     )
     assert thin["short_sha"] == full[:3]
+
+
+def test_write_build_info_writes_utf8(tmp_path: Path, monkeypatch):
+    """tradermonty #737: build_info.json write stamps utf-8 (not locale)."""
+    seen: dict[str, object] = {}
+    real_write = Path.write_text
+
+    def _spy(self: Path, data, encoding=None, errors=None, newline=None):
+        if self.name == "build_info.json":
+            seen["encoding"] = encoding
+        return real_write(
+            self, data, encoding=encoding, errors=errors, newline=newline
+        )
+
+    monkeypatch.setattr(Path, "write_text", _spy)
+    path = tmp_path / "build_info.json"
+    payload = write_build_info(path)
+    assert seen.get("encoding") == "utf-8"
+    raw = path.read_text(encoding="utf-8")
+    assert json.loads(raw)["repo_url"] == payload["repo_url"]

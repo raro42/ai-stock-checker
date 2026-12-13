@@ -2643,6 +2643,30 @@ def test_upsert_breadth_empty_first_stamp_still_writes(tmp_path: Path):
     assert hist[-1]["crypto_n"] == 0
 
 
+def test_upsert_breadth_writes_utf8(tmp_path: Path, monkeypatch):
+    """tradermonty #737: scan_breadth_daily.json write stamps utf-8 (not locale)."""
+    seen: dict[str, object] = {}
+    real_write = Path.write_text
+
+    def _spy(self: Path, data, encoding=None, errors=None, newline=None):
+        if self.name == "scan_breadth_daily.json":
+            seen["encoding"] = encoding
+        return real_write(
+            self, data, encoding=encoding, errors=errors, newline=newline
+        )
+
+    monkeypatch.setattr(Path, "write_text", _spy)
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    _upsert_scan_breadth_daily(
+        tmp_path,
+        {"crypto_n": 0, "stock_scan_n": 0},
+        scan_time=f"{day}T12:00:00Z",
+    )
+    assert seen.get("encoding") == "utf-8"
+    raw = (tmp_path / "scan_breadth_daily.json").read_text(encoding="utf-8")
+    assert json.loads(raw)[-1]["day"] == day
+
+
 def test_upsert_breadth_contentful_overwrites_empty(tmp_path: Path):
     """A later contentful pulse still replaces an empty same-day stamp."""
     day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
