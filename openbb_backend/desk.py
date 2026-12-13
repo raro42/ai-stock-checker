@@ -43426,11 +43426,44 @@ def breadth_history_gap_vs_adjacent_delta_lead(
     return "gaps" if pp > 0 else "adjacent"
 
 
+def breadth_history_gap_vs_adjacent_delta_lead_size(
+    gap_share_pct: Any,
+    adjacent_share_pct: Any,
+    *,
+    delta_lead: Any = "",
+) -> tuple[float | None, float | None, float | None]:
+    """How many times louder owns quieter after history-gap Δ lead.
+
+    When ``delta_lead`` already spoke (``gaps|adjacent``) and both shares
+    are known, ``Δ lead size · N×`` is louder%÷quieter%; zero quieter
+    (all-gap / all-adjacent) stays silent. Lead name ≠ magnitude (skipped
+    vs usable / Mode A missing vs ready / Screener missing vs present /
+    realized thin Δ lead size + portfolio AI count≠share + xang1234
+    #901/#902 after Δ lead). Refuse bool ``delta_lead`` — ``str(True)``
+    must not unlock size. Returns ``(size, louder_pct, quieter_pct)`` or
+    ``(None, None, None)``. Display only — not a gate.
+    """
+    if isinstance(delta_lead, bool):
+        return None, None, None
+    lead = str(delta_lead or "").strip().casefold()
+    if lead not in {"gaps", "adjacent"}:
+        return None, None, None
+    gap = _coerce_breadth_share_pct(gap_share_pct)
+    adj = _coerce_breadth_share_pct(adjacent_share_pct)
+    if gap is None or adj is None:
+        return None, None, None
+    louder = max(gap, adj)
+    quieter = min(gap, adj)
+    if quieter <= 0:
+        return None, None, None
+    return round(louder / quieter, 2), louder, quieter
+
+
 def breadth_history_gap_vs_adjacent_delta_suffix(
     history_gaps: Any,
     neighbor_n: Any,
 ) -> str:
-    """`` · Δ wide|thin · ±Npp · lean vs Δ … · Δ lead · gaps|adjacent``."""
+    """`` · Δ … · lean vs Δ …[ · Δ lead][ · size · sides]`` when lean spoke."""
     gap_pct, gap_sev, _gw = breadth_history_gap_share(history_gaps, neighbor_n)
     _n, adj_pct, adj_sev, _aw = breadth_history_gap_adjacent_share(
         history_gaps, neighbor_n
@@ -43452,6 +43485,19 @@ def breadth_history_gap_vs_adjacent_delta_suffix(
     )
     if lead:
         parts.append(f"Δ lead · {lead}")
+    size, louder_pct, quieter_pct = (
+        breadth_history_gap_vs_adjacent_delta_lead_size(
+            gap_pct, adj_pct, delta_lead=lead
+        )
+    )
+    if size is not None:
+        parts.append(f"Δ lead size · {size:g}×")
+    if louder_pct is not None and quieter_pct is not None and lead:
+        other = "adjacent" if lead == "gaps" else "gaps"
+        parts.append(
+            f"Δ lead size sides · {lead} {louder_pct:g}% · "
+            f"{other} {quieter_pct:g}%"
+        )
     if not parts:
         return ""
     return " · " + " · ".join(parts)
@@ -45061,6 +45107,15 @@ def build_breadth_tape_summary(
         gap_vs_adj_delta_sev,
         lean_vs_delta=gap_vs_adj_lean_vs_delta,
     )
+    (
+        gap_vs_adj_delta_lead_size,
+        gap_vs_adj_delta_lead_size_louder_pct,
+        gap_vs_adj_delta_lead_size_quieter_pct,
+    ) = breadth_history_gap_vs_adjacent_delta_lead_size(
+        gap_share_pct,
+        adj_pct,
+        delta_lead=gap_vs_adj_delta_lead,
+    )
     if history_gaps > 0:
         gap_bit = f"history gaps · {history_gaps}"
         gap_bit += breadth_history_gap_share_suffix(history_gaps, neighbor_n)
@@ -45140,6 +45195,13 @@ def build_breadth_tape_summary(
             gap_vs_adj_lean_vs_delta_warn
         ),
         "history_gaps_vs_adjacent_delta_lead": gap_vs_adj_delta_lead,
+        "history_gaps_vs_adjacent_delta_lead_size": gap_vs_adj_delta_lead_size,
+        "history_gaps_vs_adjacent_delta_lead_size_louder_pct": (
+            gap_vs_adj_delta_lead_size_louder_pct
+        ),
+        "history_gaps_vs_adjacent_delta_lead_size_quieter_pct": (
+            gap_vs_adj_delta_lead_size_quieter_pct
+        ),
         "flip_density_pct": flip_density,
         "dual_streak": dual_streak,
         "split_streak": split_streak,
