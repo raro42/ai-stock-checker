@@ -43334,6 +43334,92 @@ def breadth_history_gap_vs_adjacent_lean_suffix(
     return f" · {bit}"
 
 
+# Lean alone hid gap%−adjacent% spread (Mode A missing vs ready /
+# skipped vs usable / Screener missing vs present / realized thin share Δ).
+BREADTH_HISTORY_GAP_VS_ADJACENT_DELTA_WIDE_PP = 20.0
+BREADTH_HISTORY_GAP_VS_ADJACENT_DELTA_THIN_PP = 10.0
+
+
+def _coerce_breadth_share_pct(value: Any) -> float | None:
+    """Finite share % (may be 0), else None — never ``float(True)→1``."""
+    from stock_checker.technical_indicators import _finite_signed
+
+    if value is None or isinstance(value, bool) or not _finite_signed(value):
+        return None
+    return float(value)  # type: ignore[arg-type]
+
+
+def breadth_history_gap_vs_adjacent_delta(
+    gap_share_pct: Any,
+    adjacent_share_pct: Any,
+    *,
+    lean_bit: Any = "",
+    wide_pp: float = BREADTH_HISTORY_GAP_VS_ADJACENT_DELTA_WIDE_PP,
+    thin_pp: float = BREADTH_HISTORY_GAP_VS_ADJACENT_DELTA_THIN_PP,
+) -> tuple[int | None, str, str, bool]:
+    """Share Δ after history-gap vs adjacent severity lean (display only).
+
+    Lean alone hid how far ``gap% − adjacent%`` sits (Mode A missing vs
+    ready / skipped vs usable / Screener missing vs present / realized
+    thin share Δ + portfolio AI count≠spread + xang1234 #901/#902 after
+    lean). Requires lean already spoke. Wide ≥``wide_pp`` · thin
+    <``thin_pp`` · mid → ``clash · lean · Δ mid`` (warn). Adverse
+    ``align · hot|thin`` + Δ wide warns; ``quiet|strong`` stays calm.
+    Refuse bool ``lean_bit`` — ``str(True)`` must not unlock Δ after lean
+    never spoke. Returns
+    ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
+    Not a gate.
+    """
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
+    if not str(lean_bit or "").strip():
+        return None, "", "", False
+    gap = _coerce_breadth_share_pct(gap_share_pct)
+    adj = _coerce_breadth_share_pct(adjacent_share_pct)
+    if gap is None or adj is None:
+        return None, "", "", False
+    raw = int(round(gap - adj))
+    abs_delta = abs(raw)
+    delta_sev = ""
+    if abs_delta >= wide_pp:
+        delta_sev = "wide"
+    elif abs_delta < thin_pp:
+        delta_sev = "thin"
+    if delta_sev:
+        lean_vs_delta = f"align · {delta_sev}"
+        lean_vs_delta_warn = delta_sev == "wide" and str(lean_bit).startswith(
+            "gaps vs adjacent align · hot|thin"
+        )
+        return raw, delta_sev, lean_vs_delta, lean_vs_delta_warn
+    return raw, "", "clash · lean · Δ mid", True
+
+
+def breadth_history_gap_vs_adjacent_delta_suffix(
+    history_gaps: Any,
+    neighbor_n: Any,
+) -> str:
+    """`` · Δ wide|thin · ±Npp · lean vs Δ …`` when lean already spoke."""
+    gap_pct, gap_sev, _gw = breadth_history_gap_share(history_gaps, neighbor_n)
+    _n, adj_pct, adj_sev, _aw = breadth_history_gap_adjacent_share(
+        history_gaps, neighbor_n
+    )
+    lean_bit, _lw = breadth_history_gap_vs_adjacent_lean(gap_sev, adj_sev)
+    delta_pp, delta_sev, lean_vs_delta, _dw = breadth_history_gap_vs_adjacent_delta(
+        gap_pct, adj_pct, lean_bit=lean_bit
+    )
+    if not lean_bit or delta_pp is None:
+        return ""
+    parts: list[str] = []
+    if delta_sev:
+        sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
+        parts.append(f"Δ {delta_sev} · {sign}pp")
+    if lean_vs_delta:
+        parts.append(f"lean vs Δ {lean_vs_delta}")
+    if not parts:
+        return ""
+    return " · " + " · ".join(parts)
+
+
 def breadth_prev_tape_label(
     rows: list[dict[str, Any]],
     *,
@@ -44720,6 +44806,10 @@ def build_breadth_tape_summary(
         "history_gaps_adjacent_share_warn": False,
         "history_gaps_vs_adjacent_lean": "",
         "history_gaps_vs_adjacent_lean_warn": False,
+        "history_gaps_vs_adjacent_delta_pp": None,
+        "history_gaps_vs_adjacent_delta_severity": "",
+        "history_gaps_vs_adjacent_lean_vs_delta": "",
+        "history_gaps_vs_adjacent_lean_vs_delta_warn": False,
         "flip_density_pct": None,
         "dual_streak": 0,
         "split_streak": 0,
@@ -44923,6 +45013,11 @@ def build_breadth_tape_summary(
     gap_vs_adj_lean, gap_vs_adj_lean_warn = breadth_history_gap_vs_adjacent_lean(
         gap_share_sev, adj_sev
     )
+    gap_vs_adj_delta_pp, gap_vs_adj_delta_sev, gap_vs_adj_lean_vs_delta, gap_vs_adj_lean_vs_delta_warn = (
+        breadth_history_gap_vs_adjacent_delta(
+            gap_share_pct, adj_pct, lean_bit=gap_vs_adj_lean
+        )
+    )
     if history_gaps > 0:
         gap_bit = f"history gaps · {history_gaps}"
         gap_bit += breadth_history_gap_share_suffix(history_gaps, neighbor_n)
@@ -44931,6 +45026,9 @@ def build_breadth_tape_summary(
         )
         gap_bit += breadth_history_gap_vs_adjacent_lean_suffix(
             gap_share_sev, adj_sev
+        )
+        gap_bit += breadth_history_gap_vs_adjacent_delta_suffix(
+            history_gaps, neighbor_n
         )
         bits.append(gap_bit)
     # Distribution bits live on chop_line (Breadth details), not primary line.
@@ -44992,6 +45090,12 @@ def build_breadth_tape_summary(
         "history_gaps_adjacent_share_warn": bool(adj_warn),
         "history_gaps_vs_adjacent_lean": gap_vs_adj_lean,
         "history_gaps_vs_adjacent_lean_warn": bool(gap_vs_adj_lean_warn),
+        "history_gaps_vs_adjacent_delta_pp": gap_vs_adj_delta_pp,
+        "history_gaps_vs_adjacent_delta_severity": gap_vs_adj_delta_sev,
+        "history_gaps_vs_adjacent_lean_vs_delta": gap_vs_adj_lean_vs_delta,
+        "history_gaps_vs_adjacent_lean_vs_delta_warn": bool(
+            gap_vs_adj_lean_vs_delta_warn
+        ),
         "flip_density_pct": flip_density,
         "dual_streak": dual_streak,
         "split_streak": split_streak,

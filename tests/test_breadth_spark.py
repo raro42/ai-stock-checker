@@ -24,6 +24,8 @@ from openbb_backend.desk import (
     breadth_history_gap_count,
     breadth_history_gap_share,
     breadth_history_gap_share_suffix,
+    breadth_history_gap_vs_adjacent_delta,
+    breadth_history_gap_vs_adjacent_delta_suffix,
     breadth_history_gap_vs_adjacent_lean,
     breadth_history_gap_vs_adjacent_lean_suffix,
     breadth_keep_prior_bit,
@@ -474,6 +476,90 @@ def test_breadth_history_gap_vs_adjacent_lean():
     assert s["history_gaps_vs_adjacent_lean"] == "gaps vs adjacent align · quiet|strong"
     assert s["history_gaps_vs_adjacent_lean_warn"] is False
     assert "gaps vs adjacent align · quiet|strong" in s["line"]
+
+
+def test_breadth_history_gap_vs_adjacent_delta():
+    """Lean alone ≠ gap%−adjacent% spread (Mode A / skipped / realized share Δ)."""
+    # quiet|strong + wide Δ stays calm (adverse warn is hot|thin only).
+    assert breadth_history_gap_vs_adjacent_delta(
+        25, 75, lean_bit="gaps vs adjacent align · quiet|strong"
+    ) == (-50, "wide", "align · wide", False)
+    assert (
+        breadth_history_gap_vs_adjacent_delta_suffix(1, 4)
+        == " · Δ wide · -50pp · lean vs Δ align · wide"
+    )
+    # Adverse align · hot|thin + wide Δ warns.
+    assert breadth_history_gap_vs_adjacent_delta(
+        75, 25, lean_bit="gaps vs adjacent align · hot|thin"
+    ) == (50, "wide", "align · wide", True)
+    assert (
+        breadth_history_gap_vs_adjacent_delta_suffix(3, 4)
+        == " · Δ wide · +50pp · lean vs Δ align · wide"
+    )
+    # 0pp after clash lean → thin Δ · lean vs Δ align · thin (calm).
+    assert breadth_history_gap_vs_adjacent_delta(
+        50, 50, lean_bit="gaps vs adjacent clash · gaps hot · adjacent ok"
+    ) == (0, "thin", "align · thin", False)
+    # Mid band (10≤|Δ|<20) → clash · lean · Δ mid warn.
+    assert breadth_history_gap_vs_adjacent_delta(
+        55, 45, lean_bit="gaps vs adjacent clash · gaps hot · adjacent ok"
+    ) == (10, "", "clash · lean · Δ mid", True)
+    # Empty / bool lean refuse — True must not unlock Δ.
+    assert breadth_history_gap_vs_adjacent_delta(25, 75, lean_bit="") == (
+        None,
+        "",
+        "",
+        False,
+    )
+    assert breadth_history_gap_vs_adjacent_delta(25, 75, lean_bit=True) == (
+        None,
+        "",
+        "",
+        False,
+    )
+    assert breadth_history_gap_vs_adjacent_delta(True, 75, lean_bit="x") == (
+        None,
+        "",
+        "",
+        False,
+    )
+    assert breadth_history_gap_vs_adjacent_delta_suffix(0, 4) == ""
+    # Quiet+strong tape: 1 gap / 4 neighbors → Δ wide · -50pp (calm).
+    quiet_strong = [
+        {"day": "2026-09-01", "tape_label": "risk-on"},
+        {"day": "2026-09-02", "tape_label": "mixed"},
+        {"day": "2026-09-03", "tape_label": "risk-off"},
+        {"day": "2026-09-04", "tape_label": "mixed"},
+        {"day": "2026-09-08", "tape_label": "risk-on"},  # Tue — skipped Mon
+    ]
+    s = build_breadth_tape_summary(quiet_strong)
+    assert s["history_gaps_share_pct"] == 25.0
+    assert s["history_gaps_adjacent_share_pct"] == 75.0
+    assert s["history_gaps_vs_adjacent_delta_pp"] == -50
+    assert s["history_gaps_vs_adjacent_delta_severity"] == "wide"
+    assert s["history_gaps_vs_adjacent_lean_vs_delta"] == "align · wide"
+    assert s["history_gaps_vs_adjacent_lean_vs_delta_warn"] is False
+    assert "Δ wide · -50pp" in s["line"]
+    assert "lean vs Δ align · wide" in s["line"]
+    # Hot|thin tape: 3 gaps among 4 neighbors (Mon skips Fri→Tue? use gaps).
+    hot_thin = [
+        {"day": "2026-09-01", "tape_label": "risk-on"},
+        {"day": "2026-09-03", "tape_label": "mixed"},  # skip Tue
+        {"day": "2026-09-07", "tape_label": "risk-off"},  # skip Fri (Wed/Thu)
+        {"day": "2026-09-09", "tape_label": "mixed"},  # skip Mon
+        {"day": "2026-09-10", "tape_label": "risk-on"},  # adjacent Wed
+    ]
+    h = build_breadth_tape_summary(hot_thin)
+    assert h["history_gaps"] == 3
+    assert h["neighbor_n"] == 4
+    assert h["history_gaps_share_severity"] == "hot"
+    assert h["history_gaps_adjacent_share_severity"] == "thin"
+    assert h["history_gaps_vs_adjacent_lean"] == "gaps vs adjacent align · hot|thin"
+    assert h["history_gaps_vs_adjacent_delta_pp"] == 50
+    assert h["history_gaps_vs_adjacent_delta_severity"] == "wide"
+    assert h["history_gaps_vs_adjacent_lean_vs_delta"] == "align · wide"
+    assert h["history_gaps_vs_adjacent_lean_vs_delta_warn"] is True
+    assert "Δ wide · +50pp" in h["line"]
 
 
 def test_breadth_prev_tape_label():
