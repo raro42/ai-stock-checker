@@ -20,6 +20,8 @@ from openbb_backend.desk import (
     breadth_days_since_unconfirmed_thrust,
     breadth_dual_advance_streak,
     breadth_history_gap_count,
+    breadth_history_gap_share,
+    breadth_history_gap_share_suffix,
     breadth_keep_prior_bit,
     breadth_keep_prior_market_mix,
     breadth_keep_prior_severity,
@@ -330,13 +332,61 @@ def test_breadth_session_adjacent_and_history_gaps():
     # Label change across a gap must not invent a session-adjacent flip.
     s = build_breadth_tape_summary(gapped)
     assert s["history_gaps"] == 1
+    assert s["neighbor_n"] == 1
+    assert s["history_gaps_share_pct"] == 100.0
+    assert s["history_gaps_share_severity"] == "hot"
+    assert s["history_gaps_share_warn"] is True
     assert s["tape_flip"] is False
     assert s["flip_n"] == 0
     assert s["pair_n"] == 0
-    assert "history gaps · 1" in s["line"]
+    assert "history gaps · 1 · hot · 100%" in s["line"]
     assert "flipped" not in s["line"]
     assert breadth_tape_flip_streak(gapped) == 0
     assert breadth_days_since_tape_flip(gapped) is None
+
+
+def test_breadth_history_gap_share():
+    """Absolute gap count ≠ ownership of neighbor pairs (portfolio AI count≠share)."""
+    # Sole gap among one neighbor → hot 100%.
+    pct, sev, warn = breadth_history_gap_share(1, 1)
+    assert pct == 100.0 and sev == "hot" and warn is True
+    assert breadth_history_gap_share_suffix(1, 1) == " · hot · 100%"
+    # One gap among four neighbors → quiet 25%.
+    pct, sev, warn = breadth_history_gap_share(1, 4)
+    assert pct == 25.0 and sev == "quiet" and warn is False
+    assert breadth_history_gap_share_suffix(1, 4) == " · quiet · 25%"
+    # Mid band speaks % only.
+    pct, sev, warn = breadth_history_gap_share(1, 3)
+    assert pct == 33.0 and sev == "" and warn is False
+    assert breadth_history_gap_share_suffix(1, 3) == " · 33%"
+    # Quiet zero / bool refuse.
+    assert breadth_history_gap_share(0, 4) == (None, "", False)
+    assert breadth_history_gap_share(True, 4) == (None, "", False)
+    assert breadth_history_gap_share(1, True) == (None, "", False)
+    # Mixed tape: one gap among three neighbors speaks quiet share on line.
+    mixed = [
+        {"day": "2026-09-01", "tape_label": "risk-on"},  # Tue
+        {"day": "2026-09-02", "tape_label": "mixed"},  # Wed adjacent
+        {"day": "2026-09-03", "tape_label": "risk-off"},  # Thu adjacent
+        {"day": "2026-09-07", "tape_label": "risk-on"},  # Mon — skipped Fri
+    ]
+    s = build_breadth_tape_summary(mixed)
+    assert s["history_gaps"] == 1
+    assert s["neighbor_n"] == 3
+    assert s["history_gaps_share_pct"] == 33.0
+    assert s["history_gaps_share_severity"] == ""
+    assert "history gaps · 1 · 33%" in s["line"]
+    # Continuous neighbors stay quiet on the gap bit.
+    cont = build_breadth_tape_summary(
+        [
+            {"day": "2026-09-01", "tape_label": "risk-on"},
+            {"day": "2026-09-02", "tape_label": "risk-off"},
+        ]
+    )
+    assert cont["history_gaps"] == 0
+    assert cont["neighbor_n"] == 1
+    assert cont["history_gaps_share_pct"] is None
+    assert "history gaps" not in cont["line"]
 
 
 def test_breadth_prev_tape_label():

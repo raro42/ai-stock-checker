@@ -43178,6 +43178,54 @@ def breadth_history_gap_count(rows: list[dict[str, Any]]) -> int:
     return gaps
 
 
+# Absolute ``history gaps · N`` alone hid whether gaps own most neighbor pairs
+# (skipped-holdings / Mode A missing-share peers — portfolio AI count≠share).
+BREADTH_HISTORY_GAP_SHARE_HOT = 50.0
+BREADTH_HISTORY_GAP_SHARE_QUIET = 25.0
+
+
+def breadth_history_gap_share(
+    history_gaps: Any,
+    neighbor_n: Any,
+) -> tuple[float | None, str, bool]:
+    """Ownership of session gaps among consecutive stored day neighbors.
+
+    Returns ``(pct, severity, warn)``. hot ≥50 · quiet ≤25 · mid % only.
+    Bool / non-finite refuse. Absolute ``history gaps · N`` alone hid whether
+    gaps own half/most of the tape neighbor sample — portfolio AI count≠share
+    + xang1234 #901/#902 after history-gaps absolute speak. Display only;
+    not a gate.
+    """
+    from stock_checker.technical_indicators import coerce_nonneg_int
+
+    gaps = coerce_nonneg_int(history_gaps)
+    neighbors = coerce_nonneg_int(neighbor_n)
+    if gaps is None or neighbors is None:
+        return None, "", False
+    g = int(gaps)
+    n = int(neighbors)
+    if g <= 0 or n <= 0:
+        return None, "", False
+    if g > n:
+        g = n
+    pct = round(100.0 * g / n)
+    if pct >= BREADTH_HISTORY_GAP_SHARE_HOT:
+        return float(pct), "hot", True
+    if pct <= BREADTH_HISTORY_GAP_SHARE_QUIET:
+        return float(pct), "quiet", False
+    return float(pct), "", False
+
+
+def breadth_history_gap_share_suffix(history_gaps: Any, neighbor_n: Any) -> str:
+    """`` · hot|quiet · N%`` when history-gap share already spoke."""
+    pct, severity, _warn = breadth_history_gap_share(history_gaps, neighbor_n)
+    if pct is None:
+        return ""
+    if severity:
+        return f" · {severity} · {int(pct)}%"
+    return f" · {int(pct)}%"
+
+
 def breadth_prev_tape_label(
     rows: list[dict[str, Any]],
     *,
@@ -44477,6 +44525,7 @@ def build_breadth_tape_summary(
     flip_n = 0
     pair_n = 0
     history_gaps = 0
+    neighbor_n = 0
     prev_label_for_flip = ""
     prev_row_for_flip: dict[str, Any] | None = None
     latest_dual = False
@@ -44499,6 +44548,7 @@ def build_breadth_tape_summary(
             risk_off_max_pct=risk_off_max_pct,
         )
         if prev_row_for_flip is not None:
+            neighbor_n += 1
             if breadth_rows_session_adjacent(prev_row_for_flip, r):
                 if str(prev_label_for_flip or "").strip() and str(label or "").strip():
                     pair_n += 1
@@ -44552,6 +44602,10 @@ def build_breadth_tape_summary(
         "flip_n": 0,
         "pair_n": 0,
         "history_gaps": 0,
+        "neighbor_n": 0,
+        "history_gaps_share_pct": None,
+        "history_gaps_share_severity": "",
+        "history_gaps_share_warn": False,
         "flip_density_pct": None,
         "dual_streak": 0,
         "split_streak": 0,
@@ -44746,8 +44800,13 @@ def build_breadth_tape_summary(
         and days_since_tape_flip > 0
     ):
         bits.append(f"{days_since_tape_flip}d since flip")
+    gap_share_pct, gap_share_sev, gap_share_warn = breadth_history_gap_share(
+        history_gaps, neighbor_n
+    )
     if history_gaps > 0:
-        bits.append(f"history gaps · {history_gaps}")
+        gap_bit = f"history gaps · {history_gaps}"
+        gap_bit += breadth_history_gap_share_suffix(history_gaps, neighbor_n)
+        bits.append(gap_bit)
     # Distribution bits live on chop_line (Breadth details), not primary line.
     chop_bits = format_flip_run_chop_bits(
         flip_streak=flip_streak,
@@ -44797,6 +44856,10 @@ def build_breadth_tape_summary(
         "flip_n": flip_n,
         "pair_n": pair_n,
         "history_gaps": history_gaps,
+        "neighbor_n": neighbor_n,
+        "history_gaps_share_pct": gap_share_pct,
+        "history_gaps_share_severity": gap_share_sev,
+        "history_gaps_share_warn": bool(gap_share_warn),
         "flip_density_pct": flip_density,
         "dual_streak": dual_streak,
         "split_streak": split_streak,
