@@ -33370,7 +33370,10 @@ def build_ai_mode_glance(
     """AI mode + multi-role honesty (FinRobot / TradingAgents; display only).
 
     Shows Ops ai_mode / model / ai_multi_role so friends see whether rules-only,
-    validate, or full LLM path is live. Not a new gate — config mirror only.
+    validate, or full LLM path is live. When ``llm_unreachable`` /
+    ``ollama_probe_code`` is set (FinRobot llm_probe class), append
+    ``unreachable · connect|timeout|…`` so bare validate/full cannot hide a
+    dead local endpoint. Not a new gate — config mirror only.
     """
     empty: dict[str, Any] = {
         "ready": False,
@@ -33380,6 +33383,7 @@ def build_ai_mode_glance(
         "ai_model": "",
         "ai_multi_role": False,
         "model_short": "",
+        "llm_unreachable": "",
     }
     if not isinstance(runtime, dict):
         return empty
@@ -33406,6 +33410,19 @@ def build_ai_mode_glance(
         tone = "flat"
         line = f"{mode} · {model_short} · {multi_txt}"
 
+    # FinRobot unreachable-LLM class — refuse bool so True cannot invent "true".
+    from stock_checker.ollama_endpoint import format_ollama_unreachable_bit
+
+    unreachable_raw = runtime.get("llm_unreachable")
+    if unreachable_raw is None or isinstance(unreachable_raw, bool):
+        unreachable_raw = runtime.get("ollama_probe_code")
+    unreachable_bit = ""
+    if mode != "off" and not isinstance(unreachable_raw, bool):
+        unreachable_bit = format_ollama_unreachable_bit(unreachable_raw)
+        if unreachable_bit:
+            line = f"{line} · {unreachable_bit}"
+            tone = "warn"
+
     # True→1 must not invent a one-char AI-mode strip via line[:True]
     # (AI-roles / gate-roles peers — truncate was still bare [:95]+…).
     line = _clip_ai_mode_line(line, line_n)
@@ -33417,6 +33434,12 @@ def build_ai_mode_glance(
         "ai_model": model,
         "ai_multi_role": multi,
         "model_short": model_short,
+        "llm_unreachable": (
+            str(unreachable_raw).strip().lower()
+            if unreachable_bit and unreachable_raw is not None
+            and not isinstance(unreachable_raw, bool)
+            else ""
+        ),
     }
 
 

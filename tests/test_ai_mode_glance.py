@@ -30,6 +30,36 @@ def test_ai_mode_glance_off() -> None:
     assert "multi-role on" in g["line"]
 
 
+def test_ai_mode_glance_unreachable_finrobot_class() -> None:
+    """FinRobot llm_probe: validate + dead endpoint speaks unreachable · connect."""
+    g = build_ai_mode_glance(
+        {
+            "ai_mode": "validate",
+            "ai_model": "gemma4:latest",
+            "ai_multi_role": True,
+            "llm_unreachable": "connect",
+        }
+    )
+    assert g["ready"] is True
+    assert g["tone"] == "warn"
+    assert "unreachable · connect" in g["line"]
+    assert g["llm_unreachable"] == "connect"
+    # Bool refuse — True must not invent unreachable · true
+    g_bool = build_ai_mode_glance(
+        {
+            "ai_mode": "validate",
+            "ai_model": "gemma4:latest",
+            "llm_unreachable": True,
+        }
+    )
+    assert "unreachable" not in g_bool["line"]
+    # off stays quiet even with a stale probe code
+    g_off = build_ai_mode_glance(
+        {"ai_mode": "off", "llm_unreachable": "connect"}
+    )
+    assert "unreachable" not in g_off["line"]
+
+
 def test_ai_mode_glance_validate() -> None:
     g = build_ai_mode_glance(
         {

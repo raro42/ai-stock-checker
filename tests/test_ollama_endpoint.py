@@ -1,8 +1,17 @@
-"""Offline tests for Ollama endpoint probe order (no network)."""
+"""Offline tests for Ollama endpoint probe order + FinRobot classify."""
 
 from __future__ import annotations
 
-from stock_checker.ollama_endpoint import candidate_base_urls, resolve_base_url
+import socket
+import urllib.error
+
+from stock_checker.ollama_endpoint import (
+    candidate_base_urls,
+    classify_ollama_error,
+    format_ollama_unreachable_bit,
+    resolve_base_url,
+    resolve_base_url_status,
+)
 
 
 def test_candidate_base_urls_order_and_dedupe() -> None:
@@ -29,12 +38,14 @@ def test_candidate_base_urls_refuse_bool_invent() -> None:
 def test_resolve_base_url_uses_first_reachable(monkeypatch) -> None:
     seen: list[str] = []
 
-    def fake_probe(base: str, *, timeout: float = 2.0) -> bool:
+    def fake_status(base: str, *, timeout: float = 2.0):
         seen.append(base)
-        return base.endswith("172.17.0.1:11434")
+        if base.endswith("172.17.0.1:11434"):
+            return True, "ok"
+        return False, "connect"
 
     monkeypatch.setattr(
-        "stock_checker.ollama_endpoint.probe_base_url", fake_probe
+        "stock_checker.ollama_endpoint.probe_base_url_status", fake_status
     )
     base = resolve_base_url(
         env_host=None,
@@ -50,7 +61,46 @@ def test_resolve_base_url_uses_first_reachable(monkeypatch) -> None:
 
 def test_resolve_base_url_none_when_all_fail(monkeypatch) -> None:
     monkeypatch.setattr(
-        "stock_checker.ollama_endpoint.probe_base_url",
-        lambda *_a, **_k: False,
+        "stock_checker.ollama_endpoint.probe_base_url_status",
+        lambda *_a, **_k: (False, "connect"),
     )
     assert resolve_base_url() is None
+    base, code = resolve_base_url_status(
+        loopback="http://127.0.0.1:11434",
+        docker0="http://172.17.0.1:11434",
+    )
+    assert base is None
+    assert code == "connect"
+
+
+def test_classify_ollama_error_codes() -> None:
+    assert classify_ollama_error(None) == "unknown"
+    assert classify_ollama_error(True) == "unknown"
+    assert classify_ollama_error(False) == "unknown"
+    assert classify_ollama_error("") == "unknown"
+    assert (
+        classify_ollama_error("ollama_error:connect Make sure Ollama")
+        == "connect"
+    )
+    assert classify_ollama_error("llm_error:timeout") == "timeout"
+    assert classify_ollama_error("HTTP 401 unauthorized") == "auth"
+    assert classify_ollama_error("HTTP 404 no such model") == "not_found"
+    assert (
+        classify_ollama_error(
+            urllib.error.URLError(ConnectionRefusedError(111, "refused"))
+        )
+        == "connect"
+    )
+    assert classify_ollama_error(TimeoutError("timed out")) == "timeout"
+    assert (
+        classify_ollama_error(urllib.error.HTTPError("http://x", 403, "no", {}, None))
+        == "auth"
+    )
+    assert classify_ollama_error(socket.gaierror(8, "name")) == "connect"
+
+
+def test_format_ollama_unreachable_bit() -> None:
+    assert format_ollama_unreachable_bit("connect") == "unreachable · connect"
+    assert format_ollama_unreachable_bit("ok") == ""
+    assert format_ollama_unreachable_bit(True) == ""
+    assert format_ollama_unreachable_bit("bogus") == ""

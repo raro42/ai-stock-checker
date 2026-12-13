@@ -9,6 +9,7 @@ import urllib.error
 import urllib.request
 from typing import Optional
 
+from stock_checker.ollama_endpoint import classify_ollama_error
 from stock_checker.secret_redact import redact_secrets, safe_exc_text
 from stock_checker.technical_indicators import coerce_pe, _valid_close
 
@@ -93,13 +94,19 @@ class OllamaAnalyzer:
                 return result.get("response", "No response from model")
 
         except urllib.error.URLError as e:
+            code = classify_ollama_error(e)
             return (
                 f"Error connecting to Ollama: {safe_exc_text(e)}\n"
+                f"ollama_error:{code}\n"
                 f"Make sure Ollama is running at {self.base_url} "
                 f"(or set LLM_BACKEND=openai for a cloud API)."
             )
         except Exception as e:
-            return f"Error analyzing stock: {safe_exc_text(e)}"
+            code = classify_ollama_error(e)
+            return (
+                f"Error analyzing stock: {safe_exc_text(e)}\n"
+                f"ollama_error:{code}"
+            )
 
 
 class OpenAICompatibleAnalyzer:
@@ -175,14 +182,24 @@ class OpenAICompatibleAnalyzer:
             body = redact_secrets(
                 e.read().decode("utf-8", errors="replace")[:400]
             )
-            return f"Error from cloud LLM HTTP {e.code}: {body}"
+            code = classify_ollama_error(e)
+            return (
+                f"Error from cloud LLM HTTP {e.code}: {body}\n"
+                f"llm_error:{code}"
+            )
         except urllib.error.URLError as e:
+            code = classify_ollama_error(e)
             return (
                 f"Error connecting to cloud LLM at {self.base_url}: "
-                f"{safe_exc_text(e)}"
+                f"{safe_exc_text(e)}\n"
+                f"llm_error:{code}"
             )
         except Exception as e:
-            return f"Error analyzing stock: {safe_exc_text(e)}"
+            code = classify_ollama_error(e)
+            return (
+                f"Error analyzing stock: {safe_exc_text(e)}\n"
+                f"llm_error:{code}"
+            )
 
 
 def resolve_llm_backend() -> str:

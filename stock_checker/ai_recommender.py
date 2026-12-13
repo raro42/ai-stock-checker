@@ -7,6 +7,10 @@ import sys
 from typing import Dict
 
 from stock_checker.ai_analyzer import make_analyzer
+from stock_checker.ollama_endpoint import (
+    classify_ollama_error,
+    format_ollama_unreachable_bit,
+)
 from stock_checker.secret_redact import redact_secrets, safe_exc_text
 from stock_checker.technical_indicators import (
     _finite_signed,
@@ -29,6 +33,8 @@ def ai_backend_unavailable(response: str | None) -> bool:
     text = (response or "").strip().lower()
     if not text:
         return True
+    if "ollama_error:" in text or "llm_error:" in text:
+        return True
     needles = (
         "error connecting to ollama",
         "error connecting to cloud llm",
@@ -39,6 +45,15 @@ def ai_backend_unavailable(response: str | None) -> bool:
         "connection refused",
     )
     return any(n in text for n in needles)
+
+
+def ai_backend_unreachable_reason(response: str | None) -> str:
+    """Fail-open reason with FinRobot class (``… · connect`` when known)."""
+    code = classify_ollama_error(response)
+    bit = format_ollama_unreachable_bit(code)
+    if bit:
+        return f"AI backend {bit} — fail-open (scanner rules keep)"
+    return "AI backend unreachable — fail-open (scanner rules keep)"
 
 
 class AIRecommender:
@@ -84,21 +99,24 @@ class AIRecommender:
             self._log_block(f"🤖 AI RESPONSE for {symbol}", response)
 
             if ai_backend_unavailable(response):
+                reason = ai_backend_unreachable_reason(response)
+                code = classify_ollama_error(response)
                 out = {
                     "symbol": symbol,
                     "action": "HOLD",
                     "confidence": "LOW",
                     "score": 0,
-                    "reasons": [
-                        "AI backend unreachable — fail-open (scanner rules keep)"
-                    ],
+                    "reasons": [reason],
                     "ai_reasoning": response,
                     "current_price": stock_data.get("current_price"),
                     "parse_mode": "unavailable",
+                    "llm_unreachable": code if code != "ok" else "unknown",
                 }
                 if not _ai_verbose():
+                    bit = format_ollama_unreachable_bit(code)
+                    why = f" · {bit}" if bit else ""
                     print(
-                        f"🤖 AI {symbol}: unavailable "
+                        f"🤖 AI {symbol}: unavailable{why} "
                         f"(backend down — fail-open)",
                         flush=True,
                     )

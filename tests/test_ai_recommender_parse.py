@@ -3,7 +3,11 @@
 
 import math
 
-from stock_checker.ai_recommender import AIRecommender, ai_backend_unavailable
+from stock_checker.ai_recommender import (
+    AIRecommender,
+    ai_backend_unavailable,
+    ai_backend_unreachable_reason,
+)
 
 
 def _parser() -> AIRecommender:
@@ -18,12 +22,25 @@ def test_ai_backend_unavailable_detects_ollama_down():
         "Make sure Ollama is running at http://host.docker.internal:11434"
     )
     assert ai_backend_unavailable("Error connecting to cloud LLM at https://x: <urlopen error>")
+    assert ai_backend_unavailable("ollama_error:timeout\nError analyzing stock: x")
     assert not ai_backend_unavailable(
         "ACTION: BUY\nCONFIDENCE: HIGH\nSCORE: 40\nREASONING: ok"
     )
     assert not ai_backend_unavailable(
         '{"action":"HOLD","confidence":"LOW","score":0,"reasoning":"wait"}'
     )
+
+
+def test_ai_backend_unreachable_reason_finrobot_class():
+    """FinRobot llm_probe: fail-open speaks connect|timeout, not bare unreachable."""
+    refused = (
+        "Error connecting to Ollama: connection refused\n"
+        "ollama_error:connect\n"
+        "Make sure Ollama is running"
+    )
+    assert "unreachable · connect" in ai_backend_unreachable_reason(refused)
+    timed = "llm_error:timeout\nError connecting to cloud LLM"
+    assert "unreachable · timeout" in ai_backend_unreachable_reason(timed)
 
 
 def test_trading_prompt_daily_change_refuses_missing_or_bool():
