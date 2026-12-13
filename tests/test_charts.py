@@ -3083,9 +3083,48 @@ def test_price_history_contentful_clears_keep_prior_stamp(
     )
     pts = fetch_price_history("MSFT", tmp_path, live=True)
     assert len(pts) >= 2
-    on_disk = json.loads(path.read_text())
+    on_disk = json.loads(path.read_text(encoding="utf-8"))
     assert "empty_live_kept_at" not in on_disk
     assert chart_cache_empty_live_kept(on_disk) is False
+    assert on_disk.get("symbol") == "MSFT"
+    assert on_disk.get("interval") == "1d"
+
+
+def test_chart_cache_write_uses_utf8_encoding(tmp_path: Path, monkeypatch):
+    """tradermonty #737: contentful chart_bars write stamps utf-8 (not locale)."""
+    import pandas as pd
+
+    from openbb_backend.charts import fetch_price_history
+
+    seen: dict[str, object] = {}
+    real_write = Path.write_text
+
+    def _spy(self: Path, data, encoding=None, errors=None, newline=None):
+        if self.name == "AAPL.json" and self.parent.name == "chart_bars":
+            seen["encoding"] = encoding
+        return real_write(
+            self, data, encoding=encoding, errors=errors, newline=newline
+        )
+
+    monkeypatch.setattr(Path, "write_text", _spy)
+
+    def _ok_hist(symbol, period="3mo", interval="1d"):
+        return pd.DataFrame(
+            {"Close": [10.0, 11.0]},
+            index=pd.to_datetime(["2024-06-01", "2024-06-02"]),
+        )
+
+    monkeypatch.setattr(
+        "stock_checker.yfinance_history.fetch_yfinance_history",
+        _ok_hist,
+    )
+    pts = fetch_price_history("AAPL", tmp_path, live=True)
+    assert len(pts) >= 1
+    assert seen.get("encoding") == "utf-8"
+    raw = (tmp_path / "chart_bars" / "AAPL.json").read_text(encoding="utf-8")
+    on_disk = json.loads(raw)
+    assert on_disk.get("symbol") == "AAPL"
+    assert on_disk.get("interval") == "1d"
 
 
 def test_price_history_lean_fallback_non_object_cache(tmp_path: Path, monkeypatch):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -484,13 +485,27 @@ def test_experiment_contentful_write_stamps_identity(tmp_path, monkeypatch):
         index=[datetime(2024, 1, 1)],
     )
 
+    seen: dict = {}
+    real_write = Path.write_text
+
+    def _spy(self: Path, data, encoding=None, errors=None, newline=None):
+        if self.name == "SPY.json":
+            seen["encoding"] = encoding
+        return real_write(
+            self, data, encoding=encoding, errors=errors, newline=newline
+        )
+
+    monkeypatch.setattr(Path, "write_text", _spy)
+
     with patch(
         "stock_checker.yfinance_history.fetch_yfinance_history",
         return_value=frame,
     ):
         out = re.load_bars(["SPY"])
     assert [b["close"] for b in out["SPY"]] == [8.5]
-    on_disk = json.loads((tmp_path / "SPY.json").read_text())
+    # tradermonty #737 / Charts peer: contentful write must stamp utf-8.
+    assert seen.get("encoding") == "utf-8"
+    on_disk = json.loads((tmp_path / "SPY.json").read_text(encoding="utf-8"))
     assert isinstance(on_disk, dict)
     assert on_disk.get("symbol") == "SPY"
     assert on_disk.get("interval") == "1d"
@@ -500,7 +515,9 @@ def test_experiment_contentful_write_stamps_identity(tmp_path, monkeypatch):
     assert re.experiment_bar_cache_protected(tmp_path / "SPY.json") is False
 
     # Rename stamped SPY → MSFT.json: refuse quiet wrong-symbol (not basename).
-    (tmp_path / "MSFT.json").write_text(json.dumps(on_disk))
+    (tmp_path / "MSFT.json").write_text(
+        json.dumps(on_disk), encoding="utf-8"
+    )
 
     def _boom(*_a, **_k):
         raise TimeoutError("yfinance history MSFT timed out after 20s")

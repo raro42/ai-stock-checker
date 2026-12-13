@@ -3175,7 +3175,10 @@ def fetch_price_history(
             payload["empty_live_kept_at"] = empty_live_kept_at
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(payload) + "\n")
+            # tradermonty #737: match utf-8 reads (load_json_checked /
+            # _chart_bars_file_protected) — locale write must not leave a
+            # file the desk cannot re-open after identity stamps.
+            path.write_text(json.dumps(payload) + "\n", encoding="utf-8")
         except OSError:
             return
 

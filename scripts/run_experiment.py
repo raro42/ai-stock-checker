@@ -314,7 +314,10 @@ def _write_experiment_bar_cache(
         payload["symbol"] = str(symbol)
     if empty_live_kept_at:
         payload["empty_live_kept_at"] = str(empty_live_kept_at)
-    cache.write_text(json.dumps(payload) + "\n")
+    # tradermonty #737 / Charts chart_bars peer: utf-8 write matches
+    # load_bars reads so a locale default cannot leave an unreadable
+    # overnight envelope after identity stamps.
+    cache.write_text(json.dumps(payload) + "\n", encoding="utf-8")
     if preserve_mtime is not None and math.isfinite(float(preserve_mtime)):
         import os
 
