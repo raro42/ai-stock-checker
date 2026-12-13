@@ -43226,6 +43226,61 @@ def breadth_history_gap_share_suffix(history_gaps: Any, neighbor_n: Any) -> str:
     return f" · {int(pct)}%"
 
 
+# Gap% alone hid session-adjacent remainder (Mode A vs ready / skipped vs usable).
+BREADTH_HISTORY_GAP_ADJACENT_SHARE_STRONG = 75.0
+BREADTH_HISTORY_GAP_ADJACENT_SHARE_THIN = 50.0
+
+
+def breadth_history_gap_adjacent_share(
+    history_gaps: Any,
+    neighbor_n: Any,
+) -> tuple[int | None, float | None, str, bool]:
+    """Session-adjacent ownership of neighbor pairs when gap share already spoke.
+
+    Returns ``(n_adjacent, pct, severity, warn)``. strong ≥75 · thin <50 · mid %
+    only; all-gap ``vs 0 adjacent · thin · 0%``. Bool / non-finite refuse.
+    Gap% alone hid whether the tape still has session-adjacent neighbors —
+    Mode A ``vs N ready`` / skipped ``vs N usable`` + portfolio AI
+    speak-both-sides + xang1234 #901/#902 after history-gap share. Display
+    only; not a gate.
+    """
+    from stock_checker.technical_indicators import coerce_nonneg_int
+
+    gaps = coerce_nonneg_int(history_gaps)
+    neighbors = coerce_nonneg_int(neighbor_n)
+    if gaps is None or neighbors is None:
+        return None, None, "", False
+    g = int(gaps)
+    n = int(neighbors)
+    if g <= 0 or n <= 0:
+        return None, None, "", False
+    if g > n:
+        g = n
+    adjacent = n - g
+    denom = n
+    pct = round(100.0 * adjacent / denom)
+    if pct >= BREADTH_HISTORY_GAP_ADJACENT_SHARE_STRONG:
+        return adjacent, float(pct), "strong", False
+    if pct < BREADTH_HISTORY_GAP_ADJACENT_SHARE_THIN:
+        return adjacent, float(pct), "thin", True
+    return adjacent, float(pct), "", False
+
+
+def breadth_history_gap_adjacent_share_suffix(
+    history_gaps: Any,
+    neighbor_n: Any,
+) -> str:
+    """`` · vs N adjacent · strong|thin · P%`` when adjacent share spoke."""
+    n, pct, severity, _warn = breadth_history_gap_adjacent_share(
+        history_gaps, neighbor_n
+    )
+    if n is None or pct is None:
+        return ""
+    if severity:
+        return f" · vs {n} adjacent · {severity} · {int(pct)}%"
+    return f" · vs {n} adjacent · {int(pct)}%"
+
+
 def breadth_prev_tape_label(
     rows: list[dict[str, Any]],
     *,
@@ -44606,6 +44661,10 @@ def build_breadth_tape_summary(
         "history_gaps_share_pct": None,
         "history_gaps_share_severity": "",
         "history_gaps_share_warn": False,
+        "history_gaps_adjacent_n": None,
+        "history_gaps_adjacent_share_pct": None,
+        "history_gaps_adjacent_share_severity": "",
+        "history_gaps_adjacent_share_warn": False,
         "flip_density_pct": None,
         "dual_streak": 0,
         "split_streak": 0,
@@ -44803,9 +44862,15 @@ def build_breadth_tape_summary(
     gap_share_pct, gap_share_sev, gap_share_warn = breadth_history_gap_share(
         history_gaps, neighbor_n
     )
+    adj_n, adj_pct, adj_sev, adj_warn = breadth_history_gap_adjacent_share(
+        history_gaps, neighbor_n
+    )
     if history_gaps > 0:
         gap_bit = f"history gaps · {history_gaps}"
         gap_bit += breadth_history_gap_share_suffix(history_gaps, neighbor_n)
+        gap_bit += breadth_history_gap_adjacent_share_suffix(
+            history_gaps, neighbor_n
+        )
         bits.append(gap_bit)
     # Distribution bits live on chop_line (Breadth details), not primary line.
     chop_bits = format_flip_run_chop_bits(
@@ -44860,6 +44925,10 @@ def build_breadth_tape_summary(
         "history_gaps_share_pct": gap_share_pct,
         "history_gaps_share_severity": gap_share_sev,
         "history_gaps_share_warn": bool(gap_share_warn),
+        "history_gaps_adjacent_n": adj_n,
+        "history_gaps_adjacent_share_pct": adj_pct,
+        "history_gaps_adjacent_share_severity": adj_sev,
+        "history_gaps_adjacent_share_warn": bool(adj_warn),
         "flip_density_pct": flip_density,
         "dual_streak": dual_streak,
         "split_streak": split_streak,

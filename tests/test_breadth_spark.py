@@ -19,6 +19,8 @@ from openbb_backend.desk import (
     breadth_days_since_thrust,
     breadth_days_since_unconfirmed_thrust,
     breadth_dual_advance_streak,
+    breadth_history_gap_adjacent_share,
+    breadth_history_gap_adjacent_share_suffix,
     breadth_history_gap_count,
     breadth_history_gap_share,
     breadth_history_gap_share_suffix,
@@ -336,10 +338,14 @@ def test_breadth_session_adjacent_and_history_gaps():
     assert s["history_gaps_share_pct"] == 100.0
     assert s["history_gaps_share_severity"] == "hot"
     assert s["history_gaps_share_warn"] is True
+    assert s["history_gaps_adjacent_n"] == 0
+    assert s["history_gaps_adjacent_share_pct"] == 0.0
+    assert s["history_gaps_adjacent_share_severity"] == "thin"
+    assert s["history_gaps_adjacent_share_warn"] is True
     assert s["tape_flip"] is False
     assert s["flip_n"] == 0
     assert s["pair_n"] == 0
-    assert "history gaps · 1 · hot · 100%" in s["line"]
+    assert "history gaps · 1 · hot · 100% · vs 0 adjacent · thin · 0%" in s["line"]
     assert "flipped" not in s["line"]
     assert breadth_tape_flip_streak(gapped) == 0
     assert breadth_days_since_tape_flip(gapped) is None
@@ -375,7 +381,10 @@ def test_breadth_history_gap_share():
     assert s["neighbor_n"] == 3
     assert s["history_gaps_share_pct"] == 33.0
     assert s["history_gaps_share_severity"] == ""
-    assert "history gaps · 1 · 33%" in s["line"]
+    assert s["history_gaps_adjacent_n"] == 2
+    assert s["history_gaps_adjacent_share_pct"] == 67.0
+    assert s["history_gaps_adjacent_share_severity"] == ""
+    assert "history gaps · 1 · 33% · vs 2 adjacent · 67%" in s["line"]
     # Continuous neighbors stay quiet on the gap bit.
     cont = build_breadth_tape_summary(
         [
@@ -386,7 +395,34 @@ def test_breadth_history_gap_share():
     assert cont["history_gaps"] == 0
     assert cont["neighbor_n"] == 1
     assert cont["history_gaps_share_pct"] is None
+    assert cont["history_gaps_adjacent_n"] is None
     assert "history gaps" not in cont["line"]
+
+
+def test_breadth_history_gap_adjacent_share():
+    """Gap% alone ≠ session-adjacent remainder (Mode A vs ready / skipped vs usable)."""
+    # All-gap → thin 0% adjacent.
+    n, pct, sev, warn = breadth_history_gap_adjacent_share(1, 1)
+    assert n == 0 and pct == 0.0 and sev == "thin" and warn is True
+    assert (
+        breadth_history_gap_adjacent_share_suffix(1, 1)
+        == " · vs 0 adjacent · thin · 0%"
+    )
+    # One gap among four → strong 75% adjacent.
+    n, pct, sev, warn = breadth_history_gap_adjacent_share(1, 4)
+    assert n == 3 and pct == 75.0 and sev == "strong" and warn is False
+    assert (
+        breadth_history_gap_adjacent_share_suffix(1, 4)
+        == " · vs 3 adjacent · strong · 75%"
+    )
+    # Mid band speaks % only (1 gap / 3 neighbors → 67% adjacent).
+    n, pct, sev, warn = breadth_history_gap_adjacent_share(1, 3)
+    assert n == 2 and pct == 67.0 and sev == "" and warn is False
+    assert breadth_history_gap_adjacent_share_suffix(1, 3) == " · vs 2 adjacent · 67%"
+    # Quiet zero / bool refuse.
+    assert breadth_history_gap_adjacent_share(0, 4) == (None, None, "", False)
+    assert breadth_history_gap_adjacent_share(True, 4) == (None, None, "", False)
+    assert breadth_history_gap_adjacent_share(1, True) == (None, None, "", False)
 
 
 def test_breadth_prev_tape_label():
