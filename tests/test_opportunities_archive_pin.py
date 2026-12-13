@@ -751,6 +751,36 @@ def test_save_empty_live_preserves_contentful_latest(tmp_path: Path) -> None:
     assert json_path is None and report_path is None
     assert (arch / "opportunities_latest.json").resolve() == prior.resolve()
     assert list(arch.glob("opportunities_2*.json")) == before
+    # xang1234 #894: unpublished empty must not keep an assembly scan_time.
+    assert "scan_time" not in empty
+
+
+def test_save_stamps_scan_time_at_publish_commit(tmp_path: Path) -> None:
+    """xang1234 #894: scan_time is publish commit UTC, not assembly stamp."""
+    scanner = object.__new__(MarketScanner)
+    results = {
+        "scan_time": "2000-01-01T00:00:00",  # stale assembly stamp
+        "recommendations": [{"symbol": "AAPL", "rank": 1, "asset_class": "stock",
+                             "strategy": "momentum", "reasoning": "test"}],
+        "crypto_leaders": [],
+        "stock_breakouts": [],
+        "listed_funds": [],
+    }
+    json_path, report_path = scanner.save_opportunities_to_archive(
+        results, data_dir=str(tmp_path)
+    )
+    assert json_path is not None and report_path is not None
+    stamped = results["scan_time"]
+    assert stamped.endswith("Z")
+    assert stamped != "2000-01-01T00:00:00"
+    on_disk = json.loads(json_path.read_text(encoding="utf-8"))
+    assert on_disk["scan_time"] == stamped
+    # Filename clock matches publish stamp (UTC Ymd_HMS).
+    dt = datetime.fromisoformat(stamped.replace("Z", "+00:00"))
+    assert dt.tzinfo is not None
+    assert json_path.name == (
+        f"opportunities_{dt.strftime('%Y%m%d_%H%M%S')}.json"
+    )
 
 
 def test_heal_prefers_contentful_over_newer_empty(tmp_path: Path) -> None:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Tuple
 import pytz
@@ -1435,27 +1435,35 @@ class MarketScanner:
                                 "📌 Preserving opportunities_latest "
                                 "(empty live · prior content kept)"
                             )
+                            # xang1234 #894: unpublished empty must not keep a
+                            # caller/assembly scan_time that looks like a pin.
+                            if isinstance(results, dict):
+                                results.pop("scan_time", None)
                             return None, None
                 except OSError:
                     pass
-            
-            timestamp = datetime.now()
-            date_str = timestamp.strftime("%Y%m%d")
-            time_str = timestamp.strftime("%H%M%S")
-            
-            # Generate filenames
+
+            # xang1234 #894: stamp at publish commit (after empty-live refuse),
+            # not at scan assembly / transaction start. Overwrite any caller
+            # assembly stamp so desk age matches when the pin becomes visible.
+            publish_dt = datetime.now(timezone.utc)
+            publish_at = publish_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+            if isinstance(results, dict):
+                results["scan_time"] = publish_at
+            date_str = publish_dt.strftime("%Y%m%d")
+            time_str = publish_dt.strftime("%H%M%S")
+
             json_filename = f"opportunities_{date_str}_{time_str}.json"
             report_filename = f"opportunities_{date_str}_{time_str}.txt"
-            
             json_path = archive_dir / json_filename
             report_path = archive_dir / report_filename
-            
+
+            report = self._format_opportunities_report(results)
+
             # Save JSON data (explicit UTF-8 — locale encoding must not mangle notes)
             with open(json_path, "w", encoding="utf-8") as f:
                 json.dump(results, f, indent=2, default=str, ensure_ascii=False)
-            
-            # Generate and save human-readable report
-            report = self._format_opportunities_report(results)
+
             with open(report_path, "w", encoding="utf-8") as f:
                 f.write(report)
             
@@ -1760,10 +1768,11 @@ class MarketScanner:
             'stock_breakouts': filter_ranked_opportunities(breakouts),
             'listed_funds': filter_ranked_opportunities(listed_funds),
             'recommendations': recommendations,
-            'scan_time': datetime.now().isoformat(),
+            # scan_time stamped in save_opportunities_to_archive at publish
+            # commit (xang1234 #894) — not here at assembly start.
             'stock_scan_pulse': getattr(self, "_last_stock_scan_pulse", {}) or {},
         }
-        
+
         # Always pin latest for Mode B followers + desk (was weekend/closed-only).
         self.save_opportunities_to_archive(results, data_dir=self.data_dir)
 
