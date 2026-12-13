@@ -1017,15 +1017,21 @@ def paper_desk(request: Request, screen: str = "overview"):
 
 @app.get("/widgets.json")
 def widgets():
+    # tradermonty #737: stamp utf-8 so locale cannot mangle OpenBB widget defs.
     return JSONResponse(
-        content=json.loads((Path(__file__).parent / "widgets.json").read_text())
+        content=json.loads(
+            (Path(__file__).parent / "widgets.json").read_text(encoding="utf-8")
+        )
     )
 
 
 @app.get("/apps.json")
 def apps():
+    # tradermonty #737: stamp utf-8 so locale cannot mangle OpenBB app layout.
     return JSONResponse(
-        content=json.loads((Path(__file__).parent / "apps.json").read_text())
+        content=json.loads(
+            (Path(__file__).parent / "apps.json").read_text(encoding="utf-8")
+        )
     )
 
 
@@ -1520,7 +1526,12 @@ def _opportunities_markdown_body(
         return f"{prefix}{body}" if prefix else body
 
     if txt.is_file():
-        body = txt.read_text()[:body_cap]
+        # tradermonty #737: locale/undecodable twin must not invent garbled
+        # opportunity markdown (fail-open as damaged).
+        try:
+            body = txt.read_text(encoding="utf-8")[:body_cap]
+        except (OSError, UnicodeDecodeError):
+            body = "# nothing current · 0 · damaged"
         return f"{prefix}{body}" if prefix else body
 
     if path.is_file():

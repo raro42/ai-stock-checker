@@ -116,3 +116,37 @@ def test_write_build_info_writes_utf8(tmp_path: Path, monkeypatch):
     assert seen.get("encoding") == "utf-8"
     raw = path.read_text(encoding="utf-8")
     assert json.loads(raw)["repo_url"] == payload["repo_url"]
+
+
+def test_from_build_info_reads_utf8_and_refuses_undecodable(
+    tmp_path: Path, monkeypatch
+):
+    """tradermonty #737: footer read matches utf-8 write; junk → missing."""
+    import openbb_backend.repo_meta as rm
+
+    path = tmp_path / "build_info.json"
+    path.write_text(
+        json.dumps(
+            {
+                "short_sha": "deadbeefcafe",
+                "sha": "deadbeefcafe0123456789",
+                "message": "München · 東京 footer",
+                "committed_at": "2026-12-13T06:00:00Z",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(rm, "BUILD_INFO_PATH", path)
+    got = rm._from_build_info()
+    assert got is not None
+    assert "München" in got["message"]
+    assert "東京" in got["message"]
+    assert got["short_sha"] == "deadbeefcafe"
+
+    path.write_bytes(b'{"short_sha":"dead"}\n\xff\xfe')
+    assert rm._from_build_info() is None
+    # git_probe=None still tries build_info; undecodable → unavailable.
+    monkeypatch.setattr(rm, "_git_log", lambda **_k: None)
+    meta = load_repo_meta()
+    assert meta["available"] is False

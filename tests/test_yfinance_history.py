@@ -339,6 +339,25 @@ def test_run_experiment_history_timeout_uses_synthetic(tmp_path, monkeypatch):
     assert len(out["SPY"]) > 0
 
 
+def test_experiment_cache_refuses_undecodable_utf8(tmp_path, monkeypatch):
+    """tradermonty #737: locale/undecodable experiment_bars → treat as missing."""
+    import scripts.run_experiment as re
+
+    monkeypatch.setattr(re, "DATA_DIR", tmp_path)
+    (tmp_path / "SPY.json").write_bytes(b'{"symbol":"SPY","bars":[]}\n\xff\xfe')
+
+    def _boom(*_a, **_k):
+        raise TimeoutError("yfinance history SPY timed out after 20s")
+
+    with patch(
+        "stock_checker.yfinance_history.fetch_yfinance_history", _boom
+    ):
+        out = re.load_bars(["SPY"])
+    # Treated as missing → synthetic (not a locale-garbled quiet score).
+    assert "SPY" in out
+    assert len(out["SPY"]) > 0
+
+
 def test_experiment_cache_refuses_wrong_symbol_identity(tmp_path, monkeypatch):
     """tradermonty #1025: SPY.json holding MSFT bars → treat as missing."""
     import json

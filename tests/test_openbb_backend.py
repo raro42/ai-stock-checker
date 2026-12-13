@@ -146,7 +146,9 @@ def _seed_portfolio(data: Path) -> None:
     )
     wd = data / "watchdog"
     wd.mkdir(parents=True, exist_ok=True)
-    (wd / "status.txt").write_text("needs_agent=0\nreasons=none\n")
+    (wd / "status.txt").write_text(
+        "needs_agent=0\nreasons=none\n", encoding="utf-8"
+    )
 
 
 def test_portfolio_endpoints_direct(tmp_path: Path, monkeypatch):
@@ -167,7 +169,11 @@ def test_portfolio_endpoints_direct(tmp_path: Path, monkeypatch):
     home = TestClient(backend.app).get("/", follow_redirects=False)
     assert home.status_code == 302
     assert home.headers["location"] == "/desk"
-    widgets = json.loads((Path(backend.__file__).parent / "widgets.json").read_text())
+    widgets = json.loads(
+        (Path(backend.__file__).parent / "widgets.json").read_text(
+            encoding="utf-8"
+        )
+    )
     assert "portfolio_markdown" in widgets
 
 
@@ -177,7 +183,11 @@ def test_openbb_widgets_json_mode_a_account_param():
     Query dual-path already works; Workspace discovery stayed bare until friends
     knew to type ?account= by hand. Opportunities stay shared (no account param).
     """
-    widgets = json.loads((Path(backend.__file__).parent / "widgets.json").read_text())
+    widgets = json.loads(
+        (Path(backend.__file__).parent / "widgets.json").read_text(
+            encoding="utf-8"
+        )
+    )
     for key in ("portfolio_markdown", "portfolio_table", "trades_table"):
         params = widgets[key].get("params") or []
         account = next((p for p in params if p.get("paramName") == "account"), None)
@@ -205,7 +215,9 @@ def test_openbb_apps_json_mode_a_account_params():
     used bare {} so Workspace could hide that empty = legacy root. Opportunities
     stay unparametrized (shared archive).
     """
-    apps = json.loads((Path(backend.__file__).parent / "apps.json").read_text())
+    apps = json.loads(
+        (Path(backend.__file__).parent / "apps.json").read_text(encoding="utf-8")
+    )
     assert isinstance(apps, list) and apps
     desk = apps[0]
     assert "Mode A" in (desk.get("description") or "")
@@ -507,6 +519,52 @@ def test_trades_table_refuses_invalid_invents(tmp_path: Path, monkeypatch):
     assert by_sym["OKSELL"]["fill_ok"] is True
     assert by_sym["OKSELL"]["commission"] == 0.0
     assert by_sym["OKSELL"]["profit_loss"] == -2.5
+
+
+def test_opportunities_markdown_undecodable_txt_twin_is_damaged(
+    tmp_path: Path, monkeypatch
+):
+    """tradermonty #737: undecodable contentful txt twin → damaged, not garbled."""
+    data = tmp_path
+    arch = data / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    # Usable JSON with content so the twin preference path is reached.
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-13T00:00:00",
+                "recommendations": [
+                    {
+                        "symbol": "AAPL",
+                        "asset_class": "stock",
+                        "score": 50.0,
+                        "reasoning": "ok",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (arch / "opportunities_latest.txt").write_bytes(
+        b"TOP NAMES\nAAPL\n\xff\xfe garbled"
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    md = backend.opportunities_markdown().body.decode()
+    assert "nothing current · 0 · damaged" in md
+    assert "garbled" not in md
+    assert "score=50" not in md
+
+
+def test_desk_watchdog_undecodable_status_is_empty(tmp_path: Path):
+    """tradermonty #737: undecodable watchdog status → empty, not garbled strip."""
+    _seed_portfolio(tmp_path)
+    wd = tmp_path / "watchdog" / "status.txt"
+    wd.write_bytes(b"needs_agent=1\n\xff\xfe")
+    snap = load_desk_snapshot(
+        tmp_path, live_marks=False, price_fetcher=lambda _s: {}
+    )
+    assert snap["watchdog"] == ""
 
 
 def test_opportunities_markdown_refuses_invalid_score(tmp_path: Path, monkeypatch):

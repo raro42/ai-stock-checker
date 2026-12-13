@@ -45831,7 +45831,14 @@ def load_desk_snapshot(
     scan_history = _load_json(root / "stock_scan_history.json", {})
     scanned = _load_json(root / "scanned_symbols.json", {})
     watchdog_path = root / "watchdog" / "status.txt"
-    watchdog = watchdog_path.read_text().strip() if watchdog_path.exists() else ""
+    # tradermonty #737: locale/undecodable status must not invent a garbled
+    # Ops watchdog strip (fail-open as empty).
+    watchdog = ""
+    if watchdog_path.exists():
+        try:
+            watchdog = watchdog_path.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError):
+            watchdog = ""
 
     archive_res = resolve_opportunities_archive(root)
     opp_path = Path(archive_res["path"])

@@ -917,8 +917,16 @@ def load_bars(
         cache = DATA_DIR / f"{symbol}.json"
         if cache.exists():
             try:
-                raw = json.loads(cache.read_text())
-            except (OSError, json.JSONDecodeError, TypeError, ValueError):
+                # tradermonty #737: match experiment_bars utf-8 writes —
+                # locale/undecodable must not invent overnight bars.
+                raw = json.loads(cache.read_text(encoding="utf-8"))
+            except (
+                OSError,
+                UnicodeDecodeError,
+                json.JSONDecodeError,
+                TypeError,
+                ValueError,
+            ):
                 missing.append(symbol)
                 continue
             rows, kept_at, cached_sym, cached_iv = _parse_experiment_bar_doc(

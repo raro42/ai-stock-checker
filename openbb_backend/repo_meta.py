@@ -127,8 +127,10 @@ def _from_build_info(
     if not BUILD_INFO_PATH.exists():
         return None
     try:
-        data = json.loads(BUILD_INFO_PATH.read_text())
-    except (json.JSONDecodeError, OSError):
+        # tradermonty #737: match write_build_info utf-8 — locale/undecodable
+        # must not invent a garbled footer (fail-open as missing).
+        data = json.loads(BUILD_INFO_PATH.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError):
         return None
     if not data.get("short_sha"):
         return None
