@@ -1025,3 +1025,23 @@ def test_config_precedence_saved_age_stale(tmp_path: Path, monkeypatch):
     assert len(st["line"]) <= 120
     assert st["source"] == "file"
     assert st["tone"] == "warn"  # age label ≠ warn; stale escalates
+
+
+def test_save_trader_config_writes_utf8(tmp_path: Path, monkeypatch):
+    """tradermonty #737: trader_config.json write stamps utf-8 (not locale)."""
+    seen: dict[str, object] = {}
+    real_write = Path.write_text
+
+    def _spy(self: Path, data, encoding=None, errors=None, newline=None):
+        if self.name == "trader_config.json":
+            seen["encoding"] = encoding
+        return real_write(
+            self, data, encoding=encoding, errors=errors, newline=newline
+        )
+
+    monkeypatch.setattr(Path, "write_text", _spy)
+    saved = save_trader_config(tmp_path, {"ai_mode": "off"})
+    assert saved.get("ai_mode") == "off"
+    assert seen.get("encoding") == "utf-8"
+    raw = (tmp_path / "trader_config.json").read_text(encoding="utf-8")
+    assert json.loads(raw)["ai_mode"] == "off"

@@ -361,7 +361,12 @@ def _stamp_regime_empty_live_keep(path: Path, prior: dict[str, Any]) -> bool:
     )
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(stamped, indent=2, allow_nan=False) + "\n")
+        # tradermonty #737: match utf-8 reads (load_regime_snapshot) —
+        # locale write must not leave a snap Ops cannot re-open.
+        path.write_text(
+            json.dumps(stamped, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
         return True
     except OSError:
         return False
@@ -391,7 +396,11 @@ def save_regime_snapshot(data_dir: Path | str, snap: dict[str, Any]) -> bool:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         # Contentful / gate-off write clears empty-live stamp (fresh publish).
-        path.write_text(json.dumps(snap, indent=2, allow_nan=False) + "\n")
+        # tradermonty #737: utf-8 write parity with load_regime_snapshot.
+        path.write_text(
+            json.dumps(snap, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
         return True
     except OSError:
         return False

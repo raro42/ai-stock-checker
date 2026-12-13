@@ -1300,5 +1300,6 @@ def save_trader_config(data_dir: Path | str, updates: dict[str, Any]) -> dict[st
     path = config_path(data_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = disk_config_payload(merged)
-    path.write_text(json.dumps(payload, indent=2) + "\n")
+    # tradermonty #737: match utf-8 reads (load_trader_config).
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return payload

@@ -546,3 +546,34 @@ def test_regime_bool_meters_refuse_true_to_one():
     assert snap["stock_close"] is None and snap["stock_sma"] is None
     assert snap["crypto_close"] is None and snap["crypto_sma"] is None
 
+
+def test_save_regime_snapshot_writes_utf8(tmp_path: Path, monkeypatch):
+    """tradermonty #737: contentful + empty-live stamp write utf-8 (not locale)."""
+    seen: list[object] = []
+    real_write = Path.write_text
+
+    def _spy(self: Path, data, encoding=None, errors=None, newline=None):
+        if self.name == "market_regime.json":
+            seen.append(encoding)
+        return real_write(
+            self, data, encoding=encoding, errors=errors, newline=newline
+        )
+
+    monkeypatch.setattr(Path, "write_text", _spy)
+    prior = snapshot_dict(
+        stock_regime=REGIME_ON,
+        crypto_regime=REGIME_OFF,
+        stock_close=500.0,
+        crypto_close=90000.0,
+    )
+    assert save_regime_snapshot(tmp_path, prior) is True
+    empty = snapshot_dict(
+        stock_regime=REGIME_UNKNOWN,
+        crypto_regime=REGIME_UNKNOWN,
+        detail="SPY fetch failed; BTC fetch failed",
+    )
+    assert save_regime_snapshot(tmp_path, empty) is False
+    assert seen == ["utf-8", "utf-8"]
+    raw = (tmp_path / "market_regime.json").read_text(encoding="utf-8")
+    assert "empty_live_kept_at" in raw
+

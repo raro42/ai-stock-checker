@@ -74,7 +74,8 @@ def save_paper_calm(data_dir: Path | str, snap: dict[str, Any]) -> None:
     path = calm_path(data_dir)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(snap, indent=2) + "\n")
+        # tradermonty #737: match utf-8 reads (load_paper_calm).
+        path.write_text(json.dumps(snap, indent=2) + "\n", encoding="utf-8")
     except OSError:
         pass
 

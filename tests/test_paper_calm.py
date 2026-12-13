@@ -7,6 +7,7 @@ from stock_checker.paper_calm import (
     CALM_DAYS_REQUIRED,
     evaluate_calm_day,
     load_paper_calm,
+    save_paper_calm,
     upsert_calm_day,
 )
 
@@ -108,3 +109,31 @@ def test_upsert_ignores_truthy_non_bool_calm(tmp_path: Path):
     )
     # Prior truthy junk must not seed the streak; only today's explicit True.
     assert snap["streak_days"] == 1
+
+
+def test_save_paper_calm_writes_utf8(tmp_path: Path, monkeypatch):
+    """tradermonty #737: paper_calm.json write stamps utf-8 (not locale)."""
+    seen: dict[str, object] = {}
+    real_write = Path.write_text
+
+    def _spy(self: Path, data, encoding=None, errors=None, newline=None):
+        if self.name == "paper_calm.json":
+            seen["encoding"] = encoding
+        return real_write(
+            self, data, encoding=encoding, errors=errors, newline=newline
+        )
+
+    monkeypatch.setattr(Path, "write_text", _spy)
+    save_paper_calm(
+        tmp_path,
+        {
+            "streak_days": 1,
+            "required_days": CALM_DAYS_REQUIRED,
+            "ready_for_compose_default": False,
+            "detail": "test",
+            "days": [],
+        },
+    )
+    assert seen.get("encoding") == "utf-8"
+    raw = (tmp_path / "paper_calm.json").read_text(encoding="utf-8")
+    assert json.loads(raw)["streak_days"] == 1
