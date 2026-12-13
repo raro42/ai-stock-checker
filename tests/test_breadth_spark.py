@@ -1,7 +1,7 @@
 """Offline tests for Breadth multi-day A/D sparklines (display only)."""
 
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from openbb_backend.desk import (
@@ -19,6 +19,7 @@ from openbb_backend.desk import (
     breadth_days_since_thrust,
     breadth_days_since_unconfirmed_thrust,
     breadth_dual_advance_streak,
+    breadth_history_gap_count,
     breadth_keep_prior_bit,
     breadth_keep_prior_market_mix,
     breadth_keep_prior_severity,
@@ -26,6 +27,7 @@ from openbb_backend.desk import (
     breadth_pulse_venue_counts,
     breadth_mixed_streak,
     breadth_prev_tape_label,
+    breadth_session_adjacent,
     breadth_pulse_priced,
     breadth_pulse_sleeve_counts,
     breadth_risk_off_streak,
@@ -306,6 +308,35 @@ def test_is_tape_flip():
     assert is_tape_flip("", "risk-on") is False
     assert is_tape_flip("risk-on", "") is False
     assert is_tape_flip(None, "split") is False
+
+
+def test_breadth_session_adjacent_and_history_gaps():
+    """xang1234 #901/#902: Fri→Mon adjacent; Mon→Wed is a history gap."""
+    assert breadth_session_adjacent(date(2026, 9, 4), date(2026, 9, 7)) is True  # Fri→Mon
+    assert breadth_session_adjacent(date(2026, 9, 1), date(2026, 9, 2)) is True
+    assert breadth_session_adjacent(date(2026, 9, 1), date(2026, 9, 3)) is False
+    assert breadth_session_adjacent(None, date(2026, 9, 2)) is False
+    assert breadth_session_adjacent(date(2026, 9, 1), True) is False  # bool refuse
+    gapped = [
+        {"day": "2026-09-01", "tape_label": "risk-on"},  # Tue
+        {"day": "2026-09-03", "tape_label": "risk-off"},  # Thu — skipped Wed
+    ]
+    assert breadth_history_gap_count(gapped) == 1
+    continuous = [
+        {"day": "2026-09-01", "tape_label": "risk-on"},
+        {"day": "2026-09-02", "tape_label": "risk-off"},
+    ]
+    assert breadth_history_gap_count(continuous) == 0
+    # Label change across a gap must not invent a session-adjacent flip.
+    s = build_breadth_tape_summary(gapped)
+    assert s["history_gaps"] == 1
+    assert s["tape_flip"] is False
+    assert s["flip_n"] == 0
+    assert s["pair_n"] == 0
+    assert "history gaps · 1" in s["line"]
+    assert "flipped" not in s["line"]
+    assert breadth_tape_flip_streak(gapped) == 0
+    assert breadth_days_since_tape_flip(gapped) is None
 
 
 def test_breadth_prev_tape_label():
@@ -1061,7 +1092,7 @@ def test_breadth_tape_flip_streak():
     assert breadth_tape_flip_streak(storm, through_day="2026-09-02") == 1
     assert breadth_tape_flip_streak(storm, through_day="2026-09-03") == 2
     # settle after flip → streak 0
-    settle = storm + [{"day": "2026-09-05", "tape_label": "mixed"}]
+    settle = storm + [{"day": "2026-09-07", "tape_label": "mixed"}]  # Mon after Fri
     assert breadth_tape_flip_streak(settle) == 0
     assert breadth_tape_flip_streak([]) == 0
     assert breadth_tape_flip_streak(
@@ -1082,8 +1113,8 @@ def test_breadth_tape_flip_max_streak():
         {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {"day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {"day": "2026-09-04", "tape_label": "mixed"},
-        {"day": "2026-09-05", "tape_label": "mixed"},
-        {"day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-07", "tape_label": "mixed"},
+        {"day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
     ]
     assert breadth_tape_flip_max_streak(rows) == 3
     assert breadth_tape_flip_streak(rows) == 1
@@ -1111,8 +1142,8 @@ def test_breadth_tape_flip_mean_streak():
         {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {"day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {"day": "2026-09-04", "tape_label": "mixed"},
-        {"day": "2026-09-05", "tape_label": "mixed"},
-        {"day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-07", "tape_label": "mixed"},
+        {"day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
     ]
     assert breadth_tape_flip_mean_streak(rows) == 2.0
     assert breadth_tape_flip_run_count(rows) == 2
@@ -1142,11 +1173,11 @@ def test_breadth_tape_flip_median_streak():
         {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {"day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {"day": "2026-09-04", "tape_label": "mixed"},
-        {"day": "2026-09-05", "tape_label": "mixed"},
-        {"day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-07", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-08", "is_risk_off": True, "tape_label": "risk-off"},
-        {"day": "2026-09-09", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-07", "tape_label": "mixed"},
+        {"day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-09", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-10", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-11", "is_risk_off": True, "tape_label": "risk-off"},
     ]
     assert breadth_tape_flip_run_count(rows) == 3
     assert abs(breadth_tape_flip_mean_streak(rows) - (5.0 / 3.0)) < 1e-9
@@ -1175,11 +1206,11 @@ def test_breadth_tape_flip_min_streak():
         {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {"day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {"day": "2026-09-04", "tape_label": "mixed"},
-        {"day": "2026-09-05", "tape_label": "mixed"},
-        {"day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-07", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-08", "is_risk_off": True, "tape_label": "risk-off"},
-        {"day": "2026-09-09", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-07", "tape_label": "mixed"},
+        {"day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-09", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-10", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-11", "is_risk_off": True, "tape_label": "risk-off"},
     ]
     assert breadth_tape_flip_min_streak(rows) == 1
     assert breadth_tape_flip_max_streak(rows) == 3
@@ -1211,11 +1242,11 @@ def test_breadth_tape_flip_stdev_streak():
         {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {"day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {"day": "2026-09-04", "tape_label": "mixed"},
-        {"day": "2026-09-05", "tape_label": "mixed"},
-        {"day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-07", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-08", "is_risk_off": True, "tape_label": "risk-off"},
-        {"day": "2026-09-09", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-07", "tape_label": "mixed"},
+        {"day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-09", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-10", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-11", "is_risk_off": True, "tape_label": "risk-off"},
     ]
     assert abs(breadth_tape_flip_stdev_streak(rows) - (4.0 / 3.0) ** 0.5) < 1e-9
     # through first run only → one run → None
@@ -1239,9 +1270,9 @@ def test_breadth_tape_flip_stdev_streak():
         {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {"day": "2026-09-03", "tape_label": "mixed"},
         {"day": "2026-09-04", "tape_label": "mixed"},
-        {"day": "2026-09-05", "is_risk_off": True, "tape_label": "risk-off"},
-        {"day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-07", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-07", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-09", "is_dual_advance": True, "tape_label": "risk-on"},
     ]
     # runs: 2, 2 → σ = 0
     assert breadth_tape_flip_run_count(even) == 2
@@ -1255,11 +1286,11 @@ def test_breadth_tape_flip_cv_streak():
         {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {"day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {"day": "2026-09-04", "tape_label": "mixed"},
-        {"day": "2026-09-05", "tape_label": "mixed"},
-        {"day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-07", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-08", "is_risk_off": True, "tape_label": "risk-off"},
-        {"day": "2026-09-09", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-07", "tape_label": "mixed"},
+        {"day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-09", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-10", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-11", "is_risk_off": True, "tape_label": "risk-off"},
     ]
     mean = 5.0 / 3.0
     sigma = (4.0 / 3.0) ** 0.5
@@ -1274,9 +1305,9 @@ def test_breadth_tape_flip_cv_streak():
         {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {"day": "2026-09-03", "tape_label": "mixed"},
         {"day": "2026-09-04", "tape_label": "mixed"},
-        {"day": "2026-09-05", "is_risk_off": True, "tape_label": "risk-off"},
-        {"day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-07", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-07", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-09", "is_dual_advance": True, "tape_label": "risk-on"},
     ]
     assert breadth_tape_flip_cv_streak(even) == 0.0
 
@@ -1313,7 +1344,7 @@ def test_breadth_tape_summary_flip_max_streak_replay():
         {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {"day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {"day": "2026-09-04", "tape_label": "mixed"},
-        {"day": "2026-09-05", "tape_label": "mixed"},
+        {"day": "2026-09-07", "tape_label": "mixed"},
     ]
     s = build_breadth_tape_summary(rows)
     assert s["ready"] is True
@@ -1350,8 +1381,8 @@ def test_breadth_tape_summary_flip_mean_streak_replay():
         {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {"day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {"day": "2026-09-04", "tape_label": "mixed"},
-        {"day": "2026-09-05", "tape_label": "mixed"},
-        {"day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-07", "tape_label": "mixed"},
+        {"day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
     ]
     s = build_breadth_tape_summary(rows)
     assert s["ready"] is True
@@ -1387,11 +1418,11 @@ def test_breadth_tape_summary_flip_median_streak_replay():
         {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {"day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {"day": "2026-09-04", "tape_label": "mixed"},
-        {"day": "2026-09-05", "tape_label": "mixed"},
-        {"day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-07", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-08", "is_risk_off": True, "tape_label": "risk-off"},
-        {"day": "2026-09-09", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-07", "tape_label": "mixed"},
+        {"day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-09", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-10", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-11", "is_risk_off": True, "tape_label": "risk-off"},
     ]
     s = build_breadth_tape_summary(rows)
     assert s["ready"] is True
@@ -1419,8 +1450,8 @@ def test_breadth_tape_summary_flip_min_streak_replay():
         {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {"day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {"day": "2026-09-04", "tape_label": "mixed"},
-        {"day": "2026-09-05", "tape_label": "mixed"},
-        {"day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-07", "tape_label": "mixed"},
+        {"day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
     ]
     s = build_breadth_tape_summary(rows)
     assert s["ready"] is True
@@ -1453,11 +1484,11 @@ def test_breadth_tape_summary_flip_stdev_streak_replay():
         {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {"day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {"day": "2026-09-04", "tape_label": "mixed"},
-        {"day": "2026-09-05", "tape_label": "mixed"},
-        {"day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-07", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-08", "is_risk_off": True, "tape_label": "risk-off"},
-        {"day": "2026-09-09", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-07", "tape_label": "mixed"},
+        {"day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-09", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-10", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-11", "is_risk_off": True, "tape_label": "risk-off"},
     ]
     s = build_breadth_tape_summary(rows)
     assert s["ready"] is True
@@ -1477,11 +1508,11 @@ def test_breadth_tape_summary_flip_stdev_streak_replay():
             {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
             {"day": "2026-09-03", "tape_label": "mixed"},
             {"day": "2026-09-04", "tape_label": "mixed"},
-            {"day": "2026-09-05", "is_risk_off": True, "tape_label": "risk-off"},
-            {"day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
-            {"day": "2026-09-07", "is_dual_advance": True, "tape_label": "risk-on"},
-            {"day": "2026-09-08", "is_tape_split": True, "tape_label": "split"},
-            {"day": "2026-09-09", "is_risk_off": True, "tape_label": "risk-off"},
+            {"day": "2026-09-07", "is_risk_off": True, "tape_label": "risk-off"},
+            {"day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
+            {"day": "2026-09-09", "is_dual_advance": True, "tape_label": "risk-on"},
+            {"day": "2026-09-10", "is_tape_split": True, "tape_label": "split"},
+            {"day": "2026-09-11", "is_risk_off": True, "tape_label": "risk-off"},
             {"day": "2026-09-10", "is_risk_off": True, "tape_label": "risk-off"},
         ]
     )
@@ -1500,11 +1531,11 @@ def test_breadth_tape_summary_flip_cv_streak_replay():
         {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {"day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {"day": "2026-09-04", "tape_label": "mixed"},
-        {"day": "2026-09-05", "tape_label": "mixed"},
-        {"day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-07", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-08", "is_risk_off": True, "tape_label": "risk-off"},
-        {"day": "2026-09-09", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-07", "tape_label": "mixed"},
+        {"day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-09", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-10", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-11", "is_risk_off": True, "tape_label": "risk-off"},
     ]
     s = build_breadth_tape_summary(rows)
     assert s["ready"] is True
@@ -1572,19 +1603,19 @@ def test_breadth_chop_fold_meta_names_spoken_bits() -> None:
 
 def test_breadth_tape_summary_chop_fold_meta_wide_sigma_warn() -> None:
     """Wide σ (≥2) names σ wide and warn-opens the chop fold."""
-    # runs 1, 1, 6 → sample σ ≈ 2.89 ≥ 2
+    # runs 1, 1, 6 → sample σ ≈ 2.89 ≥ 2 (weekday-only days; Fri→Mon ok)
     rows = [
-        {"day": "2026-09-01", "is_dual_advance": True, "tape_label": "risk-on"},
-        {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
-        {"day": "2026-09-03", "is_tape_split": True, "tape_label": "split"},
-        {"day": "2026-09-04", "is_risk_off": True, "tape_label": "risk-off"},
-        {"day": "2026-09-05", "is_risk_off": True, "tape_label": "risk-off"},
-        {"day": "2026-09-06", "tape_label": "mixed"},
         {"day": "2026-09-07", "is_dual_advance": True, "tape_label": "risk-on"},
         {"day": "2026-09-08", "is_tape_split": True, "tape_label": "split"},
-        {"day": "2026-09-09", "is_risk_off": True, "tape_label": "risk-off"},
-        {"day": "2026-09-10", "tape_label": "mixed"},
-        {"day": "2026-09-11", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-09", "is_tape_split": True, "tape_label": "split"},
+        {"day": "2026-09-10", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-11", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-14", "tape_label": "mixed"},
+        {"day": "2026-09-15", "is_dual_advance": True, "tape_label": "risk-on"},
+        {"day": "2026-09-16", "is_tape_split": True, "tape_label": "split"},
+        {"day": "2026-09-17", "is_risk_off": True, "tape_label": "risk-off"},
+        {"day": "2026-09-18", "tape_label": "mixed"},
+        {"day": "2026-09-21", "is_dual_advance": True, "tape_label": "risk-on"},
     ]
     s = build_breadth_tape_summary(rows)
     assert s["ready"] is True
@@ -1676,8 +1707,8 @@ def test_breadth_glance_flip_mean_streak_from_history():
         {**base, "day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {**base, "day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {**base, "day": "2026-09-04", "tape_label": "mixed"},
-        {**base, "day": "2026-09-05", "tape_label": "mixed"},
-        {**base, "day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
+        {**base, "day": "2026-09-07", "tape_label": "mixed"},
+        {**base, "day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
     ]
     g = build_breadth_glance(hist[-1], history=hist)
     assert g["ready"] is True
@@ -1717,11 +1748,11 @@ def test_breadth_glance_flip_median_streak_from_history():
         {**base, "day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {**base, "day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {**base, "day": "2026-09-04", "tape_label": "mixed"},
-        {**base, "day": "2026-09-05", "tape_label": "mixed"},
-        {**base, "day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
-        {**base, "day": "2026-09-07", "is_dual_advance": True, "tape_label": "risk-on"},
-        {**base, "day": "2026-09-08", "is_risk_off": True, "tape_label": "risk-off"},
-        {**base, "day": "2026-09-09", "is_risk_off": True, "tape_label": "risk-off"},
+        {**base, "day": "2026-09-07", "tape_label": "mixed"},
+        {**base, "day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
+        {**base, "day": "2026-09-09", "is_dual_advance": True, "tape_label": "risk-on"},
+        {**base, "day": "2026-09-10", "is_risk_off": True, "tape_label": "risk-off"},
+        {**base, "day": "2026-09-11", "is_risk_off": True, "tape_label": "risk-off"},
     ]
     g = build_breadth_glance(hist[-1], history=hist)
     assert g["ready"] is True
@@ -1760,8 +1791,8 @@ def test_breadth_glance_flip_min_streak_from_history():
         {**base, "day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {**base, "day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {**base, "day": "2026-09-04", "tape_label": "mixed"},
-        {**base, "day": "2026-09-05", "tape_label": "mixed"},
-        {**base, "day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
+        {**base, "day": "2026-09-07", "tape_label": "mixed"},
+        {**base, "day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
     ]
     g = build_breadth_glance(hist[-1], history=hist)
     assert g["ready"] is True
@@ -1800,11 +1831,11 @@ def test_breadth_glance_flip_stdev_streak_from_history():
         {**base, "day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {**base, "day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {**base, "day": "2026-09-04", "tape_label": "mixed"},
-        {**base, "day": "2026-09-05", "tape_label": "mixed"},
-        {**base, "day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
-        {**base, "day": "2026-09-07", "is_dual_advance": True, "tape_label": "risk-on"},
-        {**base, "day": "2026-09-08", "is_risk_off": True, "tape_label": "risk-off"},
-        {**base, "day": "2026-09-09", "is_risk_off": True, "tape_label": "risk-off"},
+        {**base, "day": "2026-09-07", "tape_label": "mixed"},
+        {**base, "day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
+        {**base, "day": "2026-09-09", "is_dual_advance": True, "tape_label": "risk-on"},
+        {**base, "day": "2026-09-10", "is_risk_off": True, "tape_label": "risk-off"},
+        {**base, "day": "2026-09-11", "is_risk_off": True, "tape_label": "risk-off"},
     ]
     g = build_breadth_glance(hist[-1], history=hist)
     assert g["ready"] is True
@@ -1841,11 +1872,11 @@ def test_breadth_glance_flip_cv_streak_from_history():
         {**base, "day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {**base, "day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {**base, "day": "2026-09-04", "tape_label": "mixed"},
-        {**base, "day": "2026-09-05", "tape_label": "mixed"},
-        {**base, "day": "2026-09-06", "is_dual_advance": True, "tape_label": "risk-on"},
-        {**base, "day": "2026-09-07", "is_dual_advance": True, "tape_label": "risk-on"},
-        {**base, "day": "2026-09-08", "is_risk_off": True, "tape_label": "risk-off"},
-        {**base, "day": "2026-09-09", "is_risk_off": True, "tape_label": "risk-off"},
+        {**base, "day": "2026-09-07", "tape_label": "mixed"},
+        {**base, "day": "2026-09-08", "is_dual_advance": True, "tape_label": "risk-on"},
+        {**base, "day": "2026-09-09", "is_dual_advance": True, "tape_label": "risk-on"},
+        {**base, "day": "2026-09-10", "is_risk_off": True, "tape_label": "risk-off"},
+        {**base, "day": "2026-09-11", "is_risk_off": True, "tape_label": "risk-off"},
     ]
     g = build_breadth_glance(hist[-1], history=hist)
     assert g["ready"] is True
@@ -1970,7 +2001,7 @@ def test_breadth_tape_summary_flip_density_replay():
         {"day": "2026-09-02", "is_tape_split": True, "tape_label": "split"},
         {"day": "2026-09-03", "is_risk_off": True, "tape_label": "risk-off"},
         {"day": "2026-09-04", "tape_label": "mixed"},
-        {"day": "2026-09-05", "tape_label": "mixed"},
+        {"day": "2026-09-07", "tape_label": "mixed"},
     ]
     s = build_breadth_tape_summary(rows)
     assert s["ready"] is True

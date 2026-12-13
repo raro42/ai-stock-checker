@@ -12,7 +12,7 @@ import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
@@ -43100,6 +43100,84 @@ def is_tape_flip(
     return prev != curr
 
 
+def _parse_breadth_day(raw: object) -> date | None:
+    """UTC calendar day from a breadth row ``day`` cell, or ``None``.
+
+    tradermonty #700/#655 + xang1234: refuse bool — ``True`` must not become
+    a fake ISO day. Display/ops honesty only.
+    """
+    if raw is None or isinstance(raw, bool):
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text[:10])
+    except ValueError:
+        return None
+
+
+def breadth_session_adjacent(
+    earlier: date | None, later: date | None
+) -> bool:
+    """True when ``later`` is the next weekday session after ``earlier``.
+
+    Skips Sat/Sun so Fri→Mon is adjacent; Mon→Wed (skipped Tue) is a gap.
+    xang1234 theme-history gaps / carry-predecessor: stored-row neighbors
+    are not session-adjacent when a capture day is missing. Display only.
+    """
+    # Refuse bool/non-date — ``True`` must not compare as a calendar day.
+    if type(earlier) is not date or type(later) is not date:
+        return False
+    if later <= earlier:
+        return False
+    cursor = earlier
+    while True:
+        cursor = cursor + timedelta(days=1)
+        if cursor.weekday() >= 5:
+            continue
+        return cursor == later
+
+
+def breadth_rows_session_adjacent(
+    prev_row: Mapping[str, Any] | None,
+    curr_row: Mapping[str, Any] | None,
+) -> bool:
+    """Session-adjacent check for two breadth daily rows (display only)."""
+    if not isinstance(prev_row, Mapping) or not isinstance(curr_row, Mapping):
+        return False
+    return breadth_session_adjacent(
+        _parse_breadth_day(prev_row.get("day")),
+        _parse_breadth_day(curr_row.get("day")),
+    )
+
+
+def breadth_history_gap_count(rows: list[dict[str, Any]]) -> int:
+    """Count consecutive stored pairs that skip a weekday session.
+
+    xang1234 #901 persist theme-history gaps: pruning / missed captures must
+    not look like continuous tape history. Unparseable ``day`` also counts as
+    a gap (never invent adjacency). Display only — not a gate.
+    """
+    gaps = 0
+    prev_day: date | None = None
+    saw = False
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        day = _parse_breadth_day(r.get("day"))
+        if saw:
+            if (
+                prev_day is None
+                or day is None
+                or not breadth_session_adjacent(prev_day, day)
+            ):
+                gaps += 1
+        saw = True
+        prev_day = day
+    return gaps
+
+
 def breadth_prev_tape_label(
     rows: list[dict[str, Any]],
     *,
@@ -43449,16 +43527,12 @@ def breadth_days_since_mixed(
     )
 
 
-def _breadth_tape_labels(
+def _breadth_tape_usable_rows(
     rows: list[dict[str, Any]],
     *,
     through_day: str | None = None,
-    dual_min_pct: float = DEFAULT_DUAL_ADVANCE_MIN_PCT,
-    strong_pct: float = DEFAULT_TAPE_SPLIT_STRONG_PCT,
-    weak_pct: float = DEFAULT_TAPE_SPLIT_WEAK_PCT,
-    risk_off_max_pct: float = DEFAULT_RISK_OFF_MAX_PCT,
-) -> list[str] | None:
-    """Chronological tape labels through newest (or through_day). Display only.
+) -> list[dict[str, Any]] | None:
+    """Chronological breadth rows through newest (or through_day).
 
     ``None`` when ``through_day`` is set but missing from rows.
     """
@@ -43473,6 +43547,25 @@ def _breadth_tape_labels(
     else:
         if want:
             return None
+    return usable
+
+
+def _breadth_tape_labels(
+    rows: list[dict[str, Any]],
+    *,
+    through_day: str | None = None,
+    dual_min_pct: float = DEFAULT_DUAL_ADVANCE_MIN_PCT,
+    strong_pct: float = DEFAULT_TAPE_SPLIT_STRONG_PCT,
+    weak_pct: float = DEFAULT_TAPE_SPLIT_WEAK_PCT,
+    risk_off_max_pct: float = DEFAULT_RISK_OFF_MAX_PCT,
+) -> list[str] | None:
+    """Chronological tape labels through newest (or through_day). Display only.
+
+    ``None`` when ``through_day`` is set but missing from rows.
+    """
+    usable = _breadth_tape_usable_rows(rows, through_day=through_day)
+    if usable is None:
+        return None
     return [
         _row_tape_label(
             r,
@@ -43483,6 +43576,23 @@ def _breadth_tape_labels(
         )
         for r in usable
     ]
+
+
+def _breadth_tape_flip_at(
+    usable: list[dict[str, Any]],
+    labels: list[str],
+    index: int,
+) -> bool:
+    """True when labels[index-1]→labels[index] flips on a session-adjacent pair.
+
+    xang1234 history gaps: a missing capture day must not invent an adjacent
+    flip between stored-row neighbors. Display only.
+    """
+    if index < 1 or index >= len(labels) or index >= len(usable):
+        return False
+    if not breadth_rows_session_adjacent(usable[index - 1], usable[index]):
+        return False
+    return is_tape_flip(labels[index - 1], labels[index])
 
 
 def breadth_days_since_tape_flip(
@@ -43499,20 +43609,23 @@ def breadth_days_since_tape_flip(
     StockBee + tradermonty: flip density shows chop frequency; days-since flip
     shows how long the label has been stable after the last change. Pair-aware
     (needs prior day). ``None`` when no flip in history (or fewer than two
-    known labels in a row).
+    known labels in a row). Session gaps do not count as flips.
     """
-    labels = _breadth_tape_labels(
-        rows,
-        through_day=through_day,
-        dual_min_pct=dual_min_pct,
-        strong_pct=strong_pct,
-        weak_pct=weak_pct,
-        risk_off_max_pct=risk_off_max_pct,
-    )
-    if labels is None or len(labels) < 2:
+    usable = _breadth_tape_usable_rows(rows, through_day=through_day)
+    if usable is None or len(usable) < 2:
         return None
+    labels = [
+        _row_tape_label(
+            r,
+            dual_min_pct=dual_min_pct,
+            strong_pct=strong_pct,
+            weak_pct=weak_pct,
+            risk_off_max_pct=risk_off_max_pct,
+        )
+        for r in usable
+    ]
     for i in range(len(labels) - 1, 0, -1):
-        if is_tape_flip(labels[i - 1], labels[i]):
+        if _breadth_tape_flip_at(usable, labels, i):
             return len(labels) - 1 - i
     return None
 
@@ -43531,34 +43644,40 @@ def breadth_tape_flip_streak(
     StockBee chop storm: flip density = history rate; days-since flip = settle
     length; ending flip streak = how many label changes in a row right now.
     0 when newest day did not flip (or fewer than two known labels).
+    A calendar/session gap breaks the ending streak (xang1234 history gaps).
     """
-    labels = _breadth_tape_labels(
-        rows,
-        through_day=through_day,
-        dual_min_pct=dual_min_pct,
-        strong_pct=strong_pct,
-        weak_pct=weak_pct,
-        risk_off_max_pct=risk_off_max_pct,
-    )
-    if labels is None or len(labels) < 2:
+    usable = _breadth_tape_usable_rows(rows, through_day=through_day)
+    if usable is None or len(usable) < 2:
         return 0
+    labels = [
+        _row_tape_label(
+            r,
+            dual_min_pct=dual_min_pct,
+            strong_pct=strong_pct,
+            weak_pct=weak_pct,
+            risk_off_max_pct=risk_off_max_pct,
+        )
+        for r in usable
+    ]
     streak = 0
     for i in range(len(labels) - 1, 0, -1):
-        if is_tape_flip(labels[i - 1], labels[i]):
+        if _breadth_tape_flip_at(usable, labels, i):
             streak += 1
         else:
             break
     return streak
 
 
-def _breadth_tape_flip_run_lengths(labels: list[str]) -> list[int]:
-    """Lengths of consecutive known→known flip runs. Empty when no flips."""
-    if len(labels) < 2:
+def _breadth_tape_flip_run_lengths(
+    usable: list[dict[str, Any]], labels: list[str]
+) -> list[int]:
+    """Lengths of consecutive session-adjacent flip runs. Empty when no flips."""
+    if len(labels) < 2 or len(usable) < 2:
         return []
     runs: list[int] = []
     run = 0
     for i in range(1, len(labels)):
-        if is_tape_flip(labels[i - 1], labels[i]):
+        if _breadth_tape_flip_at(usable, labels, i):
             run += 1
         elif run:
             runs.append(run)
@@ -43566,6 +43685,32 @@ def _breadth_tape_flip_run_lengths(labels: list[str]) -> list[int]:
     if run:
         runs.append(run)
     return runs
+
+
+def _breadth_tape_flip_runs_from_rows(
+    rows: list[dict[str, Any]],
+    *,
+    through_day: str | None = None,
+    dual_min_pct: float = DEFAULT_DUAL_ADVANCE_MIN_PCT,
+    strong_pct: float = DEFAULT_TAPE_SPLIT_STRONG_PCT,
+    weak_pct: float = DEFAULT_TAPE_SPLIT_WEAK_PCT,
+    risk_off_max_pct: float = DEFAULT_RISK_OFF_MAX_PCT,
+) -> list[int] | None:
+    """Flip-run lengths for usable rows, or ``None`` when through_day missing."""
+    usable = _breadth_tape_usable_rows(rows, through_day=through_day)
+    if usable is None:
+        return None
+    labels = [
+        _row_tape_label(
+            r,
+            dual_min_pct=dual_min_pct,
+            strong_pct=strong_pct,
+            weak_pct=weak_pct,
+            risk_off_max_pct=risk_off_max_pct,
+        )
+        for r in usable
+    ]
+    return _breadth_tape_flip_run_lengths(usable, labels)
 
 
 def breadth_tape_flip_max_streak(
@@ -43581,9 +43726,9 @@ def breadth_tape_flip_max_streak(
 
     StockBee peak chop: ending flip streak = storm now; max flip streak = worst
     storm in the window (pairs with flip dens / days-since settle). 0 when no
-    flips (or fewer than two known labels).
+    flips (or fewer than two known labels). Session gaps break runs.
     """
-    labels = _breadth_tape_labels(
+    runs = _breadth_tape_flip_runs_from_rows(
         rows,
         through_day=through_day,
         dual_min_pct=dual_min_pct,
@@ -43591,9 +43736,8 @@ def breadth_tape_flip_max_streak(
         weak_pct=weak_pct,
         risk_off_max_pct=risk_off_max_pct,
     )
-    if labels is None:
+    if runs is None:
         return 0
-    runs = _breadth_tape_flip_run_lengths(labels)
     return max(runs) if runs else 0
 
 
@@ -43612,7 +43756,7 @@ def breadth_tape_flip_mean_streak(
     average storm size across runs (pairs with flip dens / days-since settle).
     ``None`` when no flip runs (or fewer than two known labels).
     """
-    labels = _breadth_tape_labels(
+    runs = _breadth_tape_flip_runs_from_rows(
         rows,
         through_day=through_day,
         dual_min_pct=dual_min_pct,
@@ -43620,10 +43764,7 @@ def breadth_tape_flip_mean_streak(
         weak_pct=weak_pct,
         risk_off_max_pct=risk_off_max_pct,
     )
-    if labels is None:
-        return None
-    runs = _breadth_tape_flip_run_lengths(labels)
-    if not runs:
+    if runs is None or not runs:
         return None
     return sum(runs) / len(runs)
 
@@ -43643,7 +43784,7 @@ def breadth_tape_flip_median_streak(
     resists that (pairs with avg / max / ending streak). ``None`` when no flip
     runs (or fewer than two known labels).
     """
-    labels = _breadth_tape_labels(
+    runs = _breadth_tape_flip_runs_from_rows(
         rows,
         through_day=through_day,
         dual_min_pct=dual_min_pct,
@@ -43651,10 +43792,7 @@ def breadth_tape_flip_median_streak(
         weak_pct=weak_pct,
         risk_off_max_pct=risk_off_max_pct,
     )
-    if labels is None:
-        return None
-    runs = _breadth_tape_flip_run_lengths(labels)
-    if not runs:
+    if runs is None or not runs:
         return None
     ordered = sorted(runs)
     n = len(ordered)
@@ -43679,7 +43817,7 @@ def breadth_tape_flip_min_streak(
     (pairs with avg / med when storms vary). 0 when no flips (or fewer than two
     known labels).
     """
-    labels = _breadth_tape_labels(
+    runs = _breadth_tape_flip_runs_from_rows(
         rows,
         through_day=through_day,
         dual_min_pct=dual_min_pct,
@@ -43687,10 +43825,9 @@ def breadth_tape_flip_min_streak(
         weak_pct=weak_pct,
         risk_off_max_pct=risk_off_max_pct,
     )
-    if labels is None:
+    if runs is None or not runs:
         return 0
-    runs = _breadth_tape_flip_run_lengths(labels)
-    return min(runs) if runs else 0
+    return min(runs)
 
 
 def breadth_tape_flip_stdev_streak(
@@ -43708,7 +43845,7 @@ def breadth_tape_flip_stdev_streak(
     how uneven storm sizes are (sample n−1). ``None`` when fewer than two flip
     runs (or fewer than two known labels).
     """
-    labels = _breadth_tape_labels(
+    runs = _breadth_tape_flip_runs_from_rows(
         rows,
         through_day=through_day,
         dual_min_pct=dual_min_pct,
@@ -43716,10 +43853,7 @@ def breadth_tape_flip_stdev_streak(
         weak_pct=weak_pct,
         risk_off_max_pct=risk_off_max_pct,
     )
-    if labels is None:
-        return None
-    runs = _breadth_tape_flip_run_lengths(labels)
-    if len(runs) < 2:
+    if runs is None or len(runs) < 2:
         return None
     mean = sum(runs) / len(runs)
     var = sum((r - mean) ** 2 for r in runs) / (len(runs) - 1)
@@ -43773,7 +43907,7 @@ def breadth_tape_flip_run_count(
     risk_off_max_pct: float = DEFAULT_RISK_OFF_MAX_PCT,
 ) -> int:
     """Number of distinct consecutive flip runs in history. Display only."""
-    labels = _breadth_tape_labels(
+    runs = _breadth_tape_flip_runs_from_rows(
         rows,
         through_day=through_day,
         dual_min_pct=dual_min_pct,
@@ -43781,9 +43915,9 @@ def breadth_tape_flip_run_count(
         weak_pct=weak_pct,
         risk_off_max_pct=risk_off_max_pct,
     )
-    if labels is None:
+    if runs is None:
         return 0
-    return len(_breadth_tape_flip_run_lengths(labels))
+    return len(runs)
 
 
 # Flip-run σ / CV warn floor — matches Window A loss-streak wide σ (≥2).
@@ -44342,7 +44476,9 @@ def build_breadth_tape_summary(
     mixed_n = 0
     flip_n = 0
     pair_n = 0
+    history_gaps = 0
     prev_label_for_flip = ""
+    prev_row_for_flip: dict[str, Any] | None = None
     latest_dual = False
     latest_split = False
     latest_risk_off = False
@@ -44362,11 +44498,16 @@ def build_breadth_tape_summary(
             weak_pct=weak_pct,
             risk_off_max_pct=risk_off_max_pct,
         )
-        if str(prev_label_for_flip or "").strip() and str(label or "").strip():
-            pair_n += 1
-            if is_tape_flip(prev_label_for_flip, label):
-                flip_n += 1
+        if prev_row_for_flip is not None:
+            if breadth_rows_session_adjacent(prev_row_for_flip, r):
+                if str(prev_label_for_flip or "").strip() and str(label or "").strip():
+                    pair_n += 1
+                    if is_tape_flip(prev_label_for_flip, label):
+                        flip_n += 1
+            else:
+                history_gaps += 1
         prev_label_for_flip = label
+        prev_row_for_flip = r
         latest_label = label
         if dual:
             dual_n += 1
@@ -44410,6 +44551,7 @@ def build_breadth_tape_summary(
         "mixed_density_pct": None,
         "flip_n": 0,
         "pair_n": 0,
+        "history_gaps": 0,
         "flip_density_pct": None,
         "dual_streak": 0,
         "split_streak": 0,
@@ -44540,7 +44682,14 @@ def build_breadth_tape_summary(
         weak_pct=weak_pct,
         risk_off_max_pct=risk_off_max_pct,
     )
-    flip = is_tape_flip(prev_label, latest_label)
+    # xang1234 carry-predecessor / history gaps: only claim a live flip when
+    # the shown prior row is the next weekday session (not a catch-up neighbor).
+    usable_for_now = [r for r in rows if isinstance(r, dict)]
+    adjacent_now = (
+        len(usable_for_now) >= 2
+        and breadth_rows_session_adjacent(usable_for_now[-2], usable_for_now[-1])
+    )
+    flip = bool(adjacent_now and is_tape_flip(prev_label, latest_label))
     if latest_dual:
         tone = "up"
     elif latest_split or latest_risk_off:
@@ -44597,6 +44746,8 @@ def build_breadth_tape_summary(
         and days_since_tape_flip > 0
     ):
         bits.append(f"{days_since_tape_flip}d since flip")
+    if history_gaps > 0:
+        bits.append(f"history gaps · {history_gaps}")
     # Distribution bits live on chop_line (Breadth details), not primary line.
     chop_bits = format_flip_run_chop_bits(
         flip_streak=flip_streak,
@@ -44645,6 +44796,7 @@ def build_breadth_tape_summary(
         "mixed_density_pct": mixed_density,
         "flip_n": flip_n,
         "pair_n": pair_n,
+        "history_gaps": history_gaps,
         "flip_density_pct": flip_density,
         "dual_streak": dual_streak,
         "split_streak": split_streak,
@@ -44737,12 +44889,15 @@ def _annotate_scan_history(
         row["meta_scan_day"] = str(meta.get("scan_day") or "")
         out.append(row)
     # Second pass: prior-day tape + flip (needs chronological neighbors).
+    # xang1234 history gaps: only mark tape_flip on session-adjacent pairs.
     for i, row in enumerate(out):
         prev = out[i - 1] if i > 0 else None
         prev_label = str((prev or {}).get("tape_label") or "").strip()
         curr_label = str(row.get("tape_label") or "").strip()
         row["prev_tape_label"] = prev_label
-        row["tape_flip"] = is_tape_flip(prev_label, curr_label)
+        adjacent = breadth_rows_session_adjacent(prev, row)
+        row["history_gap"] = bool(prev is not None and not adjacent)
+        row["tape_flip"] = bool(adjacent and is_tape_flip(prev_label, curr_label))
     return out
 
 
