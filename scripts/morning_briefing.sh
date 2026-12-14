@@ -50,6 +50,29 @@ mkdir -p "$ROOT/docs/history"
     echo "_No watchdog status._"
   fi
   echo
+  # FinRobot / portfolio AI / xang1234: calm HTTP alone cannot hide /health
+  # ledger·LLM·Debate·realized·thin shards that healthcheck/watchdog/smoke
+  # already speak via openbb_health_honesty (peer; morning review surface).
+  echo "## OpenBB /health honesty"
+  echo
+  echo '```'
+  _obb_base="${OPENBB_BACKEND_URL:-http://127.0.0.1:7779}"
+  _health_body="$(mktemp)"
+  _health_code="$(curl -sS -o "$_health_body" -w "%{http_code}" --max-time 5 "${_obb_base}/health" 2>/dev/null || echo "000")"
+  if [[ "$_health_code" == "200" ]]; then
+    _honesty="$(python3 -m stock_checker.openbb_health_honesty <"$_health_body" 2>/dev/null || true)"
+    if [[ -n "${_honesty}" ]]; then
+      echo "HTTP ${_health_code}"
+      printf '%s\n' "${_honesty}"
+    else
+      echo "OK openbb HTTP ${_health_code} · quiet"
+    fi
+  else
+    echo "openbb /health unreachable · HTTP ${_health_code:-000}"
+  fi
+  rm -f "$_health_body"
+  echo '```'
+  echo
   echo "## Paper book"
   echo
   if [[ -f data/portfolio.json ]]; then

@@ -73,12 +73,13 @@ docker run --rm --network host ai-stock-checker \
   python3 -m stock_checker.cli backtest AAPL -p 1y
 
 # Docs / health hygiene (healthcheck + overnight watchdog + Connections
-# preflight + desk smoke WARN/FAIL OpenBB /health honesty: thin
-# trades/holdings, thin realized, Debate unavailable, last-known LLM,
-# damaged ledger — HTTP 200 alone is not enough)
+# preflight + desk smoke + morning briefing WARN/FAIL OpenBB /health
+# honesty: thin trades/holdings, thin realized, Debate unavailable,
+# last-known LLM, damaged ledger — HTTP 200 alone is not enough)
 ./scripts/healthcheck.sh
 ./scripts/openbb_connection_check.sh
 ./scripts/smoke_desk_http.sh
+./scripts/morning_briefing.sh
 ./scripts/docs_weekly_check.sh
 ```
 

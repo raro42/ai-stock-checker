@@ -1,6 +1,7 @@
-"""OpenBB /health honesty lines for host healthcheck + watchdog (stdlib).
+"""OpenBB /health honesty lines for host ops + morning briefing (stdlib).
 
 Covers ledger FAIL, thin trades/holdings/shards, LLM, Debate, realized.
+Used by healthcheck, watchdog, Connections, desk smoke, morning briefing.
 """
 
 from __future__ import annotations

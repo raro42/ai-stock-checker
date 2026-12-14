@@ -6,9 +6,9 @@ realized closes that ``/health`` already names (FinRobot / portfolio AI /
 xang1234 claim honesty).
 
 Used by ``scripts/healthcheck.sh``, ``scripts/watchdog.sh``,
-``scripts/openbb_connection_check.sh``, and ``scripts/smoke_desk_http.sh``.
-Stdlib only — host scripts must not import numpy/desk. Display/ops only;
-not an entry gate.
+``scripts/openbb_connection_check.sh``, ``scripts/smoke_desk_http.sh``,
+and ``scripts/morning_briefing.sh``. Stdlib only — host scripts must not
+import numpy/desk. Display/ops only; not an entry gate.
 """
 
 from __future__ import annotations
