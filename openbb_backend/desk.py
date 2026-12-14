@@ -35188,6 +35188,53 @@ def _debate_confidence_bits(confidence: str) -> tuple[str, bool]:
 # (LAYA / AI-mode clip peers).
 AI_DEBATE_LINE_CHARS = 96
 
+# Dead-LLM row ownership of the validate ring (contentful + unavailable).
+# Absolute ``N unavailable`` alone hid whether skips own half/most of Ideas.
+AI_DEBATE_UNAVAILABLE_SHARE_HOT = 50.0
+AI_DEBATE_UNAVAILABLE_SHARE_QUIET = 25.0
+
+
+def ai_debate_unavailable_share(
+    unavailable: Any,
+    ring_n: Any,
+) -> tuple[float | None, str, bool]:
+    """Ownership of dead-LLM rows among contentful+unavailable ring events.
+
+    Returns ``(pct, severity, warn)``. hot ≥50 · quiet ≤25 · mid % only.
+    Bool / non-finite refuse. Absolute ``N unavailable`` alone hid whether
+    skips own half/most of the Ideas ring — portfolio AI count≠share +
+    FinRobot llm_probe after debate glance spoke unavailable. Display only;
+    not a gate.
+    """
+    from stock_checker.technical_indicators import coerce_nonneg_int
+
+    skips = coerce_nonneg_int(unavailable)
+    ring = coerce_nonneg_int(ring_n)
+    if skips is None or ring is None:
+        return None, "", False
+    u = int(skips)
+    n = int(ring)
+    if u <= 0 or n <= 0:
+        return None, "", False
+    if u > n:
+        u = n
+    pct = round(100.0 * u / n)
+    if pct >= AI_DEBATE_UNAVAILABLE_SHARE_HOT:
+        return float(pct), "hot", True
+    if pct <= AI_DEBATE_UNAVAILABLE_SHARE_QUIET:
+        return float(pct), "quiet", False
+    return float(pct), "", False
+
+
+def ai_debate_unavailable_share_suffix(unavailable: Any, ring_n: Any) -> str:
+    """`` · hot|quiet · N%`` when unavailable share already spoke."""
+    pct, severity, _warn = ai_debate_unavailable_share(unavailable, ring_n)
+    if pct is None:
+        return ""
+    if severity:
+        return f" · {severity} · {int(pct)}%"
+    return f" · {int(pct)}%"
+
 
 def _coerce_ai_debate_line_chars(
     value: object, default: int = AI_DEBATE_LINE_CHARS
@@ -35348,14 +35395,24 @@ def build_ai_debate_glance(
         "sample_gap": "",
         "latest_confidence": "",
         "latest_at": "",
+        "unavailable_share_pct": None,
+        "unavailable_share_severity": "",
+        "unavailable_share_warn": False,
+        "ring_n": 0,
     }
     if count <= 0:
         if unavailable > 0:
+            ring_n = unavailable
+            share_pct, share_sev, share_warn = ai_debate_unavailable_share(
+                unavailable, ring_n
+            )
+            share_sfx = ai_debate_unavailable_share_suffix(unavailable, ring_n)
             return {
                 "ready": True,
                 "tone": "aging",
                 "line": (
-                    f"{unavailable} unavailable · Ideas · no contentful debates"
+                    f"{unavailable} unavailable{share_sfx}"
+                    f" · Ideas · no contentful debates"
                 ),
                 "count": 0,
                 "buy": 0,
@@ -35366,6 +35423,10 @@ def build_ai_debate_glance(
                 "latest_symbol": "",
                 "latest_action": "",
                 **empty_fresh,
+                "unavailable_share_pct": share_pct,
+                "unavailable_share_severity": share_sev,
+                "unavailable_share_warn": share_warn,
+                "ring_n": ring_n,
             }
         return {
             "ready": True,
@@ -35859,8 +35920,19 @@ def build_ai_debate_glance(
     bits = [f"{count} debates", f"{buy} BUY", f"{hold} HOLD", f"{sell} SELL"]
     # FinRobot: skipped dead-LLM rows after refuse-as-contentful — calm
     # BUY/HOLD/SELL alone cannot hide ring unavailability (Ideas still lists).
+    # Absolute N alone hid ownership — speak hot|quiet · P% of ring.
+    ring_n = count + unavailable
+    unavail_share_pct, unavail_share_sev, unavail_share_warn = (
+        ai_debate_unavailable_share(unavailable, ring_n)
+        if unavailable > 0
+        else (None, "", False)
+    )
     if unavailable:
-        bits.append(f"{unavailable} unavailable")
+        unavail_bit = f"{unavailable} unavailable"
+        share_sfx = ai_debate_unavailable_share_suffix(unavailable, ring_n)
+        if share_sfx:
+            unavail_bit = f"{unavail_bit}{share_sfx}"
+        bits.append(unavail_bit)
     (
         sample_lead,
         sample_lead_name,
@@ -35990,6 +36062,7 @@ def build_ai_debate_glance(
         freshness == "aging"
         or clash_tone == "aging"
         or unavailable > 0
+        or unavail_share_warn
         or debate_vs_cash_clock_clash_warn
         or debate_peer_cash_clock_clash_warn
         or debate_vs_soft_clock_clash_warn
@@ -36023,6 +36096,10 @@ def build_ai_debate_glance(
         "sell": sell,
         "gated": gated,
         "unavailable": unavailable,
+        "unavailable_share_pct": unavail_share_pct,
+        "unavailable_share_severity": unavail_share_sev,
+        "unavailable_share_warn": unavail_share_warn,
+        "ring_n": ring_n,
         "latest_symbol": sym,
         "latest_action": action,
         "age_sec": age_sec,

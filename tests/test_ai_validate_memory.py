@@ -193,6 +193,12 @@ def test_unavailable_refused_as_contentful_debate_marks(tmp_path: Path) -> None:
     assert glance["count"] == 1
     assert glance["unavailable"] == 2
     assert "2 unavailable" in glance["line"]
+    # count≠share: 2/3 ring → hot · 67% (absolute 2 alone hid majority).
+    assert glance["ring_n"] == 3
+    assert glance["unavailable_share_pct"] == 67.0
+    assert glance["unavailable_share_severity"] == "hot"
+    assert glance["unavailable_share_warn"] is True
+    assert "hot · 67%" in glance["line"]
     assert glance["tone"] == "aging"
 
     # Ideas still surfaces unavailable rows (labeled in template).
@@ -220,8 +226,38 @@ def test_ai_debate_glance_all_unavailable_not_empty(tmp_path: Path) -> None:
     assert g["unavailable"] == 1
     assert g["tone"] == "aging"
     assert "1 unavailable" in g["line"]
+    assert g["ring_n"] == 1
+    assert g["unavailable_share_pct"] == 100.0
+    assert g["unavailable_share_severity"] == "hot"
+    assert "hot · 100%" in g["line"]
     assert "no contentful" in g["line"].lower()
     assert "empty" not in g["line"].lower()
+
+
+def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
+    """portfolio AI count≠share + FinRobot: quiet band + bool refuse."""
+    from openbb_backend.desk import (
+        ai_debate_unavailable_share,
+        ai_debate_unavailable_share_suffix,
+    )
+
+    pct, sev, warn = ai_debate_unavailable_share(1, 8)
+    assert pct == 12.0
+    assert sev == "quiet"
+    assert warn is False
+    assert ai_debate_unavailable_share_suffix(1, 8) == " · quiet · 12%"
+
+    # Mid band: 3/8 = 38% — % only, no severity.
+    pct, sev, warn = ai_debate_unavailable_share(3, 8)
+    assert pct == 38.0
+    assert sev == ""
+    assert warn is False
+    assert ai_debate_unavailable_share_suffix(3, 8) == " · 38%"
+
+    # Bool refuse — True→1 must not invent 100% ownership.
+    assert ai_debate_unavailable_share(True, 4) == (None, "", False)
+    assert ai_debate_unavailable_share(1, True) == (None, "", False)
+    assert ai_debate_unavailable_share_suffix(True, 4) == ""
 
 
 def test_record_ai_validate_writes_utf8(tmp_path: Path, monkeypatch) -> None:
@@ -427,6 +463,8 @@ def test_build_ai_debate_glance_empty(tmp_path: Path) -> None:
     assert g["ready"] is True
     assert g["count"] == 0
     assert g["unavailable"] == 0
+    assert g["unavailable_share_pct"] is None
+    assert g["ring_n"] == 0
     assert g["tone"] == "empty"
     assert "empty" in g["line"].lower() or "No validate" in g["line"]
     assert g["freshness"] == ""
