@@ -1,9 +1,9 @@
 """Speak OpenBB ``/health`` warn fields for host healthcheck + watchdog.
 
 HTTP 200 + ``ok: true`` must not hide ledger damage, thin trades/holdings
-shards, last-known LLM death, Debate unavailable ownership, or thin
-realized closes that ``/health`` already names (FinRobot / portfolio AI /
-xang1234 claim honesty).
+(+ skipped vs usable remainder), shards, last-known LLM death, Debate
+unavailable ownership, or thin realized closes that ``/health`` already
+names (FinRobot / portfolio AI / xang1234 claim honesty).
 
 Used by ``scripts/healthcheck.sh``, ``scripts/watchdog.sh``,
 ``scripts/openbb_connection_check.sh``, ``scripts/smoke_desk_http.sh``,
@@ -66,6 +66,39 @@ def _holdings_skipped_sides(h: dict[str, Any]) -> str:
     return f"usable {louder:g}% · skipped {quieter:g}%"
 
 
+def _holdings_vs_usable(h: dict[str, Any], *, skipped: int) -> str:
+    """Usable remainder when skipped share already spoke (Mode A vs-ready peer).
+
+    Absolute ``K skipped · hot · P%`` alone hid whether open-lot claims still
+    have usable peers — ``/health`` already stamps ``holdings_usable`` /
+    ``holdings_usable_share_*``. Bool invent refuse on usable count.
+    """
+    if skipped <= 0:
+        return ""
+    usable = _nonneg_int(h.get("holdings_usable"))
+    # All-skipped still speaks vs 0 when share meta is present (desk peer).
+    # Missing usable field + no severity/pct → stay quiet (legacy bodies).
+    sev = str(h.get("holdings_usable_share_severity") or "").strip()
+    pct = _finite_pct(h.get("holdings_usable_share_pct"))
+    if (
+        usable == 0
+        and "holdings_usable" not in h
+        and not sev
+        and pct is None
+    ):
+        return ""
+    if sev and pct is not None:
+        return f"vs {usable} usable · {sev} · {pct:g}%"
+    if pct is not None:
+        return f"vs {usable} usable · {pct:g}%"
+    if sev:
+        return f"vs {usable} usable · {sev}"
+    # Count alone when share meta absent but usable field was stamped.
+    if "holdings_usable" in h:
+        return f"vs {usable} usable"
+    return ""
+
+
 def format_openbb_health_honesty(
     h: Any,
 ) -> list[tuple[str, str]]:
@@ -103,6 +136,9 @@ def format_openbb_health_honesty(
             bit += f" · {sev}"
         elif pct is not None:
             bit += f" · {pct:g}%"
+        vs_usable = _holdings_vs_usable(h, skipped=skipped)
+        if vs_usable and vs_usable not in bit:
+            bit += f" · {vs_usable}"
         sides = _holdings_skipped_sides(h)
         if sides:
             bit += f" · sides {sides}"

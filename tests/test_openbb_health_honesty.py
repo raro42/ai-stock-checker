@@ -1,7 +1,8 @@
 """OpenBB /health honesty lines for host ops + morning briefing (stdlib).
 
-Covers ledger FAIL, thin trades/holdings/shards, LLM, Debate, realized.
-Used by healthcheck, watchdog, Connections, desk smoke, morning briefing.
+Covers ledger FAIL, thin trades/holdings (+ skipped vs usable) /shards,
+LLM, Debate, realized. Used by healthcheck, watchdog, Connections, desk
+smoke, morning briefing, overnight keep-alive.
 """
 
 from __future__ import annotations
@@ -55,6 +56,9 @@ def test_thin_holdings_warns_with_skipped_sides() -> None:
             "holdings_skipped": 3,
             "holdings_skipped_share_severity": "hot",
             "holdings_skipped_share_pct": 75.0,
+            "holdings_usable": 1,
+            "holdings_usable_share_severity": "thin",
+            "holdings_usable_share_pct": 25.0,
             "holdings_skipped_vs_usable_delta_lead": "skipped",
             "holdings_skipped_vs_usable_delta_lead_size_louder_pct": 75.0,
             "holdings_skipped_vs_usable_delta_lead_size_quieter_pct": 25.0,
@@ -65,7 +69,42 @@ def test_thin_holdings_warns_with_skipped_sides() -> None:
     assert "holdings_status=thin" in lines[0][1]
     assert "3 skipped" in lines[0][1]
     assert "hot · 75%" in lines[0][1]
+    assert "vs 1 usable · thin · 25%" in lines[0][1]
     assert "skipped 75% · usable 25%" in lines[0][1]
+
+
+def test_thin_holdings_vs_usable_all_skipped() -> None:
+    # Absolute skipped alone hid empty usable remainder (Mode A vs 0 ready peer).
+    lines = format_openbb_health_honesty(
+        {
+            "holdings_status": "thin",
+            "holdings_skipped": 2,
+            "holdings_skipped_share_severity": "hot",
+            "holdings_skipped_share_pct": 100.0,
+            "holdings_usable": 0,
+            "holdings_usable_share_severity": "thin",
+            "holdings_usable_share_pct": 0.0,
+        }
+    )
+    assert len(lines) == 1
+    assert "vs 0 usable · thin · 0%" in lines[0][1]
+
+
+def test_bool_holdings_usable_refused() -> None:
+    # True must not invent “vs 1 usable”.
+    lines = format_openbb_health_honesty(
+        {
+            "holdings_status": "thin",
+            "holdings_skipped": 2,
+            "holdings_skipped_share_pct": 100.0,
+            "holdings_usable": True,
+            "holdings_usable_share_pct": 0.0,
+            "holdings_usable_share_severity": "thin",
+        }
+    )
+    assert len(lines) == 1
+    assert "vs 0 usable · thin · 0%" in lines[0][1]
+    assert "vs 1 usable" not in lines[0][1]
 
 
 def test_bool_holdings_skipped_refused() -> None:
