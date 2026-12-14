@@ -92,9 +92,9 @@ check_ollama() {
 
 check_openbb_http() {
   # FinRobot / portfolio AI / xang1234: HTTP 200 alone cannot hide /health
-  # honesty (ledger damage, last-known LLM, Debate unavailable, thin realized).
-  # Restart only when liveness fails — honesty WARN/FAIL stays speak-only
-  # (damaged ledger is not fixed by bouncing the container).
+  # honesty (ledger damage, thin trades/holdings, last-known LLM, Debate
+  # unavailable, thin realized). Restart only when liveness fails — honesty
+  # WARN/FAIL stays speak-only (damaged ledger is not fixed by bouncing).
   local _health_json _hline
   _health_json="$(curl -sf --max-time 3 "http://127.0.0.1:7779/health" 2>/dev/null || true)"
   if [[ -n "${_health_json}" ]]; then

@@ -1,4 +1,7 @@
-"""OpenBB /health honesty lines for host healthcheck + watchdog (stdlib)."""
+"""OpenBB /health honesty lines for host healthcheck + watchdog (stdlib).
+
+Covers ledger FAIL, thin trades/holdings/shards, LLM, Debate, realized.
+"""
 
 from __future__ import annotations
 
@@ -11,6 +14,9 @@ def test_quiet_ok_health_stays_silent() -> None:
             "ok": True,
             "ledger_status": "ok",
             "trades_status": "ok",
+            "holdings_status": "ok",
+            "thin_shards": "",
+            "thin_shards_warn": False,
             "ai_mode": "validate",
             "llm_unreachable": "",
             "debate": "2 BUY · 1 HOLD",
@@ -31,6 +37,72 @@ def test_missing_trades_warns() -> None:
         {"ledger_status": "ok", "trades_status": "missing"}
     )
     assert lines == [("WARN", "openbb trades_status=missing")]
+
+
+def test_thin_trades_warns() -> None:
+    lines = format_openbb_health_honesty(
+        {"ledger_status": "ok", "trades_status": "thin"}
+    )
+    assert lines == [("WARN", "openbb trades_status=thin")]
+
+
+def test_thin_holdings_warns_with_skipped_sides() -> None:
+    lines = format_openbb_health_honesty(
+        {
+            "ledger_status": "ok",
+            "holdings_status": "thin",
+            "holdings_skipped": 3,
+            "holdings_skipped_share_severity": "hot",
+            "holdings_skipped_share_pct": 75.0,
+            "holdings_skipped_vs_usable_delta_lead": "skipped",
+            "holdings_skipped_vs_usable_delta_lead_size_louder_pct": 75.0,
+            "holdings_skipped_vs_usable_delta_lead_size_quieter_pct": 25.0,
+        }
+    )
+    assert len(lines) == 1
+    assert lines[0][0] == "WARN"
+    assert "holdings_status=thin" in lines[0][1]
+    assert "3 skipped" in lines[0][1]
+    assert "hot · 75%" in lines[0][1]
+    assert "skipped 75% · usable 25%" in lines[0][1]
+
+
+def test_bool_holdings_skipped_refused() -> None:
+    # True must not invent “1 skipped” or unlock thin without status.
+    assert (
+        format_openbb_health_honesty(
+            {"holdings_status": "ok", "holdings_skipped": True}
+        )
+        == []
+    )
+    lines = format_openbb_health_honesty(
+        {"holdings_status": "thin", "holdings_skipped": True}
+    )
+    assert lines == [("WARN", "openbb holdings_status=thin")]
+
+
+def test_thin_shards_warn_speaks_mood() -> None:
+    lines = format_openbb_health_honesty(
+        {
+            "thin_shards": "thin shards align · both thin · hot · 2/2",
+            "thin_shards_warn": True,
+            "thin_shards_vs_ok_delta_lead": "thin",
+        }
+    )
+    assert len(lines) == 1
+    assert lines[0][0] == "WARN"
+    assert "both thin" in lines[0][1]
+    assert "lead thin" in lines[0][1]
+    # Truthy non-True must not invent a warn.
+    assert (
+        format_openbb_health_honesty(
+            {
+                "thin_shards": "thin shards align · both thin",
+                "thin_shards_warn": 1,
+            }
+        )
+        == []
+    )
 
 
 def test_llm_unreachable_warns_unless_ai_off() -> None:

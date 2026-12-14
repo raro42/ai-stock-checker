@@ -1,8 +1,9 @@
 """Speak OpenBB ``/health`` warn fields for host healthcheck + watchdog.
 
-HTTP 200 + ``ok: true`` must not hide ledger damage, last-known LLM death,
-Debate unavailable ownership, or thin realized closes that ``/health``
-already names (FinRobot / portfolio AI / xang1234 claim honesty).
+HTTP 200 + ``ok: true`` must not hide ledger damage, thin trades/holdings
+shards, last-known LLM death, Debate unavailable ownership, or thin
+realized closes that ``/health`` already names (FinRobot / portfolio AI /
+xang1234 claim honesty).
 
 Used by ``scripts/healthcheck.sh`` and ``scripts/watchdog.sh``. Stdlib
 only — host scripts must not import numpy/desk. Display/ops only; not an
@@ -33,15 +34,45 @@ def _nonneg_int(raw: Any) -> int:
     return n if n > 0 else 0
 
 
+def _finite_pct(raw: Any) -> float | None:
+    if isinstance(raw, bool) or raw is None:
+        return None
+    try:
+        v = float(raw)
+    except (TypeError, ValueError):
+        return None
+    if v != v:  # NaN
+        return None
+    return v
+
+
+def _holdings_skipped_sides(h: dict[str, Any]) -> str:
+    """Named skipped|usable sides from /health louder/quieter pcts."""
+    lead = str(h.get("holdings_skipped_vs_usable_delta_lead") or "").strip().casefold()
+    louder = _finite_pct(
+        h.get("holdings_skipped_vs_usable_delta_lead_size_louder_pct")
+    )
+    quieter = _finite_pct(
+        h.get("holdings_skipped_vs_usable_delta_lead_size_quieter_pct")
+    )
+    if lead not in {"skipped", "usable"} or louder is None or quieter is None:
+        return ""
+    if quieter <= 0:
+        return ""
+    if lead == "skipped":
+        return f"skipped {louder:g}% · usable {quieter:g}%"
+    return f"usable {louder:g}% · skipped {quieter:g}%"
+
+
 def format_openbb_health_honesty(
     h: Any,
 ) -> list[tuple[str, str]]:
     """Return ``(WARN|FAIL, message)`` lines from an OpenBB ``/health`` body.
 
-    FAIL only for unusable ledger shells. Thin realized / dead LLM /
-    Debate unavailable stay WARN so overnight ``HEALTH OK`` still means
-    the stack is up — while friends see the honesty ``/health`` already
-    stamped. Refuse bool invent on counts.
+    FAIL only for unusable ledger shells. Thin trades/holdings / realized /
+    dead LLM / Debate unavailable stay WARN so overnight ``HEALTH OK``
+    still means the stack is up — while friends see the honesty ``/health``
+    already stamped. Refuse bool invent on counts.
     """
     if not isinstance(h, dict):
         return [("WARN", "openbb /health body unreadable")]
@@ -53,8 +84,42 @@ def format_openbb_health_honesty(
         out.append(("FAIL", f"openbb ledger_status={ledger}"))
 
     trades = str(h.get("trades_status") or "").strip().casefold()
-    if trades in {"missing", "damaged"}:
+    if trades in {"missing", "damaged", "thin"}:
         out.append(("WARN", f"openbb trades_status={trades}"))
+
+    holdings = str(h.get("holdings_status") or "").strip().casefold()
+    if holdings == "thin":
+        skipped = _nonneg_int(h.get("holdings_skipped"))
+        bit = "openbb holdings_status=thin"
+        if skipped:
+            bit += f" · {skipped} skipped"
+        sev = str(h.get("holdings_skipped_share_severity") or "").strip()
+        pct = _finite_pct(h.get("holdings_skipped_share_pct"))
+        if sev and pct is not None:
+            bit += f" · {sev} · {pct:g}%"
+        elif sev:
+            bit += f" · {sev}"
+        elif pct is not None:
+            bit += f" · {pct:g}%"
+        sides = _holdings_skipped_sides(h)
+        if sides:
+            bit += f" · sides {sides}"
+        out.append(("WARN", _clip(bit)))
+    elif holdings in {"missing", "damaged"}:
+        # Mirror ledger when holdings map the unusable shell (Mode A peer).
+        out.append(("WARN", f"openbb holdings_status={holdings}"))
+
+    thin_shards = str(h.get("thin_shards") or "").strip()
+    # Absolute dual-shard mood already on /health; size nests deferred.
+    # Refuse bool invent: only True warn flag (not truthy 1/"yes").
+    if thin_shards and h.get("thin_shards_warn") is True:
+        lead = str(h.get("thin_shards_vs_ok_delta_lead") or "").strip()
+        bit = f"openbb {thin_shards}"
+        # Lead name may already appear inside the mood bit ("both thin");
+        # only skip when the explicit ``· lead …`` tag is present.
+        if lead and f"· lead {lead}" not in bit:
+            bit += f" · lead {lead}"
+        out.append(("WARN", _clip(bit)))
 
     ai_mode = str(h.get("ai_mode") or "").strip().casefold()
     unreachable = str(h.get("llm_unreachable") or "").strip()
