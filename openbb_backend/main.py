@@ -503,6 +503,22 @@ def _widget_thin_shards_label(account_id: str) -> str | None:
     return bit or None
 
 
+def _widget_ai_unreachable_label() -> str | None:
+    """Warn label when last-known LLM is unreachable (FinRobot peer).
+
+    Markdown / health / Charts / opportunities already speak; a Workspace
+    ``/portfolio_table`` or ``/trades_table`` that only lists clean lots/fills
+    looks calm while Ops already named a dead Ollama. Same glance line as
+    ``/health`` ``ai`` (shared host memory — Mode A ``?account=`` does not
+    fork; ``ai_mode=off`` quiet). Display only; not a gate / not a live probe.
+    """
+    h = _widget_ai_health(DATA_DIR)
+    if not str(h.get("llm_unreachable") or "").strip():
+        return None
+    line = str(h.get("ai") or "").strip()
+    return line or None
+
+
 def _widget_positions_label(n_pos: int, n_skipped: int) -> str:
     """``Positions`` cell: ``N`` or ``N · K skipped · hot|quiet · P%``."""
     return positions_with_skipped_label(n_pos, n_skipped)
@@ -1055,13 +1071,20 @@ def portfolio_table(
     parity). When trades and/or holdings are ``thin``, also prepend the same
     thin-shards mood bit as ``/health`` / markdown ``Ledger shards:`` so a
     holdings table cannot hide dual vs sole partial (or look clean when only
-    trades are thin). Bool/gap lots still wipe as ``damaged ledger``.
+    trades are thin). FinRobot llm_probe: also prepend shared last-known LLM
+    class (``/health`` ``ai`` peer) so a calm holdings table cannot hide a
+    dead Ollama; ``ai_mode=off`` quiet; Mode A does not fork AI memory.
+    Bool/gap lots still wipe as ``damaged ledger``.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
     unusable = _widget_unusable_ledger_label(aid)
     if unusable:
-        return [_widget_portfolio_sentinel_row(unusable)]
+        out = [_widget_portfolio_sentinel_row(unusable)]
+        ai_label = _widget_ai_unreachable_label()
+        if ai_label:
+            out = [_widget_portfolio_sentinel_row(ai_label), *out]
+        return out
     ledger = _widget_ledger_dir(aid)
     portfolio = _load_json(ledger / "portfolio.json", {})
     holdings = portfolio.get("holdings") or {}
@@ -1098,6 +1121,9 @@ def portfolio_table(
     shards = _widget_thin_shards_label(aid)
     if shards:
         out = [_widget_portfolio_sentinel_row(shards), *out]
+    ai_label = _widget_ai_unreachable_label()
+    if ai_label:
+        out = [_widget_portfolio_sentinel_row(ai_label), *out]
     return out
 
 
@@ -1295,16 +1321,27 @@ def trades_table(
     markdown/health already warned. When trades and/or holdings are ``thin``,
     also prepend the same thin-shards mood bit as ``/health`` / markdown so a
     trades table cannot hide dual vs sole partial (or look clean when only
-    holdings are thin). Opportunities stays shared archive.
+    holdings are thin). FinRobot llm_probe: also prepend shared last-known LLM
+    class (``/health`` ``ai`` peer) so a calm fills table cannot hide a dead
+    Ollama; ``ai_mode=off`` quiet; Mode A does not fork AI memory.
+    Opportunities stays shared archive.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
     unusable = _widget_unusable_ledger_label(aid)
     if unusable:
-        return [_widget_trades_sentinel_row(unusable)]
+        out = [_widget_trades_sentinel_row(unusable)]
+        ai_label = _widget_ai_unreachable_label()
+        if ai_label:
+            out = [_widget_trades_sentinel_row(ai_label), *out]
+        return out
     trades_bad = _widget_unusable_trades_label(aid)
     if trades_bad:
-        return [_widget_trades_sentinel_row(trades_bad)]
+        out = [_widget_trades_sentinel_row(trades_bad)]
+        ai_label = _widget_ai_unreachable_label()
+        if ai_label:
+            out = [_widget_trades_sentinel_row(ai_label), *out]
+        return out
     rows = []
     for t in reversed(_load_trades(limit, account=aid)):
         if not isinstance(t, dict):
@@ -1332,6 +1369,9 @@ def trades_table(
     shards = _widget_thin_shards_label(aid)
     if shards:
         out = [_widget_trades_sentinel_row(shards), *out]
+    ai_label = _widget_ai_unreachable_label()
+    if ai_label:
+        out = [_widget_trades_sentinel_row(ai_label), *out]
     return out
 
 

@@ -1894,6 +1894,61 @@ def test_opportunities_markdown_speaks_last_known_llm_unreachable(
     assert "rules only" in off_md
 
 
+def test_openbb_table_widgets_speak_last_known_llm_unreachable(
+    tmp_path: Path, monkeypatch
+):
+    """FinRobot llm_probe: portfolio/trades tables prepend last-known LLM.
+
+    Markdown / health / Charts / opportunities already named unreachable; a
+    calm Workspace holdings or fills table must not hide a dead Ollama.
+    Shared host memory — named ?account= does not fork. ai_mode=off quiet.
+    """
+    from stock_checker.ai_validate_memory import record_ai_validate
+    from stock_checker.paper_accounts import ensure_account_ledger
+
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    (tmp_path / "trader_config.json").write_text(
+        json.dumps({"ai_mode": "validate", "ai_model": "gemma4:latest"}),
+        encoding="utf-8",
+    )
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "llm_unreachable": "auth",
+            "reasons": ["ollama_error:auth"],
+        },
+        symbol="AAPL",
+        kept=True,
+    )
+    hold = backend.portfolio_table()
+    assert hold
+    assert "unreachable · auth" in hold[0]["symbol"]
+    assert "last known" in hold[0]["symbol"]
+    assert hold[0]["quantity"] is None
+
+    fills = backend.trades_table()
+    assert fills
+    assert "unreachable · auth" in fills[0]["symbol"]
+    assert fills[0]["fill_ok"] is False
+
+    ensure_account_ledger(tmp_path, "anna")
+    named = backend.portfolio_table(account="anna")
+    assert "unreachable · auth" in named[0]["symbol"]
+
+    (tmp_path / "trader_config.json").write_text(
+        json.dumps({"ai_mode": "off"}),
+        encoding="utf-8",
+    )
+    off_hold = backend.portfolio_table()
+    assert all("unreachable" not in str(r.get("symbol") or "") for r in off_hold)
+    off_fills = backend.trades_table()
+    assert all("unreachable" not in str(r.get("symbol") or "") for r in off_fills)
+
+
 def test_openbb_widgets_mode_a_account_ledger_dual_path(
     tmp_path: Path, monkeypatch
 ):
