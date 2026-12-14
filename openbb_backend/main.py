@@ -50,6 +50,7 @@ from openbb_backend.desk import (
     realized_unreadable_vs_readable_delta,
     realized_unreadable_vs_readable_delta_lead,
     realized_unreadable_vs_readable_delta_lead_size,
+    realized_unreadable_vs_readable_delta_lead_size_sides,
     realized_unreadable_vs_readable_lean,
     scan_breadth_pulse_for_day,
     screener_zero_result_missing_share,
@@ -596,7 +597,9 @@ def _widget_realized_health(account_id: object = "") -> dict[str, Any]:
     (tradermonty short-income unresolved + portfolio AI speak-both-sides +
     xang1234 claim honesty). Missing/damaged trades stay on ``trades_status``.
     All-readable / no sells → ``realized_status=ok`` (quiet line). Partial →
-    ``thin`` + spoken bit + share cascade meta. All-unreadable → ``n/a``.
+    ``thin`` + spoken bit + share cascade meta (incl. named
+    ``unreadable|readable`` Δ lead size sides — Debate peer; anonymous
+    louder/quieter ≠ sleeve labels). All-unreadable → ``n/a``.
     Mode A ``?account=`` uses that ledger. Display only; not a gate.
     """
     quiet: dict[str, Any] = {
@@ -619,6 +622,7 @@ def _widget_realized_health(account_id: object = "") -> dict[str, Any]:
         "realized_unreadable_vs_readable_delta_lead_size": None,
         "realized_unreadable_vs_readable_delta_lead_size_louder_pct": None,
         "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": None,
+        "realized_unreadable_vs_readable_delta_lead_size_sides": "",
     }
     counts = _widget_realized_sell_counts(account_id)
     if counts is None:
@@ -657,6 +661,9 @@ def _widget_realized_health(account_id: object = "") -> dict[str, Any]:
             share_pct, read_pct, delta_lead=delta_lead
         )
     )
+    sides = realized_unreadable_vs_readable_delta_lead_size_sides(
+        share_pct, read_pct, delta_lead=delta_lead
+    )
     return {
         "realized_status": "thin",
         "realized": ("realized" + sfx).strip(),
@@ -677,6 +684,7 @@ def _widget_realized_health(account_id: object = "") -> dict[str, Any]:
         "realized_unreadable_vs_readable_delta_lead_size": size,
         "realized_unreadable_vs_readable_delta_lead_size_louder_pct": louder_pct,
         "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": quieter_pct,
+        "realized_unreadable_vs_readable_delta_lead_size_sides": sides,
     }
 
 

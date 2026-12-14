@@ -258,6 +258,10 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     assert (
         hot["realized_unreadable_vs_readable_delta_lead_size_quieter_pct"] == 25.0
     )
+    assert (
+        hot["realized_unreadable_vs_readable_delta_lead_size_sides"]
+        == "unreadable 75% · readable 25%"
+    )
     # All-readable stays silent on thin.
     quiet = build_fee_burn_glance(
         50.0, 10_000.0, realized_pnl=5.5, n_sells=1, n_readable=1

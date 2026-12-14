@@ -39153,6 +39153,7 @@ def build_fee_burn_glance(
         "realized_unreadable_vs_readable_delta_lead_size": None,
         "realized_unreadable_vs_readable_delta_lead_size_louder_pct": None,
         "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": None,
+        "realized_unreadable_vs_readable_delta_lead_size_sides": "",
     }
     # tradermonty #700/#655: refuse bool — True→€1 fees / €1 start / flat €1 P&L.
     # None fees = desk unreadable (fees_readable=False) — never invent calm
@@ -39205,6 +39206,7 @@ def build_fee_burn_glance(
             "realized_unreadable_vs_readable_delta_lead_size": None,
             "realized_unreadable_vs_readable_delta_lead_size_louder_pct": None,
             "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": None,
+            "realized_unreadable_vs_readable_delta_lead_size_sides": "",
         }
     init_v = float(initial)  # type: ignore[arg-type]
     if fees is None:
@@ -39240,6 +39242,7 @@ def build_fee_burn_glance(
             "realized_unreadable_vs_readable_delta_lead_size": None,
             "realized_unreadable_vs_readable_delta_lead_size_louder_pct": None,
             "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": None,
+            "realized_unreadable_vs_readable_delta_lead_size_sides": "",
         }
     if fee_v is None:
         return empty
@@ -39273,6 +39276,7 @@ def build_fee_burn_glance(
     delta_lead_size: float | None = None
     delta_lead_size_louder: float | None = None
     delta_lead_size_quieter: float | None = None
+    delta_lead_size_sides = ""
     if n_readable is not None and realized_v is not None:
         thin_sfx = realized_unreadable_suffix(n_sells, n_readable)
         share_pct, share_sev, share_warn = realized_unreadable_share(
@@ -39298,6 +39302,11 @@ def build_fee_burn_glance(
             delta_lead_size_quieter,
         ) = realized_unreadable_vs_readable_delta_lead_size(
             share_pct, readable_pct, delta_lead=delta_lead
+        )
+        delta_lead_size_sides = (
+            realized_unreadable_vs_readable_delta_lead_size_sides(
+                share_pct, readable_pct, delta_lead=delta_lead
+            )
         )
         if thin_sfx and not isinstance(n_sells, bool) and not isinstance(
             n_readable, bool
@@ -39385,6 +39394,9 @@ def build_fee_burn_glance(
         ),
         "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": (
             delta_lead_size_quieter
+        ),
+        "realized_unreadable_vs_readable_delta_lead_size_sides": (
+            delta_lead_size_sides
         ),
     }
 
@@ -39806,12 +39818,11 @@ def realized_unreadable_vs_readable_delta_suffix(
     )
     if size is not None:
         parts.append(f"Δ lead size · {size:g}×")
-    if louder_pct is not None and quieter_pct is not None and lead:
-        other = "readable" if lead == "unreadable" else "unreadable"
-        parts.append(
-            f"Δ lead size sides · {lead} {louder_pct:g}% · "
-            f"{other} {quieter_pct:g}%"
-        )
+    sides = realized_unreadable_vs_readable_delta_lead_size_sides(
+        share_pct, readable_pct, delta_lead=lead
+    )
+    if sides:
+        parts.append(f"Δ lead size sides · {sides}")
     if not parts:
         return ""
     return " · " + " · ".join(parts)
@@ -39880,6 +39891,41 @@ def realized_unreadable_vs_readable_delta_lead_size(
     if quieter <= 0:
         return None, None, None
     return round(louder / quieter, 2), louder, quieter
+
+
+def realized_unreadable_vs_readable_delta_lead_size_sides(
+    unreadable_share_pct: Any,
+    readable_share_pct: Any,
+    *,
+    delta_lead: Any = "",
+) -> str:
+    """Named ``unreadable|readable N% · readable|unreadable M%`` when size spoke.
+
+    Lead size magnitude alone hid which close-evidence sleeve owns quieter
+    (Debate unavail|content / Mode A missing|ready / Screener junk|ok /
+    breadth gaps|adjacent + portfolio AI speak-both-sides + xang1234 after
+    anonymous louder/quieter). Sole-side quieter 0% / missing size silent.
+    Refuse bool ``delta_lead``. Display only — not a gate.
+    """
+    size, louder_pct, quieter_pct = (
+        realized_unreadable_vs_readable_delta_lead_size(
+            unreadable_share_pct,
+            readable_share_pct,
+            delta_lead=delta_lead,
+        )
+    )
+    if (
+        size is None
+        or louder_pct is None
+        or quieter_pct is None
+        or isinstance(delta_lead, bool)
+    ):
+        return ""
+    lead = str(delta_lead or "").strip().casefold()
+    if lead not in {"unreadable", "readable"}:
+        return ""
+    other = "readable" if lead == "unreadable" else "unreadable"
+    return f"{lead} {louder_pct:g}% · {other} {quieter_pct:g}%"
 
 
 def realized_unreadable_suffix(n_sells: Any, n_readable: Any) -> str:

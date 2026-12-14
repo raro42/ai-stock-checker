@@ -371,6 +371,8 @@ def test_portfolio_widgets_skip_zero_lots_keep_good(tmp_path: Path, monkeypatch)
     assert h["realized_unreadable_share_severity"] == "hot"
     assert h["realized_readable_share_pct"] == 50.0
     assert "clash" in str(h["realized_unreadable_vs_readable_lean"])
+    # 50/50 → Δ 0pp → no lead / named sides (Debate peer: sides only when size spoke).
+    assert h["realized_unreadable_vs_readable_delta_lead_size_sides"] == ""
 
 
 def test_portfolio_markdown_realized_na_when_all_sell_pnl_unreadable(
@@ -416,6 +418,62 @@ def test_portfolio_markdown_realized_na_when_all_sell_pnl_unreadable(
     assert h["realized_sells"] == 1
     assert h["realized_readable"] == 0
     assert h["realized_unreadable"] == 1
+
+
+def test_openbb_health_speaks_realized_thin_named_sides(
+    tmp_path: Path, monkeypatch
+):
+    """xang1234 + portfolio AI: /health names realized Δ lead size sides.
+
+    Anonymous louder/quieter hid which close-evidence sleeve owns quieter
+    after Debate /health named unavail|content sides. 3 unreadable + 1
+    readable → lead unreadable · 75% · readable 25%. Mode A ?account= uses
+    that ledger. Display only; not a gate.
+    """
+    from openbb_backend import main as backend
+
+    data = tmp_path
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "cash": 100_000,
+                "initial_cash": 100_000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+            }
+        ),
+        encoding="utf-8",
+    )
+    rows = []
+    for i, pnl in enumerate((5.5, True, True, True)):
+        rows.append(
+            json.dumps(
+                {
+                    "timestamp": f"2026-12-14 10:0{i}:00",
+                    "type": "SELL",
+                    "symbol": f"S{i}",
+                    "quantity": 1,
+                    "price": 10,
+                    "commission": 1,
+                    "profit_loss": pnl,
+                }
+            )
+        )
+    (data / "trades.jsonl").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    h = backend.health()
+    assert h["ok"] is True
+    assert h["realized_status"] == "thin"
+    assert h["realized_unreadable"] == 3
+    assert h["realized_readable"] == 1
+    assert h["realized_unreadable_vs_readable_delta_lead"] == "unreadable"
+    assert h["realized_unreadable_vs_readable_delta_lead_size"] == 3.0
+    assert (
+        h["realized_unreadable_vs_readable_delta_lead_size_sides"]
+        == "unreadable 75% · readable 25%"
+    )
 
 
 def test_portfolio_markdown_refuses_cost_shadow_ret(tmp_path: Path, monkeypatch):
