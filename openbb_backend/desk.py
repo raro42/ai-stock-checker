@@ -35302,6 +35302,9 @@ def build_ai_debate_glance(
     # tradermonty #700/#655 + FinRobot/portfolio AI: refuse bool —
     # True→1 invents a one-debate memory strip.
     count = _window_count_or_zero(stats.get("count"))
+    # FinRobot: dead-LLM ring rows skipped from BUY/HOLD/SELL must still
+    # speak — all-unavailable must not look like Ideas empty.
+    unavailable = _window_count_or_zero(stats.get("unavailable"))
     empty_fresh = {
         "age_sec": None,
         "age_label": "",
@@ -35347,6 +35350,23 @@ def build_ai_debate_glance(
         "latest_at": "",
     }
     if count <= 0:
+        if unavailable > 0:
+            return {
+                "ready": True,
+                "tone": "aging",
+                "line": (
+                    f"{unavailable} unavailable · Ideas · no contentful debates"
+                ),
+                "count": 0,
+                "buy": 0,
+                "hold": 0,
+                "sell": 0,
+                "gated": 0,
+                "unavailable": unavailable,
+                "latest_symbol": "",
+                "latest_action": "",
+                **empty_fresh,
+            }
         return {
             "ready": True,
             "tone": "empty",
@@ -35356,6 +35376,7 @@ def build_ai_debate_glance(
             "hold": 0,
             "sell": 0,
             "gated": 0,
+            "unavailable": 0,
             "latest_symbol": "",
             "latest_action": "",
             **empty_fresh,
@@ -35836,6 +35857,10 @@ def build_ai_debate_glance(
                     action, edge_band
                 )
     bits = [f"{count} debates", f"{buy} BUY", f"{hold} HOLD", f"{sell} SELL"]
+    # FinRobot: skipped dead-LLM rows after refuse-as-contentful — calm
+    # BUY/HOLD/SELL alone cannot hide ring unavailability (Ideas still lists).
+    if unavailable:
+        bits.append(f"{unavailable} unavailable")
     (
         sample_lead,
         sample_lead_name,
@@ -35964,6 +35989,7 @@ def build_ai_debate_glance(
     elif (
         freshness == "aging"
         or clash_tone == "aging"
+        or unavailable > 0
         or debate_vs_cash_clock_clash_warn
         or debate_peer_cash_clock_clash_warn
         or debate_vs_soft_clock_clash_warn
@@ -35996,6 +36022,7 @@ def build_ai_debate_glance(
         "hold": hold,
         "sell": sell,
         "gated": gated,
+        "unavailable": unavailable,
         "latest_symbol": sym,
         "latest_action": action,
         "age_sec": age_sec,

@@ -188,11 +188,40 @@ def test_unavailable_refused_as_contentful_debate_marks(tmp_path: Path) -> None:
     assert stats["latest_symbol"] == "AAPL"
     assert stats["latest_action"] == "BUY"
 
+    # Debate glance speaks skipped dead-LLM rows (calm 1 BUY alone hides them).
+    glance = build_ai_debate_glance(tmp_path)
+    assert glance["count"] == 1
+    assert glance["unavailable"] == 2
+    assert "2 unavailable" in glance["line"]
+    assert glance["tone"] == "aging"
+
     # Ideas still surfaces unavailable rows (labeled in template).
     recent = recent_ai_debates(tmp_path, limit=8)
     assert len(recent) == 3
     assert recent[0]["parse_mode"] == "unavailable"
     assert recent[0]["llm_unreachable"] == "timeout"
+
+
+def test_ai_debate_glance_all_unavailable_not_empty(tmp_path: Path) -> None:
+    """FinRobot: sole unavailable ring must not speak Ideas empty."""
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "llm_unreachable": "connect",
+            "reasons": ["ollama_error:connect"],
+        },
+        symbol="MSFT",
+        kept=True,
+    )
+    g = build_ai_debate_glance(tmp_path)
+    assert g["count"] == 0
+    assert g["unavailable"] == 1
+    assert g["tone"] == "aging"
+    assert "1 unavailable" in g["line"]
+    assert "no contentful" in g["line"].lower()
+    assert "empty" not in g["line"].lower()
 
 
 def test_record_ai_validate_writes_utf8(tmp_path: Path, monkeypatch) -> None:
@@ -397,6 +426,7 @@ def test_build_ai_debate_glance_empty(tmp_path: Path) -> None:
     g = build_ai_debate_glance(tmp_path)
     assert g["ready"] is True
     assert g["count"] == 0
+    assert g["unavailable"] == 0
     assert g["tone"] == "empty"
     assert "empty" in g["line"].lower() or "No validate" in g["line"]
     assert g["freshness"] == ""
