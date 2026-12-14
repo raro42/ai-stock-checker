@@ -34,11 +34,24 @@ else
   bad "openbb-backend not running — docker compose up -d openbb-backend"
 fi
 
-if curl -sf --max-time 3 http://127.0.0.1:7779/health >/dev/null; then
+# FinRobot / portfolio AI / xang1234: HTTP 200 alone cannot hide /health
+# honesty (ledger damage, last-known LLM, Debate unavailable, thin realized).
+_health_json="$(curl -sf --max-time 3 http://127.0.0.1:7779/health 2>/dev/null || true)"
+if [[ -n "${_health_json}" ]]; then
   ok "openbb HTTP :7779/health"
+  while IFS= read -r _hline; do
+    [[ -z "${_hline}" ]] && continue
+    case "${_hline}" in
+      FAIL\ *) bad "${_hline#FAIL }" ;;
+      WARN\ *) echo "WARN ${_hline#WARN }" ;;
+    esac
+  done < <(
+    printf '%s' "${_health_json}" | python3 -m stock_checker.openbb_health_honesty 2>/dev/null || true
+  )
 else
   bad "openbb HTTP :7779 — ./scripts/openbb_connection_check.sh"
 fi
+unset _health_json _hline
 
 ai_mode="$(
   if [[ -n "${AI_MODE:-}" ]]; then

@@ -72,7 +72,8 @@ docker run --rm --network host ai-stock-checker python3 -m stock_checker.cli inf
 docker run --rm --network host ai-stock-checker \
   python3 -m stock_checker.cli backtest AAPL -p 1y
 
-# Docs / health hygiene
+# Docs / health hygiene (healthcheck also WARNs OpenBB /health honesty:
+# thin realized, Debate unavailable, last-known LLM, damaged ledger)
 ./scripts/healthcheck.sh
 ./scripts/docs_weekly_check.sh
 ```
