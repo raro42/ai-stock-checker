@@ -1838,6 +1838,46 @@ def test_openbb_portfolio_markdown_finrobot_last_known_llm(
     off_md = backend.portfolio_markdown().body.decode()
     assert "unreachable" not in off_md
     assert "rules only" in off_md
+    # Debate memory is independent of ai_mode (ring already recorded).
+    assert "**Debate:**" in off_md
+    assert "unavailable" in off_md
+
+
+def test_openbb_portfolio_markdown_speaks_debate_unavailable(
+    tmp_path: Path, monkeypatch
+):
+    """FinRobot: /portfolio_markdown speaks Debate when validate memory has rows.
+
+    Health / opportunities already named unavailable ownership; a calm
+    Workspace book summary must not hide dead-LLM Ideas mix. Shared
+    DATA_DIR — named ?account= does not fork. Empty ring quiet.
+    """
+    from stock_checker.ai_validate_memory import record_ai_validate
+
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    quiet = backend.portfolio_markdown().body.decode()
+    assert "**Debate:**" not in quiet
+
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "llm_unreachable": "connect",
+            "reasons": ["ollama_error:connect"],
+        },
+        symbol="AAPL",
+        kept=True,
+    )
+    md = backend.portfolio_markdown().body.decode()
+    assert "**Debate:**" in md
+    assert "unavailable" in md
+
+    named = backend.portfolio_markdown(account="anna").body.decode()
+    assert "**Debate:**" in named
+    assert "unavailable" in named
 
 
 def test_opportunities_markdown_speaks_last_known_llm_unreachable(
@@ -1946,6 +1986,8 @@ def test_openbb_table_widgets_speak_last_known_llm_unreachable(
     Markdown / health / Charts / opportunities already named unreachable; a
     calm Workspace holdings or fills table must not hide a dead Ollama.
     Shared host memory — named ?account= does not fork. ai_mode=off quiet.
+    Also prepend Debate when the ring names unavailable (health peer) so
+    ai_mode=off cannot hide dead-LLM Ideas ownership on calm tables.
     """
     from stock_checker.ai_validate_memory import record_ai_validate
     from stock_checker.paper_accounts import ensure_account_ledger
@@ -1970,18 +2012,22 @@ def test_openbb_table_widgets_speak_last_known_llm_unreachable(
     )
     hold = backend.portfolio_table()
     assert hold
-    assert "unreachable · auth" in hold[0]["symbol"]
-    assert "last known" in hold[0]["symbol"]
+    # Debate (unavailable) prepends first; AI unreachable follows.
+    assert "unavailable" in hold[0]["symbol"]
     assert hold[0]["quantity"] is None
+    assert any("unreachable · auth" in str(r.get("symbol") or "") for r in hold)
+    assert any("last known" in str(r.get("symbol") or "") for r in hold)
 
     fills = backend.trades_table()
     assert fills
-    assert "unreachable · auth" in fills[0]["symbol"]
+    assert "unavailable" in fills[0]["symbol"]
     assert fills[0]["fill_ok"] is False
+    assert any("unreachable · auth" in str(r.get("symbol") or "") for r in fills)
 
     ensure_account_ledger(tmp_path, "anna")
     named = backend.portfolio_table(account="anna")
-    assert "unreachable · auth" in named[0]["symbol"]
+    assert "unavailable" in named[0]["symbol"]
+    assert any("unreachable · auth" in str(r.get("symbol") or "") for r in named)
 
     (tmp_path / "trader_config.json").write_text(
         json.dumps({"ai_mode": "off"}),
@@ -1989,8 +2035,11 @@ def test_openbb_table_widgets_speak_last_known_llm_unreachable(
     )
     off_hold = backend.portfolio_table()
     assert all("unreachable" not in str(r.get("symbol") or "") for r in off_hold)
+    # Debate memory is independent of ai_mode.
+    assert any("unavailable" in str(r.get("symbol") or "") for r in off_hold)
     off_fills = backend.trades_table()
     assert all("unreachable" not in str(r.get("symbol") or "") for r in off_fills)
+    assert any("unavailable" in str(r.get("symbol") or "") for r in off_fills)
 
 
 def test_openbb_widgets_mode_a_account_ledger_dual_path(

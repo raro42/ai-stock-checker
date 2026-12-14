@@ -520,6 +520,26 @@ def _widget_ai_unreachable_label() -> str | None:
     return line or None
 
 
+def _widget_debate_label(*, warn_only: bool = False) -> str | None:
+    """Desk Debate glance line for OpenBB widgets (FinRobot peer).
+
+    Health / opportunities already speak ``Debate:``; a calm
+    ``/portfolio_markdown`` or holdings/fills table must not hide dead-LLM
+    unavailable ownership that desk Ideas already named. Shared host
+    memory — Mode A ``?account=`` does not fork. Empty ring quiet.
+    ``warn_only=True`` (tables) speaks only when the line names
+    ``unavailable`` so calm BUY/HOLD/SELL counts do not clutter every
+    holdings refresh (AI unreachable sentinel peer). Display only; not a
+    gate / not a live probe.
+    """
+    line = str(_widget_debate_health(DATA_DIR).get("debate") or "").strip()
+    if not line:
+        return None
+    if warn_only and "unavailable" not in line.lower():
+        return None
+    return line
+
+
 def _widget_positions_label(n_pos: int, n_skipped: int) -> str:
     """``Positions`` cell: ``N`` or ``N · K skipped · hot|quiet · P%``."""
     return positions_with_skipped_label(n_pos, n_skipped)
@@ -1072,10 +1092,14 @@ def portfolio_table(
     parity). When trades and/or holdings are ``thin``, also prepend the same
     thin-shards mood bit as ``/health`` / markdown ``Ledger shards:`` so a
     holdings table cannot hide dual vs sole partial (or look clean when only
-    trades are thin). FinRobot llm_probe: also prepend shared last-known LLM
+    trades are thin).     FinRobot llm_probe: also prepend shared last-known LLM
     class (``/health`` ``ai`` peer) so a calm holdings table cannot hide a
     dead Ollama; ``ai_mode=off`` quiet; Mode A does not fork AI memory.
-    Bool/gap lots still wipe as ``damaged ledger``.
+    FinRobot debate memory: also prepend Debate glance when the line names
+    ``unavailable`` (``/health`` / opportunities peer) so a calm holdings
+    table cannot hide dead-LLM Ideas ownership; calm BUY/HOLD/SELL-only
+    rings stay off the table (AI unreachable sentinel peer); Mode A does
+    not fork AI memory. Bool/gap lots still wipe as ``damaged ledger``.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -1085,6 +1109,9 @@ def portfolio_table(
         ai_label = _widget_ai_unreachable_label()
         if ai_label:
             out = [_widget_portfolio_sentinel_row(ai_label), *out]
+        debate_label = _widget_debate_label(warn_only=True)
+        if debate_label:
+            out = [_widget_portfolio_sentinel_row(debate_label), *out]
         return out
     ledger = _widget_ledger_dir(aid)
     portfolio = _load_json(ledger / "portfolio.json", {})
@@ -1125,6 +1152,9 @@ def portfolio_table(
     ai_label = _widget_ai_unreachable_label()
     if ai_label:
         out = [_widget_portfolio_sentinel_row(ai_label), *out]
+    debate_label = _widget_debate_label(warn_only=True)
+    if debate_label:
+        out = [_widget_portfolio_sentinel_row(debate_label), *out]
     return out
 
 
@@ -1155,10 +1185,14 @@ def portfolio_markdown(
     thin-shards mood bit as ``/health`` so absolute per-field thin labels
     alone cannot hide dual vs sole partial shards on the summary widget
     (xang1234 #885 refuse-quiet-clean-publish + portfolio AI speak-both-sides
-    after health-only left markdown open). Also speaks shared FinRobot
+    after health-only left markdown open).     Also speaks shared FinRobot
     last-known LLM class as ``AI:`` (``/health`` ``ai`` peer) so a calm
     book summary cannot hide a dead Ollama; ``ai_mode=off`` stays rules-only
     quiet on unreachable; Mode A ``?account=`` does not fork AI memory.
+    Also speaks shared desk Debate glance as ``Debate:`` (``/health`` /
+    opportunities peer) so a calm book summary cannot hide dead-LLM
+    unavailable ownership that desk Ideas already named; empty ring quiet;
+    Mode A does not fork AI memory.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -1182,10 +1216,12 @@ def portfolio_markdown(
             )
         ai_line = str(_widget_ai_health(DATA_DIR).get("ai") or "").strip()
         ai_md = f"- **AI:** {ai_line}\n" if ai_line else ""
+        debate_line = _widget_debate_label() or ""
+        debate_md = f"- **Debate:** {debate_line}\n" if debate_line else ""
         md = f"""# Paper Portfolio
 
 - **Book:** {book_bit}
-{ai_md}
+{ai_md}{debate_md}
 > {hint}
 """
         return PlainTextResponse(md)
@@ -1283,6 +1319,8 @@ def portfolio_markdown(
     book_line = f"- **Book:** account {aid}\n" if aid else ""
     ai_line = str(_widget_ai_health(DATA_DIR).get("ai") or "").strip()
     ai_md = f"- **AI:** {ai_line}\n" if ai_line else ""
+    debate_line = _widget_debate_label() or ""
+    debate_md = f"- **Debate:** {debate_line}\n" if debate_line else ""
     md = f"""# Paper Portfolio
 
 {book_line}- **Initial capital:** {initial_s}
@@ -1293,9 +1331,9 @@ def portfolio_markdown(
 {shards_line}- **Fees paid:** {fees_s}
 - **Realized P&L (sells):** {realized_s}
 - **Trades logged:** {trades_logged_s}
-{ai_md}- **Updated:** {portfolio.get("last_updated", "n/a")}
+{ai_md}{debate_md}- **Updated:** {portfolio.get("last_updated", "n/a")}
 
-> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory).
+> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory); Debate speaks shared Ideas ring (``/health`` / opportunities peer — dead-LLM unavailable ownership; empty ring quiet).
 """
     return PlainTextResponse(md)
 
@@ -1322,9 +1360,13 @@ def trades_table(
     markdown/health already warned. When trades and/or holdings are ``thin``,
     also prepend the same thin-shards mood bit as ``/health`` / markdown so a
     trades table cannot hide dual vs sole partial (or look clean when only
-    holdings are thin). FinRobot llm_probe: also prepend shared last-known LLM
+    holdings are thin).     FinRobot llm_probe: also prepend shared last-known LLM
     class (``/health`` ``ai`` peer) so a calm fills table cannot hide a dead
     Ollama; ``ai_mode=off`` quiet; Mode A does not fork AI memory.
+    FinRobot debate memory: also prepend Debate glance when the line names
+    ``unavailable`` (``/health`` / opportunities peer) so a calm fills
+    table cannot hide dead-LLM Ideas ownership; calm BUY/HOLD/SELL-only
+    rings stay off the table; Mode A does not fork AI memory.
     Opportunities stays shared archive.
     """
     _check_key(x_api_key)
@@ -1335,6 +1377,9 @@ def trades_table(
         ai_label = _widget_ai_unreachable_label()
         if ai_label:
             out = [_widget_trades_sentinel_row(ai_label), *out]
+        debate_label = _widget_debate_label(warn_only=True)
+        if debate_label:
+            out = [_widget_trades_sentinel_row(debate_label), *out]
         return out
     trades_bad = _widget_unusable_trades_label(aid)
     if trades_bad:
@@ -1342,6 +1387,9 @@ def trades_table(
         ai_label = _widget_ai_unreachable_label()
         if ai_label:
             out = [_widget_trades_sentinel_row(ai_label), *out]
+        debate_label = _widget_debate_label(warn_only=True)
+        if debate_label:
+            out = [_widget_trades_sentinel_row(debate_label), *out]
         return out
     rows = []
     for t in reversed(_load_trades(limit, account=aid)):
@@ -1373,6 +1421,9 @@ def trades_table(
     ai_label = _widget_ai_unreachable_label()
     if ai_label:
         out = [_widget_trades_sentinel_row(ai_label), *out]
+    debate_label = _widget_debate_label(warn_only=True)
+    if debate_label:
+        out = [_widget_trades_sentinel_row(debate_label), *out]
     return out
 
 
