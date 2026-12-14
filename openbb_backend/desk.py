@@ -35236,6 +35236,60 @@ def ai_debate_unavailable_share_suffix(unavailable: Any, ring_n: Any) -> str:
     return f" · {int(pct)}%"
 
 
+# Unavailable% alone hid contentful remainder (Mode A vs ready /
+# breadth history-gap vs adjacent / Screener vs present).
+AI_DEBATE_CONTENTFUL_SHARE_STRONG = 75.0
+AI_DEBATE_CONTENTFUL_SHARE_THIN = 50.0
+
+
+def ai_debate_unavailable_contentful_share(
+    unavailable: Any,
+    ring_n: Any,
+) -> tuple[int | None, float | None, str, bool]:
+    """Contentful remainder of the ring when unavailable share already spoke.
+
+    Returns ``(n_contentful, pct, severity, warn)``. strong ≥75 · thin <50 ·
+    mid % only; all-unavailable ``vs 0 contentful · thin · 0%``. Bool /
+    non-finite refuse. Unavailable% alone hid whether Ideas still has
+    usable debates — Mode A ``vs N ready`` / breadth ``vs N adjacent`` +
+    portfolio AI speak-both-sides + FinRobot llm_probe after unavailable
+    share. Display only; not a gate.
+    """
+    from stock_checker.technical_indicators import coerce_nonneg_int
+
+    skips = coerce_nonneg_int(unavailable)
+    ring = coerce_nonneg_int(ring_n)
+    if skips is None or ring is None:
+        return None, None, "", False
+    u = int(skips)
+    n = int(ring)
+    if u <= 0 or n <= 0:
+        return None, None, "", False
+    if u > n:
+        u = n
+    contentful = n - u
+    pct = round(100.0 * contentful / n)
+    if pct >= AI_DEBATE_CONTENTFUL_SHARE_STRONG:
+        return contentful, float(pct), "strong", False
+    if pct < AI_DEBATE_CONTENTFUL_SHARE_THIN:
+        return contentful, float(pct), "thin", True
+    return contentful, float(pct), "", False
+
+
+def ai_debate_unavailable_contentful_share_suffix(
+    unavailable: Any, ring_n: Any
+) -> str:
+    """`` · vs N contentful · strong|thin · P%`` when contentful share spoke."""
+    n, pct, severity, _warn = ai_debate_unavailable_contentful_share(
+        unavailable, ring_n
+    )
+    if n is None or pct is None:
+        return ""
+    if severity:
+        return f" · vs {n} contentful · {severity} · {int(pct)}%"
+    return f" · vs {n} contentful · {int(pct)}%"
+
+
 def _coerce_ai_debate_line_chars(
     value: object, default: int = AI_DEBATE_LINE_CHARS
 ) -> int:
@@ -35398,6 +35452,10 @@ def build_ai_debate_glance(
         "unavailable_share_pct": None,
         "unavailable_share_severity": "",
         "unavailable_share_warn": False,
+        "contentful_n": None,
+        "contentful_share_pct": None,
+        "contentful_share_severity": "",
+        "contentful_share_warn": False,
         "ring_n": 0,
     }
     if count <= 0:
@@ -35407,11 +35465,20 @@ def build_ai_debate_glance(
                 unavailable, ring_n
             )
             share_sfx = ai_debate_unavailable_share_suffix(unavailable, ring_n)
+            (
+                contentful_n,
+                contentful_pct,
+                contentful_sev,
+                contentful_warn,
+            ) = ai_debate_unavailable_contentful_share(unavailable, ring_n)
+            contentful_sfx = ai_debate_unavailable_contentful_share_suffix(
+                unavailable, ring_n
+            )
             return {
                 "ready": True,
                 "tone": "aging",
                 "line": (
-                    f"{unavailable} unavailable{share_sfx}"
+                    f"{unavailable} unavailable{share_sfx}{contentful_sfx}"
                     f" · Ideas · no contentful debates"
                 ),
                 "count": 0,
@@ -35426,6 +35493,10 @@ def build_ai_debate_glance(
                 "unavailable_share_pct": share_pct,
                 "unavailable_share_severity": share_sev,
                 "unavailable_share_warn": share_warn,
+                "contentful_n": contentful_n,
+                "contentful_share_pct": contentful_pct,
+                "contentful_share_severity": contentful_sev,
+                "contentful_share_warn": contentful_warn,
                 "ring_n": ring_n,
             }
         return {
@@ -35927,11 +35998,27 @@ def build_ai_debate_glance(
         if unavailable > 0
         else (None, "", False)
     )
+    (
+        contentful_n,
+        contentful_share_pct,
+        contentful_share_sev,
+        contentful_share_warn,
+    ) = (
+        ai_debate_unavailable_contentful_share(unavailable, ring_n)
+        if unavailable > 0
+        else (None, None, "", False)
+    )
     if unavailable:
         unavail_bit = f"{unavailable} unavailable"
         share_sfx = ai_debate_unavailable_share_suffix(unavailable, ring_n)
         if share_sfx:
             unavail_bit = f"{unavail_bit}{share_sfx}"
+        # Unavailable% alone hid usable remainder — speak vs N contentful.
+        contentful_sfx = ai_debate_unavailable_contentful_share_suffix(
+            unavailable, ring_n
+        )
+        if contentful_sfx:
+            unavail_bit = f"{unavail_bit}{contentful_sfx}"
         bits.append(unavail_bit)
     (
         sample_lead,
@@ -36063,6 +36150,7 @@ def build_ai_debate_glance(
         or clash_tone == "aging"
         or unavailable > 0
         or unavail_share_warn
+        or contentful_share_warn
         or debate_vs_cash_clock_clash_warn
         or debate_peer_cash_clock_clash_warn
         or debate_vs_soft_clock_clash_warn
@@ -36099,6 +36187,10 @@ def build_ai_debate_glance(
         "unavailable_share_pct": unavail_share_pct,
         "unavailable_share_severity": unavail_share_sev,
         "unavailable_share_warn": unavail_share_warn,
+        "contentful_n": contentful_n,
+        "contentful_share_pct": contentful_share_pct,
+        "contentful_share_severity": contentful_share_sev,
+        "contentful_share_warn": contentful_share_warn,
         "ring_n": ring_n,
         "latest_symbol": sym,
         "latest_action": action,

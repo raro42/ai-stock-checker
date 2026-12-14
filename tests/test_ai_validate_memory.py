@@ -199,6 +199,12 @@ def test_unavailable_refused_as_contentful_debate_marks(tmp_path: Path) -> None:
     assert glance["unavailable_share_severity"] == "hot"
     assert glance["unavailable_share_warn"] is True
     assert "hot · 67%" in glance["line"]
+    # Unavailable% alone hid remainder — vs 1 contentful · thin · 33%.
+    assert glance["contentful_n"] == 1
+    assert glance["contentful_share_pct"] == 33.0
+    assert glance["contentful_share_severity"] == "thin"
+    assert glance["contentful_share_warn"] is True
+    assert "vs 1 contentful · thin · 33%" in glance["line"]
     assert glance["tone"] == "aging"
 
     # Ideas still surfaces unavailable rows (labeled in template).
@@ -230,6 +236,10 @@ def test_ai_debate_glance_all_unavailable_not_empty(tmp_path: Path) -> None:
     assert g["unavailable_share_pct"] == 100.0
     assert g["unavailable_share_severity"] == "hot"
     assert "hot · 100%" in g["line"]
+    assert g["contentful_n"] == 0
+    assert g["contentful_share_pct"] == 0.0
+    assert g["contentful_share_severity"] == "thin"
+    assert "vs 0 contentful · thin · 0%" in g["line"]
     assert "no contentful" in g["line"].lower()
     assert "empty" not in g["line"].lower()
 
@@ -237,6 +247,8 @@ def test_ai_debate_glance_all_unavailable_not_empty(tmp_path: Path) -> None:
 def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
     """portfolio AI count≠share + FinRobot: quiet band + bool refuse."""
     from openbb_backend.desk import (
+        ai_debate_unavailable_contentful_share,
+        ai_debate_unavailable_contentful_share_suffix,
         ai_debate_unavailable_share,
         ai_debate_unavailable_share_suffix,
     )
@@ -246,18 +258,50 @@ def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
     assert sev == "quiet"
     assert warn is False
     assert ai_debate_unavailable_share_suffix(1, 8) == " · quiet · 12%"
+    # Speak-both-sides: quiet unavailable leaves strong contentful remainder.
+    n, cpct, csev, cwarn = ai_debate_unavailable_contentful_share(1, 8)
+    assert n == 7
+    assert cpct == 88.0
+    assert csev == "strong"
+    assert cwarn is False
+    assert (
+        ai_debate_unavailable_contentful_share_suffix(1, 8)
+        == " · vs 7 contentful · strong · 88%"
+    )
 
-    # Mid band: 3/8 = 38% — % only, no severity.
+    # Mid band: 3/8 = 38% — % only, no severity; contentful 5/8 = 62% mid.
     pct, sev, warn = ai_debate_unavailable_share(3, 8)
     assert pct == 38.0
     assert sev == ""
     assert warn is False
     assert ai_debate_unavailable_share_suffix(3, 8) == " · 38%"
+    n, cpct, csev, cwarn = ai_debate_unavailable_contentful_share(3, 8)
+    assert n == 5
+    assert cpct == 62.0
+    assert csev == ""
+    assert cwarn is False
+    assert (
+        ai_debate_unavailable_contentful_share_suffix(3, 8)
+        == " · vs 5 contentful · 62%"
+    )
 
-    # Bool refuse — True→1 must not invent 100% ownership.
+    # Bool refuse — True→1 must not invent 100% ownership / remainder.
     assert ai_debate_unavailable_share(True, 4) == (None, "", False)
     assert ai_debate_unavailable_share(1, True) == (None, "", False)
     assert ai_debate_unavailable_share_suffix(True, 4) == ""
+    assert ai_debate_unavailable_contentful_share(True, 4) == (
+        None,
+        None,
+        "",
+        False,
+    )
+    assert ai_debate_unavailable_contentful_share(1, True) == (
+        None,
+        None,
+        "",
+        False,
+    )
+    assert ai_debate_unavailable_contentful_share_suffix(True, 4) == ""
 
 
 def test_record_ai_validate_writes_utf8(tmp_path: Path, monkeypatch) -> None:
