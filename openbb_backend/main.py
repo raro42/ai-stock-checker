@@ -32,6 +32,7 @@ from openbb_backend.desk import (
     _coerce_opportunity_strip_limit,
     _fill_commission,
     _fill_signed,
+    build_ai_debate_glance,
     build_ai_mode_glance,
     build_breadth_day_meta,
     build_breadth_glance,
@@ -1546,6 +1547,12 @@ def _opportunities_markdown_body(
     opportunities widget cannot hide a dead Ollama; ``ai_mode=off`` stays
     rules-only quiet on unreachable; Mode A does not fork AI memory (shared
     archive + shared host config).
+
+    FinRobot + portfolio AI debate memory: also speak shared desk Debate
+    glance as ``Debate:`` (``/health`` ``debate`` peer — Ideas strip) so a
+    calm opportunities pin cannot hide dead-LLM unavailable ownership /
+    vs contentful remainder that desk Overview already named; empty ring
+    stays quiet; Mode A does not fork AI memory.
     """
     # True→1 must not invent a one-name / one-char OpenBB strip.
     recs_cap = _coerce_opportunity_strip_limit(
@@ -1563,10 +1570,12 @@ def _opportunities_markdown_body(
     pin_prefix = f"_Archive pin: {pin_bit}_\n\n" if pin_bit else ""
     ai_line = str(_widget_ai_health(data_dir).get("ai") or "").strip()
     ai_prefix = f"- **AI:** {ai_line}\n\n" if ai_line else ""
+    debate_line = str(_widget_debate_health(data_dir).get("debate") or "").strip()
+    debate_prefix = f"- **Debate:** {debate_line}\n\n" if debate_line else ""
 
     def _finish(body: str, *, use_pin: bool = True) -> str:
         # Empty-archive path historically omitted the pin (no publish to age).
-        head = (pin_prefix if use_pin else "") + ai_prefix
+        head = (pin_prefix if use_pin else "") + ai_prefix + debate_prefix
         return f"{head}{body}" if head else body
 
     json_path = path if path.suffix.lower() == ".json" else path.with_suffix(".json")
@@ -1643,7 +1652,9 @@ def opportunities_markdown(
     FinRobot last-known LLM class as ``AI:`` (``/health`` /
     ``/portfolio_markdown`` / Charts peer) so Workspace opportunities cannot
     hide a dead Ollama behind a calm archive pin; ``ai_mode=off`` stays
-    rules-only quiet on unreachable.
+    rules-only quiet on unreachable. Also speaks shared desk Debate glance
+    as ``Debate:`` (``/health`` ``debate`` peer) so Workspace cannot hide
+    dead-LLM unavailable ownership that desk Ideas already named.
     """
     _check_key(x_api_key)
     return PlainTextResponse(_opportunities_markdown_body(DATA_DIR))
@@ -1684,6 +1695,29 @@ def _widget_ai_health(data_dir: Path) -> dict[str, Any]:
             glance.get("llm_unreachable_freshness") or ""
         ),
         "ai": str(glance.get("line") or ""),
+    }
+
+
+def _widget_debate_health(data_dir: Path) -> dict[str, Any]:
+    """Desk Debate glance for ``/health`` / opportunities (FinRobot peer).
+
+    Shared host ``DATA_DIR`` (not Mode A ``?account=``). Empty validate
+    memory stays quiet (desk ``No validate debates yet · Ideas empty``
+    placeholder is not Workspace content — only speak when the ring has
+    contentful and/or unavailable rows). Liveness ``ok`` is unchanged —
+    unavailable mix is honesty, not a down backend. Display only; not a
+    gate / not a live probe.
+    """
+    glance = build_ai_debate_glance(data_dir)
+    if not glance.get("ready"):
+        return {"debate": "", "debate_tone": ""}
+    line = str(glance.get("line") or "").strip()
+    # Desk empty placeholder is ready for Overview link — Workspace stays quiet.
+    if not line or line.startswith("No validate debates yet"):
+        return {"debate": "", "debate_tone": ""}
+    return {
+        "debate": line,
+        "debate_tone": str(glance.get("tone") or ""),
     }
 
 
@@ -1730,7 +1764,10 @@ def health(account: str = Query(default="")):
     validate memory so ``ok: true`` cannot hide a dead Ollama while Ops
     glance already named ``unreachable · connect`` (not a live probe;
     ``ai_mode=off`` stays quiet; Mode A ``?account=`` does not fork AI
-    memory).
+    memory). Also speaks shared desk Debate glance (``debate`` /
+    ``debate_tone``) so ``ok: true`` cannot hide dead-LLM unavailable
+    ownership that desk Ideas already named (opportunities ``Debate:``
+    peer; empty ring quiet; Mode A does not fork AI memory).
     """
     aid = _normalize_widget_account(account)
     book = _widget_ledger_dir(aid)
@@ -1837,6 +1874,10 @@ def health(account: str = Query(default="")):
         ),
     }
     out.update(_widget_ai_health(DATA_DIR))
+    # FinRobot + portfolio AI: desk Debate glance on /health so Workspace
+    # liveness cannot hide dead-LLM unavailable ownership (opportunities
+    # Debate: peer; Mode A does not fork AI memory).
+    out.update(_widget_debate_health(DATA_DIR))
     if aid:
         out["account"] = aid
     return out

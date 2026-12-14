@@ -1884,6 +1884,10 @@ def test_opportunities_markdown_speaks_last_known_llm_unreachable(
     assert "unreachable · timeout" in md
     assert "last known" in md
     assert "nothing current · 0 · quiet" in md
+    # FinRobot debate memory: sole-unavailable ring must speak on Workspace
+    # opportunities (desk Debate glance peer) — calm pin hid ownership.
+    assert "**Debate:**" in md
+    assert "unavailable" in md
 
     (tmp_path / "trader_config.json").write_text(
         json.dumps({"ai_mode": "off"}),
@@ -1892,6 +1896,46 @@ def test_opportunities_markdown_speaks_last_known_llm_unreachable(
     off_md = backend.opportunities_markdown().body.decode()
     assert "unreachable" not in off_md
     assert "rules only" in off_md
+    # Debate memory is independent of ai_mode (ring already recorded).
+    assert "**Debate:**" in off_md
+    assert "unavailable" in off_md
+
+
+def test_openbb_health_speaks_debate_unavailable(tmp_path: Path, monkeypatch):
+    """FinRobot: /health speaks desk Debate glance when validate memory has rows.
+
+    Opportunities Debate: peer — Workspace liveness cannot hide dead-LLM
+    unavailable ownership that desk Overview already named. Empty ring quiet.
+    Shared DATA_DIR — named ?account= does not fork AI memory.
+    """
+    from stock_checker.ai_validate_memory import record_ai_validate
+
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    quiet = backend.health()
+    assert quiet["ok"] is True
+    assert quiet["debate"] == ""
+
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "llm_unreachable": "connect",
+            "reasons": ["ollama_error:connect"],
+        },
+        symbol="AAPL",
+        kept=True,
+    )
+    h = backend.health()
+    assert h["ok"] is True
+    assert "unavailable" in h["debate"]
+    assert h["debate_tone"] in {"ok", "aging", "warn", "fresh", "stale", ""}
+
+    named = backend.health(account="anna")
+    assert named["ok"] is True
+    assert "unavailable" in named["debate"]
 
 
 def test_openbb_table_widgets_speak_last_known_llm_unreachable(
