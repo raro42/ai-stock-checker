@@ -91,17 +91,40 @@ check_ollama() {
 }
 
 check_openbb_http() {
-  if curl -sf --max-time 3 "http://127.0.0.1:7779/health" >/dev/null \
-    || curl -sf --max-time 3 "http://127.0.0.1:7779/" >/dev/null \
-    || curl -sf --max-time 3 "http://127.0.0.1:7779/widgets.json" >/dev/null; then
+  # FinRobot / portfolio AI / xang1234: HTTP 200 alone cannot hide /health
+  # honesty (ledger damage, last-known LLM, Debate unavailable, thin realized).
+  # Restart only when liveness fails — honesty WARN/FAIL stays speak-only
+  # (damaged ledger is not fixed by bouncing the container).
+  local _health_json _hline
+  _health_json="$(curl -sf --max-time 3 "http://127.0.0.1:7779/health" 2>/dev/null || true)"
+  if [[ -n "${_health_json}" ]]; then
     log "OK: openbb-backend HTTP"
-  else
-    log "RESTART: openbb-backend HTTP failed"
-    docker compose up -d --build openbb-backend >>"$LOG" 2>&1 || true
-    sleep 2
-    if ! curl -sf --max-time 3 "http://127.0.0.1:7779/widgets.json" >/dev/null; then
-      mark_agent "openbb-backend HTTP still down after restart"
-    fi
+    while IFS= read -r _hline; do
+      [[ -z "${_hline}" ]] && continue
+      case "${_hline}" in
+        FAIL\ *)
+          log "FAIL: ${_hline#FAIL }"
+          mark_agent "${_hline#FAIL }"
+          ;;
+        WARN\ *)
+          log "WARN: ${_hline#WARN }"
+          ;;
+      esac
+    done < <(
+      printf '%s' "${_health_json}" | python3 -m stock_checker.openbb_health_honesty 2>/dev/null || true
+    )
+    return
+  fi
+  if curl -sf --max-time 3 "http://127.0.0.1:7779/" >/dev/null \
+    || curl -sf --max-time 3 "http://127.0.0.1:7779/widgets.json" >/dev/null; then
+    log "OK: openbb-backend HTTP (no /health body)"
+    return
+  fi
+  log "RESTART: openbb-backend HTTP failed"
+  docker compose up -d --build openbb-backend >>"$LOG" 2>&1 || true
+  sleep 2
+  if ! curl -sf --max-time 3 "http://127.0.0.1:7779/widgets.json" >/dev/null; then
+    mark_agent "openbb-backend HTTP still down after restart"
   fi
 }
 

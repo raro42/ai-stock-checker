@@ -1,11 +1,12 @@
-"""Speak OpenBB ``/health`` warn fields for ``scripts/healthcheck.sh``.
+"""Speak OpenBB ``/health`` warn fields for host healthcheck + watchdog.
 
 HTTP 200 + ``ok: true`` must not hide ledger damage, last-known LLM death,
 Debate unavailable ownership, or thin realized closes that ``/health``
 already names (FinRobot / portfolio AI / xang1234 claim honesty).
 
-Stdlib only — host healthcheck must not import numpy/desk.
-Display/ops only; not an entry gate.
+Used by ``scripts/healthcheck.sh`` and ``scripts/watchdog.sh``. Stdlib
+only — host scripts must not import numpy/desk. Display/ops only; not an
+entry gate.
 """
 
 from __future__ import annotations

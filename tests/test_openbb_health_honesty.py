@@ -1,4 +1,4 @@
-"""OpenBB /health honesty lines for host healthcheck (stdlib)."""
+"""OpenBB /health honesty lines for host healthcheck + watchdog (stdlib)."""
 
 from __future__ import annotations
 
