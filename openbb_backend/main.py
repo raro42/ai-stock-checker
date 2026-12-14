@@ -44,7 +44,13 @@ from openbb_backend.desk import (
     load_json_checked,
     load_jsonl_checked,
     resolve_opportunities_archive,
+    realized_unreadable_readable_share,
+    realized_unreadable_share,
     realized_unreadable_suffix,
+    realized_unreadable_vs_readable_delta,
+    realized_unreadable_vs_readable_delta_lead,
+    realized_unreadable_vs_readable_delta_lead_size,
+    realized_unreadable_vs_readable_lean,
     scan_breadth_pulse_for_day,
     screener_zero_result_missing_share,
     screener_zero_result_missing_sleeves,
@@ -540,6 +546,26 @@ def _widget_debate_label(*, warn_only: bool = False) -> str | None:
     return line
 
 
+def _widget_realized_sell_counts(account_id: object = "") -> tuple[int, int] | None:
+    """``(n_sells, n_readable)`` when the fills shard is usable; else ``None``.
+
+    Missing/damaged trades stay on ``trades_status`` (not invent calm zero
+    closes). Bool refuse lives in callers via ``_curve_signed``. Display
+    only; not a gate.
+    """
+    if _widget_unusable_trades_label(account_id):
+        return None
+    sells = [
+        t
+        for t in _load_trades(5000, account=account_id)
+        if isinstance(t, dict) and str(t.get("type") or "").upper() == "SELL"
+    ]
+    readable = sum(
+        1 for t in sells if _curve_signed(t.get("profit_loss")) is not None
+    )
+    return len(sells), readable
+
+
 def _widget_realized_thin_label(account_id: object = "") -> str | None:
     """Warn when some sell P&Ls are unreadable (tradermonty / portfolio AI).
 
@@ -551,21 +577,107 @@ def _widget_realized_thin_label(account_id: object = "") -> str | None:
     readable / no sells / all-unreadable silent (caller paths cover those).
     Display only; not a gate.
     """
-    if _widget_unusable_trades_label(account_id):
+    counts = _widget_realized_sell_counts(account_id)
+    if counts is None:
         return None
-    sells = [
-        t
-        for t in _load_trades(5000, account=account_id)
-        if isinstance(t, dict) and str(t.get("type") or "").upper() == "SELL"
-    ]
-    if not sells:
-        return None
-    readable = sum(1 for t in sells if _curve_signed(t.get("profit_loss")) is not None)
-    sfx = realized_unreadable_suffix(len(sells), readable)
+    n_sells, readable = counts
+    sfx = realized_unreadable_suffix(n_sells, readable)
     if not sfx:
         return None
     # Suffix starts with `` · thin · …`` — strip leading sep for the symbol cell.
     return ("realized" + sfx).strip()
+
+
+def _widget_realized_health(account_id: object = "") -> dict[str, Any]:
+    """Speak realized close-evidence status on ``/health`` (markdown/table peer).
+
+    ``ok: true`` + calm ledger fields must not hide incomplete sell P&Ls that
+    Overview / ``/portfolio_markdown`` / table sentinels already name
+    (tradermonty short-income unresolved + portfolio AI speak-both-sides +
+    xang1234 claim honesty). Missing/damaged trades stay on ``trades_status``.
+    All-readable / no sells → ``realized_status=ok`` (quiet line). Partial →
+    ``thin`` + spoken bit + share cascade meta. All-unreadable → ``n/a``.
+    Mode A ``?account=`` uses that ledger. Display only; not a gate.
+    """
+    quiet: dict[str, Any] = {
+        "realized_status": "ok",
+        "realized": "",
+        "realized_sells": 0,
+        "realized_readable": 0,
+        "realized_unreadable": 0,
+        "realized_unreadable_share_pct": None,
+        "realized_unreadable_share_severity": "",
+        "realized_readable_share_pct": None,
+        "realized_readable_share_severity": "",
+        "realized_unreadable_vs_readable_lean": "",
+        "realized_unreadable_vs_readable_lean_warn": False,
+        "realized_unreadable_vs_readable_delta_pp": None,
+        "realized_unreadable_vs_readable_delta_severity": "",
+        "realized_unreadable_vs_readable_lean_vs_delta": "",
+        "realized_unreadable_vs_readable_lean_vs_delta_warn": False,
+        "realized_unreadable_vs_readable_delta_lead": "",
+        "realized_unreadable_vs_readable_delta_lead_size": None,
+        "realized_unreadable_vs_readable_delta_lead_size_louder_pct": None,
+        "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": None,
+    }
+    counts = _widget_realized_sell_counts(account_id)
+    if counts is None:
+        return quiet
+    n_sells, readable = counts
+    quiet["realized_sells"] = n_sells
+    quiet["realized_readable"] = readable
+    quiet["realized_unreadable"] = max(0, n_sells - readable)
+    if n_sells <= 0:
+        return quiet
+    if readable <= 0:
+        quiet["realized_status"] = "n/a"
+        quiet["realized"] = "n/a"
+        return quiet
+    sfx = realized_unreadable_suffix(n_sells, readable)
+    if not sfx:
+        return quiet
+    share_pct, share_sev, _share_warn = realized_unreadable_share(n_sells, readable)
+    _rn, read_pct, read_sev, _read_warn = realized_unreadable_readable_share(
+        n_sells, readable
+    )
+    lean, lean_warn = realized_unreadable_vs_readable_lean(share_sev, read_sev)
+    (
+        delta_pp,
+        delta_sev,
+        lean_vs_delta,
+        lean_vs_delta_warn,
+    ) = realized_unreadable_vs_readable_delta(
+        share_pct, read_pct, lean_bit=lean
+    )
+    delta_lead = realized_unreadable_vs_readable_delta_lead(
+        delta_pp, delta_sev, lean_vs_delta=lean_vs_delta
+    )
+    size, louder_pct, quieter_pct = (
+        realized_unreadable_vs_readable_delta_lead_size(
+            share_pct, read_pct, delta_lead=delta_lead
+        )
+    )
+    return {
+        "realized_status": "thin",
+        "realized": ("realized" + sfx).strip(),
+        "realized_sells": n_sells,
+        "realized_readable": readable,
+        "realized_unreadable": n_sells - readable,
+        "realized_unreadable_share_pct": share_pct,
+        "realized_unreadable_share_severity": share_sev,
+        "realized_readable_share_pct": read_pct,
+        "realized_readable_share_severity": read_sev,
+        "realized_unreadable_vs_readable_lean": lean,
+        "realized_unreadable_vs_readable_lean_warn": lean_warn,
+        "realized_unreadable_vs_readable_delta_pp": delta_pp,
+        "realized_unreadable_vs_readable_delta_severity": delta_sev,
+        "realized_unreadable_vs_readable_lean_vs_delta": lean_vs_delta,
+        "realized_unreadable_vs_readable_lean_vs_delta_warn": lean_vs_delta_warn,
+        "realized_unreadable_vs_readable_delta_lead": delta_lead,
+        "realized_unreadable_vs_readable_delta_lead_size": size,
+        "realized_unreadable_vs_readable_delta_lead_size_louder_pct": louder_pct,
+        "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": quieter_pct,
+    }
 
 
 def _widget_positions_label(n_pos: int, n_skipped: int) -> str:
@@ -1860,7 +1972,12 @@ def health(account: str = Query(default="")):
     memory). Also speaks shared desk Debate glance (``debate`` /
     ``debate_tone``) so ``ok: true`` cannot hide dead-LLM unavailable
     ownership that desk Ideas already named (opportunities ``Debate:``
-    peer; empty ring quiet; Mode A does not fork AI memory).
+    peer; empty ring quiet; Mode A does not fork AI memory). Also speaks
+    realized close-evidence status (``realized_status`` / ``realized`` +
+    unreadable share cascade) so ``ok: true`` cannot hide incomplete sell
+    P&Ls that Overview / markdown / table sentinels already name
+    (tradermonty short-income unresolved; Mode A uses that ledger's trades;
+    missing/damaged fills stay on ``trades_status``).
     """
     aid = _normalize_widget_account(account)
     book = _widget_ledger_dir(aid)
@@ -1971,6 +2088,10 @@ def health(account: str = Query(default="")):
     # liveness cannot hide dead-LLM unavailable ownership (opportunities
     # Debate: peer; Mode A does not fork AI memory).
     out.update(_widget_debate_health(DATA_DIR))
+    # tradermonty + portfolio AI: realized thin / n/a on /health so
+    # Workspace liveness cannot hide incomplete close evidence after
+    # markdown / table sentinels already spoke (Mode A ledger-aware).
+    out.update(_widget_realized_health(aid))
     if aid:
         out["account"] = aid
     return out

@@ -359,6 +359,19 @@ def test_portfolio_widgets_skip_zero_lots_keep_good(tmp_path: Path, monkeypatch)
     )
     assert "€1.00" not in md
 
+    # /health speaks the same thin close-evidence (markdown/table peer).
+    h = backend.health()
+    assert h["ok"] is True
+    assert h["realized_status"] == "thin"
+    assert "1 unreadable" in str(h["realized"])
+    assert h["realized_unreadable"] == 1
+    assert h["realized_sells"] == 2
+    assert h["realized_readable"] == 1
+    assert h["realized_unreadable_share_pct"] == 50.0
+    assert h["realized_unreadable_share_severity"] == "hot"
+    assert h["realized_readable_share_pct"] == 50.0
+    assert "clash" in str(h["realized_unreadable_vs_readable_lean"])
+
 
 def test_portfolio_markdown_realized_na_when_all_sell_pnl_unreadable(
     tmp_path: Path, monkeypatch
@@ -397,6 +410,12 @@ def test_portfolio_markdown_realized_na_when_all_sell_pnl_unreadable(
     md = backend.portfolio_markdown().body.decode()
     assert "**Realized P&L (sells):** n/a" in md
     assert "**Realized P&L (sells):** €0.00" not in md
+    h = backend.health()
+    assert h["realized_status"] == "n/a"
+    assert h["realized"] == "n/a"
+    assert h["realized_sells"] == 1
+    assert h["realized_readable"] == 0
+    assert h["realized_unreadable"] == 1
 
 
 def test_portfolio_markdown_refuses_cost_shadow_ret(tmp_path: Path, monkeypatch):
