@@ -35507,6 +35507,44 @@ def ai_debate_unavailable_vs_contentful_delta_lead_size(
     return round(louder / quieter, 2), louder, quieter
 
 
+def ai_debate_unavailable_vs_contentful_delta_lead_size_sides(
+    unavailable_share_pct: Any,
+    contentful_share_pct: Any,
+    *,
+    delta_lead: Any = "",
+) -> str:
+    """Named ``unavail|content N% · content|unavail M%`` when size spoke.
+
+    Lead size magnitude alone hid which Ideas ring sleeve owns quieter
+    (Mode A missing|ready / Screener junk|ok / breadth gaps|adjacent /
+    realized unreadable|readable named sides + portfolio AI speak-both-sides
+    + FinRobot / xang1234 after anonymous louder/quieter). Short labels fit
+    glance dict / Ops honesty; stay off the 96-char Debate clip (size already
+    dict-only). Sole-side quieter 0% / missing size silent. Refuse bool
+    ``delta_lead``. Display only — not a gate.
+    """
+    size, louder_pct, quieter_pct = (
+        ai_debate_unavailable_vs_contentful_delta_lead_size(
+            unavailable_share_pct,
+            contentful_share_pct,
+            delta_lead=delta_lead,
+        )
+    )
+    if (
+        size is None
+        or louder_pct is None
+        or quieter_pct is None
+        or isinstance(delta_lead, bool)
+    ):
+        return ""
+    lead = str(delta_lead or "").strip().casefold()
+    if lead not in {"unavailable", "contentful"}:
+        return ""
+    louder = "unavail" if lead == "unavailable" else "content"
+    quieter = "content" if lead == "unavailable" else "unavail"
+    return f"{louder} {louder_pct:g}% · {quieter} {quieter_pct:g}%"
+
+
 def _coerce_ai_debate_line_chars(
     value: object, default: int = AI_DEBATE_LINE_CHARS
 ) -> int:
@@ -35683,6 +35721,7 @@ def build_ai_debate_glance(
         "unavailable_vs_contentful_delta_lead_size": None,
         "unavailable_vs_contentful_delta_lead_louder_pct": None,
         "unavailable_vs_contentful_delta_lead_quieter_pct": None,
+        "unavailable_vs_contentful_delta_lead_size_sides": "",
         "ring_n": 0,
     }
     if count <= 0:
@@ -35720,6 +35759,11 @@ def build_ai_debate_glance(
             )
             lead_size, lead_louder, lead_quieter = (
                 ai_debate_unavailable_vs_contentful_delta_lead_size(
+                    share_pct, contentful_pct, delta_lead=delta_lead
+                )
+            )
+            lead_size_sides = (
+                ai_debate_unavailable_vs_contentful_delta_lead_size_sides(
                     share_pct, contentful_pct, delta_lead=delta_lead
                 )
             )
@@ -35765,6 +35809,9 @@ def build_ai_debate_glance(
                 "unavailable_vs_contentful_delta_lead_louder_pct": lead_louder,
                 "unavailable_vs_contentful_delta_lead_quieter_pct": (
                     lead_quieter
+                ),
+                "unavailable_vs_contentful_delta_lead_size_sides": (
+                    lead_size_sides
                 ),
                 "ring_n": ring_n,
             }
@@ -36328,6 +36375,15 @@ def build_ai_debate_glance(
         if unavailable > 0
         else (None, None, None)
     )
+    unavail_vs_content_lead_size_sides = (
+        ai_debate_unavailable_vs_contentful_delta_lead_size_sides(
+            unavail_share_pct,
+            contentful_share_pct,
+            delta_lead=unavail_vs_content_delta_lead,
+        )
+        if unavailable > 0
+        else ""
+    )
     if unavailable:
         unavail_bit = f"{unavailable} unavailable"
         share_sfx = ai_debate_unavailable_share_suffix(unavailable, ring_n)
@@ -36545,6 +36601,9 @@ def build_ai_debate_glance(
         ),
         "unavailable_vs_contentful_delta_lead_quieter_pct": (
             unavail_vs_content_lead_quieter
+        ),
+        "unavailable_vs_contentful_delta_lead_size_sides": (
+            unavail_vs_content_lead_size_sides
         ),
         "unavailable_vs_contentful_lean_vs_delta_warn": (
             unavail_vs_content_lean_vs_delta_warn

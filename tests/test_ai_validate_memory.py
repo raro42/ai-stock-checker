@@ -219,10 +219,16 @@ def test_unavailable_refused_as_contentful_debate_marks(tmp_path: Path) -> None:
     assert glance["unavailable_vs_contentful_delta_lead_size"] == 2.03
     assert glance["unavailable_vs_contentful_delta_lead_louder_pct"] == 67.0
     assert glance["unavailable_vs_contentful_delta_lead_quieter_pct"] == 33.0
+    # Named sleeves — anonymous louder/quieter hid which ring owns quieter.
+    assert (
+        glance["unavailable_vs_contentful_delta_lead_size_sides"]
+        == "unavail 67% · content 33%"
+    )
     assert "align · hot|thin" in glance["line"]
     assert "Δ +34pp" in glance["line"]
     assert "lead · unavail" in glance["line"]
-    # Size stays on glance dict — N× after lead often clips the 96-char line.
+    # Size + named sides stay on glance dict — N× after lead often clips
+    # the 96-char line.
     assert glance["tone"] == "aging"
 
     # Ideas still surfaces unavailable rows (labeled in template).
@@ -261,9 +267,10 @@ def test_ai_debate_glance_all_unavailable_not_empty(tmp_path: Path) -> None:
     assert g["unavailable_vs_contentful_delta_pp"] == 100
     assert g["unavailable_vs_contentful_delta_severity"] == "wide"
     assert g["unavailable_vs_contentful_lean_vs_delta_warn"] is True
-    # All-unavailable: quieter contentful 0% → lead speaks, size silent.
+    # All-unavailable: quieter contentful 0% → lead speaks, size/sides silent.
     assert g["unavailable_vs_contentful_delta_lead"] == "unavailable"
     assert g["unavailable_vs_contentful_delta_lead_size"] is None
+    assert g["unavailable_vs_contentful_delta_lead_size_sides"] == ""
     assert "align · hot|thin" in g["line"]
     assert "Δ +100pp" in g["line"]
     assert "lead · unavail" in g["line"]
@@ -282,6 +289,7 @@ def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
         ai_debate_unavailable_vs_contentful_delta,
         ai_debate_unavailable_vs_contentful_delta_lead,
         ai_debate_unavailable_vs_contentful_delta_lead_size,
+        ai_debate_unavailable_vs_contentful_delta_lead_size_sides,
         ai_debate_unavailable_vs_contentful_delta_suffix,
         ai_debate_unavailable_vs_contentful_lean,
         ai_debate_unavailable_vs_contentful_lean_suffix,
@@ -327,10 +335,29 @@ def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
     assert louder == 88.0
     assert quieter == 12.0
     assert (
+        ai_debate_unavailable_vs_contentful_delta_lead_size_sides(
+            pct, cpct, delta_lead=lead
+        )
+        == "content 88% · unavail 12%"
+    )
+    assert (
         ai_debate_unavailable_vs_contentful_delta_suffix(
             pct, cpct, lean_bit=lean
         )
         == " · Δ -76pp · lead · content"
+    )
+    # Bool refuse — True must not invent named sides.
+    assert (
+        ai_debate_unavailable_vs_contentful_delta_lead_size_sides(
+            pct, cpct, delta_lead=True
+        )
+        == ""
+    )
+    assert (
+        ai_debate_unavailable_vs_contentful_delta_lead_size_sides(
+            pct, cpct, delta_lead=""
+        )
+        == ""
     )
 
     # Mid band: 3/8 = 38% — % only, no severity; contentful 5/8 = 62% mid.
