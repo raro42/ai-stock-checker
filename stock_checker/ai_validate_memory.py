@@ -156,10 +156,30 @@ def load_ai_validate_memory(data_dir: Path | str) -> list[dict[str, Any]]:
     return [e for e in events if isinstance(e, dict)]
 
 
+def _is_contentful_ai_validate_event(event: object) -> bool:
+    """True when the row is a real debate — not a dead-LLM placeholder.
+
+    FinRobot llm_probe + portfolio AI / xang1234 claim honesty:
+    ``parse_mode=unavailable`` defaults ``action=HOLD`` and must not invent
+    Book marks, debate glance counts, or a calm ``latest`` strip while Ops
+    already named ``unreachable · connect``. Ideas still lists these rows
+    (labeled) so friends can see the fail. Display only — not a gate.
+    """
+    if not isinstance(event, dict):
+        return False
+    mode = str(event.get("parse_mode") or "").strip().lower()
+    return mode != "unavailable"
+
+
 def recent_ai_debates(
     data_dir: Path | str, *, limit: int = IDEAS_LIMIT
 ) -> list[dict[str, Any]]:
-    """Newest-first debates for Ideas (display only)."""
+    """Newest-first debates for Ideas (display only).
+
+    Includes unavailable / dead-LLM rows so Ideas can label them; Book
+    marks and ``summarize_ai_debates`` skip those via
+    ``_is_contentful_ai_validate_event``.
+    """
     lim = max(0, _coerce_recent_debates_limit(limit))
     events = load_ai_validate_memory(data_dir)
     return list(reversed(events[-lim:])) if lim else []
@@ -168,14 +188,17 @@ def recent_ai_debates(
 def latest_ai_actions(data_dir: Path | str) -> dict[str, str]:
     """Newest validate action per symbol (display only).
 
-    Walks the ring buffer oldest→newest so the last event wins. Values are
-    BUY / HOLD / SELL. Empty when no memory — Book Group Matrix uses this
-    for AI debate mark clusters (FinRobot / portfolio AI).
+    Walks the ring buffer oldest→newest so the last **contentful** event
+    wins. ``parse_mode=unavailable`` is skipped (dead Ollama must not invent
+    HOLD marks or wipe a prior BUY). Values are BUY / HOLD / SELL. Empty
+    when no memory — Book Group Matrix uses this for AI debate mark
+    clusters (FinRobot / portfolio AI).
     """
     out: dict[str, str] = {}
     for e in load_ai_validate_memory(data_dir):
-        if not isinstance(e, dict):
+        if not _is_contentful_ai_validate_event(e):
             continue
+        assert isinstance(e, dict)
         sym = str(e.get("symbol") or "").strip().upper()
         if not sym:
             continue
@@ -189,15 +212,17 @@ def latest_ai_actions(data_dir: Path | str) -> dict[str, str]:
 def latest_ai_confidences(data_dir: Path | str) -> dict[str, str]:
     """Newest validate confidence per symbol (display only).
 
-    Walks oldest→newest so the last event wins. Values are HIGH / MEDIUM /
-    LOW. Symbols with blank/unknown confidence are omitted (Book treats
-    them as none). FinRobot + portfolio AI confidence cluster for Group
-    Matrix — not a research score and not a gate.
+    Walks oldest→newest so the last **contentful** event wins. Unavailable
+    rows are skipped (same FinRobot refuse as ``latest_ai_actions``). Values
+    are HIGH / MEDIUM / LOW. Symbols with blank/unknown confidence are
+    omitted (Book treats them as none). FinRobot + portfolio AI confidence
+    cluster for Group Matrix — not a research score and not a gate.
     """
     out: dict[str, str] = {}
     for e in load_ai_validate_memory(data_dir):
-        if not isinstance(e, dict):
+        if not _is_contentful_ai_validate_event(e):
             continue
+        assert isinstance(e, dict)
         sym = str(e.get("symbol") or "").strip().upper()
         if not sym:
             continue
@@ -212,15 +237,17 @@ def latest_ai_confidences(data_dir: Path | str) -> dict[str, str]:
 def latest_ai_gated(data_dir: Path | str) -> dict[str, bool]:
     """Newest multi-role gated flag per symbol (display only).
 
-    Walks oldest→newest so the last event wins. True = bull/bear/risk veto
-    forced HOLD; False = debate kept without role veto. Symbols with no
-    memory are omitted (Book treats them as none). FinRobot roles cluster
-    for Group Matrix — not a research score and not a gate.
+    Walks oldest→newest so the last **contentful** event wins. Unavailable
+    rows are skipped (same FinRobot refuse as ``latest_ai_actions``). True =
+    bull/bear/risk veto forced HOLD; False = debate kept without role veto.
+    Symbols with no memory are omitted (Book treats them as none). FinRobot
+    roles cluster for Group Matrix — not a research score and not a gate.
     """
     out: dict[str, bool] = {}
     for e in load_ai_validate_memory(data_dir):
-        if not isinstance(e, dict):
+        if not _is_contentful_ai_validate_event(e):
             continue
+        assert isinstance(e, dict)
         sym = str(e.get("symbol") or "").strip().upper()
         if not sym:
             continue
@@ -232,8 +259,10 @@ def summarize_ai_debates(data_dir: Path | str) -> dict[str, Any]:
     """Compact counts from the validate ring buffer (display only).
 
     FinRobot-style research memory: BUY/HOLD/SELL mix + multi-role gated
-    count + newest symbol/action/confidence. Not a research score and not
-    an entry gate.
+    count + newest **contentful** symbol/action/confidence. Unavailable /
+    dead-LLM rows are excluded from counts (they default HOLD and must not
+    invent a calm debate strip). ``unavailable`` reports how many ring rows
+    were skipped. Not a research score and not an entry gate.
     """
     events = load_ai_validate_memory(data_dir)
     empty: dict[str, Any] = {
@@ -244,6 +273,7 @@ def summarize_ai_debates(data_dir: Path | str) -> dict[str, Any]:
         "gated": 0,
         "kept": 0,
         "dropped": 0,
+        "unavailable": 0,
         "latest_symbol": "",
         "latest_action": "",
         "latest_confidence": "",
@@ -252,10 +282,15 @@ def summarize_ai_debates(data_dir: Path | str) -> dict[str, Any]:
     if not events:
         return empty
 
-    buy = hold = sell = gated = kept = dropped = 0
+    buy = hold = sell = gated = kept = dropped = unavailable = 0
+    contentful: list[dict[str, Any]] = []
     for e in events:
         if not isinstance(e, dict):
             continue
+        if not _is_contentful_ai_validate_event(e):
+            unavailable += 1
+            continue
+        contentful.append(e)
         action = str(e.get("action") or "HOLD").upper()
         if action == "BUY":
             buy += 1
@@ -270,20 +305,21 @@ def summarize_ai_debates(data_dir: Path | str) -> dict[str, Any]:
         elif e.get("kept") is False:
             dropped += 1
 
-    latest = events[-1] if isinstance(events[-1], dict) else {}
+    latest = contentful[-1] if contentful else {}
     conf = str(latest.get("confidence") or "").upper()
     if conf not in {"HIGH", "MEDIUM", "LOW"}:
         conf = ""
     return {
-        "count": len(events),
+        "count": len(contentful),
         "buy": buy,
         "hold": hold,
         "sell": sell,
         "gated": gated,
         "kept": kept,
         "dropped": dropped,
+        "unavailable": unavailable,
         "latest_symbol": str(latest.get("symbol") or "").strip().upper(),
-        "latest_action": str(latest.get("action") or "HOLD").upper(),
+        "latest_action": str(latest.get("action") or "HOLD").upper() if contentful else "",
         "latest_confidence": conf,
         "latest_at": str(latest.get("at") or "").strip(),
     }

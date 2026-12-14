@@ -127,6 +127,74 @@ def test_record_unavailable_classifies_from_reasons(tmp_path: Path) -> None:
     assert last_llm_unreachable_from_memory(tmp_path) == "timeout"
 
 
+def test_unavailable_refused_as_contentful_debate_marks(tmp_path: Path) -> None:
+    """FinRobot: dead-LLM rows must not invent HOLD marks / calm counts.
+
+    ``parse_mode=unavailable`` defaults action=HOLD; Book / debate glance
+    skip those rows while Ideas still lists them for labeling.
+    """
+    from stock_checker.ai_validate_memory import _is_contentful_ai_validate_event
+
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "BUY",
+            "confidence": "HIGH",
+            "score": 40,
+            "parse_mode": "json",
+            "reasons": ["momentum"],
+        },
+        symbol="AAPL",
+        kept=True,
+    )
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "confidence": "LOW",
+            "score": 0,
+            "parse_mode": "unavailable",
+            "llm_unreachable": "connect",
+            "reasons": ["ollama_error:connect"],
+        },
+        symbol="AAPL",
+        kept=True,
+    )
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "llm_unreachable": "timeout",
+            "reasons": ["ollama_error:timeout"],
+        },
+        symbol="MSFT",
+        kept=True,
+    )
+
+    events = load_ai_validate_memory(tmp_path)
+    assert _is_contentful_ai_validate_event(events[0]) is True
+    assert _is_contentful_ai_validate_event(events[1]) is False
+    # Prior contentful BUY survives; sole-unavailable MSFT invents no mark.
+    assert latest_ai_actions(tmp_path) == {"AAPL": "BUY"}
+    assert latest_ai_confidences(tmp_path) == {"AAPL": "HIGH"}
+    assert latest_ai_gated(tmp_path) == {"AAPL": False}
+
+    stats = summarize_ai_debates(tmp_path)
+    assert stats["count"] == 1
+    assert stats["buy"] == 1
+    assert stats["hold"] == 0
+    assert stats["unavailable"] == 2
+    assert stats["latest_symbol"] == "AAPL"
+    assert stats["latest_action"] == "BUY"
+
+    # Ideas still surfaces unavailable rows (labeled in template).
+    recent = recent_ai_debates(tmp_path, limit=8)
+    assert len(recent) == 3
+    assert recent[0]["parse_mode"] == "unavailable"
+    assert recent[0]["llm_unreachable"] == "timeout"
+
+
 def test_record_ai_validate_writes_utf8(tmp_path: Path, monkeypatch) -> None:
     """tradermonty #737: ai_validate_memory.json write stamps utf-8 (not locale)."""
     seen: dict[str, object] = {}
@@ -2104,6 +2172,10 @@ def test_ideas_template_has_ai_debates_section() -> None:
     assert "debate-json" in text
     assert "tojson" in text
     assert "ai_debate_glance" in text
+    # FinRobot: unavailable rows labeled unreachable (not invent-HOLD).
+    assert "unreachable" in text
+    assert "parse_mode" in text
+    assert "llm_unreachable" in text
 
 
 def test_desk_templates_include_ai_debate_glance() -> None:
