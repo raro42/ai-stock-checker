@@ -1981,6 +1981,9 @@ def test_openbb_health_speaks_debate_unavailable(tmp_path: Path, monkeypatch):
     Opportunities Debate: peer — Workspace liveness cannot hide dead-LLM
     unavailable ownership that desk Overview already named. Empty ring quiet.
     Shared DATA_DIR — named ?account= does not fork AI memory.
+    Also stamps structured unavailable ownership cascade (share / vs
+    contentful / lean) so a clipped debate line alone cannot hide fields
+    Overview already computed (realized /health cascade peer).
     """
     from stock_checker.ai_validate_memory import record_ai_validate
 
@@ -1990,6 +1993,8 @@ def test_openbb_health_speaks_debate_unavailable(tmp_path: Path, monkeypatch):
     quiet = backend.health()
     assert quiet["ok"] is True
     assert quiet["debate"] == ""
+    assert quiet["debate_unavailable"] == 0
+    assert quiet["debate_unavailable_share_pct"] is None
 
     record_ai_validate(
         tmp_path,
@@ -2006,10 +2011,20 @@ def test_openbb_health_speaks_debate_unavailable(tmp_path: Path, monkeypatch):
     assert h["ok"] is True
     assert "unavailable" in h["debate"]
     assert h["debate_tone"] in {"ok", "aging", "warn", "fresh", "stale", ""}
+    # Sole-unavailable ring → hot · 100% + vs 0 contentful · thin · 0%.
+    assert h["debate_unavailable"] == 1
+    assert h["debate_ring_n"] == 1
+    assert h["debate_unavailable_share_pct"] == 100.0
+    assert h["debate_unavailable_share_severity"] == "hot"
+    assert h["debate_contentful_n"] == 0
+    assert h["debate_contentful_share_pct"] == 0.0
+    assert h["debate_contentful_share_severity"] == "thin"
 
     named = backend.health(account="anna")
     assert named["ok"] is True
     assert "unavailable" in named["debate"]
+    assert named["debate_unavailable"] == 1
+    assert named["debate_unavailable_share_pct"] == 100.0
 
 
 def test_openbb_table_widgets_speak_last_known_llm_unreachable(

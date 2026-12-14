@@ -1903,6 +1903,32 @@ def _widget_ai_health(data_dir: Path) -> dict[str, Any]:
     }
 
 
+def _widget_debate_health_quiet() -> dict[str, Any]:
+    """Empty Debate fields for ``/health`` (no ring / placeholder)."""
+    return {
+        "debate": "",
+        "debate_tone": "",
+        "debate_unavailable": 0,
+        "debate_ring_n": 0,
+        "debate_unavailable_share_pct": None,
+        "debate_unavailable_share_severity": "",
+        "debate_contentful_n": None,
+        "debate_contentful_share_pct": None,
+        "debate_contentful_share_severity": "",
+        "debate_unavailable_vs_contentful_lean": "",
+        "debate_unavailable_vs_contentful_lean_warn": False,
+        "debate_unavailable_vs_contentful_delta_pp": None,
+        "debate_unavailable_vs_contentful_delta_severity": "",
+        "debate_unavailable_vs_contentful_lean_vs_delta": "",
+        "debate_unavailable_vs_contentful_lean_vs_delta_warn": False,
+        "debate_unavailable_vs_contentful_delta_lead": "",
+        "debate_unavailable_vs_contentful_delta_lead_size": None,
+        "debate_unavailable_vs_contentful_delta_lead_louder_pct": None,
+        "debate_unavailable_vs_contentful_delta_lead_quieter_pct": None,
+        "debate_unavailable_vs_contentful_delta_lead_size_sides": "",
+    }
+
+
 def _widget_debate_health(data_dir: Path) -> dict[str, Any]:
     """Desk Debate glance for ``/health`` / opportunities (FinRobot peer).
 
@@ -1910,19 +1936,70 @@ def _widget_debate_health(data_dir: Path) -> dict[str, Any]:
     memory stays quiet (desk ``No validate debates yet · Ideas empty``
     placeholder is not Workspace content — only speak when the ring has
     contentful and/or unavailable rows). Liveness ``ok`` is unchanged —
-    unavailable mix is honesty, not a down backend. Display only; not a
+    unavailable mix is honesty, not a down backend.
+
+    Also stamps structured unavailable ownership cascade meta (share /
+    vs contentful / lean / Δ / lead / size / named sides) so a clipped
+    ``debate`` line alone cannot hide fields desk Overview already
+    computed (realized ``/health`` cascade peer + portfolio AI
+    speak-both-sides + xang1234 claim honesty). Display only; not a
     gate / not a live probe.
     """
+    quiet = _widget_debate_health_quiet()
     glance = build_ai_debate_glance(data_dir)
     if not glance.get("ready"):
-        return {"debate": "", "debate_tone": ""}
+        return quiet
     line = str(glance.get("line") or "").strip()
     # Desk empty placeholder is ready for Overview link — Workspace stays quiet.
     if not line or line.startswith("No validate debates yet"):
-        return {"debate": "", "debate_tone": ""}
+        return quiet
     return {
         "debate": line,
         "debate_tone": str(glance.get("tone") or ""),
+        "debate_unavailable": int(glance.get("unavailable") or 0),
+        "debate_ring_n": int(glance.get("ring_n") or 0),
+        "debate_unavailable_share_pct": glance.get("unavailable_share_pct"),
+        "debate_unavailable_share_severity": str(
+            glance.get("unavailable_share_severity") or ""
+        ),
+        "debate_contentful_n": glance.get("contentful_n"),
+        "debate_contentful_share_pct": glance.get("contentful_share_pct"),
+        "debate_contentful_share_severity": str(
+            glance.get("contentful_share_severity") or ""
+        ),
+        "debate_unavailable_vs_contentful_lean": str(
+            glance.get("unavailable_vs_contentful_lean") or ""
+        ),
+        "debate_unavailable_vs_contentful_lean_warn": bool(
+            glance.get("unavailable_vs_contentful_lean_warn")
+        ),
+        "debate_unavailable_vs_contentful_delta_pp": glance.get(
+            "unavailable_vs_contentful_delta_pp"
+        ),
+        "debate_unavailable_vs_contentful_delta_severity": str(
+            glance.get("unavailable_vs_contentful_delta_severity") or ""
+        ),
+        "debate_unavailable_vs_contentful_lean_vs_delta": str(
+            glance.get("unavailable_vs_contentful_lean_vs_delta") or ""
+        ),
+        "debate_unavailable_vs_contentful_lean_vs_delta_warn": bool(
+            glance.get("unavailable_vs_contentful_lean_vs_delta_warn")
+        ),
+        "debate_unavailable_vs_contentful_delta_lead": str(
+            glance.get("unavailable_vs_contentful_delta_lead") or ""
+        ),
+        "debate_unavailable_vs_contentful_delta_lead_size": glance.get(
+            "unavailable_vs_contentful_delta_lead_size"
+        ),
+        "debate_unavailable_vs_contentful_delta_lead_louder_pct": glance.get(
+            "unavailable_vs_contentful_delta_lead_louder_pct"
+        ),
+        "debate_unavailable_vs_contentful_delta_lead_quieter_pct": glance.get(
+            "unavailable_vs_contentful_delta_lead_quieter_pct"
+        ),
+        "debate_unavailable_vs_contentful_delta_lead_size_sides": str(
+            glance.get("unavailable_vs_contentful_delta_lead_size_sides") or ""
+        ),
     }
 
 
@@ -1969,15 +2046,16 @@ def health(account: str = Query(default="")):
     validate memory so ``ok: true`` cannot hide a dead Ollama while Ops
     glance already named ``unreachable · connect`` (not a live probe;
     ``ai_mode=off`` stays quiet; Mode A ``?account=`` does not fork AI
-    memory). Also speaks shared desk Debate glance (``debate`` /
-    ``debate_tone``) so ``ok: true`` cannot hide dead-LLM unavailable
-    ownership that desk Ideas already named (opportunities ``Debate:``
-    peer; empty ring quiet; Mode A does not fork AI memory). Also speaks
-    realized close-evidence status (``realized_status`` / ``realized`` +
-    unreadable share cascade) so ``ok: true`` cannot hide incomplete sell
-    P&Ls that Overview / markdown / table sentinels already name
-    (tradermonty short-income unresolved; Mode A uses that ledger's trades;
-    missing/damaged fills stay on ``trades_status``).
+    memory).     Also speaks shared desk Debate glance (``debate`` /
+    ``debate_tone`` + unavailable ownership cascade meta) so ``ok: true``
+    cannot hide dead-LLM unavailable ownership that desk Ideas already
+    named (opportunities ``Debate:`` peer; empty ring quiet; Mode A does
+    not fork AI memory; clipped line alone ≠ structured share/lean/Δ).
+    Also speaks realized close-evidence status (``realized_status`` /
+    ``realized`` + unreadable share cascade) so ``ok: true`` cannot hide
+    incomplete sell P&Ls that Overview / markdown / table sentinels
+    already name (tradermonty short-income unresolved; Mode A uses that
+    ledger's trades; missing/damaged fills stay on ``trades_status``).
     """
     aid = _normalize_widget_account(account)
     book = _widget_ledger_dir(aid)
