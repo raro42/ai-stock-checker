@@ -540,6 +540,34 @@ def _widget_debate_label(*, warn_only: bool = False) -> str | None:
     return line
 
 
+def _widget_realized_thin_label(account_id: object = "") -> str | None:
+    """Warn when some sell P&Ls are unreadable (tradermonty / portfolio AI).
+
+    ``/portfolio_markdown`` already speaks ``€N · thin · K unreadable · …``;
+    a calm ``/portfolio_table`` or ``/trades_table`` must not hide incomplete
+    close evidence (Debate / AI unreachable / thin-shards table peers).
+    Mode A ``?account=`` uses that ledger's trades. Missing/damaged trades
+    shard stays quiet here (dedicated missing/damaged sentinels). All-
+    readable / no sells / all-unreadable silent (caller paths cover those).
+    Display only; not a gate.
+    """
+    if _widget_unusable_trades_label(account_id):
+        return None
+    sells = [
+        t
+        for t in _load_trades(5000, account=account_id)
+        if isinstance(t, dict) and str(t.get("type") or "").upper() == "SELL"
+    ]
+    if not sells:
+        return None
+    readable = sum(1 for t in sells if _curve_signed(t.get("profit_loss")) is not None)
+    sfx = realized_unreadable_suffix(len(sells), readable)
+    if not sfx:
+        return None
+    # Suffix starts with `` · thin · …`` — strip leading sep for the symbol cell.
+    return ("realized" + sfx).strip()
+
+
 def _widget_positions_label(n_pos: int, n_skipped: int) -> str:
     """``Positions`` cell: ``N`` or ``N · K skipped · hot|quiet · P%``."""
     return positions_with_skipped_label(n_pos, n_skipped)
@@ -1099,7 +1127,11 @@ def portfolio_table(
     ``unavailable`` (``/health`` / opportunities peer) so a calm holdings
     table cannot hide dead-LLM Ideas ownership; calm BUY/HOLD/SELL-only
     rings stay off the table (AI unreachable sentinel peer); Mode A does
-    not fork AI memory. Bool/gap lots still wipe as ``damaged ledger``.
+    not fork AI memory. tradermonty short-income + portfolio AI: also
+    prepend ``realized · thin · K unreadable · …`` when some sell P&Ls are
+    unreadable (markdown Realized peer) so a calm holdings table cannot
+    hide incomplete close evidence. Bool/gap lots still wipe as
+    ``damaged ledger``.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -1149,6 +1181,9 @@ def portfolio_table(
     shards = _widget_thin_shards_label(aid)
     if shards:
         out = [_widget_portfolio_sentinel_row(shards), *out]
+    realized_thin = _widget_realized_thin_label(aid)
+    if realized_thin:
+        out = [_widget_portfolio_sentinel_row(realized_thin), *out]
     ai_label = _widget_ai_unreachable_label()
     if ai_label:
         out = [_widget_portfolio_sentinel_row(ai_label), *out]
@@ -1367,6 +1402,10 @@ def trades_table(
     ``unavailable`` (``/health`` / opportunities peer) so a calm fills
     table cannot hide dead-LLM Ideas ownership; calm BUY/HOLD/SELL-only
     rings stay off the table; Mode A does not fork AI memory.
+    tradermonty short-income + portfolio AI: also prepend
+    ``realized · thin · K unreadable · …`` when some sell P&Ls are
+    unreadable (markdown Realized / holdings-table peer) so a calm fills
+    table cannot hide incomplete close evidence.
     Opportunities stays shared archive.
     """
     _check_key(x_api_key)
@@ -1418,6 +1457,9 @@ def trades_table(
     shards = _widget_thin_shards_label(aid)
     if shards:
         out = [_widget_trades_sentinel_row(shards), *out]
+    realized_thin = _widget_realized_thin_label(aid)
+    if realized_thin:
+        out = [_widget_trades_sentinel_row(realized_thin), *out]
     ai_label = _widget_ai_unreachable_label()
     if ai_label:
         out = [_widget_trades_sentinel_row(ai_label), *out]

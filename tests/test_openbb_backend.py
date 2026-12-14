@@ -324,10 +324,25 @@ def test_portfolio_widgets_skip_zero_lots_keep_good(tmp_path: Path, monkeypatch)
     monkeypatch.setattr(backend, "API_KEY", "")
 
     rows = backend.portfolio_table()
-    assert len(rows) == 1
-    assert rows[0]["symbol"] == "GOOD"
-    assert rows[0]["quantity"] == 2.0
-    assert rows[0]["cost_basis"] == 100.0
+    # Prepend realized-thin sentinel (markdown Realized peer) before GOOD.
+    assert any(r.get("symbol") == "GOOD" for r in rows)
+    good = next(r for r in rows if r.get("symbol") == "GOOD")
+    assert good["quantity"] == 2.0
+    assert good["cost_basis"] == 100.0
+    thin_rows = [
+        r for r in rows if "thin" in str(r.get("symbol") or "") and "unreadable" in str(r.get("symbol") or "")
+    ]
+    assert thin_rows
+    assert thin_rows[0]["quantity"] is None
+    assert "realized" in str(thin_rows[0]["symbol"]).lower()
+    assert "1 unreadable" in str(thin_rows[0]["symbol"])
+
+    fills = backend.trades_table()
+    assert any(
+        "realized" in str(r.get("symbol") or "").lower()
+        and "unreadable" in str(r.get("symbol") or "")
+        for r in fills
+    )
 
     md = backend.portfolio_markdown().body.decode()
     assert "**Cash:** €99,900.00" in md
