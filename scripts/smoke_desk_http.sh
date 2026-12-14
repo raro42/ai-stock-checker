@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # Live HTTP smoke for the paper desk. Exit 0 only if every route returns 200
 # and key payloads include expected fields. Run after desk/backend changes.
+# FinRobot / portfolio AI / xang1234: HTTP 200 on /health alone cannot hide
+# ledger damage, thin trades/holdings, last-known LLM, Debate unavailable, or
+# thin realized that healthcheck/watchdog/Connections already speak via
+# openbb_health_honesty (watch quiet + xang1234 #909 history-gap ≠ no-change).
 set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
 BASE="${DESK_BASE_URL:-http://127.0.0.1:7779}"
 fail=0
 
@@ -23,7 +29,31 @@ check() {
 }
 
 echo "smoke desk @ ${BASE}"
-check "/health" "" || check "/" ""
+# /health: HTTP + honesty (peer to healthcheck / watchdog / Connections).
+_health_body="$(mktemp)"
+_health_code="$(curl -sS -o "$_health_body" -w "%{http_code}" --max-time 20 "${BASE}/health" || echo "000")"
+if [[ "$_health_code" == "200" ]]; then
+  echo "OK   /health (${_health_code})"
+  while IFS= read -r _hline; do
+    [[ -z "${_hline}" ]] && continue
+    case "${_hline}" in
+      FAIL\ *)
+        echo "FAIL ${_hline#FAIL }"
+        fail=1
+        ;;
+      WARN\ *)
+        echo "WARN ${_hline#WARN }"
+        ;;
+    esac
+  done < <(
+    python3 -m stock_checker.openbb_health_honesty <"$_health_body" 2>/dev/null || true
+  )
+else
+  echo "FAIL /health → HTTP ${_health_code}"
+  # Legacy fallback: root may still answer when /health is down.
+  check "/" ""
+fi
+rm -f "$_health_body"
 check "/desk" "Overview"
 # Mode A #4: signed shared desk account pin (legacy root ≠ named desk).
 check "/desk" "desk "
