@@ -204,8 +204,9 @@ def test_unavailable_refused_as_contentful_debate_marks(tmp_path: Path) -> None:
     assert glance["contentful_share_pct"] == 33.0
     assert glance["contentful_share_severity"] == "thin"
     assert glance["contentful_share_warn"] is True
-    # Severity bands alone hid lean + Δ: short align · hot|thin · Δ +34pp
-    # (before contentful so the 96-char clip keeps agreement honesty).
+    # Severity bands alone hid lean + Δ/lead: short align · hot|thin ·
+    # Δ +34pp · Δ lead · unavail · 2.03× (before contentful so the 96-char
+    # clip keeps ownership honesty).
     assert glance["unavailable_vs_contentful_lean"] == "align · hot|thin"
     assert glance["unavailable_vs_contentful_lean_warn"] is False
     assert glance["unavailable_vs_contentful_delta_pp"] == 34
@@ -214,8 +215,14 @@ def test_unavailable_refused_as_contentful_debate_marks(tmp_path: Path) -> None:
         glance["unavailable_vs_contentful_lean_vs_delta"] == "align · wide"
     )
     assert glance["unavailable_vs_contentful_lean_vs_delta_warn"] is True
+    assert glance["unavailable_vs_contentful_delta_lead"] == "unavailable"
+    assert glance["unavailable_vs_contentful_delta_lead_size"] == 2.03
+    assert glance["unavailable_vs_contentful_delta_lead_louder_pct"] == 67.0
+    assert glance["unavailable_vs_contentful_delta_lead_quieter_pct"] == 33.0
     assert "align · hot|thin" in glance["line"]
     assert "Δ +34pp" in glance["line"]
+    assert "lead · unavail" in glance["line"]
+    # Size stays on glance dict — N× after lead often clips the 96-char line.
     assert glance["tone"] == "aging"
 
     # Ideas still surfaces unavailable rows (labeled in template).
@@ -254,8 +261,12 @@ def test_ai_debate_glance_all_unavailable_not_empty(tmp_path: Path) -> None:
     assert g["unavailable_vs_contentful_delta_pp"] == 100
     assert g["unavailable_vs_contentful_delta_severity"] == "wide"
     assert g["unavailable_vs_contentful_lean_vs_delta_warn"] is True
+    # All-unavailable: quieter contentful 0% → lead speaks, size silent.
+    assert g["unavailable_vs_contentful_delta_lead"] == "unavailable"
+    assert g["unavailable_vs_contentful_delta_lead_size"] is None
     assert "align · hot|thin" in g["line"]
     assert "Δ +100pp" in g["line"]
+    assert "lead · unavail" in g["line"]
     assert "vs 0 contentful · thin · 0%" in g["line"]
     assert "no contentful" in g["line"].lower()
     assert "empty" not in g["line"].lower()
@@ -269,6 +280,8 @@ def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
         ai_debate_unavailable_share,
         ai_debate_unavailable_share_suffix,
         ai_debate_unavailable_vs_contentful_delta,
+        ai_debate_unavailable_vs_contentful_delta_lead,
+        ai_debate_unavailable_vs_contentful_delta_lead_size,
         ai_debate_unavailable_vs_contentful_delta_suffix,
         ai_debate_unavailable_vs_contentful_lean,
         ai_debate_unavailable_vs_contentful_lean_suffix,
@@ -303,11 +316,21 @@ def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
     assert dsev == "wide"
     assert lvd == "align · wide"
     assert lvdw is False  # quiet|strong + wide stays calm
+    lead = ai_debate_unavailable_vs_contentful_delta_lead(
+        dpp, dsev, lean_vs_delta=lvd
+    )
+    assert lead == "contentful"
+    size, louder, quieter = ai_debate_unavailable_vs_contentful_delta_lead_size(
+        pct, cpct, delta_lead=lead
+    )
+    assert size == 7.33
+    assert louder == 88.0
+    assert quieter == 12.0
     assert (
         ai_debate_unavailable_vs_contentful_delta_suffix(
             pct, cpct, lean_bit=lean
         )
-        == " · Δ -76pp"
+        == " · Δ -76pp · lead · content"
     )
 
     # Mid band: 3/8 = 38% — % only, no severity; contentful 5/8 = 62% mid.
@@ -375,6 +398,16 @@ def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
         )
         == ""
     )
+    # Bool refuse — True→1pp / str(True) must not invent Δ lead / size.
+    assert (
+        ai_debate_unavailable_vs_contentful_delta_lead(
+            True, "wide", lean_vs_delta="align · wide"
+        )
+        == ""
+    )
+    assert ai_debate_unavailable_vs_contentful_delta_lead_size(
+        67.0, 33.0, delta_lead=True
+    ) == (None, None, None)
 
 
 def test_record_ai_validate_writes_utf8(tmp_path: Path, monkeypatch) -> None:

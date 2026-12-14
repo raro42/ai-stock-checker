@@ -35413,12 +35413,14 @@ def ai_debate_unavailable_vs_contentful_delta_suffix(
     *,
     lean_bit: Any = "",
 ) -> str:
-    """`` · Δ ±Npp`` when lean already spoke (severity stays in metadata).
+    """`` · Δ ±Npp[ · Δ lead · …][ · N×]`` when lean already spoke.
 
     Short form fits the 96-char Debate clip; ``delta_severity`` /
-    ``lean_vs_delta`` remain on the glance dict for Ops honesty.
+    ``lean_vs_delta`` / lead / size stay on the glance dict for Ops honesty.
+    Lead + size after ±pp so signed spread alone cannot hide which sleeve
+    owns it (Mode A / breadth / realized Δ lead peers).
     """
-    delta_pp, _delta_sev, lean_vs_delta, _warn = (
+    delta_pp, delta_sev, lean_vs_delta, _warn = (
         ai_debate_unavailable_vs_contentful_delta(
             unavailable_share_pct,
             contentful_share_pct,
@@ -35428,7 +35430,81 @@ def ai_debate_unavailable_vs_contentful_delta_suffix(
     if delta_pp is None or not lean_vs_delta:
         return ""
     sign = f"+{delta_pp}" if delta_pp > 0 else str(delta_pp)
-    return f" · Δ {sign}pp"
+    parts = [f"Δ {sign}pp"]
+    lead = ai_debate_unavailable_vs_contentful_delta_lead(
+        delta_pp, delta_sev, lean_vs_delta=lean_vs_delta
+    )
+    if lead:
+        # Short sleeve names for the 96-char Debate clip; size stays on
+        # the glance dict (N× after lead often clipped the Ideas trailer).
+        short = "unavail" if lead == "unavailable" else "content"
+        parts.append(f"lead · {short}")
+    return " · " + " · ".join(parts)
+
+
+def ai_debate_unavailable_vs_contentful_delta_lead(
+    delta_pp: Any,
+    delta_severity: Any,
+    *,
+    lean_vs_delta: Any = "",
+) -> str:
+    """Name which sleeve owns a spoken unavailable vs contentful Δ.
+
+    When lean vs Δ already spoke with a Δ (wide|thin) and ±pp ≠ 0,
+    positive ``unavailable% − contentful%`` → ``unavailable``; negative →
+    ``contentful``. Mid-Δ clash / 0pp stay silent. Signed pp alone hid
+    which Ideas ring sleeve owns the spread (Mode A missing vs ready /
+    breadth history-gap / realized thin Δ lead + portfolio AI
+    speak-both-sides + FinRobot / xang1234 after share Δ). Refuse bool
+    ``delta_pp`` — ``True→1pp`` must not invent lead. Returns
+    ``unavailable|contentful`` / ``\"\"``. Display only — not a gate.
+    """
+    if not str(lean_vs_delta or "").startswith("align ·"):
+        return ""
+    if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
+        return ""
+    if isinstance(delta_pp, bool):
+        return ""
+    try:
+        pp = float(delta_pp)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return ""
+    if pp != pp or pp == 0:  # NaN or zero
+        return ""
+    return "unavailable" if pp > 0 else "contentful"
+
+
+def ai_debate_unavailable_vs_contentful_delta_lead_size(
+    unavailable_share_pct: Any,
+    contentful_share_pct: Any,
+    *,
+    delta_lead: Any = "",
+) -> tuple[float | None, float | None, float | None]:
+    """How many times louder owns quieter after debate Δ lead.
+
+    When ``delta_lead`` already spoke (``unavailable|contentful``) and both
+    shares are known, ``N×`` is louder%÷quieter%; zero quieter (all-
+    unavailable / all-contentful) stays silent. Lead name ≠ magnitude
+    (Mode A / breadth / realized Δ lead size + portfolio AI count≠share +
+    FinRobot / xang1234 after Δ lead). Refuse bool ``delta_lead`` —
+    ``str(True)`` must not unlock size. Returns
+    ``(size, louder_pct, quieter_pct)`` or ``(None, None, None)``.
+    Display only — not a gate.
+    """
+    if isinstance(delta_lead, bool):
+        return None, None, None
+    lead = str(delta_lead or "").strip().casefold()
+    if lead not in {"unavailable", "contentful"}:
+        return None, None, None
+    unavail = _coerce_ai_debate_share_pct(unavailable_share_pct)
+    content = _coerce_ai_debate_share_pct(contentful_share_pct)
+    if unavail is None or content is None:
+        return None, None, None
+    louder = max(unavail, content)
+    quieter = min(unavail, content)
+    if quieter <= 0:
+        return None, None, None
+    return round(louder / quieter, 2), louder, quieter
 
 
 def _coerce_ai_debate_line_chars(
@@ -35603,6 +35679,10 @@ def build_ai_debate_glance(
         "unavailable_vs_contentful_delta_severity": "",
         "unavailable_vs_contentful_lean_vs_delta": "",
         "unavailable_vs_contentful_lean_vs_delta_warn": False,
+        "unavailable_vs_contentful_delta_lead": "",
+        "unavailable_vs_contentful_delta_lead_size": None,
+        "unavailable_vs_contentful_delta_lead_louder_pct": None,
+        "unavailable_vs_contentful_delta_lead_quieter_pct": None,
         "ring_n": 0,
     }
     if count <= 0:
@@ -35635,8 +35715,16 @@ def build_ai_debate_glance(
             delta_sfx = ai_debate_unavailable_vs_contentful_delta_suffix(
                 share_pct, contentful_pct, lean_bit=lean_bit
             )
-            # Lean/Δ before contentful remainder so the 96-char clip (and
-            # sole-ring Ideas trailer) keeps severity agreement honesty.
+            delta_lead = ai_debate_unavailable_vs_contentful_delta_lead(
+                delta_pp, delta_sev, lean_vs_delta=lean_vs_delta
+            )
+            lead_size, lead_louder, lead_quieter = (
+                ai_debate_unavailable_vs_contentful_delta_lead_size(
+                    share_pct, contentful_pct, delta_lead=delta_lead
+                )
+            )
+            # Lean/Δ/lead before contentful remainder so the 96-char clip
+            # (and sole-ring Ideas trailer) keeps ownership honesty.
             contentful_sfx = ai_debate_unavailable_contentful_share_suffix(
                 unavailable, ring_n
             )
@@ -35671,6 +35759,12 @@ def build_ai_debate_glance(
                 "unavailable_vs_contentful_lean_vs_delta": lean_vs_delta,
                 "unavailable_vs_contentful_lean_vs_delta_warn": (
                     lean_vs_delta_warn
+                ),
+                "unavailable_vs_contentful_delta_lead": delta_lead,
+                "unavailable_vs_contentful_delta_lead_size": lead_size,
+                "unavailable_vs_contentful_delta_lead_louder_pct": lead_louder,
+                "unavailable_vs_contentful_delta_lead_quieter_pct": (
+                    lead_quieter
                 ),
                 "ring_n": ring_n,
             }
@@ -36163,7 +36257,15 @@ def build_ai_debate_glance(
                 decision_vs_edge, decision_vs_edge_warn = _decision_vs_edge_bits(
                     action, edge_band
                 )
-    bits = [f"{count} debates", f"{buy} BUY", f"{hold} HOLD", f"{sell} SELL"]
+    # Omit zero BUY/HOLD/SELL so the 96-char clip keeps unavailable
+    # lean/Δ/lead honesty (quiet 0 HOLD · 0 SELL used to push ownership off).
+    bits = [f"{count} debates"]
+    if buy:
+        bits.append(f"{buy} BUY")
+    if hold:
+        bits.append(f"{hold} HOLD")
+    if sell:
+        bits.append(f"{sell} SELL")
     # FinRobot: skipped dead-LLM rows after refuse-as-contentful — calm
     # BUY/HOLD/SELL alone cannot hide ring unavailability (Ideas still lists).
     # Absolute N alone hid ownership — speak hot|quiet · P% of ring.
@@ -36204,13 +36306,35 @@ def build_ai_debate_glance(
         if unavailable > 0
         else (None, "", "", False)
     )
+    unavail_vs_content_delta_lead = (
+        ai_debate_unavailable_vs_contentful_delta_lead(
+            unavail_vs_content_delta_pp,
+            unavail_vs_content_delta_sev,
+            lean_vs_delta=unavail_vs_content_lean_vs_delta,
+        )
+        if unavailable > 0
+        else ""
+    )
+    (
+        unavail_vs_content_lead_size,
+        unavail_vs_content_lead_louder,
+        unavail_vs_content_lead_quieter,
+    ) = (
+        ai_debate_unavailable_vs_contentful_delta_lead_size(
+            unavail_share_pct,
+            contentful_share_pct,
+            delta_lead=unavail_vs_content_delta_lead,
+        )
+        if unavailable > 0
+        else (None, None, None)
+    )
     if unavailable:
         unavail_bit = f"{unavailable} unavailable"
         share_sfx = ai_debate_unavailable_share_suffix(unavailable, ring_n)
         if share_sfx:
             unavail_bit = f"{unavail_bit}{share_sfx}"
-        # Severity bands alone hid lean + Δ — before contentful so the
-        # 96-char Debate clip keeps agreement honesty over remainder text.
+        # Severity bands alone hid lean + Δ/lead — before contentful so the
+        # 96-char Debate clip keeps ownership honesty over remainder text.
         lean_sfx = ai_debate_unavailable_vs_contentful_lean_suffix(
             unavail_share_sev, contentful_share_sev
         )
@@ -36411,6 +36535,16 @@ def build_ai_debate_glance(
         ),
         "unavailable_vs_contentful_lean_vs_delta": (
             unavail_vs_content_lean_vs_delta
+        ),
+        "unavailable_vs_contentful_delta_lead": unavail_vs_content_delta_lead,
+        "unavailable_vs_contentful_delta_lead_size": (
+            unavail_vs_content_lead_size
+        ),
+        "unavailable_vs_contentful_delta_lead_louder_pct": (
+            unavail_vs_content_lead_louder
+        ),
+        "unavailable_vs_contentful_delta_lead_quieter_pct": (
+            unavail_vs_content_lead_quieter
         ),
         "unavailable_vs_contentful_lean_vs_delta_warn": (
             unavail_vs_content_lean_vs_delta_warn
