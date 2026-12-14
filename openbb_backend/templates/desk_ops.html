@@ -591,7 +591,7 @@
 
 <section class="block system" aria-labelledby="obb-h">
   <h2 id="obb-h">OpenBB Connections</h2>
-  <p class="sub">Backend is local; the browser must allow <code>pro.openbb.co</code> to reach it. Preflight: <code>./scripts/openbb_connection_check.sh</code></p>
+  <p class="sub">Backend is local; the browser must allow <code>pro.openbb.co</code> to reach it. Preflight: <code>./scripts/openbb_connection_check.sh</code> (HTTP + <code>/health</code> honesty — not calm 200 alone).</p>
   <ol class="ops-steps">
     <li>Open <a href="https://pro.openbb.co/app/connections" rel="noopener noreferrer">Connections</a> → Connect Backend</li>
     <li>URL: <code>http://127.0.0.1:7779</code> (optional <code>X-API-KEY</code> from <code>.env</code>)</li>
