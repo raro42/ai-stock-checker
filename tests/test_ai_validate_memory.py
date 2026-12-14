@@ -199,12 +199,23 @@ def test_unavailable_refused_as_contentful_debate_marks(tmp_path: Path) -> None:
     assert glance["unavailable_share_severity"] == "hot"
     assert glance["unavailable_share_warn"] is True
     assert "hot · 67%" in glance["line"]
-    # Unavailable% alone hid remainder — vs 1 contentful · thin · 33%.
+    # Unavailable% alone hid remainder — metadata keeps contentful share.
     assert glance["contentful_n"] == 1
     assert glance["contentful_share_pct"] == 33.0
     assert glance["contentful_share_severity"] == "thin"
     assert glance["contentful_share_warn"] is True
-    assert "vs 1 contentful · thin · 33%" in glance["line"]
+    # Severity bands alone hid lean + Δ: short align · hot|thin · Δ +34pp
+    # (before contentful so the 96-char clip keeps agreement honesty).
+    assert glance["unavailable_vs_contentful_lean"] == "align · hot|thin"
+    assert glance["unavailable_vs_contentful_lean_warn"] is False
+    assert glance["unavailable_vs_contentful_delta_pp"] == 34
+    assert glance["unavailable_vs_contentful_delta_severity"] == "wide"
+    assert (
+        glance["unavailable_vs_contentful_lean_vs_delta"] == "align · wide"
+    )
+    assert glance["unavailable_vs_contentful_lean_vs_delta_warn"] is True
+    assert "align · hot|thin" in glance["line"]
+    assert "Δ +34pp" in glance["line"]
     assert glance["tone"] == "aging"
 
     # Ideas still surfaces unavailable rows (labeled in template).
@@ -239,6 +250,12 @@ def test_ai_debate_glance_all_unavailable_not_empty(tmp_path: Path) -> None:
     assert g["contentful_n"] == 0
     assert g["contentful_share_pct"] == 0.0
     assert g["contentful_share_severity"] == "thin"
+    assert g["unavailable_vs_contentful_lean"] == "align · hot|thin"
+    assert g["unavailable_vs_contentful_delta_pp"] == 100
+    assert g["unavailable_vs_contentful_delta_severity"] == "wide"
+    assert g["unavailable_vs_contentful_lean_vs_delta_warn"] is True
+    assert "align · hot|thin" in g["line"]
+    assert "Δ +100pp" in g["line"]
     assert "vs 0 contentful · thin · 0%" in g["line"]
     assert "no contentful" in g["line"].lower()
     assert "empty" not in g["line"].lower()
@@ -251,6 +268,10 @@ def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
         ai_debate_unavailable_contentful_share_suffix,
         ai_debate_unavailable_share,
         ai_debate_unavailable_share_suffix,
+        ai_debate_unavailable_vs_contentful_delta,
+        ai_debate_unavailable_vs_contentful_delta_suffix,
+        ai_debate_unavailable_vs_contentful_lean,
+        ai_debate_unavailable_vs_contentful_lean_suffix,
     )
 
     pct, sev, warn = ai_debate_unavailable_share(1, 8)
@@ -268,6 +289,26 @@ def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
         ai_debate_unavailable_contentful_share_suffix(1, 8)
         == " · vs 7 contentful · strong · 88%"
     )
+    lean, lwarn = ai_debate_unavailable_vs_contentful_lean(sev, csev)
+    assert lean == "align · quiet|strong"
+    assert lwarn is False
+    assert (
+        ai_debate_unavailable_vs_contentful_lean_suffix(sev, csev)
+        == " · align · quiet|strong"
+    )
+    dpp, dsev, lvd, lvdw = ai_debate_unavailable_vs_contentful_delta(
+        pct, cpct, lean_bit=lean
+    )
+    assert dpp == -76
+    assert dsev == "wide"
+    assert lvd == "align · wide"
+    assert lvdw is False  # quiet|strong + wide stays calm
+    assert (
+        ai_debate_unavailable_vs_contentful_delta_suffix(
+            pct, cpct, lean_bit=lean
+        )
+        == " · Δ -76pp"
+    )
 
     # Mid band: 3/8 = 38% — % only, no severity; contentful 5/8 = 62% mid.
     pct, sev, warn = ai_debate_unavailable_share(3, 8)
@@ -284,8 +325,22 @@ def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
         ai_debate_unavailable_contentful_share_suffix(3, 8)
         == " · vs 5 contentful · 62%"
     )
+    # Mid both → lean silent → Δ locked.
+    lean, lwarn = ai_debate_unavailable_vs_contentful_lean(sev, csev)
+    assert lean == ""
+    assert lwarn is False
+    assert ai_debate_unavailable_vs_contentful_lean_suffix(sev, csev) == ""
+    assert ai_debate_unavailable_vs_contentful_delta(
+        pct, cpct, lean_bit=lean
+    ) == (None, "", "", False)
+    assert (
+        ai_debate_unavailable_vs_contentful_delta_suffix(
+            pct, cpct, lean_bit=lean
+        )
+        == ""
+    )
 
-    # Bool refuse — True→1 must not invent 100% ownership / remainder.
+    # Bool refuse — True→1 must not invent 100% ownership / remainder / lean.
     assert ai_debate_unavailable_share(True, 4) == (None, "", False)
     assert ai_debate_unavailable_share(1, True) == (None, "", False)
     assert ai_debate_unavailable_share_suffix(True, 4) == ""
@@ -302,6 +357,24 @@ def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
         False,
     )
     assert ai_debate_unavailable_contentful_share_suffix(True, 4) == ""
+    assert ai_debate_unavailable_vs_contentful_lean(True, "thin") == (
+        "",
+        False,
+    )
+    assert ai_debate_unavailable_vs_contentful_lean("hot", True) == (
+        "",
+        False,
+    )
+    assert ai_debate_unavailable_vs_contentful_lean_suffix(True, "thin") == ""
+    assert ai_debate_unavailable_vs_contentful_delta(
+        67.0, 33.0, lean_bit=True
+    ) == (None, "", "", False)
+    assert (
+        ai_debate_unavailable_vs_contentful_delta_suffix(
+            67.0, 33.0, lean_bit=True
+        )
+        == ""
+    )
 
 
 def test_record_ai_validate_writes_utf8(tmp_path: Path, monkeypatch) -> None:

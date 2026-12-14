@@ -35290,6 +35290,147 @@ def ai_debate_unavailable_contentful_share_suffix(
     return f" · vs {n} contentful · {int(pct)}%"
 
 
+def ai_debate_unavailable_vs_contentful_lean(
+    unavailable_severity: Any,
+    contentful_severity: Any,
+) -> tuple[str, bool]:
+    """Lean agreement of unavailable vs contentful share bands (display only).
+
+    Absolute ``hot|quiet · P%`` + ``vs N contentful · strong|thin · P%`` hid
+    whether the two *severity* bands agree (Mode A ``missing vs ready`` /
+    breadth ``gaps vs adjacent`` lean + portfolio AI speak-both-sides +
+    FinRobot llm_probe after vs contentful). Align when ``hot|thin`` or
+    ``quiet|strong``; clash when exactly one lean spoke or the pair
+    disagrees. Adverse clash (unavailable hot / contentful thin mismatch,
+    or sole hot/thin) warns. Mid both silent. Short ``align|clash`` labels
+    fit the 96-char Debate clip (full Mode A wording is too long). Refuse
+    bool severity — ``str(True)`` must not invent lean. Not a gate.
+    """
+    if isinstance(unavailable_severity, bool) or isinstance(
+        contentful_severity, bool
+    ):
+        return "", False
+    unavail = str(unavailable_severity or "").strip().casefold()
+    content = str(contentful_severity or "").strip().casefold()
+    unavail_lean = unavail in {"hot", "quiet"}
+    content_lean = content in {"strong", "thin"}
+    if unavail_lean and content_lean:
+        matched = (unavail == "hot" and content == "thin") or (
+            unavail == "quiet" and content == "strong"
+        )
+        if matched:
+            return f"align · {unavail}|{content}", False
+        return (
+            f"clash · unavailable {unavail} · contentful {content}",
+            True,
+        )
+    if unavail_lean != content_lean:
+        unavail_label = unavail if unavail_lean else (unavail or "ok")
+        content_label = content if content_lean else (content or "ok")
+        warn = unavail == "hot" or content == "thin"
+        return (
+            f"clash · unavailable {unavail_label} · contentful {content_label}",
+            warn,
+        )
+    return "", False
+
+
+def ai_debate_unavailable_vs_contentful_lean_suffix(
+    unavailable_severity: Any,
+    contentful_severity: Any,
+) -> str:
+    """`` · align|clash · …`` when lean already spoke."""
+    bit, _warn = ai_debate_unavailable_vs_contentful_lean(
+        unavailable_severity, contentful_severity
+    )
+    if not bit:
+        return ""
+    return f" · {bit}"
+
+
+# Lean alone hid unavailable%−contentful% spread (Mode A / breadth /
+# Screener share Δ peers).
+AI_DEBATE_UNAVAILABLE_VS_CONTENTFUL_DELTA_WIDE_PP = 20.0
+AI_DEBATE_UNAVAILABLE_VS_CONTENTFUL_DELTA_THIN_PP = 10.0
+
+
+def _coerce_ai_debate_share_pct(value: Any) -> float | None:
+    """Finite share % (may be 0), else None — never ``float(True)→1``."""
+    from stock_checker.technical_indicators import _finite_signed
+
+    if value is None or isinstance(value, bool) or not _finite_signed(value):
+        return None
+    return float(value)  # type: ignore[arg-type]
+
+
+def ai_debate_unavailable_vs_contentful_delta(
+    unavailable_share_pct: Any,
+    contentful_share_pct: Any,
+    *,
+    lean_bit: Any = "",
+    wide_pp: float = AI_DEBATE_UNAVAILABLE_VS_CONTENTFUL_DELTA_WIDE_PP,
+    thin_pp: float = AI_DEBATE_UNAVAILABLE_VS_CONTENTFUL_DELTA_THIN_PP,
+) -> tuple[int | None, str, str, bool]:
+    """Share Δ after unavailable vs contentful severity lean (display only).
+
+    Lean alone hid how far ``unavailable% − contentful%`` sits (Mode A /
+    breadth history-gap / Screener missing vs present share Δ + portfolio
+    AI count≠spread + FinRobot after lean). Requires lean already spoke.
+    Wide ≥``wide_pp`` · thin <``thin_pp`` · mid → ``clash · lean · Δ mid``
+    (warn). Adverse ``align · hot|thin`` + Δ wide warns; ``quiet|strong``
+    stays calm. Refuse bool ``lean_bit`` — ``str(True)`` must not unlock Δ
+    after lean never spoke. Returns
+    ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
+    Not a gate.
+    """
+    if isinstance(lean_bit, bool):
+        return None, "", "", False
+    if not str(lean_bit or "").strip():
+        return None, "", "", False
+    unavail = _coerce_ai_debate_share_pct(unavailable_share_pct)
+    content = _coerce_ai_debate_share_pct(contentful_share_pct)
+    if unavail is None or content is None:
+        return None, "", "", False
+    raw = int(round(unavail - content))
+    abs_delta = abs(raw)
+    delta_sev = ""
+    if abs_delta >= wide_pp:
+        delta_sev = "wide"
+    elif abs_delta < thin_pp:
+        delta_sev = "thin"
+    if delta_sev:
+        lean_vs_delta = f"align · {delta_sev}"
+        lean_vs_delta_warn = delta_sev == "wide" and str(lean_bit).startswith(
+            "align · hot|thin"
+        )
+        return raw, delta_sev, lean_vs_delta, lean_vs_delta_warn
+    return raw, "", "clash · lean · Δ mid", True
+
+
+def ai_debate_unavailable_vs_contentful_delta_suffix(
+    unavailable_share_pct: Any,
+    contentful_share_pct: Any,
+    *,
+    lean_bit: Any = "",
+) -> str:
+    """`` · Δ ±Npp`` when lean already spoke (severity stays in metadata).
+
+    Short form fits the 96-char Debate clip; ``delta_severity`` /
+    ``lean_vs_delta`` remain on the glance dict for Ops honesty.
+    """
+    delta_pp, _delta_sev, lean_vs_delta, _warn = (
+        ai_debate_unavailable_vs_contentful_delta(
+            unavailable_share_pct,
+            contentful_share_pct,
+            lean_bit=lean_bit,
+        )
+    )
+    if delta_pp is None or not lean_vs_delta:
+        return ""
+    sign = f"+{delta_pp}" if delta_pp > 0 else str(delta_pp)
+    return f" · Δ {sign}pp"
+
+
 def _coerce_ai_debate_line_chars(
     value: object, default: int = AI_DEBATE_LINE_CHARS
 ) -> int:
@@ -35456,6 +35597,12 @@ def build_ai_debate_glance(
         "contentful_share_pct": None,
         "contentful_share_severity": "",
         "contentful_share_warn": False,
+        "unavailable_vs_contentful_lean": "",
+        "unavailable_vs_contentful_lean_warn": False,
+        "unavailable_vs_contentful_delta_pp": None,
+        "unavailable_vs_contentful_delta_severity": "",
+        "unavailable_vs_contentful_lean_vs_delta": "",
+        "unavailable_vs_contentful_lean_vs_delta_warn": False,
         "ring_n": 0,
     }
     if count <= 0:
@@ -35471,6 +35618,25 @@ def build_ai_debate_glance(
                 contentful_sev,
                 contentful_warn,
             ) = ai_debate_unavailable_contentful_share(unavailable, ring_n)
+            lean_bit, lean_warn = ai_debate_unavailable_vs_contentful_lean(
+                share_sev, contentful_sev
+            )
+            lean_sfx = ai_debate_unavailable_vs_contentful_lean_suffix(
+                share_sev, contentful_sev
+            )
+            (
+                delta_pp,
+                delta_sev,
+                lean_vs_delta,
+                lean_vs_delta_warn,
+            ) = ai_debate_unavailable_vs_contentful_delta(
+                share_pct, contentful_pct, lean_bit=lean_bit
+            )
+            delta_sfx = ai_debate_unavailable_vs_contentful_delta_suffix(
+                share_pct, contentful_pct, lean_bit=lean_bit
+            )
+            # Lean/Δ before contentful remainder so the 96-char clip (and
+            # sole-ring Ideas trailer) keeps severity agreement honesty.
             contentful_sfx = ai_debate_unavailable_contentful_share_suffix(
                 unavailable, ring_n
             )
@@ -35478,7 +35644,8 @@ def build_ai_debate_glance(
                 "ready": True,
                 "tone": "aging",
                 "line": (
-                    f"{unavailable} unavailable{share_sfx}{contentful_sfx}"
+                    f"{unavailable} unavailable{share_sfx}{lean_sfx}{delta_sfx}"
+                    f"{contentful_sfx}"
                     f" · Ideas · no contentful debates"
                 ),
                 "count": 0,
@@ -35497,6 +35664,14 @@ def build_ai_debate_glance(
                 "contentful_share_pct": contentful_pct,
                 "contentful_share_severity": contentful_sev,
                 "contentful_share_warn": contentful_warn,
+                "unavailable_vs_contentful_lean": lean_bit,
+                "unavailable_vs_contentful_lean_warn": lean_warn,
+                "unavailable_vs_contentful_delta_pp": delta_pp,
+                "unavailable_vs_contentful_delta_severity": delta_sev,
+                "unavailable_vs_contentful_lean_vs_delta": lean_vs_delta,
+                "unavailable_vs_contentful_lean_vs_delta_warn": (
+                    lean_vs_delta_warn
+                ),
                 "ring_n": ring_n,
             }
         return {
@@ -36008,11 +36183,46 @@ def build_ai_debate_glance(
         if unavailable > 0
         else (None, None, "", False)
     )
+    lean_bit, lean_warn = (
+        ai_debate_unavailable_vs_contentful_lean(
+            unavail_share_sev, contentful_share_sev
+        )
+        if unavailable > 0
+        else ("", False)
+    )
+    (
+        unavail_vs_content_delta_pp,
+        unavail_vs_content_delta_sev,
+        unavail_vs_content_lean_vs_delta,
+        unavail_vs_content_lean_vs_delta_warn,
+    ) = (
+        ai_debate_unavailable_vs_contentful_delta(
+            unavail_share_pct,
+            contentful_share_pct,
+            lean_bit=lean_bit,
+        )
+        if unavailable > 0
+        else (None, "", "", False)
+    )
     if unavailable:
         unavail_bit = f"{unavailable} unavailable"
         share_sfx = ai_debate_unavailable_share_suffix(unavailable, ring_n)
         if share_sfx:
             unavail_bit = f"{unavail_bit}{share_sfx}"
+        # Severity bands alone hid lean + Δ — before contentful so the
+        # 96-char Debate clip keeps agreement honesty over remainder text.
+        lean_sfx = ai_debate_unavailable_vs_contentful_lean_suffix(
+            unavail_share_sev, contentful_share_sev
+        )
+        if lean_sfx:
+            unavail_bit = f"{unavail_bit}{lean_sfx}"
+        delta_sfx = ai_debate_unavailable_vs_contentful_delta_suffix(
+            unavail_share_pct,
+            contentful_share_pct,
+            lean_bit=lean_bit,
+        )
+        if delta_sfx:
+            unavail_bit = f"{unavail_bit}{delta_sfx}"
         # Unavailable% alone hid usable remainder — speak vs N contentful.
         contentful_sfx = ai_debate_unavailable_contentful_share_suffix(
             unavailable, ring_n
@@ -36151,6 +36361,8 @@ def build_ai_debate_glance(
         or unavailable > 0
         or unavail_share_warn
         or contentful_share_warn
+        or lean_warn
+        or unavail_vs_content_lean_vs_delta_warn
         or debate_vs_cash_clock_clash_warn
         or debate_peer_cash_clock_clash_warn
         or debate_vs_soft_clock_clash_warn
@@ -36191,6 +36403,18 @@ def build_ai_debate_glance(
         "contentful_share_pct": contentful_share_pct,
         "contentful_share_severity": contentful_share_sev,
         "contentful_share_warn": contentful_share_warn,
+        "unavailable_vs_contentful_lean": lean_bit,
+        "unavailable_vs_contentful_lean_warn": lean_warn,
+        "unavailable_vs_contentful_delta_pp": unavail_vs_content_delta_pp,
+        "unavailable_vs_contentful_delta_severity": (
+            unavail_vs_content_delta_sev
+        ),
+        "unavailable_vs_contentful_lean_vs_delta": (
+            unavail_vs_content_lean_vs_delta
+        ),
+        "unavailable_vs_contentful_lean_vs_delta_warn": (
+            unavail_vs_content_lean_vs_delta_warn
+        ),
         "ring_n": ring_n,
         "latest_symbol": sym,
         "latest_action": action,
