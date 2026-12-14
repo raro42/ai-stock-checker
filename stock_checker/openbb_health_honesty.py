@@ -1,9 +1,9 @@
 """Speak OpenBB ``/health`` warn fields for host healthcheck + watchdog.
 
 HTTP 200 + ``ok: true`` must not hide ledger damage, thin trades/holdings
-(+ skipped vs usable remainder), shards, last-known LLM death, Debate
-unavailable ownership, or thin realized closes that ``/health`` already
-names (FinRobot / portfolio AI / xang1234 claim honesty).
+(+ skipped vs usable remainder + severity lean), shards, last-known LLM
+death, Debate unavailable ownership, or thin realized closes that
+``/health`` already names (FinRobot / portfolio AI / xang1234 claim honesty).
 
 Used by ``scripts/healthcheck.sh``, ``scripts/watchdog.sh``,
 ``scripts/openbb_connection_check.sh``, ``scripts/smoke_desk_http.sh``,
@@ -99,6 +99,19 @@ def _holdings_vs_usable(h: dict[str, Any], *, skipped: int) -> str:
     return ""
 
 
+def _holdings_skipped_vs_usable_lean(h: dict[str, Any]) -> str:
+    """Severity lean when vs usable already spoke (Mode A missing-vs-ready peer).
+
+    Share labels alone hid whether skipped/usable bands agree — ``/health``
+    already stamps ``holdings_skipped_vs_usable_lean``. Empty/non-str quiet;
+    refuse bool invent (truthy lean_warn alone does not speak).
+    """
+    lean = h.get("holdings_skipped_vs_usable_lean")
+    if not isinstance(lean, str):
+        return ""
+    return lean.strip()
+
+
 def format_openbb_health_honesty(
     h: Any,
 ) -> list[tuple[str, str]]:
@@ -139,10 +152,14 @@ def format_openbb_health_honesty(
         vs_usable = _holdings_vs_usable(h, skipped=skipped)
         if vs_usable and vs_usable not in bit:
             bit += f" · {vs_usable}"
+        lean = _holdings_skipped_vs_usable_lean(h)
+        if lean and lean not in bit:
+            bit += f" · {lean}"
         sides = _holdings_skipped_sides(h)
         if sides:
             bit += f" · sides {sides}"
-        out.append(("WARN", _clip(bit)))
+        # Cascade (share · vs usable · lean · sides) needs >120 chars.
+        out.append(("WARN", _clip(bit, n=160)))
     elif holdings in {"missing", "damaged"}:
         # Mirror ledger when holdings map the unusable shell (Mode A peer).
         out.append(("WARN", f"openbb holdings_status={holdings}"))

@@ -1,8 +1,8 @@
 """OpenBB /health honesty lines for host ops + morning briefing (stdlib).
 
-Covers ledger FAIL, thin trades/holdings (+ skipped vs usable) /shards,
-LLM, Debate, realized. Used by healthcheck, watchdog, Connections, desk
-smoke, morning briefing, overnight keep-alive.
+Covers ledger FAIL, thin trades/holdings (+ skipped vs usable lean) /
+shards, LLM, Debate, realized. Used by healthcheck, watchdog,
+Connections, desk smoke, morning briefing, overnight keep-alive.
 """
 
 from __future__ import annotations
@@ -59,6 +59,9 @@ def test_thin_holdings_warns_with_skipped_sides() -> None:
             "holdings_usable": 1,
             "holdings_usable_share_severity": "thin",
             "holdings_usable_share_pct": 25.0,
+            "holdings_skipped_vs_usable_lean": (
+                "skipped vs usable align · hot|thin"
+            ),
             "holdings_skipped_vs_usable_delta_lead": "skipped",
             "holdings_skipped_vs_usable_delta_lead_size_louder_pct": 75.0,
             "holdings_skipped_vs_usable_delta_lead_size_quieter_pct": 25.0,
@@ -70,7 +73,46 @@ def test_thin_holdings_warns_with_skipped_sides() -> None:
     assert "3 skipped" in lines[0][1]
     assert "hot · 75%" in lines[0][1]
     assert "vs 1 usable · thin · 25%" in lines[0][1]
+    assert "skipped vs usable align · hot|thin" in lines[0][1]
     assert "skipped 75% · usable 25%" in lines[0][1]
+
+
+def test_thin_holdings_vs_usable_lean_clash() -> None:
+    # Share bands alone hid severity disagreement (Mode A lean peer).
+    lines = format_openbb_health_honesty(
+        {
+            "holdings_status": "thin",
+            "holdings_skipped": 1,
+            "holdings_skipped_share_severity": "hot",
+            "holdings_skipped_share_pct": 50.0,
+            "holdings_usable": 1,
+            "holdings_usable_share_pct": 50.0,
+            "holdings_skipped_vs_usable_lean": (
+                "skipped vs usable clash · skipped hot · usable ok"
+            ),
+        }
+    )
+    assert len(lines) == 1
+    assert "clash · skipped hot · usable ok" in lines[0][1]
+
+
+def test_bool_holdings_lean_refused() -> None:
+    # Truthy lean_warn / non-str lean must not invent a lean clause.
+    lines = format_openbb_health_honesty(
+        {
+            "holdings_status": "thin",
+            "holdings_skipped": 2,
+            "holdings_skipped_share_pct": 100.0,
+            "holdings_usable": 0,
+            "holdings_usable_share_severity": "thin",
+            "holdings_usable_share_pct": 0.0,
+            "holdings_skipped_vs_usable_lean": True,
+            "holdings_skipped_vs_usable_lean_warn": True,
+        }
+    )
+    assert len(lines) == 1
+    assert "vs 0 usable · thin · 0%" in lines[0][1]
+    assert "skipped vs usable" not in lines[0][1]
 
 
 def test_thin_holdings_vs_usable_all_skipped() -> None:
