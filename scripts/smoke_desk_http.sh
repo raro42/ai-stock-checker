@@ -67,6 +67,8 @@ check "/desk/ops" "ops-ai-mode"
 check "/desk/api" "scan_breadth"
 check "/desk/api/leaderboard" "price_coverage"
 check "/desk/api/charts" "from_buy"
+check "/desk/api/charts" "screener_counts"
+check "/desk/static/charts.js" "renderScreenerCountsGlance"
 check "/desk/api/config" "ai_mode"
 # Mode A: named account without portfolio.json must not look like a €0 reset.
 check "/desk?account=zzzmissing" "missing ledger"

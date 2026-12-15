@@ -4478,6 +4478,7 @@ def load_chart_payload(
         build_entry_slots_glance,
         build_pretrade_glance,
         build_scan_freshness,
+        build_screener_opportunity_counts,
         build_session_glance,
         policy_honesty_fold_meta,
         memory_advisory_clock_tones,
@@ -4554,6 +4555,9 @@ def load_chart_payload(
             _latest_scan_breadth_pulse(root),
             history=_scan_breadth_history_rows(root),
         ),
+        # Screener Total chip already splits weight_core / weight_lean.
+        # Charts had no list-count strip, so junk/dup/incomplete stayed off-page.
+        "screener_counts": build_screener_opportunity_counts(opp),
         "scan_freshness": build_scan_freshness(
             scan_time,
             archive_pin=str(archive_res.get("pin") or ""),

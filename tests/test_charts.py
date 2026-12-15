@@ -1076,6 +1076,9 @@ def test_chart_payload_offline(tmp_path: Path, monkeypatch):
     assert "pretrade_glance" in payload
     assert payload["pretrade_glance"]["ready"] is True
     assert payload["pretrade_glance"]["level"] == "PASS"
+    assert "screener_counts" in payload
+    assert str(payload["screener_counts"]["weight_core"]).startswith("nothing current")
+    assert payload["screener_counts"]["tone"] == "warn"
     assert "next_buy_glance" in payload
     assert payload["next_buy_glance"]["ready"] is True
     assert payload["next_buy_glance"]["tone"] == "open"
@@ -4527,6 +4530,74 @@ def test_charts_js_improve_tick_lean_fold() -> None:
         Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "desk.css"
     ).read_text(encoding="utf-8")
     assert ".improve-tick-glance .improve-tick-lean" in css
+
+
+def test_chart_payload_screener_counts_overlap_lean(tmp_path: Path, monkeypatch):
+    """Charts payload carries the Screener weight_lean the Total chip already folds."""
+    _seed(tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "recommendations": [
+                    {"symbol": "AAA"},
+                    {"symbol": "BBB"},
+                    {"symbol": "CCC"},
+                ],
+                "crypto_leaders": [{"symbol": "AAA"}],
+                "stock_breakouts": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    counts = load_chart_payload(tmp_path)["screener_counts"]
+    assert "unique" in counts["weight_core"]
+    assert "dup" in counts["weight_core"]
+    assert "unique vs dup" in counts["weight_lean"]
+    assert counts["weight"] == (
+        f"{counts['weight_core']} · {counts['weight_lean']}"
+    )
+
+
+def test_charts_js_screener_weight_lean_fold() -> None:
+    """Charts Total line must fold weight lean the Screener strip already shows."""
+    js = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "charts.js"
+    ).read_text(encoding="utf-8")
+    start = js.index("function renderScreenerCountsGlance")
+    block = js[start : js.index("function renderPretradeGlance")]
+    assert 'typeof counts.weight_core === "string"' in block
+    assert 'typeof counts.weight_lean === "string"' in block
+    assert 'counts.tone === "warn"' in block
+    assert 'core === "row slots"' in block
+    assert "screener-weight-lean" in block
+    assert "weight lean " in block
+    assert "String(counts.weight_lean)" not in block
+    assert block.index("screener-counts-glance-line") < block.index(
+        "screener-weight-lean"
+    )
+    assert block.index("screener-weight-lean") < block.index('sub.className = "sub"')
+    page = js.index("function renderChartsPage")
+    order = js[page:]
+    assert order.index("renderScanFreshness") < order.index(
+        "renderScreenerCountsGlance"
+    )
+    assert order.index("renderScreenerCountsGlance") < order.index(
+        "renderPretradeGlance"
+    )
+    screener = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "templates"
+        / "desk_screener.html"
+    ).read_text(encoding="utf-8")
+    assert 'class="screener-weight-lean' in screener
+    css = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "desk.css"
+    ).read_text(encoding="utf-8")
+    assert ".screener-counts-glance .screener-weight-lean" in css
+    assert ".screener-counts-glance .screener-weight-lean-body" in css
 
 
 def test_charts_js_postmortem_unmatched_lean_fold() -> None:

@@ -1579,6 +1579,77 @@
     appendGlance(wrap);
   }
 
+  function renderScreenerCountsGlance(payload) {
+    var counts = payload && payload.screener_counts;
+    if (!counts) return;
+    // Bool lean must not become the word "true" (desk fold peer).
+    var core = typeof counts.weight_core === "string" ? counts.weight_core : "";
+    var lean = typeof counts.weight_lean === "string" ? counts.weight_lean : "";
+    // Missing artifact stays the silent "row slots" chip — same as Screener.
+    if ((!core || core === "row slots") && !lean) return;
+    var wrap = document.createElement("section");
+    wrap.className = "screener-counts-glance";
+    wrap.setAttribute("aria-labelledby", "charts-screener-counts-h");
+    var h = document.createElement("h2");
+    h.id = "charts-screener-counts-h";
+    h.className = "visually-hidden";
+    h.textContent = "Screener list counts beside charts";
+    wrap.appendChild(h);
+    var line = document.createElement("p");
+    line.className = "screener-counts-glance-line";
+    var tone = document.createElement("span");
+    var warn = counts.tone === "warn";
+    tone.className = "screener-counts-glance-tone" + (warn ? " warn" : "");
+    tone.textContent = "Total";
+    line.appendChild(tone);
+    var sep1 = document.createElement("span");
+    sep1.className = "pretrade-sep";
+    sep1.setAttribute("aria-hidden", "true");
+    sep1.textContent = "·";
+    line.appendChild(sep1);
+    var body = document.createElement("span");
+    body.className = "screener-counts-glance-body" + (warn ? " warn" : "");
+    body.textContent = core || "row slots";
+    line.appendChild(body);
+    var sep2 = document.createElement("span");
+    sep2.className = "pretrade-sep";
+    sep2.setAttribute("aria-hidden", "true");
+    sep2.textContent = "·";
+    line.appendChild(sep2);
+    var link = document.createElement("a");
+    link.className = "screener-counts-glance-link";
+    link.href = deskAccountHref("/desk/screener");
+    link.textContent = "Screener →";
+    line.appendChild(link);
+    wrap.appendChild(line);
+    if (lean) {
+      var details = document.createElement("details");
+      details.className = "screener-weight-lean" + (warn ? " warn" : "");
+      if (warn) details.open = true;
+      var summary = document.createElement("summary");
+      summary.appendChild(document.createTextNode("weight lean "));
+      var meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent =
+        typeof counts.weight_lean_meta === "string" && counts.weight_lean_meta
+          ? counts.weight_lean_meta
+          : "quiet";
+      summary.appendChild(meta);
+      details.appendChild(summary);
+      var leanBody = document.createElement("p");
+      leanBody.className = "screener-weight-lean-body" + (warn ? " warn" : "");
+      leanBody.textContent = lean;
+      details.appendChild(leanBody);
+      wrap.appendChild(details);
+    }
+    var sub = document.createElement("p");
+    sub.className = "sub";
+    sub.textContent =
+      "Screener Total beside charts — unique/dup and junk shares. Clipped lean sits under weight lean. Not a gate.";
+    wrap.appendChild(sub);
+    appendGlance(wrap);
+  }
+
   function renderPretradeGlance(payload) {
     var glance = payload && payload.pretrade_glance;
     if (!glance || !glance.ready || !glance.level) return;
@@ -4248,6 +4319,7 @@
     root.innerHTML = "";
     glanceMount = null;
     renderScanFreshness(payload);
+    renderScreenerCountsGlance(payload);
     renderPretradeGlance(payload);
     renderNextBuyGlance(payload);
     renderSoftAllowGlance(payload);
