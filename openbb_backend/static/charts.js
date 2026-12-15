@@ -3584,10 +3584,110 @@
     link.textContent = "Book →";
     line.appendChild(link);
     wrap.appendChild(line);
+    if (typeof glance.lean === "string" && glance.lean) {
+      var leanWarn = !!glance.lean_warn;
+      var details = document.createElement("details");
+      details.className =
+        "concentration-funds-lean" + (leanWarn ? " warn" : "");
+      if (leanWarn) details.open = true;
+      var summary = document.createElement("summary");
+      summary.appendChild(document.createTextNode("conc lean "));
+      var meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent =
+        typeof glance.lean_meta === "string" && glance.lean_meta
+          ? glance.lean_meta
+          : "quiet";
+      summary.appendChild(meta);
+      details.appendChild(summary);
+      var leanBody = document.createElement("p");
+      leanBody.className =
+        "concentration-funds-lean-body" + (leanWarn ? " warn" : "");
+      leanBody.textContent = glance.lean;
+      details.appendChild(leanBody);
+      wrap.appendChild(details);
+    }
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Largest name vs 30% entry cap beside charts — headroom before size blocks. Soft fill limit only.";
+      "Largest name vs 30% entry cap beside charts — headroom before size blocks. Funds clash/align sits under conc lean. Soft fill limit only.";
+    wrap.appendChild(sub);
+    appendGlance(wrap);
+  }
+
+  function renderListedFundOverlapGlance(payload) {
+    var glance = payload && payload.listed_fund_overlap_glance;
+    if (!glance || !glance.ready) return;
+    var bodyText =
+      typeof glance.line === "string" && glance.line
+        ? glance.line
+        : typeof glance.bit_core === "string"
+          ? glance.bit_core
+          : "";
+    if (!bodyText) return;
+    var wrap = document.createElement("section");
+    wrap.className = "listed-fund-overlap-glance";
+    wrap.setAttribute("aria-labelledby", "charts-funds-h");
+    var h = document.createElement("h2");
+    h.id = "charts-funds-h";
+    h.className = "visually-hidden";
+    h.textContent = "Listed fund overlap";
+    wrap.appendChild(h);
+    var line = document.createElement("p");
+    line.className = "listed-fund-overlap-glance-line";
+    var tone = document.createElement("span");
+    tone.className =
+      "listed-fund-overlap-glance-tone " + (glance.tone || "flat");
+    tone.textContent = "Funds";
+    line.appendChild(tone);
+    var sep1 = document.createElement("span");
+    sep1.className = "pretrade-sep";
+    sep1.setAttribute("aria-hidden", "true");
+    sep1.textContent = "·";
+    line.appendChild(sep1);
+    var body = document.createElement("span");
+    body.className =
+      "listed-fund-overlap-glance-body" + (glance.warn ? " warn" : "");
+    body.textContent = bodyText;
+    line.appendChild(body);
+    var sep2 = document.createElement("span");
+    sep2.className = "pretrade-sep";
+    sep2.setAttribute("aria-hidden", "true");
+    sep2.textContent = "·";
+    line.appendChild(sep2);
+    var link = document.createElement("a");
+    link.className = "listed-fund-overlap-glance-link";
+    link.href = deskAccountHref("/desk/book");
+    link.textContent = "Book →";
+    line.appendChild(link);
+    wrap.appendChild(line);
+    if (typeof glance.lean === "string" && glance.lean) {
+      var leanWarn = !!glance.lean_warn;
+      var details = document.createElement("details");
+      details.className =
+        "listed-fund-overlap-lean" + (leanWarn ? " warn" : "");
+      if (leanWarn) details.open = true;
+      var summary = document.createElement("summary");
+      summary.appendChild(document.createTextNode("funds lean "));
+      var meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent =
+        typeof glance.lean_meta === "string" && glance.lean_meta
+          ? glance.lean_meta
+          : "quiet";
+      summary.appendChild(meta);
+      details.appendChild(summary);
+      var leanBody = document.createElement("p");
+      leanBody.className =
+        "listed-fund-overlap-lean-body" + (leanWarn ? " warn" : "");
+      leanBody.textContent = glance.lean;
+      details.appendChild(leanBody);
+      wrap.appendChild(details);
+    }
+    var sub = document.createElement("p");
+    sub.className = "sub";
+    sub.textContent =
+      "Same-theme ETF/ETC doubles beside charts — gold, silver, US equity. Vs-other / ownership / Conc sit under funds lean. Not a gate.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }
@@ -4082,6 +4182,7 @@
     renderRebuyCooldownGlance(payload);
     renderDailyLossGlance(payload);
     renderConcentrationGlance(payload);
+    renderListedFundOverlapGlance(payload);
     renderPostSlCooldownGlance(payload);
     renderLoopCadenceGlance(payload);
     renderImproveTickGlance(payload);

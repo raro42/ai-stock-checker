@@ -4434,6 +4434,41 @@ def test_charts_js_universe_mix_lean_fold() -> None:
     assert ".universe-discovery-glance .universe-prior-lean" in css
 
 
+def test_charts_js_concentration_and_listed_fund_lean_folds() -> None:
+    """Charts Conc + Funds must fold the lean the desk macros already show."""
+    js = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "charts.js"
+    ).read_text(encoding="utf-8")
+    conc = js.index("function renderConcentrationGlance")
+    funds = js.index("function renderListedFundOverlapGlance")
+    post = js.index("function renderPostSlCooldownGlance")
+    conc_block = js[conc:funds]
+    funds_block = js[funds:post]
+    assert 'typeof glance.lean === "string"' in conc_block
+    assert "glance.lean_warn" in conc_block
+    assert "glance.lean_meta" in conc_block
+    assert "concentration-funds-lean" in conc_block
+    assert "conc lean " in conc_block
+    assert 'typeof glance.line === "string"' in funds_block
+    assert "glance.bit_core" in funds_block
+    assert 'typeof glance.lean === "string"' in funds_block
+    assert "listed-fund-overlap-lean" in funds_block
+    assert "funds lean " in funds_block
+    page = js.index("function renderChartsPage")
+    order = js[page:]
+    assert order.index("renderConcentrationGlance") < order.index(
+        "renderListedFundOverlapGlance"
+    )
+    macros = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "templates"
+        / "macros.html"
+    ).read_text(encoding="utf-8")
+    assert 'class="concentration-funds-lean' in macros
+    assert 'class="listed-fund-overlap-lean' in macros
+
+
 def test_charts_js_equity_hours_inactive_fold_meta() -> None:
     """Charts must name why the Hours inactive fold opened (desk macros parity)."""
     src = (
