@@ -13,6 +13,7 @@ from __future__ import annotations
 from stock_checker.openbb_health_honesty import (
     append_debate_honesty_cascade,
     append_realized_honesty_cascade,
+    debate_honesty_cascade_parts,
     format_openbb_health_honesty,
     realized_honesty_cascade_parts,
 )
@@ -577,6 +578,14 @@ def test_append_debate_honesty_cascade_for_widgets() -> None:
     full = append_debate_honesty_cascade(bit, h)
     assert full.count("Δ lead · unavailable") == 1
     assert append_debate_honesty_cascade("", h) == ""
+    assert "Δ lead size · 3×" in debate_honesty_cascade_parts(h)
+    assert debate_honesty_cascade_parts({}) == []
+    assert (
+        debate_honesty_cascade_parts(
+            {"debate_unavailable_vs_contentful_delta_lead_size_sides": True}
+        )
+        == []
+    )
 
 
 def test_bool_debate_lean_refused() -> None:

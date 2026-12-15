@@ -6,7 +6,8 @@ HTTP 200 + ``ok: true`` must not hide ledger damage, thin trades/holdings
 lean vs Δ / Δ lead when a short mood bit hid them), last-known LLM
 death, Debate unavailable ownership (+ lean / share Δ / lean vs Δ /
 Δ lead / Δ lead size when the clipped glance line hid them — shared
-``append_debate_honesty_cascade`` also feeds OpenBB ``Debate:`` widgets),
+``debate_honesty_cascade_parts`` / ``append_debate_honesty_cascade`` also
+feed the desk Debate fold and OpenBB ``Debate:`` widgets),
 or thin realized closes (+ lean / share Δ / lean vs Δ / Δ lead / Δ lead
 size when the glance line hid them — shared
 ``append_realized_honesty_cascade`` also feeds OpenBB realized table
@@ -385,34 +386,62 @@ def _debate_unavailable_delta_lead_size(
     return f"Δ lead size · {size:g}×"
 
 
+def debate_honesty_cascade_parts(h: dict[str, Any]) -> list[str]:
+    """Lean · Δ · lead · size · named sides chunks for a clipped Debate glance.
+
+    Same phrases as ``append_debate_honesty_cascade`` (``sides`` prefix) so
+    the desk fold shows only chunks the 96-char line dropped, and OpenBB
+    ``Debate:`` widgets do not double-speak. Empty/non-dict → ``[]``. Bool
+    invent stays inside the piece helpers (bool sides stay silent).
+    Display only.
+    """
+    if not isinstance(h, dict):
+        return []
+    parts: list[str] = []
+    lean = _debate_unavailable_vs_contentful_lean(h)
+    if lean:
+        parts.append(lean)
+    delta = _debate_unavailable_vs_contentful_delta(h, lean=lean)
+    if delta:
+        # Split on the lean-vs-Δ join so a clip that kept ``Δ wide · +Npp``
+        # does not force that prefix into the fold again.
+        marker = " · lean vs Δ "
+        if marker in delta:
+            head, tail = delta.split(marker, 1)
+            if head:
+                parts.append(head)
+            if tail:
+                parts.append(f"lean vs Δ {tail}")
+        else:
+            parts.append(delta)
+    lead = _debate_unavailable_delta_lead(h, lean=lean, delta=delta)
+    if lead:
+        parts.append(lead)
+    lead_size = _debate_unavailable_delta_lead_size(h, lead=lead)
+    if lead_size:
+        parts.append(lead_size)
+    raw_sides = h.get("debate_unavailable_vs_contentful_delta_lead_size_sides")
+    sides = raw_sides.strip() if isinstance(raw_sides, str) else ""
+    if sides:
+        parts.append(f"sides {sides}")
+    return parts
+
+
 def append_debate_honesty_cascade(bit: str, h: dict[str, Any]) -> str:
     """Append lean · Δ · lead · size · sides when a clipped Debate glance hid them.
 
-    Desk Overview clips to 96 chars; ``/health`` stamps structured cascade
-    meta. Host healthcheck / OpenBB ``Debate:`` widgets must not stay on the
-    clipped line alone (FinRobot / portfolio AI / xang1234 claim honesty).
-    No-dup when the glance already embeds a bit. Clip 240. Display only.
+    Desk Overview clips to 96 chars (fold uses ``debate_honesty_cascade_parts``);
+    ``/health`` stamps structured cascade meta. Host healthcheck / OpenBB
+    ``Debate:`` widgets must not stay on the clipped line alone (FinRobot /
+    portfolio AI / xang1234 claim honesty). No-dup when the glance already
+    embeds a bit. Clip 240. Display only.
     """
     out = str(bit or "").strip()
     if not out or not isinstance(h, dict):
         return out
-    lean = _debate_unavailable_vs_contentful_lean(h)
-    if lean and lean not in out:
-        out += f" · {lean}"
-    delta = _debate_unavailable_vs_contentful_delta(h, lean=lean)
-    if delta and delta not in out:
-        out += f" · {delta}"
-    lead = _debate_unavailable_delta_lead(h, lean=lean, delta=delta)
-    if lead and lead not in out:
-        out += f" · {lead}"
-    lead_size = _debate_unavailable_delta_lead_size(h, lead=lead)
-    if lead_size and lead_size not in out:
-        out += f" · {lead_size}"
-    sides = str(
-        h.get("debate_unavailable_vs_contentful_delta_lead_size_sides") or ""
-    ).strip()
-    if sides and sides not in out:
-        out += f" · sides {sides}"
+    for part in debate_honesty_cascade_parts(h):
+        if part and part not in out:
+            out += f" · {part}"
     return _clip(out, n=240)
 
 

@@ -2547,6 +2547,26 @@
     link.textContent = "Ideas debates →";
     line.appendChild(link);
     wrap.appendChild(line);
+    var cascade = glance.debate_cascade ? String(glance.debate_cascade) : "";
+    if (cascade) {
+      var cascadeWarn = !!glance.debate_cascade_warn;
+      var details = document.createElement("details");
+      details.className = "ai-debate-cascade" + (cascadeWarn ? " warn" : "");
+      if (cascadeWarn) details.open = true;
+      var summary = document.createElement("summary");
+      summary.appendChild(document.createTextNode("debate lean "));
+      var meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = cascadeWarn ? "warn" : "clipped";
+      summary.appendChild(meta);
+      details.appendChild(summary);
+      var cascadeBody = document.createElement("p");
+      cascadeBody.className =
+        "ai-debate-cascade-body" + (cascadeWarn ? " warn" : "");
+      cascadeBody.textContent = cascade;
+      details.appendChild(cascadeBody);
+      wrap.appendChild(details);
+    }
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =

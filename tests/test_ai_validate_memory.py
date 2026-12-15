@@ -227,8 +227,15 @@ def test_unavailable_refused_as_contentful_debate_marks(tmp_path: Path) -> None:
     assert "align · hot|thin" in glance["line"]
     assert "Δ +34pp" in glance["line"]
     assert "lead · unavail" in glance["line"]
-    # Size + named sides stay on glance dict — N× after lead often clips
-    # the 96-char line.
+    # Size + named sides stay off the 96-char line; the fold keeps host phrases.
+    assert "Δ lead size" not in glance["line"]
+    assert "Δ wide · +34pp" in glance["debate_cascade"]
+    assert "lean vs Δ align · wide" in glance["debate_cascade"]
+    assert "Δ lead · unavailable" in glance["debate_cascade"]
+    assert "Δ lead size · 2.03×" in glance["debate_cascade"]
+    assert "sides unavail 67% · content 33%" in glance["debate_cascade"]
+    assert "align · hot|thin" not in glance["debate_cascade"]
+    assert glance["debate_cascade_warn"] is True
     assert glance["tone"] == "aging"
 
     # Ideas still surfaces unavailable rows (labeled in template).
@@ -274,6 +281,11 @@ def test_ai_debate_glance_all_unavailable_not_empty(tmp_path: Path) -> None:
     assert "align · hot|thin" in g["line"]
     assert "Δ +100pp" in g["line"]
     assert "lead · unavail" in g["line"]
+    # Quieter 0% stays silent on size; fold still names wide Δ + full sleeve.
+    assert "Δ lead size" not in g["debate_cascade"]
+    assert "Δ wide · +100pp" in g["debate_cascade"]
+    assert "Δ lead · unavailable" in g["debate_cascade"]
+    assert g["debate_cascade_warn"] is True
     assert "vs 0 contentful · thin · 0%" in g["line"]
     assert "no contentful" in g["line"].lower()
     assert "empty" not in g["line"].lower()
@@ -645,6 +657,8 @@ def test_build_ai_debate_glance_empty(tmp_path: Path) -> None:
     assert g["tone"] == "empty"
     assert "empty" in g["line"].lower() or "No validate" in g["line"]
     assert g["freshness"] == ""
+    assert g["debate_cascade"] == ""
+    assert g["debate_cascade_warn"] is False
 
 
 def test_coerce_ai_debate_line_chars_refuses_bool() -> None:
@@ -2436,5 +2450,9 @@ def test_desk_templates_include_ai_debate_glance() -> None:
     ):
         text = (roots / name).read_text()
         assert "ai_debate_glance" in text, name
-    assert "ai_debate_glance" in Path("openbb_backend/templates/macros.html").read_text()
-    assert "renderAiDebateGlance" in Path("openbb_backend/static/charts.js").read_text()
+    macros = Path("openbb_backend/templates/macros.html").read_text()
+    assert "ai_debate_glance" in macros
+    assert "ai-debate-cascade" in macros
+    charts = Path("openbb_backend/static/charts.js").read_text()
+    assert "renderAiDebateGlance" in charts
+    assert "debate_cascade" in charts

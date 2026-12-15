@@ -1325,7 +1325,8 @@ a:active {
 .postmortem-glance .postmortem-unmatched-lean,
 .improve-tick-glance .improve-tick-lean,
 .mark-coverage-glance .mark-coverage-out-mix-lean,
-.fee-burn-glance .fee-burn-realized-lean {
+.fee-burn-glance .fee-burn-realized-lean,
+.ai-debate-glance .ai-debate-cascade {
   margin: 0.25rem 0 0.15rem;
   padding: 0;
   border: 0;
@@ -1337,7 +1338,8 @@ a:active {
 .postmortem-glance .postmortem-unmatched-lean > summary,
 .improve-tick-glance .improve-tick-lean > summary,
 .mark-coverage-glance .mark-coverage-out-mix-lean > summary,
-.fee-burn-glance .fee-burn-realized-lean > summary {
+.fee-burn-glance .fee-burn-realized-lean > summary,
+.ai-debate-glance .ai-debate-cascade > summary {
   cursor: pointer;
   color: var(--link);
   font-family: var(--font-body, system-ui, sans-serif);
@@ -1351,7 +1353,8 @@ a:active {
 .postmortem-glance .postmortem-unmatched-lean > summary::-webkit-details-marker,
 .improve-tick-glance .improve-tick-lean > summary::-webkit-details-marker,
 .mark-coverage-glance .mark-coverage-out-mix-lean > summary::-webkit-details-marker,
-.fee-burn-glance .fee-burn-realized-lean > summary::-webkit-details-marker {
+.fee-burn-glance .fee-burn-realized-lean > summary::-webkit-details-marker,
+.ai-debate-glance .ai-debate-cascade > summary::-webkit-details-marker {
   display: none;
 }
 
@@ -1361,7 +1364,8 @@ a:active {
 .postmortem-glance .postmortem-unmatched-lean > summary .meta,
 .improve-tick-glance .improve-tick-lean > summary .meta,
 .mark-coverage-glance .mark-coverage-out-mix-lean > summary .meta,
-.fee-burn-glance .fee-burn-realized-lean > summary .meta {
+.fee-burn-glance .fee-burn-realized-lean > summary .meta,
+.ai-debate-glance .ai-debate-cascade > summary .meta {
   margin-left: 0.25rem;
   color: var(--muted);
   font-size: 0.72rem;
@@ -1380,7 +1384,9 @@ a:active {
 .mark-coverage-glance .mark-coverage-out-mix-lean.warn > summary,
 .mark-coverage-glance .mark-coverage-out-mix-lean.warn > summary .meta,
 .fee-burn-glance .fee-burn-realized-lean.warn > summary,
-.fee-burn-glance .fee-burn-realized-lean.warn > summary .meta {
+.fee-burn-glance .fee-burn-realized-lean.warn > summary .meta,
+.ai-debate-glance .ai-debate-cascade.warn > summary,
+.ai-debate-glance .ai-debate-cascade.warn > summary .meta {
   color: var(--down);
 }
 
@@ -1390,7 +1396,8 @@ a:active {
 .postmortem-glance .postmortem-unmatched-lean[open] > summary,
 .improve-tick-glance .improve-tick-lean[open] > summary,
 .mark-coverage-glance .mark-coverage-out-mix-lean[open] > summary,
-.fee-burn-glance .fee-burn-realized-lean[open] > summary {
+.fee-burn-glance .fee-burn-realized-lean[open] > summary,
+.ai-debate-glance .ai-debate-cascade[open] > summary {
   margin-bottom: 0.15rem;
 }
 
@@ -1400,7 +1407,8 @@ a:active {
 .postmortem-glance .postmortem-unmatched-lean-body,
 .improve-tick-glance .improve-tick-lean-body,
 .mark-coverage-glance .mark-coverage-out-mix-lean-body,
-.fee-burn-glance .fee-burn-realized-lean-body {
+.fee-burn-glance .fee-burn-realized-lean-body,
+.ai-debate-glance .ai-debate-cascade-body {
   margin: 0;
   font-family: var(--font-data, ui-monospace, monospace);
   font-size: 0.78rem;
@@ -1414,7 +1422,8 @@ a:active {
 .postmortem-glance .postmortem-unmatched-lean-body.warn,
 .improve-tick-glance .improve-tick-lean-body.warn,
 .mark-coverage-glance .mark-coverage-out-mix-lean-body.warn,
-.fee-burn-glance .fee-burn-realized-lean-body.warn {
+.fee-burn-glance .fee-burn-realized-lean-body.warn,
+.ai-debate-glance .ai-debate-cascade-body.warn {
   color: var(--down);
 }
 

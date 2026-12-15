@@ -564,6 +564,8 @@
 ) -%}
 {% set glance = snap.ai_debate_glance if snap.ai_debate_glance is mapping else {} %}
 {% if glance.ready %}
+{% set debate_cascade = glance.debate_cascade|default('') %}
+{% set debate_cascade_warn = glance.debate_cascade_warn|default(false) %}
 <section class="ai-debate-glance" aria-labelledby="{{ heading_id }}">
   <h2 id="{{ heading_id }}" class="visually-hidden">AI debate memory</h2>
   <p class="ai-debate-glance-line">
@@ -573,6 +575,12 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <a class="ai-debate-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
+  {% if debate_cascade %}
+  <details class="ai-debate-cascade{% if debate_cascade_warn %} warn{% endif %}"{% if debate_cascade_warn %} open{% endif %}>
+    <summary>debate lean <span class="meta">{% if debate_cascade_warn %}warn{% else %}clipped{% endif %}</span></summary>
+    <p class="ai-debate-cascade-body{% if debate_cascade_warn %} warn{% endif %}">{{ debate_cascade }}</p>
+  </details>
+  {% endif %}
   <p class="sub">{{ sub }}</p>
 </section>
 {% endif %}

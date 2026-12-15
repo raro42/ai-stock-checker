@@ -35576,6 +35576,54 @@ def _clip_ai_debate_line(text: object, n: object = None) -> str:
     return s[: ceiling - 1] + "…"
 
 
+def _debate_glance_cascade(
+    line: str,
+    *,
+    lean: str,
+    lean_warn: bool,
+    delta_pp: object,
+    delta_sev: str,
+    lean_vs_delta: str,
+    lean_vs_delta_warn: bool,
+    delta_lead: str,
+    lead_size: object,
+    lead_quieter: object,
+    lead_size_sides: str,
+) -> tuple[str, bool]:
+    """Chunks the Debate line does not already speak, plus whether to open.
+
+    Short ``Δ ±Npp · lead · unavail|content`` stays on the 96-char strip.
+    Host phrases (Δ severity, lean vs Δ, full sleeve, N×, named sides) that
+    the strip dropped go in the fold — same parts as OpenBB ``Debate:``
+    widgets. Adverse lean / lean-vs-Δ opens it. Display only.
+    """
+    from stock_checker.openbb_health_honesty import debate_honesty_cascade_parts
+
+    hidden = [
+        part
+        for part in debate_honesty_cascade_parts(
+            {
+                "debate_unavailable_vs_contentful_lean": lean,
+                "debate_unavailable_vs_contentful_delta_pp": delta_pp,
+                "debate_unavailable_vs_contentful_delta_severity": delta_sev,
+                "debate_unavailable_vs_contentful_lean_vs_delta": lean_vs_delta,
+                "debate_unavailable_vs_contentful_delta_lead": delta_lead,
+                "debate_unavailable_vs_contentful_delta_lead_size": lead_size,
+                "debate_unavailable_vs_contentful_delta_lead_quieter_pct": (
+                    lead_quieter
+                ),
+                "debate_unavailable_vs_contentful_delta_lead_size_sides": (
+                    lead_size_sides
+                ),
+            }
+        )
+        if part and part not in line
+    ]
+    cascade = " · ".join(hidden)
+    warn = bool(cascade and (lean_warn or lean_vs_delta_warn))
+    return cascade, warn
+
+
 def build_ai_debate_glance(
     data_dir: Path | str | None = None,
     *,
@@ -35648,7 +35696,10 @@ def build_ai_debate_glance(
     speaks ``agree`` (match) or ``last vs lead · HOLD`` (clash) — silent
     confirm hid match. Thin (1 decided) speaks ``n=1`` after counts; ≥2
     with no lead speaks ``tied``.
-    Not a research score and not a new gate.
+    The 96-char line keeps a short ``Δ ±Npp · lead · unavail|content``;
+    ``debate_cascade`` holds the host phrases that line dropped (Δ severity,
+    lean vs Δ, full sleeve, N×, named sides). Adverse lean opens the desk
+    fold. Not a research score and not a new gate.
     """
     from stock_checker.ai_validate_memory import summarize_ai_debates
     from stock_checker.promote_ab import _window_count_or_zero
@@ -35722,6 +35773,8 @@ def build_ai_debate_glance(
         "unavailable_vs_contentful_delta_lead_louder_pct": None,
         "unavailable_vs_contentful_delta_lead_quieter_pct": None,
         "unavailable_vs_contentful_delta_lead_size_sides": "",
+        "debate_cascade": "",
+        "debate_cascade_warn": False,
         "ring_n": 0,
     }
     if count <= 0:
@@ -35772,14 +35825,28 @@ def build_ai_debate_glance(
             contentful_sfx = ai_debate_unavailable_contentful_share_suffix(
                 unavailable, ring_n
             )
+            sole_line = (
+                f"{unavailable} unavailable{share_sfx}{lean_sfx}{delta_sfx}"
+                f"{contentful_sfx}"
+                f" · Ideas · no contentful debates"
+            )
+            sole_cascade, sole_cascade_warn = _debate_glance_cascade(
+                sole_line,
+                lean=lean_bit,
+                lean_warn=lean_warn,
+                delta_pp=delta_pp,
+                delta_sev=delta_sev,
+                lean_vs_delta=lean_vs_delta,
+                lean_vs_delta_warn=lean_vs_delta_warn,
+                delta_lead=delta_lead,
+                lead_size=lead_size,
+                lead_quieter=lead_quieter,
+                lead_size_sides=lead_size_sides,
+            )
             return {
                 "ready": True,
                 "tone": "aging",
-                "line": (
-                    f"{unavailable} unavailable{share_sfx}{lean_sfx}{delta_sfx}"
-                    f"{contentful_sfx}"
-                    f" · Ideas · no contentful debates"
-                ),
+                "line": sole_line,
                 "count": 0,
                 "buy": 0,
                 "hold": 0,
@@ -35813,6 +35880,8 @@ def build_ai_debate_glance(
                 "unavailable_vs_contentful_delta_lead_size_sides": (
                     lead_size_sides
                 ),
+                "debate_cascade": sole_cascade,
+                "debate_cascade_warn": sole_cascade_warn,
                 "ring_n": ring_n,
             }
         return {
@@ -36501,6 +36570,21 @@ def build_ai_debate_glance(
     # True→1 must not invent a one-char Debate strip via line[:True]
     # (LAYA / AI-mode peers — truncate was still bare [:95]+…).
     line = _clip_ai_debate_line(line, line_n)
+    # Short Δ/lead stay on the strip; host size/sides/severity go in the fold
+    # (fee-burn realized cascade peer — FinRobot / xang1234 claim honesty).
+    debate_cascade, debate_cascade_warn = _debate_glance_cascade(
+        line,
+        lean=lean_bit,
+        lean_warn=lean_warn,
+        delta_pp=unavail_vs_content_delta_pp,
+        delta_sev=unavail_vs_content_delta_sev,
+        lean_vs_delta=unavail_vs_content_lean_vs_delta,
+        lean_vs_delta_warn=unavail_vs_content_lean_vs_delta_warn,
+        delta_lead=unavail_vs_content_delta_lead,
+        lead_size=unavail_vs_content_lead_size,
+        lead_quieter=unavail_vs_content_lead_quieter,
+        lead_size_sides=unavail_vs_content_lead_size_sides,
+    )
     cash_for_tone = cash_band if (
         debate_vs_cash_clock_clash or debate_peer_cash_clock_clash
     ) else ""
@@ -36608,6 +36692,8 @@ def build_ai_debate_glance(
         "unavailable_vs_contentful_lean_vs_delta_warn": (
             unavail_vs_content_lean_vs_delta_warn
         ),
+        "debate_cascade": debate_cascade,
+        "debate_cascade_warn": debate_cascade_warn,
         "ring_n": ring_n,
         "latest_symbol": sym,
         "latest_action": action,
