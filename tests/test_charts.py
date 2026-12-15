@@ -4434,6 +4434,38 @@ def test_charts_js_universe_mix_lean_fold() -> None:
     assert ".universe-discovery-glance .universe-prior-lean" in css
 
 
+def test_charts_js_scan_freshness_snapshot_and_pin_lean() -> None:
+    """Charts age strip must speak snapshot + pin core and fold pin lean."""
+    js = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "charts.js"
+    ).read_text(encoding="utf-8")
+    start = js.index("function renderScanFreshness")
+    block = js[start : js.index("function renderBreadthGlance")]
+    assert 'typeof fresh.snapshot_bit === "string"' in block
+    assert "scan-fresh-snapshot" in block
+    assert "fresh.snapshot === true" in block
+    assert 'typeof fresh.archive_pin_bit_core === "string"' in block
+    assert 'typeof fresh.archive_pin_bit === "string"' in block
+    assert '"scan-fresh-pin"' in block
+    assert "fresh.archive_pin_warn === true" in block
+    assert 'typeof fresh.archive_pin_lean === "string"' in block
+    assert "fresh.archive_pin_lean_warn === true" in block
+    assert "fresh.archive_pin_lean_meta" in block
+    assert "scan-fresh-pin-lean" in block
+    assert "pin lean " in block
+    assert block.index("scan-fresh-snapshot") < block.index("scan-fresh-body")
+    assert block.index('"scan-fresh-pin"') < block.index("scan-fresh-prov")
+    assert block.index("appendGlance(p)") < block.index("scan-fresh-pin-lean")
+    macros = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "templates"
+        / "macros.html"
+    ).read_text(encoding="utf-8")
+    assert "snapshot_bit" in macros
+    assert 'class="scan-fresh-pin-lean' in macros
+
+
 def test_charts_js_concentration_and_listed_fund_lean_folds() -> None:
     """Charts Conc + Funds must fold the lean the desk macros already show."""
     js = (

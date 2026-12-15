@@ -1406,13 +1406,42 @@
   function renderScanFreshness(payload) {
     var fresh = payload && payload.scan_freshness;
     if (!fresh || !fresh.ready) return;
+    var ageLabel = typeof fresh.age_label === "string" ? fresh.age_label : "";
+    var lineText = typeof fresh.line === "string" ? fresh.line : "";
+    var pinCore = "";
+    if (
+      typeof fresh.archive_pin_bit_core === "string" &&
+      fresh.archive_pin_bit_core
+    ) {
+      pinCore = fresh.archive_pin_bit_core;
+    } else if (
+      typeof fresh.archive_pin_bit === "string" &&
+      fresh.archive_pin_bit
+    ) {
+      pinCore = fresh.archive_pin_bit;
+    }
     var p = document.createElement("p");
     p.className = "scan-fresh " + (fresh.tone || "unknown");
-    if (fresh.scan_time) p.title = String(fresh.scan_time);
+    if (typeof fresh.scan_time === "string" && fresh.scan_time) {
+      p.title = fresh.scan_time;
+    }
     var tone = document.createElement("span");
     tone.className = "scan-fresh-tone";
     tone.textContent = String(fresh.tone || "unknown");
     p.appendChild(tone);
+    // xang1234 snapshot-first: aging/stale paint is last-publish, not a live scan.
+    if (typeof fresh.snapshot_bit === "string" && fresh.snapshot_bit) {
+      var sepS = document.createElement("span");
+      sepS.className = "pretrade-sep";
+      sepS.setAttribute("aria-hidden", "true");
+      sepS.textContent = "·";
+      p.appendChild(sepS);
+      var snap = document.createElement("span");
+      snap.className =
+        "scan-fresh-snapshot" + (fresh.snapshot === true ? " warn" : "");
+      snap.textContent = fresh.snapshot_bit;
+      p.appendChild(snap);
+    }
     var sep1 = document.createElement("span");
     sep1.className = "pretrade-sep";
     sep1.setAttribute("aria-hidden", "true");
@@ -1420,9 +1449,22 @@
     p.appendChild(sep1);
     var body = document.createElement("span");
     body.className = "scan-fresh-body";
-    body.textContent = String(fresh.age_label || fresh.line || "");
+    body.textContent = ageLabel || lineText;
     p.appendChild(body);
-    if (fresh.provenance_bit) {
+    // age_label owns the body — pin core would otherwise stay inside the clipped line.
+    if (pinCore && ageLabel) {
+      var sepPin = document.createElement("span");
+      sepPin.className = "pretrade-sep";
+      sepPin.setAttribute("aria-hidden", "true");
+      sepPin.textContent = "·";
+      p.appendChild(sepPin);
+      var pin = document.createElement("span");
+      pin.className =
+        "scan-fresh-pin" + (fresh.archive_pin_warn === true ? " warn" : "");
+      pin.textContent = pinCore;
+      p.appendChild(pin);
+    }
+    if (typeof fresh.provenance_bit === "string" && fresh.provenance_bit) {
       var sepP = document.createElement("span");
       sepP.className = "pretrade-sep";
       sepP.setAttribute("aria-hidden", "true");
@@ -1431,10 +1473,13 @@
       var prov = document.createElement("span");
       prov.className =
         "scan-fresh-prov" + (fresh.provenance !== "live" ? " warn" : "");
-      prov.textContent = String(fresh.provenance_bit);
+      prov.textContent = fresh.provenance_bit;
       p.appendChild(prov);
     }
-    if (fresh.scan_vs_cash_clash) {
+    if (
+      typeof fresh.scan_vs_cash_clash === "string" &&
+      fresh.scan_vs_cash_clash
+    ) {
       var sepC = document.createElement("span");
       sepC.className = "pretrade-sep";
       sepC.setAttribute("aria-hidden", "true");
@@ -1442,10 +1487,14 @@
       p.appendChild(sepC);
       var clash = document.createElement("span");
       clash.className = "scan-fresh-clash warn";
-      clash.textContent = String(fresh.scan_vs_cash_clash);
+      clash.textContent = fresh.scan_vs_cash_clash;
       p.appendChild(clash);
     }
-    if (fresh.scan_time && fresh.age_label) {
+    if (
+      typeof fresh.scan_time === "string" &&
+      fresh.scan_time &&
+      ageLabel
+    ) {
       var sep2 = document.createElement("span");
       sep2.className = "pretrade-sep";
       sep2.setAttribute("aria-hidden", "true");
@@ -1453,10 +1502,36 @@
       p.appendChild(sep2);
       var when = document.createElement("span");
       when.className = "scan-fresh-when";
-      when.textContent = String(fresh.scan_time);
+      when.textContent = fresh.scan_time;
       p.appendChild(when);
     }
     appendGlance(p);
+    if (
+      typeof fresh.archive_pin_lean === "string" &&
+      fresh.archive_pin_lean
+    ) {
+      var leanWarn = fresh.archive_pin_lean_warn === true;
+      var details = document.createElement("details");
+      details.className = "scan-fresh-pin-lean" + (leanWarn ? " warn" : "");
+      if (leanWarn) details.open = true;
+      var summary = document.createElement("summary");
+      summary.appendChild(document.createTextNode("pin lean "));
+      var meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent =
+        typeof fresh.archive_pin_lean_meta === "string" &&
+        fresh.archive_pin_lean_meta
+          ? fresh.archive_pin_lean_meta
+          : "quiet";
+      summary.appendChild(meta);
+      details.appendChild(summary);
+      var leanBody = document.createElement("p");
+      leanBody.className =
+        "scan-fresh-pin-lean-body" + (leanWarn ? " warn" : "");
+      leanBody.textContent = fresh.archive_pin_lean;
+      details.appendChild(leanBody);
+      appendGlance(details);
+    }
   }
 
   function renderBreadthGlance(payload) {
