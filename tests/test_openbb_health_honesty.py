@@ -2,8 +2,9 @@
 
 Covers ledger FAIL, thin trades/holdings (+ skipped vs usable lean +
 share Δ / lean vs Δ / Δ lead / Δ lead size) / shards, LLM, Debate
-(+ unavailable Δ lead / Δ lead size), realized (+ unreadable Δ lead /
-Δ lead size). Used by healthcheck, watchdog, Connections, desk smoke,
+(+ unavailable lean / share Δ / lean vs Δ / Δ lead / Δ lead size),
+realized (+ unreadable lean / share Δ / lean vs Δ / Δ lead / Δ lead
+size). Used by healthcheck, watchdog, Connections, desk smoke,
 morning briefing, overnight keep-alive.
 """
 
@@ -649,6 +650,11 @@ def test_realized_thin_warns_with_named_sides() -> None:
         {
             "realized_status": "thin",
             "realized": "realized · thin · 3 unreadable · hot · 75%",
+            "realized_unreadable_vs_readable_lean": (
+                "unreadable vs readable align · hot|thin"
+            ),
+            "realized_unreadable_vs_readable_delta_pp": 50,
+            "realized_unreadable_vs_readable_delta_severity": "wide",
             "realized_unreadable_vs_readable_lean_vs_delta": "align · wide",
             "realized_unreadable_vs_readable_delta_lead": "unreadable",
             "realized_unreadable_vs_readable_delta_lead_size": 3.0,
@@ -661,9 +667,84 @@ def test_realized_thin_warns_with_named_sides() -> None:
     assert len(lines) == 1
     assert lines[0][0] == "WARN"
     assert "thin · 3 unreadable" in lines[0][1]
+    assert "unreadable vs readable align · hot|thin" in lines[0][1]
+    assert "Δ wide · +50pp" in lines[0][1]
+    assert "lean vs Δ align · wide" in lines[0][1]
     assert "Δ lead · unreadable" in lines[0][1]
     assert "Δ lead size · 3×" in lines[0][1]
     assert "unreadable 75% · readable 25%" in lines[0][1]
+
+
+def test_realized_thin_clipped_glance_speaks_lean_delta() -> None:
+    """Glance alone cannot hide lean / share Δ / lean vs Δ."""
+    lines = format_openbb_health_honesty(
+        {
+            "realized_status": "thin",
+            "realized": "realized · thin · 3 unreadable · hot · 75%",
+            "realized_unreadable_vs_readable_lean": (
+                "unreadable vs readable clash · unreadable hot · readable strong"
+            ),
+            "realized_unreadable_vs_readable_delta_pp": 50,
+            "realized_unreadable_vs_readable_delta_severity": "wide",
+            "realized_unreadable_vs_readable_lean_vs_delta": "align · wide",
+            "realized_unreadable_vs_readable_delta_lead": "unreadable",
+            "realized_unreadable_vs_readable_delta_lead_size": 3.0,
+            "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": 25.0,
+        }
+    )
+    assert len(lines) == 1
+    assert "unreadable vs readable clash" in lines[0][1]
+    assert "Δ wide · +50pp" in lines[0][1]
+    assert "lean vs Δ align · wide" in lines[0][1]
+    assert "Δ lead · unreadable" in lines[0][1]
+
+
+def test_bool_realized_lean_refused() -> None:
+    lines = format_openbb_health_honesty(
+        {
+            "realized_status": "thin",
+            "realized": "realized · thin · 3 unreadable · hot · 75%",
+            "realized_unreadable_vs_readable_lean": True,
+            "realized_unreadable_vs_readable_delta_pp": 50,
+            "realized_unreadable_vs_readable_delta_severity": "wide",
+            "realized_unreadable_vs_readable_lean_vs_delta": "align · wide",
+            "realized_unreadable_vs_readable_delta_lead": "unreadable",
+            "realized_unreadable_vs_readable_delta_lead_size": 3.0,
+            "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": 25.0,
+        }
+    )
+    assert len(lines) == 1
+    # Bool lean invent refused → no structured Δ; legacy lean_vs_delta
+    # still unlocks Δ lead (pre-cascade bodies).
+    assert "Δ wide" not in lines[0][1]
+    assert "Δ lead · unreadable" in lines[0][1]
+
+
+def test_realized_thin_glance_already_has_cascade_no_dup() -> None:
+    glance = (
+        "realized · thin · 3 unreadable · hot · 75% · vs 1 readable · thin · 25%"
+        " · unreadable vs readable align · hot|thin"
+        " · Δ wide · +50pp · lean vs Δ align · wide · Δ lead · unreadable"
+    )
+    lines = format_openbb_health_honesty(
+        {
+            "realized_status": "thin",
+            "realized": glance,
+            "realized_unreadable_vs_readable_lean": (
+                "unreadable vs readable align · hot|thin"
+            ),
+            "realized_unreadable_vs_readable_delta_pp": 50,
+            "realized_unreadable_vs_readable_delta_severity": "wide",
+            "realized_unreadable_vs_readable_lean_vs_delta": "align · wide",
+            "realized_unreadable_vs_readable_delta_lead": "unreadable",
+            "realized_unreadable_vs_readable_delta_lead_size": 3.0,
+            "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": 25.0,
+        }
+    )
+    assert len(lines) == 1
+    assert lines[0][1].count("Δ lead · unreadable") == 1
+    assert lines[0][1].count("Δ wide · +50pp") == 1
+    assert lines[0][1].count("unreadable vs readable align · hot|thin") == 1
 
 
 def test_realized_thin_delta_lead_readable() -> None:
@@ -691,6 +772,11 @@ def test_realized_thin_mid_clash_no_lead() -> None:
         {
             "realized_status": "thin",
             "realized": "realized · thin · 2 unreadable · 50%",
+            "realized_unreadable_vs_readable_lean": (
+                "unreadable vs readable clash · unreadable hot · readable ok"
+            ),
+            "realized_unreadable_vs_readable_delta_pp": 10,
+            "realized_unreadable_vs_readable_delta_severity": "",
             "realized_unreadable_vs_readable_lean_vs_delta": (
                 "clash · lean · Δ mid"
             ),
@@ -702,6 +788,8 @@ def test_realized_thin_mid_clash_no_lead() -> None:
         }
     )
     assert len(lines) == 1
+    assert "unreadable vs readable clash" in lines[0][1]
+    assert "lean vs Δ clash · lean · Δ mid" in lines[0][1]
     assert "Δ lead" not in lines[0][1]
     assert "Δ lead size" not in lines[0][1]
     assert "unreadable 50% · readable 50%" in lines[0][1]

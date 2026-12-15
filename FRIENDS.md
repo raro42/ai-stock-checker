@@ -76,7 +76,7 @@ docker run --rm --network host ai-stock-checker \
 # preflight + desk smoke + morning briefing + 15m keep-alive WARN/FAIL
 # OpenBB /health honesty: thin trades/holdings (+ skipped vs usable lean
 # + share Δ / lean vs Δ / Δ lead / Δ lead size), thin-shards (+ lean /
-# share Δ / lean vs Δ / Δ lead), thin realized (+ Δ lead / Δ lead size),
+# share Δ / lean vs Δ / Δ lead), thin realized (+ lean / share Δ / lean vs Δ / Δ lead / Δ lead size),
 # Debate unavailable (+ lean / share Δ / lean vs Δ / Δ lead / Δ lead size),
 # last-known LLM, damaged
 # ledger — HTTP 200 alone is not enough)

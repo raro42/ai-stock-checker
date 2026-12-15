@@ -6,9 +6,9 @@ HTTP 200 + ``ok: true`` must not hide ledger damage, thin trades/holdings
 lean vs Δ / Δ lead when a short mood bit hid them), last-known LLM
 death, Debate unavailable ownership (+ lean / share Δ / lean vs Δ /
 Δ lead / Δ lead size when the clipped glance line hid them), or thin
-realized closes (+ Δ lead / Δ lead size when named sides alone hid
-ownership/magnitude) that ``/health`` already names (FinRobot /
-portfolio AI / xang1234 claim honesty).
+realized closes (+ lean / share Δ / lean vs Δ / Δ lead / Δ lead size
+when the glance line hid them) that ``/health`` already names
+(FinRobot / portfolio AI / xang1234 claim honesty).
 
 Used by ``scripts/healthcheck.sh``, ``scripts/watchdog.sh``,
 ``scripts/openbb_connection_check.sh``, ``scripts/smoke_desk_http.sh``,
@@ -382,19 +382,70 @@ def _debate_unavailable_delta_lead_size(
     return f"Δ lead size · {size:g}×"
 
 
-def _realized_unreadable_delta_lead(h: dict[str, Any]) -> str:
+def _realized_unreadable_vs_readable_lean(h: dict[str, Any]) -> str:
+    """Severity lean when realized unreadable share already spoke.
+
+    Realized glance line alone hid whether unreadable / readable bands
+    agree — ``/health`` already stamps
+    ``realized_unreadable_vs_readable_lean``. Empty/non-str quiet; refuse
+    bool invent. Debate unavailable / thin-shards lean peer.
+    """
+    lean = h.get("realized_unreadable_vs_readable_lean")
+    if not isinstance(lean, str):
+        return ""
+    return lean.strip()
+
+
+def _realized_unreadable_vs_readable_delta(
+    h: dict[str, Any], *, lean: str
+) -> str:
+    """Share Δ + lean vs Δ when realized lean already spoke.
+
+    Lean alone hid unreadable%−readable% spread — ``/health`` already
+    stamps ``realized_unreadable_vs_readable_delta_*`` / ``lean_vs_delta``.
+    Wide|thin speaks ``Δ sev · ±Npp``; mid clash speaks lean-vs-Δ only.
+    Refuse bool invent. Debate unavailable / thin-shards share-Δ peer.
+    """
+    if not lean:
+        return ""
+    parts: list[str] = []
+    sev = h.get("realized_unreadable_vs_readable_delta_severity")
+    if isinstance(sev, str):
+        sev_s = sev.strip().casefold()
+    else:
+        sev_s = ""
+    pp_bit = _signed_pp(h.get("realized_unreadable_vs_readable_delta_pp"))
+    if sev_s in {"wide", "thin"} and pp_bit:
+        parts.append(f"Δ {sev_s} · {pp_bit}")
+    lvd = h.get("realized_unreadable_vs_readable_lean_vs_delta")
+    if isinstance(lvd, str):
+        lvd_s = lvd.strip()
+        if lvd_s:
+            parts.append(f"lean vs Δ {lvd_s}")
+    return " · ".join(parts)
+
+
+def _realized_unreadable_delta_lead(
+    h: dict[str, Any], *, lean: str = "", delta: str = ""
+) -> str:
     """Δ lead ownership when lean vs Δ already spoke (Debate peer).
 
     Realized glance line + named sides alone hid which close-evidence
     sleeve owns the spread — ``/health`` already stamps
     ``realized_unreadable_vs_readable_delta_lead``. Speak only after a
-    spoken lean-vs-Δ ``align ·`` bit. Refuse bool invent on lead.
-    portfolio AI / xang1234 after sides-only left ownership unlabeled
-    on host honesty.
+    spoken lean-vs-Δ ``align ·`` bit (structured Δ cascade preferred;
+    fall back to raw ``lean_vs_delta`` when lean meta was quiet). Refuse
+    bool invent on lead. portfolio AI / xang1234 after sides-only left
+    ownership unlabeled on host honesty.
     """
-    lvd = h.get("realized_unreadable_vs_readable_lean_vs_delta")
-    if not isinstance(lvd, str) or "align ·" not in lvd:
-        return ""
+    _ = lean  # cascade peer; Δ string already gates align
+    if delta:
+        if "lean vs Δ align ·" not in delta:
+            return ""
+    else:
+        lvd = h.get("realized_unreadable_vs_readable_lean_vs_delta")
+        if not isinstance(lvd, str) or "align ·" not in lvd:
+            return ""
     lead = h.get("realized_unreadable_vs_readable_delta_lead")
     if isinstance(lead, bool) or not isinstance(lead, str):
         return ""
@@ -564,7 +615,15 @@ def format_openbb_health_honesty(
             h.get("realized_unreadable_vs_readable_delta_lead_size_sides") or ""
         ).strip()
         bit = f"openbb {realized}" if realized else f"openbb realized {realized_st}"
-        lead = _realized_unreadable_delta_lead(h)
+        # Speak lean / Δ from structured fields when glance hid them
+        # (Debate unavailable / thin-shards peer; clip 240).
+        lean = _realized_unreadable_vs_readable_lean(h)
+        if lean and lean not in bit:
+            bit += f" · {lean}"
+        delta = _realized_unreadable_vs_readable_delta(h, lean=lean)
+        if delta and delta not in bit:
+            bit += f" · {delta}"
+        lead = _realized_unreadable_delta_lead(h, lean=lean, delta=delta)
         if lead and lead not in bit:
             bit += f" · {lead}"
         lead_size = _realized_unreadable_delta_lead_size(h, lead=lead)
@@ -572,7 +631,7 @@ def format_openbb_health_honesty(
             bit += f" · {lead_size}"
         if sides and sides not in bit:
             bit += f" · sides {sides}"
-        # Cascade meta after glance line (lead · size · sides).
+        # Cascade meta after glance line (lean · Δ · lead · size · sides).
         out.append(("WARN", _clip(bit, n=240)))
 
     return out
