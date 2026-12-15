@@ -3095,11 +3095,14 @@
     link.textContent = "Screener →";
     line.appendChild(link);
     wrap.appendChild(line);
-    function appendLean(label, text, warn, foldClass, bodyClass, metaLabel) {
-      if (!text) return;
+    function leanText(value) {
+      return typeof value === "string" ? value : "";
+    }
+    function appendLean(label, text, warn, foldClass, bodyClass, metaLabel, openFold) {
+      if (typeof text !== "string" || !text) return;
       var details = document.createElement("details");
       details.className = foldClass + (warn ? " warn" : "");
-      if (warn) details.open = true;
+      if (openFold || warn) details.open = true;
       var summary = document.createElement("summary");
       summary.appendChild(document.createTextNode(label + " "));
       var meta = document.createElement("span");
@@ -3115,32 +3118,58 @@
     }
     appendLean(
       "mix lean",
-      glance.mix_lean ? String(glance.mix_lean) : "",
+      leanText(glance.mix_lean),
       !!glance.mix_lean_warn,
       "universe-mix-lean",
       "universe-mix-lean-body",
-      glance.mix_lean_meta ? String(glance.mix_lean_meta) : "quiet"
+      leanText(glance.mix_lean_meta) || "quiet"
+    );
+    appendLean(
+      "claim lean",
+      leanText(glance.claim_lean),
+      !!glance.claim_lean_warn,
+      "universe-claim-lean",
+      "universe-claim-lean-body",
+      leanText(glance.claim_lean_meta) ||
+        (glance.claim_lean_warn ? "warn" : "quiet"),
+      !!glance.claim_lean_open
+    );
+    appendLean(
+      "prior lean",
+      leanText(glance.yahoo_prior_vs_book),
+      !!glance.yahoo_prior_vs_book_warn,
+      "universe-prior-lean",
+      "universe-prior-lean-body",
+      glance.yahoo_prior_vs_book_warn ? "warn" : "quiet"
+    );
+    appendLean(
+      "empty lean",
+      leanText(glance.yahoo_empty_missing_vs_present),
+      !!glance.yahoo_empty_missing_vs_present_warn,
+      "universe-empty-lean",
+      "universe-empty-lean-body",
+      glance.yahoo_empty_missing_vs_present_warn ? "warn" : "quiet"
     );
     appendLean(
       "error lean",
-      glance.error_lean ? String(glance.error_lean) : "",
+      leanText(glance.error_lean),
       !!glance.error_lean_warn,
       "universe-error-lean",
       "universe-error-lean-body",
-      glance.error_lean_meta ? String(glance.error_lean_meta) : "quiet"
+      leanText(glance.error_lean_meta) || "quiet"
     );
     appendLean(
       "streak lean",
-      glance.streak_lean ? String(glance.streak_lean) : "",
+      leanText(glance.streak_lean),
       !!glance.streak_lean_warn,
       "universe-streak-lean",
       "universe-streak-lean-body",
-      glance.streak_lean_meta ? String(glance.streak_lean_meta) : "quiet"
+      leanText(glance.streak_lean_meta) || "quiet"
     );
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Universe discovery beside charts — Yahoo movers cache age vs 24h; empty/blocked Yahoo reuses seed, names fail age, and retries next scan; mix lean, error lean, and streak lean fold under the primary line; not auto-buy.";
+      "Universe discovery beside charts — Yahoo movers cache age vs 24h; empty/blocked Yahoo reuses seed, names fail age, and retries next scan; mix, claim, prior, empty, error, and streak lean fold under the primary line; not auto-buy.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

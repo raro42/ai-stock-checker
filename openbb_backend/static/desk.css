@@ -2188,9 +2188,10 @@ a:active {
   color: var(--down);
 }
 
-/* Universe Yahoo claim + prior + error + streak lean folds (MonsterDeveloper declutter). */
+/* Universe Yahoo claim + prior + empty + error + streak lean folds. */
 .universe-discovery-glance .universe-streak-lean,
 .universe-discovery-glance .universe-error-lean,
+.universe-discovery-glance .universe-empty-lean,
 .universe-discovery-glance .universe-prior-lean,
 .universe-discovery-glance .universe-claim-lean,
 .universe-discovery-glance .universe-mix-lean {
@@ -2201,6 +2202,7 @@ a:active {
 
 .universe-discovery-glance .universe-streak-lean > summary,
 .universe-discovery-glance .universe-error-lean > summary,
+.universe-discovery-glance .universe-empty-lean > summary,
 .universe-discovery-glance .universe-prior-lean > summary,
 .universe-discovery-glance .universe-claim-lean > summary,
 .universe-discovery-glance .universe-mix-lean > summary {
@@ -2213,6 +2215,7 @@ a:active {
 
 .universe-discovery-glance .universe-streak-lean > summary::-webkit-details-marker,
 .universe-discovery-glance .universe-error-lean > summary::-webkit-details-marker,
+.universe-discovery-glance .universe-empty-lean > summary::-webkit-details-marker,
 .universe-discovery-glance .universe-prior-lean > summary::-webkit-details-marker,
 .universe-discovery-glance .universe-claim-lean > summary::-webkit-details-marker,
 .universe-discovery-glance .universe-mix-lean > summary::-webkit-details-marker {
@@ -2221,6 +2224,7 @@ a:active {
 
 .universe-discovery-glance .universe-streak-lean > summary .meta,
 .universe-discovery-glance .universe-error-lean > summary .meta,
+.universe-discovery-glance .universe-empty-lean > summary .meta,
 .universe-discovery-glance .universe-prior-lean > summary .meta,
 .universe-discovery-glance .universe-claim-lean > summary .meta,
 .universe-discovery-glance .universe-mix-lean > summary .meta {
@@ -2233,6 +2237,8 @@ a:active {
 .universe-discovery-glance .universe-streak-lean.warn > summary .meta,
 .universe-discovery-glance .universe-error-lean.warn > summary,
 .universe-discovery-glance .universe-error-lean.warn > summary .meta,
+.universe-discovery-glance .universe-empty-lean.warn > summary,
+.universe-discovery-glance .universe-empty-lean.warn > summary .meta,
 .universe-discovery-glance .universe-prior-lean.warn > summary,
 .universe-discovery-glance .universe-prior-lean.warn > summary .meta,
 .universe-discovery-glance .universe-claim-lean.warn > summary,
@@ -2244,6 +2250,7 @@ a:active {
 
 .universe-discovery-glance .universe-streak-lean[open] > summary,
 .universe-discovery-glance .universe-error-lean[open] > summary,
+.universe-discovery-glance .universe-empty-lean[open] > summary,
 .universe-discovery-glance .universe-prior-lean[open] > summary,
 .universe-discovery-glance .universe-claim-lean[open] > summary,
 .universe-discovery-glance .universe-mix-lean[open] > summary {
@@ -2252,6 +2259,7 @@ a:active {
 
 .universe-discovery-glance .universe-streak-lean-body,
 .universe-discovery-glance .universe-error-lean-body,
+.universe-discovery-glance .universe-empty-lean-body,
 .universe-discovery-glance .universe-prior-lean-body,
 .universe-discovery-glance .universe-claim-lean-body,
 .universe-discovery-glance .universe-mix-lean-body {
@@ -2264,6 +2272,7 @@ a:active {
 
 .universe-discovery-glance .universe-streak-lean-body.warn,
 .universe-discovery-glance .universe-error-lean-body.warn,
+.universe-discovery-glance .universe-empty-lean-body.warn,
 .universe-discovery-glance .universe-prior-lean-body.warn,
 .universe-discovery-glance .universe-claim-lean-body.warn,
 .universe-discovery-glance .universe-mix-lean-body.warn {

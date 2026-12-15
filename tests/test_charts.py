@@ -4414,10 +4414,24 @@ def test_charts_js_universe_mix_lean_fold() -> None:
     assert "glance.streak_lean_meta" in src
     assert '"universe-mix-lean"' in src
     assert '"universe-mix-lean-body"' in src
+    assert "glance.claim_lean" in src
+    assert "glance.claim_lean_open" in src
+    assert "glance.yahoo_prior_vs_book" in src
+    assert "glance.yahoo_empty_missing_vs_present" in src
+    assert "typeof text !== \"string\"" in src
     mix_at = src.find('"universe-mix-lean"')
+    claim_at = src.find('"universe-claim-lean"')
+    prior_at = src.find('"universe-prior-lean"')
+    empty_at = src.find('"universe-empty-lean"')
     error_at = src.find('"universe-error-lean"')
     streak_at = src.find('"universe-streak-lean"')
-    assert 0 < mix_at < error_at < streak_at
+    assert 0 < mix_at < claim_at < prior_at < empty_at < error_at < streak_at
+    css = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "desk.css"
+    ).read_text(encoding="utf-8")
+    assert ".universe-discovery-glance .universe-empty-lean" in css
+    assert ".universe-discovery-glance .universe-claim-lean" in css
+    assert ".universe-discovery-glance .universe-prior-lean" in css
 
 
 def test_charts_js_equity_hours_inactive_fold_meta() -> None:
