@@ -10,7 +10,10 @@ morning briefing, overnight keep-alive.
 
 from __future__ import annotations
 
-from stock_checker.openbb_health_honesty import format_openbb_health_honesty
+from stock_checker.openbb_health_honesty import (
+    append_debate_honesty_cascade,
+    format_openbb_health_honesty,
+)
 
 
 def test_quiet_ok_health_stays_silent() -> None:
@@ -508,6 +511,35 @@ def test_debate_unavailable_clipped_glance_speaks_lean_delta() -> None:
     assert "Δ wide · +50pp" in lines[0][1]
     assert "lean vs Δ align · wide" in lines[0][1]
     assert "Δ lead · unavailable" in lines[0][1]
+
+
+def test_append_debate_honesty_cascade_for_widgets() -> None:
+    """Shared helper: clipped Debate: widgets get the same cascade as host ops."""
+    h = {
+        "debate_unavailable_vs_contentful_lean": (
+            "unavailable vs contentful align · hot|thin"
+        ),
+        "debate_unavailable_vs_contentful_delta_pp": 50,
+        "debate_unavailable_vs_contentful_delta_severity": "wide",
+        "debate_unavailable_vs_contentful_lean_vs_delta": "align · wide",
+        "debate_unavailable_vs_contentful_delta_lead": "unavailable",
+        "debate_unavailable_vs_contentful_delta_lead_size": 3.0,
+        "debate_unavailable_vs_contentful_delta_lead_quieter_pct": 25.0,
+        "debate_unavailable_vs_contentful_delta_lead_size_sides": (
+            "unavail 75% · content 25%"
+        ),
+    }
+    bit = append_debate_honesty_cascade("3 unavailable · hot · 75%", h)
+    assert "unavailable vs contentful align · hot|thin" in bit
+    assert "Δ wide · +50pp" in bit
+    assert "lean vs Δ align · wide" in bit
+    assert "Δ lead · unavailable" in bit
+    assert "Δ lead size · 3×" in bit
+    assert "unavail 75% · content 25%" in bit
+    # No-dup when glance already embeds cascade.
+    full = append_debate_honesty_cascade(bit, h)
+    assert full.count("Δ lead · unavailable") == 1
+    assert append_debate_honesty_cascade("", h) == ""
 
 
 def test_bool_debate_lean_refused() -> None:

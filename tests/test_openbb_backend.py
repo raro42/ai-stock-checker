@@ -1972,6 +1972,78 @@ def test_openbb_portfolio_markdown_speaks_debate_unavailable(
     assert "unavailable" in named
 
 
+def test_openbb_debate_widgets_speak_honesty_cascade(
+    tmp_path: Path, monkeypatch
+):
+    """Clipped Debate glance alone cannot hide lean/Δ on Workspace widgets.
+
+    Host openbb_health_honesty already appends structured cascade; markdown
+    / opportunities Debate: must match (FinRobot / portfolio AI / xang1234).
+    """
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    clipped = {
+        "debate": "3 unavailable · hot · 75%",
+        "debate_tone": "aging",
+        "debate_unavailable": 3,
+        "debate_ring_n": 4,
+        "debate_unavailable_share_pct": 75.0,
+        "debate_unavailable_share_severity": "hot",
+        "debate_contentful_n": 1,
+        "debate_contentful_share_pct": 25.0,
+        "debate_contentful_share_severity": "thin",
+        "debate_unavailable_vs_contentful_lean": (
+            "unavailable vs contentful align · hot|thin"
+        ),
+        "debate_unavailable_vs_contentful_lean_warn": False,
+        "debate_unavailable_vs_contentful_delta_pp": 50,
+        "debate_unavailable_vs_contentful_delta_severity": "wide",
+        "debate_unavailable_vs_contentful_lean_vs_delta": "align · wide",
+        "debate_unavailable_vs_contentful_lean_vs_delta_warn": False,
+        "debate_unavailable_vs_contentful_delta_lead": "unavailable",
+        "debate_unavailable_vs_contentful_delta_lead_size": 3.0,
+        "debate_unavailable_vs_contentful_delta_lead_louder_pct": 75.0,
+        "debate_unavailable_vs_contentful_delta_lead_quieter_pct": 25.0,
+        "debate_unavailable_vs_contentful_delta_lead_size_sides": (
+            "unavail 75% · content 25%"
+        ),
+    }
+    monkeypatch.setattr(
+        backend, "_widget_debate_health", lambda _d: clipped
+    )
+    label = backend._widget_debate_label()
+    assert label is not None
+    assert "unavailable vs contentful align · hot|thin" in label
+    assert "Δ wide · +50pp" in label
+    assert "Δ lead · unavailable" in label
+    assert "Δ lead size · 3×" in label
+    assert "unavail 75% · content 25%" in label
+
+    md = backend.portfolio_markdown().body.decode()
+    assert "**Debate:**" in md
+    assert "unavailable vs contentful align · hot|thin" in md
+    assert "Δ lead · unavailable" in md
+
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-15T00:00:00",
+                "recommendations": [],
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    opp = backend.opportunities_markdown().body.decode()
+    assert "**Debate:**" in opp
+    assert "unavailable vs contentful align · hot|thin" in opp
+    assert "Δ lead size · 3×" in opp
+
+
 def test_opportunities_markdown_speaks_last_known_llm_unreachable(
     tmp_path: Path, monkeypatch
 ):

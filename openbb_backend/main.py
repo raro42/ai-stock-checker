@@ -527,7 +527,9 @@ def _widget_ai_unreachable_label() -> str | None:
     return line or None
 
 
-def _widget_debate_label(*, warn_only: bool = False) -> str | None:
+def _widget_debate_label(
+    *, warn_only: bool = False, data_dir: Path | None = None
+) -> str | None:
     """Desk Debate glance line for OpenBB widgets (FinRobot peer).
 
     Health / opportunities already speak ``Debate:``; a calm
@@ -535,15 +537,41 @@ def _widget_debate_label(*, warn_only: bool = False) -> str | None:
     unavailable ownership that desk Ideas already named. Shared host
     memory — Mode A ``?account=`` does not fork. Empty ring quiet.
     ``warn_only=True`` (tables) speaks only when the line names
-    ``unavailable`` so calm BUY/HOLD/SELL counts do not clutter every
-    holdings refresh (AI unreachable sentinel peer). Display only; not a
-    gate / not a live probe.
+    ``unavailable`` (or structured ``debate_unavailable`` > 0) so calm
+    BUY/HOLD/SELL counts do not clutter every holdings refresh (AI
+    unreachable sentinel peer).
+
+    When unavailable already spoke, also append lean / share Δ / lean vs Δ /
+    Δ lead / Δ lead size / named sides from structured ``/health`` cascade
+    meta so a clipped 96-char glance alone cannot hide ownership that host
+    ``openbb_health_honesty`` already speaks (FinRobot / portfolio AI /
+    xang1234 claim honesty). Display only; not a gate / not a live probe.
     """
-    line = str(_widget_debate_health(DATA_DIR).get("debate") or "").strip()
+    from stock_checker.openbb_health_honesty import append_debate_honesty_cascade
+
+    root = data_dir if data_dir is not None else DATA_DIR
+    h = _widget_debate_health(root)
+    line = str(h.get("debate") or "").strip()
+    n_unavail = h.get("debate_unavailable")
+    try:
+        n_unavail_i = (
+            0
+            if isinstance(n_unavail, bool) or n_unavail is None
+            else int(n_unavail)
+        )
+    except (TypeError, ValueError):
+        n_unavail_i = 0
+    if n_unavail_i < 0:
+        n_unavail_i = 0
+    if not line and n_unavail_i <= 0:
+        return None
+    unavailable = n_unavail_i > 0 or "unavailable" in line.lower()
+    if warn_only and not unavailable:
+        return None
     if not line:
-        return None
-    if warn_only and "unavailable" not in line.lower():
-        return None
+        line = f"{n_unavail_i} unavailable"
+    if unavailable:
+        return append_debate_honesty_cascade(line, h) or None
     return line
 
 
@@ -1765,7 +1793,10 @@ def _opportunities_markdown_body(
     glance as ``Debate:`` (``/health`` ``debate`` peer — Ideas strip) so a
     calm opportunities pin cannot hide dead-LLM unavailable ownership /
     vs contentful remainder that desk Overview already named; empty ring
-    stays quiet; Mode A does not fork AI memory.
+    stays quiet; Mode A does not fork AI memory. When unavailable already
+    spoke, ``Debate:`` also appends lean / Δ / lead / size / sides from
+    structured cascade meta so a clipped 96-char glance alone cannot hide
+    ownership host ``openbb_health_honesty`` already speaks.
     """
     # True→1 must not invent a one-name / one-char OpenBB strip.
     recs_cap = _coerce_opportunity_strip_limit(
@@ -1783,7 +1814,7 @@ def _opportunities_markdown_body(
     pin_prefix = f"_Archive pin: {pin_bit}_\n\n" if pin_bit else ""
     ai_line = str(_widget_ai_health(data_dir).get("ai") or "").strip()
     ai_prefix = f"- **AI:** {ai_line}\n\n" if ai_line else ""
-    debate_line = str(_widget_debate_health(data_dir).get("debate") or "").strip()
+    debate_line = _widget_debate_label(data_dir=data_dir) or ""
     debate_prefix = f"- **Debate:** {debate_line}\n\n" if debate_line else ""
 
     def _finish(body: str, *, use_pin: bool = True) -> str:

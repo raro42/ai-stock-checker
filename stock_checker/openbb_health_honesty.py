@@ -5,9 +5,10 @@ HTTP 200 + ``ok: true`` must not hide ledger damage, thin trades/holdings
 Δ lead ownership + Δ lead size), thin-shards mood (+ lean / share Δ /
 lean vs Δ / Δ lead when a short mood bit hid them), last-known LLM
 death, Debate unavailable ownership (+ lean / share Δ / lean vs Δ /
-Δ lead / Δ lead size when the clipped glance line hid them), or thin
-realized closes (+ lean / share Δ / lean vs Δ / Δ lead / Δ lead size
-when the glance line hid them) that ``/health`` already names
+Δ lead / Δ lead size when the clipped glance line hid them — shared
+``append_debate_honesty_cascade`` also feeds OpenBB ``Debate:`` widgets),
+or thin realized closes (+ lean / share Δ / lean vs Δ / Δ lead / Δ lead
+size when the glance line hid them) that ``/health`` already names
 (FinRobot / portfolio AI / xang1234 claim honesty).
 
 Used by ``scripts/healthcheck.sh``, ``scripts/watchdog.sh``,
@@ -382,6 +383,37 @@ def _debate_unavailable_delta_lead_size(
     return f"Δ lead size · {size:g}×"
 
 
+def append_debate_honesty_cascade(bit: str, h: dict[str, Any]) -> str:
+    """Append lean · Δ · lead · size · sides when a clipped Debate glance hid them.
+
+    Desk Overview clips to 96 chars; ``/health`` stamps structured cascade
+    meta. Host healthcheck / OpenBB ``Debate:`` widgets must not stay on the
+    clipped line alone (FinRobot / portfolio AI / xang1234 claim honesty).
+    No-dup when the glance already embeds a bit. Clip 240. Display only.
+    """
+    out = str(bit or "").strip()
+    if not out or not isinstance(h, dict):
+        return out
+    lean = _debate_unavailable_vs_contentful_lean(h)
+    if lean and lean not in out:
+        out += f" · {lean}"
+    delta = _debate_unavailable_vs_contentful_delta(h, lean=lean)
+    if delta and delta not in out:
+        out += f" · {delta}"
+    lead = _debate_unavailable_delta_lead(h, lean=lean, delta=delta)
+    if lead and lead not in out:
+        out += f" · {lead}"
+    lead_size = _debate_unavailable_delta_lead_size(h, lead=lead)
+    if lead_size and lead_size not in out:
+        out += f" · {lead_size}"
+    sides = str(
+        h.get("debate_unavailable_vs_contentful_delta_lead_size_sides") or ""
+    ).strip()
+    if sides and sides not in out:
+        out += f" · sides {sides}"
+    return _clip(out, n=240)
+
+
 def _realized_unreadable_vs_readable_lean(h: dict[str, Any]) -> str:
     """Severity lean when realized unreadable share already spoke.
 
@@ -581,32 +613,14 @@ def format_openbb_health_honesty(
     debate = str(h.get("debate") or "").strip()
     n_unavail = _nonneg_int(h.get("debate_unavailable"))
     if n_unavail > 0 or "unavailable" in debate.casefold():
-        sides = str(
-            h.get("debate_unavailable_vs_contentful_delta_lead_size_sides") or ""
-        ).strip()
         bit = (
             f"openbb Debate {debate}"
             if debate
             else f"openbb Debate {n_unavail} unavailable"
         )
-        # Speak lean / Δ from structured fields when a clipped glance hid
-        # them (thin-shards / holdings skipped-vs-usable peer; clip 240).
-        lean = _debate_unavailable_vs_contentful_lean(h)
-        if lean and lean not in bit:
-            bit += f" · {lean}"
-        delta = _debate_unavailable_vs_contentful_delta(h, lean=lean)
-        if delta and delta not in bit:
-            bit += f" · {delta}"
-        lead = _debate_unavailable_delta_lead(h, lean=lean, delta=delta)
-        if lead and lead not in bit:
-            bit += f" · {lead}"
-        lead_size = _debate_unavailable_delta_lead_size(h, lead=lead)
-        if lead_size and lead_size not in bit:
-            bit += f" · {lead_size}"
-        if sides and sides not in bit:
-            bit += f" · sides {sides}"
-        # Cascade meta after clipped glance (lean · Δ · lead · size · sides).
-        out.append(("WARN", _clip(bit, n=240)))
+        # Speak lean / Δ / lead / size / sides when a clipped glance hid
+        # them (OpenBB Debate: widget peer via append_debate_honesty_cascade).
+        out.append(("WARN", append_debate_honesty_cascade(bit, h)))
 
     realized_st = str(h.get("realized_status") or "").strip().casefold()
     if realized_st in {"thin", "n/a"}:
