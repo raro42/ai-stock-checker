@@ -2563,14 +2563,22 @@ def test_openbb_widgets_skipped_holdings_honesty(
         "thin shards clash · holdings thin · trades ok · hot · 1/2 · vs 1 ok · 50%"
         " · thin vs ok clash · thin hot · ok ok · Δ thin · 0pp · lean vs Δ align · thin"
     )
+    skipped_cascade = (
+        "skipped holdings · 1 unreadable lot · hot · 50% · vs 1 usable · 50%"
+        " · skipped vs usable clash · skipped hot · usable ok"
+        " · Δ thin · 0pp · lean vs Δ align · thin"
+    )
+    positions_cascade = (
+        "1 · 1 skipped · hot · 50% · vs 1 usable · 50%"
+        " · skipped vs usable clash · skipped hot · usable ok"
+        " · Δ thin · 0pp · lean vs Δ align · thin"
+    )
     rows = client.get("/portfolio_table").json()
     # Thin-shards first (refuse quiet-clean opposite/sole) + skipped + usable.
     assert len(rows) == 3
     assert rows[0]["symbol"] == sole_holdings_thin
     assert rows[0]["quantity"] is None
-    assert rows[1]["symbol"] == (
-        "skipped holdings · 1 unreadable lot · hot · 50% · vs 1 usable · 50%"
-    )
+    assert rows[1]["symbol"] == skipped_cascade
     assert rows[1]["quantity"] is None
     assert rows[2]["symbol"] == "GOOD"
     assert rows[2]["quantity"] == 2.0
@@ -2579,7 +2587,7 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert sole_hold_trades[0]["symbol"] == sole_holdings_thin
     assert sole_hold_trades[0]["fill_ok"] is False
     md = client.get("/portfolio_markdown").text
-    assert "**Positions:** 1 · 1 skipped · hot · 50% · vs 1 usable · 50%" in md
+    assert f"**Positions:** {positions_cascade}" in md
     assert "**Holdings (cost basis):** €100.00" in md
     h = client.get("/health").json()
     assert h["ledger_status"] == "ok"
@@ -2645,10 +2653,16 @@ def test_openbb_widgets_skipped_holdings_honesty(
     assert all_ghost[1]["symbol"] == (
         "skipped holdings · 1 unreadable lot · hot · 100%"
         " · vs 0 usable · thin · 0%"
+        " · skipped vs usable align · hot|thin"
+        " · Δ wide · +100pp · lean vs Δ align · wide"
+        " · Δ lead · skipped"
     )
     all_md = client.get("/portfolio_markdown").text
     assert (
         "**Positions:** 0 · 1 skipped · hot · 100% · vs 0 usable · thin · 0%"
+        " · skipped vs usable align · hot|thin"
+        " · Δ wide · +100pp · lean vs Δ align · wide"
+        " · Δ lead · skipped"
         in all_md
     )
     all_h = client.get("/health").json()
@@ -2737,11 +2751,15 @@ def test_openbb_widgets_skipped_holdings_honesty(
     )
     assert anna_rows[1]["symbol"] == (
         "skipped holdings · 1 unreadable lot · hot · 50% · vs 1 usable · 50%"
+        " · skipped vs usable clash · skipped hot · usable ok"
+        " · Δ thin · 0pp · lean vs Δ align · thin"
     )
     assert anna_rows[2]["symbol"] == "GOOD"
     anna_md = client.get("/portfolio_markdown?account=anna").text
     assert (
         "**Positions:** 1 · 1 skipped · hot · 50% · vs 1 usable · 50%"
+        " · skipped vs usable clash · skipped hot · usable ok"
+        " · Δ thin · 0pp · lean vs Δ align · thin"
         in anna_md
     )
     anna_h = client.get("/health?account=anna").json()

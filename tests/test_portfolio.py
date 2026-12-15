@@ -348,6 +348,7 @@ def test_count_skipped_holdings_ghost_null_qty():
         positions_with_skipped_label,
         skipped_holdings_share,
         skipped_holdings_usable_share,
+        skipped_holdings_vs_usable_cascade_suffix,
         skipped_holdings_vs_usable_delta,
         skipped_holdings_vs_usable_delta_lead,
         skipped_holdings_vs_usable_delta_lead_size,
@@ -373,11 +374,19 @@ def test_count_skipped_holdings_ghost_null_qty():
     # Short-refuse names excluded → ghost + junk only.
     assert count_skipped_holdings(holdings, avg, exclude_symbols=shorts) == 2
     # 2 skipped of 1+2 = 67% → hot; usable 33% → thin (absolute K ≠ ownership).
-    # Positions strip stays absolute+share+vs usable (lean is ledger-fold only).
+    # Desk Positions strip stays absolute+share+vs usable (lean is ledger-fold
+    # only); OpenBB widgets append cascade via cascade_suffix.
     assert (
         positions_with_skipped_label(1, 2)
         == "1 · 2 skipped · hot · 67% · vs 1 usable · thin · 33%"
     )
+    assert skipped_holdings_vs_usable_cascade_suffix(2, 1) == (
+        " · skipped vs usable align · hot|thin"
+        " · Δ wide · +34pp · lean vs Δ align · wide"
+        " · Δ lead · skipped · Δ lead size · 2.03×"
+        " · Δ lead size sides · skipped 67% · usable 33%"
+    )
+    assert skipped_holdings_vs_usable_cascade_suffix(0, 1) == ""
     assert skipped_holdings_vs_usable_lean("hot", "thin") == (
         "skipped vs usable align · hot|thin",
         False,

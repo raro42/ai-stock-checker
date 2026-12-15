@@ -454,6 +454,61 @@ def skipped_holdings_vs_usable_delta_lead_size(
     return round(louder / quieter, 2), louder, quieter
 
 
+def skipped_holdings_vs_usable_cascade_suffix(
+    n_skipped: Any,
+    n_usable: Any,
+) -> str:
+    """`` · lean · Δ …[ · Δ lead][ · size · sides]`` for OpenBB widgets.
+
+    Desk Positions strip stays absolute+share+vs usable (lean lives under
+    the ledger fold). OpenBB ``Positions:`` / ``skipped holdings ·`` have
+    no fold — share alone hid severity / ownership that ``/health`` already
+    stamps (Debate ``append_debate_honesty_cascade`` / realized thin
+    cascade peers + portfolio AI / xang1234 claim honesty). Empty when lean
+    never spoke. Bool refuse lives in helpers. Display only; not a gate.
+    """
+    skip_pct, skip_sev, _sw = skipped_holdings_share(n_skipped, n_usable)
+    _n, usable_pct, usable_sev, _uw = skipped_holdings_usable_share(
+        n_skipped, n_usable
+    )
+    lean_bit, _lw = skipped_holdings_vs_usable_lean(skip_sev, usable_sev)
+    if not lean_bit:
+        return ""
+    delta_pp, delta_sev, lean_vs_delta, _dw = skipped_holdings_vs_usable_delta(
+        skip_pct, usable_pct, lean_bit=lean_bit
+    )
+    if delta_pp is None:
+        return f" · {lean_bit}"
+    parts: list[str] = [lean_bit]
+    if delta_sev:
+        sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
+        parts.append(f"Δ {delta_sev} · {sign}pp")
+    if lean_vs_delta:
+        parts.append(f"lean vs Δ {lean_vs_delta}")
+    lead = skipped_holdings_vs_usable_delta_lead(
+        delta_pp, delta_sev, lean_vs_delta=lean_vs_delta
+    )
+    if lead:
+        parts.append(f"Δ lead · {lead}")
+    size, louder_pct, quieter_pct = skipped_holdings_vs_usable_delta_lead_size(
+        skip_pct, usable_pct, delta_lead=lead
+    )
+    if size is not None:
+        parts.append(f"Δ lead size · {size:g}×")
+    if (
+        lead
+        and louder_pct is not None
+        and quieter_pct is not None
+        and quieter_pct > 0
+    ):
+        other = "usable" if lead == "skipped" else "skipped"
+        parts.append(
+            f"Δ lead size sides · {lead} {louder_pct:g}% · "
+            f"{other} {quieter_pct:g}%"
+        )
+    return " · " + " · ".join(parts)
+
+
 # Two ok|thin shard slots (trades · holdings). Absolute mood labels ≠ N/2.
 LEDGER_THIN_SHARDS_N = 2
 LEDGER_THIN_SHARDS_SHARE_HOT = 50.0

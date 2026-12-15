@@ -78,6 +78,7 @@ from stock_checker.portfolio import (
     long_only_quantity_ok,
     positions_with_skipped_label,
     skipped_holdings_share_suffix,
+    skipped_holdings_vs_usable_cascade_suffix,
 )
 from openbb_backend.desk_logs import LOG_SOURCES, follow_log, list_log_sources, read_log_tail
 from openbb_backend.repo_meta import load_repo_meta
@@ -475,9 +476,10 @@ def _widget_holdings_skipped_label(
 
     Peer of ``thin trades · K bad line(s)``: usable rows stay, but the table
     must not look clean. Speaks ownership ``· hot|quiet · P%`` +
-    ``· vs N usable · [strong|thin] · P%`` so absolute K alone cannot hide
-    whether ghosts own most of the claim set or usable remainder
-    (markdown/health peer). Display only; not a gate.
+    ``· vs N usable · [strong|thin] · P%`` + lean / share Δ / Δ lead /
+    size / named sides so absolute K alone cannot hide whether ghosts own
+    most of the claim set or usable remainder (markdown / ``/health``
+    honesty peer — Debate widget cascade). Display only; not a gate.
     """
     from stock_checker.technical_indicators import coerce_nonneg_int
 
@@ -490,6 +492,7 @@ def _widget_holdings_skipped_label(
     return (
         f"skipped holdings · {n} unreadable {lot_word}"
         f"{skipped_holdings_share_suffix(n, u)}"
+        f"{skipped_holdings_vs_usable_cascade_suffix(n, u)}"
     )
 
 
@@ -717,8 +720,16 @@ def _widget_realized_health(account_id: object = "") -> dict[str, Any]:
 
 
 def _widget_positions_label(n_pos: int, n_skipped: int) -> str:
-    """``Positions`` cell: ``N`` or ``N · K skipped · hot|quiet · P%``."""
-    return positions_with_skipped_label(n_pos, n_skipped)
+    """``Positions`` cell: ``N`` or ``N · K skipped · … · lean · Δ …``.
+
+    Desk Overview Positions strip stays absolute+share+vs usable (lean under
+    ledger fold). OpenBB markdown has no fold — append the same cascade
+    ``/health`` honesty already speaks (skipped-holdings table peer).
+    """
+    base = positions_with_skipped_label(n_pos, n_skipped)
+    if n_skipped <= 0:
+        return base
+    return base + skipped_holdings_vs_usable_cascade_suffix(n_skipped, n_pos)
 
 
 def _widget_portfolio_sentinel_row(symbol: str) -> Dict:
