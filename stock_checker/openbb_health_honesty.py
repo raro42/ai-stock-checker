@@ -1,10 +1,10 @@
 """Speak OpenBB ``/health`` warn fields for host healthcheck + watchdog.
 
 HTTP 200 + ``ok: true`` must not hide ledger damage, thin trades/holdings
-(+ skipped vs usable remainder + severity lean + share Δ / lean vs Δ),
-shards, last-known LLM death, Debate unavailable ownership, or thin
-realized closes that ``/health`` already names (FinRobot / portfolio AI /
-xang1234 claim honesty).
+(+ skipped vs usable remainder + severity lean + share Δ / lean vs Δ /
+Δ lead ownership), shards, last-known LLM death, Debate unavailable
+ownership, or thin realized closes that ``/health`` already names
+(FinRobot / portfolio AI / xang1234 claim honesty).
 
 Used by ``scripts/healthcheck.sh``, ``scripts/watchdog.sh``,
 ``scripts/openbb_connection_check.sh``, ``scripts/smoke_desk_http.sh``,
@@ -154,6 +154,32 @@ def _holdings_skipped_vs_usable_delta(h: dict[str, Any], *, lean: str) -> str:
     return " · ".join(parts)
 
 
+def _holdings_skipped_vs_usable_delta_lead(
+    h: dict[str, Any], *, lean: str, delta: str
+) -> str:
+    """Δ lead ownership when lean vs Δ already spoke (Mode A Δ-lead peer).
+
+    Signed ±pp / named sides alone hid which open-lot sleeve owns the
+    spread — ``/health`` already stamps
+    ``holdings_skipped_vs_usable_delta_lead``. Speak only after lean + a
+    spoken lean-vs-Δ ``align ·`` bit (mid clash / missing Δ stay silent).
+    Refuse bool invent on lead. xang1234 theme_market_summary runtime-init
+    adapted: do not print a calm ownership summary without the stamped
+    lead field wired.
+    """
+    if not lean or not delta:
+        return ""
+    if "lean vs Δ align ·" not in delta:
+        return ""
+    lead = h.get("holdings_skipped_vs_usable_delta_lead")
+    if isinstance(lead, bool) or not isinstance(lead, str):
+        return ""
+    lead_s = lead.strip().casefold()
+    if lead_s not in {"skipped", "usable"}:
+        return ""
+    return f"Δ lead · {lead_s}"
+
+
 def format_openbb_health_honesty(
     h: Any,
 ) -> list[tuple[str, str]]:
@@ -200,11 +226,16 @@ def format_openbb_health_honesty(
         delta = _holdings_skipped_vs_usable_delta(h, lean=lean)
         if delta and delta not in bit:
             bit += f" · {delta}"
+        lead = _holdings_skipped_vs_usable_delta_lead(
+            h, lean=lean, delta=delta
+        )
+        if lead and lead not in bit:
+            bit += f" · {lead}"
         sides = _holdings_skipped_sides(h)
         if sides:
             bit += f" · sides {sides}"
-        # Cascade (share · vs usable · lean · Δ · sides) needs room.
-        out.append(("WARN", _clip(bit, n=200)))
+        # Cascade (share · vs usable · lean · Δ · lead · sides) needs room.
+        out.append(("WARN", _clip(bit, n=220)))
     elif holdings in {"missing", "damaged"}:
         # Mirror ledger when holdings map the unusable shell (Mode A peer).
         out.append(("WARN", f"openbb holdings_status={holdings}"))
