@@ -2,11 +2,13 @@
 
 HTTP 200 + ``ok: true`` must not hide ledger damage, thin trades/holdings
 (+ skipped vs usable remainder + severity lean + share Δ / lean vs Δ /
-Δ lead ownership + Δ lead size), shards, last-known LLM death, Debate
-unavailable ownership (+ Δ lead / Δ lead size when the clipped glance
-line hid them), or thin realized closes (+ Δ lead / Δ lead size when
-named sides alone hid ownership/magnitude) that ``/health`` already
-names (FinRobot / portfolio AI / xang1234 claim honesty).
+Δ lead ownership + Δ lead size), thin-shards mood (+ lean / share Δ /
+lean vs Δ / Δ lead when a short mood bit hid them), last-known LLM
+death, Debate unavailable ownership (+ Δ lead / Δ lead size when the
+clipped glance line hid them), or thin realized closes (+ Δ lead /
+Δ lead size when named sides alone hid ownership/magnitude) that
+``/health`` already names (FinRobot / portfolio AI / xang1234 claim
+honesty).
 
 Used by ``scripts/healthcheck.sh``, ``scripts/watchdog.sh``,
 ``scripts/openbb_connection_check.sh``, ``scripts/smoke_desk_http.sh``,
@@ -213,6 +215,69 @@ def _holdings_skipped_vs_usable_delta_lead_size(
     return f"Δ lead size · {size:g}×"
 
 
+def _thin_shards_vs_ok_lean(h: dict[str, Any]) -> str:
+    """Severity lean when thin-shards mood already spoke (holdings peer).
+
+    Mood/share labels alone hid whether thin/ok bands agree — ``/health``
+    already stamps ``thin_shards_vs_ok_lean``. Empty/non-str quiet; refuse
+    bool invent.
+    """
+    lean = h.get("thin_shards_vs_ok_lean")
+    if not isinstance(lean, str):
+        return ""
+    return lean.strip()
+
+
+def _thin_shards_vs_ok_delta(h: dict[str, Any], *, lean: str) -> str:
+    """Share Δ + lean vs Δ when lean already spoke (holdings peer).
+
+    Lean alone hid thin%−ok% spread — ``/health`` already stamps
+    ``thin_shards_vs_ok_delta_*`` / ``lean_vs_delta``. Wide|thin speaks
+    ``Δ sev · ±Npp``; mid clash speaks lean-vs-Δ only. Refuse bool invent.
+    """
+    if not lean:
+        return ""
+    parts: list[str] = []
+    sev = h.get("thin_shards_vs_ok_delta_severity")
+    if isinstance(sev, str):
+        sev_s = sev.strip().casefold()
+    else:
+        sev_s = ""
+    pp_bit = _signed_pp(h.get("thin_shards_vs_ok_delta_pp"))
+    if sev_s in {"wide", "thin"} and pp_bit:
+        parts.append(f"Δ {sev_s} · {pp_bit}")
+    lvd = h.get("thin_shards_vs_ok_lean_vs_delta")
+    if isinstance(lvd, str):
+        lvd_s = lvd.strip()
+        if lvd_s:
+            parts.append(f"lean vs Δ {lvd_s}")
+    return " · ".join(parts)
+
+
+def _thin_shards_vs_ok_delta_lead(
+    h: dict[str, Any], *, lean: str, delta: str
+) -> str:
+    """Δ lead ownership when lean vs Δ already spoke (holdings peer).
+
+    Signed ±pp / short mood alone hid which shard sleeve owns the spread
+    — ``/health`` already stamps ``thin_shards_vs_ok_delta_lead``. Speak
+    only after lean + a spoken lean-vs-Δ ``align ·`` bit. Refuse bool
+    invent. xang1234 theme_market_summary runtime-init adapted: do not
+    print calm ownership without the stamped lead field wired.
+    """
+    if not lean or not delta:
+        return ""
+    if "lean vs Δ align ·" not in delta:
+        return ""
+    lead = h.get("thin_shards_vs_ok_delta_lead")
+    if isinstance(lead, bool) or not isinstance(lead, str):
+        return ""
+    lead_s = lead.strip().casefold()
+    if lead_s not in {"thin", "ok"}:
+        return ""
+    return f"Δ lead · {lead_s}"
+
+
 def _debate_unavailable_delta_lead(h: dict[str, Any]) -> str:
     """Δ lead ownership when lean vs Δ already spoke (holdings peer).
 
@@ -387,14 +452,20 @@ def format_openbb_health_honesty(
     thin_shards = str(h.get("thin_shards") or "").strip()
     # Absolute dual-shard mood already on /health; size nests deferred.
     # Refuse bool invent: only True warn flag (not truthy 1/"yes").
+    # Speak lean / Δ / Δ lead from structured fields when a short mood
+    # bit hid the cascade (holdings skipped-vs-usable peer; clip 240).
     if thin_shards and h.get("thin_shards_warn") is True:
-        lead = str(h.get("thin_shards_vs_ok_delta_lead") or "").strip()
         bit = f"openbb {thin_shards}"
-        # Lead name may already appear inside the mood bit ("both thin");
-        # only skip when the explicit ``· lead …`` tag is present.
-        if lead and f"· lead {lead}" not in bit:
-            bit += f" · lead {lead}"
-        out.append(("WARN", _clip(bit)))
+        lean = _thin_shards_vs_ok_lean(h)
+        if lean and lean not in bit:
+            bit += f" · {lean}"
+        delta = _thin_shards_vs_ok_delta(h, lean=lean)
+        if delta and delta not in bit:
+            bit += f" · {delta}"
+        lead = _thin_shards_vs_ok_delta_lead(h, lean=lean, delta=delta)
+        if lead and lead not in bit:
+            bit += f" · {lead}"
+        out.append(("WARN", _clip(bit, n=240)))
 
     ai_mode = str(h.get("ai_mode") or "").strip().casefold()
     unreachable = str(h.get("llm_unreachable") or "").strip()

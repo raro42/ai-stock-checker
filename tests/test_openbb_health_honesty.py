@@ -318,13 +318,20 @@ def test_thin_shards_warn_speaks_mood() -> None:
         {
             "thin_shards": "thin shards align · both thin · hot · 2/2",
             "thin_shards_warn": True,
+            "thin_shards_vs_ok_lean": "thin vs ok align · hot|thin",
+            "thin_shards_vs_ok_delta_pp": 100,
+            "thin_shards_vs_ok_delta_severity": "wide",
+            "thin_shards_vs_ok_lean_vs_delta": "align · wide",
             "thin_shards_vs_ok_delta_lead": "thin",
         }
     )
     assert len(lines) == 1
     assert lines[0][0] == "WARN"
     assert "both thin" in lines[0][1]
-    assert "lead thin" in lines[0][1]
+    assert "thin vs ok align · hot|thin" in lines[0][1]
+    assert "Δ wide · +100pp" in lines[0][1]
+    assert "lean vs Δ align · wide" in lines[0][1]
+    assert "Δ lead · thin" in lines[0][1]
     assert (
         format_openbb_health_honesty(
             {
@@ -334,6 +341,96 @@ def test_thin_shards_warn_speaks_mood() -> None:
         )
         == []
     )
+
+
+def test_thin_shards_mood_already_has_cascade_no_dup() -> None:
+    mood = (
+        "thin shards clash · trades thin · holdings ok · hot · 1/2"
+        " · vs 1 ok · strong · 50% · thin vs ok clash · thin hot · ok strong"
+        " · Δ wide · +50pp · lean vs Δ align · wide · Δ lead · thin"
+    )
+    lines = format_openbb_health_honesty(
+        {
+            "thin_shards": mood,
+            "thin_shards_warn": True,
+            "thin_shards_vs_ok_lean": "thin vs ok clash · thin hot · ok strong",
+            "thin_shards_vs_ok_delta_pp": 50,
+            "thin_shards_vs_ok_delta_severity": "wide",
+            "thin_shards_vs_ok_lean_vs_delta": "align · wide",
+            "thin_shards_vs_ok_delta_lead": "thin",
+        }
+    )
+    assert len(lines) == 1
+    assert lines[0][1].count("Δ lead · thin") == 1
+    assert lines[0][1].count("Δ wide · +50pp") == 1
+
+
+def test_thin_shards_mid_clash_no_lead() -> None:
+    lines = format_openbb_health_honesty(
+        {
+            "thin_shards": "thin shards clash · trades thin · holdings ok",
+            "thin_shards_warn": True,
+            "thin_shards_vs_ok_lean": "thin vs ok clash · thin hot · ok ok",
+            "thin_shards_vs_ok_delta_pp": 10,
+            "thin_shards_vs_ok_delta_severity": "",
+            "thin_shards_vs_ok_lean_vs_delta": "clash · lean · Δ mid",
+            "thin_shards_vs_ok_delta_lead": "thin",
+        }
+    )
+    assert len(lines) == 1
+    assert "lean vs Δ clash · lean · Δ mid" in lines[0][1]
+    assert "Δ lead ·" not in lines[0][1]
+
+
+def test_bool_thin_shards_lean_refused() -> None:
+    lines = format_openbb_health_honesty(
+        {
+            "thin_shards": "thin shards align · both thin",
+            "thin_shards_warn": True,
+            "thin_shards_vs_ok_lean": True,
+            "thin_shards_vs_ok_delta_pp": 100,
+            "thin_shards_vs_ok_delta_severity": "wide",
+            "thin_shards_vs_ok_lean_vs_delta": "align · wide",
+            "thin_shards_vs_ok_delta_lead": "thin",
+        }
+    )
+    assert len(lines) == 1
+    assert "Δ lead ·" not in lines[0][1]
+    assert "Δ wide" not in lines[0][1]
+
+
+def test_bool_thin_shards_delta_lead_refused() -> None:
+    lines = format_openbb_health_honesty(
+        {
+            "thin_shards": "thin shards align · both thin",
+            "thin_shards_warn": True,
+            "thin_shards_vs_ok_lean": "thin vs ok align · hot|thin",
+            "thin_shards_vs_ok_delta_pp": 100,
+            "thin_shards_vs_ok_delta_severity": "wide",
+            "thin_shards_vs_ok_lean_vs_delta": "align · wide",
+            "thin_shards_vs_ok_delta_lead": True,
+        }
+    )
+    assert len(lines) == 1
+    assert "thin vs ok align · hot|thin" in lines[0][1]
+    assert "Δ wide · +100pp" in lines[0][1]
+    assert "Δ lead ·" not in lines[0][1]
+
+
+def test_thin_shards_delta_lead_ok() -> None:
+    lines = format_openbb_health_honesty(
+        {
+            "thin_shards": "thin shards clash · trades ok · holdings thin",
+            "thin_shards_warn": True,
+            "thin_shards_vs_ok_lean": "thin vs ok align · quiet|strong",
+            "thin_shards_vs_ok_delta_pp": -50,
+            "thin_shards_vs_ok_delta_severity": "wide",
+            "thin_shards_vs_ok_lean_vs_delta": "align · wide",
+            "thin_shards_vs_ok_delta_lead": "ok",
+        }
+    )
+    assert len(lines) == 1
+    assert "Δ lead · ok" in lines[0][1]
 
 
 def test_llm_unreachable_warns_unless_ai_off() -> None:
