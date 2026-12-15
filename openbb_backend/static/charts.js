@@ -4165,10 +4165,35 @@
     link.textContent = "Book rounds →";
     line.appendChild(link);
     wrap.appendChild(line);
+    // Desk fold owns unmatched vs matched lean — the 96-char Exit line clips it.
+    var lean = typeof glance.lean === "string" ? glance.lean : "";
+    if (lean) {
+      var leanWarn = glance.lean_warn === true;
+      var details = document.createElement("details");
+      details.className =
+        "postmortem-unmatched-lean" + (leanWarn ? " warn" : "");
+      if (leanWarn) details.open = true;
+      var summary = document.createElement("summary");
+      summary.appendChild(document.createTextNode("exit lean "));
+      var meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent =
+        typeof glance.lean_meta === "string" && glance.lean_meta
+          ? glance.lean_meta
+          : "quiet";
+      summary.appendChild(meta);
+      details.appendChild(summary);
+      var leanBody = document.createElement("p");
+      leanBody.className =
+        "postmortem-unmatched-lean-body" + (leanWarn ? " warn" : "");
+      leanBody.textContent = lean;
+      details.appendChild(leanBody);
+      wrap.appendChild(details);
+    }
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Newest FIFO exit beside charts — thesis on Book. No MAE/MFE. Not a gate.";
+      "Newest FIFO exit beside charts — thesis on Book. Clipped unmatched vs matched lean sits under exit lean. No MAE/MFE. Not a gate.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

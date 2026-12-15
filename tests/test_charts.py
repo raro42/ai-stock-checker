@@ -4529,6 +4529,38 @@ def test_charts_js_improve_tick_lean_fold() -> None:
     assert ".improve-tick-glance .improve-tick-lean" in css
 
 
+def test_charts_js_postmortem_unmatched_lean_fold() -> None:
+    """Charts Exit line must fold unmatched lean the desk macros already show."""
+    js = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "charts.js"
+    ).read_text(encoding="utf-8")
+    start = js.index("function renderPostmortemGlance")
+    block = js[start : js.index("function renderNextBuyGlance")]
+    assert 'typeof glance.lean === "string"' in block
+    assert "glance.lean_warn === true" in block
+    assert "glance.lean_meta" in block
+    assert "postmortem-unmatched-lean" in block
+    assert "exit lean " in block
+    assert "glance.lean_open" not in block
+    assert block.index("postmortem-glance-line") < block.index(
+        "postmortem-unmatched-lean"
+    )
+    assert block.index("postmortem-unmatched-lean") < block.index(
+        'sub.className = "sub"'
+    )
+    macros = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "templates"
+        / "macros.html"
+    ).read_text(encoding="utf-8")
+    assert 'class="postmortem-unmatched-lean' in macros
+    css = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "desk.css"
+    ).read_text(encoding="utf-8")
+    assert ".postmortem-glance .postmortem-unmatched-lean" in css
+
+
 def test_charts_js_equity_hours_inactive_fold_meta() -> None:
     """Charts must name why the Hours inactive fold opened (desk macros parity)."""
     src = (
