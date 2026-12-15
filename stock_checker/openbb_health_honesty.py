@@ -1,9 +1,10 @@
 """Speak OpenBB ``/health`` warn fields for host healthcheck + watchdog.
 
 HTTP 200 + ``ok: true`` must not hide ledger damage, thin trades/holdings
-(+ skipped vs usable remainder + severity lean), shards, last-known LLM
-death, Debate unavailable ownership, or thin realized closes that
-``/health`` already names (FinRobot / portfolio AI / xang1234 claim honesty).
+(+ skipped vs usable remainder + severity lean + share Δ / lean vs Δ),
+shards, last-known LLM death, Debate unavailable ownership, or thin
+realized closes that ``/health`` already names (FinRobot / portfolio AI /
+xang1234 claim honesty).
 
 Used by ``scripts/healthcheck.sh``, ``scripts/watchdog.sh``,
 ``scripts/openbb_connection_check.sh``, ``scripts/smoke_desk_http.sh``,
@@ -112,6 +113,47 @@ def _holdings_skipped_vs_usable_lean(h: dict[str, Any]) -> str:
     return lean.strip()
 
 
+def _signed_pp(raw: Any) -> str:
+    """Format ±Npp from /health delta_pp; refuse bool invent."""
+    if isinstance(raw, bool) or raw is None:
+        return ""
+    try:
+        pp = float(raw)
+    except (TypeError, ValueError):
+        return ""
+    if pp != pp:  # NaN
+        return ""
+    n = int(round(pp))
+    return f"+{n}pp" if n > 0 else f"{n}pp"
+
+
+def _holdings_skipped_vs_usable_delta(h: dict[str, Any], *, lean: str) -> str:
+    """Share Δ + lean vs Δ when lean already spoke (Mode A share-Δ peer).
+
+    Lean alone hid skipped%−usable% spread — ``/health`` already stamps
+    ``holdings_skipped_vs_usable_delta_*`` / ``lean_vs_delta``. Wide|thin
+    speaks ``Δ sev · ±Npp``; mid clash speaks lean-vs-Δ only. Refuse bool
+    invent on pp / lean_vs_delta / severity.
+    """
+    if not lean:
+        return ""
+    parts: list[str] = []
+    sev = h.get("holdings_skipped_vs_usable_delta_severity")
+    if isinstance(sev, str):
+        sev_s = sev.strip().casefold()
+    else:
+        sev_s = ""
+    pp_bit = _signed_pp(h.get("holdings_skipped_vs_usable_delta_pp"))
+    if sev_s in {"wide", "thin"} and pp_bit:
+        parts.append(f"Δ {sev_s} · {pp_bit}")
+    lvd = h.get("holdings_skipped_vs_usable_lean_vs_delta")
+    if isinstance(lvd, str):
+        lvd_s = lvd.strip()
+        if lvd_s:
+            parts.append(f"lean vs Δ {lvd_s}")
+    return " · ".join(parts)
+
+
 def format_openbb_health_honesty(
     h: Any,
 ) -> list[tuple[str, str]]:
@@ -155,11 +197,14 @@ def format_openbb_health_honesty(
         lean = _holdings_skipped_vs_usable_lean(h)
         if lean and lean not in bit:
             bit += f" · {lean}"
+        delta = _holdings_skipped_vs_usable_delta(h, lean=lean)
+        if delta and delta not in bit:
+            bit += f" · {delta}"
         sides = _holdings_skipped_sides(h)
         if sides:
             bit += f" · sides {sides}"
-        # Cascade (share · vs usable · lean · sides) needs >120 chars.
-        out.append(("WARN", _clip(bit, n=160)))
+        # Cascade (share · vs usable · lean · Δ · sides) needs room.
+        out.append(("WARN", _clip(bit, n=200)))
     elif holdings in {"missing", "damaged"}:
         # Mirror ledger when holdings map the unusable shell (Mode A peer).
         out.append(("WARN", f"openbb holdings_status={holdings}"))

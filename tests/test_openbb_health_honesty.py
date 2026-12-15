@@ -1,8 +1,9 @@
 """OpenBB /health honesty lines for host ops + morning briefing (stdlib).
 
-Covers ledger FAIL, thin trades/holdings (+ skipped vs usable lean) /
-shards, LLM, Debate, realized. Used by healthcheck, watchdog,
-Connections, desk smoke, morning briefing, overnight keep-alive.
+Covers ledger FAIL, thin trades/holdings (+ skipped vs usable lean +
+share Δ / lean vs Δ) / shards, LLM, Debate, realized. Used by
+healthcheck, watchdog, Connections, desk smoke, morning briefing,
+overnight keep-alive.
 """
 
 from __future__ import annotations
@@ -62,6 +63,9 @@ def test_thin_holdings_warns_with_skipped_sides() -> None:
             "holdings_skipped_vs_usable_lean": (
                 "skipped vs usable align · hot|thin"
             ),
+            "holdings_skipped_vs_usable_delta_pp": 50,
+            "holdings_skipped_vs_usable_delta_severity": "wide",
+            "holdings_skipped_vs_usable_lean_vs_delta": "align · wide",
             "holdings_skipped_vs_usable_delta_lead": "skipped",
             "holdings_skipped_vs_usable_delta_lead_size_louder_pct": 75.0,
             "holdings_skipped_vs_usable_delta_lead_size_quieter_pct": 25.0,
@@ -74,11 +78,13 @@ def test_thin_holdings_warns_with_skipped_sides() -> None:
     assert "hot · 75%" in lines[0][1]
     assert "vs 1 usable · thin · 25%" in lines[0][1]
     assert "skipped vs usable align · hot|thin" in lines[0][1]
-    assert "skipped 75% · usable 25%" in lines[0][1]
+    assert "Δ wide · +50pp" in lines[0][1]
+    assert "lean vs Δ align · wide" in lines[0][1]
+    assert "sides skipped 75%" in lines[0][1]
+    assert "usable 25%" in lines[0][1]
 
 
 def test_thin_holdings_vs_usable_lean_clash() -> None:
-    # Share bands alone hid severity disagreement (Mode A lean peer).
     lines = format_openbb_health_honesty(
         {
             "holdings_status": "thin",
@@ -90,14 +96,66 @@ def test_thin_holdings_vs_usable_lean_clash() -> None:
             "holdings_skipped_vs_usable_lean": (
                 "skipped vs usable clash · skipped hot · usable ok"
             ),
+            "holdings_skipped_vs_usable_delta_pp": 0,
+            "holdings_skipped_vs_usable_delta_severity": "thin",
+            "holdings_skipped_vs_usable_lean_vs_delta": "align · thin",
         }
     )
     assert len(lines) == 1
     assert "clash · skipped hot · usable ok" in lines[0][1]
+    assert "Δ thin · 0pp" in lines[0][1]
+    assert "lean vs Δ align · thin" in lines[0][1]
+
+
+def test_thin_holdings_vs_usable_delta_mid_clash() -> None:
+    lines = format_openbb_health_honesty(
+        {
+            "holdings_status": "thin",
+            "holdings_skipped": 1,
+            "holdings_skipped_share_severity": "hot",
+            "holdings_skipped_share_pct": 55.0,
+            "holdings_usable": 1,
+            "holdings_usable_share_pct": 45.0,
+            "holdings_skipped_vs_usable_lean": (
+                "skipped vs usable align · hot|thin"
+            ),
+            "holdings_skipped_vs_usable_delta_pp": 10,
+            "holdings_skipped_vs_usable_delta_severity": "",
+            "holdings_skipped_vs_usable_lean_vs_delta": (
+                "clash · lean · Δ mid"
+            ),
+        }
+    )
+    assert len(lines) == 1
+    assert "Δ wide" not in lines[0][1]
+    assert "Δ thin" not in lines[0][1]
+    assert "lean vs Δ clash · lean · Δ mid" in lines[0][1]
+
+
+def test_bool_holdings_delta_refused() -> None:
+    lines = format_openbb_health_honesty(
+        {
+            "holdings_status": "thin",
+            "holdings_skipped": 2,
+            "holdings_skipped_share_pct": 100.0,
+            "holdings_usable": 0,
+            "holdings_usable_share_severity": "thin",
+            "holdings_usable_share_pct": 0.0,
+            "holdings_skipped_vs_usable_lean": (
+                "skipped vs usable align · hot|thin"
+            ),
+            "holdings_skipped_vs_usable_delta_pp": True,
+            "holdings_skipped_vs_usable_delta_severity": True,
+            "holdings_skipped_vs_usable_lean_vs_delta": True,
+            "holdings_skipped_vs_usable_lean_vs_delta_warn": True,
+        }
+    )
+    assert len(lines) == 1
+    assert "Δ " not in lines[0][1]
+    assert "lean vs Δ" not in lines[0][1]
 
 
 def test_bool_holdings_lean_refused() -> None:
-    # Truthy lean_warn / non-str lean must not invent a lean clause.
     lines = format_openbb_health_honesty(
         {
             "holdings_status": "thin",
@@ -108,15 +166,18 @@ def test_bool_holdings_lean_refused() -> None:
             "holdings_usable_share_pct": 0.0,
             "holdings_skipped_vs_usable_lean": True,
             "holdings_skipped_vs_usable_lean_warn": True,
+            "holdings_skipped_vs_usable_delta_pp": 100,
+            "holdings_skipped_vs_usable_delta_severity": "wide",
+            "holdings_skipped_vs_usable_lean_vs_delta": "align · wide",
         }
     )
     assert len(lines) == 1
     assert "vs 0 usable · thin · 0%" in lines[0][1]
     assert "skipped vs usable" not in lines[0][1]
+    assert "Δ wide" not in lines[0][1]
 
 
 def test_thin_holdings_vs_usable_all_skipped() -> None:
-    # Absolute skipped alone hid empty usable remainder (Mode A vs 0 ready peer).
     lines = format_openbb_health_honesty(
         {
             "holdings_status": "thin",
@@ -133,7 +194,6 @@ def test_thin_holdings_vs_usable_all_skipped() -> None:
 
 
 def test_bool_holdings_usable_refused() -> None:
-    # True must not invent “vs 1 usable”.
     lines = format_openbb_health_honesty(
         {
             "holdings_status": "thin",
@@ -150,7 +210,6 @@ def test_bool_holdings_usable_refused() -> None:
 
 
 def test_bool_holdings_skipped_refused() -> None:
-    # True must not invent “1 skipped” or unlock thin without status.
     assert (
         format_openbb_health_honesty(
             {"holdings_status": "ok", "holdings_skipped": True}
@@ -175,7 +234,6 @@ def test_thin_shards_warn_speaks_mood() -> None:
     assert lines[0][0] == "WARN"
     assert "both thin" in lines[0][1]
     assert "lead thin" in lines[0][1]
-    # Truthy non-True must not invent a warn.
     assert (
         format_openbb_health_honesty(
             {
@@ -241,7 +299,6 @@ def test_realized_thin_warns_with_named_sides() -> None:
 
 
 def test_bool_debate_unavailable_refused() -> None:
-    # True must not invent “1 unavailable”
     assert (
         format_openbb_health_honesty(
             {"debate": "2 BUY", "debate_unavailable": True}
