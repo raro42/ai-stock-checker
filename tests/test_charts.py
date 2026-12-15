@@ -4501,6 +4501,34 @@ def test_charts_js_concentration_and_listed_fund_lean_folds() -> None:
     assert 'class="listed-fund-overlap-lean' in macros
 
 
+def test_charts_js_improve_tick_lean_fold() -> None:
+    """Charts Improve line must fold status/age lean the desk macros already show."""
+    js = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "charts.js"
+    ).read_text(encoding="utf-8")
+    start = js.index("function renderImproveTickGlance")
+    block = js[start : js.index("function renderFeeAllowanceGlance")]
+    assert 'typeof glance.lean === "string"' in block
+    assert "glance.lean_warn === true" in block
+    assert "glance.lean_open === true" in block
+    assert "glance.lean_meta" in block
+    assert "improve-tick-lean" in block
+    assert "improve lean " in block
+    assert block.index("improve-tick-glance-line") < block.index("improve-tick-lean")
+    assert block.index("improve-tick-lean") < block.index('sub.className = "sub"')
+    macros = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "templates"
+        / "macros.html"
+    ).read_text(encoding="utf-8")
+    assert 'class="improve-tick-lean' in macros
+    css = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "desk.css"
+    ).read_text(encoding="utf-8")
+    assert ".improve-tick-glance .improve-tick-lean" in css
+
+
 def test_charts_js_equity_hours_inactive_fold_meta() -> None:
     """Charts must name why the Hours inactive fold opened (desk macros parity)."""
     src = (

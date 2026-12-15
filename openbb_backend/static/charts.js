@@ -3894,10 +3894,35 @@
     link.textContent = "Ops logs →";
     line.appendChild(link);
     wrap.appendChild(line);
+    // Desk fold owns status/age vs scan lean — the 96-char Improve line clips it.
+    var lean = typeof glance.lean === "string" ? glance.lean : "";
+    if (lean) {
+      var leanWarn = glance.lean_warn === true;
+      var leanOpen = glance.lean_open === true || leanWarn;
+      var details = document.createElement("details");
+      details.className = "improve-tick-lean" + (leanWarn ? " warn" : "");
+      if (leanOpen) details.open = true;
+      var summary = document.createElement("summary");
+      summary.appendChild(document.createTextNode("improve lean "));
+      var meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent =
+        typeof glance.lean_meta === "string" && glance.lean_meta
+          ? glance.lean_meta
+          : "quiet";
+      summary.appendChild(meta);
+      details.appendChild(summary);
+      var leanBody = document.createElement("p");
+      leanBody.className =
+        "improve-tick-lean-body" + (leanWarn ? " warn" : "");
+      leanBody.textContent = lean;
+      details.appendChild(leanBody);
+      wrap.appendChild(details);
+    }
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Last Cursor improve tick beside charts — hourly keep-alive honesty. Failed rc warns. Not a gate.";
+      "Last Cursor improve tick beside charts — hourly keep-alive honesty. Clipped status/age vs scan lean sits under improve lean. Failed rc warns. Not a gate.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }
