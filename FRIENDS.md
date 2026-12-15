@@ -75,9 +75,9 @@ docker run --rm --network host ai-stock-checker \
 # Docs / health hygiene (healthcheck + overnight watchdog + Connections
 # preflight + desk smoke + morning briefing + 15m keep-alive WARN/FAIL
 # OpenBB /health honesty: thin trades/holdings (+ skipped vs usable lean
-# + share Δ / lean vs Δ / Δ lead / Δ lead size), thin realized, Debate
-# unavailable (+ Δ lead / Δ lead size), last-known LLM, damaged ledger —
-# HTTP 200 alone is not enough)
+# + share Δ / lean vs Δ / Δ lead / Δ lead size), thin realized (+ Δ lead /
+# Δ lead size), Debate unavailable (+ Δ lead / Δ lead size), last-known
+# LLM, damaged ledger — HTTP 200 alone is not enough)
 ./scripts/healthcheck.sh
 ./scripts/openbb_connection_check.sh
 ./scripts/smoke_desk_http.sh

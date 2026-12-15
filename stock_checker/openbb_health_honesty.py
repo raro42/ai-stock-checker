@@ -4,8 +4,9 @@ HTTP 200 + ``ok: true`` must not hide ledger damage, thin trades/holdings
 (+ skipped vs usable remainder + severity lean + share Δ / lean vs Δ /
 Δ lead ownership + Δ lead size), shards, last-known LLM death, Debate
 unavailable ownership (+ Δ lead / Δ lead size when the clipped glance
-line hid them), or thin realized closes that ``/health`` already names
-(FinRobot / portfolio AI / xang1234 claim honesty).
+line hid them), or thin realized closes (+ Δ lead / Δ lead size when
+named sides alone hid ownership/magnitude) that ``/health`` already
+names (FinRobot / portfolio AI / xang1234 claim honesty).
 
 Used by ``scripts/healthcheck.sh``, ``scripts/watchdog.sh``,
 ``scripts/openbb_connection_check.sh``, ``scripts/smoke_desk_http.sh``,
@@ -265,6 +266,59 @@ def _debate_unavailable_delta_lead_size(
     return f"Δ lead size · {size:g}×"
 
 
+def _realized_unreadable_delta_lead(h: dict[str, Any]) -> str:
+    """Δ lead ownership when lean vs Δ already spoke (Debate peer).
+
+    Realized glance line + named sides alone hid which close-evidence
+    sleeve owns the spread — ``/health`` already stamps
+    ``realized_unreadable_vs_readable_delta_lead``. Speak only after a
+    spoken lean-vs-Δ ``align ·`` bit. Refuse bool invent on lead.
+    portfolio AI / xang1234 after sides-only left ownership unlabeled
+    on host honesty.
+    """
+    lvd = h.get("realized_unreadable_vs_readable_lean_vs_delta")
+    if not isinstance(lvd, str) or "align ·" not in lvd:
+        return ""
+    lead = h.get("realized_unreadable_vs_readable_delta_lead")
+    if isinstance(lead, bool) or not isinstance(lead, str):
+        return ""
+    lead_s = lead.strip().casefold()
+    if lead_s not in {"unreadable", "readable"}:
+        return ""
+    return f"Δ lead · {lead_s}"
+
+
+def _realized_unreadable_delta_lead_size(
+    h: dict[str, Any], *, lead: str
+) -> str:
+    """Δ lead size · N× when realized ownership lead already spoke.
+
+    Lead name / named sides alone hid louder÷quieter magnitude —
+    ``/health`` already stamps
+    ``realized_unreadable_vs_readable_delta_lead_size``. Quieter 0% /
+    missing size stay silent. Refuse bool invent on size. portfolio AI
+    count≠share + xang1234 after Δ lead left magnitude unlabeled on
+    host honesty.
+    """
+    if not lead or "Δ lead ·" not in lead:
+        return ""
+    raw = h.get("realized_unreadable_vs_readable_delta_lead_size")
+    if isinstance(raw, bool) or raw is None:
+        return ""
+    try:
+        size = float(raw)
+    except (TypeError, ValueError):
+        return ""
+    if size != size or size <= 0:  # NaN / non-positive
+        return ""
+    quieter = _finite_pct(
+        h.get("realized_unreadable_vs_readable_delta_lead_size_quieter_pct")
+    )
+    if quieter is not None and quieter <= 0:
+        return ""
+    return f"Δ lead size · {size:g}×"
+
+
 def format_openbb_health_honesty(
     h: Any,
 ) -> list[tuple[str, str]]:
@@ -380,9 +434,16 @@ def format_openbb_health_honesty(
             h.get("realized_unreadable_vs_readable_delta_lead_size_sides") or ""
         ).strip()
         bit = f"openbb {realized}" if realized else f"openbb realized {realized_st}"
+        lead = _realized_unreadable_delta_lead(h)
+        if lead and lead not in bit:
+            bit += f" · {lead}"
+        lead_size = _realized_unreadable_delta_lead_size(h, lead=lead)
+        if lead_size and lead_size not in bit:
+            bit += f" · {lead_size}"
         if sides and sides not in bit:
             bit += f" · sides {sides}"
-        out.append(("WARN", _clip(bit)))
+        # Cascade meta after glance line (lead · size · sides).
+        out.append(("WARN", _clip(bit, n=240)))
 
     return out
 
