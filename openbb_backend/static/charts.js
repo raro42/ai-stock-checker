@@ -1937,10 +1937,34 @@
     link.textContent = "Book ledger →";
     line.appendChild(link);
     wrap.appendChild(line);
+    if (typeof glance.lean === "string" && glance.lean) {
+      var leanWarn = !!glance.lean_warn;
+      var leanFold = document.createElement("details");
+      leanFold.className = "ledger-short-lean" + (leanWarn ? " warn" : "");
+      if (leanWarn) leanFold.open = true;
+      var leanSummary = document.createElement("summary");
+      leanSummary.appendChild(document.createTextNode("ledger lean "));
+      var leanMeta = document.createElement("span");
+      leanMeta.className = "meta";
+      leanMeta.textContent =
+        typeof glance.lean_meta === "string" && glance.lean_meta
+          ? glance.lean_meta
+          : leanWarn
+            ? "warn"
+            : "quiet";
+      leanSummary.appendChild(leanMeta);
+      leanFold.appendChild(leanSummary);
+      var leanBody = document.createElement("p");
+      leanBody.className =
+        "ledger-short-lean-body" + (leanWarn ? " warn" : "");
+      leanBody.textContent = glance.lean;
+      leanFold.appendChild(leanBody);
+      wrap.appendChild(leanFold);
+    }
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "portfolio.json and trades.jsonl parse check. Bad lines are named. Good rows stay. Not a gate.";
+      "portfolio.json and trades.jsonl parse check. Bad lines are named. Good rows stay. Short refuse vs long and skipped vs usable lean sit under ledger lean. Not a gate.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

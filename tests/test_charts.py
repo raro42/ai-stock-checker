@@ -4359,6 +4359,27 @@ def test_from_buy_short_crypto_uses_intraday_cache(tmp_path: Path, monkeypatch):
     assert len(btc["points"]) > 5
 
 
+def test_charts_js_ledger_lean_fold() -> None:
+    """Charts ledger line must fold short/skipped lean the desk macros already show."""
+    js = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "charts.js"
+    ).read_text(encoding="utf-8")
+    start = js.index("function renderLedgerHealthGlance")
+    block = js[start : js.index("function renderPromoteAbGlance")]
+    assert "typeof glance.lean === \"string\"" in block
+    assert "glance.lean_warn" in block
+    assert "glance.lean_meta" in block
+    assert "ledger-short-lean" in block
+    assert "ledger lean " in block
+    macros = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "templates"
+        / "macros.html"
+    ).read_text(encoding="utf-8")
+    assert 'class="ledger-short-lean' in macros
+
+
 def test_charts_js_universe_mix_lean_fold() -> None:
     """Charts must fold timeout↔inflight mix the same way the desk template does."""
     src = (
