@@ -1277,6 +1277,11 @@ def test_chart_fee_burn_glance_realized_thin_unreadable(
     assert glance["line"].endswith("…") or (
         "unreadable vs readable clash" in glance["line"]
     )
+    # Charts reads the same fold payload the desk macros use.
+    assert "realized_cascade" in glance
+    if "unreadable vs readable clash" not in glance["line"]:
+        assert "unreadable vs readable clash" in glance["realized_cascade"]
+        assert glance["realized_cascade_warn"] is True
 
 
 def test_chart_payload_stuck_capital_glance(tmp_path: Path, monkeypatch):

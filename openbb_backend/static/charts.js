@@ -3725,10 +3725,31 @@
     link.textContent = "Ops fees →";
     line.appendChild(link);
     wrap.appendChild(line);
+    var cascade = glance.realized_cascade ? String(glance.realized_cascade) : "";
+    if (cascade) {
+      var cascadeWarn = !!glance.realized_cascade_warn;
+      var details = document.createElement("details");
+      details.className =
+        "fee-burn-realized-lean" + (cascadeWarn ? " warn" : "");
+      if (cascadeWarn) details.open = true;
+      var summary = document.createElement("summary");
+      summary.appendChild(document.createTextNode("realized lean "));
+      var meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = cascadeWarn ? "warn" : "clipped";
+      summary.appendChild(meta);
+      details.appendChild(summary);
+      var cascadeBody = document.createElement("p");
+      cascadeBody.className =
+        "fee-burn-realized-lean-body" + (cascadeWarn ? " warn" : "");
+      cascadeBody.textContent = cascade;
+      details.appendChild(cascadeBody);
+      wrap.appendChild(details);
+    }
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Fee drag vs start and realized P&L beside charts — high (≥2% or fees>P&L) before chasing adds. Not a gate.";
+      "Fee drag vs start and realized P&L beside charts — high (≥2% or fees>P&L) before chasing adds. Clipped unreadable-vs-readable lean sits under realized lean. Not a gate.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

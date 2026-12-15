@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from openbb_backend.desk import (
     FEE_BURN_LINE_CHARS,
     _clip_fee_burn_line,
@@ -343,3 +345,17 @@ def test_fee_burn_glance_refuses_bool_line_ceiling() -> None:
     assert g_false["line"] == g["line"]
     assert len(g["line"]) <= FEE_BURN_LINE_CHARS
     assert "€50.00" in g["line"]
+
+
+def test_charts_fee_burn_renders_realized_cascade() -> None:
+    """Charts fee-burn uses the same fold the desk macros already show."""
+    js = Path("openbb_backend/static/charts.js").read_text(encoding="utf-8")
+    start = js.index("function renderFeeBurnGlance")
+    block = js[start : js.index("function renderStuckCapitalGlance")]
+    assert "realized_cascade" in block
+    assert "fee-burn-realized-lean" in block
+    assert "realized lean " in block
+    macros = Path("openbb_backend/templates/macros.html").read_text(
+        encoding="utf-8"
+    )
+    assert "fee-burn-realized-lean" in macros
