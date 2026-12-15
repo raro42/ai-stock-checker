@@ -1,9 +1,9 @@
 """OpenBB /health honesty lines for host ops + morning briefing (stdlib).
 
 Covers ledger FAIL, thin trades/holdings (+ skipped vs usable lean +
-share Δ / lean vs Δ / Δ lead) / shards, LLM, Debate, realized. Used by
-healthcheck, watchdog, Connections, desk smoke, morning briefing,
-overnight keep-alive.
+share Δ / lean vs Δ / Δ lead / Δ lead size) / shards, LLM, Debate,
+realized. Used by healthcheck, watchdog, Connections, desk smoke,
+morning briefing, overnight keep-alive.
 """
 
 from __future__ import annotations
@@ -67,6 +67,7 @@ def test_thin_holdings_warns_with_skipped_sides() -> None:
             "holdings_skipped_vs_usable_delta_severity": "wide",
             "holdings_skipped_vs_usable_lean_vs_delta": "align · wide",
             "holdings_skipped_vs_usable_delta_lead": "skipped",
+            "holdings_skipped_vs_usable_delta_lead_size": 3.0,
             "holdings_skipped_vs_usable_delta_lead_size_louder_pct": 75.0,
             "holdings_skipped_vs_usable_delta_lead_size_quieter_pct": 25.0,
         }
@@ -81,6 +82,7 @@ def test_thin_holdings_warns_with_skipped_sides() -> None:
     assert "Δ wide · +50pp" in lines[0][1]
     assert "lean vs Δ align · wide" in lines[0][1]
     assert "Δ lead · skipped" in lines[0][1]
+    assert "Δ lead size · 3×" in lines[0][1]
     assert "sides skipped 75%" in lines[0][1]
     assert "usable 25%" in lines[0][1]
 
@@ -153,6 +155,7 @@ def test_thin_holdings_vs_usable_delta_lead_usable() -> None:
             "holdings_skipped_vs_usable_delta_severity": "wide",
             "holdings_skipped_vs_usable_lean_vs_delta": "align · wide",
             "holdings_skipped_vs_usable_delta_lead": "usable",
+            "holdings_skipped_vs_usable_delta_lead_size": 3.0,
             "holdings_skipped_vs_usable_delta_lead_size_louder_pct": 75.0,
             "holdings_skipped_vs_usable_delta_lead_size_quieter_pct": 25.0,
         }
@@ -160,6 +163,7 @@ def test_thin_holdings_vs_usable_delta_lead_usable() -> None:
     assert len(lines) == 1
     assert "Δ wide · -50pp" in lines[0][1]
     assert "Δ lead · usable" in lines[0][1]
+    assert "Δ lead size · 3×" in lines[0][1]
     assert "sides usable 75%" in lines[0][1]
 
 
@@ -180,12 +184,42 @@ def test_bool_holdings_delta_lead_refused() -> None:
             "holdings_skipped_vs_usable_delta_severity": "wide",
             "holdings_skipped_vs_usable_lean_vs_delta": "align · wide",
             "holdings_skipped_vs_usable_delta_lead": True,
+            "holdings_skipped_vs_usable_delta_lead_size": 3.0,
         }
     )
     assert len(lines) == 1
     assert "Δ wide · +50pp" in lines[0][1]
     assert "lean vs Δ align · wide" in lines[0][1]
     assert "Δ lead" not in lines[0][1]
+    assert "Δ lead size" not in lines[0][1]
+
+
+def test_bool_holdings_delta_lead_size_refused() -> None:
+    lines = format_openbb_health_honesty(
+        {
+            "holdings_status": "thin",
+            "holdings_skipped": 3,
+            "holdings_skipped_share_severity": "hot",
+            "holdings_skipped_share_pct": 75.0,
+            "holdings_usable": 1,
+            "holdings_usable_share_severity": "thin",
+            "holdings_usable_share_pct": 25.0,
+            "holdings_skipped_vs_usable_lean": (
+                "skipped vs usable align · hot|thin"
+            ),
+            "holdings_skipped_vs_usable_delta_pp": 50,
+            "holdings_skipped_vs_usable_delta_severity": "wide",
+            "holdings_skipped_vs_usable_lean_vs_delta": "align · wide",
+            "holdings_skipped_vs_usable_delta_lead": "skipped",
+            "holdings_skipped_vs_usable_delta_lead_size": True,
+            "holdings_skipped_vs_usable_delta_lead_size_louder_pct": 75.0,
+            "holdings_skipped_vs_usable_delta_lead_size_quieter_pct": 25.0,
+        }
+    )
+    assert len(lines) == 1
+    assert "Δ lead · skipped" in lines[0][1]
+    assert "Δ lead size" not in lines[0][1]
+    assert "sides skipped 75%" in lines[0][1]
 
 
 def test_bool_holdings_delta_refused() -> None:

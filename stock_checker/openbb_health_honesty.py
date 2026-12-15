@@ -2,9 +2,9 @@
 
 HTTP 200 + ``ok: true`` must not hide ledger damage, thin trades/holdings
 (+ skipped vs usable remainder + severity lean + share Δ / lean vs Δ /
-Δ lead ownership), shards, last-known LLM death, Debate unavailable
-ownership, or thin realized closes that ``/health`` already names
-(FinRobot / portfolio AI / xang1234 claim honesty).
+Δ lead ownership + Δ lead size), shards, last-known LLM death, Debate
+unavailable ownership, or thin realized closes that ``/health`` already
+names (FinRobot / portfolio AI / xang1234 claim honesty).
 
 Used by ``scripts/healthcheck.sh``, ``scripts/watchdog.sh``,
 ``scripts/openbb_connection_check.sh``, ``scripts/smoke_desk_http.sh``,
@@ -180,6 +180,37 @@ def _holdings_skipped_vs_usable_delta_lead(
     return f"Δ lead · {lead_s}"
 
 
+def _holdings_skipped_vs_usable_delta_lead_size(
+    h: dict[str, Any], *, lead: str
+) -> str:
+    """Δ lead size · N× when ownership lead already spoke (Mode A peer).
+
+    Lead name / named sides alone hid how many times louder owns quieter
+    — ``/health`` already stamps
+    ``holdings_skipped_vs_usable_delta_lead_size``. Speak only after a
+    spoken ``Δ lead ·`` bit; quieter 0% / missing size stay silent.
+    Refuse bool invent on size. portfolio AI count≠share + xang1234
+    after Δ lead left magnitude unlabeled.
+    """
+    if not lead or "Δ lead ·" not in lead:
+        return ""
+    raw = h.get("holdings_skipped_vs_usable_delta_lead_size")
+    if isinstance(raw, bool) or raw is None:
+        return ""
+    try:
+        size = float(raw)
+    except (TypeError, ValueError):
+        return ""
+    if size != size or size <= 0:  # NaN / non-positive
+        return ""
+    quieter = _finite_pct(
+        h.get("holdings_skipped_vs_usable_delta_lead_size_quieter_pct")
+    )
+    if quieter is not None and quieter <= 0:
+        return ""
+    return f"Δ lead size · {size:g}×"
+
+
 def format_openbb_health_honesty(
     h: Any,
 ) -> list[tuple[str, str]]:
@@ -231,11 +262,16 @@ def format_openbb_health_honesty(
         )
         if lead and lead not in bit:
             bit += f" · {lead}"
+        lead_size = _holdings_skipped_vs_usable_delta_lead_size(
+            h, lead=lead
+        )
+        if lead_size and lead_size not in bit:
+            bit += f" · {lead_size}"
         sides = _holdings_skipped_sides(h)
         if sides:
             bit += f" · sides {sides}"
-        # Cascade (share · vs usable · lean · Δ · lead · sides) needs room.
-        out.append(("WARN", _clip(bit, n=220)))
+        # Cascade (share · vs usable · lean · Δ · lead · size · sides).
+        out.append(("WARN", _clip(bit, n=240)))
     elif holdings in {"missing", "damaged"}:
         # Mirror ledger when holdings map the unusable shell (Mode A peer).
         out.append(("WARN", f"openbb holdings_status={holdings}"))
