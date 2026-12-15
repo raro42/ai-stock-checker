@@ -459,6 +459,11 @@ def test_debate_unavailable_warns_with_named_sides() -> None:
         {
             "debate": "3 unavailable · hot · 75%",
             "debate_unavailable": 3,
+            "debate_unavailable_vs_contentful_lean": (
+                "unavailable vs contentful align · hot|thin"
+            ),
+            "debate_unavailable_vs_contentful_delta_pp": 50,
+            "debate_unavailable_vs_contentful_delta_severity": "wide",
             "debate_unavailable_vs_contentful_lean_vs_delta": "align · wide",
             "debate_unavailable_vs_contentful_delta_lead": "unavailable",
             "debate_unavailable_vs_contentful_delta_lead_size": 3.0,
@@ -472,9 +477,84 @@ def test_debate_unavailable_warns_with_named_sides() -> None:
     assert len(lines) == 1
     assert lines[0][0] == "WARN"
     assert "unavailable" in lines[0][1]
+    assert "unavailable vs contentful align · hot|thin" in lines[0][1]
+    assert "Δ wide · +50pp" in lines[0][1]
+    assert "lean vs Δ align · wide" in lines[0][1]
     assert "Δ lead · unavailable" in lines[0][1]
     assert "Δ lead size · 3×" in lines[0][1]
     assert "unavail 75% · content 25%" in lines[0][1]
+
+
+def test_debate_unavailable_clipped_glance_speaks_lean_delta() -> None:
+    """Clipped glance alone cannot hide lean / share Δ / lean vs Δ."""
+    lines = format_openbb_health_honesty(
+        {
+            "debate": "3 unavailable · hot · 75%",
+            "debate_unavailable": 3,
+            "debate_unavailable_vs_contentful_lean": (
+                "unavailable vs contentful clash · unavailable hot · contentful strong"
+            ),
+            "debate_unavailable_vs_contentful_delta_pp": 50,
+            "debate_unavailable_vs_contentful_delta_severity": "wide",
+            "debate_unavailable_vs_contentful_lean_vs_delta": "align · wide",
+            "debate_unavailable_vs_contentful_delta_lead": "unavailable",
+            "debate_unavailable_vs_contentful_delta_lead_size": 3.0,
+            "debate_unavailable_vs_contentful_delta_lead_quieter_pct": 25.0,
+        }
+    )
+    assert len(lines) == 1
+    assert "unavailable vs contentful clash" in lines[0][1]
+    assert "Δ wide · +50pp" in lines[0][1]
+    assert "lean vs Δ align · wide" in lines[0][1]
+    assert "Δ lead · unavailable" in lines[0][1]
+
+
+def test_bool_debate_lean_refused() -> None:
+    lines = format_openbb_health_honesty(
+        {
+            "debate": "3 unavailable · hot · 75%",
+            "debate_unavailable": 3,
+            "debate_unavailable_vs_contentful_lean": True,
+            "debate_unavailable_vs_contentful_delta_pp": 50,
+            "debate_unavailable_vs_contentful_delta_severity": "wide",
+            "debate_unavailable_vs_contentful_lean_vs_delta": "align · wide",
+            "debate_unavailable_vs_contentful_delta_lead": "unavailable",
+            "debate_unavailable_vs_contentful_delta_lead_size": 3.0,
+            "debate_unavailable_vs_contentful_delta_lead_quieter_pct": 25.0,
+        }
+    )
+    assert len(lines) == 1
+    # Bool lean invent refused → no structured Δ; legacy lean_vs_delta
+    # still unlocks Δ lead (pre-cascade bodies).
+    assert "Δ wide" not in lines[0][1]
+    assert "Δ lead · unavailable" in lines[0][1]
+
+
+def test_debate_unavailable_glance_already_has_cascade_no_dup() -> None:
+    glance = (
+        "3 unavailable · hot · 75% · vs 1 contentful · thin · 25%"
+        " · unavailable vs contentful align · hot|thin"
+        " · Δ wide · +50pp · lean vs Δ align · wide · Δ lead · unavailable"
+    )
+    lines = format_openbb_health_honesty(
+        {
+            "debate": glance,
+            "debate_unavailable": 3,
+            "debate_unavailable_vs_contentful_lean": (
+                "unavailable vs contentful align · hot|thin"
+            ),
+            "debate_unavailable_vs_contentful_delta_pp": 50,
+            "debate_unavailable_vs_contentful_delta_severity": "wide",
+            "debate_unavailable_vs_contentful_lean_vs_delta": "align · wide",
+            "debate_unavailable_vs_contentful_delta_lead": "unavailable",
+            "debate_unavailable_vs_contentful_delta_lead_size": 3.0,
+            "debate_unavailable_vs_contentful_delta_lead_quieter_pct": 25.0,
+        }
+    )
+    assert len(lines) == 1
+    assert lines[0][1].count("Δ lead · unavailable") == 1
+    assert lines[0][1].count("Δ wide · +50pp") == 1
+    assert lines[0][1].count("unavailable vs contentful align · hot|thin") == 1
 
 
 def test_debate_unavailable_delta_lead_contentful() -> None:
@@ -502,6 +582,11 @@ def test_debate_unavailable_mid_clash_no_lead() -> None:
         {
             "debate": "2 unavailable · 50%",
             "debate_unavailable": 2,
+            "debate_unavailable_vs_contentful_lean": (
+                "unavailable vs contentful clash · unavailable hot · contentful ok"
+            ),
+            "debate_unavailable_vs_contentful_delta_pp": 10,
+            "debate_unavailable_vs_contentful_delta_severity": "",
             "debate_unavailable_vs_contentful_lean_vs_delta": (
                 "clash · lean · Δ mid"
             ),
@@ -513,6 +598,8 @@ def test_debate_unavailable_mid_clash_no_lead() -> None:
         }
     )
     assert len(lines) == 1
+    assert "unavailable vs contentful clash" in lines[0][1]
+    assert "lean vs Δ clash · lean · Δ mid" in lines[0][1]
     assert "Δ lead" not in lines[0][1]
     assert "Δ lead size" not in lines[0][1]
     assert "unavail 50% · content 50%" in lines[0][1]
