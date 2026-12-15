@@ -4359,6 +4359,28 @@ def test_from_buy_short_crypto_uses_intraday_cache(tmp_path: Path, monkeypatch):
     assert len(btc["points"]) > 5
 
 
+def test_charts_js_mark_coverage_out_mix_lean_fold() -> None:
+    """Charts Marks line must fold never-priced vs dormant lean the desk already shows."""
+    js = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "charts.js"
+    ).read_text(encoding="utf-8")
+    start = js.index("function renderMarkCoverageGlance")
+    block = js[start : js.index("function renderPriceBarsGlance")]
+    assert "glance.bit_core" in block
+    assert 'typeof glance.out_mix_lean_line === "string"' in block
+    assert "glance.out_mix_lean_fold_warn" in block
+    assert "glance.out_mix_lean_meta" in block
+    assert "mark-coverage-out-mix-lean" in block
+    assert "out mix lean " in block
+    macros = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "templates"
+        / "macros.html"
+    ).read_text(encoding="utf-8")
+    assert 'class="mark-coverage-out-mix-lean' in macros
+
+
 def test_charts_js_ledger_lean_fold() -> None:
     """Charts ledger line must fold short/skipped lean the desk macros already show."""
     js = (

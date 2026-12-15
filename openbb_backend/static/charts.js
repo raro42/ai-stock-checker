@@ -1820,7 +1820,8 @@
     line.appendChild(sep1);
     var body = document.createElement("span");
     body.className = "mark-coverage-glance-body";
-    body.textContent = String(glance.line || glance.bit);
+    // Desk fold owns never-priced vs dormant lean — full `line` hid it in the wrap.
+    body.textContent = String(glance.bit_core || glance.line || glance.bit);
     line.appendChild(body);
     var sep2 = document.createElement("span");
     sep2.className = "pretrade-sep";
@@ -1833,10 +1834,40 @@
     link.textContent = "Book marks →";
     line.appendChild(link);
     wrap.appendChild(line);
+    var mixLean =
+      typeof glance.out_mix_lean_line === "string"
+        ? glance.out_mix_lean_line
+        : "";
+    if (mixLean) {
+      var leanWarn = !!glance.out_mix_lean_fold_warn;
+      var leanFold = document.createElement("details");
+      leanFold.className =
+        "mark-coverage-out-mix-lean" + (leanWarn ? " warn" : "");
+      if (leanWarn) leanFold.open = true;
+      var leanSummary = document.createElement("summary");
+      leanSummary.appendChild(document.createTextNode("out mix lean "));
+      var leanMeta = document.createElement("span");
+      leanMeta.className = "meta";
+      leanMeta.textContent =
+        typeof glance.out_mix_lean_meta === "string" &&
+        glance.out_mix_lean_meta
+          ? glance.out_mix_lean_meta
+          : leanWarn
+            ? "warn"
+            : "quiet";
+      leanSummary.appendChild(leanMeta);
+      leanFold.appendChild(leanSummary);
+      var leanBody = document.createElement("p");
+      leanBody.className =
+        "mark-coverage-out-mix-lean-body" + (leanWarn ? " warn" : "");
+      leanBody.textContent = mixLean;
+      leanFold.appendChild(leanBody);
+      wrap.appendChild(leanFold);
+    }
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Scan mark vs cost fallback beside charts. Live quotes stay on Book. Not a gate.";
+      "Scan mark vs cost fallback beside charts. Live quotes stay on Book. Never-priced vs dormant lean sits under out mix lean. Not a gate.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }
