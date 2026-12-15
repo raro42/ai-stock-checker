@@ -1,9 +1,9 @@
 """OpenBB /health honesty lines for host ops + morning briefing (stdlib).
 
 Covers ledger FAIL, thin trades/holdings (+ skipped vs usable lean +
-share Δ / lean vs Δ / Δ lead / Δ lead size) / shards, LLM, Debate,
-realized. Used by healthcheck, watchdog, Connections, desk smoke,
-morning briefing, overnight keep-alive.
+share Δ / lean vs Δ / Δ lead / Δ lead size) / shards, LLM, Debate
+(+ unavailable Δ lead / Δ lead size), realized. Used by healthcheck,
+watchdog, Connections, desk smoke, morning briefing, overnight keep-alive.
 """
 
 from __future__ import annotations
@@ -361,6 +361,11 @@ def test_debate_unavailable_warns_with_named_sides() -> None:
         {
             "debate": "3 unavailable · hot · 75%",
             "debate_unavailable": 3,
+            "debate_unavailable_vs_contentful_lean_vs_delta": "align · wide",
+            "debate_unavailable_vs_contentful_delta_lead": "unavailable",
+            "debate_unavailable_vs_contentful_delta_lead_size": 3.0,
+            "debate_unavailable_vs_contentful_delta_lead_louder_pct": 75.0,
+            "debate_unavailable_vs_contentful_delta_lead_quieter_pct": 25.0,
             "debate_unavailable_vs_contentful_delta_lead_size_sides": (
                 "unavail 75% · content 25%"
             ),
@@ -369,6 +374,88 @@ def test_debate_unavailable_warns_with_named_sides() -> None:
     assert len(lines) == 1
     assert lines[0][0] == "WARN"
     assert "unavailable" in lines[0][1]
+    assert "Δ lead · unavailable" in lines[0][1]
+    assert "Δ lead size · 3×" in lines[0][1]
+    assert "unavail 75% · content 25%" in lines[0][1]
+
+
+def test_debate_unavailable_delta_lead_contentful() -> None:
+    lines = format_openbb_health_honesty(
+        {
+            "debate": "1 unavailable · quiet · 25%",
+            "debate_unavailable": 1,
+            "debate_unavailable_vs_contentful_lean_vs_delta": "align · wide",
+            "debate_unavailable_vs_contentful_delta_lead": "contentful",
+            "debate_unavailable_vs_contentful_delta_lead_size": 3.0,
+            "debate_unavailable_vs_contentful_delta_lead_quieter_pct": 25.0,
+            "debate_unavailable_vs_contentful_delta_lead_size_sides": (
+                "content 75% · unavail 25%"
+            ),
+        }
+    )
+    assert len(lines) == 1
+    assert "Δ lead · contentful" in lines[0][1]
+    assert "Δ lead size · 3×" in lines[0][1]
+    assert "content 75% · unavail 25%" in lines[0][1]
+
+
+def test_debate_unavailable_mid_clash_no_lead() -> None:
+    lines = format_openbb_health_honesty(
+        {
+            "debate": "2 unavailable · 50%",
+            "debate_unavailable": 2,
+            "debate_unavailable_vs_contentful_lean_vs_delta": (
+                "clash · lean · Δ mid"
+            ),
+            "debate_unavailable_vs_contentful_delta_lead": "unavailable",
+            "debate_unavailable_vs_contentful_delta_lead_size": 1.0,
+            "debate_unavailable_vs_contentful_delta_lead_size_sides": (
+                "unavail 50% · content 50%"
+            ),
+        }
+    )
+    assert len(lines) == 1
+    assert "Δ lead" not in lines[0][1]
+    assert "Δ lead size" not in lines[0][1]
+    assert "unavail 50% · content 50%" in lines[0][1]
+
+
+def test_bool_debate_delta_lead_refused() -> None:
+    lines = format_openbb_health_honesty(
+        {
+            "debate": "3 unavailable · hot · 75%",
+            "debate_unavailable": 3,
+            "debate_unavailable_vs_contentful_lean_vs_delta": "align · wide",
+            "debate_unavailable_vs_contentful_delta_lead": True,
+            "debate_unavailable_vs_contentful_delta_lead_size": 3.0,
+            "debate_unavailable_vs_contentful_delta_lead_size_sides": (
+                "unavail 75% · content 25%"
+            ),
+        }
+    )
+    assert len(lines) == 1
+    assert "Δ lead" not in lines[0][1]
+    assert "Δ lead size" not in lines[0][1]
+    assert "unavail 75% · content 25%" in lines[0][1]
+
+
+def test_bool_debate_delta_lead_size_refused() -> None:
+    lines = format_openbb_health_honesty(
+        {
+            "debate": "3 unavailable · hot · 75%",
+            "debate_unavailable": 3,
+            "debate_unavailable_vs_contentful_lean_vs_delta": "align · wide",
+            "debate_unavailable_vs_contentful_delta_lead": "unavailable",
+            "debate_unavailable_vs_contentful_delta_lead_size": True,
+            "debate_unavailable_vs_contentful_delta_lead_quieter_pct": 25.0,
+            "debate_unavailable_vs_contentful_delta_lead_size_sides": (
+                "unavail 75% · content 25%"
+            ),
+        }
+    )
+    assert len(lines) == 1
+    assert "Δ lead · unavailable" in lines[0][1]
+    assert "Δ lead size" not in lines[0][1]
     assert "unavail 75% · content 25%" in lines[0][1]
 
 

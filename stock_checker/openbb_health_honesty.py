@@ -3,8 +3,9 @@
 HTTP 200 + ``ok: true`` must not hide ledger damage, thin trades/holdings
 (+ skipped vs usable remainder + severity lean + share Δ / lean vs Δ /
 Δ lead ownership + Δ lead size), shards, last-known LLM death, Debate
-unavailable ownership, or thin realized closes that ``/health`` already
-names (FinRobot / portfolio AI / xang1234 claim honesty).
+unavailable ownership (+ Δ lead / Δ lead size when the clipped glance
+line hid them), or thin realized closes that ``/health`` already names
+(FinRobot / portfolio AI / xang1234 claim honesty).
 
 Used by ``scripts/healthcheck.sh``, ``scripts/watchdog.sh``,
 ``scripts/openbb_connection_check.sh``, ``scripts/smoke_desk_http.sh``,
@@ -211,6 +212,59 @@ def _holdings_skipped_vs_usable_delta_lead_size(
     return f"Δ lead size · {size:g}×"
 
 
+def _debate_unavailable_delta_lead(h: dict[str, Any]) -> str:
+    """Δ lead ownership when lean vs Δ already spoke (holdings peer).
+
+    Clipped 96-char ``debate`` glance + named sides alone hid which Ideas
+    ring sleeve owns the spread — ``/health`` already stamps
+    ``debate_unavailable_vs_contentful_delta_lead``. Speak only after a
+    spoken lean-vs-Δ ``align ·`` bit. Refuse bool invent on lead.
+    FinRobot / portfolio AI / xang1234 after sides-only left ownership
+    unlabeled on host honesty.
+    """
+    lvd = h.get("debate_unavailable_vs_contentful_lean_vs_delta")
+    if not isinstance(lvd, str) or "align ·" not in lvd:
+        return ""
+    lead = h.get("debate_unavailable_vs_contentful_delta_lead")
+    if isinstance(lead, bool) or not isinstance(lead, str):
+        return ""
+    lead_s = lead.strip().casefold()
+    if lead_s not in {"unavailable", "contentful"}:
+        return ""
+    return f"Δ lead · {lead_s}"
+
+
+def _debate_unavailable_delta_lead_size(
+    h: dict[str, Any], *, lead: str
+) -> str:
+    """Δ lead size · N× when Debate ownership lead already spoke.
+
+    Lead name / named sides alone hid louder÷quieter magnitude —
+    ``/health`` already stamps
+    ``debate_unavailable_vs_contentful_delta_lead_size``. Quieter 0% /
+    missing size stay silent. Refuse bool invent on size. portfolio AI
+    count≠share + FinRobot / xang1234 after Δ lead left magnitude
+    unlabeled on host honesty.
+    """
+    if not lead or "Δ lead ·" not in lead:
+        return ""
+    raw = h.get("debate_unavailable_vs_contentful_delta_lead_size")
+    if isinstance(raw, bool) or raw is None:
+        return ""
+    try:
+        size = float(raw)
+    except (TypeError, ValueError):
+        return ""
+    if size != size or size <= 0:  # NaN / non-positive
+        return ""
+    quieter = _finite_pct(
+        h.get("debate_unavailable_vs_contentful_delta_lead_quieter_pct")
+    )
+    if quieter is not None and quieter <= 0:
+        return ""
+    return f"Δ lead size · {size:g}×"
+
+
 def format_openbb_health_honesty(
     h: Any,
 ) -> list[tuple[str, str]]:
@@ -308,9 +362,16 @@ def format_openbb_health_honesty(
             if debate
             else f"openbb Debate {n_unavail} unavailable"
         )
+        lead = _debate_unavailable_delta_lead(h)
+        if lead and lead not in bit:
+            bit += f" · {lead}"
+        lead_size = _debate_unavailable_delta_lead_size(h, lead=lead)
+        if lead_size and lead_size not in bit:
+            bit += f" · {lead_size}"
         if sides and sides not in bit:
             bit += f" · sides {sides}"
-        out.append(("WARN", _clip(bit)))
+        # Cascade meta after clipped glance (lead · size · sides).
+        out.append(("WARN", _clip(bit, n=240)))
 
     realized_st = str(h.get("realized_status") or "").strip().casefold()
     if realized_st in {"thin", "n/a"}:
