@@ -1324,7 +1324,8 @@ a:active {
 .ledger-health-glance .ledger-short-lean,
 .postmortem-glance .postmortem-unmatched-lean,
 .improve-tick-glance .improve-tick-lean,
-.mark-coverage-glance .mark-coverage-out-mix-lean {
+.mark-coverage-glance .mark-coverage-out-mix-lean,
+.fee-burn-glance .fee-burn-realized-lean {
   margin: 0.25rem 0 0.15rem;
   padding: 0;
   border: 0;
@@ -1335,7 +1336,8 @@ a:active {
 .ledger-health-glance .ledger-short-lean > summary,
 .postmortem-glance .postmortem-unmatched-lean > summary,
 .improve-tick-glance .improve-tick-lean > summary,
-.mark-coverage-glance .mark-coverage-out-mix-lean > summary {
+.mark-coverage-glance .mark-coverage-out-mix-lean > summary,
+.fee-burn-glance .fee-burn-realized-lean > summary {
   cursor: pointer;
   color: var(--link);
   font-family: var(--font-body, system-ui, sans-serif);
@@ -1348,7 +1350,8 @@ a:active {
 .ledger-health-glance .ledger-short-lean > summary::-webkit-details-marker,
 .postmortem-glance .postmortem-unmatched-lean > summary::-webkit-details-marker,
 .improve-tick-glance .improve-tick-lean > summary::-webkit-details-marker,
-.mark-coverage-glance .mark-coverage-out-mix-lean > summary::-webkit-details-marker {
+.mark-coverage-glance .mark-coverage-out-mix-lean > summary::-webkit-details-marker,
+.fee-burn-glance .fee-burn-realized-lean > summary::-webkit-details-marker {
   display: none;
 }
 
@@ -1357,7 +1360,8 @@ a:active {
 .ledger-health-glance .ledger-short-lean > summary .meta,
 .postmortem-glance .postmortem-unmatched-lean > summary .meta,
 .improve-tick-glance .improve-tick-lean > summary .meta,
-.mark-coverage-glance .mark-coverage-out-mix-lean > summary .meta {
+.mark-coverage-glance .mark-coverage-out-mix-lean > summary .meta,
+.fee-burn-glance .fee-burn-realized-lean > summary .meta {
   margin-left: 0.25rem;
   color: var(--muted);
   font-size: 0.72rem;
@@ -1374,7 +1378,9 @@ a:active {
 .improve-tick-glance .improve-tick-lean.warn > summary,
 .improve-tick-glance .improve-tick-lean.warn > summary .meta,
 .mark-coverage-glance .mark-coverage-out-mix-lean.warn > summary,
-.mark-coverage-glance .mark-coverage-out-mix-lean.warn > summary .meta {
+.mark-coverage-glance .mark-coverage-out-mix-lean.warn > summary .meta,
+.fee-burn-glance .fee-burn-realized-lean.warn > summary,
+.fee-burn-glance .fee-burn-realized-lean.warn > summary .meta {
   color: var(--down);
 }
 
@@ -1383,7 +1389,8 @@ a:active {
 .ledger-health-glance .ledger-short-lean[open] > summary,
 .postmortem-glance .postmortem-unmatched-lean[open] > summary,
 .improve-tick-glance .improve-tick-lean[open] > summary,
-.mark-coverage-glance .mark-coverage-out-mix-lean[open] > summary {
+.mark-coverage-glance .mark-coverage-out-mix-lean[open] > summary,
+.fee-burn-glance .fee-burn-realized-lean[open] > summary {
   margin-bottom: 0.15rem;
 }
 
@@ -1392,7 +1399,8 @@ a:active {
 .ledger-health-glance .ledger-short-lean-body,
 .postmortem-glance .postmortem-unmatched-lean-body,
 .improve-tick-glance .improve-tick-lean-body,
-.mark-coverage-glance .mark-coverage-out-mix-lean-body {
+.mark-coverage-glance .mark-coverage-out-mix-lean-body,
+.fee-burn-glance .fee-burn-realized-lean-body {
   margin: 0;
   font-family: var(--font-data, ui-monospace, monospace);
   font-size: 0.78rem;
@@ -1405,7 +1413,8 @@ a:active {
 .ledger-health-glance .ledger-short-lean-body.warn,
 .postmortem-glance .postmortem-unmatched-lean-body.warn,
 .improve-tick-glance .improve-tick-lean-body.warn,
-.mark-coverage-glance .mark-coverage-out-mix-lean-body.warn {
+.mark-coverage-glance .mark-coverage-out-mix-lean-body.warn,
+.fee-burn-glance .fee-burn-realized-lean-body.warn {
   color: var(--down);
 }
 

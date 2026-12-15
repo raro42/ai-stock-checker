@@ -1277,6 +1277,8 @@
 ) -%}
 {% set glance = snap.fee_burn_glance if snap.fee_burn_glance is mapping else {} %}
 {% if glance.ready %}
+{% set realized_cascade = glance.realized_cascade|default('') %}
+{% set realized_cascade_warn = glance.realized_cascade_warn|default(false) %}
 <section class="fee-burn-glance" aria-labelledby="{{ heading_id }}">
   <h2 id="{{ heading_id }}" class="visually-hidden">Fee burn</h2>
   <p class="fee-burn-glance-line">
@@ -1286,6 +1288,12 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <a class="fee-burn-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
+  {% if realized_cascade %}
+  <details class="fee-burn-realized-lean{% if realized_cascade_warn %} warn{% endif %}"{% if realized_cascade_warn %} open{% endif %}>
+    <summary>realized lean <span class="meta">{% if realized_cascade_warn %}warn{% else %}clipped{% endif %}</span></summary>
+    <p class="fee-burn-realized-lean-body{% if realized_cascade_warn %} warn{% endif %}">{{ realized_cascade }}</p>
+  </details>
+  {% endif %}
   <p class="sub">{{ sub }}</p>
 </section>
 {% endif %}

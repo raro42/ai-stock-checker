@@ -39117,7 +39117,9 @@ def build_fee_burn_glance(
     on the vs bit (Overview Realized / OpenBB markdown peer — partial € sum
     ≠ calm full closed book; absolute K alone hid ownership; unreadable%
     alone hid usable remainder; share labels alone hid severity agreement).
-    Not an entry gate.
+    The 96-char line drops lean / Δ / lead / size / named sides;
+    ``realized_cascade`` holds only the chunks the clip hid (warn opens
+    the desk fold). Not an entry gate.
     """
     from stock_checker.technical_indicators import _finite_signed
 
@@ -39359,6 +39361,33 @@ def build_fee_burn_glance(
     # True→1 invents a one-char strip; False→0 must not wipe
     # (loop-cadence / daily-loss peers — truncate was still bare [:95]+…).
     line = _clip_fee_burn_line(line, line_n)
+    # Clipped line hid the realized cascade the suffix already computed
+    # (xang1234 claim honesty + portfolio AI — fold shows only dropped chunks).
+    from stock_checker.openbb_health_honesty import realized_honesty_cascade_parts
+
+    cascade_h = {
+        "realized_unreadable_vs_readable_lean": lean_bit,
+        "realized_unreadable_vs_readable_delta_pp": delta_pp,
+        "realized_unreadable_vs_readable_delta_severity": delta_sev,
+        "realized_unreadable_vs_readable_lean_vs_delta": lean_vs_delta,
+        "realized_unreadable_vs_readable_delta_lead": delta_lead,
+        "realized_unreadable_vs_readable_delta_lead_size": delta_lead_size,
+        "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": (
+            delta_lead_size_quieter
+        ),
+        "realized_unreadable_vs_readable_delta_lead_size_sides": (
+            delta_lead_size_sides
+        ),
+    }
+    hidden = [
+        part
+        for part in realized_honesty_cascade_parts(cascade_h)
+        if part and part not in line
+    ]
+    realized_cascade = " · ".join(hidden)
+    realized_cascade_warn = bool(
+        realized_cascade and (lean_warn or lean_vs_delta_warn)
+    )
     return {
         "ready": True,
         "tone": tone,
@@ -39398,6 +39427,8 @@ def build_fee_burn_glance(
         "realized_unreadable_vs_readable_delta_lead_size_sides": (
             delta_lead_size_sides
         ),
+        "realized_cascade": realized_cascade,
+        "realized_cascade_warn": realized_cascade_warn,
     }
 
 

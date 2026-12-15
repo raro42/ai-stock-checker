@@ -8,8 +8,10 @@ death, Debate unavailable ownership (+ lean / share Δ / lean vs Δ /
 Δ lead / Δ lead size when the clipped glance line hid them — shared
 ``append_debate_honesty_cascade`` also feeds OpenBB ``Debate:`` widgets),
 or thin realized closes (+ lean / share Δ / lean vs Δ / Δ lead / Δ lead
-size when the glance line hid them) that ``/health`` already names
-(FinRobot / portfolio AI / xang1234 claim honesty).
+size when the glance line hid them — shared
+``append_realized_honesty_cascade`` also feeds OpenBB realized table
+sentinels) that ``/health`` already names (FinRobot / portfolio AI /
+xang1234 claim honesty).
 
 Used by ``scripts/healthcheck.sh``, ``scripts/watchdog.sh``,
 ``scripts/openbb_connection_check.sh``, ``scripts/smoke_desk_http.sh``,
@@ -518,6 +520,76 @@ def _realized_unreadable_delta_lead_size(
     return f"Δ lead size · {size:g}×"
 
 
+def realized_honesty_cascade_parts(h: dict[str, Any]) -> list[str]:
+    """Lean · Δ · lead · size · named sides chunks for a thin realized glance.
+
+    Same phrases as desk ``realized_unreadable_suffix`` (``Δ lead size sides``
+    not a bare ``sides`` prefix) so a clipped fee-burn line can show only the
+    chunks it dropped, and OpenBB table sentinels do not double-speak.
+    Empty/non-dict → ``[]``. Bool invent stays inside the piece helpers.
+    Display only.
+    """
+    if not isinstance(h, dict):
+        return []
+    parts: list[str] = []
+    lean = _realized_unreadable_vs_readable_lean(h)
+    if lean:
+        parts.append(lean)
+    delta = _realized_unreadable_vs_readable_delta(h, lean=lean)
+    if delta:
+        # Split on the lean-vs-Δ join so a clip that kept ``Δ wide · +Npp``
+        # does not force that prefix into the fold again.
+        marker = " · lean vs Δ "
+        if marker in delta:
+            head, tail = delta.split(marker, 1)
+            if head:
+                parts.append(head)
+            if tail:
+                parts.append(f"lean vs Δ {tail}")
+        else:
+            parts.append(delta)
+    lead = _realized_unreadable_delta_lead(h, lean=lean, delta=delta)
+    if lead:
+        parts.append(lead)
+    lead_size = _realized_unreadable_delta_lead_size(h, lead=lead)
+    if lead_size:
+        parts.append(lead_size)
+    sides = str(
+        h.get("realized_unreadable_vs_readable_delta_lead_size_sides") or ""
+    ).strip()
+    if isinstance(
+        h.get("realized_unreadable_vs_readable_delta_lead_size_sides"), bool
+    ):
+        sides = ""
+    if sides:
+        parts.append(f"Δ lead size sides · {sides}")
+    return parts
+
+
+def append_realized_honesty_cascade(
+    bit: str, h: dict[str, Any], *, clip_n: int | None = 240
+) -> str:
+    """Append lean · Δ · lead · size · sides when a thin Realized glance hid them.
+
+    Desk Overview speaks the full cascade on Realized; the 96-char fee-burn
+    line clips it (fold uses ``realized_honesty_cascade_parts``). ``/health``
+    stamps structured meta. Host healthcheck clips at 240. OpenBB table
+    sentinels pass ``clip_n=None`` so a complete desk suffix is not eaten
+    (Debate ``append_debate_honesty_cascade`` / Positions peer; portfolio AI
+    / xang1234 claim honesty). No-dup when the glance already embeds a bit.
+    Display only.
+    """
+    out = str(bit or "").strip()
+    if not out or not isinstance(h, dict):
+        return out
+    for part in realized_honesty_cascade_parts(h):
+        if part and part not in out:
+            out += f" · {part}"
+    if clip_n is None:
+        return out
+    return _clip(out, n=clip_n)
+
+
 def format_openbb_health_honesty(
     h: Any,
 ) -> list[tuple[str, str]]:
@@ -625,28 +697,10 @@ def format_openbb_health_honesty(
     realized_st = str(h.get("realized_status") or "").strip().casefold()
     if realized_st in {"thin", "n/a"}:
         realized = str(h.get("realized") or "").strip()
-        sides = str(
-            h.get("realized_unreadable_vs_readable_delta_lead_size_sides") or ""
-        ).strip()
         bit = f"openbb {realized}" if realized else f"openbb realized {realized_st}"
-        # Speak lean / Δ from structured fields when glance hid them
-        # (Debate unavailable / thin-shards peer; clip 240).
-        lean = _realized_unreadable_vs_readable_lean(h)
-        if lean and lean not in bit:
-            bit += f" · {lean}"
-        delta = _realized_unreadable_vs_readable_delta(h, lean=lean)
-        if delta and delta not in bit:
-            bit += f" · {delta}"
-        lead = _realized_unreadable_delta_lead(h, lean=lean, delta=delta)
-        if lead and lead not in bit:
-            bit += f" · {lead}"
-        lead_size = _realized_unreadable_delta_lead_size(h, lead=lead)
-        if lead_size and lead_size not in bit:
-            bit += f" · {lead_size}"
-        if sides and sides not in bit:
-            bit += f" · sides {sides}"
-        # Cascade meta after glance line (lean · Δ · lead · size · sides).
-        out.append(("WARN", _clip(bit, n=240)))
+        # Speak lean / Δ / lead / size / sides when a thin glance hid them
+        # (OpenBB realized table peer via append_realized_honesty_cascade).
+        out.append(("WARN", append_realized_honesty_cascade(bit, h)))
 
     return out
 

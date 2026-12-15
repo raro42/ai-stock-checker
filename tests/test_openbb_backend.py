@@ -474,6 +474,18 @@ def test_openbb_health_speaks_realized_thin_named_sides(
         h["realized_unreadable_vs_readable_delta_lead_size_sides"]
         == "unreadable 75% · readable 25%"
     )
+    # Table sentinel reuses the same cascade (clipped host glance peer).
+    rows = backend.portfolio_table()
+    thin = next(
+        r
+        for r in rows
+        if "unreadable" in str(r.get("symbol") or "")
+        and "realized" in str(r.get("symbol") or "").lower()
+    )
+    sym = str(thin["symbol"])
+    assert "Δ lead · unreadable" in sym
+    assert "Δ lead size · 3×" in sym
+    assert sym.count("Δ lead size sides · unreadable 75% · readable 25%") == 1
 
 
 def test_portfolio_markdown_refuses_cost_shadow_ret(tmp_path: Path, monkeypatch):

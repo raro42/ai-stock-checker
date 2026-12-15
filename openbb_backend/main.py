@@ -601,23 +601,26 @@ def _widget_realized_sell_counts(account_id: object = "") -> tuple[int, int] | N
 def _widget_realized_thin_label(account_id: object = "") -> str | None:
     """Warn when some sell P&Ls are unreadable (tradermonty / portfolio AI).
 
-    ``/portfolio_markdown`` already speaks ``€N · thin · K unreadable · …``;
-    a calm ``/portfolio_table`` or ``/trades_table`` must not hide incomplete
-    close evidence (Debate / AI unreachable / thin-shards table peers).
+    ``/portfolio_markdown`` already speaks ``€N · thin · K unreadable · …``
+    (+ lean / share Δ / Δ lead cascade); a calm ``/portfolio_table`` or
+    ``/trades_table`` must not hide incomplete close evidence **or** the
+    ownership cascade host ``openbb_health_honesty`` already speaks (Debate
+    ``append_debate_honesty_cascade`` / Positions skipped-vs-usable peer).
     Mode A ``?account=`` uses that ledger's trades. Missing/damaged trades
     shard stays quiet here (dedicated missing/damaged sentinels). All-
     readable / no sells / all-unreadable silent (caller paths cover those).
     Display only; not a gate.
     """
-    counts = _widget_realized_sell_counts(account_id)
-    if counts is None:
+    from stock_checker.openbb_health_honesty import append_realized_honesty_cascade
+
+    h = _widget_realized_health(account_id)
+    if str(h.get("realized_status") or "").strip().casefold() != "thin":
         return None
-    n_sells, readable = counts
-    sfx = realized_unreadable_suffix(n_sells, readable)
-    if not sfx:
+    line = str(h.get("realized") or "").strip()
+    if not line:
         return None
-    # Suffix starts with `` · thin · …`` — strip leading sep for the symbol cell.
-    return ("realized" + sfx).strip()
+    # Desk suffix is already the full cascade — do not 240-clip it.
+    return append_realized_honesty_cascade(line, h, clip_n=None) or None
 
 
 def _widget_realized_health(account_id: object = "") -> dict[str, Any]:

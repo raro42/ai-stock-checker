@@ -12,7 +12,9 @@ from __future__ import annotations
 
 from stock_checker.openbb_health_honesty import (
     append_debate_honesty_cascade,
+    append_realized_honesty_cascade,
     format_openbb_health_honesty,
+    realized_honesty_cascade_parts,
 )
 
 
@@ -513,6 +515,41 @@ def test_debate_unavailable_clipped_glance_speaks_lean_delta() -> None:
     assert "Δ lead · unavailable" in lines[0][1]
 
 
+def test_append_realized_honesty_cascade_for_widgets() -> None:
+    """Shared helper: clipped realized glances get the desk suffix phrases."""
+    h = {
+        "realized_unreadable_vs_readable_lean": (
+            "unreadable vs readable align · hot|thin"
+        ),
+        "realized_unreadable_vs_readable_delta_pp": 50,
+        "realized_unreadable_vs_readable_delta_severity": "wide",
+        "realized_unreadable_vs_readable_lean_vs_delta": "align · wide",
+        "realized_unreadable_vs_readable_delta_lead": "unreadable",
+        "realized_unreadable_vs_readable_delta_lead_size": 3.0,
+        "realized_unreadable_vs_readable_delta_lead_size_quieter_pct": 25.0,
+        "realized_unreadable_vs_readable_delta_lead_size_sides": (
+            "unreadable 75% · readable 25%"
+        ),
+    }
+    bit = append_realized_honesty_cascade(
+        "realized · thin · 3 unreadable · hot · 75%", h
+    )
+    assert "unreadable vs readable align · hot|thin" in bit
+    assert "Δ wide · +50pp" in bit
+    assert "lean vs Δ align · wide" in bit
+    assert "Δ lead · unreadable" in bit
+    assert "Δ lead size · 3×" in bit
+    assert "Δ lead size sides · unreadable 75% · readable 25%" in bit
+    assert bit.count("Δ lead · unreadable") == 1
+    full = append_realized_honesty_cascade(bit, h)
+    assert full.count("Δ lead size sides · unreadable 75%") == 1
+    assert append_realized_honesty_cascade("", h) == ""
+    assert realized_honesty_cascade_parts({}) == []
+    assert realized_honesty_cascade_parts(
+        {"realized_unreadable_vs_readable_delta_lead_size_sides": True}
+    ) == []
+
+
 def test_append_debate_honesty_cascade_for_widgets() -> None:
     """Shared helper: clipped Debate: widgets get the same cascade as host ops."""
     h = {
@@ -822,8 +859,9 @@ def test_realized_thin_mid_clash_no_lead() -> None:
     assert len(lines) == 1
     assert "unreadable vs readable clash" in lines[0][1]
     assert "lean vs Δ clash · lean · Δ mid" in lines[0][1]
-    assert "Δ lead" not in lines[0][1]
-    assert "Δ lead size" not in lines[0][1]
+    # ``Δ lead size sides`` still speaks; lead / size magnitudes stay silent.
+    assert "Δ lead ·" not in lines[0][1]
+    assert "Δ lead size ·" not in lines[0][1]
     assert "unreadable 50% · readable 50%" in lines[0][1]
 
 
@@ -841,8 +879,8 @@ def test_bool_realized_delta_lead_refused() -> None:
         }
     )
     assert len(lines) == 1
-    assert "Δ lead" not in lines[0][1]
-    assert "Δ lead size" not in lines[0][1]
+    assert "Δ lead ·" not in lines[0][1]
+    assert "Δ lead size ·" not in lines[0][1]
     assert "unreadable 75% · readable 25%" in lines[0][1]
 
 
@@ -862,7 +900,7 @@ def test_bool_realized_delta_lead_size_refused() -> None:
     )
     assert len(lines) == 1
     assert "Δ lead · unreadable" in lines[0][1]
-    assert "Δ lead size" not in lines[0][1]
+    assert "Δ lead size ·" not in lines[0][1]
     assert "unreadable 75% · readable 25%" in lines[0][1]
 
 

@@ -262,6 +262,27 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
         hot["realized_unreadable_vs_readable_delta_lead_size_sides"]
         == "unreadable 75% · readable 25%"
     )
+    # 96-char line drops lead/size/sides — fold keeps them; hot|thin opens.
+    assert "Δ lead · unreadable" not in hot["line"] or hot["line"].endswith("…")
+    assert "Δ lead · unreadable" in hot["realized_cascade"]
+    assert "Δ lead size · 3×" in hot["realized_cascade"]
+    assert (
+        "Δ lead size sides · unreadable 75% · readable 25%"
+        in hot["realized_cascade"]
+    )
+    assert hot["realized_cascade_warn"] is True
+    # Unclipped line already speaks the cascade — fold stays empty.
+    full = build_fee_burn_glance(
+        50.0,
+        10_000.0,
+        realized_pnl=5.5,
+        n_sells=4,
+        n_readable=1,
+        line_n=400,
+    )
+    assert "Δ lead size sides · unreadable 75% · readable 25%" in full["line"]
+    assert full["realized_cascade"] == ""
+    assert full["realized_cascade_warn"] is False
     # All-readable stays silent on thin.
     quiet = build_fee_burn_glance(
         50.0, 10_000.0, realized_pnl=5.5, n_sells=1, n_readable=1
@@ -275,6 +296,8 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     assert quiet["realized_unreadable_vs_readable_delta_lead_size"] is None
     assert "thin" not in quiet["line"]
     assert "readable" not in quiet["line"]
+    assert quiet["realized_cascade"] == ""
+    assert quiet["realized_cascade_warn"] is False
     # Bool refuse → no invent thin.
     bad = build_fee_burn_glance(
         50.0,
