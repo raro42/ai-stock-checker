@@ -43677,6 +43677,38 @@ def format_scan_contentful_mid_stamps_thin(
     return f"mid stamps thin · {readable_n} of {between_n}"
 
 
+# Unstamped middles ÷ between sleeve. Hot ≥50 · quiet ≤25 · mid % only
+# (portfolio AI count≠share after absolute thin · K of N).
+MID_STAMPS_MISSING_SHARE_HOT = 50
+MID_STAMPS_MISSING_SHARE_QUIET = 25
+
+
+def format_scan_contentful_mid_stamps_missing_share(
+    between_n: object, readable_n: object
+) -> str:
+    """Ownership of unstamped middles among the between sleeve.
+
+    Absolute ``1 of 2`` / ``mid stamps missing · 2`` ≠ how much of the
+    between sleeve lacks clocks. Speaks only when thin already qualifies
+    (readable < between). ``hot|quiet · P%`` of missing÷between; hot ≥50
+    · quiet ≤25 · mid % only. Bool refuse. Not a warn and not a gate.
+    Callers speak it only after the thin bit already spoke.
+    """
+    if isinstance(between_n, bool) or not isinstance(between_n, int):
+        return ""
+    if isinstance(readable_n, bool) or not isinstance(readable_n, int):
+        return ""
+    if between_n < 1 or readable_n < 0 or readable_n >= between_n:
+        return ""
+    missing = between_n - readable_n
+    pct = int(round(100.0 * missing / between_n))
+    if pct >= MID_STAMPS_MISSING_SHARE_HOT:
+        return f"hot · {pct}%"
+    if pct <= MID_STAMPS_MISSING_SHARE_QUIET:
+        return f"quiet · {pct}%"
+    return f"{pct}%"
+
+
 def format_scan_contentful_newest_bit(contentful_n: object) -> str:
     """Speak when the open report is the newest of several good publishes.
 
@@ -43769,9 +43801,10 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     clocks of those middles (one clock, or earliest…latest when several).
     When the between count outruns readable mid stamps, ``mid stamp
     missing`` / ``mid stamps thin · K of N`` speaks so a bare between
-    count is not read as every middle having a clock. A missing first or
-    prior clock drops that count (do not claim a side that was not shown).
-    An unreadable stamp drops only that fact.
+    count is not read as every middle having a clock, and ``hot|quiet ·
+    P%`` names missing÷between ownership so absolute thin ≠ share. A
+    missing first or prior clock drops that count (do not claim a side
+    that was not shown). An unreadable stamp drops only that fact.
     Txt-only days (no JSON twin) stay newest-file so legacy logs still open.
     """
     files = _day_scan_txts(data_dir, day)
@@ -43843,14 +43876,26 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                             )
                             if mid_clocks:
                                 facts.append(mid_clocks)
-                            # Count alone is not every middle having a clock.
+                            # Count alone is not every middle having a clock;
+                            # absolute thin alone is not missing ownership.
                             between_n = len(contentful) - 3
+                            readable_n = len(
+                                _readable_scan_contentful_epochs(mid_epochs)
+                            )
                             mid_thin = format_scan_contentful_mid_stamps_thin(
                                 between_n,
-                                len(_readable_scan_contentful_epochs(mid_epochs)),
+                                readable_n,
                             )
                             if mid_thin:
                                 facts.append(mid_thin)
+                                mid_share = (
+                                    format_scan_contentful_mid_stamps_missing_share(
+                                        between_n,
+                                        readable_n,
+                                    )
+                                )
+                                if mid_share:
+                                    facts.append(mid_share)
                     span = format_scan_contentful_lag(
                         contentful_publish_span_sec(contentful)
                     )

@@ -13,6 +13,7 @@ from openbb_backend.desk import (
     format_scan_contentful_clock,
     format_scan_contentful_lag,
     format_scan_contentful_mid_clocks,
+    format_scan_contentful_mid_stamps_missing_share,
     format_scan_contentful_mid_stamps_thin,
     format_scan_contentful_newest_bit,
     format_scan_replay_reason,
@@ -103,6 +104,21 @@ def test_format_scan_contentful_mid_stamps_thin_refuses_bool() -> None:
     assert format_scan_contentful_mid_stamps_thin(3, 2) == (
         "mid stamps thin · 2 of 3"
     )
+
+
+def test_format_scan_contentful_mid_stamps_missing_share_refuses_bool() -> None:
+    """Absolute thin ≠ missing ownership. Bool must not invent a share."""
+    assert format_scan_contentful_mid_stamps_missing_share(True, 0) == ""
+    assert format_scan_contentful_mid_stamps_missing_share(1, True) == ""
+    assert format_scan_contentful_mid_stamps_missing_share(False, False) == ""
+    assert format_scan_contentful_mid_stamps_missing_share(0, 0) == ""
+    assert format_scan_contentful_mid_stamps_missing_share(1, 1) == ""
+    assert format_scan_contentful_mid_stamps_missing_share(2, 2) == ""
+    assert format_scan_contentful_mid_stamps_missing_share(1, 0) == "hot · 100%"
+    assert format_scan_contentful_mid_stamps_missing_share(2, 0) == "hot · 100%"
+    assert format_scan_contentful_mid_stamps_missing_share(2, 1) == "hot · 50%"
+    assert format_scan_contentful_mid_stamps_missing_share(3, 2) == "33%"
+    assert format_scan_contentful_mid_stamps_missing_share(4, 3) == "quiet · 25%"
 
 
 def test_format_scan_contentful_mid_clocks_refuses_bool() -> None:
@@ -354,6 +370,7 @@ def test_unreadable_mid_stamp_keeps_between_without_mid_clock(
     assert coalesced["contentful_n"] == 4
     assert "1 between first and prior" in coalesced["newest_bit"]
     assert "mid stamp missing" in coalesced["newest_bit"]
+    assert "hot · 100%" in coalesced["newest_bit"]
     assert "mid " not in coalesced["newest_bit"].replace("mid stamp missing", "")
     assert "mids " not in coalesced["newest_bit"]
 
@@ -387,7 +404,7 @@ def test_partial_mid_stamps_speak_thin(tmp_path: Path) -> None:
     assert coalesced["newest_bit"] == (
         "newest of 5 contentful · prior 14:00:00Z · open 18:00:00Z · +4h"
         " · first 08:00:00Z · 2 between first and prior · mid 09:00:00Z"
-        " · mid stamps thin · 1 of 2 · since first +10h"
+        " · mid stamps thin · 1 of 2 · hot · 50% · since first +10h"
     )
 
 
