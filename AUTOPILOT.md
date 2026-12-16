@@ -21,7 +21,7 @@ While the human sleeps:
   - **macOS:** LaunchAgent `com.raro42.ai-stock-checker.overnight-loops` at login. Re-starts dead shell loops after crashes / closed terminals.
 - **Limit (Mac):** LaunchAgents do **not** fire while the Mac is fully asleep. Leave the machine awake (or power adapter + prevent sleep) for overnight ticks. Linux timers run as long as the host is up.
 - Keep **Ollama autoresearch** looping **night-only** (default 23:00–05:00 in the **machine local** timezone via `ASC_LOCAL_TZ` / `OLLAMA_AUTOSEARCH_TZ` / system; strategy keep/revert + push keeps when `OLLAMA_AUTOSEARCH_PUSH=1`). Process may stay up daytime but must idle.
-- Keep **product improve** looping hourly (`./scripts/run_improve_loop.sh`). With `ASC_CURSOR_IMPROVE=1` (keep-alive default), each tick runs `cursor agent -p -f` via `./scripts/run_cursor_improve_once.sh` — logs in `data/run_cursor_improve.log`. Ticks are no longer “print only.” Lock uses a portable `mkdir` lockdir (macOS has no `flock`).
+- Keep **product improve** looping hourly (`./scripts/run_improve_loop.sh`). With `ASC_CURSOR_IMPROVE=1` (keep-alive default), each tick runs `cursor agent -p -f --model auto` via `./scripts/run_cursor_improve_once.sh` (override with `ASC_CURSOR_MODEL`) — logs in `data/run_cursor_improve.log`. Ticks are no longer “print only.” Lock uses a portable `mkdir` lockdir (macOS has no `flock`).
 - Keep paper stack up: `docker compose up -d intelligent-trader openbb-backend`.
 - Keep **GitHub idea watch** looping (`./scripts/run_github_watch_loop.sh`) so external screener/agent repos surface transferable ideas.
 - If git lock / loop crash / container unhealthy → fix and restart; commit+push the fix.

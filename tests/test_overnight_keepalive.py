@@ -32,3 +32,10 @@ def test_install_scripts_exist() -> None:
         path = ROOT / "scripts" / name
         assert path.is_file()
         assert path.stat().st_mode & 0o111
+
+
+def test_cursor_improve_once_pins_auto_model() -> None:
+    text = (ROOT / "scripts/run_cursor_improve_once.sh").read_text()
+    assert 'ASC_CURSOR_MODEL="${ASC_CURSOR_MODEL:-auto}"' in text
+    assert '--model "$ASC_CURSOR_MODEL"' in text
+    assert "cursor agent -p -f" in text
