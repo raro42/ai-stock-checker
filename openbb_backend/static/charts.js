@@ -1631,10 +1631,40 @@
       gap.appendChild(gapWeight);
       wrap.appendChild(gap);
     }
+    // Recent days already name a failed replay. The clipped line must not hide it.
+    var replayLine =
+      typeof glance.replay_line === "string" ? glance.replay_line : "";
+    if (glance.replay_ready === true && replayLine) {
+      var replayWarn = glance.replay_warn === true;
+      var replayMeta =
+        typeof glance.replay_meta === "string" && glance.replay_meta
+          ? glance.replay_meta
+          : "quiet";
+      var replay = document.createElement("details");
+      replay.className = "replay-honesty" + (replayWarn ? " warn" : "");
+      if (replayWarn) replay.open = true;
+      var replaySummary = document.createElement("summary");
+      replaySummary.appendChild(document.createTextNode("Replay skip "));
+      var replayMetaEl = document.createElement("span");
+      replayMetaEl.className = "meta";
+      replayMetaEl.textContent = replayMeta;
+      replaySummary.appendChild(replayMetaEl);
+      replay.appendChild(replaySummary);
+      var replayNote = document.createElement("p");
+      replayNote.className = "sub";
+      replayNote.textContent =
+        "Same-day failed scan replay left out of the kept log. Display only; not a gate.";
+      replay.appendChild(replayNote);
+      var replayWeight = document.createElement("p");
+      replayWeight.className = "weight" + (replayWarn ? " warn" : "");
+      replayWeight.textContent = replayLine;
+      replay.appendChild(replayWeight);
+      wrap.appendChild(replay);
+    }
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Scan-list estimate A/D + near-high (priced counts) — not full-universe. Flip-run max/avg/σ sits under chop. History gaps sit under gaps. Display only, not a gate.";
+      "Scan-list estimate A/D + near-high (priced counts) — not full-universe. Flip-run max/avg/σ sits under chop. History gaps sit under gaps. Replay skip sits under replay. Display only, not a gate.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

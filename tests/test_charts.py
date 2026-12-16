@@ -4667,6 +4667,38 @@ def test_charts_js_breadth_history_gap_fold() -> None:
     assert ".gap-honesty.warn" in css
 
 
+def test_charts_js_breadth_replay_fold() -> None:
+    """Charts breadth line must fold the replay bit Recent days already show."""
+    js = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "charts.js"
+    ).read_text(encoding="utf-8")
+    start = js.index("function renderBreadthGlance")
+    block = js[start : js.index("function renderScreenerCountsGlance")]
+    assert 'typeof glance.replay_line === "string"' in block
+    assert "glance.replay_ready === true" in block
+    assert "glance.replay_warn === true" in block
+    assert "replay-honesty" in block
+    assert "Replay skip " in block
+    assert "String(glance.replay_line)" not in block
+    assert block.index("gap-honesty") < block.index("replay-honesty")
+    assert block.index("replay-honesty") < block.index('sub.className = "sub"')
+    macros = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "templates"
+        / "macros.html"
+    ).read_text(encoding="utf-8")
+    macro = macros.index("{% macro breadth_glance")
+    macro_block = macros[macro : macros.index("{%- endmacro %}", macro)]
+    assert 'class="replay-honesty' in macro_block
+    assert "Replay skip" in macro_block
+    css = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "desk.css"
+    ).read_text(encoding="utf-8")
+    assert ".replay-honesty" in css
+    assert ".replay-honesty.warn" in css
+
+
 def test_charts_js_postmortem_unmatched_lean_fold() -> None:
     """Charts Exit line must fold unmatched lean the desk macros already show."""
     js = (

@@ -39,6 +39,15 @@
     <p class="weight{% if gap_warn %} warn{% endif %}">{{ glance.gap_line }}</p>
   </details>
   {% endif %}
+  {% if glance.replay_ready and glance.replay_line %}
+  {% set replay_warn = glance.replay_warn|default(false) %}
+  {% set replay_meta = glance.replay_meta|default('quiet') %}
+  <details class="replay-honesty{% if replay_warn %} warn{% endif %}"{% if replay_warn %} open{% endif %}>
+    <summary>Replay skip <span class="meta">{{ replay_meta }}</span></summary>
+    <p class="sub">Same-day failed scan replay left out of the kept log. Display only; not a gate.</p>
+    <p class="weight{% if replay_warn %} warn{% endif %}">{{ glance.replay_line }}</p>
+  </details>
+  {% endif %}
   <p class="sub">{{ sub }}</p>
 </section>
 {% endif %}

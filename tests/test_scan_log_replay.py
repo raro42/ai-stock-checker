@@ -116,6 +116,45 @@ def test_annotate_scan_history_stamps_replay_skip(tmp_path: Path) -> None:
     assert quiet[0]["replay_warn"] is False
 
 
+def test_charts_history_stamps_latest_replay_only(tmp_path: Path) -> None:
+    """Charts history has no desk annotation — stamp only the latest day."""
+    from openbb_backend.charts import _scan_breadth_history_rows
+    from openbb_backend.desk import build_breadth_glance
+
+    day = "2026-09-20"
+    ymd = day.replace("-", "")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / f"opportunities_{ymd}_120000.txt").write_text("CANON\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_120000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_180000.txt").write_text("LATER\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_180000.json").write_text("{}", encoding="utf-8")
+    older = {
+        "day": "2026-09-19",
+        "crypto_n": 2,
+        "crypto_up": 1,
+        "crypto_down": 1,
+    }
+    latest = {
+        "day": day,
+        "crypto_n": 4,
+        "crypto_up": 3,
+        "crypto_down": 1,
+    }
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps([older, latest]), encoding="utf-8"
+    )
+    rows = _scan_breadth_history_rows(tmp_path)
+    assert "replay_skip" not in rows[0]
+    assert rows[-1]["replay_skip"] == "replay skip · 1 failed"
+    assert rows[-1]["replay_warn"] is True
+    glance = build_breadth_glance(rows[-1], history=rows)
+    assert glance["replay_line"] == "replay skip · 1 failed"
+    assert "replay skip" not in glance["line"]
+
+
 def test_breadth_recent_day_shows_replay_skip(tmp_path: Path, monkeypatch) -> None:
     day = "2026-09-20"
     ymd = day.replace("-", "")

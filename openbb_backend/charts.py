@@ -3766,12 +3766,43 @@ def _latest_scan_breadth_pulse(data_dir: Path) -> dict[str, Any] | None:
     return last if isinstance(last, dict) else None
 
 
+def _stamp_latest_scan_replay(
+    data_dir: Path, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Attach the latest day's replay bit so Charts matches Breadth.
+
+    Only the last row is stamped. Older days stay untouched. A string
+    already on the row is kept; a bool is not a count and is replaced.
+    """
+    if not rows or not isinstance(rows[-1], dict):
+        return rows
+    last = rows[-1]
+    if isinstance(last.get("replay_skip"), str):
+        return rows
+    day = str(last.get("day") or "").strip()
+    bit = ""
+    warn = False
+    if len(day) == 10:
+        from openbb_backend.desk import scan_log_replay_coalesce
+
+        coalesced = scan_log_replay_coalesce(data_dir, day)
+        raw = coalesced.get("bit")
+        if isinstance(raw, str):
+            bit = raw
+        warn = coalesced.get("warn") is True and bool(bit)
+    stamped = dict(last)
+    stamped["replay_skip"] = bit
+    stamped["replay_warn"] = warn
+    return [*rows[:-1], stamped]
+
+
 def _scan_breadth_history_rows(data_dir: Path) -> list[dict[str, Any]]:
     """Chronological scan-list daily pulse rows (display only)."""
     rows = _load_json(data_dir / "scan_breadth_daily.json", [])
     if not isinstance(rows, list):
         return []
-    return [r for r in rows if isinstance(r, dict)]
+    kept = [r for r in rows if isinstance(r, dict)]
+    return _stamp_latest_scan_replay(data_dir, kept)
 
 def _book_risk_glance_from_portfolio(data_dir: Path, portfolio: dict[str, Any]) -> dict[str, Any]:
     """Slots/posture glance from cost marks (display only; Book has full strip)."""

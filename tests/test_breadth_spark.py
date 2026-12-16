@@ -2644,8 +2644,89 @@ def test_breadth_glance_empty_when_no_scan():
     assert empty["gap_ready"] is False
     assert empty["gap_line"] == ""
     assert empty["gap_warn"] is False
+    assert empty["replay_ready"] is False
+    assert empty["replay_line"] == ""
+    assert empty["replay_warn"] is False
     assert build_breadth_glance({})["ready"] is False
     assert build_breadth_glance({"crypto_n": 0, "stock_scan_n": 0})["ready"] is False
+
+
+def test_breadth_glance_replay_skip_from_latest_history():
+    """Live pulse has no day — glance folds the latest history replay bit."""
+    pulse = {
+        "crypto_n": 4,
+        "crypto_up": 3,
+        "crypto_down": 1,
+    }
+    hist = [
+        {
+            "day": "2026-09-19",
+            "crypto_n": 4,
+            "crypto_up": 2,
+            "crypto_down": 2,
+            "replay_skip": "replay failed · 2",
+            "replay_warn": True,
+        },
+        {
+            "day": "2026-09-20",
+            "crypto_n": 4,
+            "crypto_up": 3,
+            "crypto_down": 1,
+            "replay_skip": "replay skip · 1 failed",
+            "replay_warn": True,
+        },
+    ]
+    g = build_breadth_glance(pulse, history=hist)
+    assert g["ready"] is True
+    assert g["replay_ready"] is True
+    assert g["replay_line"] == "replay skip · 1 failed"
+    assert g["replay_warn"] is True
+    assert g["replay_meta"] == "warn"
+    assert "replay skip" not in g["line"]
+
+    quiet = build_breadth_glance(
+        pulse,
+        history=[{**hist[-1], "replay_skip": "", "replay_warn": False}],
+    )
+    assert quiet["replay_ready"] is False
+    assert quiet["replay_line"] == ""
+
+    refused = build_breadth_glance(
+        pulse,
+        history=[{**hist[-1], "replay_skip": True, "replay_warn": True}],
+    )
+    assert refused["replay_ready"] is False
+    assert "replay" not in refused["line"]
+
+
+def test_breadth_glance_replay_skip_matches_pulse_day():
+    """A dated pulse must not borrow a later day's replay bit."""
+    pulse = {
+        "day": "2026-09-19",
+        "crypto_n": 4,
+        "crypto_up": 2,
+        "crypto_down": 2,
+    }
+    hist = [
+        {
+            "day": "2026-09-19",
+            "replay_skip": "replay failed · 1",
+            "replay_warn": True,
+        },
+        {
+            "day": "2026-09-20",
+            "replay_skip": "replay skip · 4 failed",
+            "replay_warn": True,
+        },
+    ]
+    g = build_breadth_glance(pulse, history=hist)
+    assert g["replay_line"] == "replay failed · 1"
+    assert g["replay_warn"] is True
+    assert "replay" not in g["line"]
+
+    missing = build_breadth_glance({**pulse, "day": "2026-01-01"}, history=hist)
+    assert missing["ready"] is True
+    assert missing["replay_ready"] is False
 
 
 def test_clip_breadth_glance_line_refuses_bool_ceiling() -> None:

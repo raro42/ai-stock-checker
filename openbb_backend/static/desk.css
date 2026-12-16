@@ -2861,9 +2861,10 @@ a:active {
   margin: 0 0 0.65rem;
 }
 
-/* Breadth chop + history-gap + promote close-stat fold (MonsterDeveloper). */
+/* Breadth chop + history-gap + replay + promote close-stat fold. */
 .chop-honesty,
 .gap-honesty,
+.replay-honesty,
 .promote-honesty {
   margin: 0.55rem 0 0.35rem;
   padding: 0.35rem 0 0.1rem;
@@ -2872,6 +2873,7 @@ a:active {
 
 .chop-honesty > summary,
 .gap-honesty > summary,
+.replay-honesty > summary,
 .promote-honesty > summary {
   cursor: pointer;
   color: var(--link);
@@ -2882,12 +2884,14 @@ a:active {
 
 .chop-honesty > summary::-webkit-details-marker,
 .gap-honesty > summary::-webkit-details-marker,
+.replay-honesty > summary::-webkit-details-marker,
 .promote-honesty > summary::-webkit-details-marker {
   display: none;
 }
 
 .chop-honesty > summary .meta,
 .gap-honesty > summary .meta,
+.replay-honesty > summary .meta,
 .promote-honesty > summary .meta {
   margin-left: 0.35rem;
   color: var(--muted);
@@ -2897,7 +2901,8 @@ a:active {
 }
 
 .chop-honesty.warn,
-.gap-honesty.warn {
+.gap-honesty.warn,
+.replay-honesty.warn {
   border-color: var(--down);
 }
 
@@ -2906,7 +2911,10 @@ a:active {
 .chop-honesty > .weight.warn,
 .gap-honesty.warn > summary,
 .gap-honesty.warn > summary .meta,
-.gap-honesty > .weight.warn {
+.gap-honesty > .weight.warn,
+.replay-honesty.warn > summary,
+.replay-honesty.warn > summary .meta,
+.replay-honesty > .weight.warn {
   color: var(--down);
 }
 
@@ -2917,12 +2925,14 @@ a:active {
 
 .chop-honesty[open] > summary,
 .gap-honesty[open] > summary,
+.replay-honesty[open] > summary,
 .promote-honesty[open] > summary {
   margin-bottom: 0.25rem;
 }
 
 .chop-honesty > .sub,
 .gap-honesty > .sub,
+.replay-honesty > .sub,
 .promote-honesty > .sub {
   margin: 0 0 0.4rem;
 }

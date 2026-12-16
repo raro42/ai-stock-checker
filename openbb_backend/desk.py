@@ -46339,6 +46339,64 @@ def _clip_breadth_glance_line(
     return c[:budget].rstrip(" ·") + keep
 
 
+def breadth_glance_replay_fold(
+    pulse: dict[str, Any] | None,
+    history: list[dict[str, Any]] | None,
+) -> dict[str, Any]:
+    """Subject-day replay skip for the breadth glance. Display only.
+
+    Breadth Recent days and the scan-log header already name a failed
+    same-day replay. Overview, Book, Ops, and Charts reuse this glance
+    and must not stay silent. A bool ``replay_skip`` cannot invent a count.
+    A pulse with a ``day`` uses that row only — never a later history day.
+    A live pulse with no day uses the latest history row.
+    """
+    empty = {
+        "replay_line": "",
+        "replay_ready": False,
+        "replay_meta": "",
+        "replay_warn": False,
+    }
+
+    def _bit(row: dict[str, Any]) -> str:
+        raw = row.get("replay_skip")
+        if not isinstance(raw, str):
+            return ""
+        return raw.strip()
+
+    chosen = ""
+    warn = False
+    day = ""
+    if isinstance(pulse, dict):
+        day = str(pulse.get("day") or "").strip()
+        chosen = _bit(pulse)
+        if chosen:
+            warn = pulse.get("replay_warn") is True
+        elif day:
+            for row in history or []:
+                if not isinstance(row, dict):
+                    continue
+                if str(row.get("day") or "").strip() != day:
+                    continue
+                chosen = _bit(row)
+                warn = row.get("replay_warn") is True and bool(chosen)
+                break
+    if not chosen and not day:
+        rows = [r for r in (history or []) if isinstance(r, dict)]
+        if rows:
+            last = rows[-1]
+            chosen = _bit(last)
+            warn = last.get("replay_warn") is True and bool(chosen)
+    if not chosen:
+        return empty
+    return {
+        "replay_line": chosen,
+        "replay_ready": True,
+        "replay_meta": "warn" if warn else "quiet",
+        "replay_warn": warn,
+    }
+
+
 def build_breadth_glance(
     pulse: dict[str, Any] | None,
     *,
@@ -46356,6 +46414,9 @@ def build_breadth_glance(
     ``scan_time`` misses the pulse UTC day or both sleeves are 0 priced, speak
     the same ``meta mismatch`` / ``pulse empty`` bit on every screen — not only
     Breadth Recent days / scan-log. Meta warn overrides A/D tone.
+
+    A failed same-day replay stays on ``replay_line`` (glance fold), not this
+    clipped line — the same bit Recent days and the scan-log header speak.
     """
     empty = {
         "ready": False,
@@ -46438,6 +46499,11 @@ def build_breadth_glance(
         "gap_ready": False,
         "gap_meta": "",
         "gap_warn": False,
+        # Failed same-day replay stays off the clipped line (glance fold).
+        "replay_line": "",
+        "replay_ready": False,
+        "replay_meta": "",
+        "replay_warn": False,
     }
     if not isinstance(pulse, dict):
         return empty
@@ -46908,6 +46974,7 @@ def build_breadth_glance(
         "gap_ready": gap_ready,
         "gap_meta": gap_meta,
         "gap_warn": gap_warn,
+        **breadth_glance_replay_fold(pulse, history),
     }
 
 
