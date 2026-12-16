@@ -43682,6 +43682,11 @@ def format_scan_contentful_mid_stamps_thin(
 MID_STAMPS_MISSING_SHARE_HOT = 50
 MID_STAMPS_MISSING_SHARE_QUIET = 25
 
+# Stamped middles ÷ between sleeve when missing share already spoke.
+# Strong ≥75 · thin <50 · mid % only (Mode A vs ready / breadth vs adjacent).
+MID_STAMPS_STAMPED_SHARE_STRONG = 75
+MID_STAMPS_STAMPED_SHARE_THIN = 50
+
 
 def format_scan_contentful_mid_stamps_missing_share(
     between_n: object, readable_n: object
@@ -43707,6 +43712,34 @@ def format_scan_contentful_mid_stamps_missing_share(
     if pct <= MID_STAMPS_MISSING_SHARE_QUIET:
         return f"quiet · {pct}%"
     return f"{pct}%"
+
+
+def format_scan_contentful_mid_stamps_vs_stamped(
+    between_n: object, readable_n: object
+) -> str:
+    """Stamped remainder of the between sleeve when missing share spoke.
+
+    Missing% alone hides whether any middle still has a readable clock —
+    Mode A ``vs N ready`` / breadth ``vs N adjacent`` / Screener ``vs N
+    present`` + portfolio AI speak-both-sides + xang1234 #916. Speaks only
+    when thin already qualifies (readable < between). ``vs N stamped ·
+    [strong|thin] · P%`` of stamped÷between; strong ≥75 · thin <50 · mid %
+    only; all-unstamped ``vs 0 stamped · thin · 0%``. Bool refuse. Not a
+    warn and not a gate. Callers speak it only after missing share spoke.
+    """
+    if isinstance(between_n, bool) or not isinstance(between_n, int):
+        return ""
+    if isinstance(readable_n, bool) or not isinstance(readable_n, int):
+        return ""
+    if between_n < 1 or readable_n < 0 or readable_n >= between_n:
+        return ""
+    stamped = readable_n
+    pct = int(round(100.0 * stamped / between_n))
+    if pct >= MID_STAMPS_STAMPED_SHARE_STRONG:
+        return f"vs {stamped} stamped · strong · {pct}%"
+    if pct < MID_STAMPS_STAMPED_SHARE_THIN:
+        return f"vs {stamped} stamped · thin · {pct}%"
+    return f"vs {stamped} stamped · {pct}%"
 
 
 def format_scan_contentful_newest_bit(contentful_n: object) -> str:
@@ -43896,6 +43929,15 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                                 )
                                 if mid_share:
                                     facts.append(mid_share)
+                                    # Missing% alone is not stamped remainder.
+                                    mid_vs = (
+                                        format_scan_contentful_mid_stamps_vs_stamped(
+                                            between_n,
+                                            readable_n,
+                                        )
+                                    )
+                                    if mid_vs:
+                                        facts.append(mid_vs)
                     span = format_scan_contentful_lag(
                         contentful_publish_span_sec(contentful)
                     )

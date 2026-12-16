@@ -15,6 +15,7 @@ from openbb_backend.desk import (
     format_scan_contentful_mid_clocks,
     format_scan_contentful_mid_stamps_missing_share,
     format_scan_contentful_mid_stamps_thin,
+    format_scan_contentful_mid_stamps_vs_stamped,
     format_scan_contentful_newest_bit,
     format_scan_replay_reason,
     format_scan_replay_skip_bit,
@@ -119,6 +120,38 @@ def test_format_scan_contentful_mid_stamps_missing_share_refuses_bool() -> None:
     assert format_scan_contentful_mid_stamps_missing_share(2, 1) == "hot · 50%"
     assert format_scan_contentful_mid_stamps_missing_share(3, 2) == "33%"
     assert format_scan_contentful_mid_stamps_missing_share(4, 3) == "quiet · 25%"
+
+
+def test_format_scan_contentful_mid_stamps_vs_stamped_refuses_bool() -> None:
+    """Missing% ≠ stamped remainder. Bool must not invent vs stamped."""
+    assert format_scan_contentful_mid_stamps_vs_stamped(True, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped(1, True) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped(False, False) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped(0, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped(1, 1) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped(2, 2) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped(1, 0) == (
+        "vs 0 stamped · thin · 0%"
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped(2, 0) == (
+        "vs 0 stamped · thin · 0%"
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped(2, 1) == (
+        "vs 1 stamped · 50%"
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped(3, 1) == (
+        "vs 1 stamped · thin · 33%"
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped(3, 2) == (
+        "vs 2 stamped · 67%"
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped(4, 3) == (
+        "vs 3 stamped · strong · 75%"
+    )
+    # Mid band: stamped% between thin and strong (e.g. 3 of 5 → 60%).
+    assert format_scan_contentful_mid_stamps_vs_stamped(5, 3) == (
+        "vs 3 stamped · 60%"
+    )
 
 
 def test_format_scan_contentful_mid_clocks_refuses_bool() -> None:
@@ -371,6 +404,7 @@ def test_unreadable_mid_stamp_keeps_between_without_mid_clock(
     assert "1 between first and prior" in coalesced["newest_bit"]
     assert "mid stamp missing" in coalesced["newest_bit"]
     assert "hot · 100%" in coalesced["newest_bit"]
+    assert "vs 0 stamped · thin · 0%" in coalesced["newest_bit"]
     assert "mid " not in coalesced["newest_bit"].replace("mid stamp missing", "")
     assert "mids " not in coalesced["newest_bit"]
 
@@ -404,7 +438,8 @@ def test_partial_mid_stamps_speak_thin(tmp_path: Path) -> None:
     assert coalesced["newest_bit"] == (
         "newest of 5 contentful · prior 14:00:00Z · open 18:00:00Z · +4h"
         " · first 08:00:00Z · 2 between first and prior · mid 09:00:00Z"
-        " · mid stamps thin · 1 of 2 · hot · 50% · since first +10h"
+        " · mid stamps thin · 1 of 2 · hot · 50%"
+        " · vs 1 stamped · 50% · since first +10h"
     )
 
 
