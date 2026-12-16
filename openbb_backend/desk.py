@@ -43594,6 +43594,22 @@ def format_scan_contentful_lag(seconds: object) -> str:
     return f"+{hours}h{remainder}m"
 
 
+def format_scan_contentful_between(middle_n: object) -> str:
+    """Name good publishes the first / prior / open clocks leave out.
+
+    ``newest of N`` with N≥4 still shows only three stamps. ``N between
+    first and prior`` is the count of contentful reports strictly between
+    those two files. Three or fewer stay silent (nothing sits between
+    first and prior). Bool must not become ``1 between``. Not a warn and
+    not a gate. Callers speak it only when both clocks were actually named.
+    """
+    if isinstance(middle_n, bool) or not isinstance(middle_n, int):
+        return ""
+    if middle_n < 1:
+        return ""
+    return f"{middle_n} between first and prior"
+
+
 def format_scan_contentful_newest_bit(contentful_n: object) -> str:
     """Speak when the open report is the newest of several good publishes.
 
@@ -43680,7 +43696,10 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     filename clocks (``prior 10:00:00Z · open 18:00:00Z``) and the last-step
     lag (``· +8h``) so ``+8h`` is not read as age-since-now. With three or
     more, ``first 08:00:00Z · since first +10h`` names the day's earliest
-    good scan so the last step is not read as the whole span.
+    good scan so the last step is not read as the whole span. With four or
+    more, ``N between first and prior`` counts the good publishes those
+    three clocks do not name. A missing first or prior clock drops that
+    count (do not claim a side that was not shown).
     An unreadable stamp drops only that fact. Txt-only days (no JSON twin)
     stay newest-file so legacy logs still open.
     """
@@ -43735,6 +43754,14 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                 )
                 if first_clock:
                     facts.append(first_clock)
+                    # Middles are unnamed only when both end clocks spoke.
+                    # A missing prior must not claim "between first and prior".
+                    if format_scan_contentful_clock(prior_epoch, role="prior"):
+                        between = format_scan_contentful_between(
+                            len(contentful) - 3
+                        )
+                        if between:
+                            facts.append(between)
                     span = format_scan_contentful_lag(
                         contentful_publish_span_sec(contentful)
                     )

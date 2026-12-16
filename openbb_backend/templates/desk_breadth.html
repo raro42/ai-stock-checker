@@ -628,7 +628,7 @@
       {% set newest_meta = tape_sum.newest_meta|default('quiet') %}
       <details class="newest-honesty" id="newest-honesty">
         <summary>Newest contentful <span class="meta">{{ newest_meta }}</span></summary>
-        <p class="sub">The open scan is the later of several good same-day publishes. prior and open are filename clocks (UTC). +gap is the last step from the previous good report, not age-since-now and not file mtime. When three or more are good, first is the day's earliest clock and since first is the span from that publish. Display only; not a gate.</p>
+        <p class="sub">The open scan is the later of several good same-day publishes. prior and open are filename clocks (UTC). +gap is the last step from the previous good report, not age-since-now and not file mtime. When three or more are good, first is the day's earliest clock and since first is the span from that publish. When four or more are good, N between first and prior counts the good publishes those three clocks do not name. Display only; not a gate.</p>
         <p class="weight">{{ tape_sum.newest_line }}</p>
       </details>
       {% endif %}
@@ -839,7 +839,7 @@
             {% if d.has_scan_log and d.scan_log_href %}
             <a class="day-log" href="{{ d.scan_log_href|desk_href(snap.account_id) }}">scan log</a>
             {% if d.contentful_newest %}
-            <span class="weight" id="breadth-newest-{{ d.day }}" title="Later contentful publish is the open log. prior and open are filename clocks. +gap is the last step, not age-since-now. first and since first name the day's earliest good scan when there are three or more."> · {{ d.contentful_newest }}</span>
+            <span class="weight" id="breadth-newest-{{ d.day }}" title="Later contentful publish is the open log. prior and open are filename clocks. +gap is the last step, not age-since-now. first and since first name the day's earliest good scan when there are three or more. N between first and prior counts good publishes those clocks do not name."> · {{ d.contentful_newest }}</span>
             {% endif %}
             {% if d.replay_skip %}
             <span class="weight{% if d.replay_warn %} v down{% endif %}" id="breadth-replay-{{ d.day }}" title="Same-day failed replay left out of this log"> · {{ d.replay_skip }}</span>

@@ -9,6 +9,7 @@ from pathlib import Path
 from openbb_backend.desk import (
     contentful_publish_span_sec,
     find_day_scan_archive,
+    format_scan_contentful_between,
     format_scan_contentful_clock,
     format_scan_contentful_lag,
     format_scan_contentful_newest_bit,
@@ -68,6 +69,18 @@ def test_format_scan_contentful_lag_refuses_bool_and_zero() -> None:
     assert format_scan_contentful_lag(30 * 60) == "+30m"
     assert format_scan_contentful_lag(8 * 3600) == "+8h"
     assert format_scan_contentful_lag(90 * 60) == "+1h30m"
+
+
+def test_format_scan_contentful_between_refuses_bool() -> None:
+    """Three named clocks are not the whole day. Bool must not become 1 between."""
+    assert format_scan_contentful_between(True) == ""
+    assert format_scan_contentful_between(False) == ""
+    assert format_scan_contentful_between(0) == ""
+    assert format_scan_contentful_between(-1) == ""
+    assert format_scan_contentful_between(None) == ""
+    assert format_scan_contentful_between(1.5) == ""
+    assert format_scan_contentful_between(1) == "1 between first and prior"
+    assert format_scan_contentful_between(2) == "2 between first and prior"
 
 
 def test_format_scan_replay_skip_bit_refuses_bool() -> None:
@@ -179,6 +192,66 @@ def test_three_contentful_names_first_and_span(tmp_path: Path) -> None:
     paths = sorted(arch.glob(f"opportunities_{ymd}_*.txt"))
     assert contentful_publish_span_sec(paths) == 10 * 3600
     assert contentful_publish_span_sec(paths[:2]) is None
+    assert "between" not in coalesced["newest_bit"]
+
+
+def test_four_contentful_names_middles_between_first_and_prior(
+    tmp_path: Path,
+) -> None:
+    """xang1234 #916: newest of 4 plus three clocks hides the unnamed middle."""
+    day = "2026-09-29"
+    ymd = "20260929"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    for stamp, symbol in (
+        ("080000", "AAPL"),
+        ("100000", "MSFT"),
+        ("140000", "NVDA"),
+        ("180000", "AMZN"),
+    ):
+        (arch / f"opportunities_{ymd}_{stamp}.txt").write_text(
+            f"{symbol}\n", encoding="utf-8"
+        )
+        (arch / f"opportunities_{ymd}_{stamp}.json").write_text(
+            json.dumps({"recommendations": [{"symbol": symbol}]}),
+            encoding="utf-8",
+        )
+    coalesced = scan_log_replay_coalesce(tmp_path, day)
+    assert coalesced["contentful_n"] == 4
+    assert coalesced["newest_bit"] == (
+        "newest of 4 contentful · prior 14:00:00Z · open 18:00:00Z · +4h"
+        " · first 08:00:00Z · 1 between first and prior · since first +10h"
+    )
+
+
+def test_missing_prior_clock_does_not_invent_between(tmp_path: Path) -> None:
+    """Do not say between first and prior when the prior stamp was not shown."""
+    day = "2026-09-30"
+    ymd = "20260930"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    for stamp, symbol in (
+        ("080000", "AAPL"),
+        ("100000", "MSFT"),
+        ("180000", "AMZN"),
+    ):
+        (arch / f"opportunities_{ymd}_{stamp}.txt").write_text(
+            f"{symbol}\n", encoding="utf-8"
+        )
+        (arch / f"opportunities_{ymd}_{stamp}.json").write_text(
+            json.dumps({"recommendations": [{"symbol": symbol}]}),
+            encoding="utf-8",
+        )
+    # Sorts between 100000 and 180000, so it is prior, and the stamp is not 6 digits.
+    (arch / f"opportunities_{ymd}_12.txt").write_text("MID\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_12.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    coalesced = scan_log_replay_coalesce(tmp_path, day)
+    assert coalesced["contentful_n"] == 4
+    assert "between" not in coalesced["newest_bit"]
+    assert "prior " not in coalesced["newest_bit"]
+    assert "first 08:00:00Z" in coalesced["newest_bit"]
 
 
 def test_unreadable_first_stamp_does_not_invent_span(tmp_path: Path) -> None:
