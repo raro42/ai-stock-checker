@@ -606,6 +606,15 @@
         <p class="weight{% if chop_warn %} warn{% endif %}">{{ tape_sum.chop_line }}</p>
       </details>
       {% endif %}
+      {% if tape_sum.gap_ready and tape_sum.gap_line %}
+      {% set gap_warn = tape_sum.gap_warn|default(false) %}
+      {% set gap_meta = tape_sum.gap_meta|default('quiet') %}
+      <details class="gap-honesty{% if gap_warn %} warn{% endif %}" id="gap-honesty"{% if gap_warn %} open{% endif %}>
+        <summary>History gaps <span class="meta">{{ gap_meta }}</span></summary>
+        <p class="sub">Weekday sessions missing between stored scan days — not a no-change day. Display only; not a gate.</p>
+        <p class="weight{% if gap_warn %} warn{% endif %}">{{ tape_sum.gap_line }}</p>
+      </details>
+      {% endif %}
     </div>
     <div>
       <span class="k">Stock batch A/D</span>

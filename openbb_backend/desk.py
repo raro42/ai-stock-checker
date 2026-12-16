@@ -44388,6 +44388,67 @@ def breadth_history_gap_vs_adjacent_delta_suffix(
     return " · " + " · ".join(parts)
 
 
+def format_breadth_history_gap_line(history_gaps: Any, neighbor_n: Any) -> str:
+    """History-gap cascade for the details fold (display only; not a gate).
+
+    The same bits the tape summary used to append to its primary line.
+    Bool / non-finite gap counts stay silent — ``True→1`` must not invent
+    ``history gaps · 1``. A zero gap count stays silent.
+    """
+    from stock_checker.technical_indicators import coerce_nonneg_int
+
+    gaps = coerce_nonneg_int(history_gaps)
+    if gaps is None or int(gaps) <= 0:
+        return ""
+    bit = f"history gaps · {int(gaps)}"
+    bit += breadth_history_gap_share_suffix(history_gaps, neighbor_n)
+    bit += breadth_history_gap_adjacent_share_suffix(history_gaps, neighbor_n)
+    _pct, gap_sev, _share_warn = breadth_history_gap_share(
+        history_gaps, neighbor_n
+    )
+    _n, _adj_pct, adj_sev, _adj_warn = breadth_history_gap_adjacent_share(
+        history_gaps, neighbor_n
+    )
+    bit += breadth_history_gap_vs_adjacent_lean_suffix(gap_sev, adj_sev)
+    bit += breadth_history_gap_vs_adjacent_delta_suffix(
+        history_gaps, neighbor_n
+    )
+    return bit
+
+
+def breadth_history_gap_fold_meta(
+    history_gaps: Any,
+    neighbor_n: Any,
+    *,
+    share_warn: bool = False,
+    adjacent_warn: bool = False,
+    lean_warn: bool = False,
+    delta_warn: bool = False,
+    share_severity: str = "",
+) -> tuple[str, bool]:
+    """Summary chip for the history-gap fold. Warn opens it.
+
+    Hot share leads the chip as ``hot``. Any other warn (thin adjacent,
+    clash, adverse Δ) speaks ``warn``. Calm quiet/mid stays closed.
+    Flags must be exactly ``True`` — ``bool("true")`` must not open the fold.
+    Display only; not a gate.
+    """
+    if not format_breadth_history_gap_line(history_gaps, neighbor_n):
+        return "", False
+    warn = (
+        share_warn is True
+        or adjacent_warn is True
+        or lean_warn is True
+        or delta_warn is True
+    )
+    sev = share_severity.strip().casefold() if isinstance(share_severity, str) else ""
+    if warn:
+        return ("hot" if sev == "hot" else "warn"), True
+    if sev in {"hot", "quiet"}:
+        return sev, False
+    return "quiet", False
+
+
 def breadth_prev_tape_label(
     rows: list[dict[str, Any]],
     *,
@@ -46001,19 +46062,17 @@ def build_breadth_tape_summary(
         adj_pct,
         delta_lead=gap_vs_adj_delta_lead,
     )
-    if history_gaps > 0:
-        gap_bit = f"history gaps · {history_gaps}"
-        gap_bit += breadth_history_gap_share_suffix(history_gaps, neighbor_n)
-        gap_bit += breadth_history_gap_adjacent_share_suffix(
-            history_gaps, neighbor_n
-        )
-        gap_bit += breadth_history_gap_vs_adjacent_lean_suffix(
-            gap_share_sev, adj_sev
-        )
-        gap_bit += breadth_history_gap_vs_adjacent_delta_suffix(
-            history_gaps, neighbor_n
-        )
-        bits.append(gap_bit)
+    # History-gap cascade lives on gap_line (details), not the primary line.
+    gap_line = format_breadth_history_gap_line(history_gaps, neighbor_n)
+    gap_meta, gap_warn = breadth_history_gap_fold_meta(
+        history_gaps,
+        neighbor_n,
+        share_warn=gap_share_warn is True,
+        adjacent_warn=adj_warn is True,
+        lean_warn=gap_vs_adj_lean_warn is True,
+        delta_warn=gap_vs_adj_lean_vs_delta_warn is True,
+        share_severity=gap_share_sev if isinstance(gap_share_sev, str) else "",
+    )
     # Distribution bits live on chop_line (Breadth details), not primary line.
     chop_bits = format_flip_run_chop_bits(
         flip_streak=flip_streak,
@@ -46105,6 +46164,10 @@ def build_breadth_tape_summary(
         "flip_stdev_streak": flip_stdev_streak,
         "flip_cv_streak": flip_cv_streak,
         "flip_run_n": flip_run_n,
+        "gap_line": gap_line,
+        "gap_ready": bool(gap_line),
+        "gap_meta": gap_meta if gap_line else "",
+        "gap_warn": bool(gap_warn) if gap_line else False,
         "chop_line": " · ".join(chop_bits),
         "chop_ready": bool(chop_bits),
         "chop_meta": chop_meta if chop_bits else "",
@@ -46370,6 +46433,11 @@ def build_breadth_glance(
         "chop_ready": False,
         "chop_meta": "",
         "chop_warn": False,
+        # History-gap cascade stays off the clipped line (Breadth gap fold).
+        "gap_line": "",
+        "gap_ready": False,
+        "gap_meta": "",
+        "gap_warn": False,
     }
     if not isinstance(pulse, dict):
         return empty
@@ -46698,6 +46766,24 @@ def build_breadth_glance(
         flip_stdev_streak=flip_stdev_streak,
         flip_cv_streak=flip_cv_streak,
     )
+    # Same fold the tape summary speaks — a non-string cannot invent a gap.
+    gap_line = ""
+    gap_meta = ""
+    gap_warn = False
+    if isinstance(tape_rate_sum, dict):
+        raw_gap = tape_rate_sum.get("gap_line")
+        if isinstance(raw_gap, str):
+            gap_line = raw_gap.strip()
+        raw_meta = tape_rate_sum.get("gap_meta")
+        if isinstance(raw_meta, str):
+            gap_meta = raw_meta.strip()
+        gap_warn = tape_rate_sum.get("gap_warn") is True
+    gap_ready = bool(gap_line)
+    if gap_ready and not gap_meta:
+        gap_meta = "quiet"
+    if not gap_ready:
+        gap_meta = ""
+        gap_warn = False
     # StockBee confirm/density last (before coverage) so days-since stay visible.
     if confirm_rate is not None and thrust_n > 0:
         parts.append(f"confirm {confirm_rate:.0f}% ({confirmed_n}/{thrust_n})")
@@ -46818,6 +46904,10 @@ def build_breadth_glance(
         "chop_ready": bool(chop_bits),
         "chop_meta": chop_meta if chop_bits else "",
         "chop_warn": bool(chop_warn) if chop_bits else False,
+        "gap_line": gap_line,
+        "gap_ready": gap_ready,
+        "gap_meta": gap_meta,
+        "gap_warn": gap_warn,
     }
 
 

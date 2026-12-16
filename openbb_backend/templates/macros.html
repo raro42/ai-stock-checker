@@ -30,6 +30,15 @@
     <p class="weight{% if chop_warn %} warn{% endif %}">{{ glance.chop_line }}</p>
   </details>
   {% endif %}
+  {% if glance.gap_ready and glance.gap_line %}
+  {% set gap_warn = glance.gap_warn|default(false) %}
+  {% set gap_meta = glance.gap_meta|default('quiet') %}
+  <details class="gap-honesty{% if gap_warn %} warn{% endif %}"{% if gap_warn %} open{% endif %}>
+    <summary>History gaps <span class="meta">{{ gap_meta }}</span></summary>
+    <p class="sub">Weekday sessions missing between stored scan days — not a no-change day. Display only; not a gate.</p>
+    <p class="weight{% if gap_warn %} warn{% endif %}">{{ glance.gap_line }}</p>
+  </details>
+  {% endif %}
   <p class="sub">{{ sub }}</p>
 </section>
 {% endif %}

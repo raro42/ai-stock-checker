@@ -1601,10 +1601,40 @@
       chop.appendChild(chopWeight);
       wrap.appendChild(chop);
     }
+    // Tape summary already folds history gaps. The clipped line must not hide them.
+    var gapLine =
+      typeof glance.gap_line === "string" ? glance.gap_line : "";
+    if (glance.gap_ready === true && gapLine) {
+      var gapWarn = glance.gap_warn === true;
+      var gapMeta =
+        typeof glance.gap_meta === "string" && glance.gap_meta
+          ? glance.gap_meta
+          : "quiet";
+      var gap = document.createElement("details");
+      gap.className = "gap-honesty" + (gapWarn ? " warn" : "");
+      if (gapWarn) gap.open = true;
+      var gapSummary = document.createElement("summary");
+      gapSummary.appendChild(document.createTextNode("History gaps "));
+      var gapMetaEl = document.createElement("span");
+      gapMetaEl.className = "meta";
+      gapMetaEl.textContent = gapMeta;
+      gapSummary.appendChild(gapMetaEl);
+      gap.appendChild(gapSummary);
+      var gapNote = document.createElement("p");
+      gapNote.className = "sub";
+      gapNote.textContent =
+        "Weekday sessions missing between stored scan days — not a no-change day. Display only; not a gate.";
+      gap.appendChild(gapNote);
+      var gapWeight = document.createElement("p");
+      gapWeight.className = "weight" + (gapWarn ? " warn" : "");
+      gapWeight.textContent = gapLine;
+      gap.appendChild(gapWeight);
+      wrap.appendChild(gap);
+    }
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Scan-list estimate A/D + near-high (priced counts) — not full-universe. Flip-run max/avg/σ sits under chop. Display only, not a gate.";
+      "Scan-list estimate A/D + near-high (priced counts) — not full-universe. Flip-run max/avg/σ sits under chop. History gaps sit under gaps. Display only, not a gate.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

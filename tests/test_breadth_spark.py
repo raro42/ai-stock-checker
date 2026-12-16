@@ -22,6 +22,7 @@ from openbb_backend.desk import (
     breadth_history_gap_adjacent_share,
     breadth_history_gap_adjacent_share_suffix,
     breadth_history_gap_count,
+    breadth_history_gap_fold_meta,
     breadth_history_gap_share,
     breadth_history_gap_share_suffix,
     breadth_history_gap_vs_adjacent_delta,
@@ -43,6 +44,7 @@ from openbb_backend.desk import (
     breadth_risk_off_streak,
     build_breadth_day_meta,
     breadth_tape_flip_cv_streak,
+    format_breadth_history_gap_line,
     format_flip_run_chop_bits,
     breadth_tape_flip_max_streak,
     breadth_tape_flip_mean_streak,
@@ -356,7 +358,11 @@ def test_breadth_session_adjacent_and_history_gaps():
     assert (
         "history gaps · 1 · hot · 100% · vs 0 adjacent · thin · 0%"
         " · gaps vs adjacent align · hot|thin"
-    ) in s["line"]
+    ) in s["gap_line"]
+    assert "history gaps" not in s["line"]
+    assert s["gap_ready"] is True
+    assert s["gap_warn"] is True
+    assert s["gap_meta"] == "hot"
     assert "flipped" not in s["line"]
     assert breadth_tape_flip_streak(gapped) == 0
     assert breadth_days_since_tape_flip(gapped) is None
@@ -396,8 +402,12 @@ def test_breadth_history_gap_share():
     assert s["history_gaps_adjacent_share_pct"] == 67.0
     assert s["history_gaps_adjacent_share_severity"] == ""
     assert s["history_gaps_vs_adjacent_lean"] == ""
-    assert "history gaps · 1 · 33% · vs 2 adjacent · 67%" in s["line"]
-    assert "gaps vs adjacent" not in s["line"]
+    assert "history gaps · 1 · 33% · vs 2 adjacent · 67%" in s["gap_line"]
+    assert "history gaps" not in s["line"]
+    assert "gaps vs adjacent" not in s["gap_line"]
+    assert s["gap_ready"] is True
+    assert s["gap_warn"] is False
+    assert s["gap_meta"] == "quiet"
     # Continuous neighbors stay quiet on the gap bit.
     cont = build_breadth_tape_summary(
         [
@@ -410,6 +420,10 @@ def test_breadth_history_gap_share():
     assert cont["history_gaps_share_pct"] is None
     assert cont["history_gaps_adjacent_n"] is None
     assert "history gaps" not in cont["line"]
+    assert cont["gap_ready"] is False
+    assert cont["gap_line"] == ""
+    assert format_breadth_history_gap_line(True, 4) == ""
+    assert breadth_history_gap_fold_meta(True, 4, share_warn=True) == ("", False)
 
 
 def test_breadth_history_gap_adjacent_share():
@@ -477,7 +491,10 @@ def test_breadth_history_gap_vs_adjacent_lean():
     assert s["history_gaps_adjacent_share_severity"] == "strong"
     assert s["history_gaps_vs_adjacent_lean"] == "gaps vs adjacent align · quiet|strong"
     assert s["history_gaps_vs_adjacent_lean_warn"] is False
-    assert "gaps vs adjacent align · quiet|strong" in s["line"]
+    assert "gaps vs adjacent align · quiet|strong" in s["gap_line"]
+    assert "history gaps" not in s["line"]
+    assert s["gap_meta"] == "quiet"
+    assert s["gap_warn"] is False
 
 
 def test_breadth_history_gap_vs_adjacent_delta():
@@ -603,11 +620,13 @@ def test_breadth_history_gap_vs_adjacent_delta():
     assert s["history_gaps_vs_adjacent_delta_lead_size"] == 3.0
     assert s["history_gaps_vs_adjacent_delta_lead_size_louder_pct"] == 75.0
     assert s["history_gaps_vs_adjacent_delta_lead_size_quieter_pct"] == 25.0
-    assert "Δ wide · -50pp" in s["line"]
-    assert "lean vs Δ align · wide" in s["line"]
-    assert "Δ lead · adjacent" in s["line"]
-    assert "Δ lead size · 3×" in s["line"]
-    assert "Δ lead size sides · adjacent 75% · gaps 25%" in s["line"]
+    assert "Δ wide · -50pp" in s["gap_line"]
+    assert "lean vs Δ align · wide" in s["gap_line"]
+    assert "Δ lead · adjacent" in s["gap_line"]
+    assert "Δ lead size · 3×" in s["gap_line"]
+    assert "Δ lead size sides · adjacent 75% · gaps 25%" in s["gap_line"]
+    assert "history gaps" not in s["line"]
+    assert s["gap_warn"] is False
     # Hot|thin tape: 3 gaps among 4 neighbors (Mon skips Fri→Tue? use gaps).
     hot_thin = [
         {"day": "2026-09-01", "tape_label": "risk-on"},
@@ -628,10 +647,45 @@ def test_breadth_history_gap_vs_adjacent_delta():
     assert h["history_gaps_vs_adjacent_lean_vs_delta_warn"] is True
     assert h["history_gaps_vs_adjacent_delta_lead"] == "gaps"
     assert h["history_gaps_vs_adjacent_delta_lead_size"] == 3.0
-    assert "Δ wide · +50pp" in h["line"]
-    assert "Δ lead · gaps" in h["line"]
-    assert "Δ lead size · 3×" in h["line"]
-    assert "Δ lead size sides · gaps 75% · adjacent 25%" in h["line"]
+    assert "Δ wide · +50pp" in h["gap_line"]
+    assert "Δ lead · gaps" in h["gap_line"]
+    assert "Δ lead size · 3×" in h["gap_line"]
+    assert "Δ lead size sides · gaps 75% · adjacent 25%" in h["gap_line"]
+    assert "history gaps" not in h["line"]
+    assert h["gap_warn"] is True
+    assert h["gap_meta"] == "hot"
+
+
+def test_breadth_glance_history_gap_fold_off_line():
+    """Shared glance parks the tape gap cascade off the clipped line."""
+    base = {
+        "crypto_n": 4,
+        "crypto_up": 3,
+        "crypto_down": 1,
+        "stock_scan_n": 10,
+        "stock_scan_up": 6,
+        "stock_scan_down": 4,
+    }
+    hist = [
+        {**base, "day": "2026-09-01", "tape_label": "risk-on"},
+        {**base, "day": "2026-09-03", "tape_label": "risk-off"},
+    ]
+    g = build_breadth_glance(hist[-1], history=hist)
+    assert g["ready"] is True
+    assert g["gap_ready"] is True
+    assert g["gap_line"].startswith("history gaps · 1")
+    assert "history gaps" not in g["line"]
+    assert g["gap_warn"] is True
+    assert g["gap_meta"] == "hot"
+    quiet = build_breadth_glance(
+        hist[-1],
+        history=[
+            {**base, "day": "2026-09-02", "tape_label": "risk-on"},
+            {**base, "day": "2026-09-03", "tape_label": "risk-off"},
+        ],
+    )
+    assert quiet["gap_ready"] is False
+    assert quiet["gap_line"] == ""
 
 
 def test_breadth_prev_tape_label():
@@ -2587,6 +2641,9 @@ def test_breadth_glance_empty_when_no_scan():
     assert empty["chop_ready"] is False
     assert empty["chop_line"] == ""
     assert empty["chop_warn"] is False
+    assert empty["gap_ready"] is False
+    assert empty["gap_line"] == ""
+    assert empty["gap_warn"] is False
     assert build_breadth_glance({})["ready"] is False
     assert build_breadth_glance({"crypto_n": 0, "stock_scan_n": 0})["ready"] is False
 

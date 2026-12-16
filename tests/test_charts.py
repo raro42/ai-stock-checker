@@ -4627,6 +4627,46 @@ def test_charts_js_breadth_chop_fold() -> None:
     assert "Flip-run chop" in macro_block
 
 
+def test_charts_js_breadth_history_gap_fold() -> None:
+    """Charts breadth line must fold history gaps the Breadth tape already shows."""
+    js = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "charts.js"
+    ).read_text(encoding="utf-8")
+    start = js.index("function renderBreadthGlance")
+    block = js[start : js.index("function renderScreenerCountsGlance")]
+    assert 'typeof glance.gap_line === "string"' in block
+    assert "glance.gap_ready === true" in block
+    assert "glance.gap_warn === true" in block
+    assert "gap-honesty" in block
+    assert "History gaps " in block
+    assert "String(glance.gap_line)" not in block
+    assert block.index("chop-honesty") < block.index("gap-honesty")
+    assert block.index("gap-honesty") < block.index('sub.className = "sub"')
+    macros = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "templates"
+        / "macros.html"
+    ).read_text(encoding="utf-8")
+    macro = macros.index("{% macro breadth_glance")
+    macro_block = macros[macro : macros.index("{%- endmacro %}", macro)]
+    assert 'class="gap-honesty' in macro_block
+    assert "History gaps" in macro_block
+    breadth = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "templates"
+        / "desk_breadth.html"
+    ).read_text(encoding="utf-8")
+    assert 'class="gap-honesty' in breadth
+    assert 'id="gap-honesty"' in breadth
+    css = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "desk.css"
+    ).read_text(encoding="utf-8")
+    assert ".gap-honesty" in css
+    assert ".gap-honesty.warn" in css
+
+
 def test_charts_js_postmortem_unmatched_lean_fold() -> None:
     """Charts Exit line must fold unmatched lean the desk macros already show."""
     js = (
