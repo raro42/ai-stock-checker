@@ -7,6 +7,7 @@ from pathlib import Path
 
 from openbb_backend.desk import (
     find_day_scan_archive,
+    format_scan_contentful_newest_bit,
     format_scan_replay_reason,
     format_scan_replay_skip_bit,
     scan_log_replay_coalesce,
@@ -15,6 +16,13 @@ from openbb_backend.desk import (
 
 def _content_json() -> str:
     return json.dumps({"recommendations": [{"symbol": "AAPL"}]})
+
+
+def test_format_scan_contentful_newest_bit_refuses_bool() -> None:
+    assert format_scan_contentful_newest_bit(True) == ""
+    assert format_scan_contentful_newest_bit(1) == ""
+    assert format_scan_contentful_newest_bit(0) == ""
+    assert format_scan_contentful_newest_bit(2) == "newest of 2 contentful"
 
 
 def test_format_scan_replay_skip_bit_refuses_bool() -> None:
@@ -65,6 +73,37 @@ def test_find_day_scan_archive_keeps_contentful_over_later_empty(
     assert coalesced["kept_contentful"] is True
     assert coalesced["failed_n"] == 1
     assert coalesced["reason"] == "empty"
+    assert coalesced["bit"] == "replay skip · 1 failed · empty"
+    assert coalesced["warn"] is True
+
+
+def test_later_contentful_stays_the_open_report(tmp_path: Path) -> None:
+    """xang1234 #916: a second good publish must not freeze on the first."""
+    day = "2026-09-25"
+    ymd = "20260925"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / f"opportunities_{ymd}_100000.txt").write_text(
+        "EARLY CANON\n", encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_100000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    late = arch / f"opportunities_{ymd}_180000.txt"
+    late.write_text("LATER CANON\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_180000.json").write_text(
+        json.dumps({"recommendations": [{"symbol": "MSFT"}]}),
+        encoding="utf-8",
+    )
+    (arch / f"opportunities_{ymd}_140000.txt").write_text(
+        "QUIET MID\n", encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_140000.json").write_text("{}", encoding="utf-8")
+
+    coalesced = scan_log_replay_coalesce(tmp_path, day)
+    assert coalesced["path"] == late
+    assert coalesced["contentful_n"] == 2
+    assert coalesced["newest_bit"] == "newest of 2 contentful"
     assert coalesced["bit"] == "replay skip · 1 failed · empty"
     assert coalesced["warn"] is True
 
@@ -168,6 +207,7 @@ def test_annotate_scan_history_stamps_replay_skip(tmp_path: Path) -> None:
     assert rows[0]["archive_file"] == f"opportunities_{ymd}_120000.txt"
     assert rows[0]["replay_skip"] == "replay skip · 1 failed · empty"
     assert rows[0]["replay_warn"] is True
+    assert rows[0]["contentful_newest"] == ""
 
     quiet = _annotate_scan_history(tmp_path, [{"day": "2026-01-01"}])
     assert quiet[0]["has_scan_log"] is False
@@ -322,3 +362,114 @@ def test_scan_log_page_shows_replay_skip(tmp_path: Path, monkeypatch) -> None:
     assert "scan-log-replay-h" in page.text
     assert "replay skip · 1 failed · damaged" in page.text
     assert "opportunities_20260920_120000.txt" in page.text
+    assert "scan-log-newest-h" not in page.text
+
+
+def test_scan_log_page_names_newer_contentful(tmp_path: Path, monkeypatch) -> None:
+    """The open file is the later good publish, and the header says so."""
+    day = "2026-09-25"
+    ymd = day.replace("-", "")
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.001,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / f"opportunities_{ymd}_100000.txt").write_text(
+        "EARLY CANON ONLY\n", encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_100000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_180000.txt").write_text(
+        "LATER CANON ONLY\n", encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_180000.json").write_text(
+        json.dumps({"recommendations": [{"symbol": "MSFT"}]}),
+        encoding="utf-8",
+    )
+
+    import openbb_backend.main as backend
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    from starlette.testclient import TestClient
+
+    page = TestClient(backend.app).get(f"/desk/scan-log/{day}")
+    assert page.status_code == 200
+    assert "LATER CANON ONLY" in page.text
+    assert "EARLY CANON ONLY" not in page.text
+    assert "scan-log-newest-h" in page.text
+    assert "newest of 2 contentful" in page.text
+    assert f"opportunities_{ymd}_180000.txt" in page.text
+
+
+def test_breadth_recent_day_names_newer_contentful(
+    tmp_path: Path, monkeypatch
+) -> None:
+    day = "2026-09-25"
+    ymd = day.replace("-", "")
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.001,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / f"opportunities_{ymd}_100000.txt").write_text(
+        "EARLY CANON\n", encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_100000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_180000.txt").write_text(
+        "LATER CANON\n", encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_180000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps(
+            [
+                {
+                    "day": day,
+                    "crypto_up": 1,
+                    "crypto_down": 0,
+                    "crypto_avg_chg": 1.0,
+                    "crypto_big_movers": 0,
+                    "stock_within_5pct_high": 0,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    import openbb_backend.main as backend
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    from starlette.testclient import TestClient
+
+    page = TestClient(backend.app).get("/desk/breadth")
+    assert page.status_code == 200
+    assert f'id="breadth-newest-{day}"' in page.text
+    assert "newest of 2 contentful" in page.text

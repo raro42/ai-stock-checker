@@ -1221,6 +1221,11 @@ def desk_scan_log(request: Request, day: str):
             "archive_file": path.name,
             "replay_skip": str(coalesced.get("bit") or ""),
             "replay_warn": bool(coalesced.get("warn")),
+            "contentful_newest": (
+                coalesced.get("newest_bit")
+                if isinstance(coalesced.get("newest_bit"), str)
+                else ""
+            ),
             "body": body,
             "page": {
                 "screen": "breadth",

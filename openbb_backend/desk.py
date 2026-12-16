@@ -43490,6 +43490,22 @@ def format_scan_replay_reason(codes: object) -> str:
     return " · ".join(f"{name} {count}" for name, count in ranked)
 
 
+def format_scan_contentful_newest_bit(contentful_n: object) -> str:
+    """Speak when the open report is the newest of several good publishes.
+
+    xang1234 #916: a later distinct publish from the same source must not
+    disappear into the first. ``newest of N contentful`` when N≥2 so the
+    open file is not read as the only good scan. One contentful stays
+    silent. Bool ``True`` must not invent a count of 1. Not a warn and
+    not a gate.
+    """
+    if isinstance(contentful_n, bool) or not isinstance(contentful_n, int):
+        return ""
+    if contentful_n < 2:
+        return ""
+    return f"newest of {contentful_n} contentful"
+
+
 def format_scan_replay_skip_bit(
     failed_n: object,
     *,
@@ -43552,16 +43568,21 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     xang1234 #913 coalesce: key evidence by the JSON twin and keep the
     newest contentful report instead of a later empty or damaged replay.
     xang1234 #915: the bit names the failure class (empty, damaged, blank,
-    unkeyed) so a lump ``N failed`` is not the only fact. Txt-only days
-    (no JSON twin) stay newest-file so legacy logs still open.
+    unkeyed) so a lump ``N failed`` is not the only fact.
+    xang1234 #916: when several keyed reports are contentful, the newest
+    stays the open page (``newest_bit``) so an earlier good publish is
+    not the only one a friend can see. Txt-only days (no JSON twin) stay
+    newest-file so legacy logs still open.
     """
     files = _day_scan_txts(data_dir, day)
     empty: dict[str, Any] = {
         "path": None,
         "failed_n": 0,
         "kept_contentful": False,
+        "contentful_n": 0,
         "reason": "",
         "bit": "",
+        "newest_bit": "",
         "warn": False,
     }
     if not files:
@@ -43580,12 +43601,16 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     bit = format_scan_replay_skip_bit(
         failed_n, kept_contentful=kept, reason=reason
     )
+    contentful_n = len(contentful)
+    newest_bit = format_scan_contentful_newest_bit(contentful_n)
     return {
         "path": chosen,
         "failed_n": failed_n,
         "kept_contentful": kept,
+        "contentful_n": contentful_n,
         "reason": reason,
         "bit": bit,
+        "newest_bit": newest_bit,
         "warn": bool(bit),
     }
 
@@ -46311,6 +46336,9 @@ def _annotate_scan_history(
         row["replay_warn"] = (
             coalesced.get("warn") is True and bool(row["replay_skip"])
         )
+        # Calm file-identity. A bool cannot invent "newest of 1".
+        newest = coalesced.get("newest_bit")
+        row["contentful_newest"] = newest if isinstance(newest, str) else ""
         crypto_n = _breadth_count(row.get("crypto_n"))
         if crypto_n <= 0:
             # Legacy daily rows often omit crypto_n — infer from A/D counts.
