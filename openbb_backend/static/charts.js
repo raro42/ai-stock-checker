@@ -1571,10 +1571,40 @@
     link.textContent = "Full breadth →";
     line.appendChild(link);
     wrap.appendChild(line);
+    // Breadth tape already folds max/avg/σ. The clipped line must not hide it.
+    var chopLine =
+      typeof glance.chop_line === "string" ? glance.chop_line : "";
+    if (glance.chop_ready === true && chopLine) {
+      var chopWarn = glance.chop_warn === true;
+      var chopMeta =
+        typeof glance.chop_meta === "string" && glance.chop_meta
+          ? glance.chop_meta
+          : "quiet";
+      var chop = document.createElement("details");
+      chop.className = "chop-honesty" + (chopWarn ? " warn" : "");
+      if (chopWarn) chop.open = true;
+      var chopSummary = document.createElement("summary");
+      chopSummary.appendChild(document.createTextNode("Flip-run chop "));
+      var chopMetaEl = document.createElement("span");
+      chopMetaEl.className = "meta";
+      chopMetaEl.textContent = chopMeta;
+      chopSummary.appendChild(chopMetaEl);
+      chop.appendChild(chopSummary);
+      var chopNote = document.createElement("p");
+      chopNote.className = "sub";
+      chopNote.textContent =
+        "StockBee storm-size distribution — scan-list only; display only; not a gate.";
+      chop.appendChild(chopNote);
+      var chopWeight = document.createElement("p");
+      chopWeight.className = "weight" + (chopWarn ? " warn" : "");
+      chopWeight.textContent = chopLine;
+      chop.appendChild(chopWeight);
+      wrap.appendChild(chop);
+    }
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Scan-list estimate A/D + near-high (priced counts) — not full-universe; display only, not a gate.";
+      "Scan-list estimate A/D + near-high (priced counts) — not full-universe. Flip-run max/avg/σ sits under chop. Display only, not a gate.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

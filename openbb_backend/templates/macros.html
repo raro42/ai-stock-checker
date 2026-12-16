@@ -21,6 +21,15 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <a class="breadth-glance-link" href="{{ '/desk/breadth'|desk_href(snap.account_id) }}">Full breadth →</a>
   </p>
+  {% if glance.chop_ready and glance.chop_line %}
+  {% set chop_warn = glance.chop_warn|default(false) %}
+  {% set chop_meta = glance.chop_meta|default('quiet') %}
+  <details class="chop-honesty{% if chop_warn %} warn{% endif %}"{% if chop_warn %} open{% endif %}>
+    <summary>Flip-run chop <span class="meta">{{ chop_meta }}</span></summary>
+    <p class="sub">StockBee storm-size distribution — scan-list only; display only; not a gate.</p>
+    <p class="weight{% if chop_warn %} warn{% endif %}">{{ glance.chop_line }}</p>
+  </details>
+  {% endif %}
   <p class="sub">{{ sub }}</p>
 </section>
 {% endif %}

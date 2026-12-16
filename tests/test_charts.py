@@ -4600,6 +4600,33 @@ def test_charts_js_screener_weight_lean_fold() -> None:
     assert ".screener-counts-glance .screener-weight-lean-body" in css
 
 
+def test_charts_js_breadth_chop_fold() -> None:
+    """Charts breadth line must fold flip-run chop the Breadth tape already shows."""
+    js = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "charts.js"
+    ).read_text(encoding="utf-8")
+    start = js.index("function renderBreadthGlance")
+    block = js[start : js.index("function renderScreenerCountsGlance")]
+    assert 'typeof glance.chop_line === "string"' in block
+    assert "glance.chop_ready === true" in block
+    assert "glance.chop_warn === true" in block
+    assert "chop-honesty" in block
+    assert "Flip-run chop " in block
+    assert "String(glance.chop_line)" not in block
+    assert block.index("breadth-glance-line") < block.index("chop-honesty")
+    assert block.index("chop-honesty") < block.index('sub.className = "sub"')
+    macros = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "templates"
+        / "macros.html"
+    ).read_text(encoding="utf-8")
+    macro = macros.index("{% macro breadth_glance")
+    macro_block = macros[macro : macros.index("{%- endmacro %}", macro)]
+    assert 'class="chop-honesty' in macro_block
+    assert "Flip-run chop" in macro_block
+
+
 def test_charts_js_postmortem_unmatched_lean_fold() -> None:
     """Charts Exit line must fold unmatched lean the desk macros already show."""
     js = (

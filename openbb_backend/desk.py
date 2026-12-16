@@ -46249,6 +46249,11 @@ def build_breadth_glance(
         "meta_bit": "",
         "run_covers_day": None,
         "meta_scan_day": "",
+        # Flip-run max/avg/σ stay off the clipped line (Breadth chop fold).
+        "chop_line": "",
+        "chop_ready": False,
+        "chop_meta": "",
+        "chop_warn": False,
     }
     if not isinstance(pulse, dict):
         return empty
@@ -46560,7 +46565,23 @@ def build_breadth_glance(
         and days_since_tape_flip > 0
     ):
         parts.append(f"{days_since_tape_flip}d since flip")
-    # Flip-run distribution (max/avg/med/min/σ/CV) stays on Breadth chop details.
+    # Flip-run distribution (max/avg/med/min/σ/CV) stays on the chop fold,
+    # not this clipped line — Charts + the shared glance reuse the same bits.
+    chop_bits = format_flip_run_chop_bits(
+        flip_streak=flip_streak,
+        flip_max_streak=flip_max_streak,
+        flip_min_streak=flip_min_streak,
+        flip_mean_streak=flip_mean_streak,
+        flip_median_streak=flip_median_streak,
+        flip_stdev_streak=flip_stdev_streak,
+        flip_cv_streak=flip_cv_streak,
+        flip_run_n=flip_run_n,
+    )
+    chop_meta, chop_warn = breadth_chop_fold_meta(
+        chop_bits,
+        flip_stdev_streak=flip_stdev_streak,
+        flip_cv_streak=flip_cv_streak,
+    )
     # StockBee confirm/density last (before coverage) so days-since stay visible.
     if confirm_rate is not None and thrust_n > 0:
         parts.append(f"confirm {confirm_rate:.0f}% ({confirmed_n}/{thrust_n})")
@@ -46677,6 +46698,10 @@ def build_breadth_glance(
         "meta_bit": meta_bit,
         "run_covers_day": run_covers_day,
         "meta_scan_day": meta_scan_day,
+        "chop_line": " · ".join(chop_bits),
+        "chop_ready": bool(chop_bits),
+        "chop_meta": chop_meta if chop_bits else "",
+        "chop_warn": bool(chop_warn) if chop_bits else False,
     }
 
 

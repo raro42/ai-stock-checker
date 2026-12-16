@@ -1975,6 +1975,10 @@ def test_breadth_glance_flip_max_streak_from_history():
     assert g["flip_max_streak"] == 2
     assert "max flip 2" not in g["line"]
     assert "flip streak" not in g["line"]
+    assert g["chop_ready"] is True
+    assert g["chop_line"] == "max flip 2"
+    assert g["chop_warn"] is False
+    assert "max" in g["chop_meta"]
     assert format_flip_run_chop_bits(
         flip_streak=g["flip_streak"],
         flip_max_streak=g["flip_max_streak"],
@@ -2012,6 +2016,7 @@ def test_breadth_glance_flip_mean_streak_from_history():
     assert g["flip_max_streak"] == 3
     assert "avg flip 2.0 (2 runs)" not in g["line"]
     assert "max flip 3" not in g["line"]
+    assert g["chop_ready"] is True
     chop = " · ".join(
         format_flip_run_chop_bits(
             flip_streak=g["flip_streak"],
@@ -2024,6 +2029,7 @@ def test_breadth_glance_flip_mean_streak_from_history():
             flip_run_n=g["flip_run_n"],
         )
     )
+    assert g["chop_line"] == chop
     assert "avg flip 2.0 (2 runs)" in chop
     assert "max flip 3" in chop
 
@@ -2576,7 +2582,11 @@ def test_breadth_glance_confirmed_thrust_from_history():
 
 
 def test_breadth_glance_empty_when_no_scan():
-    assert build_breadth_glance(None)["ready"] is False
+    empty = build_breadth_glance(None)
+    assert empty["ready"] is False
+    assert empty["chop_ready"] is False
+    assert empty["chop_line"] == ""
+    assert empty["chop_warn"] is False
     assert build_breadth_glance({})["ready"] is False
     assert build_breadth_glance({"crypto_n": 0, "stock_scan_n": 0})["ready"] is False
 
