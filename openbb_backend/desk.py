@@ -45739,7 +45739,12 @@ def build_breadth_tape_summary(
     weak_pct: float = DEFAULT_TAPE_SPLIT_WEAK_PCT,
     risk_off_max_pct: float = DEFAULT_RISK_OFF_MAX_PCT,
 ) -> dict[str, Any]:
-    """Count risk-on / split / risk-off / mixed days + ending streaks. Display only."""
+    """Count risk-on / split / risk-off / mixed days + ending streaks. Display only.
+
+    The ending day's failed scan replay stays on ``replay_line`` (tape fold),
+    not the primary line — the same bit the glance and Recent days speak.
+    A bool ``replay_skip`` cannot invent a count, and an older day cannot.
+    """
     days = 0
     dual_n = 0
     split_n = 0
@@ -45862,6 +45867,10 @@ def build_breadth_tape_summary(
         "chop_ready": False,
         "chop_meta": "",
         "chop_warn": False,
+        "replay_line": "",
+        "replay_ready": False,
+        "replay_meta": "",
+        "replay_warn": False,
         "latest_dual": False,
         "latest_split": False,
         "latest_risk_off": False,
@@ -46172,6 +46181,10 @@ def build_breadth_tape_summary(
         "chop_ready": bool(chop_bits),
         "chop_meta": chop_meta if chop_bits else "",
         "chop_warn": bool(chop_warn) if chop_bits else False,
+        **breadth_glance_replay_fold(
+            next((r for r in reversed(rows) if isinstance(r, dict)), None),
+            [r for r in rows if isinstance(r, dict)],
+        ),
         "latest_dual": latest_dual,
         "latest_split": latest_split,
         "latest_risk_off": latest_risk_off,

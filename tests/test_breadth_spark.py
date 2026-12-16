@@ -1384,8 +1384,64 @@ def test_breadth_tape_summary_risk_off_streak():
     assert "2/2 risk-off" in s["line"]
 
 
+def test_breadth_tape_summary_replay_skip_fold():
+    """Ending-day replay sits on the tape fold, not the primary line."""
+    rows = [
+        {
+            "day": "2026-09-19",
+            "tape_label": "mixed",
+            "replay_skip": "replay failed · 2",
+            "replay_warn": True,
+        },
+        {
+            "day": "2026-09-20",
+            "tape_label": "mixed",
+            "replay_skip": "replay skip · 1 failed",
+            "replay_warn": True,
+        },
+    ]
+    s = build_breadth_tape_summary(rows)
+    assert s["replay_line"] == "replay skip · 1 failed"
+    assert s["replay_ready"] is True
+    assert s["replay_warn"] is True
+    assert s["replay_meta"] == "warn"
+    assert "replay" not in s["line"]
+    quiet = build_breadth_tape_summary(
+        [
+            {
+                "day": "2026-09-19",
+                "tape_label": "mixed",
+                "replay_skip": "replay skip · 1 failed",
+                "replay_warn": True,
+            },
+            {
+                "day": "2026-09-20",
+                "tape_label": "mixed",
+                "replay_skip": "",
+                "replay_warn": False,
+            },
+        ]
+    )
+    assert quiet["replay_line"] == ""
+    assert quiet["replay_ready"] is False
+    refused = build_breadth_tape_summary(
+        [
+            {
+                "day": "2026-09-20",
+                "tape_label": "mixed",
+                "replay_skip": True,
+                "replay_warn": True,
+            }
+        ]
+    )
+    assert refused["replay_line"] == ""
+    assert refused["replay_ready"] is False
+
+
 def test_breadth_tape_summary_empty():
     assert build_breadth_tape_summary([])["ready"] is False
+    assert build_breadth_tape_summary([])["replay_line"] == ""
+    assert build_breadth_tape_summary([])["replay_ready"] is False
     assert build_breadth_tape_summary([])["dual_streak"] == 0
     assert build_breadth_tape_summary([])["risk_off_streak"] == 0
     assert build_breadth_tape_summary([])["risk_on_density_pct"] is None

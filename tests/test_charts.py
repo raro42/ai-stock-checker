@@ -4660,6 +4660,8 @@ def test_charts_js_breadth_history_gap_fold() -> None:
     ).read_text(encoding="utf-8")
     assert 'class="gap-honesty' in breadth
     assert 'id="gap-honesty"' in breadth
+    assert 'class="replay-honesty' in breadth
+    assert 'id="replay-honesty"' in breadth
     css = (
         Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "desk.css"
     ).read_text(encoding="utf-8")

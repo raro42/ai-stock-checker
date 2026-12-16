@@ -615,6 +615,15 @@
         <p class="weight{% if gap_warn %} warn{% endif %}">{{ tape_sum.gap_line }}</p>
       </details>
       {% endif %}
+      {% if tape_sum.replay_ready and tape_sum.replay_line %}
+      {% set replay_warn = tape_sum.replay_warn|default(false) %}
+      {% set replay_meta = tape_sum.replay_meta|default('quiet') %}
+      <details class="replay-honesty{% if replay_warn %} warn{% endif %}" id="replay-honesty"{% if replay_warn %} open{% endif %}>
+        <summary>Replay skip <span class="meta">{{ replay_meta }}</span></summary>
+        <p class="sub">Same-day failed scan replay left out of the kept log. Display only; not a gate.</p>
+        <p class="weight{% if replay_warn %} warn{% endif %}">{{ tape_sum.replay_line }}</p>
+      </details>
+      {% endif %}
     </div>
     <div>
       <span class="k">Stock batch A/D</span>

@@ -211,6 +211,8 @@ def test_breadth_recent_day_shows_replay_skip(tmp_path: Path, monkeypatch) -> No
     page = TestClient(backend.app).get("/desk/breadth")
     assert page.status_code == 200
     assert f'id="breadth-replay-{day}"' in page.text
+    assert 'id="replay-honesty"' in page.text
+    assert "Replay skip" in page.text
     assert "replay skip · 1 failed" in page.text
     assert "contentful log kept over a failed same-day publish" in page.text
 
