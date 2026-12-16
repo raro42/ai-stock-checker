@@ -1438,10 +1438,60 @@ def test_breadth_tape_summary_replay_skip_fold():
     assert refused["replay_ready"] is False
 
 
+def test_breadth_tape_summary_newest_contentful_fold():
+    """Ending-day newest contentful sits on the tape fold, not the primary line."""
+    rows = [
+        {
+            "day": "2026-09-24",
+            "tape_label": "mixed",
+            "contentful_newest": "newest of 3 contentful",
+        },
+        {
+            "day": "2026-09-25",
+            "tape_label": "mixed",
+            "contentful_newest": "newest of 2 contentful",
+        },
+    ]
+    s = build_breadth_tape_summary(rows)
+    assert s["newest_line"] == "newest of 2 contentful"
+    assert s["newest_ready"] is True
+    assert s["newest_meta"] == "quiet"
+    assert "newest" not in s["line"]
+    quiet = build_breadth_tape_summary(
+        [
+            {
+                "day": "2026-09-24",
+                "tape_label": "mixed",
+                "contentful_newest": "newest of 2 contentful",
+            },
+            {
+                "day": "2026-09-25",
+                "tape_label": "mixed",
+                "contentful_newest": "",
+            },
+        ]
+    )
+    assert quiet["newest_line"] == ""
+    assert quiet["newest_ready"] is False
+    refused = build_breadth_tape_summary(
+        [
+            {
+                "day": "2026-09-25",
+                "tape_label": "mixed",
+                "contentful_newest": True,
+            }
+        ]
+    )
+    assert refused["newest_line"] == ""
+    assert refused["newest_ready"] is False
+
+
 def test_breadth_tape_summary_empty():
     assert build_breadth_tape_summary([])["ready"] is False
     assert build_breadth_tape_summary([])["replay_line"] == ""
     assert build_breadth_tape_summary([])["replay_ready"] is False
+    assert build_breadth_tape_summary([])["newest_line"] == ""
+    assert build_breadth_tape_summary([])["newest_ready"] is False
     assert build_breadth_tape_summary([])["dual_streak"] == 0
     assert build_breadth_tape_summary([])["risk_off_streak"] == 0
     assert build_breadth_tape_summary([])["risk_on_density_pct"] is None

@@ -45861,6 +45861,9 @@ def build_breadth_tape_summary(
     The ending day's failed scan replay stays on ``replay_line`` (tape fold),
     not the primary line — the same bit the glance and Recent days speak.
     A bool ``replay_skip`` cannot invent a count, and an older day cannot.
+    Several good same-day publishes stay on ``newest_line`` (calm fold), not
+    the primary line — the same bit the glance, Charts, and Recent days speak.
+    A bool ``contentful_newest`` cannot invent a count, and an older day cannot.
     """
     days = 0
     dual_n = 0
@@ -45988,6 +45991,9 @@ def build_breadth_tape_summary(
         "replay_ready": False,
         "replay_meta": "",
         "replay_warn": False,
+        "newest_line": "",
+        "newest_ready": False,
+        "newest_meta": "",
         "latest_dual": False,
         "latest_split": False,
         "latest_risk_off": False,
@@ -46299,6 +46305,10 @@ def build_breadth_tape_summary(
         "chop_meta": chop_meta if chop_bits else "",
         "chop_warn": bool(chop_warn) if chop_bits else False,
         **breadth_glance_replay_fold(
+            next((r for r in reversed(rows) if isinstance(r, dict)), None),
+            [r for r in rows if isinstance(r, dict)],
+        ),
+        **breadth_glance_newest_fold(
             next((r for r in reversed(rows) if isinstance(r, dict)), None),
             [r for r in rows if isinstance(r, dict)],
         ),

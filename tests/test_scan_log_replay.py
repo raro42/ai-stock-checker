@@ -506,6 +506,8 @@ def test_breadth_recent_day_names_newer_contentful(
     page = TestClient(backend.app).get("/desk/breadth")
     assert page.status_code == 200
     assert f'id="breadth-newest-{day}"' in page.text
+    assert 'id="newest-honesty"' in page.text
+    assert "Newest contentful" in page.text
     assert "newest of 2 contentful" in page.text
 
 
