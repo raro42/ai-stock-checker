@@ -16,6 +16,7 @@ from openbb_backend.desk import (
     format_scan_contentful_mid_stamps_missing_share,
     format_scan_contentful_mid_stamps_thin,
     format_scan_contentful_mid_stamps_vs_stamped,
+    format_scan_contentful_mid_stamps_vs_stamped_lead,
     format_scan_contentful_newest_bit,
     format_scan_replay_reason,
     format_scan_replay_skip_bit,
@@ -151,6 +152,37 @@ def test_format_scan_contentful_mid_stamps_vs_stamped_refuses_bool() -> None:
     # Mid band: stamped% between thin and strong (e.g. 3 of 5 → 60%).
     assert format_scan_contentful_mid_stamps_vs_stamped(5, 3) == (
         "vs 3 stamped · 60%"
+    )
+
+
+def test_format_scan_contentful_mid_stamps_vs_stamped_lead_refuses_bool() -> None:
+    """Sides alone ≠ ownership lead. Bool must not invent lead missing."""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead(True, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead(1, True) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead(False, False) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead(0, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead(1, 1) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead(2, 2) == ""
+    # Sole-side (all unstamped) stays silent — vs stamped already spoke 0%.
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead(1, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead(2, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead(2, 1) == (
+        "missing/stamped tied"
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead(3, 1) == (
+        "lead missing · 67%"
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead(3, 2) == (
+        "lead stamped · 67%"
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead(4, 1) == (
+        "lead missing · 75%"
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead(4, 3) == (
+        "lead stamped · 75%"
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead(4, 2) == (
+        "missing/stamped tied"
     )
 
 
@@ -405,6 +437,9 @@ def test_unreadable_mid_stamp_keeps_between_without_mid_clock(
     assert "mid stamp missing" in coalesced["newest_bit"]
     assert "hot · 100%" in coalesced["newest_bit"]
     assert "vs 0 stamped · thin · 0%" in coalesced["newest_bit"]
+    # Sole-side: vs stamped spoke, but lead stays silent.
+    assert "lead " not in coalesced["newest_bit"]
+    assert "tied" not in coalesced["newest_bit"]
     assert "mid " not in coalesced["newest_bit"].replace("mid stamp missing", "")
     assert "mids " not in coalesced["newest_bit"]
 
@@ -439,7 +474,8 @@ def test_partial_mid_stamps_speak_thin(tmp_path: Path) -> None:
         "newest of 5 contentful · prior 14:00:00Z · open 18:00:00Z · +4h"
         " · first 08:00:00Z · 2 between first and prior · mid 09:00:00Z"
         " · mid stamps thin · 1 of 2 · hot · 50%"
-        " · vs 1 stamped · 50% · since first +10h"
+        " · vs 1 stamped · 50% · missing/stamped tied"
+        " · since first +10h"
     )
 
 

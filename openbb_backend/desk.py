@@ -43742,6 +43742,39 @@ def format_scan_contentful_mid_stamps_vs_stamped(
     return f"vs {stamped} stamped · {pct}%"
 
 
+def format_scan_contentful_mid_stamps_vs_stamped_lead(
+    between_n: object, readable_n: object
+) -> str:
+    """Which between-sleeve side owns after vs stamped spoke.
+
+    Absolute sides + missing% + ``vs N stamped`` hide which slot owns the
+    middles — Mode A ``lead missing|ready`` / portfolio AI count≠share +
+    xang1234 #916. Both missing and stamped must be >0; sole-side (all
+    unstamped) stays silent. Strict lead → ``lead missing · N%`` /
+    ``lead stamped · N%``; equal → ``missing/stamped tied``. Bool refuse.
+    Not a warn and not a gate. Callers speak it only after vs stamped spoke.
+    """
+    if isinstance(between_n, bool) or not isinstance(between_n, int):
+        return ""
+    if isinstance(readable_n, bool) or not isinstance(readable_n, int):
+        return ""
+    if between_n < 1 or readable_n < 0 or readable_n >= between_n:
+        return ""
+    stamped = readable_n
+    missing = between_n - stamped
+    if missing <= 0 or stamped <= 0:
+        return ""
+    total = missing + stamped
+    if missing == stamped:
+        return "missing/stamped tied"
+    if missing > stamped:
+        name, n = "missing", missing
+    else:
+        name, n = "stamped", stamped
+    share = int(round(100.0 * n / total))
+    return f"lead {name} · {share}%"
+
+
 def format_scan_contentful_newest_bit(contentful_n: object) -> str:
     """Speak when the open report is the newest of several good publishes.
 
@@ -43929,7 +43962,8 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                                 )
                                 if mid_share:
                                     facts.append(mid_share)
-                                    # Missing% alone is not stamped remainder.
+                                    # Missing% alone is not stamped remainder;
+                                    # sides alone are not which slot owns.
                                     mid_vs = (
                                         format_scan_contentful_mid_stamps_vs_stamped(
                                             between_n,
@@ -43938,6 +43972,12 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                                     )
                                     if mid_vs:
                                         facts.append(mid_vs)
+                                        mid_lead = format_scan_contentful_mid_stamps_vs_stamped_lead(
+                                            between_n,
+                                            readable_n,
+                                        )
+                                        if mid_lead:
+                                            facts.append(mid_lead)
                     span = format_scan_contentful_lag(
                         contentful_publish_span_sec(contentful)
                     )
