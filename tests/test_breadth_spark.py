@@ -2703,6 +2703,9 @@ def test_breadth_glance_empty_when_no_scan():
     assert empty["replay_ready"] is False
     assert empty["replay_line"] == ""
     assert empty["replay_warn"] is False
+    assert empty["newest_ready"] is False
+    assert empty["newest_line"] == ""
+    assert empty["newest_meta"] == ""
     assert build_breadth_glance({})["ready"] is False
     assert build_breadth_glance({"crypto_n": 0, "stock_scan_n": 0})["ready"] is False
 
@@ -2783,6 +2786,79 @@ def test_breadth_glance_replay_skip_matches_pulse_day():
     missing = build_breadth_glance({**pulse, "day": "2026-01-01"}, history=hist)
     assert missing["ready"] is True
     assert missing["replay_ready"] is False
+
+
+def test_breadth_glance_newest_contentful_from_latest_history():
+    """Live pulse has no day — glance folds the latest history newest bit."""
+    pulse = {
+        "crypto_n": 4,
+        "crypto_up": 3,
+        "crypto_down": 1,
+    }
+    hist = [
+        {
+            "day": "2026-09-24",
+            "crypto_n": 4,
+            "crypto_up": 2,
+            "crypto_down": 2,
+            "contentful_newest": "",
+        },
+        {
+            "day": "2026-09-25",
+            "crypto_n": 4,
+            "crypto_up": 3,
+            "crypto_down": 1,
+            "contentful_newest": "newest of 2 contentful",
+        },
+    ]
+    g = build_breadth_glance(pulse, history=hist)
+    assert g["ready"] is True
+    assert g["newest_ready"] is True
+    assert g["newest_line"] == "newest of 2 contentful"
+    assert g["newest_meta"] == "quiet"
+    assert "newest of" not in g["line"]
+
+    quiet = build_breadth_glance(
+        pulse,
+        history=[{**hist[-1], "contentful_newest": ""}],
+    )
+    assert quiet["newest_ready"] is False
+    assert quiet["newest_line"] == ""
+
+    refused = build_breadth_glance(
+        pulse,
+        history=[{**hist[-1], "contentful_newest": True}],
+    )
+    assert refused["newest_ready"] is False
+    assert "newest" not in refused["line"]
+
+
+def test_breadth_glance_newest_contentful_matches_pulse_day():
+    """A dated pulse must not borrow a later day's newest-contentful bit."""
+    pulse = {
+        "day": "2026-09-24",
+        "crypto_n": 4,
+        "crypto_up": 2,
+        "crypto_down": 2,
+    }
+    hist = [
+        {
+            "day": "2026-09-24",
+            "contentful_newest": "newest of 2 contentful",
+        },
+        {
+            "day": "2026-09-25",
+            "contentful_newest": "newest of 4 contentful",
+        },
+    ]
+    g = build_breadth_glance(pulse, history=hist)
+    assert g["newest_line"] == "newest of 2 contentful"
+    assert g["newest_meta"] == "quiet"
+    assert "newest" not in g["line"]
+
+    missing = build_breadth_glance({**pulse, "day": "2026-01-01"}, history=hist)
+    assert missing["ready"] is True
+    assert missing["newest_ready"] is False
 
 
 def test_clip_breadth_glance_line_refuses_bool_ceiling() -> None:

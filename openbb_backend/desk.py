@@ -46530,6 +46530,57 @@ def breadth_glance_replay_fold(
     }
 
 
+def breadth_glance_newest_fold(
+    pulse: dict[str, Any] | None,
+    history: list[dict[str, Any]] | None,
+) -> dict[str, Any]:
+    """Subject-day newest-contentful bit for the breadth glance. Display only.
+
+    The scan-log header and Breadth Recent days already say the open report
+    is the newest of several good publishes. Overview, Book, Ops, and Charts
+    reuse this glance and must not stay silent. A bool ``contentful_newest``
+    cannot invent a count. A pulse with a ``day`` uses that row only — never
+    a later history day. A live pulse with no day uses the latest history
+    row. Not a warn and not a gate.
+    """
+    empty = {
+        "newest_line": "",
+        "newest_ready": False,
+        "newest_meta": "",
+    }
+
+    def _bit(row: dict[str, Any]) -> str:
+        raw = row.get("contentful_newest")
+        if not isinstance(raw, str):
+            return ""
+        return raw.strip()
+
+    chosen = ""
+    day = ""
+    if isinstance(pulse, dict):
+        day = str(pulse.get("day") or "").strip()
+        chosen = _bit(pulse)
+        if not chosen and day:
+            for row in history or []:
+                if not isinstance(row, dict):
+                    continue
+                if str(row.get("day") or "").strip() != day:
+                    continue
+                chosen = _bit(row)
+                break
+    if not chosen and not day:
+        rows = [r for r in (history or []) if isinstance(r, dict)]
+        if rows:
+            chosen = _bit(rows[-1])
+    if not chosen:
+        return empty
+    return {
+        "newest_line": chosen,
+        "newest_ready": True,
+        "newest_meta": "quiet",
+    }
+
+
 def build_breadth_glance(
     pulse: dict[str, Any] | None,
     *,
@@ -46550,6 +46601,8 @@ def build_breadth_glance(
 
     A failed same-day replay stays on ``replay_line`` (glance fold), not this
     clipped line — the same bit Recent days and the scan-log header speak.
+    Several good same-day publishes stay on ``newest_line`` (calm fold), not
+    this clipped line — the same bit Recent days and the scan-log header speak.
     """
     empty = {
         "ready": False,
@@ -46637,6 +46690,10 @@ def build_breadth_glance(
         "replay_ready": False,
         "replay_meta": "",
         "replay_warn": False,
+        # Newest of several good publishes stays off the clipped line.
+        "newest_line": "",
+        "newest_ready": False,
+        "newest_meta": "",
     }
     if not isinstance(pulse, dict):
         return empty
@@ -47108,6 +47165,7 @@ def build_breadth_glance(
         "gap_meta": gap_meta,
         "gap_warn": gap_warn,
         **breadth_glance_replay_fold(pulse, history),
+        **breadth_glance_newest_fold(pulse, history),
     }
 
 

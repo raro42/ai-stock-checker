@@ -4701,6 +4701,38 @@ def test_charts_js_breadth_replay_fold() -> None:
     assert ".replay-honesty.warn" in css
 
 
+def test_charts_js_breadth_newest_fold() -> None:
+    """Charts breadth line must fold the newest-contentful bit Recent days show."""
+    js = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "charts.js"
+    ).read_text(encoding="utf-8")
+    start = js.index("function renderBreadthGlance")
+    block = js[start : js.index("function renderScreenerCountsGlance")]
+    assert 'typeof glance.newest_line === "string"' in block
+    assert "glance.newest_ready === true" in block
+    assert "newest-honesty" in block
+    assert "Newest contentful " in block
+    assert "String(glance.newest_line)" not in block
+    assert "glance.newest_warn" not in block
+    assert block.index("replay-honesty") < block.index("newest-honesty")
+    assert block.index("newest-honesty") < block.index('sub.className = "sub"')
+    macros = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "templates"
+        / "macros.html"
+    ).read_text(encoding="utf-8")
+    macro = macros.index("{% macro breadth_glance")
+    macro_block = macros[macro : macros.index("{%- endmacro %}", macro)]
+    assert 'class="newest-honesty' in macro_block
+    assert "Newest contentful" in macro_block
+    css = (
+        Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "desk.css"
+    ).read_text(encoding="utf-8")
+    assert ".newest-honesty" in css
+    assert ".newest-honesty > summary" in css
+
+
 def test_charts_js_postmortem_unmatched_lean_fold() -> None:
     """Charts Exit line must fold unmatched lean the desk macros already show."""
     js = (

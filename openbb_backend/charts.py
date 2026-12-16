@@ -3769,30 +3769,46 @@ def _latest_scan_breadth_pulse(data_dir: Path) -> dict[str, Any] | None:
 def _stamp_latest_scan_replay(
     data_dir: Path, rows: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
-    """Attach the latest day's replay bit so Charts matches Breadth.
+    """Attach the latest day's replay and newest-contentful bits.
 
     Only the last row is stamped. Older days stay untouched. A string
     already on the row is kept; a bool is not a count and is replaced.
+    Charts history has no desk annotation, so the glance would otherwise
+    stay silent on ``newest of N contentful``.
     """
     if not rows or not isinstance(rows[-1], dict):
         return rows
     last = rows[-1]
-    if isinstance(last.get("replay_skip"), str):
+    replay_ok = isinstance(last.get("replay_skip"), str)
+    newest_ok = isinstance(last.get("contentful_newest"), str)
+    if replay_ok and newest_ok:
         return rows
     day = str(last.get("day") or "").strip()
-    bit = ""
-    warn = False
+    bit = last.get("replay_skip") if replay_ok else ""
+    newest = last.get("contentful_newest") if newest_ok else ""
+    warn = last.get("replay_warn") is True if replay_ok else False
     if len(day) == 10:
         from openbb_backend.desk import scan_log_replay_coalesce
 
         coalesced = scan_log_replay_coalesce(data_dir, day)
-        raw = coalesced.get("bit")
-        if isinstance(raw, str):
-            bit = raw
-        warn = coalesced.get("warn") is True and bool(bit)
+        if not replay_ok:
+            raw = coalesced.get("bit")
+            bit = raw if isinstance(raw, str) else ""
+            warn = coalesced.get("warn") is True and bool(bit)
+        if not newest_ok:
+            raw_n = coalesced.get("newest_bit")
+            newest = raw_n if isinstance(raw_n, str) else ""
+    elif not replay_ok:
+        bit = ""
+        warn = False
+        newest = "" if not newest_ok else newest
     stamped = dict(last)
-    stamped["replay_skip"] = bit
-    stamped["replay_warn"] = warn
+    stamped["replay_skip"] = bit if isinstance(bit, str) else ""
+    if replay_ok:
+        stamped["replay_warn"] = last.get("replay_warn") is True
+    else:
+        stamped["replay_warn"] = bool(warn) and bool(stamped["replay_skip"])
+    stamped["contentful_newest"] = newest if isinstance(newest, str) else ""
     return [*rows[:-1], stamped]
 
 

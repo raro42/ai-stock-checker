@@ -1661,10 +1661,38 @@
       replay.appendChild(replayWeight);
       wrap.appendChild(replay);
     }
+    // Recent days already name a later good publish. The clipped line must not hide it.
+    var newestLine =
+      typeof glance.newest_line === "string" ? glance.newest_line : "";
+    if (glance.newest_ready === true && newestLine) {
+      var newestMeta =
+        typeof glance.newest_meta === "string" && glance.newest_meta
+          ? glance.newest_meta
+          : "quiet";
+      var newest = document.createElement("details");
+      newest.className = "newest-honesty";
+      var newestSummary = document.createElement("summary");
+      newestSummary.appendChild(document.createTextNode("Newest contentful "));
+      var newestMetaEl = document.createElement("span");
+      newestMetaEl.className = "meta";
+      newestMetaEl.textContent = newestMeta;
+      newestSummary.appendChild(newestMetaEl);
+      newest.appendChild(newestSummary);
+      var newestNote = document.createElement("p");
+      newestNote.className = "sub";
+      newestNote.textContent =
+        "The open scan is the later of several good same-day publishes. Earlier reports stay in the archive. Display only; not a gate.";
+      newest.appendChild(newestNote);
+      var newestWeight = document.createElement("p");
+      newestWeight.className = "weight";
+      newestWeight.textContent = newestLine;
+      newest.appendChild(newestWeight);
+      wrap.appendChild(newest);
+    }
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Scan-list estimate A/D + near-high (priced counts) — not full-universe. Flip-run max/avg/σ sits under chop. History gaps sit under gaps. Replay skip sits under replay. Display only, not a gate.";
+      "Scan-list estimate A/D + near-high (priced counts) — not full-universe. Flip-run max/avg/σ sits under chop. History gaps sit under gaps. Replay skip sits under replay. Newest of several good scans sits under newest. Display only, not a gate.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

@@ -48,6 +48,14 @@
     <p class="weight{% if replay_warn %} warn{% endif %}">{{ glance.replay_line }}</p>
   </details>
   {% endif %}
+  {% if glance.newest_ready and glance.newest_line %}
+  {% set newest_meta = glance.newest_meta|default('quiet') %}
+  <details class="newest-honesty">
+    <summary>Newest contentful <span class="meta">{{ newest_meta }}</span></summary>
+    <p class="sub">The open scan is the later of several good same-day publishes. Earlier reports stay in the archive. Display only; not a gate.</p>
+    <p class="weight">{{ glance.newest_line }}</p>
+  </details>
+  {% endif %}
   <p class="sub">{{ sub }}</p>
 </section>
 {% endif %}

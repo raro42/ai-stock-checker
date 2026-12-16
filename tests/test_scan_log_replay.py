@@ -247,11 +247,45 @@ def test_charts_history_stamps_latest_replay_only(tmp_path: Path) -> None:
     )
     rows = _scan_breadth_history_rows(tmp_path)
     assert "replay_skip" not in rows[0]
+    assert "contentful_newest" not in rows[0]
     assert rows[-1]["replay_skip"] == "replay skip · 1 failed · empty"
     assert rows[-1]["replay_warn"] is True
+    assert rows[-1]["contentful_newest"] == ""
     glance = build_breadth_glance(rows[-1], history=rows)
     assert glance["replay_line"] == "replay skip · 1 failed · empty"
+    assert glance["newest_ready"] is False
     assert "replay skip" not in glance["line"]
+
+
+def test_charts_history_stamps_latest_newest_contentful(tmp_path: Path) -> None:
+    """Charts stamps only the latest day when several good scans exist."""
+    from openbb_backend.charts import _scan_breadth_history_rows
+    from openbb_backend.desk import build_breadth_glance
+
+    day = "2026-09-25"
+    ymd = day.replace("-", "")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / f"opportunities_{ymd}_100000.txt").write_text("EARLY\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_100000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_180000.txt").write_text("LATER\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_180000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    older = {"day": "2026-09-24", "crypto_n": 2, "crypto_up": 1, "crypto_down": 1}
+    latest = {"day": day, "crypto_n": 4, "crypto_up": 3, "crypto_down": 1}
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps([older, latest]), encoding="utf-8"
+    )
+    rows = _scan_breadth_history_rows(tmp_path)
+    assert "contentful_newest" not in rows[0]
+    assert rows[-1]["contentful_newest"] == "newest of 2 contentful"
+    glance = build_breadth_glance(rows[-1], history=rows)
+    assert glance["newest_line"] == "newest of 2 contentful"
+    assert glance["newest_meta"] == "quiet"
+    assert "newest of" not in glance["line"]
 
 
 def test_breadth_recent_day_shows_replay_skip(tmp_path: Path, monkeypatch) -> None:
@@ -473,3 +507,66 @@ def test_breadth_recent_day_names_newer_contentful(
     assert page.status_code == 200
     assert f'id="breadth-newest-{day}"' in page.text
     assert "newest of 2 contentful" in page.text
+
+
+def test_scan_log_glance_folds_newer_contentful(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Scan-log glance must name the later good publish, not only the header."""
+    day = "2026-09-25"
+    ymd = day.replace("-", "")
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.001,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / f"opportunities_{ymd}_100000.txt").write_text(
+        "EARLY CANON\n", encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_100000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_180000.txt").write_text(
+        "LATER CANON\n", encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_180000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps(
+            [
+                {
+                    "day": day,
+                    "crypto_up": 2,
+                    "crypto_down": 1,
+                    "crypto_n": 3,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    import openbb_backend.main as backend
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    from starlette.testclient import TestClient
+
+    page = TestClient(backend.app).get(f"/desk/scan-log/{day}")
+    assert page.status_code == 200
+    assert "scan-log-newest-h" in page.text
+    assert 'class="newest-honesty"' in page.text
+    assert "Newest contentful" in page.text
+    assert "newest of 2 contentful" in page.text
+    assert "LATER CANON" in page.text

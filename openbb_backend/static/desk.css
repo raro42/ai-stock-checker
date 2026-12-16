@@ -2861,10 +2861,11 @@ a:active {
   margin: 0 0 0.65rem;
 }
 
-/* Breadth chop + history-gap + replay + promote close-stat fold. */
+/* Breadth chop + history-gap + replay + newest + promote close-stat fold. */
 .chop-honesty,
 .gap-honesty,
 .replay-honesty,
+.newest-honesty,
 .promote-honesty {
   margin: 0.55rem 0 0.35rem;
   padding: 0.35rem 0 0.1rem;
@@ -2874,6 +2875,7 @@ a:active {
 .chop-honesty > summary,
 .gap-honesty > summary,
 .replay-honesty > summary,
+.newest-honesty > summary,
 .promote-honesty > summary {
   cursor: pointer;
   color: var(--link);
@@ -2885,6 +2887,7 @@ a:active {
 .chop-honesty > summary::-webkit-details-marker,
 .gap-honesty > summary::-webkit-details-marker,
 .replay-honesty > summary::-webkit-details-marker,
+.newest-honesty > summary::-webkit-details-marker,
 .promote-honesty > summary::-webkit-details-marker {
   display: none;
 }
@@ -2892,6 +2895,7 @@ a:active {
 .chop-honesty > summary .meta,
 .gap-honesty > summary .meta,
 .replay-honesty > summary .meta,
+.newest-honesty > summary .meta,
 .promote-honesty > summary .meta {
   margin-left: 0.35rem;
   color: var(--muted);
@@ -2926,6 +2930,7 @@ a:active {
 .chop-honesty[open] > summary,
 .gap-honesty[open] > summary,
 .replay-honesty[open] > summary,
+.newest-honesty[open] > summary,
 .promote-honesty[open] > summary {
   margin-bottom: 0.25rem;
 }
@@ -2933,6 +2938,7 @@ a:active {
 .chop-honesty > .sub,
 .gap-honesty > .sub,
 .replay-honesty > .sub,
+.newest-honesty > .sub,
 .promote-honesty > .sub {
   margin: 0 0 0.4rem;
 }
