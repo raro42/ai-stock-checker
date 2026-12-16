@@ -17,7 +17,7 @@
   <p class="sysline">
     <a href="{{ '/desk/breadth'|desk_href(snap.account_id) }}">← Back to Breadth</a>
     {% if archive_file %} · file {{ archive_file }}{% endif %}
-    {% if contentful_newest %} · <span id="scan-log-newest-h" title="Later contentful publish is the open log. prior and open are filename clocks. +gap is the lag between them, not age-since-now.">{{ contentful_newest }}</span>{% endif %}
+    {% if contentful_newest %} · <span id="scan-log-newest-h" title="Later contentful publish is the open log. prior and open are filename clocks. +gap is the last step, not age-since-now. first and since first name the day's earliest good scan when there are three or more.">{{ contentful_newest }}</span>{% endif %}
     {% if replay_skip %} · <span id="scan-log-replay-h"{% if replay_warn %} class="v down"{% endif %}>{{ replay_skip }}</span>{% endif %}
   </p>
 </header>

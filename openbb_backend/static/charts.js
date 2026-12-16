@@ -1681,7 +1681,7 @@
       var newestNote = document.createElement("p");
       newestNote.className = "sub";
       newestNote.textContent =
-        "The open scan is the later of several good same-day publishes. prior and open are filename clocks (UTC). +gap is how much later the open report is, not age-since-now and not file mtime. Earlier reports stay in the archive. Display only; not a gate.";
+        "The open scan is the later of several good same-day publishes. prior and open are filename clocks (UTC). +gap is the last step from the previous good report, not age-since-now and not file mtime. When three or more are good, first is the day's earliest clock and since first is the span from that publish. Display only; not a gate.";
       newest.appendChild(newestNote);
       var newestWeight = document.createElement("p");
       newestWeight.className = "weight";

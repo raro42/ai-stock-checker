@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from openbb_backend.desk import (
+    contentful_publish_span_sec,
     find_day_scan_archive,
     format_scan_contentful_clock,
     format_scan_contentful_lag,
@@ -18,6 +19,10 @@ from openbb_backend.desk import (
 
 _TWO_CLOCKS = (
     "newest of 2 contentful · prior 10:00:00Z · open 18:00:00Z · +8h"
+)
+_THREE_CLOCKS = (
+    "newest of 3 contentful · prior 12:00:00Z · open 18:00:00Z · +6h"
+    " · first 08:00:00Z · since first +10h"
 )
 
 
@@ -45,6 +50,9 @@ def test_format_scan_contentful_clock_refuses_bool() -> None:
     assert format_scan_contentful_clock(epoch, role="prior") == "prior 10:00:00Z"
     assert format_scan_contentful_clock(epoch + 8 * 3600, role="open") == (
         "open 18:00:00Z"
+    )
+    assert format_scan_contentful_clock(epoch - 2 * 3600, role="first") == (
+        "first 08:00:00Z"
     )
 
 
@@ -143,6 +151,60 @@ def test_later_contentful_stays_the_open_report(tmp_path: Path) -> None:
     assert coalesced["newest_bit"] == _TWO_CLOCKS
     assert coalesced["bit"] == "replay skip · 1 failed · empty"
     assert coalesced["warn"] is True
+    assert "since first" not in coalesced["newest_bit"]
+
+
+def test_three_contentful_names_first_and_span(tmp_path: Path) -> None:
+    """xang1234 #916: last-step +6h is not the span from the day's first."""
+    day = "2026-09-27"
+    ymd = "20260927"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    for stamp, symbol in (
+        ("080000", "AAPL"),
+        ("120000", "MSFT"),
+        ("180000", "NVDA"),
+    ):
+        (arch / f"opportunities_{ymd}_{stamp}.txt").write_text(
+            f"{symbol}\n", encoding="utf-8"
+        )
+        (arch / f"opportunities_{ymd}_{stamp}.json").write_text(
+            json.dumps({"recommendations": [{"symbol": symbol}]}),
+            encoding="utf-8",
+        )
+    coalesced = scan_log_replay_coalesce(tmp_path, day)
+    assert coalesced["path"] == arch / f"opportunities_{ymd}_180000.txt"
+    assert coalesced["contentful_n"] == 3
+    assert coalesced["newest_bit"] == _THREE_CLOCKS
+    paths = sorted(arch.glob(f"opportunities_{ymd}_*.txt"))
+    assert contentful_publish_span_sec(paths) == 10 * 3600
+    assert contentful_publish_span_sec(paths[:2]) is None
+
+
+def test_unreadable_first_stamp_does_not_invent_span(tmp_path: Path) -> None:
+    """A missing first clock must not add since first beside the last step."""
+    day = "2026-09-28"
+    ymd = "20260928"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / f"opportunities_{ymd}_.txt").write_text("EARLIEST\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    for stamp in ("120000", "180000"):
+        (arch / f"opportunities_{ymd}_{stamp}.txt").write_text(
+            "CANON\n", encoding="utf-8"
+        )
+        (arch / f"opportunities_{ymd}_{stamp}.json").write_text(
+            _content_json(), encoding="utf-8"
+        )
+    coalesced = scan_log_replay_coalesce(tmp_path, day)
+    assert coalesced["contentful_n"] == 3
+    assert coalesced["newest_bit"] == (
+        "newest of 3 contentful · prior 12:00:00Z · open 18:00:00Z · +6h"
+    )
+    assert "first " not in coalesced["newest_bit"]
+    assert "since first" not in coalesced["newest_bit"]
 
 
 def test_later_unkeyed_txt_does_not_replace_contentful(tmp_path: Path) -> None:

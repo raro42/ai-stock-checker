@@ -43508,6 +43508,8 @@ def _scan_txt_publish_epoch(path: Path) -> int | None:
 def contentful_publish_lag_sec(paths: Sequence[Path]) -> int | None:
     """Seconds from the previous good publish to the open one.
 
+    This is the last step only. With three or more contentful reports the
+    day's first publish is ``contentful_publish_span_sec``, not this gap.
     Needs two contentful paths with readable filename stamps. ``None`` when
     the gap cannot be proven (missing stamp, inverted order, or fewer than
     two). Does not invent ``0``.
@@ -43524,15 +43526,39 @@ def contentful_publish_lag_sec(paths: Sequence[Path]) -> int | None:
     return lag
 
 
+def contentful_publish_span_sec(paths: Sequence[Path]) -> int | None:
+    """Seconds from the day's first good publish to the open one.
+
+    The unlabeled ``+gap`` is only the last step. This span is the longer
+    fact when three or more contentful reports exist. ``None`` when a stamp
+    is missing, the span is not strictly longer than the last step, or fewer
+    than three paths. Does not invent ``0``.
+    """
+    if len(paths) < 3:
+        return None
+    first = _scan_txt_publish_epoch(paths[0])
+    opened = _scan_txt_publish_epoch(paths[-1])
+    if first is None or opened is None:
+        return None
+    span = opened - first
+    if span <= 0:
+        return None
+    step = contentful_publish_lag_sec(paths)
+    if step is not None and span <= step:
+        return None
+    return span
+
+
 def format_scan_contentful_clock(epoch: object, *, role: str) -> str:
     """UTC filename clock of one good publish. Display only.
 
     ``prior 10:00:00Z`` / ``open 18:00:00Z`` so ``+8h`` is the gap between
-    those stamps, not age-since-now and not file mtime. Bool and non-int
-    epochs stay silent so ``True`` cannot become ``prior 00:00:01Z``.
-    Unknown role stays silent. Not a warn and not a gate.
+    those stamps, not age-since-now and not file mtime. ``first 08:00:00Z``
+    is the day's earliest good scan when it is not the same instant as
+    prior. Bool and non-int epochs stay silent so ``True`` cannot become
+    ``prior 00:00:01Z``. Unknown role stays silent. Not a warn and not a gate.
     """
-    if role not in {"prior", "open"}:
+    if role not in {"prior", "open", "first"}:
         return ""
     if isinstance(epoch, bool) or not isinstance(epoch, int) or epoch <= 0:
         return ""
@@ -43651,8 +43677,10 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     xang1234 #916: when several keyed reports are contentful, the newest
     stays the open page (``newest_bit``) so an earlier good publish is
     not the only one a friend can see. The bit names the previous and open
-    filename clocks (``prior 10:00:00Z · open 18:00:00Z``) and the lag
-    between them (``· +8h``) so ``+8h`` is not read as age-since-now.
+    filename clocks (``prior 10:00:00Z · open 18:00:00Z``) and the last-step
+    lag (``· +8h``) so ``+8h`` is not read as age-since-now. With three or
+    more, ``first 08:00:00Z · since first +10h`` names the day's earliest
+    good scan so the last step is not read as the whole span.
     An unreadable stamp drops only that fact. Txt-only days (no JSON twin)
     stay newest-file so legacy logs still open.
     """
@@ -43697,6 +43725,21 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
             ),
             format_scan_contentful_lag(contentful_publish_lag_sec(contentful)),
         ]
+        # Last-step prior is not the day's first when a third good publish
+        # sits earlier. Same instant as prior stays silent (not a second fact).
+        if len(contentful) >= 3:
+            first_epoch = _scan_txt_publish_epoch(contentful[0])
+            if first_epoch != prior_epoch:
+                first_clock = format_scan_contentful_clock(
+                    first_epoch, role="first"
+                )
+                if first_clock:
+                    facts.append(first_clock)
+                    span = format_scan_contentful_lag(
+                        contentful_publish_span_sec(contentful)
+                    )
+                    if span:
+                        facts.append(f"since first {span}")
         newest_bit = " · ".join(bit for bit in facts if bit)
     return {
         "path": chosen,
@@ -46643,7 +46686,8 @@ def breadth_glance_newest_fold(
 
     The scan-log header and Breadth Recent days already say the open report
     is the newest of several good publishes, including prior/open filename
-    clocks and the stamp lag when they are proven. Overview, Book, Ops, and
+    clocks, the last-step lag, and (when three or more are good) the first
+    clock plus the span from it, when they are proven. Overview, Book, Ops, and
     Charts reuse this glance and must not stay silent. A bool
     ``contentful_newest`` cannot invent a count.
     A pulse with a ``day`` uses that row only — never
