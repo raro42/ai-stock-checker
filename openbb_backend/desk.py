@@ -43775,6 +43775,41 @@ def format_scan_contentful_mid_stamps_vs_stamped_lead(
     return f"lead {name} · {share}%"
 
 
+def format_scan_contentful_mid_stamps_vs_stamped_lead_size(
+    between_n: object, readable_n: object
+) -> str:
+    """How many times louder owns quieter after ownership lead spoke.
+
+    Lead name/% ≠ magnitude — Mode A ``lead size · N×`` + named sides +
+    portfolio AI count≠share + xang1234 #916. Both missing and stamped
+    must be >0; tied / sole-side stay silent (same gate as lead). Speaks
+    ``lead size · N× · lead size sides · missing|stamped N · stamped|missing
+    M`` (louder slot first). Bool refuse. Not a warn and not a gate.
+    Callers speak it only after ownership lead already spoke a strict lead.
+    """
+    if isinstance(between_n, bool) or not isinstance(between_n, int):
+        return ""
+    if isinstance(readable_n, bool) or not isinstance(readable_n, int):
+        return ""
+    if between_n < 1 or readable_n < 0 or readable_n >= between_n:
+        return ""
+    stamped = readable_n
+    missing = between_n - stamped
+    if missing <= 0 or stamped <= 0 or missing == stamped:
+        return ""
+    if missing > stamped:
+        loud_name, louder = "missing", missing
+        quiet_name, quieter = "stamped", stamped
+    else:
+        loud_name, louder = "stamped", stamped
+        quiet_name, quieter = "missing", missing
+    size = round(louder / quieter, 2)
+    return (
+        f"lead size · {size:g}× · lead size sides · "
+        f"{loud_name} {louder} · {quiet_name} {quieter}"
+    )
+
+
 def format_scan_contentful_newest_bit(contentful_n: object) -> str:
     """Speak when the open report is the newest of several good publishes.
 
@@ -43978,6 +44013,13 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                                         )
                                         if mid_lead:
                                             facts.append(mid_lead)
+                                            # Lead name/% ≠ magnitude.
+                                            mid_size = format_scan_contentful_mid_stamps_vs_stamped_lead_size(
+                                                between_n,
+                                                readable_n,
+                                            )
+                                            if mid_size:
+                                                facts.append(mid_size)
                     span = format_scan_contentful_lag(
                         contentful_publish_span_sec(contentful)
                     )

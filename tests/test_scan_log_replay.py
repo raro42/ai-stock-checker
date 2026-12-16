@@ -17,6 +17,7 @@ from openbb_backend.desk import (
     format_scan_contentful_mid_stamps_thin,
     format_scan_contentful_mid_stamps_vs_stamped,
     format_scan_contentful_mid_stamps_vs_stamped_lead,
+    format_scan_contentful_mid_stamps_vs_stamped_lead_size,
     format_scan_contentful_newest_bit,
     format_scan_replay_reason,
     format_scan_replay_skip_bit,
@@ -183,6 +184,33 @@ def test_format_scan_contentful_mid_stamps_vs_stamped_lead_refuses_bool() -> Non
     )
     assert format_scan_contentful_mid_stamps_vs_stamped_lead(4, 2) == (
         "missing/stamped tied"
+    )
+
+
+def test_format_scan_contentful_mid_stamps_vs_stamped_lead_size_refuses_bool() -> None:
+    """Lead name/% ≠ magnitude. Bool / tied / sole-side must not invent size."""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead_size(True, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead_size(1, True) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead_size(False, False) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead_size(0, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead_size(1, 1) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead_size(2, 2) == ""
+    # Sole-side and tied stay silent (same gate as ownership lead).
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead_size(1, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead_size(2, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead_size(2, 1) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead_size(4, 2) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead_size(3, 1) == (
+        "lead size · 2× · lead size sides · missing 2 · stamped 1"
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead_size(3, 2) == (
+        "lead size · 2× · lead size sides · stamped 2 · missing 1"
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead_size(4, 1) == (
+        "lead size · 3× · lead size sides · missing 3 · stamped 1"
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped_lead_size(4, 3) == (
+        "lead size · 3× · lead size sides · stamped 3 · missing 1"
     )
 
 
@@ -475,6 +503,47 @@ def test_partial_mid_stamps_speak_thin(tmp_path: Path) -> None:
         " · first 08:00:00Z · 2 between first and prior · mid 09:00:00Z"
         " · mid stamps thin · 1 of 2 · hot · 50%"
         " · vs 1 stamped · 50% · missing/stamped tied"
+        " · since first +10h"
+    )
+    # Tied ownership stays silent on magnitude.
+    assert "lead size" not in coalesced["newest_bit"]
+
+
+def test_uneven_mid_stamps_speak_lead_size(tmp_path: Path) -> None:
+    """xang1234 #916: lead missing|stamped alone must not hide louder÷quieter."""
+    day = "2026-10-04"
+    ymd = "20261004"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    for stamp, symbol in (
+        ("080000", "AAPL"),
+        ("090000", "MSFT"),
+        ("140000", "NVDA"),
+        ("180000", "AMZN"),
+    ):
+        (arch / f"opportunities_{ymd}_{stamp}.txt").write_text(
+            f"{symbol}\n", encoding="utf-8"
+        )
+        (arch / f"opportunities_{ymd}_{stamp}.json").write_text(
+            json.dumps({"recommendations": [{"symbol": symbol}]}),
+            encoding="utf-8",
+        )
+    # Two unstamped middles between 090000 and 140000 → 3 between, 1 stamped.
+    for tag in ("10", "11"):
+        (arch / f"opportunities_{ymd}_{tag}.txt").write_text(
+            f"MID{tag}\n", encoding="utf-8"
+        )
+        (arch / f"opportunities_{ymd}_{tag}.json").write_text(
+            _content_json(), encoding="utf-8"
+        )
+    coalesced = scan_log_replay_coalesce(tmp_path, day)
+    assert coalesced["contentful_n"] == 6
+    assert coalesced["newest_bit"] == (
+        "newest of 6 contentful · prior 14:00:00Z · open 18:00:00Z · +4h"
+        " · first 08:00:00Z · 3 between first and prior · mid 09:00:00Z"
+        " · mid stamps thin · 1 of 3 · hot · 67%"
+        " · vs 1 stamped · thin · 33% · lead missing · 67%"
+        " · lead size · 2× · lead size sides · missing 2 · stamped 1"
         " · since first +10h"
     )
 
