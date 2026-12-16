@@ -3,15 +3,21 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 from openbb_backend.desk import (
     find_day_scan_archive,
+    format_scan_contentful_clock,
     format_scan_contentful_lag,
     format_scan_contentful_newest_bit,
     format_scan_replay_reason,
     format_scan_replay_skip_bit,
     scan_log_replay_coalesce,
+)
+
+_TWO_CLOCKS = (
+    "newest of 2 contentful · prior 10:00:00Z · open 18:00:00Z · +8h"
 )
 
 
@@ -24,6 +30,22 @@ def test_format_scan_contentful_newest_bit_refuses_bool() -> None:
     assert format_scan_contentful_newest_bit(1) == ""
     assert format_scan_contentful_newest_bit(0) == ""
     assert format_scan_contentful_newest_bit(2) == "newest of 2 contentful"
+
+
+def test_format_scan_contentful_clock_refuses_bool() -> None:
+    """A bool epoch must not become prior 00:00:01Z."""
+    epoch = int(datetime(2026, 9, 25, 10, 0, 0, tzinfo=timezone.utc).timestamp())
+    assert format_scan_contentful_clock(True, role="prior") == ""
+    assert format_scan_contentful_clock(False, role="open") == ""
+    assert format_scan_contentful_clock(0, role="prior") == ""
+    assert format_scan_contentful_clock(-1, role="open") == ""
+    assert format_scan_contentful_clock(None, role="prior") == ""
+    assert format_scan_contentful_clock(1.5, role="open") == ""
+    assert format_scan_contentful_clock(epoch, role="nope") == ""
+    assert format_scan_contentful_clock(epoch, role="prior") == "prior 10:00:00Z"
+    assert format_scan_contentful_clock(epoch + 8 * 3600, role="open") == (
+        "open 18:00:00Z"
+    )
 
 
 def test_format_scan_contentful_lag_refuses_bool_and_zero() -> None:
@@ -118,7 +140,7 @@ def test_later_contentful_stays_the_open_report(tmp_path: Path) -> None:
     coalesced = scan_log_replay_coalesce(tmp_path, day)
     assert coalesced["path"] == late
     assert coalesced["contentful_n"] == 2
-    assert coalesced["newest_bit"] == "newest of 2 contentful · +8h"
+    assert coalesced["newest_bit"] == _TWO_CLOCKS
     assert coalesced["bit"] == "replay skip · 1 failed · empty"
     assert coalesced["warn"] is True
 
@@ -296,9 +318,9 @@ def test_charts_history_stamps_latest_newest_contentful(tmp_path: Path) -> None:
     )
     rows = _scan_breadth_history_rows(tmp_path)
     assert "contentful_newest" not in rows[0]
-    assert rows[-1]["contentful_newest"] == "newest of 2 contentful · +8h"
+    assert rows[-1]["contentful_newest"] == _TWO_CLOCKS
     glance = build_breadth_glance(rows[-1], history=rows)
-    assert glance["newest_line"] == "newest of 2 contentful · +8h"
+    assert glance["newest_line"] == _TWO_CLOCKS
     assert glance["newest_meta"] == "quiet"
     assert "newest of" not in glance["line"]
 
@@ -459,7 +481,7 @@ def test_scan_log_page_names_newer_contentful(tmp_path: Path, monkeypatch) -> No
     assert "LATER CANON ONLY" in page.text
     assert "EARLY CANON ONLY" not in page.text
     assert "scan-log-newest-h" in page.text
-    assert "newest of 2 contentful · +8h" in page.text
+    assert _TWO_CLOCKS in page.text
     assert f"opportunities_{ymd}_180000.txt" in page.text
 
 
@@ -523,7 +545,7 @@ def test_breadth_recent_day_names_newer_contentful(
     assert f'id="breadth-newest-{day}"' in page.text
     assert 'id="newest-honesty"' in page.text
     assert "Newest contentful" in page.text
-    assert "newest of 2 contentful · +8h" in page.text
+    assert _TWO_CLOCKS in page.text
 
 
 def test_contentful_lag_stays_quiet_when_stamp_unreadable(tmp_path: Path) -> None:
@@ -544,7 +566,9 @@ def test_contentful_lag_stays_quiet_when_stamp_unreadable(tmp_path: Path) -> Non
     coalesced = scan_log_replay_coalesce(tmp_path, day)
     assert coalesced["path"] == late
     assert coalesced["contentful_n"] == 2
-    assert coalesced["newest_bit"] == "newest of 2 contentful"
+    assert coalesced["newest_bit"] == "newest of 2 contentful · prior 10:00:00Z"
+    assert "open " not in coalesced["newest_bit"]
+    assert "+" not in coalesced["newest_bit"]
 
 
 def test_scan_log_glance_folds_newer_contentful(
@@ -606,6 +630,6 @@ def test_scan_log_glance_folds_newer_contentful(
     assert "scan-log-newest-h" in page.text
     assert 'class="newest-honesty"' in page.text
     assert "Newest contentful" in page.text
-    assert "newest of 2 contentful · +8h" in page.text
-    assert "filename-stamp lag" in page.text
+    assert _TWO_CLOCKS in page.text
+    assert "not age-since-now" in page.text
     assert "LATER CANON" in page.text

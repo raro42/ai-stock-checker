@@ -43524,6 +43524,25 @@ def contentful_publish_lag_sec(paths: Sequence[Path]) -> int | None:
     return lag
 
 
+def format_scan_contentful_clock(epoch: object, *, role: str) -> str:
+    """UTC filename clock of one good publish. Display only.
+
+    ``prior 10:00:00Z`` / ``open 18:00:00Z`` so ``+8h`` is the gap between
+    those stamps, not age-since-now and not file mtime. Bool and non-int
+    epochs stay silent so ``True`` cannot become ``prior 00:00:01Z``.
+    Unknown role stays silent. Not a warn and not a gate.
+    """
+    if role not in {"prior", "open"}:
+        return ""
+    if isinstance(epoch, bool) or not isinstance(epoch, int) or epoch <= 0:
+        return ""
+    try:
+        stamped = datetime.fromtimestamp(epoch, tz=timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return ""
+    return f"{role} {stamped.strftime('%H:%M:%SZ')}"
+
+
 def format_scan_contentful_lag(seconds: object) -> str:
     """How much later the open good scan is than the previous one.
 
@@ -43555,9 +43574,9 @@ def format_scan_contentful_newest_bit(contentful_n: object) -> str:
     xang1234 #916: a later distinct publish from the same source must not
     disappear into the first. ``newest of N contentful`` when N≥2 so the
     open file is not read as the only good scan. One contentful stays
-    silent. Bool ``True`` must not invent a count of 1. The stamp lag is
-    appended by ``scan_log_replay_coalesce``, not here. Not a warn and
-    not a gate.
+    silent. Bool ``True`` must not invent a count of 1. Prior/open clocks
+    and the stamp lag are appended by ``scan_log_replay_coalesce``, not
+    here. Not a warn and not a gate.
     """
     if isinstance(contentful_n, bool) or not isinstance(contentful_n, int):
         return ""
@@ -43631,10 +43650,11 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     unkeyed) so a lump ``N failed`` is not the only fact.
     xang1234 #916: when several keyed reports are contentful, the newest
     stays the open page (``newest_bit``) so an earlier good publish is
-    not the only one a friend can see. The bit also names the filename-stamp
-    lag versus the previous good scan (``· +8h``) so a count is not read as
-    the gap. An unreadable stamp stays the bare count. Txt-only days (no
-    JSON twin) stay newest-file so legacy logs still open.
+    not the only one a friend can see. The bit names the previous and open
+    filename clocks (``prior 10:00:00Z · open 18:00:00Z``) and the lag
+    between them (``· +8h``) so ``+8h`` is not read as age-since-now.
+    An unreadable stamp drops only that fact. Txt-only days (no JSON twin)
+    stay newest-file so legacy logs still open.
     """
     files = _day_scan_txts(data_dir, day)
     empty: dict[str, Any] = {
@@ -43665,9 +43685,19 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     )
     contentful_n = len(contentful)
     newest_bit = format_scan_contentful_newest_bit(contentful_n)
-    lag_bit = format_scan_contentful_lag(contentful_publish_lag_sec(contentful))
-    if newest_bit and lag_bit:
-        newest_bit = f"{newest_bit} · {lag_bit}"
+    if newest_bit and contentful:
+        prior_epoch = (
+            _scan_txt_publish_epoch(contentful[-2]) if len(contentful) >= 2 else None
+        )
+        facts = [
+            newest_bit,
+            format_scan_contentful_clock(prior_epoch, role="prior"),
+            format_scan_contentful_clock(
+                _scan_txt_publish_epoch(contentful[-1]), role="open"
+            ),
+            format_scan_contentful_lag(contentful_publish_lag_sec(contentful)),
+        ]
+        newest_bit = " · ".join(bit for bit in facts if bit)
     return {
         "path": chosen,
         "failed_n": failed_n,
@@ -46612,9 +46642,10 @@ def breadth_glance_newest_fold(
     """Subject-day newest-contentful bit for the breadth glance. Display only.
 
     The scan-log header and Breadth Recent days already say the open report
-    is the newest of several good publishes, including the filename-stamp lag
-    when it is proven. Overview, Book, Ops, and Charts reuse this glance and
-    must not stay silent. A bool ``contentful_newest`` cannot invent a count.
+    is the newest of several good publishes, including prior/open filename
+    clocks and the stamp lag when they are proven. Overview, Book, Ops, and
+    Charts reuse this glance and must not stay silent. A bool
+    ``contentful_newest`` cannot invent a count.
     A pulse with a ``day`` uses that row only — never
     a later history day. A live pulse with no day uses the latest history
     row. Not a warn and not a gate.
