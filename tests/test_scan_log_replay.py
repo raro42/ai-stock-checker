@@ -87,6 +87,95 @@ def test_find_day_scan_archive_txt_only_stays_newest(tmp_path: Path) -> None:
     assert coalesced["warn"] is False
 
 
+def test_annotate_scan_history_stamps_replay_skip(tmp_path: Path) -> None:
+    """Recent days must name a kept-out replay before the log is opened."""
+    from openbb_backend.desk import _annotate_scan_history
+
+    day = "2026-09-20"
+    ymd = day.replace("-", "")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / f"opportunities_{ymd}_120000.txt").write_text("CANON\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_120000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_180000.txt").write_text("LATER\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_180000.json").write_text("{}", encoding="utf-8")
+
+    rows = _annotate_scan_history(
+        tmp_path, [{"day": day, "crypto_up": 1, "crypto_down": 0}]
+    )
+    assert rows[0]["has_scan_log"] is True
+    assert rows[0]["archive_file"] == f"opportunities_{ymd}_120000.txt"
+    assert rows[0]["replay_skip"] == "replay skip · 1 failed"
+    assert rows[0]["replay_warn"] is True
+
+    quiet = _annotate_scan_history(tmp_path, [{"day": "2026-01-01"}])
+    assert quiet[0]["has_scan_log"] is False
+    assert quiet[0]["replay_skip"] == ""
+    assert quiet[0]["replay_warn"] is False
+
+
+def test_breadth_recent_day_shows_replay_skip(tmp_path: Path, monkeypatch) -> None:
+    day = "2026-09-20"
+    ymd = day.replace("-", "")
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.001,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / f"opportunities_{ymd}_120000.txt").write_text(
+        "CANONICAL AAPL\n", encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_120000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_180000.txt").write_text(
+        "FAILED LATER\n", encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_180000.json").write_text(
+        "not-json", encoding="utf-8"
+    )
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps(
+            [
+                {
+                    "day": day,
+                    "crypto_up": 1,
+                    "crypto_down": 0,
+                    "crypto_avg_chg": 1.0,
+                    "crypto_big_movers": 0,
+                    "stock_within_5pct_high": 0,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    import openbb_backend.main as backend
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    from starlette.testclient import TestClient
+
+    page = TestClient(backend.app).get("/desk/breadth")
+    assert page.status_code == 200
+    assert f'id="breadth-replay-{day}"' in page.text
+    assert "replay skip · 1 failed" in page.text
+    assert "contentful log kept over a failed same-day publish" in page.text
+
+
 def test_scan_log_page_shows_replay_skip(tmp_path: Path, monkeypatch) -> None:
     day = "2026-09-20"
     ymd = day.replace("-", "")

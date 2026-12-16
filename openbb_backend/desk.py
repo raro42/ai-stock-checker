@@ -46129,13 +46129,20 @@ def _annotate_scan_history(
     for r in rows:
         row = dict(r)
         day = str(row.get("day") or "")
-        path = find_day_scan_archive(data_dir, day)
-        row["has_scan_log"] = path is not None
-        if path is not None:
+        coalesced = scan_log_replay_coalesce(data_dir, day)
+        path = coalesced.get("path")
+        row["has_scan_log"] = isinstance(path, Path)
+        if isinstance(path, Path):
             row["archive_file"] = path.name
             row["scan_log_href"] = f"/desk/scan-log/{day}"
         else:
             row["scan_log_href"] = ""
+        # Same bit the scan-log header speaks. A non-string cannot invent a skip.
+        bit = coalesced.get("bit")
+        row["replay_skip"] = bit if isinstance(bit, str) else ""
+        row["replay_warn"] = (
+            coalesced.get("warn") is True and bool(row["replay_skip"])
+        )
         crypto_n = _breadth_count(row.get("crypto_n"))
         if crypto_n <= 0:
             # Legacy daily rows often omit crypto_n — infer from A/D counts.
