@@ -43384,19 +43384,128 @@ def _upsert_scan_breadth_daily(
     return _annotate_scan_history(data_dir, out[-14:])
 
 
-def find_day_scan_archive(data_dir: Path, day: str) -> Optional[Path]:
-    """Latest opportunities_YYYYMMDD_*.txt for a UTC calendar day."""
+def _day_scan_txts(data_dir: Path, day: str) -> list[Path]:
+    """Timestamped same-day scan reports, oldest first. Display only."""
     day_s = str(day or "").strip()
     if len(day_s) != 10 or day_s[4] != "-" or day_s[7] != "-":
-        return None
+        return []
     ymd = day_s.replace("-", "")
     if not ymd.isdigit():
-        return None
+        return []
     arch = Path(data_dir) / "archive"
     if not arch.is_dir():
-        return None
-    files = sorted(arch.glob(f"opportunities_{ymd}_*.txt"))
-    return files[-1] if files else None
+        return []
+    return sorted(p for p in arch.glob(f"opportunities_{ymd}_*.txt") if p.is_file())
+
+
+def _scan_txt_blank(path: Path) -> bool:
+    """True when the report body is missing or whitespace (failed generation)."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return True
+    return not str(text).strip()
+
+
+def _scan_txt_keyed_contentful(path: Path) -> bool:
+    """True when the JSON twin is a contentful publish and the txt is readable.
+
+    xang1234 #913: replay evidence is keyed by the JSON source. A later txt
+    whose twin is empty or damaged is not a compatible run.
+    """
+    if _scan_txt_blank(path):
+        return False
+    twin = path.with_suffix(".json")
+    if not twin.is_file():
+        return False
+    from stock_checker.opportunity_archive import opportunity_publish_has_content
+
+    return opportunity_publish_has_content(twin)
+
+
+def _scan_txt_failed_replay(path: Path) -> bool:
+    """Blank report, or a JSON twin that exists and is not contentful."""
+    if _scan_txt_blank(path):
+        return True
+    twin = path.with_suffix(".json")
+    if not (twin.is_file() or twin.is_symlink()):
+        return False
+    from stock_checker.opportunity_archive import opportunity_publish_has_content
+
+    return not opportunity_publish_has_content(twin)
+
+
+def format_scan_replay_skip_bit(
+    failed_n: object,
+    *,
+    kept_contentful: bool,
+) -> str:
+    """Speak excluded failed same-day replays. Display only.
+
+    ``replay skip · N failed`` when a contentful report was kept.
+    ``replay failed · N`` when every keyed run failed and the page still
+    shows one of them. Bool ``True`` must not invent a count of 1.
+    """
+    if isinstance(failed_n, bool) or not isinstance(failed_n, int) or failed_n <= 0:
+        return ""
+    if kept_contentful:
+        return f"replay skip · {failed_n} failed"
+    return f"replay failed · {failed_n}"
+
+
+def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
+    """Pick the day's scan log and count incompatible replays left out.
+
+    xang1234 #913 coalesce: key evidence by the JSON twin and keep the
+    newest contentful report instead of a later empty or damaged replay.
+    Txt-only days (no JSON twin) stay newest-file so legacy logs still open.
+    """
+    files = _day_scan_txts(data_dir, day)
+    empty: dict[str, Any] = {
+        "path": None,
+        "failed_n": 0,
+        "kept_contentful": False,
+        "bit": "",
+        "warn": False,
+    }
+    if not files:
+        return empty
+    contentful = [p for p in files if _scan_txt_keyed_contentful(p)]
+    if contentful:
+        chosen = contentful[-1]
+        kept = True
+        chosen_i = files.index(chosen)
+        # Later unkeyed txts are incompatible replays (no JSON source).
+        # Earlier txt-only siblings stay out of the failed count.
+        failed_n = sum(
+            1
+            for i, p in enumerate(files)
+            if p != chosen
+            and (_scan_txt_failed_replay(p) or i > chosen_i)
+        )
+    else:
+        readable = [p for p in files if not _scan_txt_blank(p)]
+        chosen = readable[-1] if readable else files[-1]
+        kept = False
+        failed_n = sum(1 for p in files if _scan_txt_failed_replay(p))
+    bit = format_scan_replay_skip_bit(failed_n, kept_contentful=kept)
+    return {
+        "path": chosen,
+        "failed_n": failed_n,
+        "kept_contentful": kept,
+        "bit": bit,
+        "warn": bool(bit),
+    }
+
+
+def find_day_scan_archive(data_dir: Path, day: str) -> Optional[Path]:
+    """Scan report for a UTC day, preferring a contentful JSON-keyed twin.
+
+    A later empty or damaged replay must not hide the retained canonical
+    report (xang1234 #913). Txt-only days still return the newest file.
+    """
+    path = scan_log_replay_coalesce(data_dir, day).get("path")
+    return path if isinstance(path, Path) else None
 
 
 def breadth_run_covers_day(day: str, scan_time: Any) -> bool | None:

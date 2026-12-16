@@ -39,7 +39,7 @@ from openbb_backend.desk import (
     build_ledger_health,
     SCREENER_ZERO_RESULT_SLEEVE_N,
     explain_screener_zero_result,
-    find_day_scan_archive,
+    scan_log_replay_coalesce,
     load_desk_snapshot,
     load_json_checked,
     load_jsonl_checked,
@@ -1181,8 +1181,9 @@ def desk_scan_log(request: Request, day: str):
 
     Mode A: honor ``?account=`` for ledger glances + nav (archive stays shared).
     """
-    path = find_day_scan_archive(DATA_DIR, day)
-    if path is None or not path.is_file():
+    coalesced = scan_log_replay_coalesce(DATA_DIR, day)
+    path = coalesced.get("path")
+    if not isinstance(path, Path) or not path.is_file():
         raise HTTPException(status_code=404, detail="No scan log for that day")
     try:
         body = path.read_text(encoding="utf-8", errors="replace")
@@ -1218,6 +1219,8 @@ def desk_scan_log(request: Request, day: str):
             "day": day,
             "day_meta": day_meta,
             "archive_file": path.name,
+            "replay_skip": str(coalesced.get("bit") or ""),
+            "replay_warn": bool(coalesced.get("warn")),
             "body": body,
             "page": {
                 "screen": "breadth",

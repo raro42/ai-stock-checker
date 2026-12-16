@@ -5,7 +5,7 @@
   <p class="eyebrow">Breadth</p>
   <h1>Scan log · {{ day }}</h1>
   <p class="lede">
-    Latest trader opportunity report for this UTC day.
+    Trader opportunity report for this UTC day.
     These names feed the Recent days pulse counts.
   </p>
   {% if day_meta.bit %}
@@ -17,6 +17,7 @@
   <p class="sysline">
     <a href="{{ '/desk/breadth'|desk_href(snap.account_id) }}">← Back to Breadth</a>
     {% if archive_file %} · file {{ archive_file }}{% endif %}
+    {% if replay_skip %} · <span id="scan-log-replay-h"{% if replay_warn %} class="v down"{% endif %}>{{ replay_skip }}</span>{% endif %}
   </p>
 </header>
 

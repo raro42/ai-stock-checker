@@ -1,0 +1,135 @@
+"""Same-day scan log keeps a contentful report over a later failed replay."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from openbb_backend.desk import (
+    find_day_scan_archive,
+    format_scan_replay_skip_bit,
+    scan_log_replay_coalesce,
+)
+
+
+def _content_json() -> str:
+    return json.dumps({"recommendations": [{"symbol": "AAPL"}]})
+
+
+def test_format_scan_replay_skip_bit_refuses_bool() -> None:
+    assert format_scan_replay_skip_bit(True, kept_contentful=True) == ""
+    assert format_scan_replay_skip_bit(0, kept_contentful=True) == ""
+    assert format_scan_replay_skip_bit(2, kept_contentful=True) == (
+        "replay skip · 2 failed"
+    )
+    assert format_scan_replay_skip_bit(1, kept_contentful=False) == (
+        "replay failed · 1"
+    )
+
+
+def test_find_day_scan_archive_keeps_contentful_over_later_empty(
+    tmp_path: Path,
+) -> None:
+    """xang1234 #913: a later empty twin must not replace the canonical report."""
+    day = "2026-09-20"
+    ymd = "20260920"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    early_txt = arch / f"opportunities_{ymd}_120000.txt"
+    early_txt.write_text("TOP NAMES\nAAPL\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_120000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    late_txt = arch / f"opportunities_{ymd}_180000.txt"
+    late_txt.write_text("PRE-MARKET\nempty\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_180000.json").write_text("{}", encoding="utf-8")
+
+    assert find_day_scan_archive(tmp_path, day) == early_txt
+    coalesced = scan_log_replay_coalesce(tmp_path, day)
+    assert coalesced["kept_contentful"] is True
+    assert coalesced["failed_n"] == 1
+    assert coalesced["bit"] == "replay skip · 1 failed"
+    assert coalesced["warn"] is True
+
+
+def test_later_unkeyed_txt_does_not_replace_contentful(tmp_path: Path) -> None:
+    day = "2026-09-22"
+    ymd = "20260922"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    early = arch / f"opportunities_{ymd}_120000.txt"
+    early.write_text("CANON\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_120000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_180000.txt").write_text(
+        "NO JSON TWIN\n", encoding="utf-8"
+    )
+    assert find_day_scan_archive(tmp_path, day) == early
+    assert scan_log_replay_coalesce(tmp_path, day)["bit"] == (
+        "replay skip · 1 failed"
+    )
+
+
+def test_find_day_scan_archive_txt_only_stays_newest(tmp_path: Path) -> None:
+    """Legacy days with no JSON twin still open the newest report."""
+    day = "2026-09-21"
+    ymd = "20260921"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / f"opportunities_{ymd}_120000.txt").write_text("early\n", encoding="utf-8")
+    late = arch / f"opportunities_{ymd}_180000.txt"
+    late.write_text("late\n", encoding="utf-8")
+
+    assert find_day_scan_archive(tmp_path, day) == late
+    coalesced = scan_log_replay_coalesce(tmp_path, day)
+    assert coalesced["bit"] == ""
+    assert coalesced["warn"] is False
+
+
+def test_scan_log_page_shows_replay_skip(tmp_path: Path, monkeypatch) -> None:
+    day = "2026-09-20"
+    ymd = day.replace("-", "")
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.001,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / f"opportunities_{ymd}_120000.txt").write_text(
+        "CANONICAL AAPL\n", encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_120000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_180000.txt").write_text(
+        "FAILED LATER\n", encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_180000.json").write_text(
+        "not-json", encoding="utf-8"
+    )
+
+    import openbb_backend.main as backend
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    page = client.get(f"/desk/scan-log/{day}")
+    assert page.status_code == 200
+    assert "CANONICAL AAPL" in page.text
+    assert "FAILED LATER" not in page.text
+    assert "scan-log-replay-h" in page.text
+    assert "replay skip · 1 failed" in page.text
+    assert "opportunities_20260920_120000.txt" in page.text
