@@ -7,6 +7,7 @@ from pathlib import Path
 
 from openbb_backend.desk import (
     find_day_scan_archive,
+    format_scan_contentful_lag,
     format_scan_contentful_newest_bit,
     format_scan_replay_reason,
     format_scan_replay_skip_bit,
@@ -23,6 +24,20 @@ def test_format_scan_contentful_newest_bit_refuses_bool() -> None:
     assert format_scan_contentful_newest_bit(1) == ""
     assert format_scan_contentful_newest_bit(0) == ""
     assert format_scan_contentful_newest_bit(2) == "newest of 2 contentful"
+
+
+def test_format_scan_contentful_lag_refuses_bool_and_zero() -> None:
+    """A count is not the gap. Bool must not become +1s."""
+    assert format_scan_contentful_lag(True) == ""
+    assert format_scan_contentful_lag(False) == ""
+    assert format_scan_contentful_lag(0) == ""
+    assert format_scan_contentful_lag(-30) == ""
+    assert format_scan_contentful_lag(None) == ""
+    assert format_scan_contentful_lag(45) == "+45s"
+    assert format_scan_contentful_lag(90) == "+1m"
+    assert format_scan_contentful_lag(30 * 60) == "+30m"
+    assert format_scan_contentful_lag(8 * 3600) == "+8h"
+    assert format_scan_contentful_lag(90 * 60) == "+1h30m"
 
 
 def test_format_scan_replay_skip_bit_refuses_bool() -> None:
@@ -103,7 +118,7 @@ def test_later_contentful_stays_the_open_report(tmp_path: Path) -> None:
     coalesced = scan_log_replay_coalesce(tmp_path, day)
     assert coalesced["path"] == late
     assert coalesced["contentful_n"] == 2
-    assert coalesced["newest_bit"] == "newest of 2 contentful"
+    assert coalesced["newest_bit"] == "newest of 2 contentful · +8h"
     assert coalesced["bit"] == "replay skip · 1 failed · empty"
     assert coalesced["warn"] is True
 
@@ -281,9 +296,9 @@ def test_charts_history_stamps_latest_newest_contentful(tmp_path: Path) -> None:
     )
     rows = _scan_breadth_history_rows(tmp_path)
     assert "contentful_newest" not in rows[0]
-    assert rows[-1]["contentful_newest"] == "newest of 2 contentful"
+    assert rows[-1]["contentful_newest"] == "newest of 2 contentful · +8h"
     glance = build_breadth_glance(rows[-1], history=rows)
-    assert glance["newest_line"] == "newest of 2 contentful"
+    assert glance["newest_line"] == "newest of 2 contentful · +8h"
     assert glance["newest_meta"] == "quiet"
     assert "newest of" not in glance["line"]
 
@@ -444,7 +459,7 @@ def test_scan_log_page_names_newer_contentful(tmp_path: Path, monkeypatch) -> No
     assert "LATER CANON ONLY" in page.text
     assert "EARLY CANON ONLY" not in page.text
     assert "scan-log-newest-h" in page.text
-    assert "newest of 2 contentful" in page.text
+    assert "newest of 2 contentful · +8h" in page.text
     assert f"opportunities_{ymd}_180000.txt" in page.text
 
 
@@ -508,7 +523,28 @@ def test_breadth_recent_day_names_newer_contentful(
     assert f'id="breadth-newest-{day}"' in page.text
     assert 'id="newest-honesty"' in page.text
     assert "Newest contentful" in page.text
-    assert "newest of 2 contentful" in page.text
+    assert "newest of 2 contentful · +8h" in page.text
+
+
+def test_contentful_lag_stays_quiet_when_stamp_unreadable(tmp_path: Path) -> None:
+    """An unreadable filename stamp must not invent a gap."""
+    day = "2026-09-26"
+    ymd = "20260926"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / f"opportunities_{ymd}_100000.txt").write_text("EARLY\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_100000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    late = arch / f"opportunities_{ymd}_badstamp.txt"
+    late.write_text("LATER\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_badstamp.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    coalesced = scan_log_replay_coalesce(tmp_path, day)
+    assert coalesced["path"] == late
+    assert coalesced["contentful_n"] == 2
+    assert coalesced["newest_bit"] == "newest of 2 contentful"
 
 
 def test_scan_log_glance_folds_newer_contentful(
@@ -570,5 +606,6 @@ def test_scan_log_glance_folds_newer_contentful(
     assert "scan-log-newest-h" in page.text
     assert 'class="newest-honesty"' in page.text
     assert "Newest contentful" in page.text
-    assert "newest of 2 contentful" in page.text
+    assert "newest of 2 contentful · +8h" in page.text
+    assert "filename-stamp lag" in page.text
     assert "LATER CANON" in page.text

@@ -1681,7 +1681,7 @@
       var newestNote = document.createElement("p");
       newestNote.className = "sub";
       newestNote.textContent =
-        "The open scan is the later of several good same-day publishes. Earlier reports stay in the archive. Display only; not a gate.";
+        "The open scan is the later of several good same-day publishes. +gap is the filename-stamp lag versus the previous good scan, not file mtime. Earlier reports stay in the archive. Display only; not a gate.";
       newest.appendChild(newestNote);
       var newestWeight = document.createElement("p");
       newestWeight.className = "weight";

@@ -43490,13 +43490,73 @@ def format_scan_replay_reason(codes: object) -> str:
     return " · ".join(f"{name} {count}" for name, count in ranked)
 
 
+_SCAN_PUBLISH_STAMP = re.compile(r"^opportunities_(\d{8})_(\d{6})\.txt$")
+
+
+def _scan_txt_publish_epoch(path: Path) -> int | None:
+    """UTC epoch from the scan filename stamp. mtime is not publish time."""
+    match = _SCAN_PUBLISH_STAMP.match(path.name)
+    if match is None:
+        return None
+    try:
+        stamped = datetime.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M%S")
+    except ValueError:
+        return None
+    return int(stamped.replace(tzinfo=timezone.utc).timestamp())
+
+
+def contentful_publish_lag_sec(paths: Sequence[Path]) -> int | None:
+    """Seconds from the previous good publish to the open one.
+
+    Needs two contentful paths with readable filename stamps. ``None`` when
+    the gap cannot be proven (missing stamp, inverted order, or fewer than
+    two). Does not invent ``0``.
+    """
+    if len(paths) < 2:
+        return None
+    previous = _scan_txt_publish_epoch(paths[-2])
+    opened = _scan_txt_publish_epoch(paths[-1])
+    if previous is None or opened is None:
+        return None
+    lag = opened - previous
+    if lag <= 0:
+        return None
+    return lag
+
+
+def format_scan_contentful_lag(seconds: object) -> str:
+    """How much later the open good scan is than the previous one.
+
+    A count of contentful publishes is not the gap. ``+45s`` / ``+30m`` /
+    ``+8h`` / ``+1h30m`` from the filename stamps. Whole minutes above one
+    minute (leftover seconds drop); leftover minutes stay on the hour.
+    Zero, negative, bool, and non-int stay silent so ``True`` cannot become
+    ``+1s``. Not a warn and not a gate.
+    """
+    if isinstance(seconds, bool) or not isinstance(seconds, int):
+        return ""
+    if seconds <= 0:
+        return ""
+    if seconds < 60:
+        return f"+{seconds}s"
+    minutes = seconds // 60
+    if minutes < 60:
+        return f"+{minutes}m"
+    hours = minutes // 60
+    remainder = minutes % 60
+    if remainder == 0:
+        return f"+{hours}h"
+    return f"+{hours}h{remainder}m"
+
+
 def format_scan_contentful_newest_bit(contentful_n: object) -> str:
     """Speak when the open report is the newest of several good publishes.
 
     xang1234 #916: a later distinct publish from the same source must not
     disappear into the first. ``newest of N contentful`` when N≥2 so the
     open file is not read as the only good scan. One contentful stays
-    silent. Bool ``True`` must not invent a count of 1. Not a warn and
+    silent. Bool ``True`` must not invent a count of 1. The stamp lag is
+    appended by ``scan_log_replay_coalesce``, not here. Not a warn and
     not a gate.
     """
     if isinstance(contentful_n, bool) or not isinstance(contentful_n, int):
@@ -43571,8 +43631,10 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     unkeyed) so a lump ``N failed`` is not the only fact.
     xang1234 #916: when several keyed reports are contentful, the newest
     stays the open page (``newest_bit``) so an earlier good publish is
-    not the only one a friend can see. Txt-only days (no JSON twin) stay
-    newest-file so legacy logs still open.
+    not the only one a friend can see. The bit also names the filename-stamp
+    lag versus the previous good scan (``· +8h``) so a count is not read as
+    the gap. An unreadable stamp stays the bare count. Txt-only days (no
+    JSON twin) stay newest-file so legacy logs still open.
     """
     files = _day_scan_txts(data_dir, day)
     empty: dict[str, Any] = {
@@ -43603,6 +43665,9 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     )
     contentful_n = len(contentful)
     newest_bit = format_scan_contentful_newest_bit(contentful_n)
+    lag_bit = format_scan_contentful_lag(contentful_publish_lag_sec(contentful))
+    if newest_bit and lag_bit:
+        newest_bit = f"{newest_bit} · {lag_bit}"
     return {
         "path": chosen,
         "failed_n": failed_n,
@@ -46547,9 +46612,10 @@ def breadth_glance_newest_fold(
     """Subject-day newest-contentful bit for the breadth glance. Display only.
 
     The scan-log header and Breadth Recent days already say the open report
-    is the newest of several good publishes. Overview, Book, Ops, and Charts
-    reuse this glance and must not stay silent. A bool ``contentful_newest``
-    cannot invent a count. A pulse with a ``day`` uses that row only — never
+    is the newest of several good publishes, including the filename-stamp lag
+    when it is proven. Overview, Book, Ops, and Charts reuse this glance and
+    must not stay silent. A bool ``contentful_newest`` cannot invent a count.
+    A pulse with a ``day`` uses that row only — never
     a later history day. A live pulse with no day uses the latest history
     row. Not a warn and not a gate.
     """
