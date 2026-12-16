@@ -1653,7 +1653,7 @@
       var replayNote = document.createElement("p");
       replayNote.className = "sub";
       replayNote.textContent =
-        "Same-day failed scan replay left out of the kept log. Display only; not a gate.";
+        "Same-day failed scan replay left out of the kept log. The count names empty, damaged, blank, or unkeyed. Display only; not a gate.";
       replay.appendChild(replayNote);
       var replayWeight = document.createElement("p");
       replayWeight.className = "weight" + (replayWarn ? " warn" : "");

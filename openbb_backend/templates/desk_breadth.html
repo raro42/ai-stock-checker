@@ -620,7 +620,7 @@
       {% set replay_meta = tape_sum.replay_meta|default('quiet') %}
       <details class="replay-honesty{% if replay_warn %} warn{% endif %}" id="replay-honesty"{% if replay_warn %} open{% endif %}>
         <summary>Replay skip <span class="meta">{{ replay_meta }}</span></summary>
-        <p class="sub">Same-day failed scan replay left out of the kept log. Display only; not a gate.</p>
+        <p class="sub">Same-day failed scan replay left out of the kept log. The count names empty, damaged, blank, or unkeyed. Display only; not a gate.</p>
         <p class="weight{% if replay_warn %} warn{% endif %}">{{ tape_sum.replay_line }}</p>
       </details>
       {% endif %}
@@ -850,7 +850,7 @@
       <span class="k">tape</span> risk-on (both adv ≥50%) · split (60/40) · risk-off (both ≤40%) ·
       <span class="k">stock A/D</span> priced batch up/down · advance % of priced ·
       <span class="k">meta</span> scan_time must cover the day · empty = 0 priced ·
-      <span class="k">replay</span> skip = contentful log kept over a failed same-day publish
+      <span class="k">replay</span> skip = contentful log kept over a failed same-day publish · empty|damaged|blank|unkeyed
     </p>
   </div>
   {% endif %}

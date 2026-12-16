@@ -43423,34 +43423,127 @@ def _scan_txt_keyed_contentful(path: Path) -> bool:
     return opportunity_publish_has_content(twin)
 
 
+_REPLAY_FAIL_CODES = ("empty", "damaged", "blank", "unkeyed")
+
+
+def _scan_txt_replay_code(path: Path) -> str:
+    """Failure class for one same-day report, or ``""`` when it can be kept.
+
+    xang1234 #915 counts failures by error code. A lump ``N failed`` hid
+    whether the replay was a quiet publish, a broken twin, a blank report,
+    or a txt with no JSON source.
+
+    ``damaged`` — JSON twin exists and is not a usable object.
+    ``empty`` — usable object with no sleeve rows.
+    ``blank`` — report body missing or whitespace (contentful twin still
+    cannot be the page).
+    ``unkeyed`` — readable txt and no JSON twin (only counted when it is
+    newer than the kept contentful report).
+    """
+    blank = _scan_txt_blank(path)
+    twin = path.with_suffix(".json")
+    has_twin = twin.is_file() or twin.is_symlink()
+    if has_twin:
+        from stock_checker.opportunity_archive import (
+            opportunity_publish_has_content,
+            opportunity_publish_usable,
+        )
+
+        if not opportunity_publish_usable(twin):
+            return "damaged"
+        if not opportunity_publish_has_content(twin):
+            return "empty"
+        if blank:
+            return "blank"
+        return ""
+    if blank:
+        return "blank"
+    return "unkeyed"
+
+
 def _scan_txt_failed_replay(path: Path) -> bool:
     """Blank report, or a JSON twin that exists and is not contentful."""
-    if _scan_txt_blank(path):
-        return True
-    twin = path.with_suffix(".json")
-    if not (twin.is_file() or twin.is_symlink()):
-        return False
-    from stock_checker.opportunity_archive import opportunity_publish_has_content
+    return _scan_txt_replay_code(path) in {"blank", "damaged", "empty"}
 
-    return not opportunity_publish_has_content(twin)
+
+def format_scan_replay_reason(codes: object) -> str:
+    """Name replay failure classes. Display only.
+
+    One class → ``empty`` (the count already says how many).
+    Mixed → ``empty 2 · damaged 1`` (louder first).
+    A bool cannot invent a class.
+    """
+    if isinstance(codes, bool) or not isinstance(codes, (list, tuple)):
+        return ""
+    if any(isinstance(code, bool) or not isinstance(code, str) for code in codes):
+        return ""
+    if any(code not in _REPLAY_FAIL_CODES for code in codes):
+        return ""
+    if not codes:
+        return ""
+    ranked = sorted(
+        ((code, codes.count(code)) for code in _REPLAY_FAIL_CODES if code in codes),
+        key=lambda item: (-item[1], _REPLAY_FAIL_CODES.index(item[0])),
+    )
+    if len(ranked) == 1:
+        return ranked[0][0]
+    return " · ".join(f"{name} {count}" for name, count in ranked)
 
 
 def format_scan_replay_skip_bit(
     failed_n: object,
     *,
     kept_contentful: bool,
+    reason: str = "",
 ) -> str:
     """Speak excluded failed same-day replays. Display only.
 
-    ``replay skip · N failed`` when a contentful report was kept.
-    ``replay failed · N`` when every keyed run failed and the page still
-    shows one of them. Bool ``True`` must not invent a count of 1.
+    ``replay skip · N failed · empty`` when a contentful report was kept.
+    ``replay failed · N · damaged`` when every keyed run failed and the
+    page still shows one of them. Bool ``True`` must not invent a count
+    of 1 or a failure class. A missing reason stays the bare count.
     """
     if isinstance(failed_n, bool) or not isinstance(failed_n, int) or failed_n <= 0:
         return ""
     if kept_contentful:
-        return f"replay skip · {failed_n} failed"
-    return f"replay failed · {failed_n}"
+        base = f"replay skip · {failed_n} failed"
+    else:
+        base = f"replay failed · {failed_n}"
+    if isinstance(reason, bool) or not isinstance(reason, str):
+        return base
+    reason_s = reason.strip()
+    if not reason_s:
+        return base
+    head = reason_s.split(" · ", 1)[0].split(" ", 1)[0]
+    if head not in _REPLAY_FAIL_CODES:
+        return base
+    return f"{base} · {reason_s}"
+
+
+def _scan_replay_fail_codes(
+    files: list[Path],
+    *,
+    chosen: Path | None,
+    kept_contentful: bool,
+) -> list[str]:
+    """Failure classes left out of ``chosen``, oldest first.
+
+    Earlier txt-only siblings stay out of the count. A later unkeyed txt
+    is ``unkeyed``. Bool-free strings only.
+    """
+    chosen_i = files.index(chosen) if chosen in files else -1
+    codes: list[str] = []
+    for i, path in enumerate(files):
+        # A kept contentful report is not itself a failed replay. When
+        # nothing contentful was kept, the shown file still counts.
+        if kept_contentful and path == chosen:
+            continue
+        code = _scan_txt_replay_code(path)
+        if code in {"blank", "damaged", "empty"}:
+            codes.append(code)
+        elif kept_contentful and code == "unkeyed" and i > chosen_i:
+            codes.append(code)
+    return codes
 
 
 def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
@@ -43458,13 +43551,16 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
 
     xang1234 #913 coalesce: key evidence by the JSON twin and keep the
     newest contentful report instead of a later empty or damaged replay.
-    Txt-only days (no JSON twin) stay newest-file so legacy logs still open.
+    xang1234 #915: the bit names the failure class (empty, damaged, blank,
+    unkeyed) so a lump ``N failed`` is not the only fact. Txt-only days
+    (no JSON twin) stay newest-file so legacy logs still open.
     """
     files = _day_scan_txts(data_dir, day)
     empty: dict[str, Any] = {
         "path": None,
         "failed_n": 0,
         "kept_contentful": False,
+        "reason": "",
         "bit": "",
         "warn": False,
     }
@@ -43474,25 +43570,21 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     if contentful:
         chosen = contentful[-1]
         kept = True
-        chosen_i = files.index(chosen)
-        # Later unkeyed txts are incompatible replays (no JSON source).
-        # Earlier txt-only siblings stay out of the failed count.
-        failed_n = sum(
-            1
-            for i, p in enumerate(files)
-            if p != chosen
-            and (_scan_txt_failed_replay(p) or i > chosen_i)
-        )
     else:
         readable = [p for p in files if not _scan_txt_blank(p)]
         chosen = readable[-1] if readable else files[-1]
         kept = False
-        failed_n = sum(1 for p in files if _scan_txt_failed_replay(p))
-    bit = format_scan_replay_skip_bit(failed_n, kept_contentful=kept)
+    codes = _scan_replay_fail_codes(files, chosen=chosen, kept_contentful=kept)
+    failed_n = len(codes)
+    reason = format_scan_replay_reason(codes)
+    bit = format_scan_replay_skip_bit(
+        failed_n, kept_contentful=kept, reason=reason
+    )
     return {
         "path": chosen,
         "failed_n": failed_n,
         "kept_contentful": kept,
+        "reason": reason,
         "bit": bit,
         "warn": bool(bit),
     }

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from openbb_backend.desk import (
     find_day_scan_archive,
+    format_scan_replay_reason,
     format_scan_replay_skip_bit,
     scan_log_replay_coalesce,
 )
@@ -25,6 +26,21 @@ def test_format_scan_replay_skip_bit_refuses_bool() -> None:
     assert format_scan_replay_skip_bit(1, kept_contentful=False) == (
         "replay failed · 1"
     )
+    assert format_scan_replay_skip_bit(
+        1, kept_contentful=True, reason="empty"
+    ) == "replay skip · 1 failed · empty"
+    assert format_scan_replay_skip_bit(
+        2, kept_contentful=False, reason="damaged"
+    ) == "replay failed · 2 · damaged"
+    assert format_scan_replay_skip_bit(
+        2, kept_contentful=True, reason=True
+    ) == "replay skip · 2 failed"
+    assert format_scan_replay_reason(["empty", "empty", "damaged"]) == (
+        "empty 2 · damaged 1"
+    )
+    assert format_scan_replay_reason(["blank"]) == "blank"
+    assert format_scan_replay_reason([True]) == ""
+    assert format_scan_replay_reason(["empty", "nope"]) == ""
 
 
 def test_find_day_scan_archive_keeps_contentful_over_later_empty(
@@ -48,7 +64,8 @@ def test_find_day_scan_archive_keeps_contentful_over_later_empty(
     coalesced = scan_log_replay_coalesce(tmp_path, day)
     assert coalesced["kept_contentful"] is True
     assert coalesced["failed_n"] == 1
-    assert coalesced["bit"] == "replay skip · 1 failed"
+    assert coalesced["reason"] == "empty"
+    assert coalesced["bit"] == "replay skip · 1 failed · empty"
     assert coalesced["warn"] is True
 
 
@@ -67,8 +84,50 @@ def test_later_unkeyed_txt_does_not_replace_contentful(tmp_path: Path) -> None:
     )
     assert find_day_scan_archive(tmp_path, day) == early
     assert scan_log_replay_coalesce(tmp_path, day)["bit"] == (
-        "replay skip · 1 failed"
+        "replay skip · 1 failed · unkeyed"
     )
+
+
+def test_replay_bit_names_mixed_failure_classes(tmp_path: Path) -> None:
+    """xang1234 #915: a lump count hides which error code owns the replays."""
+    day = "2026-09-23"
+    ymd = "20260923"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / f"opportunities_{ymd}_100000.txt").write_text("CANON\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_100000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_120000.txt").write_text("QUIET\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_120000.json").write_text("{}", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_140000.txt").write_text("BROKEN\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_140000.json").write_text("not-json", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_160000.txt").write_text("   \n", encoding="utf-8")
+
+    coalesced = scan_log_replay_coalesce(tmp_path, day)
+    assert coalesced["path"] == arch / f"opportunities_{ymd}_100000.txt"
+    assert coalesced["failed_n"] == 3
+    assert coalesced["reason"] == "empty 1 · damaged 1 · blank 1"
+    assert coalesced["bit"] == (
+        "replay skip · 3 failed · empty 1 · damaged 1 · blank 1"
+    )
+
+
+def test_replay_failed_counts_the_shown_file(tmp_path: Path) -> None:
+    """When nothing contentful was kept, the open report is still a failure."""
+    day = "2026-09-24"
+    ymd = "20260924"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    shown = arch / f"opportunities_{ymd}_180000.txt"
+    shown.write_text("BROKEN\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_180000.json").write_text(
+        "not-json", encoding="utf-8"
+    )
+    coalesced = scan_log_replay_coalesce(tmp_path, day)
+    assert coalesced["path"] == shown
+    assert coalesced["kept_contentful"] is False
+    assert coalesced["bit"] == "replay failed · 1 · damaged"
 
 
 def test_find_day_scan_archive_txt_only_stays_newest(tmp_path: Path) -> None:
@@ -107,7 +166,7 @@ def test_annotate_scan_history_stamps_replay_skip(tmp_path: Path) -> None:
     )
     assert rows[0]["has_scan_log"] is True
     assert rows[0]["archive_file"] == f"opportunities_{ymd}_120000.txt"
-    assert rows[0]["replay_skip"] == "replay skip · 1 failed"
+    assert rows[0]["replay_skip"] == "replay skip · 1 failed · empty"
     assert rows[0]["replay_warn"] is True
 
     quiet = _annotate_scan_history(tmp_path, [{"day": "2026-01-01"}])
@@ -148,10 +207,10 @@ def test_charts_history_stamps_latest_replay_only(tmp_path: Path) -> None:
     )
     rows = _scan_breadth_history_rows(tmp_path)
     assert "replay_skip" not in rows[0]
-    assert rows[-1]["replay_skip"] == "replay skip · 1 failed"
+    assert rows[-1]["replay_skip"] == "replay skip · 1 failed · empty"
     assert rows[-1]["replay_warn"] is True
     glance = build_breadth_glance(rows[-1], history=rows)
-    assert glance["replay_line"] == "replay skip · 1 failed"
+    assert glance["replay_line"] == "replay skip · 1 failed · empty"
     assert "replay skip" not in glance["line"]
 
 
@@ -213,7 +272,7 @@ def test_breadth_recent_day_shows_replay_skip(tmp_path: Path, monkeypatch) -> No
     assert f'id="breadth-replay-{day}"' in page.text
     assert 'id="replay-honesty"' in page.text
     assert "Replay skip" in page.text
-    assert "replay skip · 1 failed" in page.text
+    assert "replay skip · 1 failed · damaged" in page.text
     assert "contentful log kept over a failed same-day publish" in page.text
 
 
@@ -261,5 +320,5 @@ def test_scan_log_page_shows_replay_skip(tmp_path: Path, monkeypatch) -> None:
     assert "CANONICAL AAPL" in page.text
     assert "FAILED LATER" not in page.text
     assert "scan-log-replay-h" in page.text
-    assert "replay skip · 1 failed" in page.text
+    assert "replay skip · 1 failed · damaged" in page.text
     assert "opportunities_20260920_120000.txt" in page.text
