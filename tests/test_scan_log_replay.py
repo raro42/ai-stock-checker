@@ -18,6 +18,7 @@ from openbb_backend.desk import (
     format_scan_contentful_mid_stamps_vs_stamped,
     format_scan_contentful_mid_stamps_vs_stamped_lead,
     format_scan_contentful_mid_stamps_vs_stamped_lead_size,
+    format_scan_contentful_mid_stamps_vs_stamped_lean,
     format_scan_contentful_newest_bit,
     format_scan_replay_reason,
     format_scan_replay_skip_bit,
@@ -211,6 +212,41 @@ def test_format_scan_contentful_mid_stamps_vs_stamped_lead_size_refuses_bool() -
     )
     assert format_scan_contentful_mid_stamps_vs_stamped_lead_size(4, 3) == (
         "lead size · 3× · lead size sides · stamped 3 · missing 1"
+    )
+
+
+def test_format_scan_contentful_mid_stamps_vs_stamped_lean_refuses_bool() -> None:
+    """Sides/lead/size ≠ severity agreement. Bool / mid-mid must not invent lean."""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lean(True, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lean(1, True) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lean(False, False) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lean(0, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lean(1, 1) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_lean(2, 2) == ""
+    # Mid both (33% missing · 67% stamped) stay silent — neither lean spoke.
+    assert format_scan_contentful_mid_stamps_vs_stamped_lean(3, 2) == ""
+    # hot · 100% + thin · 0% → align hot|thin (sole missing still has bands).
+    assert format_scan_contentful_mid_stamps_vs_stamped_lean(1, 0) == (
+        "missing vs stamped align · hot|thin"
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped_lean(2, 0) == (
+        "missing vs stamped align · hot|thin"
+    )
+    # hot · 50% + mid stamped 50% → clash (exactly one lean).
+    assert format_scan_contentful_mid_stamps_vs_stamped_lean(2, 1) == (
+        "missing vs stamped clash · missing hot · stamped ok"
+    )
+    # hot · 67% + thin · 33% → align.
+    assert format_scan_contentful_mid_stamps_vs_stamped_lean(3, 1) == (
+        "missing vs stamped align · hot|thin"
+    )
+    # quiet · 25% + strong · 75% → align.
+    assert format_scan_contentful_mid_stamps_vs_stamped_lean(4, 3) == (
+        "missing vs stamped align · quiet|strong"
+    )
+    # hot · 75% + thin · 25% → align.
+    assert format_scan_contentful_mid_stamps_vs_stamped_lean(4, 1) == (
+        "missing vs stamped align · hot|thin"
     )
 
 
@@ -503,6 +539,7 @@ def test_partial_mid_stamps_speak_thin(tmp_path: Path) -> None:
         " · first 08:00:00Z · 2 between first and prior · mid 09:00:00Z"
         " · mid stamps thin · 1 of 2 · hot · 50%"
         " · vs 1 stamped · 50% · missing/stamped tied"
+        " · missing vs stamped clash · missing hot · stamped ok"
         " · since first +10h"
     )
     # Tied ownership stays silent on magnitude.
@@ -544,6 +581,7 @@ def test_uneven_mid_stamps_speak_lead_size(tmp_path: Path) -> None:
         " · mid stamps thin · 1 of 3 · hot · 67%"
         " · vs 1 stamped · thin · 33% · lead missing · 67%"
         " · lead size · 2× · lead size sides · missing 2 · stamped 1"
+        " · missing vs stamped align · hot|thin"
         " · since first +10h"
     )
 

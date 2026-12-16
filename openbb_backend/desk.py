@@ -43810,6 +43810,74 @@ def format_scan_contentful_mid_stamps_vs_stamped_lead_size(
     )
 
 
+def _mid_stamps_missing_share_severity(
+    between_n: int, readable_n: int
+) -> str:
+    """hot|quiet|ok for unstamped÷between (empty when thin gate fails)."""
+    if between_n < 1 or readable_n < 0 or readable_n >= between_n:
+        return ""
+    missing = between_n - readable_n
+    pct = int(round(100.0 * missing / between_n))
+    if pct >= MID_STAMPS_MISSING_SHARE_HOT:
+        return "hot"
+    if pct <= MID_STAMPS_MISSING_SHARE_QUIET:
+        return "quiet"
+    return "ok"
+
+
+def _mid_stamps_stamped_share_severity(
+    between_n: int, readable_n: int
+) -> str:
+    """strong|thin|ok for stamped÷between (empty when thin gate fails)."""
+    if between_n < 1 or readable_n < 0 or readable_n >= between_n:
+        return ""
+    pct = int(round(100.0 * readable_n / between_n))
+    if pct >= MID_STAMPS_STAMPED_SHARE_STRONG:
+        return "strong"
+    if pct < MID_STAMPS_STAMPED_SHARE_THIN:
+        return "thin"
+    return "ok"
+
+
+def format_scan_contentful_mid_stamps_vs_stamped_lean(
+    between_n: object, readable_n: object
+) -> str:
+    """Severity agreement of missing vs stamped share bands.
+
+    Lead/size alone hide whether ``hot|quiet`` and ``strong|thin`` agree —
+    Mode A missing vs ready lean / Screener missing vs present + portfolio
+    AI speak-both-sides + xang1234 #916. Align when ``hot|thin`` or
+    ``quiet|strong``; clash when exactly one lean spoke or the pair
+    disagrees. Mid both silent. Bool refuse. Not a warn and not a gate.
+    Callers speak it only after missing share + vs stamped already spoke.
+    """
+    if isinstance(between_n, bool) or not isinstance(between_n, int):
+        return ""
+    if isinstance(readable_n, bool) or not isinstance(readable_n, int):
+        return ""
+    miss = _mid_stamps_missing_share_severity(between_n, readable_n)
+    stamped = _mid_stamps_stamped_share_severity(between_n, readable_n)
+    if not miss or not stamped:
+        return ""
+    miss_lean = miss in {"hot", "quiet"}
+    stamped_lean = stamped in {"strong", "thin"}
+    if miss_lean and stamped_lean:
+        matched = (miss == "hot" and stamped == "thin") or (
+            miss == "quiet" and stamped == "strong"
+        )
+        if matched:
+            return f"missing vs stamped align · {miss}|{stamped}"
+        return (
+            f"missing vs stamped clash · missing {miss} · stamped {stamped}"
+        )
+    if miss_lean != stamped_lean:
+        return (
+            f"missing vs stamped clash · missing {miss}"
+            f" · stamped {stamped}"
+        )
+    return ""
+
+
 def format_scan_contentful_newest_bit(contentful_n: object) -> str:
     """Speak when the open report is the newest of several good publishes.
 
@@ -44020,6 +44088,13 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                                             )
                                             if mid_size:
                                                 facts.append(mid_size)
+                                        # Sides/lead/size ≠ severity agreement.
+                                        mid_lean = format_scan_contentful_mid_stamps_vs_stamped_lean(
+                                            between_n,
+                                            readable_n,
+                                        )
+                                        if mid_lean:
+                                            facts.append(mid_lean)
                     span = format_scan_contentful_lag(
                         contentful_publish_span_sec(contentful)
                     )
