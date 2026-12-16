@@ -43878,6 +43878,48 @@ def format_scan_contentful_mid_stamps_vs_stamped_lean(
     return ""
 
 
+# Missing% − stamped% after lean spoke. Wide ≥20pp · thin <10pp · mid clash
+# (Mode A missing vs ready share Δ / Screener missing vs present peer).
+MID_STAMPS_VS_STAMPED_DELTA_WIDE_PP = 20
+MID_STAMPS_VS_STAMPED_DELTA_THIN_PP = 10
+
+
+def format_scan_contentful_mid_stamps_vs_stamped_delta(
+    between_n: object, readable_n: object
+) -> str:
+    """Share Δ after missing vs stamped severity lean.
+
+    Lean alone hides how far ``missing% − stamped%`` sits — Mode A missing
+    vs ready share Δ / Screener missing vs present / breadth history-gap Δ
+    + portfolio AI count≠spread + xang1234 #916. Requires lean already
+    spoke. ``Δ wide|thin · ±Npp · lean vs Δ align · wide|thin`` when Δ
+    spoke; ``clash · lean · Δ mid`` when lean spoke and Δ stayed mid (10–
+    19pp). Wide ≥20 · thin <10. Bool refuse. Not a warn and not a gate.
+    Callers speak it only after lean already spoke.
+    """
+    lean = format_scan_contentful_mid_stamps_vs_stamped_lean(
+        between_n, readable_n
+    )
+    if not lean:
+        return ""
+    # Lean already validated int gates; recompute shares for ±pp.
+    if not isinstance(between_n, int) or not isinstance(readable_n, int):
+        return ""
+    missing = between_n - readable_n
+    miss_pct = int(round(100.0 * missing / between_n))
+    stamped_pct = int(round(100.0 * readable_n / between_n))
+    raw = miss_pct - stamped_pct
+    abs_delta = abs(raw)
+    if abs_delta >= MID_STAMPS_VS_STAMPED_DELTA_WIDE_PP:
+        sev = "wide"
+    elif abs_delta < MID_STAMPS_VS_STAMPED_DELTA_THIN_PP:
+        sev = "thin"
+    else:
+        return "clash · lean · Δ mid"
+    sign = f"+{raw}" if raw > 0 else f"{raw}"
+    return f"Δ {sev} · {sign}pp · lean vs Δ align · {sev}"
+
+
 def format_scan_contentful_newest_bit(contentful_n: object) -> str:
     """Speak when the open report is the newest of several good publishes.
 
@@ -43971,8 +44013,10 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     When the between count outruns readable mid stamps, ``mid stamp
     missing`` / ``mid stamps thin · K of N`` speaks so a bare between
     count is not read as every middle having a clock, and ``hot|quiet ·
-    P%`` names missing÷between ownership so absolute thin ≠ share. A
-    missing first or prior clock drops that count (do not claim a side
+    P%`` names missing÷between ownership so absolute thin ≠ share. After
+    missing vs stamped lean, ``Δ wide|thin · ±Npp`` / ``clash · lean · Δ
+    mid`` names how far missing%−stamped% sits so lean labels ≠ spread.
+    A missing first or prior clock drops that count (do not claim a side
     that was not shown). An unreadable stamp drops only that fact.
     Txt-only days (no JSON twin) stay newest-file so legacy logs still open.
     """
@@ -44095,6 +44139,13 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                                         )
                                         if mid_lean:
                                             facts.append(mid_lean)
+                                            # Lean labels ≠ how far shares sit.
+                                            mid_delta = format_scan_contentful_mid_stamps_vs_stamped_delta(
+                                                between_n,
+                                                readable_n,
+                                            )
+                                            if mid_delta:
+                                                facts.append(mid_delta)
                     span = format_scan_contentful_lag(
                         contentful_publish_span_sec(contentful)
                     )
