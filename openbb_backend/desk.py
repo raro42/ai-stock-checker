@@ -43610,17 +43610,14 @@ def format_scan_contentful_between(middle_n: object) -> str:
     return f"{middle_n} between first and prior"
 
 
-def format_scan_contentful_mid_clocks(epochs: object) -> str:
-    """Filename clocks of good publishes between first and prior.
+def _readable_scan_contentful_epochs(epochs: object) -> list[int]:
+    """Positive int filename epochs that ``fromtimestamp`` accepts.
 
-    A bare ``1 between`` hides when that middle sat. ``mid 10:00:00Z`` for
-    one readable stamp; ``mids 09:00:00Z…13:00:00Z`` for two or more
-    (earliest…latest; unnamed interiors stay in the between count only).
-    Bool / non-int / empty / unreadable stay silent. Not a warn and not a
-    gate. Callers speak it only after the between count already spoke.
+    Bool / non-int / ≤0 / unreadable stay out so ``True`` cannot become a
+    mid clock. Strings and non-sequences yield ``[]``.
     """
     if isinstance(epochs, (str, bytes)) or not isinstance(epochs, Sequence):
-        return ""
+        return []
     readable: list[int] = []
     for raw in epochs:
         if isinstance(raw, bool) or not isinstance(raw, int) or raw <= 0:
@@ -43630,6 +43627,19 @@ def format_scan_contentful_mid_clocks(epochs: object) -> str:
         except (OverflowError, OSError, ValueError):
             continue
         readable.append(raw)
+    return readable
+
+
+def format_scan_contentful_mid_clocks(epochs: object) -> str:
+    """Filename clocks of good publishes between first and prior.
+
+    A bare ``1 between`` hides when that middle sat. ``mid 10:00:00Z`` for
+    one readable stamp; ``mids 09:00:00Z…13:00:00Z`` for two or more
+    (earliest…latest; unnamed interiors stay in the between count only).
+    Bool / non-int / empty / unreadable stay silent. Not a warn and not a
+    gate. Callers speak it only after the between count already spoke.
+    """
+    readable = _readable_scan_contentful_epochs(epochs)
     if not readable:
         return ""
     if len(readable) == 1:
@@ -43640,6 +43650,31 @@ def format_scan_contentful_mid_clocks(epochs: object) -> str:
     return (
         f"mids {first.strftime('%H:%M:%SZ')}…{last.strftime('%H:%M:%SZ')}"
     )
+
+
+def format_scan_contentful_mid_stamps_thin(
+    between_n: object, readable_n: object
+) -> str:
+    """Speak when the between count outruns readable mid filename clocks.
+
+    A bare ``1 between`` without a mid clock hides that the stamp was
+    unreadable. ``2 between · mid 09:00:00Z`` hides that one of two
+    middles had no clock. ``mid stamp missing`` / ``mid stamps missing · N``
+    when none readable; ``mid stamps thin · K of N`` when some but not all.
+    Equal counts stay silent. Bool must not invent thin. Not a warn and
+    not a gate. Callers speak it only after the between count already spoke.
+    """
+    if isinstance(between_n, bool) or not isinstance(between_n, int):
+        return ""
+    if isinstance(readable_n, bool) or not isinstance(readable_n, int):
+        return ""
+    if between_n < 1 or readable_n < 0 or readable_n >= between_n:
+        return ""
+    if readable_n == 0:
+        if between_n == 1:
+            return "mid stamp missing"
+        return f"mid stamps missing · {between_n}"
+    return f"mid stamps thin · {readable_n} of {between_n}"
 
 
 def format_scan_contentful_newest_bit(contentful_n: object) -> str:
@@ -43732,8 +43767,11 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     more, ``N between first and prior`` counts the good publishes those
     three clocks do not name, and ``mid`` / ``mids`` name the filename
     clocks of those middles (one clock, or earliest…latest when several).
-    A missing first or prior clock drops that count (do not claim a side
-    that was not shown). An unreadable stamp drops only that fact.
+    When the between count outruns readable mid stamps, ``mid stamp
+    missing`` / ``mid stamps thin · K of N`` speaks so a bare between
+    count is not read as every middle having a clock. A missing first or
+    prior clock drops that count (do not claim a side that was not shown).
+    An unreadable stamp drops only that fact.
     Txt-only days (no JSON twin) stay newest-file so legacy logs still open.
     """
     files = _day_scan_txts(data_dir, day)
@@ -43805,6 +43843,14 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                             )
                             if mid_clocks:
                                 facts.append(mid_clocks)
+                            # Count alone is not every middle having a clock.
+                            between_n = len(contentful) - 3
+                            mid_thin = format_scan_contentful_mid_stamps_thin(
+                                between_n,
+                                len(_readable_scan_contentful_epochs(mid_epochs)),
+                            )
+                            if mid_thin:
+                                facts.append(mid_thin)
                     span = format_scan_contentful_lag(
                         contentful_publish_span_sec(contentful)
                     )

@@ -13,6 +13,7 @@ from openbb_backend.desk import (
     format_scan_contentful_clock,
     format_scan_contentful_lag,
     format_scan_contentful_mid_clocks,
+    format_scan_contentful_mid_stamps_thin,
     format_scan_contentful_newest_bit,
     format_scan_replay_reason,
     format_scan_replay_skip_bit,
@@ -82,6 +83,26 @@ def test_format_scan_contentful_between_refuses_bool() -> None:
     assert format_scan_contentful_between(1.5) == ""
     assert format_scan_contentful_between(1) == "1 between first and prior"
     assert format_scan_contentful_between(2) == "2 between first and prior"
+
+
+def test_format_scan_contentful_mid_stamps_thin_refuses_bool() -> None:
+    """Between count ≠ stamped clocks. Bool must not invent thin."""
+    assert format_scan_contentful_mid_stamps_thin(True, 0) == ""
+    assert format_scan_contentful_mid_stamps_thin(1, True) == ""
+    assert format_scan_contentful_mid_stamps_thin(False, False) == ""
+    assert format_scan_contentful_mid_stamps_thin(0, 0) == ""
+    assert format_scan_contentful_mid_stamps_thin(1, 1) == ""
+    assert format_scan_contentful_mid_stamps_thin(2, 2) == ""
+    assert format_scan_contentful_mid_stamps_thin(1, 0) == "mid stamp missing"
+    assert format_scan_contentful_mid_stamps_thin(2, 0) == (
+        "mid stamps missing · 2"
+    )
+    assert format_scan_contentful_mid_stamps_thin(2, 1) == (
+        "mid stamps thin · 1 of 2"
+    )
+    assert format_scan_contentful_mid_stamps_thin(3, 2) == (
+        "mid stamps thin · 2 of 3"
+    )
 
 
 def test_format_scan_contentful_mid_clocks_refuses_bool() -> None:
@@ -332,8 +353,42 @@ def test_unreadable_mid_stamp_keeps_between_without_mid_clock(
     coalesced = scan_log_replay_coalesce(tmp_path, day)
     assert coalesced["contentful_n"] == 4
     assert "1 between first and prior" in coalesced["newest_bit"]
-    assert "mid " not in coalesced["newest_bit"]
+    assert "mid stamp missing" in coalesced["newest_bit"]
+    assert "mid " not in coalesced["newest_bit"].replace("mid stamp missing", "")
     assert "mids " not in coalesced["newest_bit"]
+
+
+def test_partial_mid_stamps_speak_thin(tmp_path: Path) -> None:
+    """xang1234 #916: 2 between + one readable mid must not hide the unstamped middle."""
+    day = "2026-10-03"
+    ymd = "20261003"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    for stamp, symbol in (
+        ("080000", "AAPL"),
+        ("090000", "MSFT"),
+        ("140000", "NVDA"),
+        ("180000", "AMZN"),
+    ):
+        (arch / f"opportunities_{ymd}_{stamp}.txt").write_text(
+            f"{symbol}\n", encoding="utf-8"
+        )
+        (arch / f"opportunities_{ymd}_{stamp}.json").write_text(
+            json.dumps({"recommendations": [{"symbol": symbol}]}),
+            encoding="utf-8",
+        )
+    # Second middle: sorts between 090000 and 140000; no 6-digit stamp.
+    (arch / f"opportunities_{ymd}_10.txt").write_text("MID\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_10.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    coalesced = scan_log_replay_coalesce(tmp_path, day)
+    assert coalesced["contentful_n"] == 5
+    assert coalesced["newest_bit"] == (
+        "newest of 5 contentful · prior 14:00:00Z · open 18:00:00Z · +4h"
+        " · first 08:00:00Z · 2 between first and prior · mid 09:00:00Z"
+        " · mid stamps thin · 1 of 2 · since first +10h"
+    )
 
 
 def test_unreadable_first_stamp_does_not_invent_span(tmp_path: Path) -> None:
