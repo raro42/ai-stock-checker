@@ -12,6 +12,7 @@ from openbb_backend.desk import (
     format_scan_contentful_between,
     format_scan_contentful_clock,
     format_scan_contentful_lag,
+    format_scan_contentful_mid_clocks,
     format_scan_contentful_newest_bit,
     format_scan_replay_reason,
     format_scan_replay_skip_bit,
@@ -81,6 +82,24 @@ def test_format_scan_contentful_between_refuses_bool() -> None:
     assert format_scan_contentful_between(1.5) == ""
     assert format_scan_contentful_between(1) == "1 between first and prior"
     assert format_scan_contentful_between(2) == "2 between first and prior"
+
+
+def test_format_scan_contentful_mid_clocks_refuses_bool() -> None:
+    """A between count is not the middle clock. Bool must not become mid 00:00:01Z."""
+    epoch = int(datetime(2026, 9, 25, 10, 0, 0, tzinfo=timezone.utc).timestamp())
+    later = epoch + 3 * 3600
+    assert format_scan_contentful_mid_clocks(True) == ""
+    assert format_scan_contentful_mid_clocks(None) == ""
+    assert format_scan_contentful_mid_clocks("10:00:00Z") == ""
+    assert format_scan_contentful_mid_clocks([]) == ""
+    assert format_scan_contentful_mid_clocks([True, False, None, -1, 0]) == ""
+    assert format_scan_contentful_mid_clocks([epoch]) == "mid 10:00:00Z"
+    assert format_scan_contentful_mid_clocks([later, epoch]) == (
+        "mids 10:00:00Z…13:00:00Z"
+    )
+    assert format_scan_contentful_mid_clocks([True, epoch, None]) == (
+        "mid 10:00:00Z"
+    )
 
 
 def test_format_scan_replay_skip_bit_refuses_bool() -> None:
@@ -220,7 +239,37 @@ def test_four_contentful_names_middles_between_first_and_prior(
     assert coalesced["contentful_n"] == 4
     assert coalesced["newest_bit"] == (
         "newest of 4 contentful · prior 14:00:00Z · open 18:00:00Z · +4h"
-        " · first 08:00:00Z · 1 between first and prior · since first +10h"
+        " · first 08:00:00Z · 1 between first and prior · mid 10:00:00Z"
+        " · since first +10h"
+    )
+
+
+def test_five_contentful_names_mid_band(tmp_path: Path) -> None:
+    """xang1234 #916: two middles speak earliest…latest, not every clock."""
+    day = "2026-10-01"
+    ymd = "20261001"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    for stamp, symbol in (
+        ("080000", "AAPL"),
+        ("090000", "MSFT"),
+        ("130000", "NVDA"),
+        ("140000", "AMZN"),
+        ("180000", "GOOG"),
+    ):
+        (arch / f"opportunities_{ymd}_{stamp}.txt").write_text(
+            f"{symbol}\n", encoding="utf-8"
+        )
+        (arch / f"opportunities_{ymd}_{stamp}.json").write_text(
+            json.dumps({"recommendations": [{"symbol": symbol}]}),
+            encoding="utf-8",
+        )
+    coalesced = scan_log_replay_coalesce(tmp_path, day)
+    assert coalesced["contentful_n"] == 5
+    assert coalesced["newest_bit"] == (
+        "newest of 5 contentful · prior 14:00:00Z · open 18:00:00Z · +4h"
+        " · first 08:00:00Z · 2 between first and prior · mids 09:00:00Z…13:00:00Z"
+        " · since first +10h"
     )
 
 
@@ -251,7 +300,40 @@ def test_missing_prior_clock_does_not_invent_between(tmp_path: Path) -> None:
     assert coalesced["contentful_n"] == 4
     assert "between" not in coalesced["newest_bit"]
     assert "prior " not in coalesced["newest_bit"]
+    assert "mid " not in coalesced["newest_bit"]
     assert "first 08:00:00Z" in coalesced["newest_bit"]
+
+
+def test_unreadable_mid_stamp_keeps_between_without_mid_clock(
+    tmp_path: Path,
+) -> None:
+    """Between count can speak while a middle without a 6-digit stamp stays clockless."""
+    day = "2026-10-02"
+    ymd = "20261002"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    for stamp, symbol in (
+        ("080000", "AAPL"),
+        ("140000", "NVDA"),
+        ("180000", "AMZN"),
+    ):
+        (arch / f"opportunities_{ymd}_{stamp}.txt").write_text(
+            f"{symbol}\n", encoding="utf-8"
+        )
+        (arch / f"opportunities_{ymd}_{stamp}.json").write_text(
+            json.dumps({"recommendations": [{"symbol": symbol}]}),
+            encoding="utf-8",
+        )
+    # Sorts between 080000 and 140000; stamp is not 6 digits → no mid clock.
+    (arch / f"opportunities_{ymd}_10.txt").write_text("MID\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_10.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    coalesced = scan_log_replay_coalesce(tmp_path, day)
+    assert coalesced["contentful_n"] == 4
+    assert "1 between first and prior" in coalesced["newest_bit"]
+    assert "mid " not in coalesced["newest_bit"]
+    assert "mids " not in coalesced["newest_bit"]
 
 
 def test_unreadable_first_stamp_does_not_invent_span(tmp_path: Path) -> None:
