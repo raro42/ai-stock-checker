@@ -58,8 +58,11 @@ def test_book_posture_glance_open_empty() -> None:
     assert g["modes"] == ("open", "at_cap", "overweight")
     assert g["overweight_scan_rotation"] is False
     assert g["overweight_new_buys"] is False
+    assert g["defensive_exits_live"] is True
     assert "live open 0/5" in g["line"]
     assert "adds OK" in g["line"]
+    # Cap-speak only when adds are blocked — open stays calm.
+    assert "TP/SL live" not in g["line"]
 
 
 def test_book_posture_glance_at_cap() -> None:
@@ -70,8 +73,11 @@ def test_book_posture_glance_at_cap() -> None:
     g = build_book_posture_glance(rows, max_positions=5)
     assert g["posture"] == "at_cap"
     assert g["tone"] == "at_cap"
+    assert g["defensive_exits_live"] is True
     assert "live at_cap 5/5" in g["line"]
     assert "rotate OK" in g["line"]
+    # Cap ≠ freeze: no buys must not hide defensive exits.
+    assert "TP/SL live" in g["line"]
     assert g["trim_symbol"] == ""
 
 
@@ -90,9 +96,11 @@ def test_book_posture_glance_overweight_next_trim_winner() -> None:
     assert g["tone"] == "overweight"
     assert g["open_positions"] == 6
     assert g["trim_symbol"] == "A"
+    assert g["defensive_exits_live"] is True
     assert "next trim A" in g["line"]
     assert "winner" in g["line"]
     assert "+0.5%" in g["line"]
+    assert "TP/SL live" in g["line"]
     assert g["trim_unrealized"] is None
     assert g["trim_unrealized_pct"] == 0.5
     assert g["trim_move"] == "+0.5%"
@@ -215,7 +223,10 @@ def test_book_posture_glance_overweight_trim_paused_min_hold() -> None:
     g = build_book_posture_glance(rows, max_positions=5, min_hold_hours=24)
     assert g["posture"] == "overweight"
     assert g["trim_symbol"] == ""
+    assert g["defensive_exits_live"] is True
     assert "trim paused" in g["line"]
+    # Trim paused ≠ exits off (tradermonty preserve-defensive-when-capping).
+    assert "TP/SL live" in g["line"]
 
 
 def test_book_posture_glance_charts_skip_trim_guess() -> None:
@@ -223,8 +234,11 @@ def test_book_posture_glance_charts_skip_trim_guess() -> None:
     g = build_book_posture_glance(rows, max_positions=5, suggest_trim=False)
     assert g["posture"] == "overweight"
     assert g["trim_symbol"] == ""
+    assert g["defensive_exits_live"] is True
     assert "TP/SL+trim only" in g["line"]
     assert "next trim" not in g["line"]
+    # Already names TP/SL — do not double-speak.
+    assert g["line"].count("TP/SL") == 1
 
 
 def test_book_posture_glance_in_snapshot(tmp_path) -> None:

@@ -30325,7 +30325,12 @@ def build_book_posture_glance(
     readable open €, speak ``€N · ±P%`` so bare % does not hide fat mild
     sleeves after stuck / holdings / from-buy €·% (portfolio AI count≠€ /
     speak-both-sides). Charts may pass ``suggest_trim=False`` when marks are
-    cost-flat. Display only — not a new gate.
+    cost-flat.
+
+    When adds are capped (at_cap / overweight), also speak ``TP/SL live`` so
+    ``no buys`` / ``trim paused`` cannot hide that defensive exits still fire
+    (tradermonty preserve-defensive-when-capping-exposure). Display only —
+    not a new gate.
     """
     from stock_checker.exit_policy import (
         _coerce_hold_seconds,
@@ -30401,12 +30406,14 @@ def build_book_posture_glance(
     trim_eur: float | None = None
     trim_pct: float | None = None
     trim_move = ""
+    # Cap ≠ freeze: exit_policy TP/SL still fire when adds are blocked.
+    defensive_exits_live = True
     if posture == "open":
         tone = "open"
         line = f"live {posture} {slots} · adds OK"
     elif posture == "at_cap":
         tone = "at_cap"
-        line = f"live {posture} {slots} · no buys · rotate OK"
+        line = f"live {posture} {slots} · no buys · rotate OK · TP/SL live"
     else:
         tone = "overweight"
         if suggest_trim:
@@ -30443,17 +30450,21 @@ def build_book_posture_glance(
                 if trim_move == "n/a":
                     line = (
                         f"live overweight {slots} · next trim {trim_sym} "
-                        f"(n/a {kind})"
+                        f"(n/a {kind}) · TP/SL live"
                     )
                 else:
                     line = (
                         f"live overweight {slots} · next trim {trim_sym} "
-                        f"({trim_move} {kind})"
+                        f"({trim_move} {kind}) · TP/SL live"
                     )
             else:
                 trim_why = str(why or "no trim candidates past min hold")
-                line = f"live overweight {slots} · trim paused (min-hold)"
+                line = (
+                    f"live overweight {slots} · trim paused (min-hold) "
+                    f"· TP/SL live"
+                )
         else:
+            # Already names TP/SL — do not double-speak.
             line = f"live overweight {slots} · TP/SL+trim only"
     # True→1 must not invent a one-char Posture strip via line[:True]
     # (stale-rotation / loss-rotation peers — truncate was still bare [:95]+…).
@@ -30471,6 +30482,7 @@ def build_book_posture_glance(
         "trim_unrealized": trim_eur,
         "trim_unrealized_pct": trim_pct,
         "trim_move": trim_move,
+        "defensive_exits_live": defensive_exits_live,
         "modes": ("open", "at_cap", "overweight"),
         "overweight_scan_rotation": False,
         "overweight_new_buys": False,
@@ -49573,7 +49585,7 @@ def load_desk_snapshot(
         {
             "title": "Live book posture + next trim",
             "from": "staskh / portfolio AI risk strip",
-            "note": "Book posture glance shows live open/at_cap/overweight slots; overweight names next trim (winners first) — display only.",
+            "note": "Book posture glance shows live open/at_cap/overweight slots; overweight names next trim (winners first); at_cap/overweight also speak TP/SL live so no-buys ≠ exits-off — display only.",
         },
         {
             "title": "AI debate memory glance",
