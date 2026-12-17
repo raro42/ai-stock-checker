@@ -1107,7 +1107,7 @@
   heading_id='rebuy-cooldown-glance-h',
   link_href='/desk/ops#ops-min-hold',
   link_label='Ops hold →',
-  sub='Same-symbol rebuy lock after exit (min hold) — warns within ~15m of unlock. Not a gate.'
+  sub='Same-symbol rebuy lock after exit (min hold) — cooling speaks TP/SL live (rebuy lock ≠ exits off). Warns within ~15m of unlock. Not a gate.'
 ) -%}
 {% set glance = snap.rebuy_cooldown_glance if snap.rebuy_cooldown_glance is mapping else {} %}
 {% if glance.ready %}

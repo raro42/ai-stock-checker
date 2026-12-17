@@ -53,8 +53,20 @@ def test_rebuy_cooldown_glance_clear() -> None:
     assert g["ready"] is True
     assert g["tone"] == "clear"
     assert g["cooling"] == 0
+    assert g["defensive_exits_live"] is False
     assert "clear" in g["line"]
     assert "24h" in g["line"]
+    assert "TP/SL" not in g["line"]
+
+
+def test_rebuy_cooldown_glance_clear_stays_calm_on_exits() -> None:
+    """Clear / off stay quiet — no false TP/SL cap-speak."""
+    clear = build_rebuy_cooldown_glance({}, cooldown_seconds=86400, now=1_000_000.0)
+    assert clear["defensive_exits_live"] is False
+    assert "TP/SL" not in clear["line"]
+    off = build_rebuy_cooldown_glance({}, cooldown_seconds=0)
+    assert off["defensive_exits_live"] is False
+    assert "TP/SL" not in off["line"]
 
 
 def test_rebuy_cooldown_glance_cooling() -> None:
@@ -67,8 +79,11 @@ def test_rebuy_cooldown_glance_cooling() -> None:
     assert g["ready"] is True
     assert g["tone"] == "cooling"
     assert g["cooling"] == 1
+    assert g["defensive_exits_live"] is True
     assert "SCHW" in g["line"]
     assert "1 cooling" in g["line"]
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
 
 
 def test_rebuy_cooldown_glance_flip_flop_pressure() -> None:
@@ -82,7 +97,10 @@ def test_rebuy_cooldown_glance_flip_flop_pressure() -> None:
     assert g["ready"] is True
     assert g["tone"] == "warn"
     assert g["cooling"] == 3
+    assert g["defensive_exits_live"] is True
     assert "flip-flop pressure" in g["line"]
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
 
 
 def test_rebuy_cooldown_glance_refuses_bool_name_cap() -> None:
@@ -118,8 +136,11 @@ def test_rebuy_cooldown_glance_refuses_bool_name_cap() -> None:
     assert "S1" not in g_true["line"]
     assert "S0" not in g_true["line"]
     assert "flip-flop pressure" in g_true["line"]
+    assert "TP/SL live" in g_true["line"]
     # Without refuse, bit_n=True → cooling[:1] only (one name on the strip).
-    assert g_true["line"].count("S") == REBUY_COOLDOWN_GLANCE_BIT_CAP
+    # Count name tokens only — ignore the S in ``TP/SL live``.
+    bit_true = g_true["line"].split(" · TP/SL", 1)[0]
+    assert bit_true.count("S") == REBUY_COOLDOWN_GLANCE_BIT_CAP
 
     g_false = build_rebuy_cooldown_glance(
         exits, cooldown_seconds=86400.0, now=now, bit_n=False, symbols_n=False
@@ -127,7 +148,8 @@ def test_rebuy_cooldown_glance_refuses_bool_name_cap() -> None:
     assert len(g_false["symbols"]) == REBUY_COOLDOWN_GLANCE_SYMBOLS_CAP
     assert "S4" in g_false["line"]
     assert "S2" in g_false["line"]
-    assert g_false["line"].count("S") == REBUY_COOLDOWN_GLANCE_BIT_CAP
+    bit_false = g_false["line"].split(" · TP/SL", 1)[0]
+    assert bit_false.count("S") == REBUY_COOLDOWN_GLANCE_BIT_CAP
 
     g_short = build_rebuy_cooldown_glance(
         exits, cooldown_seconds=86400.0, now=now, bit_n=2, symbols_n=2
@@ -136,9 +158,11 @@ def test_rebuy_cooldown_glance_refuses_bool_name_cap() -> None:
     assert "S4" in g_short["line"]
     assert "S3" in g_short["line"]
     assert "S2" not in g_short["line"]
-    assert g_short["line"].count("S") == 2
+    bit_short = g_short["line"].split(" · TP/SL", 1)[0]
+    assert bit_short.count("S") == 2
     # Absolute pressure floor still fires at 5 cooling even when bit_n=2.
     assert "flip-flop pressure" in g_short["line"]
+    assert "TP/SL live" in g_short["line"]
 
 
 def test_clip_rebuy_cooldown_line_refuses_bool_ceiling() -> None:
@@ -209,9 +233,11 @@ def test_rebuy_cooldown_glance_expiring_soon() -> None:
     )
     assert g["ready"] is True
     assert g["cooling"] == 1
+    assert g["defensive_exits_live"] is True
     assert g["expiring_soon"] is True
     assert g["tone"] == "expiring"
     assert "unlocks soon" in g["line"]
+    assert "TP/SL live" in g["line"]
 
 
 def test_rebuy_cooldown_glance_in_chart_payload(tmp_path) -> None:

@@ -37023,6 +37023,9 @@ def build_rebuy_cooldown_glance(
     After an exit, the same symbol stays blocked for min-hold seconds.
     Desk shows how many names are still cooling — not a new entry gate.
     Warns when the soonest lock clears within one scan interval.
+    When any name is cooling (incl. pressure / expiring), also speak
+    ``TP/SL live`` so rebuy lock cannot hide that defensive exits still fire
+    (tradermonty preserve-defensive-when-capping; post-SL / daily-loss peer).
     """
     from stock_checker.technical_indicators import _finite_signed, coerce_unix_ts
 
@@ -37034,6 +37037,7 @@ def build_rebuy_cooldown_glance(
         "cooldown_hours": 0.0,
         "symbols": [],
         "expiring_soon": False,
+        "defensive_exits_live": False,
     }
     # tradermonty #700/#655: refuse bool — True→1s lock / False→off invent.
     if not _finite_signed(cooldown_seconds):
@@ -37048,6 +37052,7 @@ def build_rebuy_cooldown_glance(
             "cooldown_hours": 0.0,
             "symbols": [],
             "expiring_soon": False,
+            "defensive_exits_live": False,
         }
     if now is None or not _finite_signed(now):
         ts_now = float(time.time())
@@ -37111,6 +37116,13 @@ def build_rebuy_cooldown_glance(
         line = f"{line} · flip-flop pressure"
     if expiring:
         line = f"{line} · unlocks soon"
+    # Rebuy lock ≠ freeze: speak TP/SL live while any name is cooling
+    # so flip-flop block cannot hide that defensive exits still fire
+    # (post-SL / daily-loss / Conc preserve-defensive peer).
+    defensive_exits_live = False
+    if n > 0:
+        line = f"{line} · TP/SL live"
+        defensive_exits_live = True
     # FinRobot + tradermonty #700/#655: refuse bool line clip —
     # True→1 invents a one-char strip; False→0 must not wipe
     # (AI-validate-scope / AI-debate peers — truncate was still bare [:95]+…).
@@ -37123,6 +37135,7 @@ def build_rebuy_cooldown_glance(
         "cooldown_hours": hold_h,
         "symbols": [sym for sym, _ in cooling[:sym_cap]],
         "expiring_soon": expiring,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 
