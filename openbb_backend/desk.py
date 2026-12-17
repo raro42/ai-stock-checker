@@ -37452,6 +37452,9 @@ def build_post_sl_cooldown_glance(
     After an SL sell, new buys stay blocked ≥4h (trader floor). Desk derives the
     window from trades.jsonl so pretrade WARN stays honest without in-memory state.
     Warns when the block clears within one scan interval (exception-expiry pattern).
+    When the block is active (incl. expiring), also speak ``TP/SL live`` so
+    ``buys blocked`` cannot hide that defensive exits still fire (tradermonty
+    preserve-defensive-when-capping; daily-loss / Conc / posture peer).
     Not a new entry gate.
     """
     from stock_checker.risk_halts import DEFAULT_POST_SL_COOLDOWN_SEC
@@ -37476,6 +37479,7 @@ def build_post_sl_cooldown_glance(
             "seconds_left": 0.0,
             "cooldown_hours": 0.0,
             "expiring_soon": False,
+            "defensive_exits_live": False,
         }
     if now is None or not _finite_signed(now):
         ts_now = float(time.time())
@@ -37502,6 +37506,7 @@ def build_post_sl_cooldown_glance(
             "seconds_left": 0.0,
             "cooldown_hours": hold_h,
             "expiring_soon": False,
+            "defensive_exits_live": False,
         }
     left = cd - (ts_now - epoch)
     if left <= 0:
@@ -37522,6 +37527,7 @@ def build_post_sl_cooldown_glance(
             "seconds_left": 0.0,
             "cooldown_hours": hold_h,
             "expiring_soon": False,
+            "defensive_exits_live": False,
         }
     left_txt = _fmt_cooldown_left(left)
     bit = f"{sym} " if sym else ""
@@ -37530,11 +37536,14 @@ def build_post_sl_cooldown_glance(
         tone = "expiring"
         line = (
             f"EXPIRING · {bit}{left_txt} left · buys unlock soon · "
-            f"≥{hold_txt} after SL"
+            f"≥{hold_txt} after SL · TP/SL live"
         )
     else:
         tone = "active"
-        line = f"ACTIVE · {bit}{left_txt} left · ≥{hold_txt} after SL — buys blocked"
+        line = (
+            f"ACTIVE · {bit}{left_txt} left · ≥{hold_txt} after SL — "
+            f"buys blocked · TP/SL live"
+        )
     # FinRobot + tradermonty #700/#655: refuse bool line clip —
     # True→1 invents a one-char strip; False→0 must not wipe
     # (crypto-policy / book-limits peers — truncate was still bare [:95]+…).
@@ -37548,6 +37557,7 @@ def build_post_sl_cooldown_glance(
         "seconds_left": left,
         "cooldown_hours": hold_h,
         "expiring_soon": expiring,
+        "defensive_exits_live": True,
     }
 
 

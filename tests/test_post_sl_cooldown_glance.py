@@ -77,10 +77,13 @@ def test_post_sl_glance_active() -> None:
     assert g["ready"] is True
     assert g["tone"] == "active"
     assert g["active"] is True
+    assert g["defensive_exits_live"] is True
     assert g["symbol"] == "EXPE"
     assert "ACTIVE" in g["line"]
     assert "EXPE" in g["line"]
     assert "buys blocked" in g["line"]
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
 
 
 def test_post_sl_glance_expired() -> None:
@@ -94,9 +97,22 @@ def test_post_sl_glance_expired() -> None:
     assert g["ready"] is True
     assert g["tone"] == "clear"
     assert g["active"] is False
+    assert g["defensive_exits_live"] is False
     assert g["expiring_soon"] is False
     assert "clear" in g["line"]
     assert "NTRA" in g["line"]
+    assert "TP/SL" not in g["line"]
+
+
+def test_post_sl_glance_clear_stays_calm_on_exits() -> None:
+    """Clear / off / no-SL stay quiet — no false TP/SL cap-speak."""
+    clear = build_post_sl_cooldown_glance(None, None, now=1_000_000.0)
+    assert clear["active"] is False
+    assert clear["defensive_exits_live"] is False
+    assert "TP/SL" not in clear["line"]
+    off = build_post_sl_cooldown_glance("AAPL", 1.0, cooldown_seconds=0)
+    assert off["defensive_exits_live"] is False
+    assert "TP/SL" not in off["line"]
 
 
 def test_post_sl_glance_expiring_soon() -> None:
@@ -111,10 +127,12 @@ def test_post_sl_glance_expiring_soon() -> None:
     )
     assert g["ready"] is True
     assert g["active"] is True
+    assert g["defensive_exits_live"] is True
     assert g["expiring_soon"] is True
     assert g["tone"] == "expiring"
     assert "EXPIRING" in g["line"]
     assert "unlock soon" in g["line"]
+    assert "TP/SL live" in g["line"]
 
 
 def test_latest_stop_loss_sell_and_pretrade(tmp_path) -> None:

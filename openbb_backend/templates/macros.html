@@ -1226,7 +1226,7 @@
   heading_id='post-sl-glance-h',
   link_href='/desk#pretrade-h',
   link_label='Pre-trade →',
-  sub='After a stop-loss sell, new buys stay blocked ≥4h — warns within ~15m of unlock. Not a new gate.'
+  sub='After a stop-loss sell, new buys stay blocked ≥4h — active/expiring speak TP/SL live (buy block ≠ exits off). Warns within ~15m of unlock. Not a new gate.'
 ) -%}
 {% set glance = snap.post_sl_cooldown_glance if snap.post_sl_cooldown_glance is mapping else {} %}
 {% if glance.ready %}
