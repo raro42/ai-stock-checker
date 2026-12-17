@@ -347,7 +347,7 @@
   heading_id='promote-ab-glance-h',
   link_href='/desk/ops#ops-promote',
   link_label='Ops promote →',
-  sub='Fee-adjusted Window A/B progress — calm ≠ edge. Do not flip promote mid-window.'
+  sub='Fee-adjusted Window A/B progress — calm ≠ edge · raw ≠ Deflated Sharpe. Do not flip promote mid-window.'
 ) -%}
 {% set glance = snap.promote_ab_glance if snap.promote_ab_glance is mapping else {} %}
 {% if glance.ready %}
@@ -397,7 +397,7 @@
     {% if glance.edge_line %}
     <details class="promote-honesty promote-edge{% if 'edge' in warns %} warn{% endif %}"{% if 'edge' in warns %} open{% endif %}>
       <summary>Edge <span class="meta">{{ fold_meta.edge|default('quiet') }}</span></summary>
-      <p class="sub">Close quality after fees. Warn only. Not a gate.</p>
+      <p class="sub">Close quality after fees. Raw paper — not Deflated Sharpe. Warn only. Not a gate.</p>
       <p class="weight">{{ glance.edge_line }}</p>
     </details>
     {% endif %}
@@ -1007,7 +1007,7 @@
   heading_id='promote-contract-glance-h',
   link_href='/desk/ops#ops-promote',
   link_label='Ops promote →',
-  sub='Champion filters new buys only when promote is on. Exits stay in exit_policy; SELL never becomes a buy. Display only.'
+  sub='Champion filters new buys only when promote is on. Exits stay in exit_policy; SELL never becomes a buy. Overnight val_score / Window A meters are raw paper — not Deflated Sharpe. Display only.'
 ) -%}
 {% set glance = snap.promote_contract_glance if snap.promote_contract_glance is mapping else {} %}
 {% if glance.ready %}
@@ -1020,7 +1020,7 @@
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <a class="promote-contract-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>
-  <p class="sub">{{ sub }}</p>
+  <p class="sub">{% if glance.edge_claim %}{{ glance.edge_claim }} · {% endif %}{{ sub }}</p>
 </section>
 {% endif %}
 {%- endmacro %}

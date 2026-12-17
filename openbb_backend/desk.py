@@ -32975,8 +32975,9 @@ def build_entry_slots_glance(*, line_n: object = None) -> dict[str, Any]:
 
 
 # Promote-contract glance line ceiling — bare ``line[:95]+…`` lied when bool
-# (entry-slots / ATR-display clip peers).
-PROMOTE_CONTRACT_LINE_CHARS = 96
+# (entry-slots / ATR-display clip peers). 112 fits entry-veto + Deflated
+# Sharpe claim on the promote-on strip (tradermonty #1066 honesty).
+PROMOTE_CONTRACT_LINE_CHARS = 112
 
 
 def _coerce_promote_contract_line_chars(
@@ -33010,6 +33011,12 @@ def _clip_promote_contract_line(text: object, n: object = None) -> str:
     return s[: ceiling - 1] + "…"
 
 
+# tradermonty #1066 Deflated Sharpe auditor — transferable claim honesty only
+# (not a full multiple-testing auditor). Window A / overnight val_score are
+# raw paper meters, not Deflated Sharpe.
+PROMOTE_EDGE_CLAIM = "raw · not Deflated Sharpe"
+
+
 def build_promote_contract_glance(
     runtime: dict[str, Any] | None,
     *,
@@ -33018,7 +33025,9 @@ def build_promote_contract_glance(
     """Promote = entry veto only (A18 / portfolio AI; display only).
 
     Overnight champion filters new buys when promote is on. Exits stay in
-    exit_policy; champion SELL never becomes a live buy. Not a new gate —
+    exit_policy; champion SELL never becomes a live buy. Speaks that
+    overnight ``val_score`` / Window A meters are raw paper — **not**
+    Deflated Sharpe (tradermonty #1066 claim honesty). Not a new gate —
     contract honesty before flipping Ops promote.
     """
     from stock_checker.promoted_strategy import PROMOTED_SOURCE
@@ -33031,21 +33040,32 @@ def build_promote_contract_glance(
         "entry_veto_only": True,
         "exits_via_champion": False,
         "source": "",
+        "edge_claim": "",
+        "deflated_sharpe": False,
     }
     if not isinstance(runtime, dict):
         return empty
 
     on = bool(runtime.get("promote_experiment_strategy"))
     src = str(PROMOTED_SOURCE).rsplit(".", 1)[-1]
+    claim = PROMOTE_EDGE_CLAIM
     if on:
         tone = "on"
         line = f"on · entry veto only · SELL ≠ buy · exits exit_policy · {src}"
     else:
         tone = "off"
         line = f"off · when on: entry veto only · exits stay exit_policy"
-    # True→1 must not invent a one-char promote strip via line[:True]
-    # (entry-slots / ATR-display peers — truncate was still bare [:95]+…).
-    line = _clip_promote_contract_line(line, line_n)
+    # Prefer keeping the Deflated Sharpe claim when the ceiling is tight.
+    ceiling = _coerce_promote_contract_line_chars(
+        PROMOTE_CONTRACT_LINE_CHARS if line_n is None else line_n
+    )
+    with_claim = f"{line} · {claim}"
+    if len(with_claim) <= ceiling:
+        line = with_claim
+    else:
+        # True→1 must not invent a one-char promote strip via line[:True]
+        # (entry-slots / ATR-display peers — truncate was still bare [:95]+…).
+        line = _clip_promote_contract_line(line, line_n)
     return {
         "ready": True,
         "tone": tone,
@@ -33054,6 +33074,8 @@ def build_promote_contract_glance(
         "entry_veto_only": True,
         "exits_via_champion": False,
         "source": src,
+        "edge_claim": claim,
+        "deflated_sharpe": False,
     }
 
 

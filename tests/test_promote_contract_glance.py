@@ -5,6 +5,7 @@ from __future__ import annotations
 from openbb_backend.charts import load_chart_payload
 from openbb_backend.desk import (
     PROMOTE_CONTRACT_LINE_CHARS,
+    PROMOTE_EDGE_CLAIM,
     _clip_promote_contract_line,
     _coerce_promote_contract_line_chars,
     build_promote_contract_glance,
@@ -69,6 +70,9 @@ def test_promote_contract_glance_off() -> None:
     assert "entry veto only" in g["line"]
     assert "exit_policy" in g["line"]
     assert g["source"] == "experiment_strategy"
+    assert g["edge_claim"] == PROMOTE_EDGE_CLAIM
+    assert g["deflated_sharpe"] is False
+    assert "not Deflated Sharpe" in g["line"]
 
 
 def test_promote_contract_glance_on() -> None:
@@ -80,12 +84,24 @@ def test_promote_contract_glance_on() -> None:
     assert g["exits_via_champion"] is False
     assert "SELL ≠ buy" in g["line"]
     assert "exit_policy" in g["line"]
+    assert g["edge_claim"] == PROMOTE_EDGE_CLAIM
+    assert g["deflated_sharpe"] is False
+    # Prefer claim when it fits; thin ceiling keeps contract without claim.
+    assert "not Deflated Sharpe" in g["line"]
+    thin = build_promote_contract_glance(
+        {"promote_experiment_strategy": True}, line_n=40
+    )
+    assert thin["edge_claim"] == PROMOTE_EDGE_CLAIM
+    assert thin["deflated_sharpe"] is False
+    assert len(thin["line"]) == 40
 
 
 def test_promote_contract_glance_empty_runtime() -> None:
     g = build_promote_contract_glance(None)
     assert g["ready"] is False
     assert g["line"] == ""
+    assert g["edge_claim"] == ""
+    assert g["deflated_sharpe"] is False
 
 
 def test_promote_contract_glance_in_snapshot(tmp_path) -> None:

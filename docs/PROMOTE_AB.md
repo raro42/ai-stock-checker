@@ -23,6 +23,7 @@
 - Calm streak alone
 - Offline walk-forward alone
 - Adding more gates mid-test
+- **Deflated Sharpe / multiple-testing-corrected Sharpe** from overnight trial counts (tradermonty trading-strategy-auditor pattern) — Window A WR/PF/Kelly/expectancy and overnight `val_score` are **raw paper** meters. Desk promote contract speaks `raw · not Deflated Sharpe`. A full auditor skill pack stays out of scope; fee-adjusted A/B + calm streak remain the promote unlock protocol.
 
 ## Trust questions to answer in the artifact
 
