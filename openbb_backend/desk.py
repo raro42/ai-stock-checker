@@ -44105,6 +44105,24 @@ def format_scan_contentful_end_stamps_vs_stamped_lean(
     )
 
 
+def format_scan_contentful_end_stamps_vs_stamped_delta(
+    expected_n: object, stamped_n: object
+) -> str:
+    """Share Δ after end missing vs stamped severity lean.
+
+    Lean alone hides how far ``missing% − stamped%`` sits on the
+    first/prior/open sleeve — mid-stamp vs stamped share Δ / Mode A missing
+    vs ready share Δ + portfolio AI count≠spread + xang1234 #916. Requires
+    lean already spoke. Same wide≥20 / thin<10 / mid-clash bands as mid.
+    Bool refuse. Display only; not a gate. Callers speak it only after lean
+    already spoke.
+    """
+    # Same ±pp math as mid (END_STAMPS bands alias MID_STAMPS).
+    return format_scan_contentful_mid_stamps_vs_stamped_delta(
+        expected_n, stamped_n
+    )
+
+
 def newest_fold_meta(bit: object) -> tuple[str, bool]:
     """Fold meta + warn for newest-contentful clocks. Display only; not a gate.
 
@@ -44438,6 +44456,15 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                     )
                     if end_lean:
                         facts.append(end_lean)
+                        # Lean alone ≠ missing%−stamped% spread.
+                        end_delta = (
+                            format_scan_contentful_end_stamps_vs_stamped_delta(
+                                end_expected,
+                                end_stamped,
+                            )
+                        )
+                        if end_delta:
+                            facts.append(end_delta)
         if last_lag:
             facts.append(last_lag)
         newest_bit = " · ".join(bit for bit in facts if bit)

@@ -25,6 +25,7 @@ from openbb_backend.desk import (
     format_scan_contentful_newest_bit,
     format_scan_contentful_end_stamps_missing_share,
     format_scan_contentful_end_stamps_vs_stamped,
+    format_scan_contentful_end_stamps_vs_stamped_delta,
     format_scan_contentful_end_stamps_vs_stamped_lean,
     format_scan_contentful_stamp_missing,
     mid_stamps_fold_meta,
@@ -139,6 +140,40 @@ def test_format_scan_contentful_end_stamps_vs_stamped_lean_refuses_bool() -> Non
     )
     assert format_scan_contentful_end_stamps_vs_stamped_lean(4, 1) == (
         "missing vs stamped align · hot|thin"
+    )
+
+
+def test_format_scan_contentful_end_stamps_vs_stamped_delta_refuses_bool() -> None:
+    """Lean labels ≠ share spread. Bool / no-lean must not invent Δ."""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta(True, 0) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta(1, True) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta(False, False) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta(0, 0) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta(2, 2) == ""
+    # Mid both lean silent → no Δ unlock.
+    assert format_scan_contentful_end_stamps_vs_stamped_delta(3, 2) == ""
+    # 100% − 0% = +100pp → wide.
+    assert format_scan_contentful_end_stamps_vs_stamped_delta(1, 0) == (
+        "Δ wide · +100pp · lean vs Δ align · wide"
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped_delta(2, 0) == (
+        "Δ wide · +100pp · lean vs Δ align · wide"
+    )
+    # 50% − 50% = 0pp → thin.
+    assert format_scan_contentful_end_stamps_vs_stamped_delta(2, 1) == (
+        "Δ thin · 0pp · lean vs Δ align · thin"
+    )
+    # 67% − 33% = +34pp → wide.
+    assert format_scan_contentful_end_stamps_vs_stamped_delta(3, 1) == (
+        "Δ wide · +34pp · lean vs Δ align · wide"
+    )
+    # 25% − 75% = −50pp → wide.
+    assert format_scan_contentful_end_stamps_vs_stamped_delta(4, 3) == (
+        "Δ wide · -50pp · lean vs Δ align · wide"
+    )
+    # 75% − 25% = +50pp → wide.
+    assert format_scan_contentful_end_stamps_vs_stamped_delta(4, 1) == (
+        "Δ wide · +50pp · lean vs Δ align · wide"
     )
 
 
@@ -1498,6 +1533,7 @@ def test_contentful_lag_stays_quiet_when_stamp_unreadable(tmp_path: Path) -> Non
         "newest of 2 contentful · prior 10:00:00Z · open stamp missing"
         " · hot · 50% · vs 1 stamped · 50%"
         " · missing vs stamped clash · missing hot · stamped ok"
+        " · Δ thin · 0pp · lean vs Δ align · thin"
     )
     assert coalesced["newest_warn"] is True
     assert coalesced["newest_meta"] == "hot"
