@@ -41950,6 +41950,7 @@ def build_next_buy_glance(
         "tone": "flat",
         "line": "",
         "eur": 0.0,
+        "would_eur": 0.0,
         "cash_frac": None,
         "cash_frac_pct": None,
         "max_name_pct": None,
@@ -42006,6 +42007,7 @@ def build_next_buy_glance(
         mn = abs(float(raw_cap))  # type: ignore[arg-type]
         if mn > 0:
             max_name_pct = mn
+    would_eur = 0.0
     if eur > 0:
         if cash_frac_pct is not None:
             line = f"Next buy ~€{eur:,.0f} · {cash_frac_pct:g}% cash"
@@ -42034,7 +42036,33 @@ def build_next_buy_glance(
         line = "Next buy n/a · cash unreadable"
         tone = "warn"
     else:
-        line = f"No new buy · {note}" if note else "No new buy"
+        # tradermonty ea666f9: book-full may carry would_eur / note would-bit
+        # so cap cannot wipe the sizer report.
+        raw_would = entry_size.get("would_eur")
+        would_eur = 0.0
+        if (
+            raw_would is not None
+            and not isinstance(raw_would, bool)
+            and _finite_signed(raw_would)
+        ):
+            w = float(raw_would)  # type: ignore[arg-type]
+            if w > 0:
+                would_eur = w
+        base = f"No new buy · {note}" if note else "No new buy"
+        if (
+            capped_by == "book_full"
+            and would_eur > 0
+            and "would ~€" not in base
+        ):
+            if cash_frac_pct is not None:
+                line = (
+                    f"{base} · would ~€{would_eur:,.0f} · "
+                    f"{cash_frac_pct:g}% cash"
+                )
+            else:
+                line = f"{base} · would ~€{would_eur:,.0f}"
+        else:
+            line = base
         tone = "warn" if capped_by in {"book_full", "no_cash"} else "flat"
     # (min-hold-lock / improve-tick peers — truncate was still bare [:95]+…).
     line = _clip_next_buy_line(line, line_n)
@@ -42043,6 +42071,7 @@ def build_next_buy_glance(
         "tone": tone,
         "line": line,
         "eur": round(eur, 2),
+        "would_eur": round(would_eur, 2) if eur <= 0 else 0.0,
         "cash_frac": cash_frac,
         "cash_frac_pct": cash_frac_pct,
         "max_name_pct": max_name_pct,

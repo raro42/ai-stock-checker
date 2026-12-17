@@ -4735,13 +4735,28 @@ def suggest_entry_notional(
         frac = 0.10
     slots_open = max(0, max_n - max(0, open_n))
     if slots_open <= 0:
+        # tradermonty ea666f9 preserve sizing reports: book-full still
+        # stamps the would-be ~10% cash / conc size so "No new buy" cannot
+        # wipe the sizer (display only — eur stays 0).
+        would_eur = 0.0
+        note = f"book full ({open_n}/{max_n})"
+        if cash_f > 0 and equity_f > 0:
+            from_cash = cash_f * frac
+            from_conc = equity_f * (cap_pct / 100.0)
+            would_eur = round(min(from_cash, from_conc, cash_f), 2)
+            if would_eur > 0:
+                note = (
+                    f"{note} · would ~€{would_eur:,.0f} · "
+                    f"~{frac * 100:.0f}% cash"
+                )
         return {
             "eur": 0.0,
+            "would_eur": would_eur,
             "cash_frac": frac,
             "max_name_pct": cap_pct,
             "slots_open": 0,
             "capped_by": "book_full",
-            "note": f"book full ({open_n}/{max_n})",
+            "note": note,
         }
     if cash_f <= 0 or equity_f <= 0:
         return {

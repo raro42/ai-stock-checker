@@ -288,6 +288,11 @@ def test_suggest_entry_notional_book_full() -> None:
     assert out["eur"] == 0.0
     assert out["capped_by"] == "book_full"
     assert out["slots_open"] == 0
+    # tradermonty ea666f9: preserve would-be sizer when book is capped.
+    assert out["would_eur"] == 5_000.0
+    assert out["cash_frac"] == 0.1
+    assert "would ~€5,000" in out["note"]
+    assert "~10% cash" in out["note"]
 
 
 def test_suggest_entry_notional_refuses_bool_cash() -> None:

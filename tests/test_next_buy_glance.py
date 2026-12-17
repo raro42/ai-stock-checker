@@ -90,6 +90,41 @@ def test_next_buy_glance_book_full() -> None:
     assert "book full" in g["line"]
 
 
+def test_next_buy_glance_book_full_preserves_would_size() -> None:
+    """tradermonty ea666f9: book-full must not wipe the sizer report."""
+    g = build_next_buy_glance(
+        {
+            "eur": 0.0,
+            "would_eur": 5_000.0,
+            "cash_frac": 0.1,
+            "max_name_pct": 30.0,
+            "slots_open": 0,
+            "capped_by": "book_full",
+            "note": "book full (5/5) · would ~€5,000 · ~10% cash",
+        }
+    )
+    assert g["ready"] is True
+    assert g["tone"] == "warn"
+    assert g["would_eur"] == 5_000.0
+    assert g["line"].startswith("No new buy")
+    assert "book full" in g["line"]
+    assert "would ~€5,000" in g["line"]
+    assert "10% cash" in g["line"]
+    # Bool would_eur must not invent a preserve bit.
+    wiped = build_next_buy_glance(
+        {
+            "eur": 0.0,
+            "would_eur": True,
+            "cash_frac": 0.1,
+            "slots_open": 0,
+            "capped_by": "book_full",
+            "note": "book full (5/5)",
+        }
+    )
+    assert wiped["would_eur"] == 0.0
+    assert "would ~€" not in wiped["line"]
+
+
 def test_next_buy_glance_line_cap() -> None:
     # No cash_frac / slots → free-form note still drives the strip (clip test).
     g = build_next_buy_glance(
