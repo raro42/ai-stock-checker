@@ -44086,6 +44086,25 @@ def format_scan_contentful_end_stamps_vs_stamped(
     return f"vs {stamped} stamped · {pct}%"
 
 
+def format_scan_contentful_end_stamps_vs_stamped_lean(
+    expected_n: object, stamped_n: object
+) -> str:
+    """Severity agreement of end missing vs stamped share bands.
+
+    Absolute role bits + missing% + vs stamped alone hide whether
+    ``hot|quiet`` and ``strong|thin`` agree — mid-stamp vs stamped lean /
+    Mode A missing vs ready lean + portfolio AI speak-both-sides +
+    xang1234 #916. Align when ``hot|thin`` or ``quiet|strong``; clash when
+    exactly one lean spoke or the pair disagrees. Mid both silent. Bool
+    refuse. Display only; not a gate. Callers speak it only after missing
+    share + vs stamped already spoke.
+    """
+    # Same band helpers as mid (END_STAMPS_* aliases MID_STAMPS_*).
+    return format_scan_contentful_mid_stamps_vs_stamped_lean(
+        expected_n, stamped_n
+    )
+
+
 def newest_fold_meta(bit: object) -> tuple[str, bool]:
     """Fold meta + warn for newest-contentful clocks. Display only; not a gate.
 
@@ -44412,6 +44431,13 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                 )
                 if end_vs:
                     facts.append(end_vs)
+                    # Missing% + vs stamped ≠ severity agreement.
+                    end_lean = format_scan_contentful_end_stamps_vs_stamped_lean(
+                        end_expected,
+                        end_stamped,
+                    )
+                    if end_lean:
+                        facts.append(end_lean)
         if last_lag:
             facts.append(last_lag)
         newest_bit = " · ".join(bit for bit in facts if bit)

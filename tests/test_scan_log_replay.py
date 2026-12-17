@@ -25,6 +25,7 @@ from openbb_backend.desk import (
     format_scan_contentful_newest_bit,
     format_scan_contentful_end_stamps_missing_share,
     format_scan_contentful_end_stamps_vs_stamped,
+    format_scan_contentful_end_stamps_vs_stamped_lean,
     format_scan_contentful_stamp_missing,
     mid_stamps_fold_meta,
     newest_fold_meta,
@@ -111,6 +112,36 @@ def test_format_scan_contentful_end_stamps_vs_stamped_refuses_bool() -> None:
     )
 
 
+def test_format_scan_contentful_end_stamps_vs_stamped_lean_refuses_bool() -> None:
+    """Sides/share ≠ severity agreement. Bool / mid-mid must not invent lean."""
+    assert format_scan_contentful_end_stamps_vs_stamped_lean(True, 0) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_lean(1, True) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_lean(False, False) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_lean(0, 0) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_lean(2, 2) == ""
+    # Mid both (33% missing · 67% stamped) stay silent — neither lean spoke.
+    assert format_scan_contentful_end_stamps_vs_stamped_lean(3, 2) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_lean(1, 0) == (
+        "missing vs stamped align · hot|thin"
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped_lean(2, 0) == (
+        "missing vs stamped align · hot|thin"
+    )
+    # hot · 50% + mid stamped 50% → clash (exactly one lean).
+    assert format_scan_contentful_end_stamps_vs_stamped_lean(2, 1) == (
+        "missing vs stamped clash · missing hot · stamped ok"
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped_lean(3, 1) == (
+        "missing vs stamped align · hot|thin"
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped_lean(4, 3) == (
+        "missing vs stamped align · quiet|strong"
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped_lean(4, 1) == (
+        "missing vs stamped align · hot|thin"
+    )
+
+
 def test_newest_fold_meta_refuses_bool() -> None:
     assert newest_fold_meta(True) == ("", False)
     assert newest_fold_meta(1) == ("", False)
@@ -126,6 +157,7 @@ def test_newest_fold_meta_refuses_bool() -> None:
     assert newest_fold_meta(
         "newest of 2 contentful · prior 10:00:00Z · open stamp missing"
         " · hot · 50% · vs 1 stamped · 50%"
+        " · missing vs stamped clash · missing hot · stamped ok"
     ) == ("hot", True)
 
 
@@ -1465,6 +1497,7 @@ def test_contentful_lag_stays_quiet_when_stamp_unreadable(tmp_path: Path) -> Non
     assert coalesced["newest_bit"] == (
         "newest of 2 contentful · prior 10:00:00Z · open stamp missing"
         " · hot · 50% · vs 1 stamped · 50%"
+        " · missing vs stamped clash · missing hot · stamped ok"
     )
     assert coalesced["newest_warn"] is True
     assert coalesced["newest_meta"] == "hot"
