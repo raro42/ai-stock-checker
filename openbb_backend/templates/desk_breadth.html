@@ -848,10 +848,19 @@
             {% if d.has_scan_log and d.scan_log_href %}
             <a class="day-log" href="{{ d.scan_log_href|desk_href(snap.account_id) }}">scan log</a>
             {% if d.contentful_newest %}
-            <span class="weight" id="breadth-newest-{{ d.day }}" title="Later contentful publish is the open log. prior and open are filename clocks. +gap is the last step, not age-since-now. first and since first name the day's earliest good scan when there are three or more. N between first and prior counts good publishes those clocks do not name; mid / mids name when those middles sat."> · {{ d.contentful_newest }}</span>
+            <span class="weight" id="breadth-newest-{{ d.day }}" title="Later contentful publish is the open log. prior and open are filename clocks. +gap is the last step, not age-since-now. first and since first name the day's earliest good scan when there are three or more. N between first and prior counts good publishes those clocks do not name; mid / mids name when those middles sat. Mid-stamp thin/share sits under mid stamps."> · {{ d.contentful_newest }}</span>
             {% endif %}
             {% if d.replay_skip %}
             <span class="weight{% if d.replay_warn %} v down{% endif %}" id="breadth-replay-{{ d.day }}" title="Same-day failed replay left out of this log"> · {{ d.replay_skip }}</span>
+            {% endif %}
+            {% if d.contentful_mid_stamps %}
+            {% set mid_warn = d.mid_stamps_warn|default(false) %}
+            {% set mid_meta = d.mid_stamps_meta|default('thin') %}
+            <details class="mid-stamps-honesty{% if mid_warn %} warn{% endif %}" id="breadth-mid-stamps-{{ d.day }}"{% if mid_warn %} open{% endif %}>
+              <summary>Mid stamps <span class="meta">{{ mid_meta }}</span></summary>
+              <p class="sub">Readable mid filename clocks are fewer than the between count — absolute thin ≠ missing share, and lean ≠ ±pp. Display only; not a gate.</p>
+              <p class="weight{% if mid_warn %} warn{% endif %}">{{ d.contentful_mid_stamps }}</p>
+            </details>
             {% endif %}
             {% else %}
             —
@@ -870,7 +879,8 @@
       <span class="k">tape</span> risk-on (both adv ≥50%) · split (60/40) · risk-off (both ≤40%) ·
       <span class="k">stock A/D</span> priced batch up/down · advance % of priced ·
       <span class="k">meta</span> scan_time must cover the day · empty = 0 priced ·
-      <span class="k">replay</span> skip = contentful log kept over a failed same-day publish · empty|damaged|blank|unkeyed
+      <span class="k">replay</span> skip = contentful log kept over a failed same-day publish · empty|damaged|blank|unkeyed ·
+      <span class="k">mid stamps</span> thin/share/lean/Δ when readable mid clocks &lt; between count (fold; not on the clock strip)
     </p>
   </div>
   {% endif %}

@@ -2595,6 +2595,12 @@ a:active {
   color: var(--accent);
 }
 
+/* Compact mid-stamp honesty inside Recent days Log cells. */
+.breadth-days-table .mid-stamps-honesty {
+  margin: 0.35rem 0 0;
+  padding: 0.25rem 0 0;
+}
+
 .pulse-key-note {
   margin: 0.75rem 0 0;
   padding-top: 0.55rem;

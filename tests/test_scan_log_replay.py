@@ -950,6 +950,44 @@ def test_annotate_scan_history_stamps_replay_skip(tmp_path: Path) -> None:
     assert quiet[0]["has_scan_log"] is False
     assert quiet[0]["replay_skip"] == ""
     assert quiet[0]["replay_warn"] is False
+    assert quiet[0]["contentful_mid_stamps"] == ""
+    assert quiet[0]["mid_stamps_warn"] is False
+
+
+def test_annotate_scan_history_stamps_mid_stamps(tmp_path: Path) -> None:
+    """Recent days must fold mid-stamp thin/share, not leave it scan-log-only."""
+    from openbb_backend.desk import _annotate_scan_history
+
+    day = "2026-10-02"
+    ymd = day.replace("-", "")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    for stamp, symbol in (
+        ("080000", "AAPL"),
+        ("140000", "NVDA"),
+        ("180000", "AMZN"),
+    ):
+        (arch / f"opportunities_{ymd}_{stamp}.txt").write_text(
+            f"{symbol}\n", encoding="utf-8"
+        )
+        (arch / f"opportunities_{ymd}_{stamp}.json").write_text(
+            json.dumps({"recommendations": [{"symbol": symbol}]}),
+            encoding="utf-8",
+        )
+    (arch / f"opportunities_{ymd}_10.txt").write_text("MID\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_10.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+
+    rows = _annotate_scan_history(
+        tmp_path, [{"day": day, "crypto_up": 1, "crypto_down": 0}]
+    )
+    assert rows[0]["has_scan_log"] is True
+    assert "1 between first and prior" in rows[0]["contentful_newest"]
+    assert "mid stamp" not in rows[0]["contentful_newest"]
+    assert rows[0]["contentful_mid_stamps"].startswith("mid stamp missing")
+    assert rows[0]["mid_stamps_warn"] is True
+    assert rows[0]["mid_stamps_meta"] == "hot"
 
 
 def test_charts_history_stamps_latest_replay_only(tmp_path: Path) -> None:
@@ -1085,6 +1123,81 @@ def test_breadth_recent_day_shows_replay_skip(tmp_path: Path, monkeypatch) -> No
     assert "Replay skip" in page.text
     assert "replay skip · 1 failed · damaged" in page.text
     assert "contentful log kept over a failed same-day publish" in page.text
+
+
+def test_breadth_recent_day_shows_mid_stamps(tmp_path: Path, monkeypatch) -> None:
+    """Recent days Log cell folds mid-stamp honesty the scan-log already names."""
+    day = "2026-10-02"
+    ymd = day.replace("-", "")
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.001,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    for stamp, symbol in (
+        ("080000", "AAPL"),
+        ("140000", "NVDA"),
+        ("180000", "AMZN"),
+    ):
+        (arch / f"opportunities_{ymd}_{stamp}.txt").write_text(
+            f"{symbol}\n", encoding="utf-8"
+        )
+        (arch / f"opportunities_{ymd}_{stamp}.json").write_text(
+            json.dumps({"recommendations": [{"symbol": symbol}]}),
+            encoding="utf-8",
+        )
+    (arch / f"opportunities_{ymd}_10.txt").write_text("MID\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_10.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps(
+            [
+                {
+                    "day": day,
+                    "crypto_up": 1,
+                    "crypto_down": 0,
+                    "crypto_avg_chg": 1.0,
+                    "crypto_big_movers": 0,
+                    "stock_within_5pct_high": 0,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    import openbb_backend.main as backend
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    from starlette.testclient import TestClient
+
+    page = TestClient(backend.app).get("/desk/breadth")
+    assert page.status_code == 200
+    assert f'id="breadth-mid-stamps-{day}"' in page.text
+    assert "Mid stamps" in page.text
+    assert "mid stamp missing" in page.text
+    # Visible clock strip stays clean — thin/share lives in the fold body.
+    assert f'id="breadth-newest-{day}"' in page.text
+    newest_idx = page.text.find(f'id="breadth-newest-{day}"')
+    fold_idx = page.text.find(f'id="breadth-mid-stamps-{day}"')
+    assert newest_idx != -1 and fold_idx != -1 and newest_idx < fold_idx
+    gt = page.text.find(">", newest_idx)
+    assert gt != -1 and gt < fold_idx
+    visible = page.text[gt + 1 : fold_idx]
+    assert "mid stamp missing" not in visible
+    assert " · hot ·" not in visible
 
 
 def test_scan_log_page_shows_replay_skip(tmp_path: Path, monkeypatch) -> None:
