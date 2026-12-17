@@ -17,6 +17,7 @@ from openbb_backend.desk import (
     format_scan_contentful_mid_stamps_thin,
     format_scan_contentful_mid_stamps_vs_stamped,
     format_scan_contentful_mid_stamps_vs_stamped_delta,
+    format_scan_contentful_mid_stamps_vs_stamped_delta_lead,
     format_scan_contentful_mid_stamps_vs_stamped_lead,
     format_scan_contentful_mid_stamps_vs_stamped_lead_size,
     format_scan_contentful_mid_stamps_vs_stamped_lean,
@@ -286,6 +287,39 @@ def test_format_scan_contentful_mid_stamps_vs_stamped_delta_refuses_bool() -> No
     )
 
 
+def test_format_scan_contentful_mid_stamps_vs_stamped_delta_lead_refuses_bool() -> None:
+    """Signed ±pp ≠ ownership. Bool / 0pp / no-align must not invent Δ lead."""
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead(True, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead(1, True) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead(False, False) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead(0, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead(1, 1) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead(2, 2) == ""
+    # Mid both lean silent → no Δ → no lead.
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead(3, 2) == ""
+    # 50% − 50% = 0pp thin align → silent (no ownership of a flat spread).
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead(2, 1) == ""
+    # 100% − 0% = +100pp → missing owns.
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead(1, 0) == (
+        "Δ lead · missing"
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead(2, 0) == (
+        "Δ lead · missing"
+    )
+    # 67% − 33% = +34pp → missing.
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead(3, 1) == (
+        "Δ lead · missing"
+    )
+    # 25% − 75% = −50pp → stamped.
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead(4, 3) == (
+        "Δ lead · stamped"
+    )
+    # 75% − 25% = +50pp → missing.
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead(4, 1) == (
+        "Δ lead · missing"
+    )
+
+
 def test_format_scan_contentful_mid_clocks_refuses_bool() -> None:
     """A between count is not the middle clock. Bool must not become mid 00:00:01Z."""
     epoch = int(datetime(2026, 9, 25, 10, 0, 0, tzinfo=timezone.utc).timestamp())
@@ -539,8 +573,10 @@ def test_unreadable_mid_stamp_keeps_between_without_mid_clock(
     assert "vs 0 stamped · thin · 0%" in coalesced["newest_bit"]
     assert "missing vs stamped align · hot|thin" in coalesced["newest_bit"]
     assert "Δ wide · +100pp · lean vs Δ align · wide" in coalesced["newest_bit"]
-    # Sole-side: vs stamped spoke, but lead stays silent.
-    assert "lead " not in coalesced["newest_bit"]
+    # Sole-side: vs stamped spoke, but count lead stays silent; ±pp still owns.
+    assert "lead missing ·" not in coalesced["newest_bit"]
+    assert "lead stamped ·" not in coalesced["newest_bit"]
+    assert "Δ lead · missing" in coalesced["newest_bit"]
     assert "tied" not in coalesced["newest_bit"]
     assert "mid " not in coalesced["newest_bit"].replace("mid stamp missing", "")
     assert "mids " not in coalesced["newest_bit"]
@@ -622,6 +658,7 @@ def test_uneven_mid_stamps_speak_lead_size(tmp_path: Path) -> None:
         " · lead size · 2× · lead size sides · missing 2 · stamped 1"
         " · missing vs stamped align · hot|thin"
         " · Δ wide · +34pp · lean vs Δ align · wide"
+        " · Δ lead · missing"
         " · since first +10h"
     )
 

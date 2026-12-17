@@ -43920,6 +43920,36 @@ def format_scan_contentful_mid_stamps_vs_stamped_delta(
     return f"Δ {sev} · {sign}pp · lean vs Δ align · {sev}"
 
 
+def format_scan_contentful_mid_stamps_vs_stamped_delta_lead(
+    between_n: object, readable_n: object
+) -> str:
+    """Which between-sleeve owns a spoken missing vs stamped share Δ.
+
+    Signed ±pp alone hides ownership — Mode A ``Δ lead · missing|ready`` /
+    Screener missing vs present / breadth history-gap Δ lead + portfolio AI
+    speak-both-sides + xang1234 #916. Requires lean vs Δ already spoke with
+    ``align ·`` wide|thin and ±pp ≠ 0. Positive ``missing% − stamped%`` →
+    ``Δ lead · missing``; negative → ``Δ lead · stamped``. Mid-Δ clash /
+    0pp stay silent. Bool refuse. Not a warn and not a gate. Callers speak
+    it only after share Δ already spoke an align.
+    """
+    delta = format_scan_contentful_mid_stamps_vs_stamped_delta(
+        between_n, readable_n
+    )
+    if "lean vs Δ align ·" not in delta:
+        return ""
+    if not isinstance(between_n, int) or not isinstance(readable_n, int):
+        return ""
+    missing = between_n - readable_n
+    miss_pct = int(round(100.0 * missing / between_n))
+    stamped_pct = int(round(100.0 * readable_n / between_n))
+    raw = miss_pct - stamped_pct
+    if raw == 0:
+        return ""
+    name = "missing" if raw > 0 else "stamped"
+    return f"Δ lead · {name}"
+
+
 def format_scan_contentful_newest_bit(contentful_n: object) -> str:
     """Speak when the open report is the newest of several good publishes.
 
@@ -44146,6 +44176,13 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                                             )
                                             if mid_delta:
                                                 facts.append(mid_delta)
+                                                # Signed ±pp ≠ which sleeve owns.
+                                                mid_delta_lead = format_scan_contentful_mid_stamps_vs_stamped_delta_lead(
+                                                    between_n,
+                                                    readable_n,
+                                                )
+                                                if mid_delta_lead:
+                                                    facts.append(mid_delta_lead)
                     span = format_scan_contentful_lag(
                         contentful_publish_span_sec(contentful)
                     )
