@@ -24,6 +24,7 @@ from openbb_backend.desk import (
     format_scan_contentful_mid_stamps_vs_stamped_lean,
     format_scan_contentful_newest_bit,
     format_scan_contentful_end_stamps_missing_share,
+    format_scan_contentful_end_stamps_vs_stamped,
     format_scan_contentful_stamp_missing,
     mid_stamps_fold_meta,
     newest_fold_meta,
@@ -81,6 +82,35 @@ def test_format_scan_contentful_end_stamps_missing_share_refuses_bool() -> None:
     assert format_scan_contentful_end_stamps_missing_share(5, 4) == "quiet · 20%"
 
 
+def test_format_scan_contentful_end_stamps_vs_stamped_refuses_bool() -> None:
+    assert format_scan_contentful_end_stamps_vs_stamped(True, 0) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped(1, True) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped(False, False) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped(0, 0) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped(2, 2) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped(1, 0) == (
+        "vs 0 stamped · thin · 0%"
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped(2, 0) == (
+        "vs 0 stamped · thin · 0%"
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped(2, 1) == (
+        "vs 1 stamped · 50%"
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped(3, 1) == (
+        "vs 1 stamped · thin · 33%"
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped(3, 2) == (
+        "vs 2 stamped · 67%"
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped(4, 3) == (
+        "vs 3 stamped · strong · 75%"
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped(5, 3) == (
+        "vs 3 stamped · 60%"
+    )
+
+
 def test_newest_fold_meta_refuses_bool() -> None:
     assert newest_fold_meta(True) == ("", False)
     assert newest_fold_meta(1) == ("", False)
@@ -95,7 +125,7 @@ def test_newest_fold_meta_refuses_bool() -> None:
     ) == ("missing", True)
     assert newest_fold_meta(
         "newest of 2 contentful · prior 10:00:00Z · open stamp missing"
-        " · hot · 50%"
+        " · hot · 50% · vs 1 stamped · 50%"
     ) == ("hot", True)
 
 
@@ -638,6 +668,7 @@ def test_missing_prior_clock_does_not_invent_between(tmp_path: Path) -> None:
     assert "between" not in coalesced["newest_bit"]
     assert "prior stamp missing" in coalesced["newest_bit"]
     assert " · 33%" in coalesced["newest_bit"]
+    assert "vs 2 stamped · 67%" in coalesced["newest_bit"]
     assert "prior 1" not in coalesced["newest_bit"]
     assert "mid " not in coalesced["newest_bit"]
     assert "first 08:00:00Z" in coalesced["newest_bit"]
@@ -888,7 +919,8 @@ def test_unreadable_first_stamp_does_not_invent_span(tmp_path: Path) -> None:
     assert coalesced["contentful_n"] == 3
     assert coalesced["newest_bit"] == (
         "newest of 3 contentful · first stamp missing"
-        " · prior 12:00:00Z · open 18:00:00Z · 33% · +6h"
+        " · prior 12:00:00Z · open 18:00:00Z · 33%"
+        " · vs 2 stamped · 67% · +6h"
     )
     assert coalesced["newest_warn"] is True
     assert coalesced["newest_meta"] == "missing"
@@ -1432,7 +1464,7 @@ def test_contentful_lag_stays_quiet_when_stamp_unreadable(tmp_path: Path) -> Non
     assert coalesced["contentful_n"] == 2
     assert coalesced["newest_bit"] == (
         "newest of 2 contentful · prior 10:00:00Z · open stamp missing"
-        " · hot · 50%"
+        " · hot · 50% · vs 1 stamped · 50%"
     )
     assert coalesced["newest_warn"] is True
     assert coalesced["newest_meta"] == "hot"

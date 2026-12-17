@@ -44026,6 +44026,11 @@ def format_scan_contentful_stamp_missing(role: object) -> str:
 END_STAMPS_MISSING_SHARE_HOT = MID_STAMPS_MISSING_SHARE_HOT
 END_STAMPS_MISSING_SHARE_QUIET = MID_STAMPS_MISSING_SHARE_QUIET
 
+# Stamped end clocks ÷ expected when missing share already spoke.
+# Same bands as mid stamped share (Mode A vs ready / breadth vs adjacent).
+END_STAMPS_STAMPED_SHARE_STRONG = MID_STAMPS_STAMPED_SHARE_STRONG
+END_STAMPS_STAMPED_SHARE_THIN = MID_STAMPS_STAMPED_SHARE_THIN
+
 
 def format_scan_contentful_end_stamps_missing_share(
     expected_n: object, stamped_n: object
@@ -44051,6 +44056,34 @@ def format_scan_contentful_end_stamps_missing_share(
     if pct <= END_STAMPS_MISSING_SHARE_QUIET:
         return f"quiet · {pct}%"
     return f"{pct}%"
+
+
+def format_scan_contentful_end_stamps_vs_stamped(
+    expected_n: object, stamped_n: object
+) -> str:
+    """Stamped remainder of first/prior/open when end missing share spoke.
+
+    Missing% alone hides whether any end clock still has a readable stamp —
+    mid-stamp ``vs N stamped`` / Mode A ``vs N ready`` / portfolio AI
+    speak-both-sides + xang1234 #916. Speaks only when stamped < expected.
+    ``vs N stamped · [strong|thin] · P%`` of stamped÷expected; strong ≥75 ·
+    thin <50 · mid % only; all-unstamped ``vs 0 stamped · thin · 0%``. Bool
+    refuse. Display only; not a gate. Callers speak it only after missing
+    share spoke.
+    """
+    if isinstance(expected_n, bool) or not isinstance(expected_n, int):
+        return ""
+    if isinstance(stamped_n, bool) or not isinstance(stamped_n, int):
+        return ""
+    if expected_n < 1 or stamped_n < 0 or stamped_n >= expected_n:
+        return ""
+    stamped = stamped_n
+    pct = int(round(100.0 * stamped / expected_n))
+    if pct >= END_STAMPS_STAMPED_SHARE_STRONG:
+        return f"vs {stamped} stamped · strong · {pct}%"
+    if pct < END_STAMPS_STAMPED_SHARE_THIN:
+        return f"vs {stamped} stamped · thin · {pct}%"
+    return f"vs {stamped} stamped · {pct}%"
 
 
 def newest_fold_meta(bit: object) -> tuple[str, bool]:
@@ -44364,7 +44397,8 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
         else:
             facts.append(format_scan_contentful_stamp_missing("open"))
             end_missing_spoke = True
-        # Absolute role bits ≠ ownership of the end-clock sleeve.
+        # Absolute role bits ≠ ownership of the end-clock sleeve; missing%
+        # alone ≠ stamped remainder (mid-stamp vs stamped peer).
         if end_missing_spoke:
             end_share = format_scan_contentful_end_stamps_missing_share(
                 end_expected,
@@ -44372,6 +44406,12 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
             )
             if end_share:
                 facts.append(end_share)
+                end_vs = format_scan_contentful_end_stamps_vs_stamped(
+                    end_expected,
+                    end_stamped,
+                )
+                if end_vs:
+                    facts.append(end_vs)
         if last_lag:
             facts.append(last_lag)
         newest_bit = " · ".join(bit for bit in facts if bit)
