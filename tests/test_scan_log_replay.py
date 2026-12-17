@@ -18,6 +18,7 @@ from openbb_backend.desk import (
     format_scan_contentful_mid_stamps_vs_stamped,
     format_scan_contentful_mid_stamps_vs_stamped_delta,
     format_scan_contentful_mid_stamps_vs_stamped_delta_lead,
+    format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size,
     format_scan_contentful_mid_stamps_vs_stamped_lead,
     format_scan_contentful_mid_stamps_vs_stamped_lead_size,
     format_scan_contentful_mid_stamps_vs_stamped_lean,
@@ -320,6 +321,46 @@ def test_format_scan_contentful_mid_stamps_vs_stamped_delta_lead_refuses_bool() 
     )
 
 
+def test_format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size_refuses_bool() -> None:
+    """Lead name ≠ magnitude. Bool / 0% quieter / no-lead must not invent size."""
+    assert (
+        format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(True, 0)
+        == ""
+    )
+    assert (
+        format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(1, True)
+        == ""
+    )
+    assert (
+        format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(
+            False, False
+        )
+        == ""
+    )
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(0, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(1, 1) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(2, 2) == ""
+    # Mid both lean silent → no Δ lead → no size.
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(3, 2) == ""
+    # 0pp thin align → no lead → no size.
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(2, 1) == ""
+    # Sole-side 100%/0% → quieter 0% silent.
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(1, 0) == ""
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(2, 0) == ""
+    # 67% ÷ 33% ≈ 2.03× · missing louder.
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(3, 1) == (
+        "Δ lead size · 2.03× · Δ lead size sides · missing 67% · stamped 33%"
+    )
+    # 75% ÷ 25% = 3× · stamped louder.
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(4, 3) == (
+        "Δ lead size · 3× · Δ lead size sides · stamped 75% · missing 25%"
+    )
+    # 75% ÷ 25% = 3× · missing louder.
+    assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(4, 1) == (
+        "Δ lead size · 3× · Δ lead size sides · missing 75% · stamped 25%"
+    )
+
+
 def test_format_scan_contentful_mid_clocks_refuses_bool() -> None:
     """A between count is not the middle clock. Bool must not become mid 00:00:01Z."""
     epoch = int(datetime(2026, 9, 25, 10, 0, 0, tzinfo=timezone.utc).timestamp())
@@ -577,6 +618,8 @@ def test_unreadable_mid_stamp_keeps_between_without_mid_clock(
     assert "lead missing ·" not in coalesced["newest_bit"]
     assert "lead stamped ·" not in coalesced["newest_bit"]
     assert "Δ lead · missing" in coalesced["newest_bit"]
+    # Sole-side 100%/0% → quieter% silent; no Δ lead size.
+    assert "Δ lead size" not in coalesced["newest_bit"]
     assert "tied" not in coalesced["newest_bit"]
     assert "mid " not in coalesced["newest_bit"].replace("mid stamp missing", "")
     assert "mids " not in coalesced["newest_bit"]
@@ -659,6 +702,7 @@ def test_uneven_mid_stamps_speak_lead_size(tmp_path: Path) -> None:
         " · missing vs stamped align · hot|thin"
         " · Δ wide · +34pp · lean vs Δ align · wide"
         " · Δ lead · missing"
+        " · Δ lead size · 2.03× · Δ lead size sides · missing 67% · stamped 33%"
         " · since first +10h"
     )
 

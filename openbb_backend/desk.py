@@ -43950,6 +43950,46 @@ def format_scan_contentful_mid_stamps_vs_stamped_delta_lead(
     return f"Δ lead · {name}"
 
 
+def format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(
+    between_n: object, readable_n: object
+) -> str:
+    """How many times louder% owns quieter% after Δ lead spoke.
+
+    Lead name alone hides magnitude — Mode A ``Δ lead size · N×`` + named
+    sides / Screener missing vs present / breadth history-gap Δ lead size +
+    portfolio AI count≠share + xang1234 #916. Requires Δ lead already spoke
+    and quieter% > 0 (sole-side 100%/0% silent). Speaks
+    ``Δ lead size · N× · Δ lead size sides · missing|stamped N% ·
+    stamped|missing M%`` (louder slot first). Bool refuse. Not a warn and
+    not a gate. Callers speak it only after Δ lead already spoke.
+    """
+    lead = format_scan_contentful_mid_stamps_vs_stamped_delta_lead(
+        between_n, readable_n
+    )
+    if lead not in {"Δ lead · missing", "Δ lead · stamped"}:
+        return ""
+    if not isinstance(between_n, int) or not isinstance(readable_n, int):
+        return ""
+    missing = between_n - readable_n
+    miss_pct = int(round(100.0 * missing / between_n))
+    stamped_pct = int(round(100.0 * readable_n / between_n))
+    if miss_pct > stamped_pct:
+        loud_name, louder = "missing", miss_pct
+        quiet_name, quieter = "stamped", stamped_pct
+    elif stamped_pct > miss_pct:
+        loud_name, louder = "stamped", stamped_pct
+        quiet_name, quieter = "missing", miss_pct
+    else:
+        return ""
+    if quieter <= 0:
+        return ""
+    size = round(louder / quieter, 2)
+    return (
+        f"Δ lead size · {size:g}× · Δ lead size sides · "
+        f"{loud_name} {louder}% · {quiet_name} {quieter}%"
+    )
+
+
 def format_scan_contentful_newest_bit(contentful_n: object) -> str:
     """Speak when the open report is the newest of several good publishes.
 
@@ -44183,6 +44223,13 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                                                 )
                                                 if mid_delta_lead:
                                                     facts.append(mid_delta_lead)
+                                                    # Lead name ≠ louder÷quieter.
+                                                    mid_delta_size = format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(
+                                                        between_n,
+                                                        readable_n,
+                                                    )
+                                                    if mid_delta_size:
+                                                        facts.append(mid_delta_size)
                     span = format_scan_contentful_lag(
                         contentful_publish_span_sec(contentful)
                     )
