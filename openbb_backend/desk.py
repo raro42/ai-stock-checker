@@ -43990,6 +43990,23 @@ def format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(
     )
 
 
+def mid_stamps_fold_meta(bit: object) -> tuple[str, bool]:
+    """Fold meta + warn for mid-stamp honesty. Display only; not a gate.
+
+    Any spoken thin cascade opens the fold (unstamped middles). ``hot`` when
+    missing share is hot; otherwise ``thin``. Bool/non-str refuse.
+    """
+    if not isinstance(bit, bool) and isinstance(bit, str):
+        text = bit.strip()
+    else:
+        text = ""
+    if not text:
+        return "", False
+    if "hot ·" in text:
+        return "hot", True
+    return "thin", True
+
+
 def format_scan_contentful_newest_bit(contentful_n: object) -> str:
     """Speak when the open report is the newest of several good publishes.
 
@@ -44073,24 +44090,22 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     xang1234 #916: when several keyed reports are contentful, the newest
     stays the open page (``newest_bit``) so an earlier good publish is
     not the only one a friend can see. Clocks read earliest→latest:
-    ``first · since first`` (day span), then ``N between`` / ``mid`` /
-    mid-stamp honesty, then ``prior · open · +lag`` (last step) — so
-    mid-stamp nests cannot push the last-step identity ahead of the
-    day's first or split ``prior`` from ``open`` / lag. With three or
-    more, ``first 08:00:00Z · since first +10h`` names the day's earliest
+    ``first · since first`` (day span), then ``N between`` / ``mid``,
+    then ``prior · open · +lag`` (last step) — so mid-stamp nests
+    cannot push the last-step identity ahead of the day's first or
+    split ``prior`` from ``open`` / lag. With three or more,
+    ``first 08:00:00Z · since first +10h`` names the day's earliest
     good scan so the last step is not read as the whole span — and that
     span stays beside ``first``. With four or more, ``N between first
     and prior`` counts the good publishes those three clocks do not
     name, and ``mid`` / ``mids`` name the filename clocks of those
     middles (one clock, or earliest…latest when several). When the
-    between count outruns readable mid stamps, ``mid stamp missing`` /
-    ``mid stamps thin · K of N`` speaks so a bare between count is not
-    read as every middle having a clock, and ``hot|quiet · P%`` names
-    missing÷between ownership so absolute thin ≠ share. After missing
-    vs stamped lean, ``Δ wide|thin · ±Npp`` / ``clash · lean · Δ mid``
-    names how far missing%−stamped% sits so lean labels ≠ spread. A
-    missing first or prior clock drops that count (do not claim a side
-    that was not shown). An unreadable stamp drops only that fact.
+    between count outruns readable mid stamps, thin/share/Δ honesty
+    lives on ``mid_stamps_bit`` (gap-honesty-style fold) so the clock
+    strip is not buried — ``mid stamp missing`` / ``mid stamps thin ·
+    K of N`` / ``hot|quiet · P%`` / vs stamped / lean / Δ. A missing
+    first or prior clock drops that count (do not claim a side that
+    was not shown). An unreadable stamp drops only that fact.
     Txt-only days (no JSON twin) stay newest-file so legacy logs still open.
     """
     files = _day_scan_txts(data_dir, day)
@@ -44102,6 +44117,9 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
         "reason": "",
         "bit": "",
         "newest_bit": "",
+        "mid_stamps_bit": "",
+        "mid_stamps_meta": "",
+        "mid_stamps_warn": False,
         "warn": False,
     }
     if not files:
@@ -44247,11 +44265,15 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                                                         mid_honesty.append(
                                                             mid_delta_size
                                                         )
-        # Mid honesty sits with middles; prior/open/lag stay one last-step
-        # identity after the day timeline (not ahead of first).
-        facts.extend(mid_honesty)
+        # Clocks stay earliest→latest; mid-stamp honesty is a separate fold
+        # (xang1234 gap-honesty + portfolio AI claim honesty) so thin/share/Δ
+        # cannot bury first/prior/open identity on the strip.
         facts.extend([prior_clock, open_clock, last_lag])
         newest_bit = " · ".join(bit for bit in facts if bit)
+        mid_stamps_bit = " · ".join(bit for bit in mid_honesty if bit)
+    else:
+        mid_stamps_bit = ""
+    mid_meta, mid_warn = mid_stamps_fold_meta(mid_stamps_bit)
     return {
         "path": chosen,
         "failed_n": failed_n,
@@ -44260,6 +44282,9 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
         "reason": reason,
         "bit": bit,
         "newest_bit": newest_bit,
+        "mid_stamps_bit": mid_stamps_bit,
+        "mid_stamps_meta": mid_meta,
+        "mid_stamps_warn": bool(mid_warn) if mid_stamps_bit else False,
         "warn": bool(bit),
     }
 
@@ -46513,6 +46538,8 @@ def build_breadth_tape_summary(
     Several good same-day publishes stay on ``newest_line`` (calm fold), not
     the primary line — the same bit the glance, Charts, and Recent days speak.
     A bool ``contentful_newest`` cannot invent a count, and an older day cannot.
+    Unstamped mid-publish honesty stays on ``mid_stamps_line`` (fold), not the
+    clock strip — same bit the glance and Charts speak.
     """
     days = 0
     dual_n = 0
@@ -46643,6 +46670,10 @@ def build_breadth_tape_summary(
         "newest_line": "",
         "newest_ready": False,
         "newest_meta": "",
+        "mid_stamps_line": "",
+        "mid_stamps_ready": False,
+        "mid_stamps_meta": "",
+        "mid_stamps_warn": False,
         "latest_dual": False,
         "latest_split": False,
         "latest_risk_off": False,
@@ -46961,6 +46992,10 @@ def build_breadth_tape_summary(
             next((r for r in reversed(rows) if isinstance(r, dict)), None),
             [r for r in rows if isinstance(r, dict)],
         ),
+        **breadth_glance_mid_stamps_fold(
+            next((r for r in reversed(rows) if isinstance(r, dict)), None),
+            [r for r in rows if isinstance(r, dict)],
+        ),
         "latest_dual": latest_dual,
         "latest_split": latest_split,
         "latest_risk_off": latest_risk_off,
@@ -46998,6 +47033,15 @@ def _annotate_scan_history(
         # Calm file-identity. A bool cannot invent "newest of 1".
         newest = coalesced.get("newest_bit")
         row["contentful_newest"] = newest if isinstance(newest, str) else ""
+        # Mid-stamp thin/share/Δ stays off the clock strip (fold).
+        mid_bit = coalesced.get("mid_stamps_bit")
+        row["contentful_mid_stamps"] = mid_bit if isinstance(mid_bit, str) else ""
+        row["mid_stamps_warn"] = (
+            coalesced.get("mid_stamps_warn") is True
+            and bool(row["contentful_mid_stamps"])
+        )
+        mid_meta = coalesced.get("mid_stamps_meta")
+        row["mid_stamps_meta"] = mid_meta if isinstance(mid_meta, str) else ""
         crypto_n = _breadth_count(row.get("crypto_n"))
         if crypto_n <= 0:
             # Legacy daily rows often omit crypto_n — infer from A/D counts.
@@ -47243,6 +47287,68 @@ def breadth_glance_newest_fold(
     }
 
 
+def breadth_glance_mid_stamps_fold(
+    pulse: dict[str, Any] | None,
+    history: list[dict[str, Any]] | None,
+) -> dict[str, Any]:
+    """Subject-day mid-stamp thin/share/Δ for the breadth glance. Display only.
+
+    Clocks stay on ``newest_line``; unstamped-middle honesty lives here
+    (xang1234 gap-honesty fold + portfolio AI claim honesty) so Overview,
+    Book, Ops, Charts, and Full breadth cannot hide thin middles behind a
+    calm clock strip. A bool ``contentful_mid_stamps`` cannot invent a bit.
+    Same subject-day rules as ``breadth_glance_newest_fold``.
+    """
+    empty = {
+        "mid_stamps_line": "",
+        "mid_stamps_ready": False,
+        "mid_stamps_meta": "",
+        "mid_stamps_warn": False,
+    }
+
+    def _row_fold(row: dict[str, Any]) -> dict[str, Any]:
+        raw = row.get("contentful_mid_stamps")
+        if not isinstance(raw, str):
+            return empty
+        text = raw.strip()
+        if not text:
+            return empty
+        meta = row.get("mid_stamps_meta")
+        if not isinstance(meta, str) or not meta.strip():
+            meta, warn = mid_stamps_fold_meta(text)
+        else:
+            meta = meta.strip()
+            warn = row.get("mid_stamps_warn") is True
+            if not warn:
+                _, warn = mid_stamps_fold_meta(text)
+        return {
+            "mid_stamps_line": text,
+            "mid_stamps_ready": True,
+            "mid_stamps_meta": meta,
+            "mid_stamps_warn": bool(warn),
+        }
+
+    day = ""
+    if isinstance(pulse, dict):
+        day = str(pulse.get("day") or "").strip()
+        folded = _row_fold(pulse)
+        if folded["mid_stamps_ready"]:
+            return folded
+        if day:
+            for row in history or []:
+                if not isinstance(row, dict):
+                    continue
+                if str(row.get("day") or "").strip() != day:
+                    continue
+                return _row_fold(row)
+            return empty
+    if not day:
+        rows = [r for r in (history or []) if isinstance(r, dict)]
+        if rows:
+            return _row_fold(rows[-1])
+    return empty
+
+
 def build_breadth_glance(
     pulse: dict[str, Any] | None,
     *,
@@ -47265,6 +47371,8 @@ def build_breadth_glance(
     clipped line — the same bit Recent days and the scan-log header speak.
     Several good same-day publishes stay on ``newest_line`` (calm fold), not
     this clipped line — the same bit Recent days and the scan-log header speak.
+    Unstamped mid-publish honesty stays on ``mid_stamps_line`` (fold), not the
+    clock strip — same bit the tape and Charts speak.
     """
     empty = {
         "ready": False,
@@ -47356,6 +47464,11 @@ def build_breadth_glance(
         "newest_line": "",
         "newest_ready": False,
         "newest_meta": "",
+        # Mid-stamp thin/share/Δ stays off the clock strip (fold).
+        "mid_stamps_line": "",
+        "mid_stamps_ready": False,
+        "mid_stamps_meta": "",
+        "mid_stamps_warn": False,
     }
     if not isinstance(pulse, dict):
         return empty
@@ -47828,6 +47941,7 @@ def build_breadth_glance(
         "gap_warn": gap_warn,
         **breadth_glance_replay_fold(pulse, history),
         **breadth_glance_newest_fold(pulse, history),
+        **breadth_glance_mid_stamps_fold(pulse, history),
     }
 
 

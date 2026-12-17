@@ -23,6 +23,7 @@ from openbb_backend.desk import (
     format_scan_contentful_mid_stamps_vs_stamped_lead_size,
     format_scan_contentful_mid_stamps_vs_stamped_lean,
     format_scan_contentful_newest_bit,
+    mid_stamps_fold_meta,
     format_scan_replay_reason,
     format_scan_replay_skip_bit,
     scan_log_replay_coalesce,
@@ -39,6 +40,20 @@ _THREE_CLOCKS = (
 
 def _content_json() -> str:
     return json.dumps({"recommendations": [{"symbol": "AAPL"}]})
+
+
+def test_mid_stamps_fold_meta_refuses_bool() -> None:
+    assert mid_stamps_fold_meta(True) == ("", False)
+    assert mid_stamps_fold_meta(1) == ("", False)
+    assert mid_stamps_fold_meta("") == ("", False)
+    assert mid_stamps_fold_meta("mid stamp missing · hot · 100%") == (
+        "hot",
+        True,
+    )
+    assert mid_stamps_fold_meta("mid stamps thin · 2 of 3 · 33%") == (
+        "thin",
+        True,
+    )
 
 
 def test_format_scan_contentful_newest_bit_refuses_bool() -> None:
@@ -519,6 +534,8 @@ def test_four_contentful_names_middles_between_first_and_prior(
         " · 1 between first and prior · mid 10:00:00Z"
         " · prior 14:00:00Z · open 18:00:00Z · +4h"
     )
+    assert coalesced["mid_stamps_bit"] == ""
+    assert coalesced["mid_stamps_warn"] is False
 
 
 def test_five_contentful_names_mid_band(tmp_path: Path) -> None:
@@ -609,19 +626,25 @@ def test_unreadable_mid_stamp_keeps_between_without_mid_clock(
     coalesced = scan_log_replay_coalesce(tmp_path, day)
     assert coalesced["contentful_n"] == 4
     assert "1 between first and prior" in coalesced["newest_bit"]
-    assert "mid stamp missing" in coalesced["newest_bit"]
-    assert "hot · 100%" in coalesced["newest_bit"]
-    assert "vs 0 stamped · thin · 0%" in coalesced["newest_bit"]
-    assert "missing vs stamped align · hot|thin" in coalesced["newest_bit"]
-    assert "Δ wide · +100pp · lean vs Δ align · wide" in coalesced["newest_bit"]
+    # Mid-stamp honesty is a separate fold — clocks stay clean.
+    assert "mid stamp" not in coalesced["newest_bit"]
+    assert "hot ·" not in coalesced["newest_bit"]
+    assert coalesced["mid_stamps_bit"] == (
+        "mid stamp missing · hot · 100%"
+        " · vs 0 stamped · thin · 0%"
+        " · missing vs stamped align · hot|thin"
+        " · Δ wide · +100pp · lean vs Δ align · wide"
+        " · Δ lead · missing"
+    )
+    assert coalesced["mid_stamps_warn"] is True
+    assert coalesced["mid_stamps_meta"] == "hot"
     # Sole-side: vs stamped spoke, but count lead stays silent; ±pp still owns.
-    assert "lead missing ·" not in coalesced["newest_bit"]
-    assert "lead stamped ·" not in coalesced["newest_bit"]
-    assert "Δ lead · missing" in coalesced["newest_bit"]
+    assert "lead missing ·" not in coalesced["mid_stamps_bit"]
+    assert "lead stamped ·" not in coalesced["mid_stamps_bit"]
     # Sole-side 100%/0% → quieter% silent; no Δ lead size.
-    assert "Δ lead size" not in coalesced["newest_bit"]
-    assert "tied" not in coalesced["newest_bit"]
-    assert "mid " not in coalesced["newest_bit"].replace("mid stamp missing", "")
+    assert "Δ lead size" not in coalesced["mid_stamps_bit"]
+    assert "tied" not in coalesced["mid_stamps_bit"]
+    assert "mid " not in coalesced["newest_bit"]
     assert "mids " not in coalesced["newest_bit"]
 
 
@@ -654,14 +677,18 @@ def test_partial_mid_stamps_speak_thin(tmp_path: Path) -> None:
     assert coalesced["newest_bit"] == (
         "newest of 5 contentful · first 08:00:00Z · since first +10h"
         " · 2 between first and prior · mid 09:00:00Z"
-        " · mid stamps thin · 1 of 2 · hot · 50%"
+        " · prior 14:00:00Z · open 18:00:00Z · +4h"
+    )
+    assert coalesced["mid_stamps_bit"] == (
+        "mid stamps thin · 1 of 2 · hot · 50%"
         " · vs 1 stamped · 50% · missing/stamped tied"
         " · missing vs stamped clash · missing hot · stamped ok"
         " · Δ thin · 0pp · lean vs Δ align · thin"
-        " · prior 14:00:00Z · open 18:00:00Z · +4h"
     )
+    assert coalesced["mid_stamps_warn"] is True
+    assert coalesced["mid_stamps_meta"] == "hot"
     # Tied ownership stays silent on magnitude.
-    assert "lead size" not in coalesced["newest_bit"]
+    assert "lead size" not in coalesced["mid_stamps_bit"]
 
 
 def test_uneven_mid_stamps_speak_lead_size(tmp_path: Path) -> None:
@@ -696,15 +723,100 @@ def test_uneven_mid_stamps_speak_lead_size(tmp_path: Path) -> None:
     assert coalesced["newest_bit"] == (
         "newest of 6 contentful · first 08:00:00Z · since first +10h"
         " · 3 between first and prior · mid 09:00:00Z"
-        " · mid stamps thin · 1 of 3 · hot · 67%"
+        " · prior 14:00:00Z · open 18:00:00Z · +4h"
+    )
+    assert coalesced["mid_stamps_bit"] == (
+        "mid stamps thin · 1 of 3 · hot · 67%"
         " · vs 1 stamped · thin · 33% · lead missing · 67%"
         " · lead size · 2× · lead size sides · missing 2 · stamped 1"
         " · missing vs stamped align · hot|thin"
         " · Δ wide · +34pp · lean vs Δ align · wide"
         " · Δ lead · missing"
         " · Δ lead size · 2.03× · Δ lead size sides · missing 67% · stamped 33%"
+    )
+    assert coalesced["mid_stamps_warn"] is True
+    assert coalesced["mid_stamps_meta"] == "hot"
+
+
+def test_breadth_folds_mid_stamps_honesty(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Mid-stamp thin/share must fold beside clocks, not bury newest_bit."""
+    day = "2026-10-04"
+    ymd = "20261004"
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.001,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    for stamp, symbol in (
+        ("080000", "AAPL"),
+        ("090000", "MSFT"),
+        ("140000", "NVDA"),
+        ("180000", "AMZN"),
+    ):
+        (arch / f"opportunities_{ymd}_{stamp}.txt").write_text(
+            f"{symbol}\n", encoding="utf-8"
+        )
+        (arch / f"opportunities_{ymd}_{stamp}.json").write_text(
+            json.dumps({"recommendations": [{"symbol": symbol}]}),
+            encoding="utf-8",
+        )
+    for tag in ("10", "11"):
+        (arch / f"opportunities_{ymd}_{tag}.txt").write_text(
+            f"MID{tag}\n", encoding="utf-8"
+        )
+        (arch / f"opportunities_{ymd}_{tag}.json").write_text(
+            _content_json(), encoding="utf-8"
+        )
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps(
+            [
+                {
+                    "day": day,
+                    "crypto_up": 1,
+                    "crypto_down": 0,
+                    "crypto_avg_chg": 1.0,
+                    "crypto_big_movers": 0,
+                    "stock_within_5pct_high": 0,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    import openbb_backend.main as backend
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    from starlette.testclient import TestClient
+
+    page = TestClient(backend.app).get("/desk/breadth")
+    assert page.status_code == 200
+    assert 'id="newest-honesty"' in page.text
+    assert 'id="mid-stamps-honesty"' in page.text
+    assert "Mid stamps" in page.text
+    assert "mid stamps thin · 1 of 3" in page.text
+    # Clocks stay on newest; thin cascade is the mid fold.
+    assert "Δ lead · missing" in page.text
+    clocks = (
+        "newest of 6 contentful · first 08:00:00Z · since first +10h"
+        " · 3 between first and prior · mid 09:00:00Z"
         " · prior 14:00:00Z · open 18:00:00Z · +4h"
     )
+    assert clocks in page.text
+    assert f"{clocks} · mid stamps thin" not in page.text
 
 
 def test_unreadable_first_stamp_does_not_invent_span(tmp_path: Path) -> None:

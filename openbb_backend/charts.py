@@ -3781,11 +3781,15 @@ def _stamp_latest_scan_replay(
     last = rows[-1]
     replay_ok = isinstance(last.get("replay_skip"), str)
     newest_ok = isinstance(last.get("contentful_newest"), str)
-    if replay_ok and newest_ok:
+    mid_ok = isinstance(last.get("contentful_mid_stamps"), str)
+    if replay_ok and newest_ok and mid_ok:
         return rows
     day = str(last.get("day") or "").strip()
     bit = last.get("replay_skip") if replay_ok else ""
     newest = last.get("contentful_newest") if newest_ok else ""
+    mid = last.get("contentful_mid_stamps") if mid_ok else ""
+    mid_warn = last.get("mid_stamps_warn") is True if mid_ok else False
+    mid_meta = last.get("mid_stamps_meta") if mid_ok else ""
     warn = last.get("replay_warn") is True if replay_ok else False
     if len(day) == 10:
         from openbb_backend.desk import scan_log_replay_coalesce
@@ -3798,10 +3802,19 @@ def _stamp_latest_scan_replay(
         if not newest_ok:
             raw_n = coalesced.get("newest_bit")
             newest = raw_n if isinstance(raw_n, str) else ""
+        if not mid_ok:
+            raw_m = coalesced.get("mid_stamps_bit")
+            mid = raw_m if isinstance(raw_m, str) else ""
+            mid_warn = coalesced.get("mid_stamps_warn") is True and bool(mid)
+            raw_meta = coalesced.get("mid_stamps_meta")
+            mid_meta = raw_meta if isinstance(raw_meta, str) else ""
     elif not replay_ok:
         bit = ""
         warn = False
         newest = "" if not newest_ok else newest
+        mid = "" if not mid_ok else mid
+        mid_warn = False if not mid_ok else mid_warn
+        mid_meta = "" if not mid_ok else mid_meta
     stamped = dict(last)
     stamped["replay_skip"] = bit if isinstance(bit, str) else ""
     if replay_ok:
@@ -3809,6 +3822,17 @@ def _stamp_latest_scan_replay(
     else:
         stamped["replay_warn"] = bool(warn) and bool(stamped["replay_skip"])
     stamped["contentful_newest"] = newest if isinstance(newest, str) else ""
+    stamped["contentful_mid_stamps"] = mid if isinstance(mid, str) else ""
+    if mid_ok:
+        stamped["mid_stamps_warn"] = last.get("mid_stamps_warn") is True
+        stamped["mid_stamps_meta"] = (
+            mid_meta if isinstance(mid_meta, str) else ""
+        )
+    else:
+        stamped["mid_stamps_warn"] = bool(mid_warn) and bool(
+            stamped["contentful_mid_stamps"]
+        )
+        stamped["mid_stamps_meta"] = mid_meta if isinstance(mid_meta, str) else ""
     return [*rows[:-1], stamped]
 
 

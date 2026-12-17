@@ -628,8 +628,17 @@
       {% set newest_meta = tape_sum.newest_meta|default('quiet') %}
       <details class="newest-honesty" id="newest-honesty">
         <summary>Newest contentful <span class="meta">{{ newest_meta }}</span></summary>
-        <p class="sub">The open scan is the later of several good same-day publishes. prior and open are filename clocks (UTC). +gap is the last step from the previous good report, not age-since-now and not file mtime. When three or more are good, first is the day's earliest clock and since first is the span from that publish. When four or more are good, N between first and prior counts the good publishes those three clocks do not name, and mid / mids name when those middles sat (one clock, or earliest…latest). Display only; not a gate.</p>
+        <p class="sub">The open scan is the later of several good same-day publishes. prior and open are filename clocks (UTC). +gap is the last step from the previous good report, not age-since-now and not file mtime. When three or more are good, first is the day's earliest clock and since first is the span from that publish. When four or more are good, N between first and prior counts the good publishes those three clocks do not name, and mid / mids name when those middles sat (one clock, or earliest…latest). Mid-stamp thin/share sits under mid stamps. Display only; not a gate.</p>
         <p class="weight">{{ tape_sum.newest_line }}</p>
+      </details>
+      {% endif %}
+      {% if tape_sum.mid_stamps_ready and tape_sum.mid_stamps_line %}
+      {% set mid_warn = tape_sum.mid_stamps_warn|default(false) %}
+      {% set mid_meta = tape_sum.mid_stamps_meta|default('thin') %}
+      <details class="mid-stamps-honesty{% if mid_warn %} warn{% endif %}" id="mid-stamps-honesty"{% if mid_warn %} open{% endif %}>
+        <summary>Mid stamps <span class="meta">{{ mid_meta }}</span></summary>
+        <p class="sub">Readable mid filename clocks are fewer than the between count — absolute thin ≠ missing share, and lean ≠ ±pp. Display only; not a gate.</p>
+        <p class="weight{% if mid_warn %} warn{% endif %}">{{ tape_sum.mid_stamps_line }}</p>
       </details>
       {% endif %}
     </div>

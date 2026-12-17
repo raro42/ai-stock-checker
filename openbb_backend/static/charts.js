@@ -1689,10 +1689,40 @@
       newest.appendChild(newestWeight);
       wrap.appendChild(newest);
     }
+    // Mid-stamp thin/share must not bury clocks on the newest strip.
+    var midLine =
+      typeof glance.mid_stamps_line === "string" ? glance.mid_stamps_line : "";
+    if (glance.mid_stamps_ready === true && midLine) {
+      var midWarn = glance.mid_stamps_warn === true;
+      var midMeta =
+        typeof glance.mid_stamps_meta === "string" && glance.mid_stamps_meta
+          ? glance.mid_stamps_meta
+          : "thin";
+      var mid = document.createElement("details");
+      mid.className = "mid-stamps-honesty" + (midWarn ? " warn" : "");
+      if (midWarn) mid.open = true;
+      var midSummary = document.createElement("summary");
+      midSummary.appendChild(document.createTextNode("Mid stamps "));
+      var midMetaEl = document.createElement("span");
+      midMetaEl.className = "meta";
+      midMetaEl.textContent = midMeta;
+      midSummary.appendChild(midMetaEl);
+      mid.appendChild(midSummary);
+      var midNote = document.createElement("p");
+      midNote.className = "sub";
+      midNote.textContent =
+        "Readable mid filename clocks are fewer than the between count — absolute thin ≠ missing share, and lean ≠ ±pp. Display only; not a gate.";
+      mid.appendChild(midNote);
+      var midWeight = document.createElement("p");
+      midWeight.className = "weight" + (midWarn ? " warn" : "");
+      midWeight.textContent = midLine;
+      mid.appendChild(midWeight);
+      wrap.appendChild(mid);
+    }
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Scan-list estimate A/D + near-high (priced counts) — not full-universe. Flip-run max/avg/σ sits under chop. History gaps sit under gaps. Replay skip sits under replay. Newest of several good scans sits under newest. Display only, not a gate.";
+      "Scan-list estimate A/D + near-high (priced counts) — not full-universe. Flip-run max/avg/σ sits under chop. History gaps sit under gaps. Replay skip sits under replay. Newest of several good scans sits under newest. Mid-stamp thin sits under mid stamps. Display only, not a gate.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }
