@@ -26,6 +26,8 @@ from openbb_backend.desk import (
     format_scan_contentful_end_stamps_missing_share,
     format_scan_contentful_end_stamps_vs_stamped,
     format_scan_contentful_end_stamps_vs_stamped_delta,
+    format_scan_contentful_end_stamps_vs_stamped_delta_lead,
+    format_scan_contentful_end_stamps_vs_stamped_delta_lead_size,
     format_scan_contentful_end_stamps_vs_stamped_lean,
     format_scan_contentful_stamp_missing,
     mid_stamps_fold_meta,
@@ -174,6 +176,73 @@ def test_format_scan_contentful_end_stamps_vs_stamped_delta_refuses_bool() -> No
     # 75% − 25% = +50pp → wide.
     assert format_scan_contentful_end_stamps_vs_stamped_delta(4, 1) == (
         "Δ wide · +50pp · lean vs Δ align · wide"
+    )
+
+
+def test_format_scan_contentful_end_stamps_vs_stamped_delta_lead_refuses_bool() -> None:
+    """Signed ±pp ≠ ownership. Bool / mid-clash / 0pp must not invent lead."""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead(True, 0) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead(1, True) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead(False, False) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead(0, 0) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead(1, 1) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead(2, 2) == ""
+    # Mid both lean silent → no Δ unlock → no lead.
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead(3, 2) == ""
+    # 50% − 50% = 0pp thin align → no ownership lead.
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead(2, 1) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead(1, 0) == (
+        "Δ lead · missing"
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead(2, 0) == (
+        "Δ lead · missing"
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead(3, 1) == (
+        "Δ lead · missing"
+    )
+    # 25% − 75% → stamped owns the spread.
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead(4, 3) == (
+        "Δ lead · stamped"
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead(4, 1) == (
+        "Δ lead · missing"
+    )
+
+
+def test_format_scan_contentful_end_stamps_vs_stamped_delta_lead_size_refuses_bool() -> None:
+    """Lead name ≠ louder÷quieter. Sole-side / no-lead must stay silent."""
+    assert (
+        format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(True, 0)
+        == ""
+    )
+    assert (
+        format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(1, True)
+        == ""
+    )
+    assert (
+        format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(
+            False, False
+        )
+        == ""
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(0, 0) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(1, 1) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(2, 2) == ""
+    # Mid lean silent / 0pp / sole-side 100% → no size.
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(3, 2) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(2, 1) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(1, 0) == ""
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(2, 0) == ""
+    # 67% / 33% ≈ 2.03× missing louder.
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(3, 1) == (
+        "Δ lead size · 2.03× · Δ lead size sides · missing 67% · stamped 33%"
+    )
+    # 75% / 25% = 3× stamped louder.
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(4, 3) == (
+        "Δ lead size · 3× · Δ lead size sides · stamped 75% · missing 25%"
+    )
+    assert format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(4, 1) == (
+        "Δ lead size · 3× · Δ lead size sides · missing 75% · stamped 25%"
     )
 
 
@@ -1539,6 +1608,48 @@ def test_contentful_lag_stays_quiet_when_stamp_unreadable(tmp_path: Path) -> Non
     assert coalesced["newest_meta"] == "hot"
     assert "open 0" not in coalesced["newest_bit"]
     assert "+" not in coalesced["newest_bit"]
+    # 0pp thin align → no ownership lead / size on the end sleeve.
+    assert "Δ lead ·" not in coalesced["newest_bit"]
+    assert "Δ lead size" not in coalesced["newest_bit"]
+
+
+def test_end_stamp_delta_lead_size_speaks_ownership(tmp_path: Path) -> None:
+    """Signed ±pp alone must not hide which first/prior/open sleeve owns Δ."""
+    day = "2026-10-05"
+    ymd = "20261005"
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    # Unstamped first + stamped prior + unstamped open → 3 expected / 1 stamped.
+    # First epoch must differ from prior (both None collapses the first slot).
+    (arch / f"opportunities_{ymd}_.txt").write_text("EARLIEST\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_120000.txt").write_text(
+        "PRIOR\n", encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_120000.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_badstamp.txt").write_text(
+        "OPEN\n", encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_badstamp.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    coalesced = scan_log_replay_coalesce(tmp_path, day)
+    assert coalesced["contentful_n"] == 3
+    assert coalesced["newest_bit"] == (
+        "newest of 3 contentful · first stamp missing"
+        " · prior 12:00:00Z · open stamp missing · hot · 67%"
+        " · vs 1 stamped · thin · 33%"
+        " · missing vs stamped align · hot|thin"
+        " · Δ wide · +34pp · lean vs Δ align · wide"
+        " · Δ lead · missing"
+        " · Δ lead size · 2.03× · Δ lead size sides · missing 67% · stamped 33%"
+    )
+    assert coalesced["newest_warn"] is True
+    assert coalesced["newest_meta"] == "hot"
 
 
 def test_scan_log_glance_folds_newer_contentful(

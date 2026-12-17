@@ -44123,6 +44123,39 @@ def format_scan_contentful_end_stamps_vs_stamped_delta(
     )
 
 
+def format_scan_contentful_end_stamps_vs_stamped_delta_lead(
+    expected_n: object, stamped_n: object
+) -> str:
+    """Which end-clock sleeve owns a spoken missing vs stamped share Δ.
+
+    Signed ±pp alone hides ownership on first/prior/open — mid-stamp Δ lead /
+    Mode A ``Δ lead · missing|ready`` + portfolio AI speak-both-sides +
+    xang1234 #916. Requires lean vs Δ already spoke with ``align ·`` wide|thin
+    and ±pp ≠ 0. Mid-Δ clash / 0pp stay silent. Bool refuse. Display only;
+    not a gate. Callers speak it only after share Δ already spoke an align.
+    """
+    return format_scan_contentful_mid_stamps_vs_stamped_delta_lead(
+        expected_n, stamped_n
+    )
+
+
+def format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(
+    expected_n: object, stamped_n: object
+) -> str:
+    """How many times louder% owns quieter% after end Δ lead spoke.
+
+    Lead name alone hides magnitude on first/prior/open — mid-stamp Δ lead
+    size / Mode A named sides + portfolio AI count≠share + xang1234 #916.
+    Requires Δ lead already spoke and quieter% > 0 (sole-side 100%/0%
+    silent). Speaks ``Δ lead size · N× · Δ lead size sides · missing|stamped
+    N% · stamped|missing M%`` (louder slot first). Bool refuse. Display only;
+    not a gate. Callers speak it only after Δ lead already spoke.
+    """
+    return format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(
+        expected_n, stamped_n
+    )
+
+
 def newest_fold_meta(bit: object) -> tuple[str, bool]:
     """Fold meta + warn for newest-contentful clocks. Display only; not a gate.
 
@@ -44465,6 +44498,20 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                         )
                         if end_delta:
                             facts.append(end_delta)
+                            # Signed ±pp ≠ which end-clock sleeve owns.
+                            end_delta_lead = format_scan_contentful_end_stamps_vs_stamped_delta_lead(
+                                end_expected,
+                                end_stamped,
+                            )
+                            if end_delta_lead:
+                                facts.append(end_delta_lead)
+                                # Lead name ≠ louder÷quieter magnitude.
+                                end_delta_size = format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(
+                                    end_expected,
+                                    end_stamped,
+                                )
+                                if end_delta_size:
+                                    facts.append(end_delta_size)
         if last_lag:
             facts.append(last_lag)
         newest_bit = " · ".join(bit for bit in facts if bit)
