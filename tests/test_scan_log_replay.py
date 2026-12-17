@@ -516,8 +516,8 @@ def test_four_contentful_names_middles_between_first_and_prior(
     assert coalesced["contentful_n"] == 4
     assert coalesced["newest_bit"] == (
         "newest of 4 contentful · prior 14:00:00Z · open 18:00:00Z · +4h"
-        " · first 08:00:00Z · 1 between first and prior · mid 10:00:00Z"
-        " · since first +10h"
+        " · first 08:00:00Z · since first +10h"
+        " · 1 between first and prior · mid 10:00:00Z"
     )
 
 
@@ -545,8 +545,8 @@ def test_five_contentful_names_mid_band(tmp_path: Path) -> None:
     assert coalesced["contentful_n"] == 5
     assert coalesced["newest_bit"] == (
         "newest of 5 contentful · prior 14:00:00Z · open 18:00:00Z · +4h"
-        " · first 08:00:00Z · 2 between first and prior · mids 09:00:00Z…13:00:00Z"
-        " · since first +10h"
+        " · first 08:00:00Z · since first +10h"
+        " · 2 between first and prior · mids 09:00:00Z…13:00:00Z"
     )
 
 
@@ -653,12 +653,12 @@ def test_partial_mid_stamps_speak_thin(tmp_path: Path) -> None:
     assert coalesced["contentful_n"] == 5
     assert coalesced["newest_bit"] == (
         "newest of 5 contentful · prior 14:00:00Z · open 18:00:00Z · +4h"
-        " · first 08:00:00Z · 2 between first and prior · mid 09:00:00Z"
+        " · first 08:00:00Z · since first +10h"
+        " · 2 between first and prior · mid 09:00:00Z"
         " · mid stamps thin · 1 of 2 · hot · 50%"
         " · vs 1 stamped · 50% · missing/stamped tied"
         " · missing vs stamped clash · missing hot · stamped ok"
         " · Δ thin · 0pp · lean vs Δ align · thin"
-        " · since first +10h"
     )
     # Tied ownership stays silent on magnitude.
     assert "lead size" not in coalesced["newest_bit"]
@@ -695,7 +695,8 @@ def test_uneven_mid_stamps_speak_lead_size(tmp_path: Path) -> None:
     assert coalesced["contentful_n"] == 6
     assert coalesced["newest_bit"] == (
         "newest of 6 contentful · prior 14:00:00Z · open 18:00:00Z · +4h"
-        " · first 08:00:00Z · 3 between first and prior · mid 09:00:00Z"
+        " · first 08:00:00Z · since first +10h"
+        " · 3 between first and prior · mid 09:00:00Z"
         " · mid stamps thin · 1 of 3 · hot · 67%"
         " · vs 1 stamped · thin · 33% · lead missing · 67%"
         " · lead size · 2× · lead size sides · missing 2 · stamped 1"
@@ -703,7 +704,6 @@ def test_uneven_mid_stamps_speak_lead_size(tmp_path: Path) -> None:
         " · Δ wide · +34pp · lean vs Δ align · wide"
         " · Δ lead · missing"
         " · Δ lead size · 2.03× · Δ lead size sides · missing 67% · stamped 33%"
-        " · since first +10h"
     )
 
 

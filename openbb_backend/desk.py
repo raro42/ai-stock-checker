@@ -44076,18 +44076,20 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     filename clocks (``prior 10:00:00Z · open 18:00:00Z``) and the last-step
     lag (``· +8h``) so ``+8h`` is not read as age-since-now. With three or
     more, ``first 08:00:00Z · since first +10h`` names the day's earliest
-    good scan so the last step is not read as the whole span. With four or
-    more, ``N between first and prior`` counts the good publishes those
-    three clocks do not name, and ``mid`` / ``mids`` name the filename
-    clocks of those middles (one clock, or earliest…latest when several).
-    When the between count outruns readable mid stamps, ``mid stamp
-    missing`` / ``mid stamps thin · K of N`` speaks so a bare between
-    count is not read as every middle having a clock, and ``hot|quiet ·
-    P%`` names missing÷between ownership so absolute thin ≠ share. After
-    missing vs stamped lean, ``Δ wide|thin · ±Npp`` / ``clash · lean · Δ
-    mid`` names how far missing%−stamped% sits so lean labels ≠ spread.
-    A missing first or prior clock drops that count (do not claim a side
-    that was not shown). An unreadable stamp drops only that fact.
+    good scan so the last step is not read as the whole span — and that
+    span stays beside ``first`` (mid-stamp honesty must not split the
+    day-span identity). With four or more, ``N between first and prior``
+    counts the good publishes those three clocks do not name, and
+    ``mid`` / ``mids`` name the filename clocks of those middles (one
+    clock, or earliest…latest when several). When the between count
+    outruns readable mid stamps, ``mid stamp missing`` / ``mid stamps
+    thin · K of N`` speaks so a bare between count is not read as every
+    middle having a clock, and ``hot|quiet · P%`` names missing÷between
+    ownership so absolute thin ≠ share. After missing vs stamped lean,
+    ``Δ wide|thin · ±Npp`` / ``clash · lean · Δ mid`` names how far
+    missing%−stamped% sits so lean labels ≠ spread. A missing first or
+    prior clock drops that count (do not claim a side that was not
+    shown). An unreadable stamp drops only that fact.
     Txt-only days (no JSON twin) stay newest-file so legacy logs still open.
     """
     files = _day_scan_txts(data_dir, day)
@@ -44141,6 +44143,14 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                 )
                 if first_clock:
                     facts.append(first_clock)
+                    # Keep day-span beside first (xang1234 #916 + portfolio AI
+                    # clock identity). Mid-stamp honesty must not push
+                    # ``since first`` after thin/share/Δ nests.
+                    span = format_scan_contentful_lag(
+                        contentful_publish_span_sec(contentful)
+                    )
+                    if span:
+                        facts.append(f"since first {span}")
                     # Middles are unnamed only when both end clocks spoke.
                     # A missing prior must not claim "between first and prior".
                     if format_scan_contentful_clock(prior_epoch, role="prior"):
@@ -44230,11 +44240,6 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                                                     )
                                                     if mid_delta_size:
                                                         facts.append(mid_delta_size)
-                    span = format_scan_contentful_lag(
-                        contentful_publish_span_sec(contentful)
-                    )
-                    if span:
-                        facts.append(f"since first {span}")
         newest_bit = " · ".join(bit for bit in facts if bit)
     return {
         "path": chosen,
