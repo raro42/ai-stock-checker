@@ -44072,24 +44072,25 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     unkeyed) so a lump ``N failed`` is not the only fact.
     xang1234 #916: when several keyed reports are contentful, the newest
     stays the open page (``newest_bit``) so an earlier good publish is
-    not the only one a friend can see. The bit names the previous and open
-    filename clocks (``prior 10:00:00Z · open 18:00:00Z``) and the last-step
-    lag (``· +8h``) so ``+8h`` is not read as age-since-now. With three or
+    not the only one a friend can see. Clocks read earliest→latest:
+    ``first · since first`` (day span), then ``N between`` / ``mid`` /
+    mid-stamp honesty, then ``prior · open · +lag`` (last step) — so
+    mid-stamp nests cannot push the last-step identity ahead of the
+    day's first or split ``prior`` from ``open`` / lag. With three or
     more, ``first 08:00:00Z · since first +10h`` names the day's earliest
     good scan so the last step is not read as the whole span — and that
-    span stays beside ``first`` (mid-stamp honesty must not split the
-    day-span identity). With four or more, ``N between first and prior``
-    counts the good publishes those three clocks do not name, and
-    ``mid`` / ``mids`` name the filename clocks of those middles (one
-    clock, or earliest…latest when several). When the between count
-    outruns readable mid stamps, ``mid stamp missing`` / ``mid stamps
-    thin · K of N`` speaks so a bare between count is not read as every
-    middle having a clock, and ``hot|quiet · P%`` names missing÷between
-    ownership so absolute thin ≠ share. After missing vs stamped lean,
-    ``Δ wide|thin · ±Npp`` / ``clash · lean · Δ mid`` names how far
-    missing%−stamped% sits so lean labels ≠ spread. A missing first or
-    prior clock drops that count (do not claim a side that was not
-    shown). An unreadable stamp drops only that fact.
+    span stays beside ``first``. With four or more, ``N between first
+    and prior`` counts the good publishes those three clocks do not
+    name, and ``mid`` / ``mids`` name the filename clocks of those
+    middles (one clock, or earliest…latest when several). When the
+    between count outruns readable mid stamps, ``mid stamp missing`` /
+    ``mid stamps thin · K of N`` speaks so a bare between count is not
+    read as every middle having a clock, and ``hot|quiet · P%`` names
+    missing÷between ownership so absolute thin ≠ share. After missing
+    vs stamped lean, ``Δ wide|thin · ±Npp`` / ``clash · lean · Δ mid``
+    names how far missing%−stamped% sits so lean labels ≠ spread. A
+    missing first or prior clock drops that count (do not claim a side
+    that was not shown). An unreadable stamp drops only that fact.
     Txt-only days (no JSON twin) stay newest-file so legacy logs still open.
     """
     files = _day_scan_txts(data_dir, day)
@@ -44125,14 +44126,18 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
         prior_epoch = (
             _scan_txt_publish_epoch(contentful[-2]) if len(contentful) >= 2 else None
         )
-        facts = [
-            newest_bit,
-            format_scan_contentful_clock(prior_epoch, role="prior"),
-            format_scan_contentful_clock(
-                _scan_txt_publish_epoch(contentful[-1]), role="open"
-            ),
-            format_scan_contentful_lag(contentful_publish_lag_sec(contentful)),
-        ]
+        prior_clock = format_scan_contentful_clock(prior_epoch, role="prior")
+        open_clock = format_scan_contentful_clock(
+            _scan_txt_publish_epoch(contentful[-1]), role="open"
+        )
+        last_lag = format_scan_contentful_lag(
+            contentful_publish_lag_sec(contentful)
+        )
+        # Earliest→latest: first/span → between/mid/thin → prior/open/lag.
+        # Mid-stamp honesty must not push last-step clocks ahead of first
+        # or split prior from open/lag (xang1234 #916 + portfolio AI).
+        facts: list[str] = [newest_bit]
+        mid_honesty: list[str] = []
         # Last-step prior is not the day's first when a third good publish
         # sits earlier. Same instant as prior stays silent (not a second fact).
         if len(contentful) >= 3:
@@ -44153,7 +44158,7 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                         facts.append(f"since first {span}")
                     # Middles are unnamed only when both end clocks spoke.
                     # A missing prior must not claim "between first and prior".
-                    if format_scan_contentful_clock(prior_epoch, role="prior"):
+                    if prior_clock:
                         between = format_scan_contentful_between(
                             len(contentful) - 3
                         )
@@ -44180,7 +44185,7 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                                 readable_n,
                             )
                             if mid_thin:
-                                facts.append(mid_thin)
+                                mid_honesty.append(mid_thin)
                                 mid_share = (
                                     format_scan_contentful_mid_stamps_missing_share(
                                         between_n,
@@ -44188,7 +44193,7 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                                     )
                                 )
                                 if mid_share:
-                                    facts.append(mid_share)
+                                    mid_honesty.append(mid_share)
                                     # Missing% alone is not stamped remainder;
                                     # sides alone are not which slot owns.
                                     mid_vs = (
@@ -44198,48 +44203,54 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                                         )
                                     )
                                     if mid_vs:
-                                        facts.append(mid_vs)
+                                        mid_honesty.append(mid_vs)
                                         mid_lead = format_scan_contentful_mid_stamps_vs_stamped_lead(
                                             between_n,
                                             readable_n,
                                         )
                                         if mid_lead:
-                                            facts.append(mid_lead)
+                                            mid_honesty.append(mid_lead)
                                             # Lead name/% ≠ magnitude.
                                             mid_size = format_scan_contentful_mid_stamps_vs_stamped_lead_size(
                                                 between_n,
                                                 readable_n,
                                             )
                                             if mid_size:
-                                                facts.append(mid_size)
+                                                mid_honesty.append(mid_size)
                                         # Sides/lead/size ≠ severity agreement.
                                         mid_lean = format_scan_contentful_mid_stamps_vs_stamped_lean(
                                             between_n,
                                             readable_n,
                                         )
                                         if mid_lean:
-                                            facts.append(mid_lean)
+                                            mid_honesty.append(mid_lean)
                                             # Lean labels ≠ how far shares sit.
                                             mid_delta = format_scan_contentful_mid_stamps_vs_stamped_delta(
                                                 between_n,
                                                 readable_n,
                                             )
                                             if mid_delta:
-                                                facts.append(mid_delta)
+                                                mid_honesty.append(mid_delta)
                                                 # Signed ±pp ≠ which sleeve owns.
                                                 mid_delta_lead = format_scan_contentful_mid_stamps_vs_stamped_delta_lead(
                                                     between_n,
                                                     readable_n,
                                                 )
                                                 if mid_delta_lead:
-                                                    facts.append(mid_delta_lead)
+                                                    mid_honesty.append(mid_delta_lead)
                                                     # Lead name ≠ louder÷quieter.
                                                     mid_delta_size = format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(
                                                         between_n,
                                                         readable_n,
                                                     )
                                                     if mid_delta_size:
-                                                        facts.append(mid_delta_size)
+                                                        mid_honesty.append(
+                                                            mid_delta_size
+                                                        )
+        # Mid honesty sits with middles; prior/open/lag stay one last-step
+        # identity after the day timeline (not ahead of first).
+        facts.extend(mid_honesty)
+        facts.extend([prior_clock, open_clock, last_lag])
         newest_bit = " · ".join(bit for bit in facts if bit)
     return {
         "path": chosen,
