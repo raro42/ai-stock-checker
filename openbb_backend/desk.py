@@ -37597,7 +37597,10 @@ def build_daily_loss_glance(
     """Compact UTC-day loss halt progress (tradermonty / portfolio AI; display only).
 
     Soft halt blocks new buys after ≥threshold% realized loss vs start capital.
-    Pretrade FAIL when tripped; this line shows headroom before that. Not a new gate.
+    Pretrade FAIL when tripped; this line shows headroom before that. When
+    halted, also speak ``TP/SL live`` so ``buys blocked`` cannot hide that
+    defensive exits still fire (tradermonty preserve-defensive-when-capping;
+    Conc / posture / Book risk peer). Not a new gate.
     """
     from stock_checker.risk_halts import DEFAULT_DAILY_LOSS_PCT
     from stock_checker.technical_indicators import _finite_signed
@@ -37613,6 +37616,7 @@ def build_daily_loss_glance(
         "headroom_eur": None,
         "headroom_pp": None,
         "halted": False,
+        "defensive_exits_live": False,
         "ratio": 0.0,
     }
     # tradermonty #700/#655: refuse bool — True→€1 PnL / €1 capital / 1% halt.
@@ -37643,6 +37647,7 @@ def build_daily_loss_glance(
             "headroom_eur": None,
             "headroom_pp": None,
             "halted": False,
+            "defensive_exits_live": False,
             "ratio": 0.0,
         }
     if _finite_signed(realized_pnl):
@@ -37661,6 +37666,7 @@ def build_daily_loss_glance(
             "headroom_eur": None,
             "headroom_pp": None,
             "halted": False,
+            "defensive_exits_live": False,
             "ratio": 0.0,
         }
     init_v = float(initial)  # type: ignore[arg-type]
@@ -37682,6 +37688,7 @@ def build_daily_loss_glance(
             "headroom_eur": None,
             "headroom_pp": None,
             "halted": False,
+            "defensive_exits_live": False,
             "ratio": 0.0,
         }
     limit = -init_v * (thr / 100.0)
@@ -37694,13 +37701,18 @@ def build_daily_loss_glance(
     headroom_pp = max(0.0, thr - loss_pct)
     headroom_eur = max(0.0, limit_eur - max(0.0, -pnl_v))
     halt_bit = f"−€{limit_eur:,.0f} · −{thr:g}%"
+    defensive_exits_live = False
     if halted:
         tone = "halt"
+        # Buy halt ≠ freeze: speak TP/SL live so soft day-loss block
+        # cannot hide that defensive exits still fire (Conc / posture peer).
         line = (
-            f"HALT · UTC day €{pnl_v:,.2f} · ≤ {halt_bit} of start — buys blocked"
+            f"HALT · UTC day €{pnl_v:,.2f} · ≤ {halt_bit} of start — "
+            f"buys blocked · TP/SL live"
         )
         headroom_eur = 0.0
         headroom_pp = 0.0
+        defensive_exits_live = True
     elif pnl_v < 0:
         tone = "warn"
         hr_pp = f"{headroom_pp:.1f}".rstrip("0").rstrip(".")
@@ -37730,6 +37742,7 @@ def build_daily_loss_glance(
         "headroom_eur": round(headroom_eur, 2),
         "headroom_pp": round(headroom_pp, 1),
         "halted": halted,
+        "defensive_exits_live": defensive_exits_live,
         "ratio": ratio,
     }
 

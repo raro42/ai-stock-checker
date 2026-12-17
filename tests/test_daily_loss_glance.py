@@ -141,12 +141,26 @@ def test_daily_loss_glance_halted() -> None:
     assert g["ready"] is True
     assert g["tone"] == "halt"
     assert g["halted"] is True
+    assert g["defensive_exits_live"] is True
     assert g["limit_eur"] == 2_000.0
     assert g["headroom_eur"] == 0.0
     assert g["headroom_pp"] == 0.0
     assert "HALT" in g["line"]
     assert "buys blocked" in g["line"]
+    assert "TP/SL live" in g["line"]
     assert "−€2,000" in g["line"] or "-€2,000" in g["line"]
+
+
+def test_daily_loss_glance_clear_stays_calm_on_exits() -> None:
+    """Clear / warn under halt stay quiet — no false TP/SL cap-speak."""
+    clear = build_daily_loss_glance(50.0, 100_000.0)
+    assert clear["halted"] is False
+    assert clear["defensive_exits_live"] is False
+    assert "TP/SL" not in clear["line"]
+    warn = build_daily_loss_glance(-800.0, 100_000.0)
+    assert warn["halted"] is False
+    assert warn["defensive_exits_live"] is False
+    assert "TP/SL" not in warn["line"]
 
 
 def test_daily_loss_glance_off() -> None:
