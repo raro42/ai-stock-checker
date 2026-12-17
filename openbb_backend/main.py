@@ -1226,6 +1226,12 @@ def desk_scan_log(request: Request, day: str):
                 if isinstance(coalesced.get("newest_bit"), str)
                 else ""
             ),
+            "newest_warn": bool(coalesced.get("newest_warn")),
+            "newest_meta": (
+                coalesced.get("newest_meta")
+                if isinstance(coalesced.get("newest_meta"), str)
+                else ""
+            ),
             "contentful_mid_stamps": (
                 coalesced.get("mid_stamps_bit")
                 if isinstance(coalesced.get("mid_stamps_bit"), str)

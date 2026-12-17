@@ -44007,6 +44007,37 @@ def mid_stamps_fold_meta(bit: object) -> tuple[str, bool]:
     return "thin", True
 
 
+def format_scan_contentful_stamp_missing(role: object) -> str:
+    """Speak when a named end/first clock could not be proven.
+
+    ``prior stamp missing`` / ``open stamp missing`` / ``first stamp missing``
+    so a calm ``newest of N contentful`` (or a lone prior clock) is not read
+    as every end of the day having a filename stamp. Mid-stamp thin already
+    covers unstamped middles; this is the first/prior/open side. Bool/unknown
+    role refuse. Display only; not a gate.
+    """
+    if not isinstance(role, str) or role not in {"prior", "open", "first"}:
+        return ""
+    return f"{role} stamp missing"
+
+
+def newest_fold_meta(bit: object) -> tuple[str, bool]:
+    """Fold meta + warn for newest-contentful clocks. Display only; not a gate.
+
+    ``missing`` + warn when any first/prior/open stamp was unreadable.
+    Otherwise ``quiet``. Bool/non-str refuse.
+    """
+    if not isinstance(bit, bool) and isinstance(bit, str):
+        text = bit.strip()
+    else:
+        text = ""
+    if not text:
+        return "", False
+    if "stamp missing" in text:
+        return "missing", True
+    return "quiet", False
+
+
 def format_scan_contentful_newest_bit(contentful_n: object) -> str:
     """Speak when the open report is the newest of several good publishes.
 
@@ -44117,6 +44148,8 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
         "reason": "",
         "bit": "",
         "newest_bit": "",
+        "newest_meta": "",
+        "newest_warn": False,
         "mid_stamps_bit": "",
         "mid_stamps_meta": "",
         "mid_stamps_warn": False,
@@ -44265,15 +44298,31 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                                                         mid_honesty.append(
                                                             mid_delta_size
                                                         )
+                else:
+                    # Distinct earlier publish expected a first clock — do not
+                    # leave newest-of-N looking fully timed (xang1234 #916 +
+                    # portfolio AI after silent drop hid unreadable first).
+                    facts.append(format_scan_contentful_stamp_missing("first"))
         # Clocks stay earliest→latest; mid-stamp honesty is a separate fold
         # (xang1234 gap-honesty + portfolio AI claim honesty) so thin/share/Δ
-        # cannot bury first/prior/open identity on the strip.
-        facts.extend([prior_clock, open_clock, last_lag])
+        # cannot bury first/prior/open identity on the strip. Unreadable
+        # prior/open stamps speak beside their slot (not silent omit).
+        if prior_clock:
+            facts.append(prior_clock)
+        else:
+            facts.append(format_scan_contentful_stamp_missing("prior"))
+        if open_clock:
+            facts.append(open_clock)
+        else:
+            facts.append(format_scan_contentful_stamp_missing("open"))
+        if last_lag:
+            facts.append(last_lag)
         newest_bit = " · ".join(bit for bit in facts if bit)
         mid_stamps_bit = " · ".join(bit for bit in mid_honesty if bit)
     else:
         mid_stamps_bit = ""
     mid_meta, mid_warn = mid_stamps_fold_meta(mid_stamps_bit)
+    newest_meta, newest_warn = newest_fold_meta(newest_bit)
     return {
         "path": chosen,
         "failed_n": failed_n,
@@ -44282,6 +44331,8 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
         "reason": reason,
         "bit": bit,
         "newest_bit": newest_bit,
+        "newest_meta": newest_meta if newest_bit else "",
+        "newest_warn": bool(newest_warn) if newest_bit else False,
         "mid_stamps_bit": mid_stamps_bit,
         "mid_stamps_meta": mid_meta,
         "mid_stamps_warn": bool(mid_warn) if mid_stamps_bit else False,
@@ -46670,6 +46721,7 @@ def build_breadth_tape_summary(
         "newest_line": "",
         "newest_ready": False,
         "newest_meta": "",
+        "newest_warn": False,
         "mid_stamps_line": "",
         "mid_stamps_ready": False,
         "mid_stamps_meta": "",
@@ -47242,17 +47294,19 @@ def breadth_glance_newest_fold(
     The scan-log header and Breadth Recent days already say the open report
     is the newest of several good publishes, including prior/open filename
     clocks, the last-step lag, and (when three or more are good) the first
-    clock plus the span from it, when they are proven. Overview, Book, Ops, and
+    clock plus the span from it, when they are proven — and ``stamp missing``
+    when an end/first clock could not be proven. Overview, Book, Ops, and
     Charts reuse this glance and must not stay silent. A bool
     ``contentful_newest`` cannot invent a count.
     A pulse with a ``day`` uses that row only — never
     a later history day. A live pulse with no day uses the latest history
-    row. Not a warn and not a gate.
+    row. Display only; not a gate.
     """
     empty = {
         "newest_line": "",
         "newest_ready": False,
         "newest_meta": "",
+        "newest_warn": False,
     }
 
     def _bit(row: dict[str, Any]) -> str:
@@ -47280,10 +47334,12 @@ def breadth_glance_newest_fold(
             chosen = _bit(rows[-1])
     if not chosen:
         return empty
+    meta, warn = newest_fold_meta(chosen)
     return {
         "newest_line": chosen,
         "newest_ready": True,
-        "newest_meta": "quiet",
+        "newest_meta": meta or "quiet",
+        "newest_warn": bool(warn),
     }
 
 
@@ -47464,6 +47520,7 @@ def build_breadth_glance(
         "newest_line": "",
         "newest_ready": False,
         "newest_meta": "",
+        "newest_warn": False,
         # Mid-stamp thin/share/Δ stays off the clock strip (fold).
         "mid_stamps_line": "",
         "mid_stamps_ready": False,

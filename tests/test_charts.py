@@ -4710,10 +4710,11 @@ def test_charts_js_breadth_newest_fold() -> None:
     block = js[start : js.index("function renderScreenerCountsGlance")]
     assert 'typeof glance.newest_line === "string"' in block
     assert "glance.newest_ready === true" in block
+    assert "glance.newest_warn === true" in block
     assert "newest-honesty" in block
     assert "Newest contentful " in block
+    assert "stamp missing" in block
     assert "String(glance.newest_line)" not in block
-    assert "glance.newest_warn" not in block
     assert block.index("replay-honesty") < block.index("newest-honesty")
     assert block.index("newest-honesty") < block.index('sub.className = "sub"')
     macros = (
@@ -4725,11 +4726,14 @@ def test_charts_js_breadth_newest_fold() -> None:
     macro = macros.index("{% macro breadth_glance")
     macro_block = macros[macro : macros.index("{%- endmacro %}", macro)]
     assert 'class="newest-honesty' in macro_block
+    assert "newest_warn" in macro_block
     assert "Newest contentful" in macro_block
+    assert "stamp missing" in macro_block
     css = (
         Path(__file__).resolve().parents[1] / "openbb_backend" / "static" / "desk.css"
     ).read_text(encoding="utf-8")
     assert ".newest-honesty" in css
+    assert ".newest-honesty.warn" in css
     assert ".newest-honesty > summary" in css
 
 

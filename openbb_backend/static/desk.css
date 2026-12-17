@@ -2917,6 +2917,7 @@ a:active {
 .chop-honesty.warn,
 .gap-honesty.warn,
 .replay-honesty.warn,
+.newest-honesty.warn,
 .mid-stamps-honesty.warn {
   border-color: var(--down);
 }
@@ -2930,6 +2931,9 @@ a:active {
 .replay-honesty.warn > summary,
 .replay-honesty.warn > summary .meta,
 .replay-honesty > .weight.warn,
+.newest-honesty.warn > summary,
+.newest-honesty.warn > summary .meta,
+.newest-honesty > .weight.warn,
 .mid-stamps-honesty.warn > summary,
 .mid-stamps-honesty.warn > summary .meta,
 .mid-stamps-honesty > .weight.warn {

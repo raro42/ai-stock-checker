@@ -23,7 +23,9 @@ from openbb_backend.desk import (
     format_scan_contentful_mid_stamps_vs_stamped_lead_size,
     format_scan_contentful_mid_stamps_vs_stamped_lean,
     format_scan_contentful_newest_bit,
+    format_scan_contentful_stamp_missing,
     mid_stamps_fold_meta,
+    newest_fold_meta,
     format_scan_replay_reason,
     format_scan_replay_skip_bit,
     scan_log_replay_coalesce,
@@ -54,6 +56,29 @@ def test_mid_stamps_fold_meta_refuses_bool() -> None:
         "thin",
         True,
     )
+
+
+def test_format_scan_contentful_stamp_missing_refuses_bool() -> None:
+    assert format_scan_contentful_stamp_missing(True) == ""
+    assert format_scan_contentful_stamp_missing(1) == ""
+    assert format_scan_contentful_stamp_missing("") == ""
+    assert format_scan_contentful_stamp_missing("mid") == ""
+    assert format_scan_contentful_stamp_missing("open") == "open stamp missing"
+    assert format_scan_contentful_stamp_missing("prior") == "prior stamp missing"
+    assert format_scan_contentful_stamp_missing("first") == "first stamp missing"
+
+
+def test_newest_fold_meta_refuses_bool() -> None:
+    assert newest_fold_meta(True) == ("", False)
+    assert newest_fold_meta(1) == ("", False)
+    assert newest_fold_meta("") == ("", False)
+    assert newest_fold_meta("newest of 2 contentful · prior 10:00:00Z") == (
+        "quiet",
+        False,
+    )
+    assert newest_fold_meta(
+        "newest of 2 contentful · prior 10:00:00Z · open stamp missing"
+    ) == ("missing", True)
 
 
 def test_format_scan_contentful_newest_bit_refuses_bool() -> None:
@@ -593,9 +618,13 @@ def test_missing_prior_clock_does_not_invent_between(tmp_path: Path) -> None:
     coalesced = scan_log_replay_coalesce(tmp_path, day)
     assert coalesced["contentful_n"] == 4
     assert "between" not in coalesced["newest_bit"]
-    assert "prior " not in coalesced["newest_bit"]
+    assert "prior stamp missing" in coalesced["newest_bit"]
+    assert "prior 1" not in coalesced["newest_bit"]
     assert "mid " not in coalesced["newest_bit"]
     assert "first 08:00:00Z" in coalesced["newest_bit"]
+    assert "open 18:00:00Z" in coalesced["newest_bit"]
+    assert coalesced["newest_warn"] is True
+    assert coalesced["newest_meta"] == "missing"
 
 
 def test_unreadable_mid_stamp_keeps_between_without_mid_clock(
@@ -839,9 +868,12 @@ def test_unreadable_first_stamp_does_not_invent_span(tmp_path: Path) -> None:
     coalesced = scan_log_replay_coalesce(tmp_path, day)
     assert coalesced["contentful_n"] == 3
     assert coalesced["newest_bit"] == (
-        "newest of 3 contentful · prior 12:00:00Z · open 18:00:00Z · +6h"
+        "newest of 3 contentful · first stamp missing"
+        " · prior 12:00:00Z · open 18:00:00Z · +6h"
     )
-    assert "first " not in coalesced["newest_bit"]
+    assert coalesced["newest_warn"] is True
+    assert coalesced["newest_meta"] == "missing"
+    assert "first 0" not in coalesced["newest_bit"]
     assert "since first" not in coalesced["newest_bit"]
 
 
@@ -1362,7 +1394,7 @@ def test_breadth_recent_day_names_newer_contentful(
 
 
 def test_contentful_lag_stays_quiet_when_stamp_unreadable(tmp_path: Path) -> None:
-    """An unreadable filename stamp must not invent a gap."""
+    """An unreadable filename stamp must not invent a gap — speak open missing."""
     day = "2026-09-26"
     ymd = "20260926"
     arch = tmp_path / "archive"
@@ -1379,8 +1411,12 @@ def test_contentful_lag_stays_quiet_when_stamp_unreadable(tmp_path: Path) -> Non
     coalesced = scan_log_replay_coalesce(tmp_path, day)
     assert coalesced["path"] == late
     assert coalesced["contentful_n"] == 2
-    assert coalesced["newest_bit"] == "newest of 2 contentful · prior 10:00:00Z"
-    assert "open " not in coalesced["newest_bit"]
+    assert coalesced["newest_bit"] == (
+        "newest of 2 contentful · prior 10:00:00Z · open stamp missing"
+    )
+    assert coalesced["newest_warn"] is True
+    assert coalesced["newest_meta"] == "missing"
+    assert "open 0" not in coalesced["newest_bit"]
     assert "+" not in coalesced["newest_bit"]
 
 

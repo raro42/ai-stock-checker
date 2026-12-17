@@ -19,10 +19,12 @@
     {% if archive_file %} · file {{ archive_file }}{% endif %}
   </p>
   {% if contentful_newest %}
-  <details class="newest-honesty" id="scan-log-newest-h">
-    <summary>Newest contentful <span class="meta">quiet</span></summary>
-    <p class="sub">The open scan is the later of several good same-day publishes. prior and open are filename clocks (UTC). +gap is the last step from the previous good report, not age-since-now and not file mtime. When three or more are good, first is the day's earliest clock and since first is the span from that publish. When four or more are good, N between first and prior counts the good publishes those three clocks do not name, and mid / mids name when those middles sat. Mid-stamp thin/share sits under mid stamps. Display only; not a gate.</p>
-    <p class="weight">{{ contentful_newest }}</p>
+  {% set n_warn = newest_warn|default(false) %}
+  {% set n_meta = newest_meta|default('quiet') or 'quiet' %}
+  <details class="newest-honesty{% if n_warn %} warn{% endif %}" id="scan-log-newest-h"{% if n_warn %} open{% endif %}>
+    <summary>Newest contentful <span class="meta">{{ n_meta }}</span></summary>
+    <p class="sub">The open scan is the later of several good same-day publishes. prior and open are filename clocks (UTC). +gap is the last step from the previous good report, not age-since-now and not file mtime. When three or more are good, first is the day's earliest clock and since first is the span from that publish. When four or more are good, N between first and prior counts the good publishes those three clocks do not name, and mid / mids name when those middles sat. An unreadable first/prior/open stamp speaks stamp missing. Mid-stamp thin/share sits under mid stamps. Display only; not a gate.</p>
+    <p class="weight{% if n_warn %} warn{% endif %}">{{ contentful_newest }}</p>
   </details>
   {% endif %}
   {% if contentful_mid_stamps %}

@@ -1665,12 +1665,14 @@
     var newestLine =
       typeof glance.newest_line === "string" ? glance.newest_line : "";
     if (glance.newest_ready === true && newestLine) {
+      var newestWarn = glance.newest_warn === true;
       var newestMeta =
         typeof glance.newest_meta === "string" && glance.newest_meta
           ? glance.newest_meta
           : "quiet";
       var newest = document.createElement("details");
-      newest.className = "newest-honesty";
+      newest.className = "newest-honesty" + (newestWarn ? " warn" : "");
+      if (newestWarn) newest.open = true;
       var newestSummary = document.createElement("summary");
       newestSummary.appendChild(document.createTextNode("Newest contentful "));
       var newestMetaEl = document.createElement("span");
@@ -1681,10 +1683,10 @@
       var newestNote = document.createElement("p");
       newestNote.className = "sub";
       newestNote.textContent =
-        "The open scan is the later of several good same-day publishes. prior and open are filename clocks (UTC). +gap is the last step from the previous good report, not age-since-now and not file mtime. When three or more are good, first is the day's earliest clock and since first is the span from that publish. When four or more are good, N between first and prior counts the good publishes those three clocks do not name, and mid / mids name when those middles sat (one clock, or earliest…latest). Display only; not a gate.";
+        "The open scan is the later of several good same-day publishes. prior and open are filename clocks (UTC). +gap is the last step from the previous good report, not age-since-now and not file mtime. When three or more are good, first is the day's earliest clock and since first is the span from that publish. When four or more are good, N between first and prior counts the good publishes those three clocks do not name, and mid / mids name when those middles sat (one clock, or earliest…latest). An unreadable first/prior/open stamp speaks stamp missing. Display only; not a gate.";
       newest.appendChild(newestNote);
       var newestWeight = document.createElement("p");
-      newestWeight.className = "weight";
+      newestWeight.className = "weight" + (newestWarn ? " warn" : "");
       newestWeight.textContent = newestLine;
       newest.appendChild(newestWeight);
       wrap.appendChild(newest);
