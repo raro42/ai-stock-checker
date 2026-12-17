@@ -3782,7 +3782,8 @@ def _stamp_latest_scan_replay(
     replay_ok = isinstance(last.get("replay_skip"), str)
     newest_ok = isinstance(last.get("contentful_newest"), str)
     mid_ok = isinstance(last.get("contentful_mid_stamps"), str)
-    if replay_ok and newest_ok and mid_ok:
+    end_ok = isinstance(last.get("contentful_end_stamps"), str)
+    if replay_ok and newest_ok and mid_ok and end_ok:
         return rows
     day = str(last.get("day") or "").strip()
     bit = last.get("replay_skip") if replay_ok else ""
@@ -3790,6 +3791,9 @@ def _stamp_latest_scan_replay(
     mid = last.get("contentful_mid_stamps") if mid_ok else ""
     mid_warn = last.get("mid_stamps_warn") is True if mid_ok else False
     mid_meta = last.get("mid_stamps_meta") if mid_ok else ""
+    end = last.get("contentful_end_stamps") if end_ok else ""
+    end_warn = last.get("end_stamps_warn") is True if end_ok else False
+    end_meta = last.get("end_stamps_meta") if end_ok else ""
     warn = last.get("replay_warn") is True if replay_ok else False
     if len(day) == 10:
         from openbb_backend.desk import scan_log_replay_coalesce
@@ -3808,6 +3812,12 @@ def _stamp_latest_scan_replay(
             mid_warn = coalesced.get("mid_stamps_warn") is True and bool(mid)
             raw_meta = coalesced.get("mid_stamps_meta")
             mid_meta = raw_meta if isinstance(raw_meta, str) else ""
+        if not end_ok:
+            raw_e = coalesced.get("end_stamps_bit")
+            end = raw_e if isinstance(raw_e, str) else ""
+            end_warn = coalesced.get("end_stamps_warn") is True and bool(end)
+            raw_em = coalesced.get("end_stamps_meta")
+            end_meta = raw_em if isinstance(raw_em, str) else ""
     elif not replay_ok:
         bit = ""
         warn = False
@@ -3815,6 +3825,9 @@ def _stamp_latest_scan_replay(
         mid = "" if not mid_ok else mid
         mid_warn = False if not mid_ok else mid_warn
         mid_meta = "" if not mid_ok else mid_meta
+        end = "" if not end_ok else end
+        end_warn = False if not end_ok else end_warn
+        end_meta = "" if not end_ok else end_meta
     stamped = dict(last)
     stamped["replay_skip"] = bit if isinstance(bit, str) else ""
     if replay_ok:
@@ -3833,6 +3846,17 @@ def _stamp_latest_scan_replay(
             stamped["contentful_mid_stamps"]
         )
         stamped["mid_stamps_meta"] = mid_meta if isinstance(mid_meta, str) else ""
+    stamped["contentful_end_stamps"] = end if isinstance(end, str) else ""
+    if end_ok:
+        stamped["end_stamps_warn"] = last.get("end_stamps_warn") is True
+        stamped["end_stamps_meta"] = (
+            end_meta if isinstance(end_meta, str) else ""
+        )
+    else:
+        stamped["end_stamps_warn"] = bool(end_warn) and bool(
+            stamped["contentful_end_stamps"]
+        )
+        stamped["end_stamps_meta"] = end_meta if isinstance(end_meta, str) else ""
     return [*rows[:-1], stamped]
 
 

@@ -1243,6 +1243,17 @@ def desk_scan_log(request: Request, day: str):
                 if isinstance(coalesced.get("mid_stamps_meta"), str)
                 else ""
             ),
+            "contentful_end_stamps": (
+                coalesced.get("end_stamps_bit")
+                if isinstance(coalesced.get("end_stamps_bit"), str)
+                else ""
+            ),
+            "end_stamps_warn": bool(coalesced.get("end_stamps_warn")),
+            "end_stamps_meta": (
+                coalesced.get("end_stamps_meta")
+                if isinstance(coalesced.get("end_stamps_meta"), str)
+                else ""
+            ),
             "body": body,
             "page": {
                 "screen": "breadth",

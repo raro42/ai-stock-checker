@@ -31,6 +31,7 @@ from openbb_backend.desk import (
     format_scan_contentful_end_stamps_vs_stamped_lean,
     format_scan_contentful_stamp_missing,
     mid_stamps_fold_meta,
+    end_stamps_fold_meta,
     newest_fold_meta,
     format_scan_replay_reason,
     format_scan_replay_skip_bit,
@@ -256,13 +257,24 @@ def test_newest_fold_meta_refuses_bool() -> None:
     )
     assert newest_fold_meta(
         "newest of 3 contentful · first stamp missing · prior 12:00:00Z"
-        " · open 18:00:00Z · 33%"
+        " · open 18:00:00Z"
     ) == ("missing", True)
     assert newest_fold_meta(
         "newest of 2 contentful · prior 10:00:00Z · open stamp missing"
-        " · hot · 50% · vs 1 stamped · 50%"
-        " · missing vs stamped clash · missing hot · stamped ok"
-    ) == ("hot", True)
+    ) == ("missing", True)
+
+
+def test_end_stamps_fold_meta_refuses_bool() -> None:
+    assert end_stamps_fold_meta(True) == ("", False)
+    assert end_stamps_fold_meta(1) == ("", False)
+    assert end_stamps_fold_meta("") == ("", False)
+    assert end_stamps_fold_meta("hot · 50% · vs 1 stamped · 50%") == (
+        "hot",
+        True,
+    )
+    assert end_stamps_fold_meta(
+        "33% · vs 2 stamped · strong · 67%"
+    ) == ("thin", True)
 
 
 def test_format_scan_contentful_newest_bit_refuses_bool() -> None:
@@ -803,8 +815,12 @@ def test_missing_prior_clock_does_not_invent_between(tmp_path: Path) -> None:
     assert coalesced["contentful_n"] == 4
     assert "between" not in coalesced["newest_bit"]
     assert "prior stamp missing" in coalesced["newest_bit"]
-    assert " · 33%" in coalesced["newest_bit"]
-    assert "vs 2 stamped · 67%" in coalesced["newest_bit"]
+    assert " · 33%" not in coalesced["newest_bit"]
+    assert "vs 2 stamped · 67%" not in coalesced["newest_bit"]
+    assert coalesced["end_stamps_bit"].startswith("33%")
+    assert "vs 2 stamped · 67%" in coalesced["end_stamps_bit"]
+    assert coalesced["end_stamps_warn"] is True
+    assert coalesced["end_stamps_meta"] == "thin"
     assert "prior 1" not in coalesced["newest_bit"]
     assert "mid " not in coalesced["newest_bit"]
     assert "first 08:00:00Z" in coalesced["newest_bit"]
@@ -1055,11 +1071,15 @@ def test_unreadable_first_stamp_does_not_invent_span(tmp_path: Path) -> None:
     assert coalesced["contentful_n"] == 3
     assert coalesced["newest_bit"] == (
         "newest of 3 contentful · first stamp missing"
-        " · prior 12:00:00Z · open 18:00:00Z · 33%"
-        " · vs 2 stamped · 67% · +6h"
+        " · prior 12:00:00Z · open 18:00:00Z · +6h"
     )
     assert coalesced["newest_warn"] is True
     assert coalesced["newest_meta"] == "missing"
+    assert coalesced["end_stamps_bit"] == (
+        "33% · vs 2 stamped · 67%"
+    )
+    assert coalesced["end_stamps_warn"] is True
+    assert coalesced["end_stamps_meta"] == "thin"
     assert "first 0" not in coalesced["newest_bit"]
     assert "since first" not in coalesced["newest_bit"]
 
@@ -1600,17 +1620,21 @@ def test_contentful_lag_stays_quiet_when_stamp_unreadable(tmp_path: Path) -> Non
     assert coalesced["contentful_n"] == 2
     assert coalesced["newest_bit"] == (
         "newest of 2 contentful · prior 10:00:00Z · open stamp missing"
-        " · hot · 50% · vs 1 stamped · 50%"
+    )
+    assert coalesced["newest_warn"] is True
+    assert coalesced["newest_meta"] == "missing"
+    assert coalesced["end_stamps_bit"] == (
+        "hot · 50% · vs 1 stamped · 50%"
         " · missing vs stamped clash · missing hot · stamped ok"
         " · Δ thin · 0pp · lean vs Δ align · thin"
     )
-    assert coalesced["newest_warn"] is True
-    assert coalesced["newest_meta"] == "hot"
+    assert coalesced["end_stamps_warn"] is True
+    assert coalesced["end_stamps_meta"] == "hot"
     assert "open 0" not in coalesced["newest_bit"]
     assert "+" not in coalesced["newest_bit"]
     # 0pp thin align → no ownership lead / size on the end sleeve.
-    assert "Δ lead ·" not in coalesced["newest_bit"]
-    assert "Δ lead size" not in coalesced["newest_bit"]
+    assert "Δ lead ·" not in coalesced["end_stamps_bit"]
+    assert "Δ lead size" not in coalesced["end_stamps_bit"]
 
 
 def test_end_stamp_delta_lead_size_speaks_ownership(tmp_path: Path) -> None:
@@ -1641,15 +1665,20 @@ def test_end_stamp_delta_lead_size_speaks_ownership(tmp_path: Path) -> None:
     assert coalesced["contentful_n"] == 3
     assert coalesced["newest_bit"] == (
         "newest of 3 contentful · first stamp missing"
-        " · prior 12:00:00Z · open stamp missing · hot · 67%"
+        " · prior 12:00:00Z · open stamp missing"
+    )
+    assert coalesced["newest_warn"] is True
+    assert coalesced["newest_meta"] == "missing"
+    assert coalesced["end_stamps_bit"] == (
+        "hot · 67%"
         " · vs 1 stamped · thin · 33%"
         " · missing vs stamped align · hot|thin"
         " · Δ wide · +34pp · lean vs Δ align · wide"
         " · Δ lead · missing"
         " · Δ lead size · 2.03× · Δ lead size sides · missing 67% · stamped 33%"
     )
-    assert coalesced["newest_warn"] is True
-    assert coalesced["newest_meta"] == "hot"
+    assert coalesced["end_stamps_warn"] is True
+    assert coalesced["end_stamps_meta"] == "hot"
 
 
 def test_scan_log_glance_folds_newer_contentful(

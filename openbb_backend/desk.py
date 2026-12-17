@@ -44159,9 +44159,9 @@ def format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(
 def newest_fold_meta(bit: object) -> tuple[str, bool]:
     """Fold meta + warn for newest-contentful clocks. Display only; not a gate.
 
-    ``missing`` + warn when any first/prior/open stamp was unreadable;
-    ``hot`` when end-slot missing share is hot. Otherwise ``quiet``.
-    Bool/non-str refuse.
+    ``missing`` + warn when any first/prior/open stamp was unreadable.
+    End-slot missing share / lean / Δ live on ``end_stamps_bit`` (fold), not
+    this clock strip. Otherwise ``quiet``. Bool/non-str refuse.
     """
     if not isinstance(bit, bool) and isinstance(bit, str):
         text = bit.strip()
@@ -44170,10 +44170,18 @@ def newest_fold_meta(bit: object) -> tuple[str, bool]:
     if not text:
         return "", False
     if "stamp missing" in text:
-        if "hot ·" in text:
-            return "hot", True
         return "missing", True
     return "quiet", False
+
+
+def end_stamps_fold_meta(bit: object) -> tuple[str, bool]:
+    """Fold meta + warn for end-stamp missing share honesty. Display only.
+
+    Any spoken share/vs/lean/Δ cascade opens the fold (unstamped end clocks).
+    ``hot`` when missing share is hot; otherwise ``thin``. Bool/non-str refuse.
+    Peer of ``mid_stamps_fold_meta`` for first/prior/open.
+    """
+    return mid_stamps_fold_meta(bit)
 
 
 def format_scan_contentful_newest_bit(contentful_n: object) -> str:
@@ -44272,7 +44280,10 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
     between count outruns readable mid stamps, thin/share/Δ honesty
     lives on ``mid_stamps_bit`` (gap-honesty-style fold) so the clock
     strip is not buried — ``mid stamp missing`` / ``mid stamps thin ·
-    K of N`` / ``hot|quiet · P%`` / vs stamped / lean / Δ. A missing
+    K of N`` / ``hot|quiet · P%`` / vs stamped / lean / Δ. When a
+    first/prior/open stamp is unreadable, role bits stay on
+    ``newest_bit`` and share/vs/lean/Δ live on ``end_stamps_bit``
+    (same fold pattern) so ownership nests cannot bury clocks. A missing
     first or prior clock drops that count (do not claim a side that
     was not shown). An unreadable stamp drops only that fact.
     Txt-only days (no JSON twin) stay newest-file so legacy logs still open.
@@ -44291,6 +44302,9 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
         "mid_stamps_bit": "",
         "mid_stamps_meta": "",
         "mid_stamps_warn": False,
+        "end_stamps_bit": "",
+        "end_stamps_meta": "",
+        "end_stamps_warn": False,
         "warn": False,
     }
     if not files:
@@ -44327,6 +44341,7 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
         # or split prior from open/lag (xang1234 #916 + portfolio AI).
         facts: list[str] = [newest_bit]
         mid_honesty: list[str] = []
+        end_honesty: list[str] = []
         # Expected first/prior/open slots for end-stamp missing share
         # (portfolio AI count≠share after absolute role bits).
         end_expected = 0
@@ -44468,27 +44483,28 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
             facts.append(format_scan_contentful_stamp_missing("open"))
             end_missing_spoke = True
         # Absolute role bits ≠ ownership of the end-clock sleeve; missing%
-        # alone ≠ stamped remainder (mid-stamp vs stamped peer).
+        # alone ≠ stamped remainder — share/vs/lean/Δ on end_stamps fold
+        # (mid-stamp honesty peer) so ownership nests cannot bury clocks.
         if end_missing_spoke:
             end_share = format_scan_contentful_end_stamps_missing_share(
                 end_expected,
                 end_stamped,
             )
             if end_share:
-                facts.append(end_share)
+                end_honesty.append(end_share)
                 end_vs = format_scan_contentful_end_stamps_vs_stamped(
                     end_expected,
                     end_stamped,
                 )
                 if end_vs:
-                    facts.append(end_vs)
+                    end_honesty.append(end_vs)
                     # Missing% + vs stamped ≠ severity agreement.
                     end_lean = format_scan_contentful_end_stamps_vs_stamped_lean(
                         end_expected,
                         end_stamped,
                     )
                     if end_lean:
-                        facts.append(end_lean)
+                        end_honesty.append(end_lean)
                         # Lean alone ≠ missing%−stamped% spread.
                         end_delta = (
                             format_scan_contentful_end_stamps_vs_stamped_delta(
@@ -44497,28 +44513,31 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                             )
                         )
                         if end_delta:
-                            facts.append(end_delta)
+                            end_honesty.append(end_delta)
                             # Signed ±pp ≠ which end-clock sleeve owns.
                             end_delta_lead = format_scan_contentful_end_stamps_vs_stamped_delta_lead(
                                 end_expected,
                                 end_stamped,
                             )
                             if end_delta_lead:
-                                facts.append(end_delta_lead)
+                                end_honesty.append(end_delta_lead)
                                 # Lead name ≠ louder÷quieter magnitude.
                                 end_delta_size = format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(
                                     end_expected,
                                     end_stamped,
                                 )
                                 if end_delta_size:
-                                    facts.append(end_delta_size)
+                                    end_honesty.append(end_delta_size)
         if last_lag:
             facts.append(last_lag)
         newest_bit = " · ".join(bit for bit in facts if bit)
         mid_stamps_bit = " · ".join(bit for bit in mid_honesty if bit)
+        end_stamps_bit = " · ".join(bit for bit in end_honesty if bit)
     else:
         mid_stamps_bit = ""
+        end_stamps_bit = ""
     mid_meta, mid_warn = mid_stamps_fold_meta(mid_stamps_bit)
+    end_meta, end_warn = end_stamps_fold_meta(end_stamps_bit)
     newest_meta, newest_warn = newest_fold_meta(newest_bit)
     return {
         "path": chosen,
@@ -44533,6 +44552,9 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
         "mid_stamps_bit": mid_stamps_bit,
         "mid_stamps_meta": mid_meta,
         "mid_stamps_warn": bool(mid_warn) if mid_stamps_bit else False,
+        "end_stamps_bit": end_stamps_bit,
+        "end_stamps_meta": end_meta,
+        "end_stamps_warn": bool(end_warn) if end_stamps_bit else False,
         "warn": bool(bit),
     }
 
@@ -46788,6 +46810,8 @@ def build_breadth_tape_summary(
     A bool ``contentful_newest`` cannot invent a count, and an older day cannot.
     Unstamped mid-publish honesty stays on ``mid_stamps_line`` (fold), not the
     clock strip — same bit the glance and Charts speak.
+    End-stamp missing share / lean / Δ stay on ``end_stamps_line`` (fold), not
+    the clock strip — role ``stamp missing`` stays on ``newest_line``.
     """
     days = 0
     dual_n = 0
@@ -46923,6 +46947,10 @@ def build_breadth_tape_summary(
         "mid_stamps_ready": False,
         "mid_stamps_meta": "",
         "mid_stamps_warn": False,
+        "end_stamps_line": "",
+        "end_stamps_ready": False,
+        "end_stamps_meta": "",
+        "end_stamps_warn": False,
         "latest_dual": False,
         "latest_split": False,
         "latest_risk_off": False,
@@ -47245,6 +47273,10 @@ def build_breadth_tape_summary(
             next((r for r in reversed(rows) if isinstance(r, dict)), None),
             [r for r in rows if isinstance(r, dict)],
         ),
+        **breadth_glance_end_stamps_fold(
+            next((r for r in reversed(rows) if isinstance(r, dict)), None),
+            [r for r in rows if isinstance(r, dict)],
+        ),
         "latest_dual": latest_dual,
         "latest_split": latest_split,
         "latest_risk_off": latest_risk_off,
@@ -47291,6 +47323,15 @@ def _annotate_scan_history(
         )
         mid_meta = coalesced.get("mid_stamps_meta")
         row["mid_stamps_meta"] = mid_meta if isinstance(mid_meta, str) else ""
+        # End-stamp share/vs/lean/Δ stays off the clock strip (fold).
+        end_bit = coalesced.get("end_stamps_bit")
+        row["contentful_end_stamps"] = end_bit if isinstance(end_bit, str) else ""
+        row["end_stamps_warn"] = (
+            coalesced.get("end_stamps_warn") is True
+            and bool(row["contentful_end_stamps"])
+        )
+        end_meta = coalesced.get("end_stamps_meta")
+        row["end_stamps_meta"] = end_meta if isinstance(end_meta, str) else ""
         crypto_n = _breadth_count(row.get("crypto_n"))
         if crypto_n <= 0:
             # Legacy daily rows often omit crypto_n — infer from A/D counts.
@@ -47602,6 +47643,71 @@ def breadth_glance_mid_stamps_fold(
     return empty
 
 
+
+def breadth_glance_end_stamps_fold(
+    pulse: dict[str, Any] | None,
+    history: list[dict[str, Any]] | None,
+) -> dict[str, Any]:
+    """Subject-day end-stamp share/vs/lean/Δ for the breadth glance. Display only.
+
+    Role ``stamp missing`` bits stay on ``newest_line``; ownership nests live
+    here (xang1234 mid-stamps honesty fold peer + portfolio AI claim honesty)
+    so Overview, Book, Ops, Charts, and Full breadth cannot hide unstamped
+    first/prior/open share behind a calm clock strip. A bool
+    ``contentful_end_stamps`` cannot invent a bit. Same subject-day rules as
+    ``breadth_glance_newest_fold``.
+    """
+    empty = {
+        "end_stamps_line": "",
+        "end_stamps_ready": False,
+        "end_stamps_meta": "",
+        "end_stamps_warn": False,
+    }
+
+    def _row_fold(row: dict[str, Any]) -> dict[str, Any]:
+        raw = row.get("contentful_end_stamps")
+        if not isinstance(raw, str):
+            return empty
+        text = raw.strip()
+        if not text:
+            return empty
+        meta = row.get("end_stamps_meta")
+        if not isinstance(meta, str) or not meta.strip():
+            meta, warn = end_stamps_fold_meta(text)
+        else:
+            meta = meta.strip()
+            warn = row.get("end_stamps_warn") is True
+            if not warn:
+                _, warn = end_stamps_fold_meta(text)
+        return {
+            "end_stamps_line": text,
+            "end_stamps_ready": True,
+            "end_stamps_meta": meta,
+            "end_stamps_warn": bool(warn),
+        }
+
+    day = ""
+    if isinstance(pulse, dict):
+        day = str(pulse.get("day") or "").strip()
+        folded = _row_fold(pulse)
+        if folded["end_stamps_ready"]:
+            return folded
+        if day:
+            for row in history or []:
+                if not isinstance(row, dict):
+                    continue
+                if str(row.get("day") or "").strip() != day:
+                    continue
+                return _row_fold(row)
+            return empty
+    if not day:
+        rows = [r for r in (history or []) if isinstance(r, dict)]
+        if rows:
+            return _row_fold(rows[-1])
+    return empty
+
+
+
 def build_breadth_glance(
     pulse: dict[str, Any] | None,
     *,
@@ -47626,6 +47732,8 @@ def build_breadth_glance(
     this clipped line — the same bit Recent days and the scan-log header speak.
     Unstamped mid-publish honesty stays on ``mid_stamps_line`` (fold), not the
     clock strip — same bit the tape and Charts speak.
+    End-stamp missing share / lean / Δ stay on ``end_stamps_line`` (fold) —
+    role ``stamp missing`` stays on ``newest_line``.
     """
     empty = {
         "ready": False,
@@ -47723,6 +47831,11 @@ def build_breadth_glance(
         "mid_stamps_ready": False,
         "mid_stamps_meta": "",
         "mid_stamps_warn": False,
+        # End-stamp share/vs/lean/Δ stays off the clock strip (fold).
+        "end_stamps_line": "",
+        "end_stamps_ready": False,
+        "end_stamps_meta": "",
+        "end_stamps_warn": False,
     }
     if not isinstance(pulse, dict):
         return empty
@@ -48196,6 +48309,7 @@ def build_breadth_glance(
         **breadth_glance_replay_fold(pulse, history),
         **breadth_glance_newest_fold(pulse, history),
         **breadth_glance_mid_stamps_fold(pulse, history),
+        **breadth_glance_end_stamps_fold(pulse, history),
     }
 
 

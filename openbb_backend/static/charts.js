@@ -1683,7 +1683,7 @@
       var newestNote = document.createElement("p");
       newestNote.className = "sub";
       newestNote.textContent =
-        "The open scan is the later of several good same-day publishes. prior and open are filename clocks (UTC). +gap is the last step from the previous good report, not age-since-now and not file mtime. When three or more are good, first is the day's earliest clock and since first is the span from that publish. When four or more are good, N between first and prior counts the good publishes those three clocks do not name, and mid / mids name when those middles sat (one clock, or earliest…latest). An unreadable first/prior/open stamp speaks stamp missing. Display only; not a gate.";
+        "The open scan is the later of several good same-day publishes. prior and open are filename clocks (UTC). +gap is the last step from the previous good report, not age-since-now and not file mtime. When three or more are good, first is the day's earliest clock and since first is the span from that publish. When four or more are good, N between first and prior counts the good publishes those three clocks do not name, and mid / mids name when those middles sat (one clock, or earliest…latest). An unreadable first/prior/open stamp speaks stamp missing. End-stamp missing share sits under end stamps. Display only; not a gate.";
       newest.appendChild(newestNote);
       var newestWeight = document.createElement("p");
       newestWeight.className = "weight" + (newestWarn ? " warn" : "");
@@ -1721,10 +1721,40 @@
       mid.appendChild(midWeight);
       wrap.appendChild(mid);
     }
+    // End-stamp share/lean/Δ must not bury clocks on the newest strip.
+    var endLine =
+      typeof glance.end_stamps_line === "string" ? glance.end_stamps_line : "";
+    if (glance.end_stamps_ready === true && endLine) {
+      var endWarn = glance.end_stamps_warn === true;
+      var endMeta =
+        typeof glance.end_stamps_meta === "string" && glance.end_stamps_meta
+          ? glance.end_stamps_meta
+          : "thin";
+      var end = document.createElement("details");
+      end.className = "end-stamps-honesty" + (endWarn ? " warn" : "");
+      if (endWarn) end.open = true;
+      var endSummary = document.createElement("summary");
+      endSummary.appendChild(document.createTextNode("End stamps "));
+      var endMetaEl = document.createElement("span");
+      endMetaEl.className = "meta";
+      endMetaEl.textContent = endMeta;
+      endSummary.appendChild(endMetaEl);
+      end.appendChild(endSummary);
+      var endNote = document.createElement("p");
+      endNote.className = "sub";
+      endNote.textContent =
+        "Unstamped first/prior/open ownership — absolute missing ≠ share, and lean ≠ ±pp. Role stamp missing stays under newest. Display only; not a gate.";
+      end.appendChild(endNote);
+      var endWeight = document.createElement("p");
+      endWeight.className = "weight" + (endWarn ? " warn" : "");
+      endWeight.textContent = endLine;
+      end.appendChild(endWeight);
+      wrap.appendChild(end);
+    }
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Scan-list estimate A/D + near-high (priced counts) — not full-universe. Flip-run max/avg/σ sits under chop. History gaps sit under gaps. Replay skip sits under replay. Newest of several good scans sits under newest. Mid-stamp thin sits under mid stamps. Display only, not a gate.";
+      "Scan-list estimate A/D + near-high (priced counts) — not full-universe. Flip-run max/avg/σ sits under chop. History gaps sit under gaps. Replay skip sits under replay. Newest of several good scans sits under newest. Mid-stamp thin sits under mid stamps. End-stamp missing share sits under end stamps. Display only, not a gate.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

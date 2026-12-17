@@ -23,7 +23,7 @@
   {% set n_meta = newest_meta|default('quiet') or 'quiet' %}
   <details class="newest-honesty{% if n_warn %} warn{% endif %}" id="scan-log-newest-h"{% if n_warn %} open{% endif %}>
     <summary>Newest contentful <span class="meta">{{ n_meta }}</span></summary>
-    <p class="sub">The open scan is the later of several good same-day publishes. prior and open are filename clocks (UTC). +gap is the last step from the previous good report, not age-since-now and not file mtime. When three or more are good, first is the day's earliest clock and since first is the span from that publish. When four or more are good, N between first and prior counts the good publishes those three clocks do not name, and mid / mids name when those middles sat. An unreadable first/prior/open stamp speaks stamp missing. Mid-stamp thin/share sits under mid stamps. Display only; not a gate.</p>
+    <p class="sub">The open scan is the later of several good same-day publishes. prior and open are filename clocks (UTC). +gap is the last step from the previous good report, not age-since-now and not file mtime. When three or more are good, first is the day's earliest clock and since first is the span from that publish. When four or more are good, N between first and prior counts the good publishes those three clocks do not name, and mid / mids name when those middles sat. An unreadable first/prior/open stamp speaks stamp missing. Mid-stamp thin/share sits under mid stamps. End-stamp missing share sits under end stamps. Display only; not a gate.</p>
     <p class="weight{% if n_warn %} warn{% endif %}">{{ contentful_newest }}</p>
   </details>
   {% endif %}
@@ -33,6 +33,14 @@
     <summary>Mid stamps <span class="meta">{{ mid_meta }}</span></summary>
     <p class="sub">Readable mid filename clocks are fewer than the between count — absolute thin ≠ missing share, and lean ≠ ±pp. Display only; not a gate.</p>
     <p class="weight{% if mid_stamps_warn %} warn{% endif %}">{{ contentful_mid_stamps }}</p>
+  </details>
+  {% endif %}
+  {% if contentful_end_stamps %}
+  {% set end_meta = end_stamps_meta|default('thin') %}
+  <details class="end-stamps-honesty{% if end_stamps_warn %} warn{% endif %}" id="scan-log-end-stamps-h"{% if end_stamps_warn %} open{% endif %}>
+    <summary>End stamps <span class="meta">{{ end_meta }}</span></summary>
+    <p class="sub">Unstamped first/prior/open ownership — absolute missing ≠ share, and lean ≠ ±pp. Role stamp missing stays under newest. Display only; not a gate.</p>
+    <p class="weight{% if end_stamps_warn %} warn{% endif %}">{{ contentful_end_stamps }}</p>
   </details>
   {% endif %}
   {% if replay_skip %}
