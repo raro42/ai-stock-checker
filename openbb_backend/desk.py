@@ -44021,11 +44021,44 @@ def format_scan_contentful_stamp_missing(role: object) -> str:
     return f"{role} stamp missing"
 
 
+# Unstamped end clocks ÷ expected first/prior/open sleeve. Same bands as
+# mid-stamp missing share (portfolio AI count≠share after absolute role bits).
+END_STAMPS_MISSING_SHARE_HOT = MID_STAMPS_MISSING_SHARE_HOT
+END_STAMPS_MISSING_SHARE_QUIET = MID_STAMPS_MISSING_SHARE_QUIET
+
+
+def format_scan_contentful_end_stamps_missing_share(
+    expected_n: object, stamped_n: object
+) -> str:
+    """Ownership of unstamped first/prior/open among expected end slots.
+
+    Absolute ``open stamp missing`` / ``first stamp missing`` ≠ how much of
+    the end-clock sleeve lacks stamps. Speaks only when stamped < expected
+    (same gate as mid thin). ``hot|quiet · P%`` of missing÷expected; hot ≥50
+    · quiet ≤25 · mid % only. Bool refuse. Display only; not a gate.
+    Callers speak it only after at least one end stamp-missing bit spoke.
+    """
+    if isinstance(expected_n, bool) or not isinstance(expected_n, int):
+        return ""
+    if isinstance(stamped_n, bool) or not isinstance(stamped_n, int):
+        return ""
+    if expected_n < 1 or stamped_n < 0 or stamped_n >= expected_n:
+        return ""
+    missing = expected_n - stamped_n
+    pct = int(round(100.0 * missing / expected_n))
+    if pct >= END_STAMPS_MISSING_SHARE_HOT:
+        return f"hot · {pct}%"
+    if pct <= END_STAMPS_MISSING_SHARE_QUIET:
+        return f"quiet · {pct}%"
+    return f"{pct}%"
+
+
 def newest_fold_meta(bit: object) -> tuple[str, bool]:
     """Fold meta + warn for newest-contentful clocks. Display only; not a gate.
 
-    ``missing`` + warn when any first/prior/open stamp was unreadable.
-    Otherwise ``quiet``. Bool/non-str refuse.
+    ``missing`` + warn when any first/prior/open stamp was unreadable;
+    ``hot`` when end-slot missing share is hot. Otherwise ``quiet``.
+    Bool/non-str refuse.
     """
     if not isinstance(bit, bool) and isinstance(bit, str):
         text = bit.strip()
@@ -44034,6 +44067,8 @@ def newest_fold_meta(bit: object) -> tuple[str, bool]:
     if not text:
         return "", False
     if "stamp missing" in text:
+        if "hot ·" in text:
+            return "hot", True
         return "missing", True
     return "quiet", False
 
@@ -44189,16 +44224,23 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
         # or split prior from open/lag (xang1234 #916 + portfolio AI).
         facts: list[str] = [newest_bit]
         mid_honesty: list[str] = []
+        # Expected first/prior/open slots for end-stamp missing share
+        # (portfolio AI count≠share after absolute role bits).
+        end_expected = 0
+        end_stamped = 0
+        end_missing_spoke = False
         # Last-step prior is not the day's first when a third good publish
         # sits earlier. Same instant as prior stays silent (not a second fact).
         if len(contentful) >= 3:
             first_epoch = _scan_txt_publish_epoch(contentful[0])
             if first_epoch != prior_epoch:
+                end_expected += 1
                 first_clock = format_scan_contentful_clock(
                     first_epoch, role="first"
                 )
                 if first_clock:
                     facts.append(first_clock)
+                    end_stamped += 1
                     # Keep day-span beside first (xang1234 #916 + portfolio AI
                     # clock identity). Mid-stamp honesty must not push
                     # ``since first`` after thin/share/Δ nests.
@@ -44303,18 +44345,33 @@ def scan_log_replay_coalesce(data_dir: Path, day: str) -> dict[str, Any]:
                     # leave newest-of-N looking fully timed (xang1234 #916 +
                     # portfolio AI after silent drop hid unreadable first).
                     facts.append(format_scan_contentful_stamp_missing("first"))
+                    end_missing_spoke = True
         # Clocks stay earliest→latest; mid-stamp honesty is a separate fold
         # (xang1234 gap-honesty + portfolio AI claim honesty) so thin/share/Δ
         # cannot bury first/prior/open identity on the strip. Unreadable
         # prior/open stamps speak beside their slot (not silent omit).
+        end_expected += 1
         if prior_clock:
             facts.append(prior_clock)
+            end_stamped += 1
         else:
             facts.append(format_scan_contentful_stamp_missing("prior"))
+            end_missing_spoke = True
+        end_expected += 1
         if open_clock:
             facts.append(open_clock)
+            end_stamped += 1
         else:
             facts.append(format_scan_contentful_stamp_missing("open"))
+            end_missing_spoke = True
+        # Absolute role bits ≠ ownership of the end-clock sleeve.
+        if end_missing_spoke:
+            end_share = format_scan_contentful_end_stamps_missing_share(
+                end_expected,
+                end_stamped,
+            )
+            if end_share:
+                facts.append(end_share)
         if last_lag:
             facts.append(last_lag)
         newest_bit = " · ".join(bit for bit in facts if bit)
