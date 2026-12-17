@@ -17,10 +17,29 @@
   <p class="sysline">
     <a href="{{ '/desk/breadth'|desk_href(snap.account_id) }}">← Back to Breadth</a>
     {% if archive_file %} · file {{ archive_file }}{% endif %}
-    {% if contentful_newest %} · <span id="scan-log-newest-h" title="Later contentful publish is the open log. prior and open are filename clocks. +gap is the last step, not age-since-now. first and since first name the day's earliest good scan when there are three or more. N between first and prior counts good publishes those clocks do not name; mid / mids name when those middles sat. Mid-stamp thin/share is separate.">{{ contentful_newest }}</span>{% endif %}
-    {% if contentful_mid_stamps %} · <span id="scan-log-mid-stamps-h"{% if mid_stamps_warn %} class="v down"{% endif %} title="Readable mid filename clocks fewer than the between count — absolute thin ≠ missing share.">{{ contentful_mid_stamps }}</span>{% endif %}
-    {% if replay_skip %} · <span id="scan-log-replay-h"{% if replay_warn %} class="v down"{% endif %}>{{ replay_skip }}</span>{% endif %}
   </p>
+  {% if contentful_newest %}
+  <details class="newest-honesty" id="scan-log-newest-h">
+    <summary>Newest contentful <span class="meta">quiet</span></summary>
+    <p class="sub">The open scan is the later of several good same-day publishes. prior and open are filename clocks (UTC). +gap is the last step from the previous good report, not age-since-now and not file mtime. When three or more are good, first is the day's earliest clock and since first is the span from that publish. When four or more are good, N between first and prior counts the good publishes those three clocks do not name, and mid / mids name when those middles sat. Mid-stamp thin/share sits under mid stamps. Display only; not a gate.</p>
+    <p class="weight">{{ contentful_newest }}</p>
+  </details>
+  {% endif %}
+  {% if contentful_mid_stamps %}
+  {% set mid_meta = mid_stamps_meta|default('thin') %}
+  <details class="mid-stamps-honesty{% if mid_stamps_warn %} warn{% endif %}" id="scan-log-mid-stamps-h"{% if mid_stamps_warn %} open{% endif %}>
+    <summary>Mid stamps <span class="meta">{{ mid_meta }}</span></summary>
+    <p class="sub">Readable mid filename clocks are fewer than the between count — absolute thin ≠ missing share, and lean ≠ ±pp. Display only; not a gate.</p>
+    <p class="weight{% if mid_stamps_warn %} warn{% endif %}">{{ contentful_mid_stamps }}</p>
+  </details>
+  {% endif %}
+  {% if replay_skip %}
+  <details class="replay-honesty{% if replay_warn %} warn{% endif %}" id="scan-log-replay-h"{% if replay_warn %} open{% endif %}>
+    <summary>Replay skip <span class="meta">{% if replay_warn %}warn{% else %}quiet{% endif %}</span></summary>
+    <p class="sub">Same-day failed scan replay left out of the kept log. The count names empty, damaged, blank, or unkeyed. Display only; not a gate.</p>
+    <p class="weight{% if replay_warn %} warn{% endif %}">{{ replay_skip }}</p>
+  </details>
+  {% endif %}
 </header>
 
 {{ pretrade_glance(

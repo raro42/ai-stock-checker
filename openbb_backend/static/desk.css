@@ -2861,11 +2861,12 @@ a:active {
   margin: 0 0 0.65rem;
 }
 
-/* Breadth chop + history-gap + replay + newest + promote close-stat fold. */
+/* Breadth chop + history-gap + replay + newest + mid-stamps + promote fold. */
 .chop-honesty,
 .gap-honesty,
 .replay-honesty,
 .newest-honesty,
+.mid-stamps-honesty,
 .promote-honesty {
   margin: 0.55rem 0 0.35rem;
   padding: 0.35rem 0 0.1rem;
@@ -2876,6 +2877,7 @@ a:active {
 .gap-honesty > summary,
 .replay-honesty > summary,
 .newest-honesty > summary,
+.mid-stamps-honesty > summary,
 .promote-honesty > summary {
   cursor: pointer;
   color: var(--link);
@@ -2888,6 +2890,7 @@ a:active {
 .gap-honesty > summary::-webkit-details-marker,
 .replay-honesty > summary::-webkit-details-marker,
 .newest-honesty > summary::-webkit-details-marker,
+.mid-stamps-honesty > summary::-webkit-details-marker,
 .promote-honesty > summary::-webkit-details-marker {
   display: none;
 }
@@ -2896,6 +2899,7 @@ a:active {
 .gap-honesty > summary .meta,
 .replay-honesty > summary .meta,
 .newest-honesty > summary .meta,
+.mid-stamps-honesty > summary .meta,
 .promote-honesty > summary .meta {
   margin-left: 0.35rem;
   color: var(--muted);
@@ -2906,7 +2910,8 @@ a:active {
 
 .chop-honesty.warn,
 .gap-honesty.warn,
-.replay-honesty.warn {
+.replay-honesty.warn,
+.mid-stamps-honesty.warn {
   border-color: var(--down);
 }
 
@@ -2918,7 +2923,10 @@ a:active {
 .gap-honesty > .weight.warn,
 .replay-honesty.warn > summary,
 .replay-honesty.warn > summary .meta,
-.replay-honesty > .weight.warn {
+.replay-honesty > .weight.warn,
+.mid-stamps-honesty.warn > summary,
+.mid-stamps-honesty.warn > summary .meta,
+.mid-stamps-honesty > .weight.warn {
   color: var(--down);
 }
 
@@ -2931,6 +2939,7 @@ a:active {
 .gap-honesty[open] > summary,
 .replay-honesty[open] > summary,
 .newest-honesty[open] > summary,
+.mid-stamps-honesty[open] > summary,
 .promote-honesty[open] > summary {
   margin-bottom: 0.25rem;
 }
@@ -2939,6 +2948,7 @@ a:active {
 .gap-honesty > .sub,
 .replay-honesty > .sub,
 .newest-honesty > .sub,
+.mid-stamps-honesty > .sub,
 .promote-honesty > .sub {
   margin: 0 0 0.4rem;
 }

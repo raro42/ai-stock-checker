@@ -1333,3 +1333,70 @@ def test_scan_log_glance_folds_newer_contentful(
     assert _TWO_CLOCKS in page.text
     assert "not age-since-now" in page.text
     assert "LATER CANON" in page.text
+
+
+def test_scan_log_page_folds_mid_stamps_and_replay(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Scan-log header folds mid-stamp + replay honesty off the sysline."""
+    day = "2026-10-02"
+    ymd = "20261002"
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.001,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    for stamp, symbol in (
+        ("080000", "AAPL"),
+        ("140000", "NVDA"),
+        ("180000", "AMZN"),
+    ):
+        (arch / f"opportunities_{ymd}_{stamp}.txt").write_text(
+            f"{symbol}\n", encoding="utf-8"
+        )
+        (arch / f"opportunities_{ymd}_{stamp}.json").write_text(
+            json.dumps({"recommendations": [{"symbol": symbol}]}),
+            encoding="utf-8",
+        )
+    (arch / f"opportunities_{ymd}_10.txt").write_text("MID\n", encoding="utf-8")
+    (arch / f"opportunities_{ymd}_10.json").write_text(
+        _content_json(), encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_190000.txt").write_text(
+        "FAILED LATER\n", encoding="utf-8"
+    )
+    (arch / f"opportunities_{ymd}_190000.json").write_text(
+        "not-json", encoding="utf-8"
+    )
+
+    import openbb_backend.main as backend
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    from starlette.testclient import TestClient
+
+    page = TestClient(backend.app).get(f"/desk/scan-log/{day}")
+    assert page.status_code == 200
+    assert 'id="scan-log-newest-h"' in page.text
+    assert 'class="newest-honesty"' in page.text
+    assert 'id="scan-log-mid-stamps-h"' in page.text
+    assert "mid-stamps-honesty warn" in page.text
+    assert "Mid stamps" in page.text
+    assert "mid stamp missing" in page.text
+    assert 'id="scan-log-replay-h"' in page.text
+    assert "replay-honesty warn" in page.text
+    assert "replay skip · 1 failed · damaged" in page.text
+    # Sysline keeps nav + file only — honesty lives in folds.
+    assert "← Back to Breadth" in page.text
+    assert " · mid stamp missing" not in page.text

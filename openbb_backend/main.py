@@ -1232,6 +1232,11 @@ def desk_scan_log(request: Request, day: str):
                 else ""
             ),
             "mid_stamps_warn": bool(coalesced.get("mid_stamps_warn")),
+            "mid_stamps_meta": (
+                coalesced.get("mid_stamps_meta")
+                if isinstance(coalesced.get("mid_stamps_meta"), str)
+                else ""
+            ),
             "body": body,
             "page": {
                 "screen": "breadth",
