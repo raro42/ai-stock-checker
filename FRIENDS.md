@@ -107,6 +107,13 @@ advisory (typed `pass` / `hold` / `reject`) when someone sets `LAYA_BASE_URL` +
 To try it on your own host: [docs/LAYA.md](docs/LAYA.md). Live veto stays deferred until
 promote A/B honesty + a calm paper sample.
 
+## Metaculus — should we use it?
+
+**No on the paper desk.** Metaculus is crowd forecasting (community probabilities), not a
+ticker screener. Our charts ban forecast lines until walk-forward beats SPY, and we will
+not invent buy confidence from a crowd median. Honest write-up:
+[docs/METACULUS.md](docs/METACULUS.md) ([GitHub #6](https://github.com/raro42/ai-stock-checker/issues/6)).
+
 ## Competing paper books (Mode A)
 
 Friends can keep separate paper ledgers and a leaderboard ([GitHub #4](https://github.com/raro42/ai-stock-checker/issues/4) · [docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md)).
