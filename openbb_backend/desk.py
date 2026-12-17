@@ -9661,6 +9661,9 @@ def build_book_risk_glance(
 
     Book keeps the full risk strip; other desk screens get this glance so
     friends see overweight / at_cap before chasing scan names or flipping knobs.
+    When adds are capped, the strip speaks ``TP/SL live`` so bare at_cap /
+    overweight cannot hide that defensive exits still fire (tradermonty
+    preserve-defensive-when-capping; book posture glance peer).
     """
     empty = {
         "ready": False,
@@ -9669,6 +9672,7 @@ def build_book_risk_glance(
         "line": "",
         "slots": "",
         "concentration_warn": False,
+        "defensive_exits_live": False,
     }
     if not isinstance(book_risk, dict):
         return empty
@@ -9678,6 +9682,10 @@ def build_book_risk_glance(
         return empty
     note = str(book_risk.get("note") or "").strip()
     line = note if note else f"{slots} slots · {posture}"
+    # Cap ≠ freeze: if the strip note omitted the bit, speak it here so
+    # Overview/Screener/Ideas cannot hide exits-still-live (posture peer).
+    if posture in {"at_cap", "overweight"} and "TP/SL" not in line:
+        line = f"{line} · TP/SL live"
     # True→1 must not invent a one-char strip via line[:True]
     # (pretrade notes / Ops precedence peers — truncate was still bare [:95]+…).
     line = _clip_book_risk_line(line, line_n)
@@ -9693,6 +9701,7 @@ def build_book_risk_glance(
         "line": line,
         "slots": slots,
         "concentration_warn": bool(book_risk.get("concentration_warn")),
+        "defensive_exits_live": True,
     }
 
 
@@ -49845,7 +49854,7 @@ def load_desk_snapshot(
         {
             "title": "Book risk glance on Overview / Screener / Ideas",
             "from": "staskh/trading_skills + portfolio AI (risk / mix report)",
-            "note": "One-line slots/posture beside holdings and opportunity lists — Book keeps the full strip; display only.",
+            "note": "One-line slots/posture beside holdings and opportunity lists; at_cap/overweight speak TP/SL live so no-buys ≠ exits-off — Book keeps the full strip; display only.",
         },
     ]
 

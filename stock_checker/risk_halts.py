@@ -4405,6 +4405,7 @@ def book_risk_report(
             "crypto_pct": None,
             "mix_bit": "",
             "concentration_warn": False,
+            "defensive_exits_live": True,
             "note": "unreadable book inputs",
             **empty_marks,
         }
@@ -4584,6 +4585,10 @@ def book_risk_report(
         and largest_pct >= cap_pct
     )
     bits = [f"{open_n}/{max_n} slots · {posture}"]
+    # Cap ≠ freeze: exit_policy TP/SL still fire when adds are blocked
+    # (tradermonty preserve-defensive-when-capping; posture glance peer).
+    if posture in {"at_cap", "overweight"}:
+        bits.append("TP/SL live")
     if largest_bit:
         if largest_pct is None and not money_ok:
             bits.append(f"largest {largest_bit} · cash unreadable")
@@ -4638,6 +4643,8 @@ def book_risk_report(
         "crypto_pct": round(cr_share, 1) if cr_share is not None else None,
         "mix_bit": mix_bit,
         "concentration_warn": concentration_warn,
+        # Cap ≠ freeze — same flag as book posture glance.
+        "defensive_exits_live": True,
         "note": " · ".join(bits),
         **marks,
         **tenure,

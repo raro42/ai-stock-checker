@@ -2005,7 +2005,7 @@
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Slots and posture beside charts — overweight means exits-only. Full strip on Book.";
+      "Slots and posture beside charts — at_cap/overweight speak TP/SL live (no buys ≠ exits off). Full strip on Book.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }
@@ -3334,7 +3334,7 @@
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Live posture beside charts — open/at_cap/overweight vs max; Book shows next trim when overweight.";
+      "Live posture beside charts — open/at_cap/overweight vs max; at_cap/overweight speak TP/SL live (no buys ≠ exits off); Book shows next trim when overweight.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

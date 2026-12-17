@@ -353,6 +353,9 @@ def test_book_risk_report_mix_and_warn() -> None:
     )
     assert out["slots"] == "3/5"
     assert out["posture"] == "open"
+    assert out["defensive_exits_live"] is True
+    # Cap-speak only when adds are blocked — open stays calm.
+    assert "TP/SL live" not in out["note"]
     assert out["cash_eur"] == 20_000.0
     assert out["cash_pct"] == 20.0
     assert out["cash_bit"] == "€20,000 · 20%"
@@ -375,6 +378,39 @@ def test_book_risk_report_mix_and_warn() -> None:
     assert out["equity_mark_label"] == "—×2"
     assert out["crypto_mark_label"] == "—×1"
     assert "marks eq —×2 / cr —×1" in out["note"]
+
+
+def test_book_risk_report_at_cap_speaks_tp_sl_live() -> None:
+    """at_cap strip must not hide that defensive exits still fire."""
+    from stock_checker.risk_halts import book_risk_report
+
+    holds = [
+        {"symbol": f"S{i}", "market_value": 10_000, "kind": "stock"}
+        for i in range(5)
+    ]
+    out = book_risk_report(
+        cash=5_000, equity=55_000, holdings=holds, max_positions=5
+    )
+    assert out["posture"] == "at_cap"
+    assert out["slots"] == "5/5"
+    assert out["defensive_exits_live"] is True
+    assert "5/5 slots · at_cap" in out["note"]
+    assert "TP/SL live" in out["note"]
+
+
+def test_book_risk_report_overweight_speaks_tp_sl_live() -> None:
+    from stock_checker.risk_halts import book_risk_report
+
+    holds = [
+        {"symbol": f"S{i}", "market_value": 8_000, "kind": "stock"}
+        for i in range(6)
+    ]
+    out = book_risk_report(
+        cash=2_000, equity=50_000, holdings=holds, max_positions=5
+    )
+    assert out["posture"] == "overweight"
+    assert out["defensive_exits_live"] is True
+    assert "TP/SL live" in out["note"]
 
 
 def test_book_risk_report_sleeve_marks_weighted() -> None:

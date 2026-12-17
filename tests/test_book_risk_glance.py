@@ -46,6 +46,45 @@ def test_book_risk_glance_overweight() -> None:
     assert g["tone"] == "overweight"
     assert g["posture"] == "overweight"
     assert g["concentration_warn"] is True
+    # Cap ≠ freeze: note without TP/SL still speaks exits-live (posture peer).
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
+
+
+def test_book_risk_glance_at_cap_speaks_tp_sl_live() -> None:
+    """Bare at_cap note must not hide defensive exits (tradermonty capping)."""
+    g = build_book_risk_glance(
+        {
+            "slots": "5/5",
+            "posture": "at_cap",
+            "note": "5/5 slots · at_cap · cash 10%",
+        }
+    )
+    assert g["ready"] is True
+    assert g["tone"] == "at_cap"
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
+    # Already-spoken bit must not double-speak.
+    spoken = build_book_risk_glance(
+        {
+            "slots": "5/5",
+            "posture": "at_cap",
+            "note": "5/5 slots · at_cap · TP/SL live · cash 10%",
+        }
+    )
+    assert spoken["line"].count("TP/SL live") == 1
+
+
+def test_book_risk_glance_open_stays_calm_on_exits() -> None:
+    g = build_book_risk_glance(
+        {
+            "slots": "2/5",
+            "posture": "open",
+            "note": "2/5 slots · open · cash 40%",
+        }
+    )
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" not in g["line"]
 
 
 def test_coerce_book_risk_line_chars_refuses_bool() -> None:
