@@ -9751,7 +9751,10 @@ def build_concentration_glance(
 
     Soft entry cap blocks a new fill whose notional exceeds max_name_pct of equity.
     Book risk already lists the largest weight; this line shows headroom vs the
-    30% default so friends see single-name risk before adds. Not a new gate.
+    30% default so friends see single-name risk before adds. When the soft cap
+    warns, also speak ``TP/SL live`` so entry-size block ≠ exits off
+    (tradermonty preserve-defensive-when-capping; posture / Book risk peer).
+    Not a new gate.
     """
     from stock_checker.risk_halts import DEFAULT_MAX_NAME_PCT
     from stock_checker.technical_indicators import _finite_signed
@@ -9769,6 +9772,7 @@ def build_concentration_glance(
         "headroom_eur": None,
         "headroom_pp": 0.0,
         "warn": False,
+        "defensive_exits_live": False,
     }
     # tradermonty #700/#655: refuse bool — True→1% cap / False→off invent.
     if max_name_pct is None:
@@ -9791,6 +9795,7 @@ def build_concentration_glance(
             "headroom_eur": None,
             "headroom_pp": 0.0,
             "warn": False,
+            "defensive_exits_live": False,
         }
     if not isinstance(book_risk, dict):
         return empty
@@ -9869,6 +9874,8 @@ def build_concentration_glance(
             "headroom_eur": None,
             "headroom_pp": None,
             "warn": True,
+            # Unreadable MV ≠ soft-cap block; keep calm on exits claim.
+            "defensive_exits_live": False,
         }
     if not sym:
         return {
@@ -9886,6 +9893,7 @@ def build_concentration_glance(
             ),
             "headroom_pp": cap,
             "warn": False,
+            "defensive_exits_live": False,
         }
     if pct is None:
         # Book largest_bit peer — speak sleeve € when % denom is missing
@@ -9912,6 +9920,8 @@ def build_concentration_glance(
             "headroom_eur": None,
             "headroom_pp": None,
             "warn": True,
+            # Unreadable % ≠ soft-cap block; keep calm on exits claim.
+            "defensive_exits_live": False,
         }
     warn = bool(book_risk.get("concentration_warn")) or pct >= cap
     headroom = max(0.0, cap - pct)
@@ -9923,11 +9933,17 @@ def build_concentration_glance(
         if eur is not None
         else f"{sym} {pct:.0f}%"
     )
+    defensive_exits_live = False
     if warn:
         if cap_eur is not None:
             line = f"WARN · {name_bit} ≥ €{cap_eur:,.0f} · {cap:g}% entry cap"
         else:
             line = f"WARN · {name_bit} ≥ {cap:g}% entry cap"
+        # Soft size block ≠ freeze: exit_policy TP/SL still fire
+        # (tradermonty preserve-defensive; posture / Book risk peer).
+        if "TP/SL" not in line:
+            line = f"{line} · TP/SL live"
+        defensive_exits_live = True
         tone = "warn"
     else:
         hr = f"{headroom:.0f}"
@@ -9955,6 +9971,7 @@ def build_concentration_glance(
         ),
         "headroom_pp": round(headroom, 1),
         "warn": warn,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 

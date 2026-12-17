@@ -160,11 +160,37 @@ def test_concentration_glance_warn() -> None:
     assert "WARN" in g["line"]
     assert "JPM €40,000 · 40%" in g["line"]
     assert "≥ €30,000 · 30% entry cap" in g["line"]
+    # Soft entry-cap WARN ≠ exits off (tradermonty preserve-defensive peer).
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
     assert g["largest_eur"] == 40_000.0
     assert g["book_eur"] == 100_000.0
     assert g["cap_eur"] == 30_000.0
     assert g["headroom_pp"] == 0.0
     assert g["headroom_eur"] == 0.0
+    # Headroom stays calm — no cap-speak on clear Conc.
+    clear = build_concentration_glance(
+        {
+            "largest_symbol": "AAPL",
+            "largest_pct": 18.0,
+            "concentration_warn": False,
+        }
+    )
+    assert clear["warn"] is False
+    assert clear["defensive_exits_live"] is False
+    assert "TP/SL live" not in clear["line"]
+    # Unreadable % warn ≠ soft-cap block — no TP/SL claim.
+    gap = build_concentration_glance(
+        {
+            "largest_symbol": "AAPL",
+            "largest_pct": None,
+            "concentration_warn": False,
+        }
+    )
+    assert gap["warn"] is True
+    assert gap["defensive_exits_live"] is False
+    assert "TP/SL live" not in gap["line"]
 
 
 def test_concentration_glance_refuses_bool_and_nan() -> None:

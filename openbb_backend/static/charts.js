@@ -3936,7 +3936,7 @@
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Largest name vs 30% entry cap beside charts — headroom before size blocks. Funds clash/align sits under conc lean. Soft fill limit only.";
+      "Largest name vs 30% entry cap beside charts — WARN speaks TP/SL live (size block ≠ exits off). Funds clash/align sits under conc lean. Soft fill limit only.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }
