@@ -9385,6 +9385,9 @@ def build_pretrade_glance(
     """Compact PASS/WARN/FAIL checklist (tradermonty pre-trade gate; display only).
 
     Overview / Ops keep the full section + size hint; other screens get this line.
+    When FAIL, also speak ``TP/SL live`` so buy-block cannot hide that defensive
+    exits still fire (tradermonty preserve-defensive-when-capping; daily-loss /
+    Conc / posture peer). PASS / WARN stay calm (no cap-speak). Not a new gate.
     """
     empty = {
         "ready": False,
@@ -9392,6 +9395,7 @@ def build_pretrade_glance(
         "level": "",
         "line": "",
         "notes": [],
+        "defensive_exits_live": False,
     }
     raw = str(level or "").strip().upper()
     if raw not in {"PASS", "WARN", "FAIL"}:
@@ -9400,7 +9404,23 @@ def build_pretrade_glance(
     joined = "; ".join(note_list) if note_list else "ok"
     # True→1 must not invent a one-char strip via joined[:True]
     # (Ops precedence / calm-detail peers — notes truncate was still bare [:95]+…).
-    joined = _clip_pretrade_notes(joined, notes_n)
+    defensive_exits_live = False
+    if raw == "FAIL":
+        # Buy FAIL ≠ freeze: speak TP/SL live so checklist block cannot hide
+        # that defensive exits still fire (daily-loss / Conc peer).
+        defensive_exits_live = True
+        if "TP/SL live" not in joined:
+            reserve = len(" · TP/SL live")
+            ceiling = _coerce_pretrade_notes_chars(
+                PRETRADE_NOTES_CHARS if notes_n is None else notes_n
+            )
+            joined = _clip_pretrade_notes(joined, max(1, ceiling - reserve))
+            joined = f"{joined} · TP/SL live"
+            note_list = [*note_list, "TP/SL live"]
+        else:
+            joined = _clip_pretrade_notes(joined, notes_n)
+    else:
+        joined = _clip_pretrade_notes(joined, notes_n)
     tone = raw.lower()
     return {
         "ready": True,
@@ -9408,6 +9428,7 @@ def build_pretrade_glance(
         "level": raw,
         "line": f"{raw} · {joined}",
         "notes": note_list,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 

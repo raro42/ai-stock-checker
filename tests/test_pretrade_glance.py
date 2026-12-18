@@ -11,7 +11,9 @@ from openbb_backend.desk import (
 
 
 def test_pretrade_glance_empty() -> None:
-    assert build_pretrade_glance(None, None)["ready"] is False
+    g = build_pretrade_glance(None, None)
+    assert g["ready"] is False
+    assert g["defensive_exits_live"] is False
     assert build_pretrade_glance("", [])["ready"] is False
     assert build_pretrade_glance("maybe", ["ok"])["ready"] is False
 
@@ -23,6 +25,8 @@ def test_pretrade_glance_pass() -> None:
     assert g["tone"] == "pass"
     assert g["line"] == "PASS · ok"
     assert g["notes"] == ["ok"]
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
 
 
 def test_pretrade_glance_warn_joins_notes() -> None:
@@ -34,6 +38,22 @@ def test_pretrade_glance_warn_joins_notes() -> None:
     assert g["tone"] == "warn"
     assert "WARN ·" in g["line"]
     assert "fee burn" in g["line"]
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
+
+
+def test_pretrade_glance_fail_preserve_defensive() -> None:
+    """Pretrade FAIL ≠ freeze — speak TP/SL live (tradermonty peer)."""
+    g = build_pretrade_glance("FAIL", ["daily loss halt"])
+    assert g["ready"] is True
+    assert g["tone"] == "fail"
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
+    assert g["notes"][-1] == "TP/SL live"
+    calm = build_pretrade_glance("PASS", ["ok"])
+    assert calm["defensive_exits_live"] is False
+    assert "TP/SL" not in calm["line"]
 
 
 def test_coerce_pretrade_notes_chars_refuses_bool() -> None:
@@ -69,21 +89,29 @@ def test_pretrade_glance_fail_truncates() -> None:
     g = build_pretrade_glance("FAIL", [long])
     assert g["ready"] is True
     assert g["tone"] == "fail"
-    assert g["line"].endswith("…")
-    assert len(g["line"]) <= 110
-    clipped = long[: PRETRADE_NOTES_CHARS - 1] + "…"
-    assert g["line"] == f"FAIL · {clipped}"
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
+    assert g["line"].endswith("TP/SL live")
+    reserve = len(" · TP/SL live")
+    clipped = long[: PRETRADE_NOTES_CHARS - reserve - 1] + "…"
+    assert g["line"] == f"FAIL · {clipped} · TP/SL live"
+    assert len(g["line"]) <= len("FAIL · ") + PRETRADE_NOTES_CHARS
 
 
 def test_pretrade_glance_refuses_bool_notes_ceiling() -> None:
     """True→1 must not invent a one-char FAIL strip via joined[:True]."""
     long = "x" * 120
-    clipped = long[: PRETRADE_NOTES_CHARS - 1] + "…"
+    reserve = len(" · TP/SL live")
+    clipped = long[: PRETRADE_NOTES_CHARS - reserve - 1] + "…"
+    expect = f"FAIL · {clipped} · TP/SL live"
     g_true = build_pretrade_glance("FAIL", [long], notes_n=True)
-    assert g_true["line"] == f"FAIL · {clipped}"
+    assert g_true["line"] == expect
+    assert g_true["defensive_exits_live"] is True
     g_false = build_pretrade_glance("FAIL", [long], notes_n=False)
-    assert g_false["line"] == f"FAIL · {clipped}"
+    assert g_false["line"] == expect
+    # Thin ceiling still keeps TP/SL after a short notes clip.
     g_short = build_pretrade_glance("FAIL", [long], notes_n=8)
-    assert g_short["line"] == f"FAIL · {long[:7]}…"
-    assert g_short["line"].endswith("…")
-    assert len(g_short["line"]) == len("FAIL · ") + 8
+    assert "TP/SL live" in g_short["line"]
+    assert g_short["line"].startswith("FAIL · ")
+    assert g_short["line"].endswith(" · TP/SL live")
+    assert g_short["defensive_exits_live"] is True
