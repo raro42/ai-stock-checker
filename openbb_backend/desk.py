@@ -37389,7 +37389,11 @@ def build_book_limits_glance(
     """Compact book caps + fee schedule (portfolio AI / Ops; display only).
 
     Anti-churn packaging: max slots, min hold, Revolut-like fees. Not edge.
-    Not a new entry gate.
+    Always speak ``TP/SL live`` when the strip is ready so slots/hold
+    wording cannot hide that defensive exits still fire
+    (tradermonty preserve-defensive-when-capping; junk-filter / min-hold
+    lock peer). Empty / unreadable knobs stay calm (no cap-speak). Bit
+    sits early so 96-char / thin clip keeps it. Not a new entry gate.
     """
     empty = {
         "ready": False,
@@ -37398,6 +37402,7 @@ def build_book_limits_glance(
         "max_positions": 0,
         "min_hold_hours": 0.0,
         "fee_preset": "",
+        "defensive_exits_live": False,
     }
     if not isinstance(runtime, dict):
         return empty
@@ -37431,11 +37436,31 @@ def build_book_limits_glance(
         tone = "optimistic"
     else:
         tone = "book"
-    line = f"{slots} slots · ≥{hold_txt} hold · {fee_label}"
+    # Slot/hold packaging ≠ freeze: speak TP/SL live early so 5-slot /
+    # 24h-hold wording cannot hide that defensive exits still fire
+    # (junk-filter / min-hold lock / rebuy peer).
+    defensive_exits_live = True
+    line = f"TP/SL live · {slots} slots · ≥{hold_txt} hold · {fee_label}"
     # FinRobot + tradermonty #700/#655: refuse bool line clip —
     # True→1 invents a one-char strip; False→0 must not wipe
     # (rebuy-cooldown / AI-validate-scope peers — truncate was still bare [:95]+…).
-    line = _clip_book_limits_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it (junk-filter /
+    # min-hold / fee-burn peers).
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_book_limits_line_chars(
+        BOOK_LIMITS_LINE_CHARS if line_n is None else line_n
+    )
+    if ceiling > reserve + 1 and "TP/SL live · " in line:
+        core = line[reserve:]
+        core_ceiling = ceiling - reserve
+        if len(core) > core_ceiling:
+            if core_ceiling <= 1:
+                core = "…"[:core_ceiling]
+            else:
+                core = core[: core_ceiling - 1] + "…"
+        line = f"TP/SL live · {core}"
+    else:
+        line = _clip_book_limits_line(line, line_n)
     return {
         "ready": True,
         "tone": tone,
@@ -37443,6 +37468,7 @@ def build_book_limits_glance(
         "max_positions": slots,
         "min_hold_hours": hold_h,
         "fee_preset": preset or "revolut_standard",
+        "defensive_exits_live": defensive_exits_live,
     }
 
 
