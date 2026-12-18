@@ -53,6 +53,7 @@ def test_entry_slots_glance_refuses_bool_line_ceiling() -> None:
     g_short = build_entry_slots_glance(line_n=12)
     assert len(g_short["line"]) == 12
     assert g_short["line"].endswith("…")
+    assert g_short["line"].startswith("TP/SL live")
 
 
 def test_entry_slots_glance_ready() -> None:
@@ -63,10 +64,14 @@ def test_entry_slots_glance_ready() -> None:
     assert g["score_base"] == float(STOCK_BREAKOUT_SCORE_BASE)
     assert g["max_crypto_slots"] == int(DEFAULT_MAX_CRYPTO_SLOTS)
     assert g["max_stock_slots"] == int(DEFAULT_MAX_STOCK_SLOTS)
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
     assert "pct_from_high" in g["line"]
     assert "interleave" in g["line"]
     assert "not pure sort" in g["line"]
     assert f"{STOCK_BREAKOUT_SCORE_BASE:g}+" in g["line"]
+    assert len(g["line"]) <= ENTRY_SLOTS_LINE_CHARS
 
 
 def test_entry_slots_glance_in_snapshot(tmp_path) -> None:
@@ -80,6 +85,8 @@ def test_entry_slots_glance_in_snapshot(tmp_path) -> None:
     g = snap["entry_slots_glance"]
     assert g["ready"] is True
     assert g["pure_global_sort"] is False
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert "interleave" in g["line"]
 
 
@@ -93,4 +100,20 @@ def test_entry_slots_glance_in_chart_payload(tmp_path) -> None:
     g = load_chart_payload(tmp_path)["entry_slots_glance"]
     assert g["ready"] is True
     assert g["pure_global_sort"] is False
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert "pct_from_high" in g["line"]
+
+
+def test_entry_slots_glance_preserve_defensive() -> None:
+    """Ranking/interleave ≠ freeze — speak TP/SL live (tradermonty peer)."""
+    g = build_entry_slots_glance()
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
+    # Thin clip still keeps the preserve-defensive bit early.
+    thin = build_entry_slots_glance(line_n=20)
+    assert thin["defensive_exits_live"] is True
+    assert thin["line"].startswith("TP/SL live")
+    assert len(thin["line"]) == 20

@@ -33174,7 +33174,11 @@ def build_entry_slots_glance(*, line_n: object = None) -> dict[str, Any]:
 
     Stock breakouts use score = base + pct_from_high so near-highs can compete
     with crypto momentum. Execution interleaves top crypto/stock slots instead
-    of a pure global sort. Not a new gate — ranking honesty only.
+    of a pure global sort. Always speak ``TP/SL live`` so score-band /
+    interleave wording cannot hide that defensive exits still fire
+    (tradermonty preserve-defensive-when-capping; junk-filter / loop-cadence
+    peer). Bit sits early so 96-char / thin clip keeps it. Not a new gate —
+    ranking honesty only.
     """
     from stock_checker.entry_slots import (
         DEFAULT_MAX_CRYPTO_SLOTS,
@@ -33185,13 +33189,33 @@ def build_entry_slots_glance(*, line_n: object = None) -> dict[str, Any]:
     base = float(STOCK_BREAKOUT_SCORE_BASE)
     max_c = int(DEFAULT_MAX_CRYPTO_SLOTS)
     max_s = int(DEFAULT_MAX_STOCK_SLOTS)
+    # Ranking/interleave ≠ freeze: speak TP/SL live early so score-band
+    # wording cannot hide that defensive exits still fire (junk-filter /
+    # loop-cadence / book-limits peer).
+    defensive_exits_live = True
     line = (
-        f"stock score {base:g}+pct_from_high · "
+        f"TP/SL live · stock score {base:g}+pct_from_high · "
         f"interleave ≤{max_c} crypto / ≤{max_s} stock · not pure sort"
     )
     # True→1 must not invent a one-char Slots strip via line[:True]
     # (ATR-display / junk-filter peers — truncate was still bare [:95]+…).
-    line = _clip_entry_slots_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it (junk-filter /
+    # loop-cadence / book-limits peers).
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_entry_slots_line_chars(
+        ENTRY_SLOTS_LINE_CHARS if line_n is None else line_n
+    )
+    if ceiling > reserve + 1 and "TP/SL live · " in line:
+        core = line[reserve:]
+        core_ceiling = ceiling - reserve
+        if len(core) > core_ceiling:
+            if core_ceiling <= 1:
+                core = "…"[:core_ceiling]
+            else:
+                core = core[: core_ceiling - 1] + "…"
+        line = f"TP/SL live · {core}"
+    else:
+        line = _clip_entry_slots_line(line, line_n)
     return {
         "ready": True,
         "tone": "slots",
@@ -33200,6 +33224,7 @@ def build_entry_slots_glance(*, line_n: object = None) -> dict[str, Any]:
         "max_crypto_slots": max_c,
         "max_stock_slots": max_s,
         "pure_global_sort": False,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 
