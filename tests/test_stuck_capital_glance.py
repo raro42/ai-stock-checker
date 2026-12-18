@@ -19,9 +19,12 @@ from openbb_backend.desk import (
 
 
 def test_stuck_capital_glance_empty() -> None:
-    assert build_stuck_capital_glance(None)["ready"] is False
+    empty = build_stuck_capital_glance(None)
+    assert empty["ready"] is False
+    assert empty["defensive_exits_live"] is False
     assert build_stuck_capital_glance([])["ready"] is False
     assert build_stuck_capital_glance([{"unrealized_pct": -1}])["ready"] is False
+    assert "TP/SL" not in empty["line"]
 
 
 def test_stuck_capital_glance_one() -> None:
@@ -40,8 +43,42 @@ def test_stuck_capital_glance_one() -> None:
     assert g["count"] == 1
     assert g["symbols"] == ["EXPE"]
     assert g["total_eur"] == -420.0
-    assert "1 past min-hold underwater · €-420" in g["line"]
+    assert g["defensive_exits_live"] is True
+    assert "1 past min-hold underwater · TP/SL live · €-420" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
     assert "EXPE €-420 · -3.2%" in g["line"]
+
+
+def test_stuck_capital_glance_speaks_tpsl_live() -> None:
+    """Capital trap ≠ freeze — speak TP/SL live (tradermonty / min-hold peer)."""
+    stuck = build_stuck_capital_glance(
+        [
+            {
+                "symbol": "EXPE",
+                "unrealized": -420.0,
+                "unrealized_pct": -3.2,
+                "held": "1.2d",
+            }
+        ]
+    )
+    assert stuck["defensive_exits_live"] is True
+    assert "TP/SL live" in stuck["line"]
+    thin = build_stuck_capital_glance(
+        [
+            {
+                "symbol": "EXPE",
+                "unrealized": -420.0,
+                "unrealized_pct": -3.2,
+                "held": "1.2d",
+            }
+        ],
+        line_n=40,
+    )
+    assert "TP/SL live" in thin["line"]
+    assert thin["defensive_exits_live"] is True
+    quiet = build_stuck_capital_glance([])
+    assert quiet["defensive_exits_live"] is False
+    assert "TP/SL" not in quiet["line"]
 
 
 def test_stuck_capital_glance_refuses_bool_pct() -> None:
@@ -127,11 +164,14 @@ def test_stuck_capital_sort_euro_before_pct() -> None:
     assert g["symbols"] == ["FAT", "MID"]
     # Book total includes clipped TINY (−€15) — count/+N alone hid trap size.
     assert g["total_eur"] == -2815.0
-    assert "6 past min-hold underwater · €-2,815" in g["line"]
+    assert "6 past min-hold underwater · TP/SL live · €-2,815" in g["line"]
+    assert g["defensive_exits_live"] is True
+    assert g["line"].count("TP/SL live") == 1
+    # TP/SL live early eats one name-chip slot vs prior FAT+MID fit.
     assert "FAT €-2,400" in g["line"]
-    assert "MID €-400" in g["line"]
+    assert "MID €-400" not in g["line"]
     assert "TINY" not in g["line"]
-    assert "+4 more" in g["line"]
+    assert "+5 more" in g["line"]
 
 
 def test_stuck_capital_total_eur_refuses_bool_and_sums() -> None:
@@ -279,27 +319,30 @@ def test_stuck_capital_glance_refuses_bool_name_cap() -> None:
         : STUCK_CAPITAL_GLANCE_SYMBOLS_CAP
     ]
     assert g_true["total_eur"] == -1500.0
+    assert "TP/SL live" in g_true["line"]
     assert "€-1,500" in g_true["line"]
     assert "S4 €-500" in g_true["line"]
-    assert "S3 €-400" in g_true["line"]
-    # Fit-aware: total € keeps head+``+N more``; third name chip drops (was +2).
+    # TP/SL live early: second name chip drops; keep ``+N more`` (was S3/+3).
+    assert "S3 €-400" not in g_true["line"]
     assert "S2 €-300" not in g_true["line"]
-    assert "+3 more" in g_true["line"]
+    assert "+4 more" in g_true["line"]
     assert "S0" not in g_true["line"]
-    # Without refuse, bit_n=True → rows[:1] + "+4 more".
-    assert "+4 more" not in g_true["line"]
+    # Without refuse, bit_n=True → rows[:1] alone — still one chip + "+4 more".
+    assert "+5 more" not in g_true["line"]
 
     g_false = build_stuck_capital_glance(stuck, bit_n=False, symbols_n=False)
     assert len(g_false["symbols"]) == STUCK_CAPITAL_GLANCE_SYMBOLS_CAP
     assert "S4 €-500" in g_false["line"]
-    assert "+3 more" in g_false["line"]
+    assert "+4 more" in g_false["line"]
 
     g_short = build_stuck_capital_glance(stuck, bit_n=2, symbols_n=2)
     assert g_short["symbols"] == ["S4", "S3"]
+    assert "TP/SL live" in g_short["line"]
     assert "S4 €-500" in g_short["line"]
-    assert "S3 €-400" in g_short["line"]
+    # Ceiling still drops S3 after TP/SL live eats head room.
+    assert "S3 €-400" not in g_short["line"]
     assert "S2" not in g_short["line"]
-    assert "+3 more" in g_short["line"]
+    assert "+4 more" in g_short["line"]
 
 
 def test_stuck_capital_glance_truncates_extra() -> None:
@@ -315,12 +358,14 @@ def test_stuck_capital_glance_truncates_extra() -> None:
     assert g["ready"] is True
     assert g["count"] == 5
     assert g["total_eur"] == -1500.0
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
     assert "€-1,500" in g["line"]
     assert "S4 €-500" in g["line"]
-    assert "S3 €-400" in g["line"]
-    # Book total + €·% chips: keep ``+N more`` over a third name (was S2/+2).
+    # TP/SL live + book total: keep ``+N more`` over a second name (was S3/+3).
+    assert "S3 €-400" not in g["line"]
     assert "S2 €-300" not in g["line"]
-    assert "+3 more" in g["line"]
+    assert "+4 more" in g["line"]
     assert "S0" not in g["line"]
     assert len(g["line"]) <= 96
 

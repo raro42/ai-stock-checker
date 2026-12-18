@@ -40329,7 +40329,10 @@ def build_stuck_capital_glance(
     """Compact A15 min-hold capital-trap line (portfolio AI risk UX; display only).
 
     Overview keeps the detailed stuck list; other screens get this one-liner so
-    friends see trapped underwater names before chasing scan adds. Not a gate.
+    friends see trapped underwater names before chasing scan adds. When any
+    name is stuck, also speak ``TP/SL live`` so capital-trap wording cannot
+    hide that defensive exits still fire (tradermonty preserve-defensive-
+    when-capping; min-hold lock peer). Not a gate.
     """
     empty = {
         "ready": False,
@@ -40338,6 +40341,7 @@ def build_stuck_capital_glance(
         "count": 0,
         "symbols": [],
         "total_eur": None,
+        "defensive_exits_live": False,
     }
     if not isinstance(stuck, list) or not stuck:
         return empty
@@ -40360,12 +40364,15 @@ def build_stuck_capital_glance(
     )
     symbols = [str(r.get("symbol") or "").strip() for r in rows][:sym_cap]
     bits = [_stuck_capital_bit(r) for r in rows[:bit_cap]]
-    head = f"{count} past min-hold underwater"
+    # Capital trap ≠ freeze: speak TP/SL live early (right after count) so
+    # 96-char / thin clip keeps it before total € / name chips (equity-hours
+    # / min-hold peer).
+    head = f"{count} past min-hold underwater · TP/SL live"
     total_bit = _stuck_capital_total_bit(total_eur)
     if total_bit:
         # Book total before name chips — +N more hid fat sleeves past bit_cap.
         head = f"{head} · {total_bit}"
-    # Prefer keeping head (count·€) + ``+N more`` over trailing name chips
+    # Prefer keeping head (count·TP/SL·€) + ``+N more`` over trailing name chips
     # when the 96-char ceiling bites — bare join+clip used to eat ``+N more``
     # after total € grew the line (portfolio AI count≠€ honesty).
     # ``+N`` counts names not shown (space-dropped bits count as more).
@@ -40400,6 +40407,7 @@ def build_stuck_capital_glance(
         "count": count,
         "symbols": symbols,
         "total_eur": total_eur,
+        "defensive_exits_live": True,
     }
 
 
