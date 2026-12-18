@@ -30286,7 +30286,9 @@ def build_loss_rotation_glance(
     prefer winners first. When ``ref_eur`` is a readable next-buy notional,
     also speak the rotate hurdle € so bare % does not hide euro depth after
     exit-policy rotate €·% (portfolio AI count≠€ / speak-both-sides).
-    Pairs with exit_policy glance — not a new gate.
+    Always speak ``TP/SL live`` so no-loss-rotation wording cannot hide that
+    defensive exits still fire (tradermonty preserve-defensive-when-capping +
+    breakout/session/Conc peer). Pairs with exit_policy glance — not a new gate.
     """
     from stock_checker.exit_policy import DEFAULT_ROTATE_MIN_PROFIT_PCT
     from stock_checker.technical_indicators import _finite_signed
@@ -30307,10 +30309,33 @@ def build_loss_rotation_glance(
         rot_bit = f"rotate winners ≥+{rot:g}% · ~€{rot_eur:,.0f}"
     else:
         rot_bit = f"rotate winners ≥+{rot:g}%"
-    line = f"no loss-rotation · {rot_bit} · overweight trims winners first"
+    # No-loss-rotation ≠ freeze: speak TP/SL live early so "losers stay"
+    # cannot hide that defensive exits still fire (breakout / session /
+    # Conc / earnings peer).
+    defensive_exits_live = True
+    line = (
+        f"TP/SL live · no loss-rotation · {rot_bit} · "
+        f"overweight trims winners first"
+    )
     # True→1 must not invent a one-char Protect strip via line[:True]
     # (breakout-guard / equity-hours peers — truncate was still bare [:95]+…).
-    line = _clip_loss_rotation_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it (breakout /
+    # fee-burn / next-buy / stuck peers).
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_loss_rotation_line_chars(
+        LOSS_ROTATION_LINE_CHARS if line_n is None else line_n
+    )
+    if ceiling > reserve + 1 and "TP/SL live · " in line:
+        core = line[reserve:]
+        core_ceiling = ceiling - reserve
+        if len(core) > core_ceiling:
+            if core_ceiling <= 1:
+                core = "…"[:core_ceiling]
+            else:
+                core = core[: core_ceiling - 1] + "…"
+        line = f"TP/SL live · {core}"
+    else:
+        line = _clip_loss_rotation_line(line, line_n)
     return {
         "ready": True,
         "tone": "protect",
@@ -30319,6 +30344,7 @@ def build_loss_rotation_glance(
         "ref_eur": round(ref, 2) if ref is not None else None,
         "rotate_min_eur": rot_eur,
         "loss_rotation": False,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 

@@ -3242,7 +3242,7 @@
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "No loss-rotation beside charts — losers stay; rotate winners only. Display only.";
+      "No loss-rotation beside charts — TP/SL live (losers stay ≠ exits off); rotate winners only. Display only.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }
