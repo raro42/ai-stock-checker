@@ -49,6 +49,7 @@ def test_junk_filter_glance_refuses_bool_line_ceiling() -> None:
     g_short = build_junk_filter_glance(line_n=12)
     assert len(g_short["line"]) == 12
     assert g_short["line"].endswith("…")
+    assert g_short["line"].startswith("TP/SL live")
 
 
 def test_junk_filter_glance_ready() -> None:
@@ -58,10 +59,27 @@ def test_junk_filter_glance_ready() -> None:
     assert g["stables_blocked"] is True
     assert g["leveraged_blocked"] is True
     assert g["crypto_min_usd"] == float(DEFAULT_CRYPTO_ENTRY_MIN_USD)
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
     assert "stables" in g["line"]
     assert "leveraged" in g["line"]
     assert "noise" in g["line"]
     assert f"${DEFAULT_CRYPTO_ENTRY_MIN_USD:g}" in g["line"]
+
+
+def test_junk_filter_glance_preserve_defensive() -> None:
+    """Junk-drop ≠ freeze — speak TP/SL live (tradermonty peer)."""
+    g = build_junk_filter_glance()
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
+    # Thin clip still keeps the preserve-defensive bit early.
+    thin = build_junk_filter_glance(line_n=20)
+    assert thin["defensive_exits_live"] is True
+    assert thin["line"].startswith("TP/SL live")
+    assert len(thin["line"]) == 20
 
 
 def test_junk_filter_glance_in_snapshot(tmp_path) -> None:
@@ -74,6 +92,8 @@ def test_junk_filter_glance_in_snapshot(tmp_path) -> None:
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     g = snap["junk_filter_glance"]
     assert g["ready"] is True
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert "stables" in g["line"]
     assert g["crypto_min_usd"] == float(DEFAULT_CRYPTO_ENTRY_MIN_USD)
 
@@ -87,5 +107,7 @@ def test_junk_filter_glance_in_chart_payload(tmp_path) -> None:
     (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
     g = load_chart_payload(tmp_path)["junk_filter_glance"]
     assert g["ready"] is True
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert "stables" in g["line"]
     assert g["crypto_min_usd"] == float(DEFAULT_CRYPTO_ENTRY_MIN_USD)

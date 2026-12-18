@@ -30720,15 +30720,41 @@ def build_junk_filter_glance(*, line_n: object = None) -> dict[str, Any]:
 
     Scan and entries drop stables, leveraged tokens, and known noise bases.
     Crypto new buys also need price ≥ DEFAULT_CRYPTO_ENTRY_MIN_USD (ESP/BANK).
-    Mirrors symbol_filters + exit_policy — not a new gate.
+    Always speak ``TP/SL live`` so junk-drop wording cannot hide that
+    defensive exits still fire (tradermonty preserve-defensive-when-capping;
+    stale-rotation / earnings / breakout peer). Bit sits early so 96-char /
+    thin clip keeps it. Mirrors symbol_filters + exit_policy — not a new gate.
     """
     from stock_checker.exit_policy import DEFAULT_CRYPTO_ENTRY_MIN_USD
 
     min_usd = float(DEFAULT_CRYPTO_ENTRY_MIN_USD)
-    line = f"no stables/leveraged/noise · crypto entries ≥ ${min_usd:g}"
+    # Junk-drop ≠ freeze: speak TP/SL live early so stables/leveraged/noise
+    # wording cannot hide that defensive exits still fire (stale-rotation /
+    # earnings / breakout / session peer).
+    defensive_exits_live = True
+    line = (
+        f"TP/SL live · no stables/leveraged/noise · "
+        f"crypto entries ≥ ${min_usd:g}"
+    )
     # True→1 must not invent a one-char Filter strip via line[:True]
     # (book-posture / stale-rotation peers — truncate was still bare [:95]+…).
-    line = _clip_junk_filter_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it (stale-rotation /
+    # earnings / breakout / fee-burn peers).
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_junk_filter_line_chars(
+        JUNK_FILTER_LINE_CHARS if line_n is None else line_n
+    )
+    if ceiling > reserve + 1 and "TP/SL live · " in line:
+        core = line[reserve:]
+        core_ceiling = ceiling - reserve
+        if len(core) > core_ceiling:
+            if core_ceiling <= 1:
+                core = "…"[:core_ceiling]
+            else:
+                core = core[: core_ceiling - 1] + "…"
+        line = f"TP/SL live · {core}"
+    else:
+        line = _clip_junk_filter_line(line, line_n)
     return {
         "ready": True,
         "tone": "filter",
@@ -30736,6 +30762,7 @@ def build_junk_filter_glance(*, line_n: object = None) -> dict[str, Any]:
         "crypto_min_usd": min_usd,
         "stables_blocked": True,
         "leveraged_blocked": True,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 
