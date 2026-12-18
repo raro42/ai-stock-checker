@@ -19,8 +19,10 @@ def test_session_glance_weekday_explicit() -> None:
     assert g["ready"] is True
     assert g["tone"] == "weekday"
     assert g["weekend_mode"] is False
+    assert g["defensive_exits_live"] is False
     assert "weekday" in g["line"]
     assert "stocks + crypto" in g["line"]
+    assert "TP/SL" not in g["line"]
 
 
 def test_session_glance_weekend_explicit() -> None:
@@ -28,8 +30,21 @@ def test_session_glance_weekend_explicit() -> None:
     assert g["ready"] is True
     assert g["tone"] == "weekend"
     assert g["weekend_mode"] is True
+    assert g["defensive_exits_live"] is True
     assert "crypto-only" in g["line"]
     assert "stocks paused" in g["line"]
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
+
+
+def test_session_glance_weekend_preserve_defensive() -> None:
+    """Weekend stock pause ≠ freeze — speak TP/SL live (tradermonty peer)."""
+    g = build_session_glance(weekend=True)
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
+    calm = build_session_glance(weekend=False)
+    assert calm["defensive_exits_live"] is False
+    assert "TP/SL" not in calm["line"]
 
 
 def test_coerce_session_line_chars_refuses_bool() -> None:

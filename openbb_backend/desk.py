@@ -29669,16 +29669,24 @@ def build_session_glance(
     """UTC session mode honesty (xang1234 screener session UX; display only).
 
     Weekday: stocks + crypto. Weekend: crypto-only (US equities paused).
-    Not a new gate — mirrors existing weekend trading rule.
+    When stocks are paused, also speak ``TP/SL live`` so weekend buy pause
+    cannot hide that defensive exits still fire on open lots (tradermonty
+    preserve-defensive-when-capping; min-hold / rebuy / daily-loss peer).
+    Weekday stays calm (no cap-speak). Not a new gate — mirrors existing
+    weekend trading rule.
     """
     if weekend is None:
         ts = now if now is not None else datetime.now(timezone.utc)
         if ts.tzinfo is None:
             ts = ts.replace(tzinfo=timezone.utc)
         weekend = ts.astimezone(timezone.utc).weekday() >= 5
+    defensive_exits_live = False
     if weekend:
-        line = "weekend · crypto-only · stocks paused"
+        # Equity buy pause ≠ freeze: speak TP/SL live so "stocks paused"
+        # cannot hide that defensive exits still fire (min-hold peer).
+        line = "weekend · crypto-only · stocks paused · TP/SL live"
         tone = "weekend"
+        defensive_exits_live = True
     else:
         line = "weekday · stocks + crypto"
         tone = "weekday"
@@ -29690,6 +29698,7 @@ def build_session_glance(
         "tone": tone,
         "line": line,
         "weekend_mode": bool(weekend),
+        "defensive_exits_live": defensive_exits_live,
     }
 
 
