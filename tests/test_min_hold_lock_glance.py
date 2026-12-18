@@ -44,7 +44,9 @@ from openbb_backend.desk import (
 
 
 def test_min_hold_lock_glance_empty() -> None:
-    assert build_min_hold_lock_glance(None)["ready"] is False
+    empty = build_min_hold_lock_glance(None)
+    assert empty["ready"] is False
+    assert empty["defensive_exits_live"] is False
     assert build_min_hold_lock_glance([])["ready"] is False
 
 
@@ -56,8 +58,11 @@ def test_min_hold_lock_glance_all_ghost_no_entry() -> None:
     assert g["ghost"] == 2
     assert g["ghost_eur"] is None
     assert g["timed"] == 0
+    assert g["defensive_exits_live"] is True
     assert "2 no entry" in g["line"]
     assert "hold age unknown" in g["line"]
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
 
 
 def test_min_hold_lock_glance_ghost_eur() -> None:
@@ -89,7 +94,9 @@ def test_min_hold_lock_glance_ghost_eur() -> None:
     assert g["ghost_pct"] == 100.0
     assert g["ghost_share_severity"] == "hot"
     assert g["book_eur"] == 20_450.0
+    assert g["defensive_exits_live"] is True
     assert "3 no entry · €20,450 · hot · 100% · hold age unknown" in g["line"]
+    assert "TP/SL live" in g["line"]
     assert "True" not in g["line"]
 
     mixed = build_min_hold_lock_glance(
@@ -436,9 +443,26 @@ def test_min_hold_lock_glance_all_unlocked() -> None:
     assert g["locked"] == 0
     assert g["timed"] == 2
     assert g["ghost"] == 0
+    assert g["defensive_exits_live"] is False
     assert g["free_eur"] is None  # no MV → count-only
     assert "all 2 past min-hold" in g["line"]
     assert "rotate/trim OK" in g["line"]
+    assert "TP/SL" not in g["line"]
+
+
+def test_min_hold_lock_glance_all_unlocked_stays_calm_on_exits() -> None:
+    """Quiet all-past stays calm — no false TP/SL cap-speak."""
+    g = build_min_hold_lock_glance(
+        [
+            {"symbol": "AAPL", "held_seconds": 90_000},
+            {"symbol": "MSFT", "held_seconds": 100_000},
+        ],
+        min_hold_hours=24,
+    )
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
+    empty = build_min_hold_lock_glance(None)
+    assert empty["defensive_exits_live"] is False
 
 
 def test_min_hold_lock_glance_all_unlocked_free_eur() -> None:
@@ -462,12 +486,14 @@ def test_min_hold_lock_glance_all_unlocked_free_eur() -> None:
     assert g["tone"] == "quiet"
     assert g["locked"] == 0
     assert g["locked_eur"] is None
+    assert g["defensive_exits_live"] is False
     assert g["free_eur"] == 62_000.0
     assert g["open_eur"] == 62_000.0
     assert g["free_pct"] == 100.0
     assert g["free_share_severity"] == "strong"
     assert "€62,000 · strong · 100% free" in g["line"]
     assert "rotate/trim OK" in g["line"]
+    assert "TP/SL" not in g["line"]
 
 
 def test_min_hold_lock_glance_past_plus_ghost() -> None:
@@ -483,8 +509,11 @@ def test_min_hold_lock_glance_past_plus_ghost() -> None:
     assert g["tone"] == "warn"
     assert g["ghost"] == 1
     assert g["timed"] == 1
+    assert g["defensive_exits_live"] is True
     assert "1 no entry" in g["line"]
     assert "rotate/trim OK" not in g["line"]
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
 
 
 def test_min_hold_lock_glance_partial_lock() -> None:
@@ -500,9 +529,12 @@ def test_min_hold_lock_glance_partial_lock() -> None:
     assert g["tone"] == "flat"
     assert g["locked"] == 2
     assert g["timed"] == 3
+    assert g["defensive_exits_live"] is True
     assert g["earliest_symbol"] == "BTC-USD"
     assert "2/3 in min-hold lock" in g["line"]
     assert "BTC-USD" in g["line"]
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
     assert g["locked_eur"] is None  # no MV → count-only
 
 

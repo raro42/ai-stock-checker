@@ -41325,6 +41325,10 @@ def build_min_hold_lock_glance(
     agreement / how far the ownership shares sit / whether lean and Δ
     relationships agree / which sleeve owns the ±pp is not hidden behind
     absolute hot/quiet bits alone (different denominators).
+    When any lot is locked or ghost (unproven hold age), also speak
+    ``TP/SL live`` so min-hold rotate/trim block cannot hide that defensive
+    exits still fire (tradermonty preserve-defensive-when-capping; rebuy /
+    post-SL / daily-loss peer). Quiet all-past stays calm (no cap-speak).
     Anti-churn packaging honesty — not a new gate.
     """
     from stock_checker.exit_policy import _coerce_hold_seconds
@@ -41398,6 +41402,7 @@ def build_min_hold_lock_glance(
         "earliest_lock_vs_open_delta_lead_size_louder_pct": None,
         "earliest_lock_vs_open_delta_lead_size_quieter_pct": None,
         "expiring_soon": False,
+        "defensive_exits_live": False,
     }
     if not isinstance(holdings, list) or not holdings:
         return empty
@@ -41457,6 +41462,9 @@ def build_min_hold_lock_glance(
                 )
         elif ghost_eur is not None:
             line = f"{ghost_n} no entry · €{ghost_eur:,.0f} · hold age unknown"
+        # Ghost ≠ freeze: speak TP/SL live so unproven hold age cannot hide
+        # that defensive exits still fire (rebuy / post-SL peer).
+        line = f"{line} · TP/SL live"
         # FinRobot + tradermonty #700/#655: refuse bool line clip —
         # True→1 invents a one-char strip; False→0 must not wipe
         # (improve-tick / stuck-capital peers — truncate was still bare [:95]+…).
@@ -41524,6 +41532,7 @@ def build_min_hold_lock_glance(
             "earliest_lock_vs_open_delta_lead_size_louder_pct": None,
             "earliest_lock_vs_open_delta_lead_size_quieter_pct": None,
             "expiring_soon": False,
+            "defensive_exits_live": True,
         }
 
     locked_rows = [t for t in timed if not t["past"]]
@@ -41540,12 +41549,17 @@ def build_min_hold_lock_glance(
     free_sev = min_hold_free_share_severity(free_pct)
     free_eur_bit = _min_hold_free_eur_bit(free_eur, free_pct, free_sev)
     if locked_n <= 0:
+        defensive_exits_live = False
         if ghost_n > 0:
             line = f"all {timed_n} past min-hold ({hold_txt})"
             if free_eur_bit:
                 line = f"{line} · {free_eur_bit}"
             line = f"{line}{ghost_sfx}"
+            # Ghost beside past-unlock ≠ freeze: speak TP/SL live so
+            # missing entry stamps cannot hide that defensive exits still fire.
+            line = f"{line} · TP/SL live"
             tone = "warn"
+            defensive_exits_live = True
         else:
             line = f"all {timed_n} past min-hold ({hold_txt})"
             if free_eur_bit:
@@ -41616,6 +41630,7 @@ def build_min_hold_lock_glance(
             "earliest_lock_vs_open_delta_lead_size_louder_pct": None,
             "earliest_lock_vs_open_delta_lead_size_quieter_pct": None,
             "expiring_soon": False,
+            "defensive_exits_live": defensive_exits_live,
         }
     locked_eur = min_hold_locked_eur(locked_rows)
     locked_pct = min_hold_of_open_pct(locked_eur, open_eur)
@@ -41768,6 +41783,11 @@ def build_min_hold_lock_glance(
         lock_core = f"{lock_core} · {locked_eur_bit}"
     if free_eur_bit:
         lock_core = f"{lock_core} · {free_eur_bit}"
+    # Min-hold lock ≠ freeze: speak TP/SL live early (before lean nests /
+    # earliest clock) so rotate/trim block cannot hide that defensive exits
+    # still fire — and so the 96-char glance keeps the bit
+    # (rebuy / post-SL / daily-loss preserve-defensive peer).
+    lock_core = f"{lock_core} · TP/SL live"
     # Ghost €·% before earliest unlock — 96-char clip must not drop fat
     # UNKNOWN capital behind the soonest-lot clock (count≠€ peer).
     if ghost_sfx:
@@ -41930,6 +41950,7 @@ def build_min_hold_lock_glance(
         "earliest_lock_vs_open_delta_lead_size_louder_pct": earliest_lead_louder,
         "earliest_lock_vs_open_delta_lead_size_quieter_pct": earliest_lead_quieter,
         "expiring_soon": expiring,
+        "defensive_exits_live": True,
     }
 
 
