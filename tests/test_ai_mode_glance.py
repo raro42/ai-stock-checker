@@ -15,7 +15,9 @@ from openbb_backend.desk import (
 
 
 def test_ai_mode_glance_empty_input() -> None:
-    assert build_ai_mode_glance(None)["ready"] is False
+    empty = build_ai_mode_glance(None)
+    assert empty["ready"] is False
+    assert empty["defensive_exits_live"] is False
     assert build_ai_mode_glance("x")["ready"] is False  # type: ignore[arg-type]
 
 
@@ -28,6 +30,8 @@ def test_ai_mode_glance_off() -> None:
     assert g["ai_mode"] == "off"
     assert "rules only" in g["line"]
     assert "multi-role on" in g["line"]
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
 
 
 def test_ai_mode_glance_unreachable_finrobot_class() -> None:
@@ -48,6 +52,8 @@ def test_ai_mode_glance_unreachable_finrobot_class() -> None:
     assert g["tone"] == "warn"
     assert "unreachable · connect" in g["line"]
     assert "last known" in g["line"]
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert g["llm_unreachable"] == "connect"
     assert g["llm_unreachable_freshness"] == ""
     # Stamp age → RyanJHamby fresh/aging/stale (scan freshness peer).
@@ -82,6 +88,8 @@ def test_ai_mode_glance_unreachable_finrobot_class() -> None:
         {"ai_mode": "off", "llm_unreachable": "connect"}
     )
     assert "unreachable" not in g_off["line"]
+    assert g_off["defensive_exits_live"] is False
+    assert "TP/SL" not in g_off["line"]
 
 
 def test_ai_mode_glance_validate() -> None:
@@ -97,6 +105,9 @@ def test_ai_mode_glance_validate() -> None:
     assert "validate" in g["line"]
     assert "qwen3.5:9b" in g["line"]
     assert "multi-role off" in g["line"]
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
 
 
 def test_ai_mode_glance_full() -> None:
@@ -108,6 +119,53 @@ def test_ai_mode_glance_full() -> None:
     assert "full" in g["line"]
     assert "gemma4:latest" in g["line"]
     assert g["ai_multi_role"] is True
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
+
+
+def test_ai_mode_glance_preserve_defensive() -> None:
+    """LLM path ≠ freeze — speak TP/SL live (tradermonty peer). Off stays calm."""
+    validate = build_ai_mode_glance(
+        {"ai_mode": "validate", "ai_model": "gemma4:latest", "ai_multi_role": True}
+    )
+    assert validate["defensive_exits_live"] is True
+    assert validate["line"].startswith("TP/SL live")
+    thin = build_ai_mode_glance(
+        {"ai_mode": "validate", "ai_model": "gemma4:latest"}, line_n=20
+    )
+    assert thin["defensive_exits_live"] is True
+    assert thin["line"].startswith("TP/SL live")
+    assert len(thin["line"]) == 20
+    full = build_ai_mode_glance({"ai_mode": "full", "ai_model": "gemma4:latest"})
+    assert full["defensive_exits_live"] is True
+    assert full["line"].startswith("TP/SL live")
+    off = build_ai_mode_glance({"ai_mode": "off"})
+    assert off["defensive_exits_live"] is False
+    assert "TP/SL" not in off["line"]
+
+
+def test_ai_mode_glance_keeps_last_known_with_tp_sl() -> None:
+    """Prefix must not clip last-known freshness off the default strip."""
+    from datetime import datetime, timezone
+
+    at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    g = build_ai_mode_glance(
+        {
+            "ai_mode": "validate",
+            "ai_model": "gemma4:latest",
+            "ai_multi_role": True,
+            "llm_unreachable": "not_found",
+            "llm_unreachable_at": at,
+        }
+    )
+    assert g["line"].startswith("TP/SL live")
+    assert "unreachable · not_found" in g["line"]
+    assert "last known" in g["line"]
+    assert g["llm_unreachable_freshness"] == "fresh"
+    assert "fresh" in g["line"]
+    assert "…" not in g["line"]
+    assert len(g["line"]) <= AI_MODE_LINE_CHARS
 
 
 def test_ai_mode_glance_refuses_bool_model_ceiling() -> None:
@@ -147,7 +205,7 @@ def test_coerce_ai_mode_line_chars_refuses_bool() -> None:
 
 def test_clip_ai_mode_line_refuses_bool_ceiling() -> None:
     """True→1 must not invent line[:True]; False must not wipe via [:False]."""
-    long = "x" * 120
+    long = "x" * 160
     assert len(long) > AI_MODE_LINE_CHARS
     default = _clip_ai_mode_line(long)
     assert len(default) == AI_MODE_LINE_CHARS
@@ -177,6 +235,7 @@ def test_ai_mode_glance_refuses_bool_line_ceiling() -> None:
     g_short = build_ai_mode_glance(runtime, line_n=12)
     assert len(g_short["line"]) == 12
     assert g_short["line"].endswith("…")
+    assert g_short["line"].startswith("TP/SL live")
 
 
 def test_ai_mode_glance_in_snapshot(tmp_path) -> None:
@@ -300,6 +359,8 @@ def test_ai_mode_glance_chart_payload_last_known_unreachable(
     assert g["tone"] == "warn"
     assert "unreachable · timeout" in g["line"]
     assert "last known" in g["line"]
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert g["llm_unreachable"] == "timeout"
     assert g["llm_unreachable_freshness"] in {"fresh", "aging", "stale"}
 

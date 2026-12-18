@@ -33617,8 +33617,10 @@ def _clip_ai_mode_glance_model(
 
 
 # AI-mode glance line ceiling — bare ``line[:95]+…`` lied when bool
-# (AI-roles / gate-roles clip peers).
-AI_MODE_LINE_CHARS = 96
+# (AI-roles / gate-roles clip peers). 128 fits TP/SL live + last-known
+# unreachable age so the preserve-defensive bit cannot clip FinRobot
+# freshness off the default strip (promote-contract peer).
+AI_MODE_LINE_CHARS = 128
 
 
 def _coerce_ai_mode_line_chars(
@@ -33667,7 +33669,11 @@ def build_ai_mode_glance(
     ``unreachable · connect|timeout|…`` so bare validate/full cannot hide a
     dead local endpoint. Also speak ``last known [age] [fresh|aging|stale]``
     from ``llm_unreachable_at`` so a memory class cannot look like a live
-    probe (portfolio AI / xang1234 claim honesty). Not a new gate.
+    probe (portfolio AI / xang1234 claim honesty). When the LLM path is on,
+    also speak ``TP/SL live`` so validate/full cannot hide that defensive
+    exits still fire (tradermonty preserve-defensive-when-capping;
+    AI-validate-scope / promote peer). Off stays calm (no cap-speak). Bit
+    sits early so 128-char / thin clip keeps it. Not a new gate.
     """
     empty: dict[str, Any] = {
         "ready": False,
@@ -33681,11 +33687,16 @@ def build_ai_mode_glance(
         "llm_unreachable_at": "",
         "llm_unreachable_freshness": "",
         "llm_unreachable_age_label": "",
+        "defensive_exits_live": False,
     }
     if not isinstance(runtime, dict):
         return empty
 
     mode = str(runtime.get("ai_mode") or "off").strip().lower() or "off"
+    # LLM entry path ≠ freeze: speak TP/SL live while validate/full (or
+    # unknown) is on so mode wording cannot hide that defensive exits still
+    # fire (AI-validate-scope / promote peer). Off stays calm.
+    defensive_exits_live = mode != "off"
     model = str(runtime.get("ai_model") or "gemma4:latest").strip() or "gemma4:latest"
     # FinRobot + tradermonty #700/#655: refuse bool model clip —
     # True→1 must not invent a one-char strip via model[:True]
@@ -33741,9 +33752,33 @@ def build_ai_mode_glance(
             line = f"{line} · {unreachable_bit} · {last_known}"
             tone = "warn"
 
+    if defensive_exits_live:
+        line = f"TP/SL live · {line}"
+
     # True→1 must not invent a one-char AI-mode strip via line[:True]
     # (AI-roles / gate-roles peers — truncate was still bare [:95]+…).
-    line = _clip_ai_mode_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it
+    # (AI-validate-scope / junk-filter peers). Ceiling 128 keeps last-known
+    # unreachable age on the default strip.
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_ai_mode_line_chars(
+        AI_MODE_LINE_CHARS if line_n is None else line_n
+    )
+    if (
+        defensive_exits_live
+        and ceiling > reserve + 1
+        and "TP/SL live · " in line
+    ):
+        core = line[reserve:]
+        core_ceiling = ceiling - reserve
+        if len(core) > core_ceiling:
+            if core_ceiling <= 1:
+                core = "…"[:core_ceiling]
+            else:
+                core = core[: core_ceiling - 1] + "…"
+        line = f"TP/SL live · {core}"
+    else:
+        line = _clip_ai_mode_line(line, line_n)
     return {
         "ready": True,
         "tone": tone,
@@ -33752,6 +33787,7 @@ def build_ai_mode_glance(
         "ai_model": model,
         "ai_multi_role": multi,
         "model_short": model_short,
+        "defensive_exits_live": defensive_exits_live,
         "llm_unreachable": (
             str(unreachable_raw).strip().lower()
             if unreachable_bit and unreachable_raw is not None

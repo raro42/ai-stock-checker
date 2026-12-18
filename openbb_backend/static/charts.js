@@ -2796,7 +2796,7 @@
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "AI path beside charts — off / validate / full + multi-role. Rules first.";
+      "AI path beside charts — off / validate / full + multi-role. Rules first. TP/SL live so LLM path ≠ exits off.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }
