@@ -33860,25 +33860,95 @@ def _clip_ai_roles_line(text: object, n: object = None) -> str:
     return s[: ceiling - 1] + "…"
 
 
-def build_ai_roles_glance(*, line_n: object = None) -> dict[str, Any]:
+def build_ai_roles_glance(
+    runtime: dict[str, Any] | None = None,
+    *,
+    line_n: object = None,
+) -> dict[str, Any]:
     """FinRobot / TradingAgents role contract (display only).
 
     Validate multi-role uses bull / bear / risk officers. Disagreement or
-    risk.ok=false forces HOLD. Not a research score and not a new gate —
-    mirrors ``ai_multi_role.py`` honesty beside Ideas candidates.
+    risk.ok=false forces HOLD. When ``runtime`` is omitted, keep the static
+    contract line (unit/clip callers). With live Ops knobs, speak ``roles
+    idle`` when AI is off or multi-role is off so bare HOLD cannot look live
+    (xang1234 / portfolio AI claim honesty; live book has multi-role off).
+    When HOLD is actually live, also speak ``TP/SL live`` so disagreement
+    cannot hide that defensive exits still fire (tradermonty
+    preserve-defensive-when-capping; AI-mode / AI-validate-scope peer).
+    Idle / AI-off stay calm (no cap-speak). Bit sits early so 96-char /
+    thin clip keeps it. Not a research score and not a new gate — mirrors
+    ``ai_multi_role.py`` honesty beside Ideas candidates.
     """
     roles = ("bull", "bear", "risk")
-    line = "bull · bear · risk · disagree→HOLD · risk.ok=false→HOLD"
+    contract = "bull · bear · risk · disagree→HOLD · risk.ok=false→HOLD"
+    # Bare callers keep the static contract; live snapshot/Charts pass runtime.
+    if not isinstance(runtime, dict):
+        line = _clip_ai_roles_line(contract, line_n)
+        return {
+            "ready": True,
+            "tone": "roles",
+            "line": line,
+            "roles": roles,
+            "disagree_forces_hold": True,
+            "risk_veto_forces_hold": True,
+            "roles_live": True,
+            "ai_mode": "",
+            "ai_multi_role": True,
+            "defensive_exits_live": False,
+        }
+
+    mode = str(runtime.get("ai_mode") or "off").strip().lower() or "off"
+    multi = bool(runtime.get("ai_multi_role", True))
+    # HOLD caps entries only while the LLM path is on and multi-role is on.
+    roles_live = mode != "off" and multi
+    defensive_exits_live = roles_live
+    if roles_live:
+        tone = "roles"
+        line = contract
+    elif mode == "off":
+        tone = "off"
+        line = "off · roles idle"
+    else:
+        tone = "idle"
+        line = f"{mode} · multi-role off · roles idle"
+
+    if defensive_exits_live:
+        line = f"TP/SL live · {line}"
+
     # True→1 must not invent a one-char AI-roles strip via line[:True]
     # (gate-roles / gate-params peers — truncate was still bare [:95]+…).
-    line = _clip_ai_roles_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it
+    # (AI-mode / AI-validate-scope peers).
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_ai_roles_line_chars(
+        AI_ROLES_LINE_CHARS if line_n is None else line_n
+    )
+    if (
+        defensive_exits_live
+        and ceiling > reserve + 1
+        and "TP/SL live · " in line
+    ):
+        core = line[reserve:]
+        core_ceiling = ceiling - reserve
+        if len(core) > core_ceiling:
+            if core_ceiling <= 1:
+                core = "…"[:core_ceiling]
+            else:
+                core = core[: core_ceiling - 1] + "…"
+        line = f"TP/SL live · {core}"
+    else:
+        line = _clip_ai_roles_line(line, line_n)
     return {
         "ready": True,
-        "tone": "roles",
+        "tone": tone,
         "line": line,
         "roles": roles,
-        "disagree_forces_hold": True,
-        "risk_veto_forces_hold": True,
+        "disagree_forces_hold": roles_live,
+        "risk_veto_forces_hold": roles_live,
+        "roles_live": roles_live,
+        "ai_mode": mode,
+        "ai_multi_role": multi,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 
@@ -50677,7 +50747,7 @@ def load_desk_snapshot(
         ),
         "earnings_blackout_glance": build_earnings_blackout_glance(),
         "ai_mode_glance": build_ai_mode_glance(runtime),
-        "ai_roles_glance": build_ai_roles_glance(),
+        "ai_roles_glance": build_ai_roles_glance(runtime),
         "laya_glance": build_laya_glance(
             root,
             scan_interval_sec=scan_interval_sec,

@@ -4269,6 +4269,20 @@ def _ai_validate_scope_glance_from_config(data_dir: Path) -> dict[str, Any]:
     return build_ai_validate_scope_glance({"ai_mode": cfg.get("ai_mode")})
 
 
+def _ai_roles_glance_from_config(data_dir: Path) -> dict[str, Any]:
+    """FinRobot multi-role contract from Ops file (display only)."""
+    from openbb_backend.desk import build_ai_roles_glance
+    from stock_checker.trader_config import load_trader_config
+
+    cfg = load_trader_config(data_dir)
+    return build_ai_roles_glance(
+        {
+            "ai_mode": cfg.get("ai_mode"),
+            "ai_multi_role": cfg.get("ai_multi_role", True),
+        }
+    )
+
+
 def _rebuy_cooldown_glance_from_data(
     data_dir: Path, *, shared_dir: Path | None = None
 ) -> dict[str, Any]:
@@ -4564,7 +4578,6 @@ def load_chart_payload(
         build_junk_filter_glance,
         build_loss_rotation_glance,
         build_stale_rotation_glance,
-        build_ai_roles_glance,
         build_laya_glance,
         build_ai_debate_glance,
         build_gate_params_glance,
@@ -4684,7 +4697,7 @@ def load_chart_payload(
         ),
         "earnings_blackout_glance": build_earnings_blackout_glance(),
         "ai_mode_glance": _ai_mode_glance_from_config(root),
-        "ai_roles_glance": build_ai_roles_glance(),
+        "ai_roles_glance": _ai_roles_glance_from_config(root),
         "laya_glance": build_laya_glance(root, scan_time=scan_time),
         "ai_debate_glance": build_ai_debate_glance(root, scan_time=scan_time),
         "ai_validate_scope_glance": _ai_validate_scope_glance_from_config(root),

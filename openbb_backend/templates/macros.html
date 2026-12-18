@@ -564,7 +564,7 @@
   heading_id='ai-roles-glance-h',
   link_href='/desk/ideas',
   link_label='Ideas →',
-  sub='Validate multi-role: bull / bear / risk. Disagreement or risk veto → HOLD. Display only — not a research score.'
+  sub='Validate multi-role: bull / bear / risk. Disagreement or risk veto → HOLD when on; idle when AI or multi-role is off. HOLD ≠ freeze — TP/SL live. Display only — not a research score.'
 ) -%}
 {% set glance = snap.ai_roles_glance if snap.ai_roles_glance is mapping else {} %}
 {% if glance.ready %}

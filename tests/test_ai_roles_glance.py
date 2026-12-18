@@ -64,19 +64,84 @@ def test_ai_roles_glance_line() -> None:
     assert "risk.ok=false→HOLD" in g["line"]
 
 
-def test_ai_roles_glance_in_snapshot(tmp_path) -> None:
+def test_ai_roles_glance_idle_when_ai_off() -> None:
+    g = build_ai_roles_glance({"ai_mode": "off", "ai_multi_role": True})
+    assert g["ready"] is True
+    assert g["tone"] == "off"
+    assert g["roles_live"] is False
+    assert g["disagree_forces_hold"] is False
+    assert "roles idle" in g["line"]
+    assert "HOLD" not in g["line"]
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
+
+
+def test_ai_roles_glance_idle_when_multi_role_off() -> None:
+    """Live book: validate + multi-role off must not claim HOLD is live."""
+    g = build_ai_roles_glance({"ai_mode": "validate", "ai_multi_role": False})
+    assert g["ready"] is True
+    assert g["tone"] == "idle"
+    assert g["roles_live"] is False
+    assert g["ai_multi_role"] is False
+    assert "multi-role off" in g["line"]
+    assert "roles idle" in g["line"]
+    assert "HOLD" not in g["line"]
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
+
+
+def test_ai_roles_glance_preserve_defensive() -> None:
+    """HOLD cap ≠ freeze — speak TP/SL live (tradermonty peer). Idle stays calm."""
+    live = build_ai_roles_glance({"ai_mode": "validate", "ai_multi_role": True})
+    assert live["roles_live"] is True
+    assert live["defensive_exits_live"] is True
+    assert live["line"].startswith("TP/SL live")
+    assert "disagree→HOLD" in live["line"]
+    assert live["line"].count("TP/SL live") == 1
+    thin = build_ai_roles_glance(
+        {"ai_mode": "validate", "ai_multi_role": True}, line_n=20
+    )
+    assert thin["defensive_exits_live"] is True
+    assert thin["line"].startswith("TP/SL live")
+    assert len(thin["line"]) == 20
+    full = build_ai_roles_glance({"ai_mode": "full", "ai_multi_role": True})
+    assert full["defensive_exits_live"] is True
+    assert full["line"].startswith("TP/SL live")
+    idle = build_ai_roles_glance({"ai_mode": "validate", "ai_multi_role": False})
+    assert idle["defensive_exits_live"] is False
+    assert "TP/SL" not in idle["line"]
+    off = build_ai_roles_glance({"ai_mode": "off", "ai_multi_role": True})
+    assert off["defensive_exits_live"] is False
+    assert "TP/SL" not in off["line"]
+
+
+def test_ai_roles_glance_in_snapshot(tmp_path, monkeypatch) -> None:
+    """Runtime view reads DATA_DIR (AI-mode snapshot peer)."""
     (tmp_path / "portfolio.json").write_text(
         '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
         '"total_fees_paid": 0}',
         encoding="utf-8",
     )
     (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    (tmp_path / "trader_config.json").write_text(
+        '{"ai_mode": "off", "ai_multi_role": true}',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     g = snap["ai_roles_glance"]
     assert g["ready"] is True
-    assert g["tone"] == "roles"
-    assert "bull" in g["line"]
-    assert "HOLD" in g["line"]
+    assert "roles idle" in g["line"]
+    assert "HOLD" not in g["line"]
+
+    (tmp_path / "trader_config.json").write_text(
+        '{"ai_mode": "validate", "ai_multi_role": true}',
+        encoding="utf-8",
+    )
+    live = load_desk_snapshot(tmp_path, live_marks=False)["ai_roles_glance"]
+    assert live["roles_live"] is True
+    assert live["line"].startswith("TP/SL live")
+    assert "disagree→HOLD" in live["line"]
 
 
 def test_ai_roles_glance_in_chart_payload(tmp_path) -> None:
@@ -86,8 +151,22 @@ def test_ai_roles_glance_in_chart_payload(tmp_path) -> None:
         encoding="utf-8",
     )
     (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    (tmp_path / "trader_config.json").write_text(
+        '{"ai_mode": "validate", "ai_multi_role": false}',
+        encoding="utf-8",
+    )
     g = load_chart_payload(tmp_path)["ai_roles_glance"]
     assert g["ready"] is True
-    assert g["tone"] == "roles"
-    assert "disagree→HOLD" in g["line"]
-    assert "risk.ok=false→HOLD" in g["line"]
+    assert "roles idle" in g["line"]
+    assert "HOLD" not in g["line"]
+
+    (tmp_path / "trader_config.json").write_text(
+        '{"ai_mode": "full", "ai_multi_role": true}',
+        encoding="utf-8",
+    )
+    live = load_chart_payload(tmp_path)["ai_roles_glance"]
+    assert live["ready"] is True
+    assert live["tone"] == "roles"
+    assert live["line"].startswith("TP/SL live")
+    assert "disagree→HOLD" in live["line"]
+    assert "risk.ok=false→HOLD" in live["line"]
