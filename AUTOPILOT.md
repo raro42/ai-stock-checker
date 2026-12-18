@@ -49,7 +49,7 @@ While the human sleeps:
 | Product improve | `./scripts/run_improve_loop.sh` → `AGENT_LOOP_TICK_improve` | **1h** | ≥1 idea/tick; always review GitHub watch digest |
 | Clean-code agent | `./scripts/run_clean_code_agent.sh` | on improve ticks / manual | Ruff + move ad-hoc slop; gemma4 advisory review |
 
-Never run Cursor `AGENT_LOOP_TICK_autoresearch` alongside the Ollama strategy loop.
+Never run Cursor `AGENT_LOOP_TICK_autoresearch` alongside the Ollama strategy loop. Product improve **does** share the tree overnight: discard must not `reset --hard` (that wiped uncommitted desk work).
 
 **Watchdog vs agent:** shell watchdog auto-restarts infra. Code bugs escalate via `AGENT_LOOP_TICK_watchdog` — then fix, commit, push, restart.
 

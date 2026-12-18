@@ -63,8 +63,10 @@ commit	val_score	status	description
 ```
 
 8. If `val_score` **strictly improved** vs current best keep → status `keep` (leave commit).
-9. If equal/worse/crash → status `discard` or `crash`, then:
-   `git reset --hard <previous_keep_commit>`
+9. If equal/worse/crash → status `discard` or `crash`, then revert **only**
+   `stock_checker/experiment_strategy.py` to the keep commit (`reset --soft` +
+   checkout that file). Do **not** `git reset --hard` — the product improve
+   loop shares this working tree, and a hard reset wiped uncommitted desk work.
 10. Immediately start the next idea. Do not wait for the human.
 
 ## What you MAY change

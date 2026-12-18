@@ -21,6 +21,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from stock_checker.autoresearch_git import (  # noqa: E402
+    commit_strategy_only,
+    git_short_head as _git_short_head,
+    revert_losing_experiment,
+)
 from stock_checker.ollama_autoresearch import (  # noqa: E402
     extract_python,
     idea_family,
@@ -43,7 +48,7 @@ def _run(cmd: List[str], *, check: bool = True) -> subprocess.CompletedProcess:
 
 
 def git_short_head() -> str:
-    return _run(["git", "rev-parse", "--short", "HEAD"]).stdout.strip()
+    return _git_short_head(ROOT)
 
 
 WF_ERA_MARKER = "walk-forward rebaseline"
@@ -195,13 +200,13 @@ def append_result(commit: str, score: float, status: str, description: str) -> N
 
 
 def commit_strategy(message: str) -> str:
-    _run(["git", "add", str(STRATEGY_PATH.relative_to(ROOT))])
-    _run(["git", "commit", "-m", message])
-    return git_short_head()
+    return commit_strategy_only(ROOT, message)
 
 
-def reset_hard(commit: str) -> None:
-    _run(["git", "reset", "--hard", commit])
+def revert_experiment(keep_commit: str, experiment_commit: str) -> None:
+    status = revert_losing_experiment(ROOT, keep_commit, experiment_commit)
+    if status != "reverted":
+        print(f"revert: {status}; kept product HEAD")
 
 
 def run_experiment() -> Tuple[int, str]:
@@ -317,7 +322,7 @@ def one_iteration(
         print("crash: experiment failed")
         print(log[-1500:] if log else "(empty log)")
         append_result(new_commit, -999.0, "crash", idea)
-        reset_hard(keep_commit)
+        revert_experiment(keep_commit, new_commit)
         print(f"reverted: {keep_commit}")
         return 1
 
@@ -331,7 +336,7 @@ def one_iteration(
                 "discard",
                 f"fails SPY WF gate | {idea}"[:120],
             )
-            reset_hard(keep_commit)
+            revert_experiment(keep_commit, new_commit)
             print(
                 f"status: discard; beats_buy_hold_spy_walkforward=false "
                 f"(reverted to {keep_commit})"
@@ -345,7 +350,7 @@ def one_iteration(
         return 0
 
     append_result(new_commit, score, "discard", idea)
-    reset_hard(keep_commit)
+    revert_experiment(keep_commit, new_commit)
     print(f"status: discard; reverted to {keep_commit}")
     return 0
 
