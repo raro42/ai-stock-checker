@@ -22,11 +22,28 @@ def test_earnings_blackout_glance_window() -> None:
     assert g["missing_calendar"] == "allow"
     assert g["empty_window"] == "allow_suspect"
     assert g["malformed"] == "allow_suspect"
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
     assert "2d/1d" in g["line"]
     assert "NY date" in g["line"]
     assert g["clock"] == "America/New_York"
     assert "empty/bad Yahoo → allow (suspect)" in g["line"]
     assert "crypto exempt" in g["line"]
+
+
+def test_earnings_blackout_glance_preserve_defensive() -> None:
+    """Earnings entry blackout ≠ freeze — speak TP/SL live (tradermonty peer)."""
+    g = build_earnings_blackout_glance()
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
+    # Thin clip still keeps the preserve-defensive bit early.
+    thin = build_earnings_blackout_glance(line_n=20)
+    assert thin["defensive_exits_live"] is True
+    assert thin["line"].startswith("TP/SL live")
+    assert len(thin["line"]) == 20
 
 
 def test_coerce_earnings_blackout_line_chars_refuses_bool() -> None:
@@ -77,6 +94,8 @@ def test_earnings_blackout_glance_in_snapshot(tmp_path) -> None:
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     g = snap["earnings_blackout_glance"]
     assert g["ready"] is True
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
     assert "NY date" in g["line"]
     assert g["clock"] == "America/New_York"
     assert "empty/bad Yahoo → allow (suspect)" in g["line"]
@@ -94,6 +113,8 @@ def test_earnings_blackout_glance_in_chart_payload(tmp_path) -> None:
     (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
     g = load_chart_payload(tmp_path)["earnings_blackout_glance"]
     assert g["ready"] is True
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
     assert "2d/1d" in g["line"]
     assert "NY date" in g["line"]
     assert g["clock"] == "America/New_York"

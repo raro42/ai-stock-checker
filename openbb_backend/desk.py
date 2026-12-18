@@ -29630,8 +29630,11 @@ def build_earnings_blackout_glance(*, line_n: object = None) -> dict[str, Any]:
     window (tradermonty #379) — still allow, but call it out (not a silent waiver).
     A nonempty payload or an ``Earnings Date`` cell with no usable date
     (epoch / junk) is ``malformed`` (xang1234 e433265) — still allow, not a
-    successful “no earnings” lookup. Policy honesty only — no live calendar
-    poll. Not a new gate.
+    successful “no earnings” lookup. Always speak ``TP/SL live`` so entry
+    blackout wording cannot hide that defensive exits still fire
+    (tradermonty preserve-defensive-when-capping; breakout / session peer).
+    Bit sits early so 96-char / thin clip keeps it. Policy honesty only —
+    no live calendar poll. Not a new gate.
     """
     from stock_checker.earnings_guard import (
         DEFAULT_DAYS_AFTER,
@@ -29641,13 +29644,33 @@ def build_earnings_blackout_glance(*, line_n: object = None) -> dict[str, Any]:
 
     before = float(DEFAULT_DAYS_BEFORE)
     after = float(DEFAULT_DAYS_AFTER)
+    # Earnings entry blackout ≠ freeze: speak TP/SL live early so stock
+    # buy-block cannot hide that defensive exits still fire (breakout /
+    # session / Conc peer).
+    defensive_exits_live = True
     line = (
-        f"stocks · NY date · {before:g}d/{after:g}d · "
+        f"TP/SL live · stocks · NY date · {before:g}d/{after:g}d · "
         "empty/bad Yahoo → allow (suspect) · crypto exempt"
     )
     # True→1 must not invent a one-char Earnings strip via line[:True]
     # (exit-policy / calm-streak peers — truncate was still bare [:95]+…).
-    line = _clip_earnings_blackout_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it (breakout /
+    # fee-burn / next-buy peers).
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_earnings_blackout_line_chars(
+        EARNINGS_BLACKOUT_LINE_CHARS if line_n is None else line_n
+    )
+    if ceiling > reserve + 1 and "TP/SL live · " in line:
+        core = line[reserve:]
+        core_ceiling = ceiling - reserve
+        if len(core) > core_ceiling:
+            if core_ceiling <= 1:
+                core = "…"[:core_ceiling]
+            else:
+                core = core[: core_ceiling - 1] + "…"
+        line = f"TP/SL live · {core}"
+    else:
+        line = _clip_earnings_blackout_line(line, line_n)
     return {
         "ready": True,
         "tone": "stock",
@@ -29659,6 +29682,7 @@ def build_earnings_blackout_glance(*, line_n: object = None) -> dict[str, Any]:
         "empty_window": "allow_suspect",
         "malformed": "allow_suspect",
         "clock": EARNINGS_CLOCK,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 
