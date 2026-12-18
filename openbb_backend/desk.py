@@ -30167,22 +30167,50 @@ def build_breakout_guard_glance(
     """Stock breakout entry honesty (portfolio AI / screener risk UX; display only).
 
     Breakouts need AI BUY, reject LOW confidence, and a mild pullback band
-    (EXPE/NTRA lesson). Mirrors entry_guards — not a new gate.
+    (EXPE/NTRA lesson). Always speak ``TP/SL live`` so LOW-block / pullback
+    entry filters cannot hide that defensive exits still fire (tradermonty
+    preserve-defensive-when-capping; entry-gates / session / Conc peer).
+    Bit sits early so 96-char / thin clip keeps it. Mirrors entry_guards —
+    not a new gate.
     """
     from stock_checker.entry_guards import BREAKOUT_PCT_MAX, BREAKOUT_PCT_MIN
 
     lo = float(BREAKOUT_PCT_MIN)
     hi = float(BREAKOUT_PCT_MAX)
-    line = f"breakouts · AI BUY · LOW blocked · pullback {lo:g}%…{hi:g}%"
+    # Breakout entry filters ≠ freeze: speak TP/SL live early so LOW blocked
+    # / pullback band cannot hide that defensive exits still fire
+    # (entry-gates / session / Conc peer).
+    defensive_exits_live = True
+    line = (
+        f"TP/SL live · breakouts · AI BUY · LOW blocked · "
+        f"pullback {lo:g}%…{hi:g}%"
+    )
     # True→1 must not invent a one-char Breakouts strip via line[:True]
     # (equity-hours / session peers — truncate was still bare [:95]+…).
-    line = _clip_breakout_guard_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it (fee-burn /
+    # next-buy / stuck peers).
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_breakout_guard_line_chars(
+        BREAKOUT_GUARD_LINE_CHARS if line_n is None else line_n
+    )
+    if ceiling > reserve + 1 and "TP/SL live · " in line:
+        core = line[reserve:]
+        core_ceiling = ceiling - reserve
+        if len(core) > core_ceiling:
+            if core_ceiling <= 1:
+                core = "…"[:core_ceiling]
+            else:
+                core = core[: core_ceiling - 1] + "…"
+        line = f"TP/SL live · {core}"
+    else:
+        line = _clip_breakout_guard_line(line, line_n)
     return {
         "ready": True,
         "tone": "breakout",
         "line": line,
         "pullback_min_pct": lo,
         "pullback_max_pct": hi,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 

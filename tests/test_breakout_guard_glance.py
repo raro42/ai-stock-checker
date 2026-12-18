@@ -57,9 +57,26 @@ def test_breakout_guard_glance_ready() -> None:
     assert g["tone"] == "breakout"
     assert g["pullback_min_pct"] == float(BREAKOUT_PCT_MIN)
     assert g["pullback_max_pct"] == float(BREAKOUT_PCT_MAX)
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
     assert "AI BUY" in g["line"]
     assert "LOW blocked" in g["line"]
     assert "pullback" in g["line"]
+
+
+def test_breakout_guard_glance_preserve_defensive() -> None:
+    """Breakout LOW-block ≠ freeze — speak TP/SL live (tradermonty peer)."""
+    g = build_breakout_guard_glance()
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
+    # Thin clip still keeps the preserve-defensive bit early.
+    thin = build_breakout_guard_glance(line_n=20)
+    assert thin["defensive_exits_live"] is True
+    assert thin["line"].startswith("TP/SL live")
+    assert len(thin["line"]) == 20
 
 
 def test_breakout_guard_glance_in_snapshot(tmp_path) -> None:
@@ -72,6 +89,8 @@ def test_breakout_guard_glance_in_snapshot(tmp_path) -> None:
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     g = snap["breakout_guard_glance"]
     assert g["ready"] is True
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
     assert "breakouts" in g["line"]
 
 
@@ -85,4 +104,6 @@ def test_breakout_guard_glance_in_chart_payload(tmp_path) -> None:
     g = load_chart_payload(tmp_path)["breakout_guard_glance"]
     assert g["ready"] is True
     assert g["tone"] == "breakout"
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
     assert "AI BUY" in g["line"]
