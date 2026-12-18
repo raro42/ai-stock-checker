@@ -30397,6 +30397,9 @@ def build_stale_rotation_glance(
     hurdle. When ``ref_eur`` is a readable next-buy notional, also speak the
     rotate hurdle € so bare % does not hide euro depth after loss-rotation
     rotate €·% (portfolio AI count≠€ / speak-both-sides).
+    Always speak ``TP/SL live`` so stale-only / winners-only wording cannot
+    hide that defensive exits still fire (tradermonty preserve-defensive-
+    when-capping + loss-rotation / breakout / session peer).
     Pairs with loss-rotation + rebuy-cooldown — not a new gate.
     """
     from stock_checker.exit_policy import DEFAULT_ROTATE_MIN_PROFIT_PCT
@@ -30418,10 +30421,33 @@ def build_stale_rotation_glance(
         win_bit = f"winners ≥+{rot:g}% · ~€{rot_eur:,.0f}"
     else:
         win_bit = f"winners ≥+{rot:g}%"
-    line = f"stale · off full scan list · need top-N replacement · {win_bit}"
+    # Stale-only ≠ freeze: speak TP/SL live early so winners-only rotate
+    # wording cannot hide that defensive exits still fire (loss-rotation /
+    # breakout / session / Conc peer).
+    defensive_exits_live = True
+    line = (
+        f"TP/SL live · stale · off full scan list · "
+        f"need top-N replacement · {win_bit}"
+    )
     # True→1 must not invent a one-char Stale strip via line[:True]
     # (loss-rotation / breakout-guard peers — truncate was still bare [:95]+…).
-    line = _clip_stale_rotation_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it (loss-rotation /
+    # breakout / fee-burn / next-buy peers).
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_stale_rotation_line_chars(
+        STALE_ROTATION_LINE_CHARS if line_n is None else line_n
+    )
+    if ceiling > reserve + 1 and "TP/SL live · " in line:
+        core = line[reserve:]
+        core_ceiling = ceiling - reserve
+        if len(core) > core_ceiling:
+            if core_ceiling <= 1:
+                core = "…"[:core_ceiling]
+            else:
+                core = core[: core_ceiling - 1] + "…"
+        line = f"TP/SL live · {core}"
+    else:
+        line = _clip_stale_rotation_line(line, line_n)
     return {
         "ready": True,
         "tone": "stale",
@@ -30432,6 +30458,7 @@ def build_stale_rotation_glance(
         "rotate_min_pct": rot,
         "ref_eur": round(ref, 2) if ref is not None else None,
         "rotate_min_eur": rot_eur,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 

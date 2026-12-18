@@ -49,6 +49,7 @@ def test_stale_rotation_glance_refuses_bool_line_ceiling() -> None:
     g_short = build_stale_rotation_glance(line_n=12)
     assert len(g_short["line"]) == 12
     assert g_short["line"].endswith("…")
+    assert g_short["line"].startswith("TP/SL live")
 
 
 def test_stale_rotation_glance_line() -> None:
@@ -58,13 +59,30 @@ def test_stale_rotation_glance_line() -> None:
     assert g["require_off_scan_list"] is True
     assert g["require_replacement"] is True
     assert g["winners_only"] is True
+    assert g["defensive_exits_live"] is True
     assert g["rotate_min_pct"] == float(DEFAULT_ROTATE_MIN_PROFIT_PCT)
     assert g["ref_eur"] is None
     assert g["rotate_min_eur"] is None
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
     assert "off full scan list" in g["line"]
     assert "top-N replacement" in g["line"]
     assert f"winners ≥+{float(DEFAULT_ROTATE_MIN_PROFIT_PCT):g}%" in g["line"]
     assert "~€" not in g["line"]
+
+
+def test_stale_rotation_glance_preserve_defensive() -> None:
+    """Stale/winners-only ≠ freeze — speak TP/SL live (tradermonty peer)."""
+    g = build_stale_rotation_glance()
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
+    # Thin clip still keeps the preserve-defensive bit early.
+    thin = build_stale_rotation_glance(line_n=20)
+    assert thin["defensive_exits_live"] is True
+    assert thin["line"].startswith("TP/SL live")
+    assert len(thin["line"]) == 20
 
 
 def test_stale_rotation_glance_speaks_euro_beside_pct() -> None:
@@ -72,6 +90,8 @@ def test_stale_rotation_glance_speaks_euro_beside_pct() -> None:
     g = build_stale_rotation_glance(ref_eur=10_000)
     assert g["ref_eur"] == 10_000.0
     assert g["rotate_min_eur"] == 500.0
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert "off full scan list" in g["line"]
     assert "top-N replacement" in g["line"]
     assert (
@@ -85,6 +105,7 @@ def test_stale_rotation_glance_refuses_bool_ref_eur() -> None:
     g = build_stale_rotation_glance(ref_eur=True)
     assert g["ref_eur"] is None
     assert g["rotate_min_eur"] is None
+    assert g["defensive_exits_live"] is True
     assert "~€" not in g["line"]
     g0 = build_stale_rotation_glance(ref_eur=0)
     assert g0["ref_eur"] is None
@@ -107,6 +128,8 @@ def test_stale_rotation_glance_in_snapshot(tmp_path) -> None:
     g = snap["stale_rotation_glance"]
     assert g["ready"] is True
     assert g["tone"] == "stale"
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert "off full scan list" in g["line"]
     assert "replacement" in g["line"]
 
@@ -121,5 +144,7 @@ def test_stale_rotation_glance_in_chart_payload(tmp_path) -> None:
     g = load_chart_payload(tmp_path)["stale_rotation_glance"]
     assert g["ready"] is True
     assert g["tone"] == "stale"
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert "off full scan list" in g["line"]
     assert "top-N replacement" in g["line"]

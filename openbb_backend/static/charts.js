@@ -3288,7 +3288,7 @@
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Stale rotation beside charts — off full scan list + top-N replacement. Display only.";
+      "Stale rotation beside charts — TP/SL live (winners-only ≠ exits off); off full scan list + top-N replacement. Display only.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

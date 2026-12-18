@@ -800,7 +800,7 @@
   heading_id='stale-rotation-glance-h',
   link_href='/desk/book',
   link_label='Book →',
-  sub='Stale only when off the full scan list, and only with a top-N replacement. Winners only. Display only — not a new gate.'
+  sub='Stale only when off the full scan list, and only with a top-N replacement — TP/SL live so winners-only ≠ exits off. Display only — not a new gate.'
 ) -%}
 {% set glance = snap.stale_rotation_glance if snap.stale_rotation_glance is mapping else {} %}
 {% if glance.ready %}
