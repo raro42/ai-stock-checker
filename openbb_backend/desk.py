@@ -37314,7 +37314,10 @@ def build_crypto_policy_glance(
     max one crypto slot, wider ±10% exits (designed RR 1.0 — staskh ratio docs).
     When ``ref_eur`` is a readable next-buy notional, also speak exit € so bare
     ±10% does not hide payoff/risk depth after stock TP/SL €·% (portfolio AI
-    count≠€ / speak-both-sides). Not a new entry gate.
+    count≠€ / speak-both-sides). When the crypto slot is full or over-cap,
+    also speak ``TP/SL live`` so buy-slot block cannot hide that ±10% exits
+    still fire (tradermonty preserve-defensive-when-capping; Conc / posture /
+    Book risk peer). Slot-open stays calm (no cap-speak). Not a new entry gate.
     """
     from stock_checker.crypto_policy import (
         CRYPTO_STOP_LOSS_PCT,
@@ -37337,6 +37340,7 @@ def build_crypto_policy_glance(
         "ref_eur": None,
         "take_profit_eur": None,
         "stop_loss_eur": None,
+        "defensive_exits_live": False,
     }
     if holdings is None or not isinstance(holdings, list):
         return empty
@@ -37386,6 +37390,13 @@ def build_crypto_policy_glance(
     else:
         tone = "full"
         status = f"slot full {n}/{cap}"
+    # Crypto buy-slot block ≠ freeze: speak TP/SL live while full/over-cap
+    # so slot lock cannot hide that ±10% exits still fire (Conc / posture peer).
+    # Bit sits on status so 96-char clip keeps it ahead of exits/RR/held.
+    defensive_exits_live = False
+    if not slot_open:
+        status = f"{status} · TP/SL live"
+        defensive_exits_live = True
     if tp == sl:
         if tp_eur is not None:
             exits = f"exits ±{tp:g}% · ~€{tp_eur:,.0f}"
@@ -37421,6 +37432,7 @@ def build_crypto_policy_glance(
         "ref_eur": round(ref, 2) if ref is not None else None,
         "take_profit_eur": tp_eur,
         "stop_loss_eur": sl_eur,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 

@@ -25,9 +25,11 @@ def test_crypto_policy_glance_slot_open() -> None:
     assert g["slot_open"] is True
     assert g["count"] == 0
     assert g["cap"] == 1
+    assert g["defensive_exits_live"] is False
     assert "slot open 0/1" in g["line"]
     assert "BTC/ETH only" in g["line"]
     assert "±10%" in g["line"]
+    assert "TP/SL live" not in g["line"]
     assert g["designed_rr"] == 1.0
     assert "RR 1" in g["line"]
     assert g["ref_eur"] is None
@@ -70,7 +72,10 @@ def test_crypto_policy_glance_slot_full() -> None:
     assert g["tone"] == "full"
     assert g["slot_open"] is False
     assert g["count"] == 1
+    assert g["defensive_exits_live"] is True
     assert "slot full 1/1" in g["line"]
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
     assert "BTC-USD" in g["line"]
 
 
@@ -82,7 +87,23 @@ def test_crypto_policy_glance_over_cap() -> None:
     assert g["ready"] is True
     assert g["tone"] == "warn"
     assert g["count"] == 2
+    assert g["defensive_exits_live"] is True
     assert "over cap 2/1" in g["line"]
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
+
+
+def test_crypto_policy_glance_preserve_defensive_when_slot_capped() -> None:
+    """Crypto buy-slot block ≠ freeze — speak TP/SL live (tradermonty peer)."""
+    full = build_crypto_policy_glance([{"symbol": "BTC-USD"}])
+    assert full["defensive_exits_live"] is True
+    assert "TP/SL live" in full["line"]
+    # Bit sits on status so thin clip still keeps the claim.
+    thin = build_crypto_policy_glance([{"symbol": "BTC-USD"}], line_n=28)
+    assert "TP/SL live" in thin["line"]
+    open_g = build_crypto_policy_glance([])
+    assert open_g["defensive_exits_live"] is False
+    assert "TP/SL live" not in open_g["line"]
 
 
 def test_crypto_policy_glance_refuses_bool_cap() -> None:
