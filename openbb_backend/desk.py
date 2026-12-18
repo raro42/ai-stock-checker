@@ -29824,7 +29824,12 @@ def build_equity_hours_glance(
 
     Session glance covers weekend crypto-only. This line shows live US vs
     German .DE hours so friends do not treat all equities as one clock.
-    Crypto stays 24/7. Not a new entry gate — mirrors market_hours.py.
+    Crypto stays 24/7. When any cash venue is closed, also speak
+    ``TP/SL live`` so session-closed buy/rotate skip cannot hide that
+    defensive exits still fire on open lots (tradermonty
+    preserve-defensive-when-capping; session / crypto-slot peer). Bit sits
+    right after ``attention`` so thin clips keep it. Cash-open stays calm
+    (no cap-speak). Not a new entry gate — mirrors market_hours.py.
 
     Active venues lead the primary line; closed cash sleeves sit behind an
     Ops/Charts disclosure (xang1234 #631 active-markets-first / inactive
@@ -29942,6 +29947,7 @@ def build_equity_hours_glance(
     attention_open_share_severity = ""
     attention_vs_open = ""
     attention_vs_open_warn = False
+    defensive_exits_live = False
     if inactive:
         n_closed = len(inactive)
         n_open = cash_venues - n_closed
@@ -29962,7 +29968,12 @@ def build_equity_hours_glance(
             attention_open_share_severity = "ok"
         attention_all_cash = n_closed >= cash_venues
         attention_half_cash = n_closed == 1
-        attention_line = "attention · " + " · ".join(inactive)
+        # Cash closed ≠ freeze: speak TP/SL live early (right after
+        # attention) so venue / lean nests cannot hide that defensive
+        # exits still fire (session / crypto-slot peer). Bit sits before
+        # dark venues so 96-char / thin clip keeps it.
+        attention_line = "attention · TP/SL live · " + " · ".join(inactive)
+        defensive_exits_live = True
         if attention_all_cash:
             attention_line = f"{attention_line} · all cash"
         elif attention_half_cash:
@@ -30071,6 +30082,7 @@ def build_equity_hours_glance(
         "venue_chips_line": venue_chips_line,
         "us_open": not us_closed,
         "xetra_open": not xetra_closed,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 

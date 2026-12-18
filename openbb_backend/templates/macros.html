@@ -699,7 +699,7 @@
   heading_id='equity-hours-glance-h',
   link_href='/desk/screener',
   link_label='Screener →',
-  sub='US 09:30–16:00 ET · Xetra 09:00–17:30 Berlin for .DE · crypto 24/7. Display only — not a gate.'
+  sub='US 09:30–16:00 ET · Xetra 09:00–17:30 Berlin for .DE · crypto 24/7. Closed cash also speaks TP/SL live — session skip ≠ exits off. Display only — not a gate.'
 ) -%}
 {% set glance = snap.equity_hours_glance if snap.equity_hours_glance is mapping else {} %}
 {% if glance.ready %}
@@ -735,7 +735,7 @@
   <details class="equity-hours-inactive{% if inactive_warn %} warn{% endif %}"{% if inactive_warn %} open{% endif %}>
     <summary>inactive <span class="meta">{{ inactive_meta }}</span></summary>
     <p class="equity-hours-inactive-body{% if inactive_warn %} warn{% endif %}">{{ glance.inactive_line }}</p>
-    <p class="sub">Closed cash sessions — crypto stays on the active line. Not a gate.</p>
+    <p class="sub">Closed cash sessions — crypto stays on the active line; TP/SL still fire. Not a gate.</p>
   </details>
   {% endif %}
   <p class="sub">{{ sub }}</p>

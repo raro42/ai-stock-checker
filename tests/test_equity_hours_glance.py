@@ -174,6 +174,8 @@ def test_equity_hours_glance_both_open_us_morning() -> None:
     # Silent open hid confirm — speak cash open (crypto out of denom).
     assert g["line"] == "active · US · Xetra · crypto · cash open"
     assert g["cash_open"] is True
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL live" not in g["line"]
     assert g["attention_line"] == ""
     assert g["attention_all_cash"] is False
     assert g["attention_half_cash"] is False
@@ -205,13 +207,16 @@ def test_equity_hours_glance_both_closed_weekend() -> None:
     assert g["tone"] == "warn"
     assert g["us_open"] is False
     assert g["xetra_open"] is False
-    # Lean owns the clip when extremes agree (hot|thin); vs-open stays in fields.
+    # Cash closed ≠ freeze — TP/SL live early; vs-open stays in fields.
+    assert g["defensive_exits_live"] is True
     assert g["line"] == (
-        "active · crypto · attention · US · Xetra · all cash · "
-        "attn vs open align · hot|thin"
+        "active · crypto · attention · TP/SL live · US · Xetra · "
+        "all cash · attn vs open align · hot|thin"
     )
+    assert g["line"].count("TP/SL live") == 1
     assert g["attention_line"] == (
-        "attention · US · Xetra · all cash · attn vs open align · hot|thin"
+        "attention · TP/SL live · US · Xetra · all cash · "
+        "attn vs open align · hot|thin"
     )
     assert g["attention_all_cash"] is True
     assert g["attention_half_cash"] is False
@@ -239,6 +244,21 @@ def test_equity_hours_glance_both_closed_weekend() -> None:
     ]
 
 
+def test_equity_hours_glance_preserve_defensive_when_cash_closed() -> None:
+    """Cash closed ≠ freeze — speak TP/SL live (tradermonty / session peer)."""
+    sat = pytz.timezone("US/Eastern").localize(datetime(2026, 9, 12, 12, 0))
+    closed = build_equity_hours_glance(now=sat)
+    assert closed["defensive_exits_live"] is True
+    assert "TP/SL live" in closed["line"]
+    # Bit sits before lean so thin clip still keeps the claim.
+    thin = build_equity_hours_glance(now=sat, line_n=48)
+    assert "TP/SL live" in thin["line"]
+    open_now = pytz.timezone("US/Eastern").localize(datetime(2026, 9, 9, 10, 0))
+    open_g = build_equity_hours_glance(now=open_now)
+    assert open_g["defensive_exits_live"] is False
+    assert "TP/SL live" not in open_g["line"]
+
+
 def test_equity_hours_glance_split_xetra_only() -> None:
     # 10:00 Berlin weekday: Xetra open; US still closed (04:00 ET).
     now = pytz.timezone("Europe/Berlin").localize(datetime(2026, 9, 9, 10, 0))
@@ -247,13 +267,15 @@ def test_equity_hours_glance_split_xetra_only() -> None:
     assert g["tone"] == "split"
     assert g["xetra_open"] is True
     assert g["us_open"] is False
-    # Half cash mid stays silent on lean; vs 1 open · 50% owns the clip.
+    # Half cash mid stays silent on lean; TP/SL live early + vs 1 open · 50%.
+    assert g["defensive_exits_live"] is True
     assert g["line"] == (
-        "active · Xetra · crypto · attention · US · half cash · "
-        "vs 1 open · 50%"
+        "active · Xetra · crypto · attention · TP/SL live · US · "
+        "half cash · vs 1 open · 50%"
     )
+    assert g["line"].count("TP/SL live") == 1
     assert g["attention_line"] == (
-        "attention · US · half cash · vs 1 open · 50%"
+        "attention · TP/SL live · US · half cash · vs 1 open · 50%"
     )
     assert g["attention_all_cash"] is False
     assert g["attention_half_cash"] is True
@@ -305,6 +327,7 @@ def test_equity_hours_glance_in_snapshot(tmp_path) -> None:
     assert "attention_vs_open" in g
     assert "attention_vs_open_warn" in g
     assert "cash_open" in g
+    assert "defensive_exits_live" in g
     assert "venue_chips" in g
     assert "venue_chips_line" in g
     assert g["venue_chips_line"].startswith("cash · ")
@@ -334,6 +357,7 @@ def test_equity_hours_glance_in_chart_payload(tmp_path) -> None:
     assert "attention_vs_open" in g
     assert "attention_vs_open_warn" in g
     assert "cash_open" in g
+    assert "defensive_exits_live" in g
     assert "venue_chips" in g
     assert "venue_chips_line" in g
     assert g["venue_chips_line"].startswith("cash · ")
