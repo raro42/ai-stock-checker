@@ -33055,9 +33055,10 @@ def build_entry_slots_glance(*, line_n: object = None) -> dict[str, Any]:
 
 
 # Promote-contract glance line ceiling — bare ``line[:95]+…`` lied when bool
-# (entry-slots / ATR-display clip peers). 112 fits entry-veto + Deflated
-# Sharpe claim on the promote-on strip (tradermonty #1066 honesty).
-PROMOTE_CONTRACT_LINE_CHARS = 112
+# (entry-slots / ATR-display clip peers). 120 fits entry-veto + TP/SL live +
+# Deflated Sharpe claim on the promote-on strip (tradermonty #1066 honesty +
+# preserve-defensive-when-capping).
+PROMOTE_CONTRACT_LINE_CHARS = 120
 
 
 def _coerce_promote_contract_line_chars(
@@ -33105,7 +33106,10 @@ def build_promote_contract_glance(
     """Promote = entry veto only (A18 / portfolio AI; display only).
 
     Overnight champion filters new buys when promote is on. Exits stay in
-    exit_policy; champion SELL never becomes a live buy. Speaks that
+    exit_policy; champion SELL never becomes a live buy. When promote is
+    on, also speak ``TP/SL live`` so entry veto cannot hide that defensive
+    exits still fire (tradermonty preserve-defensive-when-capping; Conc /
+    next-buy / daily-loss peer). Off stays calm (no cap-speak). Speaks that
     overnight ``val_score`` / Window A meters are raw paper — **not**
     Deflated Sharpe (tradermonty #1066 claim honesty). Not a new gate —
     contract honesty before flipping Ops promote.
@@ -33122,6 +33126,7 @@ def build_promote_contract_glance(
         "source": "",
         "edge_claim": "",
         "deflated_sharpe": False,
+        "defensive_exits_live": False,
     }
     if not isinstance(runtime, dict):
         return empty
@@ -33129,9 +33134,18 @@ def build_promote_contract_glance(
     on = bool(runtime.get("promote_experiment_strategy"))
     src = str(PROMOTED_SOURCE).rsplit(".", 1)[-1]
     claim = PROMOTE_EDGE_CLAIM
+    defensive_exits_live = False
     if on:
         tone = "on"
-        line = f"on · entry veto only · SELL ≠ buy · exits exit_policy · {src}"
+        # Entry veto ≠ freeze: speak TP/SL live so champion buy-filter
+        # cannot hide that defensive exits still fire (exit_policy).
+        # Bit sits early after ``on`` so 120-char / thin clip keeps it
+        # ahead of source + Deflated Sharpe claim (fee-burn / crypto peer).
+        line = (
+            f"on · TP/SL live · entry veto only · SELL ≠ buy · "
+            f"exits exit_policy · {src}"
+        )
+        defensive_exits_live = True
     else:
         tone = "off"
         line = f"off · when on: entry veto only · exits stay exit_policy"
@@ -33156,6 +33170,7 @@ def build_promote_contract_glance(
         "source": src,
         "edge_claim": claim,
         "deflated_sharpe": False,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 

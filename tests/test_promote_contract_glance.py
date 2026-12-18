@@ -32,7 +32,7 @@ def test_coerce_promote_contract_line_chars_refuses_bool() -> None:
 
 def test_clip_promote_contract_line_refuses_bool_ceiling() -> None:
     """True→1 must not invent line[:True]; False must not wipe via [:False]."""
-    long = "x" * 120
+    long = "x" * (PROMOTE_CONTRACT_LINE_CHARS + 20)
     assert len(long) > PROMOTE_CONTRACT_LINE_CHARS
     default = _clip_promote_contract_line(long)
     assert len(default) == PROMOTE_CONTRACT_LINE_CHARS
@@ -67,8 +67,10 @@ def test_promote_contract_glance_off() -> None:
     assert g["promote_on"] is False
     assert g["entry_veto_only"] is True
     assert g["exits_via_champion"] is False
+    assert g["defensive_exits_live"] is False
     assert "entry veto only" in g["line"]
     assert "exit_policy" in g["line"]
+    assert "TP/SL" not in g["line"]
     assert g["source"] == "experiment_strategy"
     assert g["edge_claim"] == PROMOTE_EDGE_CLAIM
     assert g["deflated_sharpe"] is False
@@ -82,18 +84,37 @@ def test_promote_contract_glance_on() -> None:
     assert g["promote_on"] is True
     assert g["entry_veto_only"] is True
     assert g["exits_via_champion"] is False
+    assert g["defensive_exits_live"] is True
     assert "SELL ≠ buy" in g["line"]
     assert "exit_policy" in g["line"]
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
+    assert g["line"].startswith("on · TP/SL live")
     assert g["edge_claim"] == PROMOTE_EDGE_CLAIM
     assert g["deflated_sharpe"] is False
-    # Prefer claim when it fits; thin ceiling keeps contract without claim.
+    # Prefer claim when it fits; thin ceiling keeps early TP/SL live.
     assert "not Deflated Sharpe" in g["line"]
     thin = build_promote_contract_glance(
         {"promote_experiment_strategy": True}, line_n=40
     )
     assert thin["edge_claim"] == PROMOTE_EDGE_CLAIM
     assert thin["deflated_sharpe"] is False
+    assert thin["defensive_exits_live"] is True
     assert len(thin["line"]) == 40
+    assert "TP/SL live" in thin["line"]
+    assert thin["line"].startswith("on · TP/SL live")
+
+
+def test_promote_contract_glance_on_preserve_defensive() -> None:
+    """Promote entry veto ≠ freeze — speak TP/SL live (tradermonty peer)."""
+    g = build_promote_contract_glance({"promote_experiment_strategy": True})
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
+    calm = build_promote_contract_glance({"promote_experiment_strategy": False})
+    assert calm["defensive_exits_live"] is False
+    assert "TP/SL" not in calm["line"]
+    empty = build_promote_contract_glance(None)
+    assert empty["defensive_exits_live"] is False
 
 
 def test_promote_contract_glance_empty_runtime() -> None:
@@ -102,6 +123,7 @@ def test_promote_contract_glance_empty_runtime() -> None:
     assert g["line"] == ""
     assert g["edge_claim"] == ""
     assert g["deflated_sharpe"] is False
+    assert g["defensive_exits_live"] is False
 
 
 def test_promote_contract_glance_in_snapshot(tmp_path) -> None:
