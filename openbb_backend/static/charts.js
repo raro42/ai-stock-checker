@@ -3675,7 +3675,7 @@
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Gate roles beside charts — regime abs · RS rel · breadth scan A/D; starve→RS off first.";
+      "Gate roles beside charts — regime abs · RS rel · breadth scan A/D; soft-on speaks TP/SL live; starve→RS off first.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

@@ -61,6 +61,9 @@ def test_gate_roles_glance_overlap() -> None:
     assert g["prefer_rs_off_if_starved"] is True
     assert "starve→RS off first" in g["line"]
     assert "abs vs rel" in g["line"]
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
     assert "benchmark trend" in g["regime_role"]
     assert "relative" in g["rs_role"]
     assert "scan-list" in g["breadth_role"]
@@ -77,12 +80,54 @@ def test_gate_roles_glance_no_overlap() -> None:
     assert g["rs"] is False
     assert "RS off" in g["line"]
     assert "starve→RS off first" in g["line"]
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+
+
+def test_gate_roles_glance_all_off_stays_calm() -> None:
+    g = build_gate_roles_glance(
+        {"regime_gate": False, "rs_gate": False, "breadth_gate": False}
+    )
+    assert g["ready"] is True
+    assert g["overlap"] is False
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
+    assert "regime off" in g["line"]
+    assert "starve→RS off first" in g["line"]
+
+
+def test_gate_roles_glance_preserve_defensive() -> None:
+    """Soft role map ≠ freeze — speak TP/SL live (tradermonty peer). Off stays calm."""
+    overlap = build_gate_roles_glance(
+        {"regime_gate": True, "rs_gate": True, "breadth_gate": True}
+    )
+    assert overlap["defensive_exits_live"] is True
+    assert overlap["line"].startswith("TP/SL live")
+    assert "regime+RS both on" in overlap["line"]
+    thin = build_gate_roles_glance(
+        {"regime_gate": True, "rs_gate": True, "breadth_gate": True},
+        line_n=20,
+    )
+    assert thin["defensive_exits_live"] is True
+    assert thin["line"].startswith("TP/SL live")
+    assert len(thin["line"]) == 20
+    mixed = build_gate_roles_glance(
+        {"regime_gate": False, "rs_gate": False, "breadth_gate": True}
+    )
+    assert mixed["defensive_exits_live"] is True
+    assert mixed["line"].startswith("TP/SL live")
+    off = build_gate_roles_glance(
+        {"regime_gate": False, "rs_gate": False, "breadth_gate": False}
+    )
+    assert off["defensive_exits_live"] is False
+    assert "TP/SL" not in off["line"]
 
 
 def test_gate_roles_glance_empty_runtime() -> None:
     g = build_gate_roles_glance(None)
     assert g["ready"] is False
     assert g["line"] == ""
+    assert g["defensive_exits_live"] is False
 
 
 def test_gate_roles_glance_in_snapshot(tmp_path) -> None:
@@ -97,6 +142,12 @@ def test_gate_roles_glance_in_snapshot(tmp_path) -> None:
     assert g["ready"] is True
     assert g["prefer_rs_off_if_starved"] is True
     assert "RS off first" in g["line"] or "starve→RS off first" in g["line"]
+    if g["regime"] or g["rs"] or g["breadth"]:
+        assert g["defensive_exits_live"] is True
+        assert g["line"].startswith("TP/SL live")
+    else:
+        assert g["defensive_exits_live"] is False
+        assert "TP/SL" not in g["line"]
 
 
 def test_gate_roles_glance_in_chart_payload(tmp_path) -> None:
@@ -110,3 +161,9 @@ def test_gate_roles_glance_in_chart_payload(tmp_path) -> None:
     assert g["ready"] is True
     assert g["prefer_rs_off_if_starved"] is True
     assert "starve→RS off first" in g["line"]
+    if g["regime"] or g["rs"] or g["breadth"]:
+        assert g["defensive_exits_live"] is True
+        assert g["line"].startswith("TP/SL live")
+    else:
+        assert g["defensive_exits_live"] is False
+        assert "TP/SL" not in g["line"]

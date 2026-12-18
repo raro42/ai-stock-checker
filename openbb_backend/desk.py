@@ -33519,7 +33519,12 @@ def build_gate_roles_glance(
 
     Regime = absolute benchmark trend; RS = name vs benchmark; breadth =
     scan-list A/D (not full universe). Prefer RS off first if the book
-    starves. Not a new gate — role honesty beside entry-gates toggles.
+    starves. When any soft gate is on, also speak ``TP/SL live`` so
+    ``regime+RS both on`` cannot hide that defensive exits still fire
+    (tradermonty preserve-defensive-when-capping; entry-gates / promote
+    peer). All soft gates off stays calm (no cap-speak). Bit sits early
+    so 96-char / thin clip keeps it. Not a new gate — role honesty
+    beside entry-gates toggles.
     """
     from stock_checker.gate_roles import BREADTH_ROLE, REGIME_ROLE, RS_ROLE
 
@@ -33535,6 +33540,7 @@ def build_gate_roles_glance(
         "regime_role": "",
         "rs_role": "",
         "breadth_role": "",
+        "defensive_exits_live": False,
     }
     if not isinstance(runtime, dict):
         return empty
@@ -33543,6 +33549,10 @@ def build_gate_roles_glance(
     rs = bool(runtime.get("rs_gate"))
     breadth = bool(runtime.get("breadth_gate"))
     overlap = bool(regime and rs)
+    # Soft role map ≠ freeze: speak TP/SL live while any soft gate is on
+    # so abs/rel wording cannot hide that defensive exits still fire
+    # (entry-gates / promote peer). All off stays calm.
+    defensive_exits_live = bool(regime or rs or breadth)
     if overlap:
         tone = "overlap"
         line = (
@@ -33557,9 +33567,31 @@ def build_gate_roles_glance(
             f"breadth {'on' if breadth else 'off'} (scan) · "
             "starve→RS off first"
         )
+    if defensive_exits_live:
+        line = f"TP/SL live · {line}"
     # True→1 must not invent a one-char Roles strip via line[:True]
     # (gate-params / promote-contract peers — truncate was still bare [:95]+…).
-    line = _clip_gate_roles_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it
+    # (entry-gates / AI-roles peers).
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_gate_roles_line_chars(
+        GATE_ROLES_LINE_CHARS if line_n is None else line_n
+    )
+    if (
+        defensive_exits_live
+        and ceiling > reserve + 1
+        and "TP/SL live · " in line
+    ):
+        core = line[reserve:]
+        core_ceiling = ceiling - reserve
+        if len(core) > core_ceiling:
+            if core_ceiling <= 1:
+                core = "…"[:core_ceiling]
+            else:
+                core = core[: core_ceiling - 1] + "…"
+        line = f"TP/SL live · {core}"
+    else:
+        line = _clip_gate_roles_line(line, line_n)
     return {
         "ready": True,
         "tone": tone,
@@ -33572,6 +33604,7 @@ def build_gate_roles_glance(
         "regime_role": REGIME_ROLE,
         "rs_role": RS_ROLE,
         "breadth_role": BREADTH_ROLE,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 

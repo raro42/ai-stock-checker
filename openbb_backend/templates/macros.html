@@ -1032,7 +1032,7 @@
   heading_id='gate-roles-glance-h',
   link_href='/desk/ops#ops-regime',
   link_label='Ops gates →',
-  sub='Regime = absolute benchmark trend; RS = name vs benchmark; breadth = scan-list A/D. If starved, turn RS off first. Display only.'
+  sub='Regime = absolute benchmark trend; RS = name vs benchmark; breadth = scan-list A/D. Soft-on speaks TP/SL live (role map ≠ exits off). If starved, turn RS off first. Display only.'
 ) -%}
 {% set glance = snap.gate_roles_glance if snap.gate_roles_glance is mapping else {} %}
 {% if glance.ready %}
