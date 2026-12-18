@@ -10455,7 +10455,12 @@ def build_entry_gates_glance(
     """Compact soft-gate on/off line (RyanJHamby regime UX; display only).
 
     Shows regime / RS / breadth / promote so friends see active filters before
-    chasing scan names. Ops keeps the toggles; this is honesty, not a new gate.
+    chasing scan names. When any soft gate is on (regime/RS/breadth), also
+    speak ``TP/SL live`` so soft entry filters cannot hide that defensive
+    exits still fire (tradermonty preserve-defensive-when-capping; promote /
+    Conc / posture peer). All soft gates off stays calm (no cap-speak;
+    promote-on is covered by promote_contract glance). Ops keeps the
+    toggles; this is honesty, not a new gate.
     """
     empty = {
         "ready": False,
@@ -10466,6 +10471,7 @@ def build_entry_gates_glance(
         "breadth": False,
         "promote": False,
         "soft_on": 0,
+        "defensive_exits_live": False,
     }
     if not isinstance(runtime, dict) or not runtime:
         return empty
@@ -10474,12 +10480,22 @@ def build_entry_gates_glance(
     breadth = bool(runtime.get("breadth_gate"))
     promote = bool(runtime.get("promote_experiment_strategy"))
     soft_on = int(regime) + int(rs) + int(breadth)
-    parts = [
-        f"regime {'on' if regime else 'off'}",
-        f"RS {'on' if rs else 'off'}",
-        f"breadth {'on' if breadth else 'off'}",
-        f"promote {'on' if promote else 'off'}",
-    ]
+    # Soft entry filters ≠ freeze: speak TP/SL live while any soft gate
+    # is on so the Gates strip cannot hide that defensive exits still
+    # fire (promote-contract / Conc / posture peer). Bit sits early so
+    # thin clips keep it ahead of on/off tallies.
+    defensive_exits_live = soft_on > 0
+    parts: list[str] = []
+    if defensive_exits_live:
+        parts.append("TP/SL live")
+    parts.extend(
+        [
+            f"regime {'on' if regime else 'off'}",
+            f"RS {'on' if rs else 'off'}",
+            f"breadth {'on' if breadth else 'off'}",
+            f"promote {'on' if promote else 'off'}",
+        ]
+    )
     line = " · ".join(parts)
     if soft_on == 3:
         tone = "strict"
@@ -10496,6 +10512,7 @@ def build_entry_gates_glance(
         "breadth": breadth,
         "promote": promote,
         "soft_on": soft_on,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 
