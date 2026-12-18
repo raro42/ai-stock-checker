@@ -32,11 +32,13 @@ def test_next_buy_glance_open() -> None:
     assert g["eur"] == 7610.0
     assert g["cash_frac_pct"] == 10.0
     assert g["slots_open"] == 2
+    assert g["defensive_exits_live"] is False
     # Bare € hid cash-share — speak €·% like fee-burn / Conc.
     assert "Next buy ~€7,610 · 10% cash" in g["line"]
     assert "2 slots open" in g["line"]
     # Structured bits replace the free-form note (no ~10% duplicate).
     assert "~10%" not in g["line"]
+    assert "TP/SL" not in g["line"]
 
 
 def test_next_buy_glance_concentration_warn() -> None:
@@ -54,8 +56,10 @@ def test_next_buy_glance_concentration_warn() -> None:
     assert g["tone"] == "warn"
     assert g["cash_frac_pct"] == 10.0
     assert g["max_name_pct"] == 30.0
+    assert g["defensive_exits_live"] is False
     assert "Next buy ~€500 · 10% cash" in g["line"]
     assert "cap 30% equity" in g["line"]
+    assert "TP/SL" not in g["line"]
 
 
 def test_next_buy_glance_unreadable_cash_warns() -> None:
@@ -71,8 +75,10 @@ def test_next_buy_glance_unreadable_cash_warns() -> None:
     assert g["ready"] is True
     assert g["tone"] == "warn"
     assert g["capped_by"] == "unreadable"
+    assert g["defensive_exits_live"] is False
     assert g["line"] == "Next buy n/a · cash unreadable"
     assert not g["line"].startswith("No new buy")
+    assert "TP/SL" not in g["line"]
 
 
 def test_next_buy_glance_book_full() -> None:
@@ -86,8 +92,37 @@ def test_next_buy_glance_book_full() -> None:
     )
     assert g["ready"] is True
     assert g["tone"] == "warn"
+    assert g["defensive_exits_live"] is True
     assert g["line"].startswith("No new buy")
     assert "book full" in g["line"]
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
+
+
+def test_next_buy_glance_no_new_buy_preserve_defensive() -> None:
+    """Sizer refuse ≠ freeze — speak TP/SL live (tradermonty / pretrade peer)."""
+    g = build_next_buy_glance(
+        {
+            "eur": 0.0,
+            "slots_open": 0,
+            "capped_by": "no_cash",
+            "note": "no cash",
+        }
+    )
+    assert g["defensive_exits_live"] is True
+    assert "No new buy" in g["line"]
+    assert "TP/SL live" in g["line"]
+    calm = build_next_buy_glance(
+        {
+            "eur": 7610.0,
+            "cash_frac": 0.1,
+            "slots_open": 2,
+            "capped_by": "cash_frac",
+            "note": "ok",
+        }
+    )
+    assert calm["defensive_exits_live"] is False
+    assert "TP/SL" not in calm["line"]
 
 
 def test_next_buy_glance_book_full_preserves_would_size() -> None:
@@ -106,10 +141,12 @@ def test_next_buy_glance_book_full_preserves_would_size() -> None:
     assert g["ready"] is True
     assert g["tone"] == "warn"
     assert g["would_eur"] == 5_000.0
+    assert g["defensive_exits_live"] is True
     assert g["line"].startswith("No new buy")
     assert "book full" in g["line"]
     assert "would ~€5,000" in g["line"]
     assert "10% cash" in g["line"]
+    assert "TP/SL live" in g["line"]
     # Bool would_eur must not invent a preserve bit.
     wiped = build_next_buy_glance(
         {
@@ -123,6 +160,8 @@ def test_next_buy_glance_book_full_preserves_would_size() -> None:
     )
     assert wiped["would_eur"] == 0.0
     assert "would ~€" not in wiped["line"]
+    assert wiped["defensive_exits_live"] is True
+    assert "TP/SL live" in wiped["line"]
 
 
 def test_next_buy_glance_line_cap() -> None:
@@ -191,7 +230,39 @@ def test_next_buy_glance_refuses_bool_eur() -> None:
     assert g["ready"] is True
     assert g["eur"] == 0.0
     assert g["slots_open"] == 0
+    assert g["defensive_exits_live"] is True
     assert g["line"].startswith("No new buy")
+    assert "TP/SL live" in g["line"]
+
+
+def test_next_buy_glance_no_new_buy_keeps_tpsl_under_thin_clip() -> None:
+    """Thin / 96-char ceilings must keep TP/SL live after reserve clip."""
+    long_note = "x" * 120
+    g = build_next_buy_glance(
+        {
+            "eur": 0.0,
+            "slots_open": 0,
+            "capped_by": "book_full",
+            "note": long_note,
+        }
+    )
+    assert g["defensive_exits_live"] is True
+    assert g["line"].endswith(" · TP/SL live")
+    assert "TP/SL live" in g["line"]
+    assert len(g["line"]) <= NEXT_BUY_LINE_CHARS
+    g_short = build_next_buy_glance(
+        {
+            "eur": 0.0,
+            "slots_open": 0,
+            "capped_by": "book_full",
+            "note": long_note,
+        },
+        line_n=20,
+    )
+    assert g_short["defensive_exits_live"] is True
+    assert "TP/SL live" in g_short["line"]
+    assert g_short["line"].endswith(" · TP/SL live")
+    assert len(g_short["line"]) <= 20
 
 
 def test_next_buy_glance_refuses_bool_cash_frac() -> None:

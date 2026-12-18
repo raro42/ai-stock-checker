@@ -42062,7 +42062,11 @@ def build_next_buy_glance(
     Overview keeps the full pre-trade size block. Other screens get this glance
     so friends see suggested notional beside the ~10% cash sizer — bare € hid
     cash-share after fee-allowance paid-leg €·% (portfolio AI count≠€ /
-    speak-both-sides). Not a gate.
+    speak-both-sides). When ``No new buy`` (book full / no cash / refuse), also
+    speak ``TP/SL live`` so sizer refuse cannot hide that defensive exits still
+    fire (tradermonty preserve-defensive-when-capping; pretrade FAIL / posture /
+    Conc peer). Open / concentration-capped / cash-unreadable stay calm (no
+    cap-speak). Not a gate.
     """
     empty = {
         "ready": False,
@@ -42075,6 +42079,7 @@ def build_next_buy_glance(
         "max_name_pct": None,
         "slots_open": 0,
         "capped_by": "",
+        "defensive_exits_live": False,
     }
     if not isinstance(entry_size, dict):
         return empty
@@ -42127,6 +42132,7 @@ def build_next_buy_glance(
         if mn > 0:
             max_name_pct = mn
     would_eur = 0.0
+    defensive_exits_live = False
     if eur > 0:
         if cash_frac_pct is not None:
             line = f"Next buy ~€{eur:,.0f} · {cash_frac_pct:g}% cash"
@@ -42151,7 +42157,8 @@ def build_next_buy_glance(
             tone = "open"
     elif capped_by == "unreadable":
         # Unreadable cash ≠ empty wallet — never "No new buy" (Overview cash
-        # n/a / Conc cash-gap peer).
+        # n/a / Conc cash-gap peer). Keep calm on exits claim (data gap ≠
+        # buy-block of open lots).
         line = "Next buy n/a · cash unreadable"
         tone = "warn"
     else:
@@ -42183,8 +42190,24 @@ def build_next_buy_glance(
         else:
             line = base
         tone = "warn" if capped_by in {"book_full", "no_cash"} else "flat"
-    # (min-hold-lock / improve-tick peers — truncate was still bare [:95]+…).
-    line = _clip_next_buy_line(line, line_n)
+        # Sizer refuse ≠ freeze: speak TP/SL live so No new buy cannot hide
+        # that defensive exits still fire (pretrade FAIL / posture peer).
+        defensive_exits_live = True
+        if "TP/SL live" not in line:
+            line = f"{line} · TP/SL live"
+    # Reserve the defensive bit before clip so 96-char / thin ceilings keep it
+    # (pretrade FAIL / crypto-slot / min-hold peers).
+    if defensive_exits_live and "TP/SL live" in line:
+        reserve = len(" · TP/SL live")
+        core = line[: -reserve] if line.endswith(" · TP/SL live") else line
+        ceiling = _coerce_next_buy_line_chars(
+            NEXT_BUY_LINE_CHARS if line_n is None else line_n
+        )
+        core = _clip_next_buy_line(core, max(1, ceiling - reserve))
+        line = f"{core} · TP/SL live"
+    else:
+        # (min-hold-lock / improve-tick peers — truncate was still bare [:95]+…).
+        line = _clip_next_buy_line(line, line_n)
     return {
         "ready": True,
         "tone": tone,
@@ -42196,6 +42219,7 @@ def build_next_buy_glance(
         "max_name_pct": max_name_pct,
         "slots_open": slots_open,
         "capped_by": capped_by,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 
