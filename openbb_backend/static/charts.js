@@ -2996,7 +2996,7 @@
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Top-N LLM scope beside charts — rest keep scanner score. Display only.";
+      "Top-N LLM scope beside charts — rest keep scanner score. TP/SL live so LLM drop ≠ exits off. Display only.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

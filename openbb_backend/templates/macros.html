@@ -647,7 +647,7 @@
   heading_id='ai-validate-scope-glance-h',
   link_href='/desk/ops#ops-ai-mode',
   link_label='Ops AI →',
-  sub='AI checks top N only; rest keep scanner score. Validate drops SELL and HOLD·LOW. Display only.'
+  sub='AI checks top N only; rest keep scanner score. Validate drops SELL and HOLD·LOW · TP/SL live so LLM drop ≠ exits off. Display only.'
 ) -%}
 {% set glance = snap.ai_validate_scope_glance if snap.ai_validate_scope_glance is mapping else {} %}
 {% if glance.ready %}

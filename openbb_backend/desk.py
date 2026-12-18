@@ -37087,8 +37087,12 @@ def build_ai_validate_scope_glance(
     """FinRobot / TradingAgents AI top-N scope (display only).
 
     Validate checks top 5; full checks top 10; remainder keeps scanner score
-    without LLM. Validate drops SELL and HOLD·LOW. Not a new gate — mirrors
-    ``intelligent_trader._ai_validate_opportunities`` honesty.
+    without LLM. Validate drops SELL and HOLD·LOW. When the LLM path is on,
+    also speak ``TP/SL live`` so SELL/LOW-HOLD / score<-20 drop cannot hide
+    that defensive exits still fire (tradermonty preserve-defensive-when-capping;
+    breakout LOW-block / entry-slots / promote peer). Off stays calm (no
+    cap-speak). Bit sits early so 96-char / thin clip keeps it. Not a new
+    gate — mirrors ``intelligent_trader._ai_validate_opportunities`` honesty.
     """
     from stock_checker.intelligent_trader import (
         AI_FULL_TOP_N,
@@ -37103,11 +37107,16 @@ def build_ai_validate_scope_glance(
         "ai_mode": "",
         "top_n": 0,
         "rest_unscored": True,
+        "defensive_exits_live": False,
     }
     if not isinstance(runtime, dict):
         return empty
 
     mode = str(runtime.get("ai_mode") or "off").strip().lower() or "off"
+    # LLM entry filter ≠ freeze: speak TP/SL live while validate/full (or
+    # unknown) is on so drop wording cannot hide that defensive exits still
+    # fire (breakout / entry-slots / promote peer). Off stays calm.
+    defensive_exits_live = mode != "off"
     if mode == "off":
         tone = "off"
         top_n = 0
@@ -37118,22 +37127,48 @@ def build_ai_validate_scope_glance(
         top_n = _coerce_ai_validate_top_n(
             AI_VALIDATE_TOP_N, default=AI_VALIDATE_TOP_N
         )
-        line = f"validate · AI top {top_n} · SELL/LOW-HOLD drop · rest pass"
+        line = (
+            f"TP/SL live · validate · AI top {top_n} · "
+            f"SELL/LOW-HOLD drop · rest pass"
+        )
     elif mode == "full":
         tone = "full"
         top_n = _coerce_ai_validate_top_n(AI_FULL_TOP_N, default=AI_FULL_TOP_N)
-        line = f"full · AI top {top_n} · score<-20 drop · rest pass"
+        line = (
+            f"TP/SL live · full · AI top {top_n} · "
+            f"score<-20 drop · rest pass"
+        )
     else:
         tone = "flat"
         top_n = _coerce_ai_validate_top_n(
             AI_VALIDATE_TOP_N, default=AI_VALIDATE_TOP_N
         )
-        line = f"{mode} · AI top {top_n} · rest may pass unscored"
+        line = f"TP/SL live · {mode} · AI top {top_n} · rest may pass unscored"
 
     # FinRobot + tradermonty #700/#655: refuse bool line clip —
     # True→1 invents a one-char strip; False→0 must not wipe
     # (AI-debate / LAYA peers — truncate was still bare [:95]+…).
-    line = _clip_ai_validate_scope_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it
+    # (junk-filter / entry-slots / book-limits peers).
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_ai_validate_scope_line_chars(
+        AI_VALIDATE_SCOPE_LINE_CHARS if line_n is None else line_n
+    )
+    if (
+        defensive_exits_live
+        and ceiling > reserve + 1
+        and "TP/SL live · " in line
+    ):
+        core = line[reserve:]
+        core_ceiling = ceiling - reserve
+        if len(core) > core_ceiling:
+            if core_ceiling <= 1:
+                core = "…"[:core_ceiling]
+            else:
+                core = core[: core_ceiling - 1] + "…"
+        line = f"TP/SL live · {core}"
+    else:
+        line = _clip_ai_validate_scope_line(line, line_n)
     return {
         "ready": True,
         "tone": tone,
@@ -37141,6 +37176,7 @@ def build_ai_validate_scope_glance(
         "ai_mode": mode,
         "top_n": top_n,
         "rest_unscored": True,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 

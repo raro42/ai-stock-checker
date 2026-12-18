@@ -35,6 +35,7 @@ def test_ai_validate_scope_glance_empty() -> None:
     g = build_ai_validate_scope_glance(None)
     assert g["ready"] is False
     assert g["line"] == ""
+    assert g["defensive_exits_live"] is False
 
 
 def test_ai_validate_scope_glance_off() -> None:
@@ -44,6 +45,8 @@ def test_ai_validate_scope_glance_off() -> None:
     assert g["top_n"] == 0
     assert "scanner score only" in g["line"]
     assert "no LLM" in g["line"]
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
 
 
 def test_ai_validate_scope_glance_validate() -> None:
@@ -54,6 +57,9 @@ def test_ai_validate_scope_glance_validate() -> None:
     assert f"top {AI_VALIDATE_TOP_N}" in g["line"]
     assert "SELL/LOW-HOLD drop" in g["line"]
     assert "rest pass" in g["line"]
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
 
 
 def test_ai_validate_scope_glance_full() -> None:
@@ -63,6 +69,26 @@ def test_ai_validate_scope_glance_full() -> None:
     assert g["top_n"] == AI_FULL_TOP_N
     assert f"top {AI_FULL_TOP_N}" in g["line"]
     assert "score<-20" in g["line"]
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
+
+
+def test_ai_validate_scope_glance_preserve_defensive() -> None:
+    """LLM drop ≠ freeze — speak TP/SL live (tradermonty peer). Off stays calm."""
+    validate = build_ai_validate_scope_glance({"ai_mode": "validate"})
+    assert validate["defensive_exits_live"] is True
+    assert validate["line"].startswith("TP/SL live")
+    thin = build_ai_validate_scope_glance({"ai_mode": "validate"}, line_n=20)
+    assert thin["defensive_exits_live"] is True
+    assert thin["line"].startswith("TP/SL live")
+    assert len(thin["line"]) == 20
+    full = build_ai_validate_scope_glance({"ai_mode": "full"})
+    assert full["defensive_exits_live"] is True
+    assert full["line"].startswith("TP/SL live")
+    off = build_ai_validate_scope_glance({"ai_mode": "off"})
+    assert off["defensive_exits_live"] is False
+    assert "TP/SL" not in off["line"]
 
 
 def test_clip_ai_validate_scope_line_refuses_bool_ceiling() -> None:
@@ -98,6 +124,7 @@ def test_ai_validate_scope_glance_refuses_bool_line_ceiling() -> None:
     )
     assert len(g_short["line"]) == 12
     assert g_short["line"].endswith("…")
+    assert g_short["line"].startswith("TP/SL live")
 
 
 def test_ai_validate_scope_glance_in_snapshot(tmp_path) -> None:
@@ -130,6 +157,8 @@ def test_ai_validate_scope_glance_in_chart_payload(tmp_path) -> None:
     assert g["ready"] is True
     assert g["tone"] == "full"
     assert f"top {AI_FULL_TOP_N}" in g["line"]
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
 
 
 def test_ai_validate_scope_parity_templates() -> None:
