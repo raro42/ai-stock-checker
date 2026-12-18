@@ -38064,7 +38064,11 @@ def build_loop_cadence_glance(
     Book-limits covers slots/hold/fees. This line shows scan vs trade sleep
     against product floors (≥15m / ≥5m). RyanJHamby / MonsterDeveloper
     screeners advertise schedule — we surface ours so friends do not assume
-    a hot tick. Not a new entry gate.
+    a hot tick. Always speak ``TP/SL live`` when the strip is ready so
+    scan/trade sleep cannot hide that defensive exits still fire on the
+    trade check (tradermonty preserve-defensive-when-capping; book-limits /
+    min-hold peer). Empty / unreadable knobs stay calm (no cap-speak). Bit
+    sits early so 96-char / thin clip keeps it. Not a new entry gate.
     """
     empty: dict[str, Any] = {
         "ready": False,
@@ -38075,6 +38079,7 @@ def build_loop_cadence_glance(
         "scan_floor_min": LOOP_CADENCE_SCAN_FLOOR_MIN,
         "trade_floor_min": LOOP_CADENCE_TRADE_FLOOR_MIN,
         "below_floor": False,
+        "defensive_exits_live": False,
     }
     if not isinstance(runtime, dict):
         return empty
@@ -38107,14 +38112,35 @@ def build_loop_cadence_glance(
     )
     if below:
         tone = "warn"
-        line = f"scan {scan_m}m · trade {trade_m}m · below {floor_bit}"
+        core = f"scan {scan_m}m · trade {trade_m}m · below {floor_bit}"
     else:
         tone = "ok"
-        line = f"scan {scan_m}m · trade {trade_m}m · {floor_bit}"
+        core = f"scan {scan_m}m · trade {trade_m}m · {floor_bit}"
+    # Scan/trade sleep ≠ freeze: speak TP/SL live early so 15m scan /
+    # 5m trade wording cannot hide that defensive exits still fire
+    # (book-limits / min-hold / session peer).
+    defensive_exits_live = True
+    line = f"TP/SL live · {core}"
     # FinRobot + tradermonty #700/#655: refuse bool line clip —
     # True→1 invents a one-char strip; False→0 must not wipe
     # (daily-loss / post-SL peers — truncate was still bare [:95]+…).
-    line = _clip_loop_cadence_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it (book-limits /
+    # junk-filter / min-hold peers).
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_loop_cadence_line_chars(
+        LOOP_CADENCE_LINE_CHARS if line_n is None else line_n
+    )
+    if ceiling > reserve + 1 and "TP/SL live · " in line:
+        core = line[reserve:]
+        core_ceiling = ceiling - reserve
+        if len(core) > core_ceiling:
+            if core_ceiling <= 1:
+                core = "…"[:core_ceiling]
+            else:
+                core = core[: core_ceiling - 1] + "…"
+        line = f"TP/SL live · {core}"
+    else:
+        line = _clip_loop_cadence_line(line, line_n)
     return {
         "ready": True,
         "tone": tone,
@@ -38124,6 +38150,7 @@ def build_loop_cadence_glance(
         "scan_floor_min": LOOP_CADENCE_SCAN_FLOOR_MIN,
         "trade_floor_min": LOOP_CADENCE_TRADE_FLOOR_MIN,
         "below_floor": below,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 

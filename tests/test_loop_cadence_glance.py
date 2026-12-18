@@ -15,9 +15,16 @@ from openbb_backend.desk import (
 
 
 def test_loop_cadence_glance_empty() -> None:
-    assert build_loop_cadence_glance(None)["ready"] is False
+    empty = build_loop_cadence_glance(None)
+    assert empty["ready"] is False
+    assert empty["defensive_exits_live"] is False
     assert build_loop_cadence_glance({})["ready"] is False
+    assert build_loop_cadence_glance({})["defensive_exits_live"] is False
     assert build_loop_cadence_glance({"scan_interval_min": 15})["ready"] is False
+    assert (
+        build_loop_cadence_glance({"scan_interval_min": 15})["defensive_exits_live"]
+        is False
+    )
 
 
 def test_loop_cadence_glance_refuses_bool_intervals() -> None:
@@ -53,10 +60,14 @@ def test_loop_cadence_glance_ok() -> None:
     assert g["trade_min"] == 5
     assert g["scan_floor_min"] == LOOP_CADENCE_SCAN_FLOOR_MIN
     assert g["trade_floor_min"] == LOOP_CADENCE_TRADE_FLOOR_MIN
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
     assert "scan 15m" in g["line"]
     assert "trade 5m" in g["line"]
     assert "floors ≥15m/≥5m" in g["line"]
     assert "below" not in g["line"]
+    assert len(g["line"]) <= LOOP_CADENCE_LINE_CHARS
 
 
 def test_loop_cadence_glance_below_scan_floor() -> None:
@@ -66,6 +77,8 @@ def test_loop_cadence_glance_below_scan_floor() -> None:
     assert g["ready"] is True
     assert g["tone"] == "warn"
     assert g["below_floor"] is True
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert "below floors" in g["line"]
 
 
@@ -76,6 +89,8 @@ def test_loop_cadence_glance_below_trade_floor() -> None:
     assert g["ready"] is True
     assert g["tone"] == "warn"
     assert g["below_floor"] is True
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert "trade 1m" in g["line"]
 
 
@@ -90,6 +105,8 @@ def test_loop_cadence_glance_in_snapshot(tmp_path) -> None:
     g = snap["loop_cadence_glance"]
     assert g["ready"] is True
     assert g["tone"] == "ok"
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert "scan 15m" in g["line"]
     assert "trade 5m" in g["line"]
 
@@ -104,6 +121,8 @@ def test_loop_cadence_glance_in_chart_payload(tmp_path) -> None:
     g = load_chart_payload(tmp_path)["loop_cadence_glance"]
     assert g["ready"] is True
     assert g["tone"] == "ok"
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert "scan 15m" in g["line"]
     assert "trade 5m" in g["line"]
 
@@ -135,4 +154,23 @@ def test_loop_cadence_glance_refuses_bool_line_ceiling() -> None:
     assert g_bool["line"] == g["line"]
     assert g_false["line"] == g["line"]
     assert len(g["line"]) <= LOOP_CADENCE_LINE_CHARS
+    assert g["line"].startswith("TP/SL live")
     assert "scan 15m" in g["line"]
+    g_short = build_loop_cadence_glance(rt, line_n=20)
+    assert len(g_short["line"]) == 20
+    assert g_short["line"].endswith("…")
+    assert g_short["line"].startswith("TP/SL live")
+
+
+def test_loop_cadence_glance_preserve_defensive() -> None:
+    """Scan/trade sleep ≠ freeze — speak TP/SL live (tradermonty peer)."""
+    rt = {"scan_interval_min": 15, "trade_interval_min": 5}
+    g = build_loop_cadence_glance(rt)
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
+    thin = build_loop_cadence_glance(rt, line_n=20)
+    assert thin["defensive_exits_live"] is True
+    assert thin["line"].startswith("TP/SL live")
+    assert len(thin["line"]) == 20
