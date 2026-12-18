@@ -721,14 +721,14 @@ def test_realized_thin_when_some_sell_pnl_unreadable(tmp_path: Path) -> None:
     assert fb.get("realized_unreadable_vs_readable_delta_lead") == ""
     # 0pp thin → no lead → size silent.
     assert fb.get("realized_unreadable_vs_readable_delta_lead_size") is None
-    assert (
-        "vs €5.50 P&L · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
-        in str(fb.get("line") or "")
-    )
+    line = str(fb.get("line") or "")
+    assert "vs €5.50 P&L" in line
+    assert "thin · 1 unreadable" in line
+    assert "fees>P&L" in line
+    assert "TP/SL live" in line
+    assert fb.get("defensive_exits_live") is True
     # Fee-burn line may clip lean/Δ — Overview realized_bit + meta still speak.
-    assert str(fb.get("line") or "").endswith("…") or (
-        "unreadable vs readable clash" in str(fb.get("line") or "")
-    )
+    assert line.endswith("…") or ("unreadable vs readable clash" in line)
 
 
 def test_fees_of_start_euro_beside_pct(tmp_path: Path) -> None:

@@ -1272,10 +1272,11 @@ def test_chart_fee_burn_glance_realized_thin_unreadable(
     )
     assert glance["realized_unreadable_vs_readable_delta_lead"] == ""
     assert glance["realized_unreadable_vs_readable_delta_lead_size"] is None
-    assert (
-        "vs €5.50 P&L · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
-        in glance["line"]
-    )
+    assert "vs €5.50 P&L" in glance["line"]
+    assert "thin · 1 unreadable" in glance["line"]
+    assert "fees>P&L" in glance["line"]
+    assert "TP/SL live" in glance["line"]
+    assert glance.get("defensive_exits_live") is True
     # Lean/Δ may clip under FEE_BURN_LINE_CHARS — meta still speaks.
     assert glance["line"].endswith("…") or (
         "unreadable vs readable clash" in glance["line"]

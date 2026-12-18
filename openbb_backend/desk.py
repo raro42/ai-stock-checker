@@ -39348,7 +39348,11 @@ def build_fee_burn_glance(
     Overview strip shows raw fees; this line adds % of start, the euro warn
     ceiling / remaining headroom (daily-loss peer), and when known fees vs
     realized sell P&L so friends see churn eat edge before the 2% pretrade
-    WARN. When some sells lack finite P&L, append
+    WARN. When high (≥threshold start or fees > realized), also speak
+    ``TP/SL live`` so fee-drag warn cannot hide that defensive exits still
+    fire (tradermonty preserve-defensive-when-capping; Conc / daily-loss /
+    posture peer). Quiet / n/a stay calm (no cap-speak). When some sells
+    lack finite P&L, append
     `` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …][ · lean]``
     on the vs bit (Overview Realized / OpenBB markdown peer — partial € sum
     ≠ calm full closed book; absolute K alone hid ownership; unreadable%
@@ -39371,6 +39375,7 @@ def build_fee_burn_glance(
         "headroom_eur": None,
         "headroom_pp": None,
         "high": False,
+        "defensive_exits_live": False,
         "realized": None,
         "fees_gt_realized": False,
         "realized_unreadable": 0,
@@ -39424,6 +39429,7 @@ def build_fee_burn_glance(
             "headroom_eur": None,
             "headroom_pp": None,
             "high": False,
+            "defensive_exits_live": False,
             "realized": None,
             "fees_gt_realized": False,
             "realized_unreadable": 0,
@@ -39460,6 +39466,7 @@ def build_fee_burn_glance(
             "headroom_eur": None,
             "headroom_pp": None,
             "high": False,
+            "defensive_exits_live": False,
             "realized": None,
             "fees_gt_realized": False,
             "realized_unreadable": 0,
@@ -39582,17 +39589,26 @@ def build_fee_burn_glance(
         if realized_v is not None
         else ""
     )
+    # Fee-drag high ≠ freeze: speak status + TP/SL live early (right after
+    # fees €) so high / fees>P&L cannot hide that defensive exits still fire
+    # and 96-char / thin clip keeps both bits (equity-hours / stuck peer;
+    # Conc / daily-loss preserve-defensive). Quiet stays calm (status only
+    # at end; no cap-speak).
+    defensive_exits_live = bool(high)
+    if high:
+        head = f"€{fee_v:,.2f} fees · {status} · TP/SL live"
+    else:
+        head = f"€{fee_v:,.2f} fees"
     if over_thr:
-        line = (
-            f"€{fee_v:,.2f} fees · {burn_pct:.1f}% start{vs_bit} · "
-            f"≥ {warn_bit} · {status}"
-        )
+        line = f"{head} · {burn_pct:.1f}% start{vs_bit} · ≥ {warn_bit}"
     else:
         hr_pp = f"{headroom_pp:.1f}".rstrip("0").rstrip(".")
         line = (
-            f"€{fee_v:,.2f} fees · {burn_pct:.1f}% start{vs_bit} · "
-            f"warn {warn_bit} · €{headroom_eur:,.0f} · {hr_pp}pp left · {status}"
+            f"{head} · {burn_pct:.1f}% start{vs_bit} · "
+            f"warn {warn_bit} · €{headroom_eur:,.0f} · {hr_pp}pp left"
         )
+        if not high:
+            line = f"{line} · {status}"
     # FinRobot + tradermonty #700/#655: refuse bool line clip —
     # True→1 invents a one-char strip; False→0 must not wipe
     # (loop-cadence / daily-loss peers — truncate was still bare [:95]+…).
@@ -39636,6 +39652,7 @@ def build_fee_burn_glance(
         "headroom_eur": round(headroom_eur, 2),
         "headroom_pp": round(headroom_pp, 1),
         "high": high,
+        "defensive_exits_live": defensive_exits_live,
         "realized": realized_v,
         "fees_gt_realized": fees_gt,
         "realized_unreadable": realized_unreadable,

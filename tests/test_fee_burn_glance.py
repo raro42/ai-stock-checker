@@ -13,14 +13,18 @@ from openbb_backend.desk import (
 
 
 def test_fee_burn_glance_empty() -> None:
-    assert build_fee_burn_glance(None, None)["ready"] is False
+    empty = build_fee_burn_glance(None, None)
+    assert empty["ready"] is False
+    assert empty["defensive_exits_live"] is False
     assert build_fee_burn_glance(0, 10_000)["ready"] is False
     assert build_fee_burn_glance(-1, 10_000)["ready"] is False
     # Known fees + bad start → warn start n/a (not silent empty).
     g0 = build_fee_burn_glance(50, 0)
     assert g0["ready"] is True
     assert g0["tone"] == "warn"
+    assert g0["defensive_exits_live"] is False
     assert "start n/a" in g0["line"]
+    assert "TP/SL" not in g0["line"]
 
 
 def test_fee_burn_glance_warn_when_fees_unreadable() -> None:
@@ -76,6 +80,8 @@ def test_fee_burn_glance_refuses_bool_fees_capital_realized() -> None:
     assert g3["ready"] is True
     assert g3["high"] is True
     assert g3["tone"] == "warn"
+    assert g3["defensive_exits_live"] is True
+    assert "TP/SL live" in g3["line"]
 
 
 def test_fee_burn_glance_quiet() -> None:
@@ -83,6 +89,7 @@ def test_fee_burn_glance_quiet() -> None:
     assert g["ready"] is True
     assert g["tone"] == "quiet"
     assert g["high"] is False
+    assert g["defensive_exits_live"] is False
     assert g["fees_gt_realized"] is False
     assert g["limit_eur"] == 200.0
     assert g["headroom_eur"] == 150.0
@@ -94,6 +101,7 @@ def test_fee_burn_glance_quiet() -> None:
     assert "€150 · 1.5pp left" in g["line"]
     assert "quiet" in g["line"]
     assert "P&L" not in g["line"]
+    assert "TP/SL" not in g["line"]
 
 
 def test_fee_burn_glance_warn() -> None:
@@ -101,12 +109,38 @@ def test_fee_burn_glance_warn() -> None:
     assert g["ready"] is True
     assert g["tone"] == "warn"
     assert g["high"] is True
+    assert g["defensive_exits_live"] is True
     assert g["limit_eur"] == 200.0
     assert g["headroom_eur"] == 0.0
     assert g["headroom_pp"] == 0.0
     assert "2.5%" in g["line"]
     assert "≥ €200 · 2%" in g["line"] or ">= €200 · 2%" in g["line"]
+    assert g["line"].startswith("€250.00 fees · high · TP/SL live")
+    assert "TP/SL live" in g["line"]
+    assert g["line"].count("TP/SL live") == 1
+
+
+def test_fee_burn_glance_high_preserve_defensive() -> None:
+    """Fee-drag high ≠ freeze — speak TP/SL live (tradermonty / Conc peer)."""
+    g = build_fee_burn_glance(250.0, 10_000.0)
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
+    calm = build_fee_burn_glance(50.0, 10_000.0)
+    assert calm["defensive_exits_live"] is False
+    assert "TP/SL" not in calm["line"]
+    na = build_fee_burn_glance(None, 10_000.0)
+    assert na["defensive_exits_live"] is False
+    assert "TP/SL" not in na["line"]
+
+
+def test_fee_burn_glance_high_clip_keeps_tp_sl() -> None:
+    """Thin / 96-char ceilings must keep early status + TP/SL live."""
+    g = build_fee_burn_glance(250.0, 10_000.0, line_n=40)
+    assert g["defensive_exits_live"] is True
     assert "high" in g["line"]
+    assert "TP/SL live" in g["line"]
+    assert g["line"].startswith("€250.00 fees · high · TP/SL live")
+    assert len(g["line"]) <= 40
 
 
 def test_fee_burn_glance_threshold_edge() -> None:
@@ -114,6 +148,8 @@ def test_fee_burn_glance_threshold_edge() -> None:
     assert g["ready"] is True
     assert g["high"] is True
     assert g["tone"] == "warn"
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
     assert g["limit_eur"] == 200.0
     assert g["headroom_eur"] == 0.0
 
@@ -123,12 +159,14 @@ def test_fee_burn_glance_vs_realized_quiet() -> None:
     assert g["ready"] is True
     assert g["tone"] == "quiet"
     assert g["high"] is False
+    assert g["defensive_exits_live"] is False
     assert g["fees_gt_realized"] is False
     assert g["realized"] == 120.0
     assert g["headroom_eur"] == 150.0
     assert "vs €120.00 P&L" in g["line"]
     assert "warn €200 · 2%" in g["line"]
     assert "quiet" in g["line"]
+    assert "TP/SL" not in g["line"]
 
 
 def test_fee_burn_glance_fees_eat_realized() -> None:
@@ -137,6 +175,7 @@ def test_fee_burn_glance_fees_eat_realized() -> None:
     assert g["ready"] is True
     assert g["tone"] == "warn"
     assert g["high"] is True
+    assert g["defensive_exits_live"] is True
     assert g["fees_gt_realized"] is True
     assert g["limit_eur"] == 200.0
     assert g["headroom_eur"] == 120.0
@@ -144,7 +183,12 @@ def test_fee_burn_glance_fees_eat_realized() -> None:
     assert "fees>P&L" in g["line"]
     assert "vs €40.00 P&L" in g["line"]
     assert "warn €200 · 2%" in g["line"]
-    assert "€120 · 1.2pp left" in g["line"]
+    assert "€120" in g["line"]
+    assert g["line"].startswith("€80.00 fees · fees>P&L · TP/SL live")
+    assert "TP/SL live" in g["line"]
+    # Headroom pp may clip under FEE_BURN_LINE_CHARS after early TP/SL.
+    assert g["headroom_pp"] == 1.2
+    assert g["headroom_eur"] == 120.0
 
 
 def test_fee_burn_glance_fees_vs_zero_realized_after_sells() -> None:
@@ -152,7 +196,9 @@ def test_fee_burn_glance_fees_vs_zero_realized_after_sells() -> None:
     g = build_fee_burn_glance(50.0, 10_000.0, realized_pnl=0.0)
     assert g["fees_gt_realized"] is True
     assert g["tone"] == "warn"
+    assert g["defensive_exits_live"] is True
     assert "fees>P&L" in g["line"]
+    assert "TP/SL live" in g["line"]
     assert g["headroom_eur"] == 150.0
 
 
@@ -195,10 +241,11 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     assert (
         g["realized_unreadable_vs_readable_delta_lead_size_quieter_pct"] is None
     )
-    assert (
-        "vs €5.50 P&L · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
-        in g["line"]
-    )
+    assert "vs €5.50 P&L" in g["line"]
+    assert "thin · 1 unreadable" in g["line"]
+    assert g["defensive_exits_live"] is True
+    assert "fees>P&L" in g["line"]
+    assert "TP/SL live" in g["line"]
     # Lean/Δ may clip under FEE_BURN_LINE_CHARS — meta still speaks.
     assert g["line"].endswith("…") or "unreadable vs readable clash" in g["line"]
     # Quiet unreadable + strong readable (1 of 5 = 20% / 80%).
@@ -239,9 +286,12 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
         qshare["realized_unreadable_vs_readable_delta_lead_size_quieter_pct"]
         == 20.0
     )
-    # Line may clip under FEE_BURN_LINE_CHARS — meta + prefix still speak.
-    assert "· quiet · 20% · vs 4 readable" in qshare["line"]
-    assert qshare["line"].endswith("…") or "strong · 80%" in qshare["line"]
+    # Line may clip under FEE_BURN_LINE_CHARS after early TP/SL — meta speaks.
+    assert "thin · 1 unreadable" in qshare["line"]
+    assert "fees>P&L" in qshare["line"]
+    assert "TP/SL live" in qshare["line"]
+    assert qshare["defensive_exits_live"] is True
+    assert qshare["line"].endswith("…") or "quiet · 20%" in qshare["line"]
     # Adverse align · hot|thin + wide Δ warns.
     hot = build_fee_burn_glance(
         50.0,
