@@ -3720,7 +3720,7 @@
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Gate params beside charts — SMA / RS≥SPY×/BTC (equity cross-market + crypto Binance) / scan A/D mins; fail-open. Display only.";
+      "Gate params beside charts — SMA / RS≥SPY×/BTC (equity cross-market + crypto Binance) / scan A/D mins; soft-on speaks TP/SL live; fail-open. Display only.";
     if (glance.rs_equity_cross_market_bit || glance.rs_dual_ladder_bit) {
       line.title =
         String(glance.stock_benchmark_identity || "SPY · ETF proxy · not ^GSPC") +

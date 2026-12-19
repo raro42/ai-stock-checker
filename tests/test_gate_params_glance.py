@@ -48,7 +48,7 @@ def test_coerce_gate_params_line_chars_refuses_bool() -> None:
 
 def test_clip_gate_params_line_refuses_bool_ceiling() -> None:
     """True→1 must not invent line[:True]; False must not wipe via [:False]."""
-    long = "x" * 120
+    long = "x" * 160
     assert len(long) > GATE_PARAMS_LINE_CHARS
     default = _clip_gate_params_line(long)
     assert len(default) == GATE_PARAMS_LINE_CHARS
@@ -62,6 +62,10 @@ def test_clip_gate_params_line_refuses_bool_ceiling() -> None:
     assert len(thin) == 12
 
 
+_SOFT_ON = {"regime_gate": True, "rs_gate": True, "breadth_gate": True}
+_SOFT_OFF = {"regime_gate": False, "rs_gate": False, "breadth_gate": False}
+
+
 def test_gate_params_glance_refuses_bool_line_ceiling() -> None:
     """line_n=True must not invent a one-char strip; False must not wipe."""
     g = build_gate_params_glance()
@@ -73,6 +77,11 @@ def test_gate_params_glance_refuses_bool_line_ceiling() -> None:
     g_short = build_gate_params_glance(line_n=12)
     assert len(g_short["line"]) == 12
     assert g_short["line"].endswith("…")
+    g_on = build_gate_params_glance(_SOFT_ON)
+    g_on_bool = build_gate_params_glance(_SOFT_ON, line_n=True)
+    assert g_on_bool["line"] == g_on["line"]
+    assert g_on["line"].startswith("TP/SL live")
+    assert len(g_on["line"]) <= GATE_PARAMS_LINE_CHARS
 
 
 def test_gate_params_glance_line() -> None:
@@ -80,6 +89,8 @@ def test_gate_params_glance_line() -> None:
     assert g["ready"] is True
     assert g["tone"] == "params"
     assert g["fail_open"] is True
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
     assert g["stock_benchmark"] == STOCK_BENCHMARK
     assert g["stock_benchmark_kind"] == STOCK_BENCHMARK_KIND
     assert g["stock_benchmark_not"] == STOCK_BENCHMARK_NOT
@@ -111,6 +122,31 @@ def test_gate_params_glance_line() -> None:
     assert "fail-open" in g["line"]
 
 
+def test_gate_params_glance_preserve_defensive() -> None:
+    """Soft knob floors ≠ freeze — speak TP/SL live (gate-roles peer). Off stays calm."""
+    on = build_gate_params_glance(_SOFT_ON)
+    assert on["defensive_exits_live"] is True
+    assert on["line"].startswith("TP/SL live")
+    assert on["line"].count("TP/SL live") == 1
+    assert f"{STOCK_BENCHMARK}·ETF≥SMA{STOCK_SMA_PERIOD}" in on["line"]
+    assert "fail-open" in on["line"]
+    thin = build_gate_params_glance(_SOFT_ON, line_n=20)
+    assert thin["defensive_exits_live"] is True
+    assert thin["line"].startswith("TP/SL live")
+    assert len(thin["line"]) == 20
+    mixed = build_gate_params_glance(
+        {"regime_gate": False, "rs_gate": False, "breadth_gate": True}
+    )
+    assert mixed["defensive_exits_live"] is True
+    assert mixed["line"].startswith("TP/SL live")
+    off = build_gate_params_glance(_SOFT_OFF)
+    assert off["defensive_exits_live"] is False
+    assert "TP/SL" not in off["line"]
+    missing = build_gate_params_glance(None)
+    assert missing["defensive_exits_live"] is False
+    assert "TP/SL" not in missing["line"]
+
+
 def test_gate_params_glance_gap_env_override(monkeypatch) -> None:
     """Non-default RS_ANCHOR_MAX_MISS speaks gap≤N% · env (xang1234 #539)."""
     monkeypatch.setenv("RS_ANCHOR_MAX_MISS", "0.4")
@@ -138,6 +174,13 @@ def test_gate_params_glance_in_snapshot(tmp_path) -> None:
     assert g["tone"] == "params"
     assert "SMA200" in g["line"]
     assert "fail-open" in g["line"]
+    roles = snap["gate_roles_glance"]
+    if roles.get("regime") or roles.get("rs") or roles.get("breadth"):
+        assert g["defensive_exits_live"] is True
+        assert g["line"].startswith("TP/SL live")
+    else:
+        assert g["defensive_exits_live"] is False
+        assert "TP/SL" not in g["line"]
 
 
 def test_gate_params_glance_in_chart_payload(tmp_path) -> None:
@@ -147,10 +190,18 @@ def test_gate_params_glance_in_chart_payload(tmp_path) -> None:
         encoding="utf-8",
     )
     (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
-    g = load_chart_payload(tmp_path)["gate_params_glance"]
+    payload = load_chart_payload(tmp_path)
+    g = payload["gate_params_glance"]
     assert g["ready"] is True
     assert g["rs_lookback"] == DEFAULT_RS_LOOKBACK
     assert "A/D≥" in g["line"]
+    roles = payload["gate_roles_glance"]
+    if roles.get("regime") or roles.get("rs") or roles.get("breadth"):
+        assert g["defensive_exits_live"] is True
+        assert g["line"].startswith("TP/SL live")
+    else:
+        assert g["defensive_exits_live"] is False
+        assert "TP/SL" not in g["line"]
 
 
 def test_gate_params_parity_templates() -> None:

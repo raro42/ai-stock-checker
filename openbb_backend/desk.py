@@ -33349,8 +33349,9 @@ def build_promote_contract_glance(
 
 
 # Gate-params glance line ceiling — bare ``line[:95]+…`` lied when bool
-# (universe-discovery / promote-contract clip peers).
-GATE_PARAMS_LINE_CHARS = 96
+# (universe-discovery / promote-contract clip peers). 128 fits TP/SL live +
+# SMA / RS / A/D knobs (AI-mode clip peer).
+GATE_PARAMS_LINE_CHARS = 128
 
 
 def _coerce_gate_params_line_chars(
@@ -33384,7 +33385,11 @@ def _clip_gate_params_line(text: object, n: object = None) -> str:
     return s[: ceiling - 1] + "…"
 
 
-def build_gate_params_glance(*, line_n: object = None) -> dict[str, Any]:
+def build_gate_params_glance(
+    runtime: dict[str, Any] | None = None,
+    *,
+    line_n: object = None,
+) -> dict[str, Any]:
     """Soft-gate numeric thresholds (RyanJHamby / xang1234; display only).
 
     Complements ``build_gate_roles_glance``: roles say *what* each gate is;
@@ -33392,7 +33397,13 @@ def build_gate_params_glance(*, line_n: object = None) -> dict[str, Any]:
     Fail-open on short bars stays. When ``RS_ANCHOR_MAX_MISS`` env sets a
     non-default gap ceiling, speak ``gap≤N% · env`` so a looser/tighter
     override is not mistaken for the 25% default (xang1234 #539 clamp +
-    config-precedence env honesty). Not a new gate.
+    config-precedence env honesty). When any soft gate is on, also speak
+    ``TP/SL live`` so SMA / RS / A/D floors cannot hide that defensive
+    exits still fire (tradermonty preserve-defensive-when-capping;
+    gate-roles / entry-gates peer). All soft gates off stays calm (no
+    cap-speak; promote-on covered by promote_contract). Missing runtime
+    stays calm — knobs still speak. Bit sits early so 128-char / thin
+    clip keeps it. Not a new gate.
     """
     from stock_checker.market_regime import (
         CRYPTO_BENCHMARK,
@@ -33440,15 +33451,49 @@ def build_gate_params_glance(*, line_n: object = None) -> dict[str, Any]:
         f"{RS_DUAL_LADDER_BIT} {lookback}d · {gap_bit} · "
         f"A/D≥{adv_pct} · ≥{leaders} leader · fail-open"
     )
+    # Soft knob floors ≠ freeze: speak TP/SL live while any soft gate
+    # is on so SMA / RS / A/D wording cannot hide that defensive exits
+    # still fire (gate-roles / entry-gates peer). All off / missing
+    # runtime stays calm.
+    defensive_exits_live = False
+    if isinstance(runtime, dict):
+        defensive_exits_live = bool(
+            runtime.get("regime_gate")
+            or runtime.get("rs_gate")
+            or runtime.get("breadth_gate")
+        )
+    if defensive_exits_live:
+        line = f"TP/SL live · {line}"
     # True→1 must not invent a one-char Params strip via line[:True]
     # (universe-discovery / promote-contract peers — truncate was still bare [:95]+…).
-    line = _clip_gate_params_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it
+    # (gate-roles / entry-gates peers).
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_gate_params_line_chars(
+        GATE_PARAMS_LINE_CHARS if line_n is None else line_n
+    )
+    if (
+        defensive_exits_live
+        and ceiling > reserve + 1
+        and "TP/SL live · " in line
+    ):
+        core = line[reserve:]
+        core_ceiling = ceiling - reserve
+        if len(core) > core_ceiling:
+            if core_ceiling <= 1:
+                core = "…"[:core_ceiling]
+            else:
+                core = core[: core_ceiling - 1] + "…"
+        line = f"TP/SL live · {core}"
+    else:
+        line = _clip_gate_params_line(line, line_n)
     identity = stock_benchmark_identity()
     crypto_ident = crypto_benchmark_identity()
     return {
         "ready": True,
         "tone": "params",
         "line": line,
+        "defensive_exits_live": defensive_exits_live,
         "stock_benchmark": STOCK_BENCHMARK,
         "stock_benchmark_kind": STOCK_BENCHMARK_KIND,
         "stock_benchmark_not": STOCK_BENCHMARK_NOT,
@@ -50814,7 +50859,7 @@ def load_desk_snapshot(
         "entry_slots_glance": build_entry_slots_glance(),
         "promote_contract_glance": build_promote_contract_glance(runtime),
         "gate_roles_glance": build_gate_roles_glance(runtime),
-        "gate_params_glance": build_gate_params_glance(),
+        "gate_params_glance": build_gate_params_glance(runtime),
         "book_limits_glance": build_book_limits_glance(runtime),
         "rebuy_cooldown_glance": build_rebuy_cooldown_glance(
             exit_times_raw,

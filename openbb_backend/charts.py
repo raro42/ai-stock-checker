@@ -4169,6 +4169,21 @@ def _gate_roles_glance_from_config(data_dir: Path) -> dict[str, Any]:
     )
 
 
+def _gate_params_glance_from_config(data_dir: Path) -> dict[str, Any]:
+    """Soft-gate numeric knobs from Ops file (gate-roles peer; display only)."""
+    from openbb_backend.desk import build_gate_params_glance
+    from stock_checker.trader_config import load_trader_config
+
+    cfg = load_trader_config(data_dir)
+    return build_gate_params_glance(
+        {
+            "regime_gate": bool(cfg.get("regime_gate", True)),
+            "rs_gate": bool(cfg.get("rs_gate", True)),
+            "breadth_gate": bool(cfg.get("breadth_gate", True)),
+        }
+    )
+
+
 def _crypto_policy_glance_from_portfolio(
     portfolio: dict[str, Any],
     *,
@@ -4580,7 +4595,6 @@ def load_chart_payload(
         build_stale_rotation_glance,
         build_laya_glance,
         build_ai_debate_glance,
-        build_gate_params_glance,
         build_universe_discovery_glance,
         build_atr_display_glance,
         build_entry_slots_glance,
@@ -4723,7 +4737,7 @@ def load_chart_payload(
         "entry_slots_glance": build_entry_slots_glance(),
         "promote_contract_glance": _promote_contract_glance_from_config(root),
         "gate_roles_glance": _gate_roles_glance_from_config(root),
-        "gate_params_glance": build_gate_params_glance(),
+        "gate_params_glance": _gate_params_glance_from_config(root),
         "book_limits_glance": _book_limits_glance_from_config(root),
         "rebuy_cooldown_glance": _rebuy_cooldown_glance_from_data(
             ledger, shared_dir=root
