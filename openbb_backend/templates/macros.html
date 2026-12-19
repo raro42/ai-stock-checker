@@ -1311,7 +1311,7 @@
   heading_id='fee-allowance-glance-h',
   link_href='/desk/ops#ops-fee-preset',
   link_label='Ops fees →',
-  sub='Free monthly legs before paid fills — Revolut-like paper. Crypto fee schedules not modeled. Not a gate.'
+  sub='Free monthly legs before paid fills — Revolut-like paper. Spent / no free legs speaks TP/SL live (quota gone ≠ exits off). Crypto fee schedules not modeled. Not a gate.'
 ) -%}
 {% set glance = snap.fee_allowance_glance if snap.fee_allowance_glance is mapping else {} %}
 {% if glance.ready %}

@@ -13,11 +13,15 @@ from openbb_backend.desk import (
 
 
 def test_fee_allowance_glance_empty() -> None:
-    assert build_fee_allowance_glance(None)["ready"] is False
+    missing = build_fee_allowance_glance(None)
+    assert missing["ready"] is False
+    assert missing["defensive_exits_live"] is False
     g = build_fee_allowance_glance({})
     assert g["ready"] is True
     assert g["tone"] == "none"
     assert g["crypto_modeled"] is False
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert "crypto fees not modeled" in g["line"]
     # Empty runtime still defaults Revolut Std paid schedule (coerce_fee_preset).
     assert g["paid_min_eur"] == 1.0
@@ -41,6 +45,8 @@ def test_fee_allowance_glance_refuses_bool_counts() -> None:
     assert g["free_legs"] == 0
     assert g["remaining"] == 0
     assert g["used"] == 0
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert "no free legs" in g["line"]
     assert "≥€1 · 0.25%" in g["line"]
 
@@ -61,6 +67,8 @@ def test_fee_allowance_glance_open() -> None:
     assert g["free_legs"] == 1
     assert g["paid_min_eur"] == 1.0
     assert g["paid_rate_pct"] == 0.25
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
     assert "1/1 free left" in g["line"]
     assert "2026-09" in g["line"]
     assert "then ≥€1 · 0.25%" in g["line"]
@@ -83,6 +91,9 @@ def test_fee_allowance_glance_spent() -> None:
     assert g["remaining"] == 0
     assert g["paid_min_eur"] == 1.0
     assert g["paid_rate_pct"] == 0.25
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
     assert "0/3 free left" in g["line"]
     # Spent must speak paid €·% — bare "paid legs" hid the schedule.
     assert "then paid ≥€1 · 0.25%" in g["line"]
@@ -115,6 +126,8 @@ def test_fee_allowance_glance_spot_like_no_floor() -> None:
         }
     )
     assert g["tone"] == "none"
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert g["paid_min_eur"] == 0.0
     assert g["paid_rate_pct"] == 0.1
     assert "≥€" not in g["line"]
@@ -169,6 +182,8 @@ def test_fee_allowance_glance_derives_remaining() -> None:
     assert g["ready"] is True
     assert g["tone"] == "open"
     assert g["remaining"] == 8
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
     assert "8/10 free left" in g["line"]
     assert "then ≥€1 · 0.12%" in g["line"]
 
@@ -236,3 +251,56 @@ def test_fee_allowance_glance_refuses_bool_line_ceiling() -> None:
     assert g_false["line"] == g["line"]
     assert len(g["line"]) <= FEE_ALLOWANCE_LINE_CHARS
     assert "1/1 free left" in g["line"]
+    assert g["defensive_exits_live"] is False
+
+
+def test_fee_allowance_glance_preserve_defensive() -> None:
+    """Quota gone ≠ freeze — speak TP/SL live (fee-burn peer). Open stays calm."""
+    spent = build_fee_allowance_glance(
+        {
+            "fee_preset": "revolut_standard",
+            "free_legs_per_month": 3,
+            "fee_allowance_remaining": 0,
+            "fee_allowance_used": 3,
+            "fee_allowance_month": "2026-09",
+        }
+    )
+    assert spent["defensive_exits_live"] is True
+    assert spent["line"].startswith("TP/SL live")
+    assert spent["line"].count("TP/SL live") == 1
+    assert "0/3 free left" in spent["line"]
+    assert len(spent["line"]) <= FEE_ALLOWANCE_LINE_CHARS
+    thin = build_fee_allowance_glance(
+        {
+            "fee_preset": "revolut_standard",
+            "free_legs_per_month": 3,
+            "fee_allowance_remaining": 0,
+            "fee_allowance_used": 3,
+            "fee_allowance_month": "2026-09",
+        },
+        line_n=20,
+    )
+    assert thin["defensive_exits_live"] is True
+    assert thin["line"].startswith("TP/SL live")
+    assert len(thin["line"]) == 20
+    none = build_fee_allowance_glance(
+        {
+            "fee_preset": "revolut_standard",
+            "free_legs_per_month": 0,
+            "fee_allowance_used": 0,
+        }
+    )
+    assert none["defensive_exits_live"] is True
+    assert none["line"].startswith("TP/SL live")
+    assert "no free legs" in none["line"]
+    open_g = build_fee_allowance_glance(
+        {
+            "fee_preset": "revolut_standard",
+            "free_legs_per_month": 1,
+            "fee_allowance_remaining": 1,
+            "fee_allowance_used": 0,
+            "fee_allowance_month": "2026-09",
+        }
+    )
+    assert open_g["defensive_exits_live"] is False
+    assert "TP/SL" not in open_g["line"]

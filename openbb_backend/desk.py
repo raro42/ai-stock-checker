@@ -39680,8 +39680,12 @@ def build_fee_allowance_glance(
 
     Ops already lists allowance facts. Overview shows remaining free fills
     before churn burns the quota, plus the paid-leg €·% schedule that starts
-    when free legs are gone (fee-burn peer). Crypto fee schedules stay
-    unmodeled (fees.py). Not a new entry gate.
+    when free legs are gone (fee-burn peer). When spent / no free legs, also
+    speak ``TP/SL live`` so quota-gone / always-paid wording cannot hide
+    that defensive exits still fire (tradermonty
+    preserve-defensive-when-capping; fee-burn high peer). Open stays calm
+    (no cap-speak). Bit sits early so 96-char / thin clip keeps it.
+    Crypto fee schedules stay unmodeled (fees.py). Not a new entry gate.
     """
     empty: dict[str, Any] = {
         "ready": False,
@@ -39696,6 +39700,7 @@ def build_fee_allowance_glance(
         "paid_rate_pct": None,
         "paid_min_eur": None,
         "crypto_modeled": False,
+        "defensive_exits_live": False,
     }
     if not isinstance(runtime, dict):
         return empty
@@ -39737,10 +39742,36 @@ def build_fee_allowance_glance(
             f"{remaining}/{free} free left{month_bit} · then {then_bit} · "
             f"crypto not modeled"
         )
+    # Quota gone / always-paid ≠ freeze: speak TP/SL live early so spent /
+    # no-free-legs cannot hide that defensive exits still fire (fee-burn
+    # high peer). Open stays calm (no cap-speak).
+    defensive_exits_live = tone in ("none", "spent")
+    if defensive_exits_live:
+        line = f"TP/SL live · {line}"
     # FinRobot + tradermonty #700/#655: refuse bool line clip —
     # True→1 invents a one-char strip; False→0 must not wipe
     # (fee-burn / loop-cadence peers — truncate was still bare [:95]+…).
-    line = _clip_fee_allowance_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it
+    # (fee-burn / gate-params peers).
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_fee_allowance_line_chars(
+        FEE_ALLOWANCE_LINE_CHARS if line_n is None else line_n
+    )
+    if (
+        defensive_exits_live
+        and ceiling > reserve + 1
+        and "TP/SL live · " in line
+    ):
+        core = line[reserve:]
+        core_ceiling = ceiling - reserve
+        if len(core) > core_ceiling:
+            if core_ceiling <= 1:
+                core = "…"[:core_ceiling]
+            else:
+                core = core[: core_ceiling - 1] + "…"
+        line = f"TP/SL live · {core}"
+    else:
+        line = _clip_fee_allowance_line(line, line_n)
     return {
         "ready": True,
         "tone": tone,
@@ -39756,6 +39787,7 @@ def build_fee_allowance_glance(
         ),
         "paid_min_eur": paid_min,
         "crypto_modeled": False,
+        "defensive_exits_live": defensive_exits_live,
     }
 
 
