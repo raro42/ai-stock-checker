@@ -209,6 +209,7 @@ def test_desk_snapshot_drops_funds_from_stock_breakouts(tmp_path: Path) -> None:
     assert rec_syms == ["AAPL", "VWCE.DE"]
     assert [r["symbol"] for r in snap["listed_funds"]] == ["VWCE.DE"]
     assert snap["listed_funds_present"] is True
+    assert snap["crypto_leaders_present"] is True
     assert snap["screener_counts"]["n_funds"] == 1
     assert snap["screener_counts"]["n_total"] == 4
     assert snap["scan_breadth"]["stock_breakouts_n"] == 1
@@ -350,6 +351,97 @@ def test_ideas_and_overview_list_listed_funds(tmp_path: Path, monkeypatch) -> No
     assert "coverage incomplete" in ideas_miss.text
     assert "coverage incomplete" in overview_miss.text
     assert "quiet empty fund day" in ideas_miss.text
+
+
+def test_ideas_and_overview_list_crypto_leaders(tmp_path: Path, monkeypatch) -> None:
+    """Unheld BTC on crypto_leaders must show on Ideas + Overview, not recs-only."""
+    data = tmp_path
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 4000,
+                "holdings": {"ETH-USD": 1},
+                "avg_buy_price": {"ETH-USD": 2000.0},
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    arch = data / "archive"
+    arch.mkdir()
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-19T17:46:33Z",
+                "recommendations": [
+                    {
+                        "rank": 1,
+                        "symbol": "ETH-USD",
+                        "asset_class": "crypto",
+                        "strategy": "momentum",
+                        "score": 16.5,
+                        "reasoning": "momentum",
+                    }
+                ],
+                "crypto_leaders": [
+                    {
+                        "symbol": "ETH-USD",
+                        "price": 2100.0,
+                        "change_24h": 3.1,
+                        "score": 16.5,
+                    },
+                    {
+                        "symbol": "BTC-USD",
+                        "price": 46000.0,
+                        "change_24h": 2.6,
+                        "score": 14.8,
+                    },
+                ],
+                "stock_breakouts": [],
+                "listed_funds": [],
+            }
+        )
+    )
+    from openbb_backend import main as backend
+    from starlette.testclient import TestClient
+
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    client = TestClient(backend.app)
+    ideas = client.get("/desk/ideas")
+    overview = client.get("/desk")
+    screener = client.get("/desk/screener")
+    assert ideas.status_code == 200
+    assert overview.status_code == 200
+    assert screener.status_code == 200
+    ideas_crypto = ideas.text.split('id="ideas-crypto-leaders-h"', 1)[1].split(
+        'id="ideas-funds-h"', 1
+    )[0]
+    overview_crypto = overview.text.split('id="overview-crypto-leaders-h"', 1)[1].split(
+        'id="overview-funds-h"', 1
+    )[0]
+    assert "BTC-USD" in ideas_crypto
+    assert "BTC-USD" in overview_crypto
+    assert "quiet empty crypto day" not in ideas_crypto
+    assert "quiet empty crypto day" not in overview_crypto
+
+    missing = json.loads((arch / "opportunities_latest.json").read_text())
+    del missing["crypto_leaders"]
+    (arch / "opportunities_latest.json").write_text(json.dumps(missing))
+    ideas_miss = client.get("/desk/ideas")
+    overview_miss = client.get("/desk")
+    screener_miss = client.get("/desk/screener")
+    ideas_miss_crypto = ideas_miss.text.split(
+        'id="ideas-crypto-leaders-h"', 1
+    )[1].split('id="ideas-funds-h"', 1)[0]
+    overview_miss_crypto = overview_miss.text.split(
+        'id="overview-crypto-leaders-h"', 1
+    )[1].split('id="overview-funds-h"', 1)[0]
+    assert "quiet empty crypto day" in ideas_miss_crypto
+    assert "quiet empty crypto day" in overview_miss_crypto
+    assert "quiet empty crypto day" in screener_miss.text
+    assert "BTC-USD" not in ideas_miss_crypto
+    assert "BTC-USD" not in overview_miss_crypto
 
 
 def test_opportunities_report_lists_fund_sleeve() -> None:

@@ -447,8 +447,10 @@
       </li>
       {% endfor %}
     </ul>
-    {% else %}
+    {% elif snap.crypto_leaders_present %}
     <p class="empty">No crypto leaders in the latest scan archive.</p>
+    {% else %}
+    <p class="empty">Crypto-leaders sleeve missing from the latest scan — coverage incomplete, not a quiet empty crypto day.</p>
     {% endif %}
   </div>
   <div class="block" aria-labelledby="brk-h">

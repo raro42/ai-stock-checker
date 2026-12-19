@@ -492,7 +492,7 @@
 
 <section class="block" aria-labelledby="pulse-h">
   <h2 id="pulse-h">Scan pulse</h2>
-  <p class="sub">Top ranked recs plus the listed-fund sleeve. Full four lists live on Screener.</p>
+  <p class="sub">Top ranked recs plus the crypto-leaders and listed-fund sleeves. Full four lists live on Screener.</p>
   {% if snap.recommendations %}
   <ul class="recs">
     {% for r in snap.recommendations[:3] %}
@@ -504,12 +504,34 @@
     </li>
     {% endfor %}
   </ul>
-  {% elif snap.listed_funds %}
-  <p class="empty">No ranked recommendations this scan — listed funds below still published.</p>
-  {% elif snap.listed_funds_present %}
+  {% elif snap.crypto_leaders or snap.listed_funds %}
+  <p class="empty">No ranked recommendations this scan — crypto leaders and listed funds below still published.</p>
+  {% elif snap.crypto_leaders_present or snap.listed_funds_present %}
   <p class="empty">No ranked recommendations in the latest scan archive.</p>
   {% else %}
   <p class="empty">No scan archive yet.</p>
+  {% endif %}
+  <h3 id="overview-crypto-leaders-h">Crypto leaders</h3>
+  {% if snap.crypto_leaders %}
+  <ul class="leaders">
+    {% for c in snap.crypto_leaders %}
+    <li>
+      {{ ticker(c.symbol, c.name) }}
+      {% if c.change_24h is none %}
+      <span class="meta">n/a 24h · {% if c.score is none %}n/a score{% else %}score {{ "%.0f"|format(c.score) }}{% endif %}</span>
+      {% else %}
+      <span class="meta {% if c.change_24h >= 0 %}up{% else %}down{% endif %}">
+        {{ "%+.1f"|format(c.change_24h) }}% 24h · {% if c.score is none %}n/a score{% else %}score {{ "%.0f"|format(c.score) }}{% endif %}
+      </span>
+      {% endif %}
+      <span class="amt">{% if c.price is none %}n/a{% else %}€{{ "{:,.4g}".format(c.price) }}{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif snap.crypto_leaders_present %}
+  <p class="empty">No crypto leaders in the latest scan archive.</p>
+  {% else %}
+  <p class="empty">Crypto-leaders sleeve missing from the latest scan — coverage incomplete, not a quiet empty crypto day.</p>
   {% endif %}
   <h3 id="overview-funds-h">Listed funds</h3>
   {% if snap.listed_funds %}
