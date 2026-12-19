@@ -12,7 +12,8 @@ do **not** set `LAYA_BASE_URL` / `LAYA_ADVISORY=1`, so the trader does not call 
 unless you opt in. Ops glance reads `off · no LAYA/JEV URL` in that case.
 
 LAYA is **never** a buy gate today — `reject` does not block paper entries. Rules, soft gates,
-and `exit_policy` stay authoritative.
+and `exit_policy` stay authoritative. When advisory is on, the desk glance also speaks
+`TP/SL live` so last reject/hold cannot look like a book freeze.
 
 ### How to profit from the advisory (opt-in)
 

@@ -249,6 +249,23 @@ def test_laya_glance_off(monkeypatch, tmp_path: Path) -> None:
     assert g["ready"] is True
     assert g["tone"] == "off"
     assert "not a gate" in g["line"]
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
+
+
+def test_laya_glance_url_set_advisory_off_stays_calm(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """URL without LAYA_ADVISORY is not a live reject path — no cap-speak."""
+    monkeypatch.setenv("LAYA_BASE_URL", "http://laya.test")
+    monkeypatch.delenv("LAYA_ADVISORY", raising=False)
+    g = build_laya_glance(tmp_path)
+    assert g["ready"] is True
+    assert g["configured"] is True
+    assert g["advisory"] is False
+    assert g["defensive_exits_live"] is False
+    assert "advisory off" in g["line"]
+    assert "TP/SL" not in g["line"]
 
 
 def test_laya_glance_refuses_bool_sample_counts(monkeypatch, tmp_path: Path) -> None:
@@ -347,7 +364,7 @@ def test_clip_laya_line_refuses_bool_ceiling() -> None:
         _clip_laya_line,
     )
 
-    long = "x" * 120
+    long = "x" * 160
     assert len(long) > LAYA_LINE_CHARS
     default = _clip_laya_line(long)
     assert len(default) == LAYA_LINE_CHARS
@@ -396,6 +413,9 @@ def test_laya_glance_refuses_bool_line_ceiling(
     g_short = build_laya_glance(tmp_path, line_n=12)
     assert len(g_short["line"]) == 12
     assert g_short["line"].endswith("…")
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g_short["line"].startswith("TP/SL live")
 
 
 def test_laya_glance_advisory(monkeypatch, tmp_path: Path) -> None:
@@ -417,6 +437,9 @@ def test_laya_glance_advisory(monkeypatch, tmp_path: Path) -> None:
     )
     g = build_laya_glance(tmp_path)
     assert g["advisory"] is True
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
     # edge thin (0.5) + fee hot (0.8) escalate tone — pass/reject alone ≠ calm
     assert g["tone"] == "aging"
     assert g["edge_fee_bits"] == "edge thin · fee hot"

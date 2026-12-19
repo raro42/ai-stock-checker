@@ -34652,8 +34652,10 @@ LAYA_GLANCE_MODEL_MAX_OFF = 20
 LAYA_GLANCE_MODEL_MAX_ON = 16
 
 # LAYA glance line ceiling — bare ``line[:95]+…`` lied when bool
-# (AI-mode / AI-roles clip peers).
-LAYA_LINE_CHARS = 96
+# (AI-mode / AI-roles clip peers). 128 fits TP/SL live + last-row /
+# clash so the preserve-defensive bit cannot clip scan-clock honesty
+# off the default strip (AI-mode / gate-params clip peers).
+LAYA_LINE_CHARS = 128
 
 
 def _coerce_laya_line_chars(
@@ -34801,7 +34803,12 @@ def build_laya_glance(
     (absolute fail-open count hid *which* why owns the ring — Yahoo
     last-error / Screener junk-list lead + xang1234 #674); all-FO skips
     empty ``0p/0h/0r``; age yields the clip to the lead (freshness in
-    fields); ``fail agree`` stays in fields. See docs/LAYA.md.
+    fields); ``fail agree`` stays in fields. When advisory is on, also
+    speak ``TP/SL live`` so last reject/hold cannot hide that defensive
+    exits still fire (tradermonty preserve-defensive-when-capping;
+    AI-validate-scope / AI-roles peer). Off / URL-only stay calm (no
+    cap-speak). Bit sits early so 128-char / thin clip keeps it.
+    LAYA stays fail-open and is not a buy gate. See docs/LAYA.md.
     """
     from stock_checker.laya_decision import laya_status
 
@@ -35569,15 +35576,43 @@ def build_laya_glance(
         else:
             tone = "advisory"
 
+    # Advisory reject/hold ≠ freeze: speak TP/SL live while LAYA is
+    # actually on so last reject/hold cannot hide that defensive exits
+    # still fire (AI-validate-scope / AI-roles peer). Off / URL-only
+    # stay calm (no cap-speak). Bit sits early so thin clip keeps it.
+    defensive_exits_live = bool(st.get("configured") and st.get("advisory"))
+    if defensive_exits_live:
+        line = f"TP/SL live · {line}"
     # True→1 must not invent a one-char LAYA strip via line[:True]
     # (AI-mode / AI-roles peers — truncate was still bare [:95]+…).
-    line = _clip_laya_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it
+    # (fee-allowance / AI-mode peers).
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_laya_line_chars(
+        LAYA_LINE_CHARS if line_n is None else line_n
+    )
+    if (
+        defensive_exits_live
+        and ceiling > reserve + 1
+        and "TP/SL live · " in line
+    ):
+        core = line[reserve:]
+        core_ceiling = ceiling - reserve
+        if len(core) > core_ceiling:
+            if core_ceiling <= 1:
+                core = "…"[:core_ceiling]
+            else:
+                core = core[: core_ceiling - 1] + "…"
+        line = f"TP/SL live · {core}"
+    else:
+        line = _clip_laya_line(line, line_n)
     return {
         "ready": True,
         "tone": tone,
         "line": line,
         "configured": bool(st.get("configured")),
         "advisory": bool(st.get("advisory")),
+        "defensive_exits_live": defensive_exits_live,
         "model_short": model_short,
         "age_sec": age_sec,
         "age_label": age_label,
