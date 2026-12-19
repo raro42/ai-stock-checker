@@ -3125,11 +3125,14 @@ def scan_list_mark_returns(
     leaders: Iterable[str] | None = None,
     breakouts: Iterable[str] | None = None,
     recommendations: Iterable[str] | None = None,
+    funds: Iterable[str] | None = None,
 ) -> dict[str, Any]:
     """Cost-weighted since-buy mark % by screener list role (display only).
 
     xang1234 screener + Group Matrix: crypto leaders vs stock breakouts vs
-    plain recommendations vs off-list. Priority lead > brk > rec > off.
+    plain recommendations vs listed funds vs off-list. Priority
+    lead > brk > rec > fund > off. A fund that also ranked as a rec stays
+    rec; a fund-sleeve name that missed recs is ``fund``, not off.
     Empty lists → no marks (not a silent all-off). Cluster n on labels.
     Strip only; not a gate; not calendar 1w/1m.
     """
@@ -3145,29 +3148,34 @@ def scan_list_mark_returns(
     lead = _norm(leaders)
     brk = _norm(breakouts)
     rec = _norm(recommendations)
+    fund = _norm(funds)
     bands: dict[str, dict[str, Any]] = {
         "lead": {"cost": 0.0, "w_pct": 0.0, "lots": 0, "marked": 0},
         "brk": {"cost": 0.0, "w_pct": 0.0, "lots": 0, "marked": 0},
         "rec": {"cost": 0.0, "w_pct": 0.0, "lots": 0, "marked": 0},
+        "fund": {"cost": 0.0, "w_pct": 0.0, "lots": 0, "marked": 0},
         "off": {"cost": 0.0, "w_pct": 0.0, "lots": 0, "marked": 0},
     }
     out: dict[str, Any] = {
         "scan_list_lead_pct": None,
         "scan_list_brk_pct": None,
         "scan_list_rec_pct": None,
+        "scan_list_fund_pct": None,
         "scan_list_off_pct": None,
         "scan_list_lead_label": "",
         "scan_list_brk_label": "",
         "scan_list_rec_label": "",
+        "scan_list_fund_label": "",
         "scan_list_off_label": "",
         "scan_list_lead_lots": 0,
         "scan_list_brk_lots": 0,
         "scan_list_rec_lots": 0,
+        "scan_list_fund_lots": 0,
         "scan_list_off_lots": 0,
         "scan_list_marks_ready": False,
         "scan_list_marks_bit": "",
     }
-    if not lead and not brk and not rec:
+    if not lead and not brk and not rec and not fund:
         return out
 
     for h in holdings:
@@ -3185,6 +3193,8 @@ def scan_list_mark_returns(
             key = "brk"
         elif sym in rec:
             key = "rec"
+        elif sym in fund:
+            key = "fund"
         else:
             key = "off"
         bucket = bands[key]
@@ -3201,6 +3211,7 @@ def scan_list_mark_returns(
         ("lead", "lead", "scan_list_lead"),
         ("brk", "brk", "scan_list_brk"),
         ("rec", "rec", "scan_list_rec"),
+        ("fund", "fund", "scan_list_fund"),
         ("off", "off", "scan_list_off"),
     ):
         bucket = bands[key]
@@ -3932,6 +3943,7 @@ def book_risk_report(
     scan_leaders: Iterable[str] | None = None,
     scan_breakouts: Iterable[str] | None = None,
     scan_recommendations: Iterable[str] | None = None,
+    scan_funds: Iterable[str] | None = None,
     scan_scores: dict[str, float] | None = None,
     scan_pct_from_high: dict[str, float] | None = None,
     scan_change_24h: dict[str, float] | None = None,
@@ -3953,7 +3965,7 @@ def book_risk_report(
     honesty) + entry post-TP vs other vs fresh + entry buy-source
     scan/rebal/other/none + entry buy-score hi/mid/lo/none + soft
     concentration cap at/under + scan membership + screener list
-    role (lead/brk/rec/off) + scan score bands (hi/mid/lo/off) +
+    role (lead/brk/rec/fund/off) + scan score bands (hi/mid/lo/off) +
     pct_from_high near/mid/deep/off + day-change hot/cold/quiet/off
     (±4% StockBee) + ATR vol with/soft/off + AI debate action + AI
     confidence + multi-role gated + hold-tenure + win/lose polarity
@@ -4261,14 +4273,17 @@ def book_risk_report(
         "scan_list_lead_pct": None,
         "scan_list_brk_pct": None,
         "scan_list_rec_pct": None,
+        "scan_list_fund_pct": None,
         "scan_list_off_pct": None,
         "scan_list_lead_label": "",
         "scan_list_brk_label": "",
         "scan_list_rec_label": "",
+        "scan_list_fund_label": "",
         "scan_list_off_label": "",
         "scan_list_lead_lots": 0,
         "scan_list_brk_lots": 0,
         "scan_list_rec_lots": 0,
+        "scan_list_fund_lots": 0,
         "scan_list_off_lots": 0,
         "scan_list_marks_ready": False,
         "scan_list_marks_bit": "",
@@ -4571,6 +4586,7 @@ def book_risk_report(
         leaders=scan_leaders,
         breakouts=scan_breakouts,
         recommendations=scan_recommendations,
+        funds=scan_funds,
     )
     scan_score = scan_score_mark_returns(rows, scan_scores)
     scan_near = scan_near_high_mark_returns(rows, scan_pct_from_high)

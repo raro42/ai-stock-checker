@@ -44,7 +44,7 @@ Seven screens. One chrome. Local D3 — no CDN roulette.
 | **Charts** | Book path, allocation, since-buy, relative prices |
 | **Screener** | Ranked paper candidates from the latest scan (recs, crypto, stock breakouts, listed funds) |
 | **Breadth** | Session exposure + scan pulse (A/D on leaders) |
-| **Book** | Holdings with dated paths since your buy |
+| **Book** | Holdings with dated paths since your buy; Scan/List marks include the listed-fund sleeve |
 | **Ideas** | Scanner picks + open research watch |
 | **Ops** | Runtime knobs, gates, watchdog honesty, live logs from `data/` |
 

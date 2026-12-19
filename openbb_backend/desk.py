@@ -49751,12 +49751,18 @@ def _coerce_entry_ts(value: object) -> Optional[float]:
 
 def _prices_from_scan(opp: dict[str, Any]) -> dict[str, float]:
     prices: dict[str, float] = {}
-    for key in ("crypto_leaders", "stock_breakouts"):
+    for key in (
+        "crypto_leaders",
+        "stock_breakouts",
+        "recommendations",
+        "listed_funds",
+    ):
         for row in scan_list_rows(opp.get(key)):
             sym = row.get("symbol")
             px = _coerce_desk_mark(row.get("price"))
-            if sym is not None and px is not None:
-                prices[str(sym)] = px
+            if sym is None or px is None:
+                continue
+            prices.setdefault(str(sym), px)
     return prices
 
 
@@ -50979,7 +50985,12 @@ def load_desk_snapshot(
     scan_has_vol: dict[str, bool] = {}
     from stock_checker.atr_risk import risk_note_has_vol
 
-    for key in ("recommendations", "crypto_leaders", "stock_breakouts"):
+    for key in (
+        "recommendations",
+        "crypto_leaders",
+        "stock_breakouts",
+        "listed_funds",
+    ):
         for item in opportunities.get(key) or []:
             if not isinstance(item, dict):
                 continue
@@ -51032,7 +51043,12 @@ def load_desk_snapshot(
         min_hold_seconds=min_hold_s,
         scan_symbols=(
             str(item.get("symbol"))
-            for key in ("recommendations", "crypto_leaders", "stock_breakouts")
+            for key in (
+                "recommendations",
+                "crypto_leaders",
+                "stock_breakouts",
+                "listed_funds",
+            )
             for item in (opportunities.get(key) or [])
             if isinstance(item, dict) and item.get("symbol")
         ),
@@ -51049,6 +51065,11 @@ def load_desk_snapshot(
         scan_recommendations=(
             str(item.get("symbol"))
             for item in (opportunities.get("recommendations") or [])
+            if isinstance(item, dict) and item.get("symbol")
+        ),
+        scan_funds=(
+            str(item.get("symbol"))
+            for item in (opportunities.get("listed_funds") or [])
             if isinstance(item, dict) and item.get("symbol")
         ),
         scan_scores=scan_scores,
@@ -51253,7 +51274,10 @@ def load_desk_snapshot(
         "junk_filter_glance": build_junk_filter_glance(),
         "universe_discovery_glance": build_universe_discovery_glance(root),
         "atr_display_glance": build_atr_display_glance(
-            list(crypto_leaders) + list(stock_breakouts) + list(recs)
+            list(crypto_leaders)
+            + list(stock_breakouts)
+            + list(recs)
+            + list(listed_funds)
         ),
         "entry_slots_glance": build_entry_slots_glance(),
         "promote_contract_glance": build_promote_contract_glance(runtime),

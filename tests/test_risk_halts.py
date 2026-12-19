@@ -3016,6 +3016,43 @@ def test_scan_list_mark_returns_lead_brk_rec_off() -> None:
         "list lead +5.0%×1 · brk +2.0%×1 · rec −1.0%×1 · off +3.0%×1"
         in lm["scan_list_marks_bit"]
     )
+    assert lm["scan_list_fund_lots"] == 0
+    assert "fund " not in lm["scan_list_marks_bit"]
+
+    # Fund-sleeve names that missed recs are ``fund``, not off-list.
+    fund_holds = holds + [
+        {
+            "symbol": "SPY",
+            "kind": "stock",
+            "cost_basis": 6_000,
+            "unrealized_pct": 1.5,
+            "marked": True,
+        },
+        {
+            "symbol": "SXR8.DE",
+            "kind": "stock",
+            "cost_basis": 5_000,
+            "unrealized_pct": 0.5,
+            "marked": True,
+        },
+    ]
+    fund_lm = scan_list_mark_returns(
+        fund_holds,
+        leaders=["BTC-USD"],
+        breakouts=["NVDA"],
+        recommendations=["NVDA", "AAPL", "BTC-USD", "SXR8.DE"],
+        funds=["SPY", "SXR8.DE"],
+    )
+    assert fund_lm["scan_list_fund_pct"] == 1.5
+    assert fund_lm["scan_list_fund_label"] == "+1.5%×1"
+    assert fund_lm["scan_list_fund_lots"] == 1
+    assert fund_lm["scan_list_rec_lots"] == 2  # AAPL + ranked fund SXR8.DE
+    assert fund_lm["scan_list_off_lots"] == 2  # MSFT marked + ETH unmarked
+    assert "fund +1.5%×1" in fund_lm["scan_list_marks_bit"]
+
+    funds_only = scan_list_mark_returns(fund_holds, funds=["SPY"])
+    assert funds_only["scan_list_marks_ready"] is True
+    assert funds_only["scan_list_fund_lots"] == 1
 
     skipped = scan_list_mark_returns(holds)
     assert skipped["scan_list_marks_ready"] is False
@@ -3024,15 +3061,28 @@ def test_scan_list_mark_returns_lead_brk_rec_off() -> None:
     out = book_risk_report(
         cash=5_000,
         equity=80_000,
-        holdings=holds,
+        holdings=holds
+        + [
+            {
+                "symbol": "SPY",
+                "kind": "stock",
+                "cost_basis": 6_000,
+                "unrealized_pct": 1.5,
+                "marked": True,
+            }
+        ],
         max_positions=5,
         scan_leaders=["BTC-USD"],
         scan_breakouts=["NVDA"],
         scan_recommendations=["NVDA", "AAPL", "BTC-USD"],
+        scan_funds=["SPY"],
+        scan_symbols=["BTC-USD", "NVDA", "AAPL", "SPY"],
     )
     assert out["scan_list_marks_ready"] is True
     assert out["scan_list_lead_label"] == "+5.0%×1"
     assert out["scan_list_brk_label"] == "+2.0%×1"
+    assert out["scan_list_fund_label"] == "+1.5%×1"
+    assert out["scan_on_lots"] == 4  # BTC NVDA AAPL SPY
     # List marks stay off the glance note (Book strip only)
     assert "list " not in out["note"]
 

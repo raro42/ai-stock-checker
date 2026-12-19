@@ -1147,9 +1147,16 @@ def test_prices_from_scan_skips_bool_and_nan():
                 {"symbol": "BTC-USD", "price": False},
                 {"symbol": "ETH-USD", "price": 3000.0},
             ],
+            "listed_funds": [
+                {"symbol": "SPY", "price": True},
+                {"symbol": "GLD", "price": 180.25},
+            ],
+            "recommendations": [
+                {"symbol": "IBM", "price": 1.0},
+            ],
         }
     )
-    assert prices == {"IBM": 190.5, "ETH-USD": 3000.0}
+    assert prices == {"IBM": 190.5, "ETH-USD": 3000.0, "GLD": 180.25}
 
 
 def test_desk_snapshot_invalid_scan_mark_falls_to_cost(tmp_path: Path):

@@ -4738,6 +4738,7 @@ def load_chart_payload(
             scan_list_rows(opp.get("crypto_leaders"))
             + scan_list_rows(opp.get("stock_breakouts"))
             + scan_list_rows(opp.get("recommendations"))
+            + scan_list_rows(opp.get("listed_funds"))
         ),
         "entry_slots_glance": build_entry_slots_glance(),
         "promote_contract_glance": _promote_contract_glance_from_config(root),

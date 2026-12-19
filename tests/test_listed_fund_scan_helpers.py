@@ -213,3 +213,67 @@ def test_desk_snapshot_drops_funds_from_stock_breakouts(tmp_path: Path) -> None:
     assert snap["screener_counts"]["n_total"] == 4
     assert snap["scan_breadth"]["stock_breakouts_n"] == 1
     assert snap["scan_breadth"]["stock_within_5pct_high"] == 1
+
+
+def test_desk_book_treats_listed_funds_as_on_scan(tmp_path: Path) -> None:
+    """Held SPY on listed_funds must not look off-list / off-scan."""
+    data = tmp_path
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 4000,
+                "holdings": {"SPY": 10, "MSFT": 2},
+                "avg_buy_price": {"SPY": 500.0, "MSFT": 400.0},
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    arch = data / "archive"
+    arch.mkdir()
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-19T11:20:24Z",
+                "recommendations": [
+                    {
+                        "rank": 1,
+                        "symbol": "AAPL",
+                        "asset_class": "stock",
+                        "strategy": "breakout",
+                        "score": 38.5,
+                    }
+                ],
+                "crypto_leaders": [],
+                "stock_breakouts": [
+                    {
+                        "symbol": "AAPL",
+                        "sector": "technology",
+                        "price": 105,
+                        "pct_from_high": -1.5,
+                    }
+                ],
+                "listed_funds": [
+                    {
+                        "symbol": "SPY",
+                        "asset_class": "etf",
+                        "sector": "etf",
+                        "price": 510.0,
+                        "pct_from_high": -0.4,
+                        "score": 22.0,
+                    }
+                ],
+            }
+        )
+    )
+    snap = load_desk_snapshot(
+        data, live_marks=False, price_fetcher=lambda _syms: {}
+    )
+    br = snap["book_risk"]
+    assert br["scan_list_fund_lots"] == 1
+    assert br["scan_list_off_lots"] == 1  # MSFT not on any sleeve
+    assert br["scan_on_lots"] == 1
+    assert br["scan_off_lots"] == 1
+    spy = next(h for h in snap["holdings"] if h["symbol"] == "SPY")
+    assert spy["marked"] is True
+    assert abs(float(spy["last"]) - 510.0) < 1e-9
