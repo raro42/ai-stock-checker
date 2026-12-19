@@ -11,6 +11,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 - Screener Total now counts the listed-fund sleeve (four lists). Missing `listed_funds` speaks incomplete `funds` rather than a quiet empty fund day. OpenBB opportunities markdown lists the same sleeve.
 - Book Scan / List marks treat the listed-fund sleeve as on-scan. A held ETF or metal that missed recommendations is `fund`, not off-list.
+- Ideas Paper candidates and Overview Scan pulse list the listed-fund sleeve. Ranked recs alone no longer hide funds that missed the rec mix. Missing `listed_funds` speaks incomplete coverage.
 
 ## [v0.3.0] - 2026-11-29
 

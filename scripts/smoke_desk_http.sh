@@ -55,6 +55,7 @@ else
 fi
 rm -f "$_health_body"
 check "/desk" "Overview"
+check "/desk" "Listed funds"
 # Mode A #4: signed shared desk account pin (legacy root ≠ named desk).
 check "/desk" "desk "
 check "/desk/api/leaderboard" "shared_desk"
@@ -64,6 +65,7 @@ check "/desk/screener" "Listed funds"
 check "/desk/breadth" "Scan pulse"
 check "/desk/book" "Holdings"
 check "/desk/ideas" "Paper candidates"
+check "/desk/ideas" "Listed funds"
 check "/desk/ops" "ops-ai-mode"
 check "/desk/api" "scan_breadth"
 check "/desk/api/leaderboard" "price_coverage"

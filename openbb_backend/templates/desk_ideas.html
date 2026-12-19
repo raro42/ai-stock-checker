@@ -364,7 +364,7 @@
 
 <section class="block" aria-labelledby="paper-h">
   <h2 id="paper-h">Paper candidates</h2>
-  <p class="sub">Latest scanner recommendations (same list as Screener). Not advice — paper marks only.</p>
+  <p class="sub">Ranked scanner recommendations. The listed-fund sleeve is separate — a held ETF or metal that missed the rec mix still belongs here. Full four lists live on Screener. Not advice — paper marks only.</p>
   {% if snap.recommendations %}
   <ul class="recs">
     {% for r in snap.recommendations %}
@@ -376,10 +376,33 @@
     </li>
     {% endfor %}
   </ul>
-  <p class="sub"><a href="{{ '/desk/screener'|desk_href(snap.account_id) }}">Full screener →</a></p>
+  {% elif snap.listed_funds %}
+  <p class="empty">No ranked recommendations this scan — listed funds below still published.</p>
+  {% elif snap.listed_funds_present %}
+  <p class="empty">No ranked recommendations in the latest scan archive.</p>
   {% else %}
   <p class="empty">No opportunity archive yet — wait for the next scanner pass.</p>
   {% endif %}
+
+  <h3 id="ideas-funds-h">Listed funds</h3>
+  <p class="sub">Curated ETF / metal ETC sleeve — not stock breakouts. Display only; live buys still follow book rules.</p>
+  {% if snap.listed_funds %}
+  <ul class="leaders">
+    {% for f in snap.listed_funds %}
+    <li>
+      {{ ticker(f.symbol, f.name) }}
+      <span class="meta">{% if f.theme_label %}{{ f.theme_label }}{% elif f.asset_class %}{{ f.asset_class }}{% else %}fund{% endif %} · {% if f.pct_from_high is none %}n/a from high{% else %}{{ "%.1f"|format(f.pct_from_high) }}% from high{% endif %}{% if f.daily_change_pct is not none %} · <span class="{% if f.daily_change_pct >= 0 %}up{% else %}down{% endif %}">{{ "%+.1f"|format(f.daily_change_pct) }}% 24h</span>{% endif %}</span>
+      {% if f.risk_note %}<span class="meta risk">{{ f.risk_note }}</span>{% endif %}
+      <span class="amt">{% if f.price is none %}n/a{% else %}€{{ "{:,.2f}".format(f.price) }}{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif snap.listed_funds_present %}
+  <p class="empty">No listed-fund rows in the latest scan archive.</p>
+  {% else %}
+  <p class="empty">Listed-fund sleeve missing from the latest scan — coverage incomplete, not a quiet empty fund day.</p>
+  {% endif %}
+  <p class="sub"><a href="{{ '/desk/screener'|desk_href(snap.account_id) }}">Full screener →</a></p>
 </section>
 
 <section class="block" aria-labelledby="debate-h">

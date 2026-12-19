@@ -277,3 +277,76 @@ def test_desk_book_treats_listed_funds_as_on_scan(tmp_path: Path) -> None:
     spy = next(h for h in snap["holdings"] if h["symbol"] == "SPY")
     assert spy["marked"] is True
     assert abs(float(spy["last"]) - 510.0) < 1e-9
+
+
+def test_ideas_and_overview_list_listed_funds(tmp_path: Path, monkeypatch) -> None:
+    """Held SPY on listed_funds must show on Ideas + Overview, not recs-only."""
+    data = tmp_path
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 4000,
+                "holdings": {"SPY": 10},
+                "avg_buy_price": {"SPY": 500.0},
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    arch = data / "archive"
+    arch.mkdir()
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-19T14:36:41Z",
+                "recommendations": [
+                    {
+                        "rank": 1,
+                        "symbol": "AAPL",
+                        "asset_class": "stock",
+                        "strategy": "breakout",
+                        "score": 38.5,
+                        "reasoning": "breakout",
+                    }
+                ],
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+                "listed_funds": [
+                    {
+                        "symbol": "SPY",
+                        "asset_class": "etf",
+                        "theme": "us_equity",
+                        "price": 510.0,
+                        "pct_from_high": -0.4,
+                        "score": 22.0,
+                    }
+                ],
+            }
+        )
+    )
+    from openbb_backend import main as backend
+    from starlette.testclient import TestClient
+
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    client = TestClient(backend.app)
+    ideas = client.get("/desk/ideas")
+    overview = client.get("/desk")
+    assert ideas.status_code == 200
+    assert overview.status_code == 200
+    assert "same list as Screener" not in ideas.text
+    assert "Listed funds" in ideas.text
+    assert "SPY" in ideas.text
+    assert "Listed funds" in overview.text
+    assert "SPY" in overview.text
+    assert "coverage incomplete" not in ideas.text
+    assert "coverage incomplete" not in overview.text
+
+    missing = json.loads((arch / "opportunities_latest.json").read_text())
+    del missing["listed_funds"]
+    (arch / "opportunities_latest.json").write_text(json.dumps(missing))
+    ideas_miss = client.get("/desk/ideas")
+    overview_miss = client.get("/desk")
+    assert "coverage incomplete" in ideas_miss.text
+    assert "coverage incomplete" in overview_miss.text
+    assert "quiet empty fund day" in ideas_miss.text
