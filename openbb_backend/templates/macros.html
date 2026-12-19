@@ -876,7 +876,7 @@
   heading_id='universe-discovery-glance-h',
   link_href='/desk/screener',
   link_label='Screener →',
-  sub='Yahoo movers grow the curated US+DE scan list only. A complete US movers snapshot drops US yahoo_mover names the source no longer lists (dropped N · US); Xetra rows are out of that baseline. Empty/blocked Yahoo does not prune. Fail path keeps the last good seed clock age (seed Nh ago · fresh|aging|stale), speaks fail Nh ago · band, seed lags / fail lags when those bands disagree, plus retry due — it does not inherit the 24h success throttle. timeout↔inflight mix sits under mix lean. Claim-drop vs kept / claim-live vs free severity lean sits under claim lean when share bands spoke. Empty-survivor keep-prior vs of-book share severity lean + keep%−rest% Δ sit under prior lean when both bands spoke. Incomplete empty missing vs present severity lean sits under empty lean when share bands spoke. First-fail error/seed · budget lean sits under error lean. Streak/seed · fail · budget lean sits under streak lean when N× spoke. Buys still need gates. Display only — not a new gate.'
+  sub='Yahoo movers grow the curated US+DE scan list only. A complete US movers snapshot drops US yahoo_mover names the source no longer lists (dropped N · US); Xetra rows are out of that baseline. Empty/blocked Yahoo does not prune. Fail path keeps the last good seed clock age (seed Nh ago · fresh|aging|stale), speaks fail Nh ago · band, seed lags / fail lags when those bands disagree, plus retry due — it does not inherit the 24h success throttle. timeout↔inflight mix sits under mix lean. Claim-drop vs kept / claim-live vs free severity lean sits under claim lean when share bands spoke. Empty-survivor keep-prior vs of-book share severity lean + keep%−rest% Δ sit under prior lean when both bands spoke. Incomplete empty missing vs present severity lean sits under empty lean when share bands spoke. First-fail error/seed · budget lean sits under error lean. Streak/seed · fail · budget lean sits under streak lean when N× spoke. Yahoo fail / empty ≠ freeze — TP/SL still fire on open lots. Buys still need gates. Display only — not a new gate.'
 ) -%}
 {% set glance = snap.universe_discovery_glance if snap.universe_discovery_glance is mapping else {} %}
 {% if glance.ready %}
@@ -905,7 +905,7 @@
   <p class="universe-discovery-glance-line">
     <span class="universe-discovery-glance-tone {{ glance.tone }}">Universe</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
-    <span class="universe-discovery-glance-body">{{ body_line }}</span>
+    <span class="universe-discovery-glance-body"{% if glance.defensive_exits_live %} title="Yahoo fail / empty ≠ freeze — TP/SL still fire on open lots."{% endif %}>{{ body_line }}</span>
     <span class="pretrade-sep" aria-hidden="true">·</span>
     <a class="universe-discovery-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
   </p>

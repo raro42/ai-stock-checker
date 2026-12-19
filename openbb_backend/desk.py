@@ -30823,8 +30823,11 @@ def build_junk_filter_glance(*, line_n: object = None) -> dict[str, Any]:
 
 # Universe-discovery glance line ceilings — bare ``line[:128]/…`` /
 # ``[:160]+…`` lied when bool (promote-contract / entry-slots clip peers).
-UNIVERSE_DISCOVERY_LINE_CHARS = 128
-UNIVERSE_DISCOVERY_FAIL_LINE_CHARS = 160
+# 128→144 / 160→176 so the preserve-defensive ``TP/SL live`` bit cannot
+# clip fail retry/ages or empty missing vs-present honesty.
+UNIVERSE_DISCOVERY_LINE_CHARS = 144
+UNIVERSE_DISCOVERY_FAIL_LINE_CHARS = 176
+_UNIVERSE_DISCOVERY_TPSL_PREFIX = "TP/SL live · "
 
 
 def _coerce_universe_discovery_line_chars(
@@ -30852,7 +30855,7 @@ def _coerce_universe_discovery_fail_line_chars(
 
     FinRobot + tradermonty #700/#655 + xang1234/portfolio AI: ``True→1`` must
     not invent a one-char Yahoo-fail strip via ``line[:True]``; ``False→0``
-    must not wipe (success 128 clip peer — fail truncate was still bare
+    must not wipe (success 144 clip peer — fail truncate was still bare
     ``[:160]+…``).
     """
     from stock_checker.technical_indicators import coerce_nonneg_int
@@ -30887,6 +30890,14 @@ def _clip_universe_discovery_fail_line(text: object, n: object = None) -> str:
     if ceiling <= 1:
         return "…"[:ceiling]
     return s[: ceiling - 1] + "…"
+
+
+def _prefix_universe_discovery_tpsl(text: object) -> str:
+    """Put the preserve-defensive bit first so thin clips keep it."""
+    s = str(text or "")
+    if not s or s.startswith("TP/SL live"):
+        return s
+    return f"{_UNIVERSE_DISCOVERY_TPSL_PREFIX}{s}"
 
 
 def build_universe_discovery_glance(
@@ -31042,9 +31053,14 @@ def build_universe_discovery_glance(
     after the live bit (xang1234 multi-meter + portfolio AI
     speak-both-sides — absolute drop beside live hid which claim activity
     owns the sweep; ``drop/live`` prefix keeps tied distinct from screen
-    ``tied``; share/kept/free nests leave the line so the 128-char clip
+    ``tied``; share/kept/free nests leave the line so the 144-char clip
     keeps ownership — fields retain %). Sits after the fail class / before
     the screen fraction on fail, and before ``discovery-only`` on success.
+    When Yahoo fail or empty survivors look like a scan freeze, also speak
+    ``TP/SL live`` so retry / reuse-seed / empty wording cannot hide that
+    defensive exits still fire (tradermonty preserve-defensive-when-capping;
+    scan-fresh / breadth peer). Healthy cache / never / stale-ok stay calm
+    (no cap-speak). Bit sits early so 144/176-char / thin clip keeps it.
     Buys still need regime/RS/breadth/fees. Not a new gate.
     """
     from stock_checker.yahoo_universe_discovery import (
@@ -32116,6 +32132,7 @@ def build_universe_discovery_glance(
         else ("", False)
     )
     retry_held_plan = False
+    defensive_exits_live = False
     yahoo_prior_severity = ""
     yahoo_prior_warn = False
     yahoo_prior_market = ""
@@ -32352,7 +32369,7 @@ def build_universe_discovery_glance(
         # Streak relationships sit between N× and retry on the full ``line``
         # (tests); desk shows ``line_core`` (fail · N× · retry · ages) and
         # folds streak lean (MonsterDeveloper + Screener weight lean).
-        # Fail path allows 160 chars (seed/fail ages + lag); success stays 128.
+        # Fail path allows 176 chars (seed/fail ages + lag); success stays 144.
         # True→1 must not invent a one-char Yahoo-fail strip via [:True]
         # (promote-contract / entry-slots peers — truncate was still bare [:160]+…).
         _fail_line_max = _coerce_universe_discovery_fail_line_chars(
@@ -32412,6 +32429,11 @@ def build_universe_discovery_glance(
             f"{frac}{streak_bit}"
             f"{retry} · {seed_bit}{fail_bit}"
         )
+        # Yahoo fail ≠ freeze: speak TP/SL live early so retry / reuse-seed
+        # cannot hide that defensive exits still fire (scan-fresh / breadth peer).
+        defensive_exits_live = True
+        full_core = _prefix_universe_discovery_tpsl(full_core)
+        line_core = _prefix_universe_discovery_tpsl(line_core)
         line = full_core + lag
         if len(line) > _fail_line_max:
             # Prefer dropping lag over clipping retry / seed / fail ages.
@@ -32692,6 +32714,11 @@ def build_universe_discovery_glance(
             f"{drop_bit}{claim_drop_bit}{claim_live_bit}"
             f"{claim_drop_vs_live_bit} · discovery-only"
         )
+        # Empty survivors ≠ freeze: speak TP/SL live so ``empty`` cannot hide
+        # that defensive exits still fire. Healthy cache stays calm.
+        defensive_exits_live = bool(empty_survivors)
+        if defensive_exits_live:
+            line = _prefix_universe_discovery_tpsl(line)
         # True→1 must not invent a one-char Yahoo strip via line[:True]
         # (promote-contract / entry-slots peers — truncate was still bare [:128]+…).
         line = _clip_universe_discovery_line(line, line_n)
@@ -32762,6 +32789,7 @@ def build_universe_discovery_glance(
         "tone": tone,
         "line": line,
         "line_core": line_core,
+        "defensive_exits_live": defensive_exits_live,
         "streak_lean": streak_lean,
         "streak_lean_warn": bool(streak_lean_warn),
         "streak_lean_meta": streak_lean_meta,

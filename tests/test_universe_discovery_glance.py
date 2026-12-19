@@ -222,6 +222,8 @@ def test_universe_discovery_glance_never_run(tmp_path) -> None:
     assert "cache never" in g["line"]
     assert "discovery-only" in g["line"]
     assert f"≤{DEFAULT_MOVER_COUNT}" in g["line"]
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL live" not in g["line"]
 
 
 def test_universe_discovery_glance_fresh_cache(tmp_path) -> None:
@@ -246,6 +248,8 @@ def test_universe_discovery_glance_fresh_cache(tmp_path) -> None:
     assert "cache 6h ago" in g["line"]
     assert "fresh" in g["line"]
     assert "retry due" not in g["line"]
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL live" not in g["line"]
 
 
 def test_universe_discovery_glance_aging_and_stale(tmp_path) -> None:
@@ -2395,3 +2399,78 @@ def test_universe_discovery_glance_fail_path_hides_dropped(tmp_path) -> None:
     assert g["last_yahoo_dropped"] == 4
     assert "dropped 4" not in g["line"]
     assert "Yahoo fail" in g["line"]
+
+
+def test_universe_discovery_glance_yahoo_fail_preserve_defensive(tmp_path) -> None:
+    """Yahoo fail ≠ freeze — speak TP/SL live (tradermonty peer)."""
+    now = datetime(2026, 9, 11, 10, 0, tzinfo=timezone.utc)
+    last = (now - timedelta(hours=6)).replace(tzinfo=None).isoformat()
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps(
+            {
+                "stocks": {"AAPL": {}},
+                "meta": {
+                    "last_yahoo_discovery": last,
+                    "last_yahoo_discovery_status": "failed",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    g = build_universe_discovery_glance(tmp_path, now=now)
+    assert g["yahoo_failed"] is True
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line_core"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
+    assert "Yahoo fail" in g["line"]
+    assert "retry due" in g["line"]
+    thin = build_universe_discovery_glance(tmp_path, now=now, fail_line_n=20)
+    assert thin["defensive_exits_live"] is True
+    assert thin["line"].startswith("TP/SL live")
+    assert thin["line"].endswith("…")
+
+
+def test_universe_discovery_glance_empty_preserve_defensive(tmp_path) -> None:
+    """Empty survivors ≠ freeze — speak TP/SL live; healthy cache stays calm."""
+    now = datetime(2026, 9, 11, 10, 0, tzinfo=timezone.utc)
+    last = (now - timedelta(hours=6)).replace(tzinfo=None).isoformat()
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps(
+            {
+                "stocks": {
+                    "AAPL": {"sector": "yahoo_mover", "exchange": "US"},
+                    "SAP.DE": {"sector": "curated", "exchange": "XETRA"},
+                },
+                "meta": {
+                    "last_yahoo_discovery": last,
+                    "last_yahoo_discovery_status": "empty",
+                    "last_yahoo_screens_ok": 3,
+                    "last_yahoo_screens_failed": 0,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    empty = build_universe_discovery_glance(tmp_path, now=now)
+    assert empty["yahoo_empty_survivors"] is True
+    assert empty["defensive_exits_live"] is True
+    assert empty["line_core"].startswith("TP/SL live")
+    assert empty["line_core"].count("TP/SL live") == 1
+    assert "empty" in empty["line_core"]
+    thin = build_universe_discovery_glance(tmp_path, now=now, line_n=20)
+    assert thin["line_core"].startswith("TP/SL live")
+
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps({"stocks": {}, "meta": {"last_yahoo_discovery": last}}),
+        encoding="utf-8",
+    )
+    fresh = build_universe_discovery_glance(tmp_path, now=now)
+    assert fresh["tone"] == "fresh"
+    assert fresh["defensive_exits_live"] is False
+    assert "TP/SL live" not in fresh["line"]
+
+    never = build_universe_discovery_glance(tmp_path / "missing")
+    assert never["age_label"] == "never"
+    assert never["defensive_exits_live"] is False
+    assert "TP/SL live" not in never["line"]
