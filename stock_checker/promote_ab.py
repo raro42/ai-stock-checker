@@ -2656,6 +2656,14 @@ def window_a_sample_readiness(
         "closes_expectancy_severity": "",
         "closes_expectancy_thin": False,
         "closes_expectancy_ratio": None,
+        "closes_median": None,
+        "closes_median_bit": "",
+        "closes_median_neg": False,
+        "closes_median_outlier": False,
+        "closes_span_bit": "",
+        "closes_first_date": "",
+        "closes_last_date": "",
+        "closes_span_days": None,
         "closes_profit_factor": None,
         "closes_profit_factor_severity": "",
         "closes_profit_factor_bit": "",
@@ -3525,6 +3533,48 @@ def window_a_sample_readiness(
                     closes_expectancy_bit = f"A expectancy {signed}"
             else:
                 closes_expectancy_bit = f"A expectancy {body}"
+
+    # tradermonty #1069: mean expectancy can stay green while the typical
+    # close is flat or red. Speak median + observed close span. Warn only.
+    closes_median: float | None = None
+    closes_median_bit = ""
+    closes_median_neg = False
+    closes_median_outlier = False
+    closes_span_bit = ""
+    closes_first_date = ""
+    closes_last_date = ""
+    closes_span_days: int | None = None
+    if sides_known and sells > 0 and not open_only:
+        closes_median = _coerce_window_pnl(stats.get("median_close_pnl"))
+        if closes_median is not None:
+            closes_median = round(closes_median, 2)
+            signed_med = _fmt_window_signed_eur(closes_median)
+            mean_pos = (
+                closes_expectancy is not None and closes_expectancy > 0
+            )
+            if mean_pos and closes_median <= 0:
+                closes_median_outlier = True
+                closes_median_neg = closes_median < 0
+                closes_median_bit = f"A med outlier · {signed_med}"
+            elif closes_median < 0:
+                closes_median_neg = True
+                closes_median_bit = f"A med neg · {signed_med}"
+            else:
+                closes_median_bit = f"A med · {signed_med}"
+        first_d = _coerce_window_iso_date(stats.get("first_close"))
+        last_d = _coerce_window_iso_date(stats.get("last_close"))
+        if first_d and last_d and first_d <= last_d:
+            closes_first_date = first_d
+            closes_last_date = last_d
+            # Dates own the span — a stamped close_span_days must not invent days.
+            span_n = (
+                date.fromisoformat(last_d) - date.fromisoformat(first_d)
+            ).days
+            closes_span_days = span_n
+            if first_d == last_d:
+                closes_span_bit = f"A span · {first_d} · {span_n}d"
+            else:
+                closes_span_bit = f"A span · {first_d}→{last_d} · {span_n}d"
 
     # Portfolio AI profit factor after expectancy: gross wins ÷ gross losses.
     # Payoff is avg_win÷avg_loss; profit factor is total € (count × size).
@@ -6410,6 +6460,14 @@ def window_a_sample_readiness(
         "closes_expectancy_severity": closes_expectancy_severity,
         "closes_expectancy_thin": closes_expectancy_thin,
         "closes_expectancy_ratio": closes_expectancy_ratio,
+        "closes_median": closes_median,
+        "closes_median_bit": closes_median_bit,
+        "closes_median_neg": closes_median_neg,
+        "closes_median_outlier": closes_median_outlier,
+        "closes_span_bit": closes_span_bit,
+        "closes_first_date": closes_first_date,
+        "closes_last_date": closes_last_date,
+        "closes_span_days": closes_span_days,
         "closes_profit_factor": closes_profit_factor,
         "closes_profit_factor_severity": closes_profit_factor_severity,
         "closes_profit_factor_bit": closes_profit_factor_bit,
@@ -8220,6 +8278,20 @@ def format_window_a_closes_expectancy_bit(sample: dict[str, Any] | None) -> str:
     return bit
 
 
+def format_window_a_closes_median_bit(sample: dict[str, Any] | None) -> str:
+    """Short Window A median close P&L bit (tradermonty #1069; display only)."""
+    if not isinstance(sample, dict):
+        return ""
+    return str(sample.get("closes_median_bit") or "").strip()
+
+
+def format_window_a_closes_span_bit(sample: dict[str, Any] | None) -> str:
+    """Short Window A observed close date-span bit (tradermonty #1069)."""
+    if not isinstance(sample, dict):
+        return ""
+    return str(sample.get("closes_span_bit") or "").strip()
+
+
 def format_window_a_closes_profit_factor_bit(sample: dict[str, Any] | None) -> str:
     """Short Window A profit-factor bit (gross wins ÷ losses; display only)."""
     if not isinstance(sample, dict):
@@ -9545,6 +9617,37 @@ def _window_count_or_zero(value: object) -> int:
     return 0 if n is None else n
 
 
+def _fmt_window_signed_eur(value: float) -> str:
+    """Compact signed euro for Window A close meters."""
+    abs_e = abs(value)
+    if abs_e >= 1000:
+        body = f"€{abs_e / 1000:.1f}k"
+    else:
+        body = f"€{abs_e:,.0f}"
+    if value < 0:
+        return f"−{body}"
+    if value > 0:
+        return f"+{body}"
+    return body
+
+
+def _coerce_window_iso_date(value: object) -> str | None:
+    """YYYY-MM-DD, or None when bool/gap/unparsable."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    text = str(value).strip()
+    if len(text) < 10:
+        return None
+    try:
+        return date.fromisoformat(text[:10]).isoformat()
+    except ValueError:
+        return None
+
+
 def _coerce_window_pnl(value: object) -> float | None:
     """Signed sell P&L, or None when bool/gap/NaN (never ``True→€1`` / ``or 0``).
 
@@ -9801,6 +9904,52 @@ def _median_run_length(runs: list[int] | None) -> float | None:
     if n % 2:
         return float(ordered[mid])
     return (ordered[mid - 1] + ordered[mid]) / 2.0
+
+
+def median_close_pnl(sells: Iterable[dict[str, Any]]) -> float | None:
+    """Median decided close P&L. None when no win/loss close.
+
+    Flats stay out (same floor as expectancy / WR). One large win can lift
+    the mean while the typical close is red — tradermonty #1069.
+    Display only — not a gate.
+    """
+    pnls: list[float] = []
+    for sell in sells:
+        if not isinstance(sell, dict):
+            continue
+        pnl = _coerce_window_pnl(sell.get("profit_loss"))
+        if pnl is None or pnl == 0:
+            continue
+        pnls.append(pnl)
+    if not pnls:
+        return None
+    ordered = sorted(pnls)
+    n = len(ordered)
+    mid = n // 2
+    if n % 2:
+        return float(ordered[mid])
+    return (ordered[mid - 1] + ordered[mid]) / 2.0
+
+
+def close_date_span(
+    sells: Iterable[dict[str, Any]],
+) -> tuple[str | None, str | None, int | None]:
+    """First/last dated SELL UTC dates and calendar span days.
+
+    Unparseable timestamps skip. Empty → (None, None, None). Display only.
+    """
+    days: list[date] = []
+    for sell in sells:
+        if not isinstance(sell, dict):
+            continue
+        ts = parse_trade_timestamp(sell.get("timestamp"))
+        if ts is not None:
+            days.append(ts.date())
+    if not days:
+        return None, None, None
+    first = min(days)
+    last = max(days)
+    return first.isoformat(), last.isoformat(), (last - first).days
 
 
 def median_loss_streak(sells: Iterable[dict[str, Any]]) -> float | None:
@@ -10070,6 +10219,7 @@ def summarize_window_trades(
         if last_sell_dt is None or ts > last_sell_dt:
             last_sell_dt = ts
             last_sell_ts = sell.get("timestamp")
+    first_close, last_close, close_span_days = close_date_span(sells)
     # Fee-adjusted edge for A/B: realized sell P&L minus *all* in-window fees
     # (buy+sell). net_after_sell_fees keeps sell-leg-only for summarize_trades.
     net_all = realized - fees
@@ -10093,6 +10243,7 @@ def summarize_window_trades(
         "gross_losses": gross_losses,
         "profit_factor": profit_factor,
         "expectancy": expectancy,
+        "median_close_pnl": median_close_pnl(sells),
         "win_rate": win_rate,
         "loss_streak": ending_loss_streak(sells),
         "loss_streak_max": max_loss_streak(sells),
@@ -10130,6 +10281,9 @@ def summarize_window_trades(
         "first": first_ts,
         "last": last_ts,
         "last_sell": last_sell_ts,
+        "first_close": first_close,
+        "last_close": last_close,
+        "close_span_days": close_span_days,
         "sell_sessions": sell_session_count(sells),
         "sell_weekend_sessions": sell_weekend_stock_session_count(sells),
         "sell_weekend_closes": sell_weekend_stock_close_count(sells),

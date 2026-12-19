@@ -299,6 +299,10 @@ def test_promote_honesty_quiet_chips_name_spoken_bits() -> None:
         ),
     )["edge"]
     assert many == "quiet · 5 folds · payoff · exp · PF · WR · +1"
+    med_span = promote_honesty_fold_meta(
+        edge_line="A med · +€4 · A span · 2026-08-14→2026-09-11 · 28d",
+    )["edge"]
+    assert med_span == "quiet · 2 folds · med · span"
     mix = promote_honesty_fold_meta(
         exit_mix_line="A exits tp · sl · A exits tp share · 80%",
     )["exit mix"]
@@ -1345,6 +1349,10 @@ def test_summarize_window_trades_filters_and_fees() -> None:
     assert s["gross_losses"] is None
     assert s["profit_factor"] is None
     assert s["expectancy"] == 100.0
+    assert s["median_close_pnl"] == 100.0
+    assert s["first_close"] == "2026-08-14"
+    assert s["last_close"] == "2026-08-14"
+    assert s["close_span_days"] == 0
     assert s["win_rate"] == 100.0
     assert s["loss_streak"] == 0
     assert s["loss_streak_max"] == 0
@@ -1429,6 +1437,10 @@ def test_summarize_window_trades_refuses_bool_gap_pnl_and_fees() -> None:
     assert s["flat_closes"] == 1  # only REALFLAT; None is not flat
     assert s["avg_win"] == 50.0
     assert s["avg_loss"] == 20.0
+    assert s["median_close_pnl"] == 15.0  # 50 and −20; True/None/flat out
+    assert s["first_close"] == "2026-08-13"
+    assert s["last_close"] == "2026-08-13"
+    assert s["close_span_days"] == 0
     assert s["exit_pnl_tp"] == 50.0  # BOOLWIN invent skipped
     assert s["exit_pnl_sl"] == -20.0  # GAPFLAT invent skipped
     assert s["exit_pnl_trim"] == 0.0
@@ -2514,6 +2526,245 @@ def test_window_a_closes_expectancy() -> None:
     assert from_key["closes_expectancy"] == 12.5
     assert from_key["closes_expectancy_severity"] == ""
     assert from_key["closes_expectancy_bit"] == "A expectancy +€12"
+
+
+def test_window_a_closes_median_and_span() -> None:
+    """Median close P&L + observed date span (tradermonty #1069; display only)."""
+    from stock_checker.promote_ab import (
+        close_date_span,
+        format_window_a_closes_median_bit,
+        format_window_a_closes_span_bit,
+        median_close_pnl,
+        window_a_sample_readiness,
+    )
+
+    unknown = window_a_sample_readiness(
+        {
+            "trades": 12,
+            "buys": 8,
+            "sells": 4,
+            "fees": 20.0,
+            "realized_pnl": 100.0,
+            "wins": 3,
+            "losses": 1,
+            "avg_win": 80.0,
+            "avg_loss": 40.0,
+            "last_sell": "2026-09-11T15:00:00+00:00",
+        },
+        as_of=date(2026, 9, 14),
+    )
+    assert unknown["closes_median"] is None
+    assert unknown["closes_median_bit"] == ""
+    assert unknown["closes_median_neg"] is False
+    assert unknown["closes_median_outlier"] is False
+    assert unknown["closes_span_bit"] == ""
+    assert unknown["closes_first_date"] == ""
+    assert unknown["closes_last_date"] == ""
+    assert unknown["closes_span_days"] is None
+    assert format_window_a_closes_median_bit(unknown) == ""
+    assert format_window_a_closes_span_bit(unknown) == ""
+
+    pos = window_a_sample_readiness(
+        {
+            "trades": 12,
+            "buys": 8,
+            "sells": 4,
+            "fees": 20.0,
+            "realized_pnl": 100.0,
+            "wins": 3,
+            "losses": 1,
+            "avg_win": 80.0,
+            "avg_loss": 40.0,
+            "median_close_pnl": 12.5,
+            "first_close": "2026-08-14",
+            "last_close": "2026-09-11",
+            "close_span_days": 999,  # ignored — dates own the span
+            "last_sell": "2026-09-11T15:00:00+00:00",
+        },
+        as_of=date(2026, 9, 14),
+    )
+    assert pos["closes_expectancy"] == 50.0
+    assert pos["closes_median"] == 12.5
+    assert pos["closes_median_neg"] is False
+    assert pos["closes_median_outlier"] is False
+    assert pos["closes_median_bit"] == "A med · +€12"
+    assert pos["closes_span_days"] == 28
+    assert pos["closes_span_bit"] == "A span · 2026-08-14→2026-09-11 · 28d"
+    assert format_window_a_closes_median_bit(pos) == pos["closes_median_bit"]
+    assert format_window_a_closes_span_bit(pos) == pos["closes_span_bit"]
+    assert pos["ready"] is True
+
+    same_day = window_a_sample_readiness(
+        {
+            "trades": 12,
+            "buys": 8,
+            "sells": 4,
+            "fees": 20.0,
+            "realized_pnl": 40.0,
+            "wins": 2,
+            "losses": 2,
+            "median_close_pnl": 0.0,
+            "first_close": "2026-09-11",
+            "last_close": "2026-09-11",
+            "last_sell": "2026-09-11T15:00:00+00:00",
+        },
+        as_of=date(2026, 9, 14),
+    )
+    assert same_day["closes_median_bit"] == "A med · €0"
+    assert same_day["closes_span_bit"] == "A span · 2026-09-11 · 0d"
+
+    neg = window_a_sample_readiness(
+        {
+            "trades": 12,
+            "buys": 8,
+            "sells": 4,
+            "fees": 20.0,
+            "realized_pnl": 40.0,
+            "wins": 1,
+            "losses": 3,
+            "avg_win": 20.0,
+            "avg_loss": 40.0,
+            "median_close_pnl": -15.0,
+            "first_close": "2026-09-01",
+            "last_close": "2026-09-11",
+            "last_sell": "2026-09-11T15:00:00+00:00",
+        },
+        as_of=date(2026, 9, 14),
+    )
+    assert neg["closes_expectancy"] == -25.0
+    assert neg["closes_median_neg"] is True
+    assert neg["closes_median_outlier"] is False
+    assert neg["closes_median_bit"] == "A med neg · −€15"
+    assert neg["ready"] is True  # warn only
+
+    outlier = window_a_sample_readiness(
+        {
+            "trades": 12,
+            "buys": 8,
+            "sells": 4,
+            "fees": 20.0,
+            "realized_pnl": 100.0,
+            "wins": 3,
+            "losses": 1,
+            "avg_win": 80.0,
+            "avg_loss": 40.0,
+            "median_close_pnl": -8.0,
+            "first_close": "2026-08-20",
+            "last_close": "2026-09-11",
+            "last_sell": "2026-09-11T15:00:00+00:00",
+        },
+        as_of=date(2026, 9, 14),
+    )
+    # Mean expectancy stays green (+€50) while the typical close is red.
+    assert outlier["closes_expectancy"] == 50.0
+    assert outlier["closes_median"] == -8.0
+    assert outlier["closes_median_outlier"] is True
+    assert outlier["closes_median_neg"] is True
+    assert outlier["closes_median_bit"] == "A med outlier · −€8"
+    assert outlier["ready"] is True  # warn only; does not block B
+
+    flat_outlier = window_a_sample_readiness(
+        {
+            "trades": 12,
+            "buys": 8,
+            "sells": 4,
+            "fees": 20.0,
+            "realized_pnl": 100.0,
+            "wins": 3,
+            "losses": 1,
+            "avg_win": 80.0,
+            "avg_loss": 40.0,
+            "median_close_pnl": 0.0,
+            "last_sell": "2026-09-11T15:00:00+00:00",
+        },
+        as_of=date(2026, 9, 14),
+    )
+    assert flat_outlier["closes_median_outlier"] is True
+    assert flat_outlier["closes_median_neg"] is False
+    assert flat_outlier["closes_median_bit"] == "A med outlier · €0"
+
+    refused = window_a_sample_readiness(
+        {
+            "trades": 12,
+            "buys": 8,
+            "sells": 4,
+            "fees": 20.0,
+            "realized_pnl": 100.0,
+            "wins": 3,
+            "losses": 1,
+            "avg_win": 80.0,
+            "avg_loss": 40.0,
+            "median_close_pnl": True,  # never True→€1
+            "first_close": True,
+            "last_close": "2026-09-11",
+            "last_sell": "2026-09-11T15:00:00+00:00",
+        },
+        as_of=date(2026, 9, 14),
+    )
+    assert refused["closes_median"] is None
+    assert refused["closes_median_bit"] == ""
+    assert refused["closes_span_bit"] == ""
+
+    sells = [
+        {"profit_loss": 40.0, "timestamp": "2026-08-14 10:00:00"},
+        {"profit_loss": -10.0, "timestamp": "2026-08-20 11:00:00"},
+        {"profit_loss": -6.0, "timestamp": "2026-09-11 12:00:00"},
+        {"profit_loss": 0.0, "timestamp": "2026-09-11 13:00:00"},
+        {"profit_loss": True, "timestamp": "2026-09-12 09:00:00"},
+        {"profit_loss": None, "timestamp": "not-a-date"},
+    ]
+    assert median_close_pnl(sells) == -6.0
+    assert close_date_span(sells) == ("2026-08-14", "2026-09-12", 29)
+    assert median_close_pnl([]) is None
+    assert close_date_span([]) == (None, None, None)
+
+
+def test_promote_ab_glance_median_span_on_summary() -> None:
+    """Charts/desk summary keeps median + span even when Close honesty folds."""
+    g = build_promote_ab_glance(
+        {
+            "promote_experiment_strategy": False,
+            "max_positions": 5,
+            "min_hold_hours": 24,
+            "fee_preset": "revolut_standard",
+            "regime_gate": True,
+            "rs_gate": True,
+            "breadth_gate": True,
+            "ai_mode": "validate",
+            "ai_multi_role": True,
+            "scan_interval_min": 15,
+            "trade_interval_min": 5,
+        },
+        as_of=date(2026, 9, 14),
+        open_positions=2,
+        window_stats={
+            "trades": 12,
+            "buys": 8,
+            "sells": 4,
+            "fees": 20.0,
+            "realized_pnl": 100.0,
+            "net_after_all_fees": 80.0,
+            "wins": 3,
+            "losses": 1,
+            "avg_win": 80.0,
+            "avg_loss": 40.0,
+            "median_close_pnl": -8.0,
+            "first_close": "2026-08-20",
+            "last_close": "2026-09-11",
+            "last_sell": "2026-09-11T15:00:00+00:00",
+        },
+    )
+    assert g["a_closes_median_bit"] == "A med outlier · −€8"
+    assert g["a_closes_span_bit"] == "A span · 2026-08-20→2026-09-11 · 22d"
+    assert "A med outlier · −€8" in g["summary_line"]
+    assert "A span · 2026-08-20→2026-09-11 · 22d" in g["summary_line"]
+    assert "A med outlier · −€8" in g["honesty_line"]
+    assert "A span · 2026-08-20→2026-09-11 · 22d" in g["edge_line"]
+    assert "ready for B" in g["summary_line"]
+    assert g["tone"] == "warn"
+    assert g["b_ready"] is True
+    assert "edge" in g["honesty_warns"]
+    assert str(g["honesty_fold_meta"].get("edge") or "").startswith("outlier")
 
 
 def test_window_a_closes_profit_factor_triad() -> None:

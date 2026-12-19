@@ -25025,6 +25025,8 @@ def build_calm_streak_glance(
 _EDGE_QUIET_LABELS: tuple[tuple[str, str], ...] = (
     ("A payoff", "payoff"),
     ("A expectancy", "exp"),
+    ("A med", "med"),
+    ("A span", "span"),
     ("A net expect", "net"),
     ("A fee take", "fee take"),
     ("A net/fee", "net/fee"),
@@ -25231,6 +25233,8 @@ def promote_honesty_fold_meta(
     edge_line: str = "",
     closes_net_expectancy_eats_edge: bool = False,
     closes_expectancy_neg: bool = False,
+    closes_median_neg: bool = False,
+    closes_median_outlier: bool = False,
     closes_net_expectancy_neg: bool = False,
     closes_wr_below_be: bool = False,
     closes_payoff_thin: bool = False,
@@ -25332,6 +25336,10 @@ def promote_honesty_fold_meta(
         if "edge" in warns:
             if closes_net_expectancy_eats_edge:
                 sev = "fees eat edge"
+            elif closes_median_outlier:
+                sev = "outlier"
+            elif closes_median_neg:
+                sev = "med −"
             elif closes_expectancy_neg or closes_net_expectancy_neg:
                 sev = "expect −"
             elif closes_wr_below_be:
@@ -25631,6 +25639,8 @@ def build_promote_ab_glance(
         _window_count_or_zero,
         format_window_a_aging_closes_bit,
         format_window_a_closes_expectancy_bit,
+        format_window_a_closes_median_bit,
+        format_window_a_closes_span_bit,
         format_window_a_closes_fee_take_bit,
         format_window_a_closes_half_kelly_bit,
         format_window_a_closes_half_kelly_cap_bit,
@@ -26166,6 +26176,8 @@ def build_promote_ab_glance(
         "a_closes_flat_bit": "",
         "a_closes_payoff_bit": "",
         "a_closes_expectancy_bit": "",
+        "a_closes_median_bit": "",
+        "a_closes_span_bit": "",
         "a_closes_net_expectancy_bit": "",
         "a_closes_fee_take_bit": "",
         "a_closes_net_vs_fee_bit": "",
@@ -26281,6 +26293,8 @@ def build_promote_ab_glance(
     closes_expectancy_severity = str(sample.get("closes_expectancy_severity") or "")
     closes_expectancy_thin = bool(sample.get("closes_expectancy_thin"))
     closes_expectancy_ratio = sample.get("closes_expectancy_ratio")
+    closes_median_neg = bool(sample.get("closes_median_neg"))
+    closes_median_outlier = bool(sample.get("closes_median_outlier"))
     closes_profit_factor = sample.get("closes_profit_factor")
     closes_profit_factor_severity = str(sample.get("closes_profit_factor_severity") or "")
     closes_profit_factor_thin = bool(sample.get("closes_profit_factor_thin"))
@@ -27485,6 +27499,12 @@ def build_promote_ab_glance(
     a_closes_expectancy_bit = (
         format_window_a_closes_expectancy_bit(sample) if window == "A" else ""
     )
+    a_closes_median_bit = (
+        format_window_a_closes_median_bit(sample) if window == "A" else ""
+    )
+    a_closes_span_bit = (
+        format_window_a_closes_span_bit(sample) if window == "A" else ""
+    )
     a_closes_net_expectancy_bit = (
         format_window_a_closes_net_expectancy_bit(sample)
         if window == "A"
@@ -27611,6 +27631,8 @@ def build_promote_ab_glance(
                 a_closes_flat_bit,
                 a_closes_payoff_bit,
                 a_closes_expectancy_bit,
+                a_closes_median_bit,
+                a_closes_span_bit,
                 a_closes_net_expectancy_bit,
                 a_closes_fee_take_bit,
                 a_closes_net_vs_fee_bit,
@@ -27727,6 +27749,8 @@ def build_promote_ab_glance(
             or closes_payoff_thin
             or closes_expectancy_neg
             or closes_expectancy_thin
+            or closes_median_neg
+            or closes_median_outlier
             or closes_net_expectancy_neg
             or closes_net_expectancy_thin
             or closes_net_expectancy_eats_edge
@@ -27883,6 +27907,8 @@ def build_promote_ab_glance(
                 or a_closes_flat_bit
                 or a_closes_payoff_bit
                 or a_closes_expectancy_bit
+                or a_closes_median_bit
+                or a_closes_span_bit
                 or a_closes_net_expectancy_bit
                 or a_closes_fee_take_bit
                 or a_closes_net_vs_fee_bit
@@ -28023,6 +28049,8 @@ def build_promote_ab_glance(
                 or a_closes_flat_bit
                 or a_closes_payoff_bit
                 or a_closes_expectancy_bit
+                or a_closes_median_bit
+                or a_closes_span_bit
                 or a_closes_net_expectancy_bit
                 or a_closes_fee_take_bit
                 or a_closes_net_vs_fee_bit
@@ -28126,6 +28154,8 @@ def build_promote_ab_glance(
             edge_prefixes = (
                 "A payoff",
                 "A expectancy",
+                "A med",
+                "A span",
                 "A PF",
                 "A win rate",
                 "A WR ",
@@ -28184,6 +28214,8 @@ def build_promote_ab_glance(
                 or closes_payoff_thin
                 or closes_expectancy_neg
                 or closes_expectancy_thin
+                or closes_median_neg
+                or closes_median_outlier
                 or closes_net_expectancy_neg
                 or closes_net_expectancy_thin
                 or closes_net_expectancy_eats_edge
@@ -28345,6 +28377,13 @@ def build_promote_ab_glance(
     parts.append(status)
     line = " · ".join(parts)
     summary_line = " · ".join([*parts[:-1], summary_status])
+    # #1069: keep median + span on the short summary even when Close honesty
+    # folds mean-based edge bits off the decision line.
+    for bit in (a_closes_median_bit, a_closes_span_bit):
+        if bit and bit not in summary_line:
+            summary_line = f"{summary_line} · {bit}"
+        if bit and bit not in line:
+            line = f"{line} · {bit}"
     # Allow room for N/M sells + fee / polarity / WR / vs-BE / Kelly / half-Kelly / slot / cap / quarter / practical / Kelly sample / sell sessions / density / K↔ meta leans / loss streak / loss max / loss mean / loss med / loss min / loss σ / win streak / win max / win mean / win med / win min / flats / payoff / expectancy / net / fee take / PF / net PF / freshness.
     # Soft 1320 → hard 1210; bool/gap refuse (postmortem / next-buy peers).
     line = _clip_promote_ab_line(line, line_n)
@@ -28361,6 +28400,8 @@ def build_promote_ab_glance(
             closes_net_expectancy_eats_edge if window == "A" else False
         ),
         closes_expectancy_neg=closes_expectancy_neg if window == "A" else False,
+        closes_median_neg=closes_median_neg if window == "A" else False,
+        closes_median_outlier=closes_median_outlier if window == "A" else False,
         closes_net_expectancy_neg=(
             closes_net_expectancy_neg if window == "A" else False
         ),
@@ -29458,6 +29499,8 @@ def build_promote_ab_glance(
         "a_closes_flat_bit": a_closes_flat_bit,
         "a_closes_payoff_bit": a_closes_payoff_bit,
         "a_closes_expectancy_bit": a_closes_expectancy_bit,
+        "a_closes_median_bit": a_closes_median_bit,
+        "a_closes_span_bit": a_closes_span_bit,
         "a_closes_net_expectancy_bit": a_closes_net_expectancy_bit,
         "a_closes_fee_take_bit": a_closes_fee_take_bit,
         "a_closes_net_vs_fee_bit": a_closes_net_vs_fee_bit,
