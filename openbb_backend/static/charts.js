@@ -17,6 +17,20 @@
     "#5dade2",
     "#af7ac5",
     "#58d68d",
+    "#e2c49a",
+    "#9ad0b0",
+    "#8fb4d9",
+    "#e89a86",
+    "#b7aa96",
+    "#7ec8e3",
+    "#c39bd3",
+    "#82e0aa",
+    "#c9a36a",
+    "#6fbf93",
+    "#5b8ab8",
+    "#d48972",
+    "#d5cbbd",
+    "#4aa3c7",
   ];
 
   function cssVar(name, fallback) {
@@ -4607,7 +4621,7 @@
       section(
         "Relative prices (~3 months, window start = 100)",
         "ch-px",
-        "Holdings first, then scan breakouts / crypto / listed funds. Same calendar window (not your fill). Dates on the axis + range below."
+        "Holdings first, then the full scan breakout / crypto / listed funds sleeves. Same calendar window (not your fill). Dates on the axis + range below."
       ),
       payload.prices
     );

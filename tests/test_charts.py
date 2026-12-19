@@ -4290,7 +4290,7 @@ def test_chart_panel_symbol_caps_refuse_bool(tmp_path: Path, monkeypatch):
             )
         )
 
-    # Bool ceilings fall back to defaults — not one-panel invent / wipe.
+    # Bool ceilings keep every published extra — not one-panel invent / wipe.
     price_true = build_price_panels(tmp_path, live=False, symbols_n=True)
     assert len(price_true) >= 3
     price_false = build_price_panels(tmp_path, live=False, symbols_n=False)
@@ -4423,6 +4423,93 @@ def test_price_panels_interleave_crypto_and_listed_funds(
         )
     later = [p["symbol"] for p in build_price_panels(tmp_path, live=False)]
     assert "XAD6.DE" in later
+
+
+def test_price_panels_keep_later_published_sleeves(tmp_path: Path, monkeypatch):
+    """An eight-series clip hid later metals and breakouts Screener already named."""
+    from openbb_backend.charts import build_price_panels
+
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    holds = {
+        "VWCE.DE": 1.0,
+        "SXR8.DE": 1.0,
+        "SPY": 1.0,
+        "4GLD.DE": 1.0,
+        "ETH-USD": 0.1,
+    }
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 90000,
+                "holdings": holds,
+                "avg_buy_price": {sym: 100.0 for sym in holds},
+            }
+        )
+    )
+    breakouts = [
+        "ANT",
+        "ATEN",
+        "S",
+        "AMGN",
+        "VZ",
+        "PANW",
+        "ALV.DE",
+        "SRT3.DE",
+        "DHR",
+        "MA",
+        "PLTR",
+        "QIA.DE",
+        "RWE.DE",
+    ]
+    funds = ["SXR8.DE", "VWCE.DE", "SPY", "4GLD.DE", "XAD6.DE", "GLD", "SLV"]
+    (tmp_path / "archive").mkdir(parents=True)
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "stock_breakouts": [{"symbol": sym} for sym in breakouts],
+                "crypto_leaders": [{"symbol": "BTC-USD"}, {"symbol": "ETH-USD"}],
+                "listed_funds": [
+                    {"symbol": sym, "asset_class": "etf"} for sym in funds
+                ],
+            }
+        )
+    )
+    cache = tmp_path / "chart_bars"
+    cache.mkdir()
+    for sym in (*holds, *breakouts, "BTC-USD", *funds):
+        (cache / f"{sym}.json").write_text(
+            json.dumps(
+                {
+                    "symbol": sym,
+                    "interval": "1d",
+                    "fetched_at": 9e12,
+                    "points": [
+                        {"t": "2026-10-01T00:00:00Z", "close": 100},
+                        {"t": "2026-10-02T00:00:00Z", "close": 105},
+                    ],
+                }
+            )
+        )
+
+    symbols = [p["symbol"] for p in build_price_panels(tmp_path, live=False)]
+    assert symbols[:5] == list(holds)
+    assert "GLD" in symbols
+    assert "SLV" in symbols
+    assert "RWE.DE" in symbols
+    assert "PLTR" in symbols
+    assert "BTC-USD" in symbols
+    clipped = [
+        p["symbol"]
+        for p in build_price_panels(tmp_path, live=False, symbols_n=8)
+    ]
+    assert clipped == symbols[:8]
+    assert "GLD" not in clipped
+    bool_keep = [
+        p["symbol"]
+        for p in build_price_panels(tmp_path, live=False, symbols_n=True)
+    ]
+    assert bool_keep == symbols
 
 
 def test_from_buy_short_crypto_uses_intraday_cache(tmp_path: Path, monkeypatch):

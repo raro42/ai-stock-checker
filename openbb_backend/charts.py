@@ -704,11 +704,10 @@ def _coerce_chart_days(value: object, default: int = 90) -> int:
     return n
 
 
-# Price / from-buy panel symbol ceilings — bare ``breakouts[:4]`` /
-# ``symbols[:8]`` / ``holdings[:10]`` lied when bool.
+# Explicit Charts strip ceilings — bare ``breakouts[:4]`` / ``symbols[:8]`` /
+# ``holdings[:10]`` lied when bool. Default relative-price panels keep every
+# published scan sleeve; a positive ``symbols_n`` / ``breakouts_n`` still strips.
 PRICE_PANEL_BREAKOUT_CAP = 4
-PRICE_PANEL_CRYPTO_CAP = 2
-PRICE_PANEL_FUND_CAP = 4
 PRICE_PANEL_SYMBOLS_CAP = 8
 FROM_BUY_PANEL_SYMBOLS_CAP = 10
 
@@ -724,6 +723,22 @@ def _coerce_chart_symbol_cap(
     Charts still sliced bare ``[:4]`` / ``[:8]`` / ``[:10]``).
     """
     return _coerce_chart_days(value, default=default)
+
+
+def _optional_price_panel_cap(value: object) -> int | None:
+    """Positive explicit panel strip, or ``None`` to keep every published row.
+
+    Bool/gap/≤0 must not invent a one-name strip or fall back to the old
+    first-eight clip that hid later funds and breakouts.
+    """
+    if isinstance(value, bool) or value is None:
+        return None
+    from stock_checker.technical_indicators import coerce_nonneg_int
+
+    n = coerce_nonneg_int(value)
+    if n is None or n <= 0:
+        return None
+    return n
 
 
 def _coerce_chart_span_hours(value: object) -> float | None:
@@ -3254,19 +3269,20 @@ def fetch_price_history(
 
 
 def _price_panel_sleeve_symbols(
-    raw: object, cap: int, *, skip: set[str] | None = None
+    raw: object, cap: int | None = None, *, skip: set[str] | None = None
 ) -> list[str]:
-    """Usable scan-row symbols, capped after junk and held names drop.
+    """Usable scan-row symbols, optionally capped after junk and held names drop.
 
     Cap after ``skip`` so a sleeve whose first rows are already held cannot
-    hide later unheld funds / crypto behind the ceiling.
+    hide later unheld funds / crypto behind the ceiling. ``None`` keeps the
+    full published sleeve.
     """
     from openbb_backend.desk import scan_list_rows
 
     held = skip or set()
     out: list[str] = []
     for row in scan_list_rows(raw):
-        if len(out) >= cap:
+        if cap is not None and len(out) >= cap:
             break
         sym = row.get("symbol")
         if not isinstance(sym, str):
@@ -3312,18 +3328,9 @@ def build_price_panels(
     days_n = _coerce_chart_days(days, default=90)
     # True→1 must not invent a one-panel strip via breakouts[:True] / symbols[:True]
     # (listed-fund / short-refuse name-cap peers — Charts was bare [:4] / [:8]).
-    brk_cap = _coerce_chart_symbol_cap(
-        PRICE_PANEL_BREAKOUT_CAP if breakouts_n is None else breakouts_n,
-        PRICE_PANEL_BREAKOUT_CAP,
-    )
-    crypto_cap = _coerce_chart_symbol_cap(
-        PRICE_PANEL_CRYPTO_CAP, PRICE_PANEL_CRYPTO_CAP
-    )
-    fund_cap = _coerce_chart_symbol_cap(PRICE_PANEL_FUND_CAP, PRICE_PANEL_FUND_CAP)
-    sym_cap = _coerce_chart_symbol_cap(
-        PRICE_PANEL_SYMBOLS_CAP if symbols_n is None else symbols_n,
-        PRICE_PANEL_SYMBOLS_CAP,
-    )
+    # Default / bool keep every published extra after holdings.
+    brk_cap = _optional_price_panel_cap(breakouts_n)
+    sym_cap = _optional_price_panel_cap(symbols_n)
     # Mode A: ledger holdings + shared opportunities / chart_bars.
     shared = _chart_shared_dir(data_dir, shared_dir)
     portfolio = _load_json(data_dir / "portfolio.json", {})
@@ -3337,16 +3344,15 @@ def build_price_panels(
         _price_panel_sleeve_symbols(
             opp.get("stock_breakouts"), brk_cap, skip=held
         ),
-        _price_panel_sleeve_symbols(
-            opp.get("crypto_leaders"), crypto_cap, skip=held
-        ),
-        _price_panel_sleeve_symbols(opp.get("listed_funds"), fund_cap, skip=held),
+        _price_panel_sleeve_symbols(opp.get("crypto_leaders"), skip=held),
+        _price_panel_sleeve_symbols(opp.get("listed_funds"), skip=held),
     )
     symbols: list[str] = []
     for s in holdings + extras:
         if s and s not in symbols:
             symbols.append(str(s))
-    symbols = symbols[:sym_cap]
+    if sym_cap is not None:
+        symbols = symbols[:sym_cap]
     names = resolve_symbol_names(symbols, shared, live=False)
     panels = []
     for sym in symbols:
