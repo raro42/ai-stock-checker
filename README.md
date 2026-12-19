@@ -40,7 +40,7 @@ Seven screens. One chrome. Local D3 — no CDN roulette.
 
 | Screen | Job |
 |--------|-----|
-| **Overview** | Equity, unrealized %, top holdings, scan pulse recs + crypto leaders + stock breakouts + the full listed-fund sleeve |
+| **Overview** | Equity, unrealized %, top holdings, scan pulse full ranked recs + crypto leaders + stock breakouts + the full listed-fund sleeve |
 | **Charts** | Book path, allocation, since-buy, relative prices (holdings plus scan breakouts, crypto, and listed funds) |
 | **Screener** | Ranked paper candidates from the latest scan (recs, crypto, the full stock-breakout sleeve, listed funds). Scan log text reports list the same fund sleeve |
 | **Breadth** | Session exposure + scan pulse (A/D on leaders) |

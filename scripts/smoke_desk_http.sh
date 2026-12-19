@@ -58,6 +58,7 @@ check "/desk" "Overview"
 check "/desk" "Listed funds"
 check "/desk" "Crypto leaders"
 check "/desk" "Stock breakouts"
+check "/desk" "Ranked recs plus"
 # Mode A #4: signed shared desk account pin (legacy root ≠ named desk).
 check "/desk" "desk "
 check "/desk/api/leaderboard" "shared_desk"

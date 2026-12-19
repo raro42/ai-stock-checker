@@ -492,10 +492,10 @@
 
 <section class="block" aria-labelledby="pulse-h">
   <h2 id="pulse-h">Scan pulse</h2>
-  <p class="sub">Top ranked recs plus the crypto-leaders, stock-breakout, and listed-fund sleeves. Full four lists live on Screener.</p>
+  <p class="sub">Ranked recs plus the crypto-leaders, stock-breakout, and listed-fund sleeves. Full four lists live on Screener.</p>
   {% if snap.recommendations %}
   <ul class="recs">
-    {% for r in snap.recommendations[:3] %}
+    {% for r in snap.recommendations %}
     <li>
       <span class="rank">#{{ r.rank }}</span>
       {{ ticker(r.symbol, r.name) }}

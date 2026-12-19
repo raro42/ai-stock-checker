@@ -633,6 +633,90 @@ def test_ideas_and_overview_list_stock_breakouts(
     assert "RWE.DE" not in overview_miss_brk
 
 
+def test_overview_lists_full_ranked_recs(tmp_path: Path, monkeypatch) -> None:
+    """A first-three Overview clip hid later ranked recs Ideas already named."""
+    data = tmp_path
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 4000,
+                "holdings": {},
+                "avg_buy_price": {},
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    arch = data / "archive"
+    arch.mkdir()
+    recs = [
+        {
+            "rank": i,
+            "symbol": sym,
+            "asset_class": kind,
+            "strategy": strat,
+            "score": 40.0 - i,
+            "reasoning": "ranked",
+        }
+        for i, (sym, kind, strat) in enumerate(
+            [
+                ("ETH-USD", "crypto", "momentum"),
+                ("ATEN", "stock", "breakout"),
+                ("TMO", "stock", "breakout"),
+                ("PG", "stock", "breakout"),
+                ("SXR8.DE", "etf", "fund"),
+                ("VWCE.DE", "etf", "fund"),
+            ],
+            start=1,
+        )
+    ]
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-19T21:59:25Z",
+                "recommendations": recs,
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+                "listed_funds": [],
+            }
+        )
+    )
+    from openbb_backend import main as backend
+    from starlette.testclient import TestClient
+
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    snap = load_desk_snapshot(
+        data, live_marks=False, price_fetcher=lambda _syms: {}
+    )
+    assert [row["symbol"] for row in snap["recommendations"]] == [
+        "ETH-USD",
+        "ATEN",
+        "TMO",
+        "PG",
+        "SXR8.DE",
+        "VWCE.DE",
+    ]
+
+    client = TestClient(backend.app)
+    overview = client.get("/desk")
+    ideas = client.get("/desk/ideas")
+    screener = client.get("/desk/screener")
+    assert overview.status_code == 200
+    assert ideas.status_code == 200
+    assert screener.status_code == 200
+    overview_recs = overview.text.split('id="pulse-h"', 1)[1].split(
+        'id="overview-crypto-leaders-h"', 1
+    )[0]
+    assert "Ranked recs plus" in overview_recs
+    assert "PG" in overview_recs
+    assert "SXR8.DE" in overview_recs
+    assert "VWCE.DE" in overview_recs
+    assert "#6" in overview_recs
+    assert "PG" in ideas.text
+    assert "VWCE.DE" in screener.text
+
+
 def test_opportunities_report_lists_fund_sleeve() -> None:
     """Held SPY that missed recs must appear on the human scan report."""
     from stock_checker.listed_funds import LISTED_FUNDS_REPORT_HEADING
