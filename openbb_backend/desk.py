@@ -45792,6 +45792,22 @@ def breadth_pulse_venue_counts(row: Mapping[str, Any] | None) -> tuple[int, int]
     )
 
 
+def _breadth_meta_spoke_venue(meta_bit: object) -> bool:
+    """True when keep-prior meta already named US|Xetra (live glance skip)."""
+    bit = str(meta_bit or "")
+    return any(
+        tok in bit
+        for tok in (
+            "US-only",
+            "Xetra-only",
+            "venue unknown",
+            "US/Xetra tied",
+            " · US · ",
+            " · Xetra · ",
+        )
+    )
+
+
 def breadth_keep_prior_venue_mix(
     row: Mapping[str, Any] | None,
 ) -> tuple[str, str, int | None]:
@@ -48733,6 +48749,13 @@ def build_breadth_glance(
     preserve-defensive-when-capping; entry-gates / session peer). Healthy
     dual-advance / unknown fail-open stay calm (no cap-speak). Bit sits
     early so the 280-char / thin clip keeps it.
+    Live stock A/D also names US|Xetra mix (``US-only`` / ``Xetra-only`` /
+    ``US · N%`` / ``venue unknown``) so a one-venue batch is not read as a
+    dual-market day and a missing venue stamp is not a silent US default
+    (xang1234 #925 half-market + #862 do-not-silent-default + keep-prior
+    venue peer). Pulse empty stays ``0 priced`` only — one venue still
+    priced is not empty (xang1234 8b80d6c call empty only when it is).
+    Keep-prior meta that already named venue does not double-speak.
     """
     empty = {
         "ready": False,
@@ -48799,6 +48822,8 @@ def build_breadth_glance(
         "stock_n": 0,
         "stock_advance_pct": None,
         "crypto_advance_pct": None,
+        "pulse_venue": "",
+        "pulse_venue_pct": None,
         "estimate": True,
         "full_universe": False,
         "defensive_exits_live": False,
@@ -48887,6 +48912,8 @@ def build_breadth_glance(
             "meta_bit": meta_bit,
             "run_covers_day": run_covers_day,
             "meta_scan_day": meta_scan_day,
+            "pulse_venue": "",
+            "pulse_venue_pct": None,
         }
 
     crypto_net = crypto_up - crypto_down
@@ -49075,15 +49102,25 @@ def build_breadth_glance(
                 f"crypto {crypto_up}/{crypto_down} ({crypto_net:+d}) of {crypto_n}"
             )
         score += crypto_net
+    pulse_venue = ""
+    pulse_venue_pct: int | None = None
+    venue_sfx = ""
     if stock_n > 0:
+        venue_sfx, pulse_venue, pulse_venue_pct = breadth_keep_prior_venue_mix(
+            pulse
+        )
+        # Keep-prior meta already named US|Xetra — do not double-speak.
+        if venue_sfx and _breadth_meta_spoke_venue(meta_bit):
+            venue_sfx = ""
         if advance_pct is not None:
             parts.append(
                 f"stock {stock_up}/{stock_down} ({stock_net:+d}) of {stock_n}"
-                f" · adv {advance_pct:.0f}%"
+                f" · adv {advance_pct:.0f}%{venue_sfx}"
             )
         else:
             parts.append(
                 f"stock {stock_up}/{stock_down} ({stock_net:+d}) of {stock_n}"
+                f"{venue_sfx}"
             )
         score += stock_net
     if breakouts_n > 0 or near > 0:
@@ -49314,6 +49351,8 @@ def build_breadth_glance(
         "stock_n": stock_n if stock_n > 0 else 0,
         "stock_advance_pct": advance_pct if stock_n > 0 else None,
         "crypto_advance_pct": crypto_adv_pct if crypto_n > 0 else None,
+        "pulse_venue": pulse_venue,
+        "pulse_venue_pct": pulse_venue_pct,
         "estimate": True,
         "full_universe": False,
         "defensive_exits_live": defensive_exits_live,

@@ -3161,6 +3161,9 @@ def test_breadth_keep_prior_bit_severity_and_clear():
     assert g["ready"] is True
     assert g["meta_severity"] == "keep_prior"
     assert "keep prior · ok · 14 · stock · 71% · US · 70%" in g["line"]
+    assert g["line"].count("US · 70%") == 1
+    assert g["pulse_venue"] == "US"
+    assert g["pulse_venue_pct"] == 70
     assert "crypto 3/1" in g["line"]
     stock_only = {
         "empty_live_kept_at": "2026-12-08T00:00:00Z",
@@ -4191,3 +4194,101 @@ def test_breadth_glance_bool_counts_do_not_invent_tpsl():
     assert g["ready"] is False
     assert g["defensive_exits_live"] is False
     assert "TP/SL" not in (g.get("line") or "")
+
+
+def test_breadth_glance_live_venue_mix_not_empty():
+    """xang1234 #925 / 8b80d6c: one priced venue is not empty or dual-market."""
+    us_only = build_breadth_glance(
+        {
+            "crypto_n": 0,
+            "stock_scan_n": 4,
+            "stock_scan_up": 3,
+            "stock_scan_down": 1,
+            "stock_scan_us": 4,
+            "stock_scan_xetra": 0,
+        }
+    )
+    assert us_only["ready"] is True
+    assert us_only["meta_severity"] != "empty"
+    assert us_only["pulse_venue"] == "US-only"
+    assert us_only["pulse_venue_pct"] == 100
+    assert "stock 3/1 (+2) of 4" in us_only["line"]
+    assert "US-only" in us_only["line"]
+    assert "pulse empty" not in us_only["line"]
+
+    xetra_only = build_breadth_glance(
+        {
+            "stock_scan_n": 2,
+            "stock_scan_up": 1,
+            "stock_scan_down": 1,
+            "stock_scan_us": 0,
+            "stock_scan_xetra": 2,
+        }
+    )
+    assert xetra_only["pulse_venue"] == "Xetra-only"
+    assert "Xetra-only" in xetra_only["line"]
+    assert "US-only" not in xetra_only["line"]
+
+    mixed = build_breadth_glance(
+        {
+            "stock_scan_n": 10,
+            "stock_scan_up": 6,
+            "stock_scan_down": 4,
+            "stock_scan_us": 7,
+            "stock_scan_xetra": 3,
+        }
+    )
+    assert mixed["pulse_venue"] == "US"
+    assert mixed["pulse_venue_pct"] == 70
+    assert "US · 70%" in mixed["line"]
+
+    unknown = build_breadth_glance(
+        {
+            "stock_scan_n": 5,
+            "stock_scan_up": 3,
+            "stock_scan_down": 2,
+        }
+    )
+    assert unknown["pulse_venue"] == "unknown"
+    assert "venue unknown" in unknown["line"]
+
+    crypto_only = build_breadth_glance(
+        {
+            "crypto_n": 4,
+            "crypto_up": 3,
+            "crypto_down": 1,
+            "stock_scan_n": 0,
+            "stock_scan_us": 0,
+            "stock_scan_xetra": 0,
+        }
+    )
+    assert crypto_only["pulse_venue"] == ""
+    assert "US-only" not in crypto_only["line"]
+    assert "venue unknown" not in crypto_only["line"]
+
+    both_empty = build_breadth_glance(
+        {
+            "day": "2026-12-19",
+            "scan_time": "2026-12-19T10:00:00Z",
+            "crypto_n": 0,
+            "stock_scan_n": 0,
+            "stock_scan_us": 0,
+            "stock_scan_xetra": 0,
+        }
+    )
+    assert both_empty["ready"] is True
+    assert both_empty["meta_severity"] == "empty"
+    assert "pulse empty · 0 priced" in both_empty["line"]
+    assert both_empty["pulse_venue"] == ""
+
+    bool_venue = build_breadth_glance(
+        {
+            "stock_scan_n": 4,
+            "stock_scan_up": 3,
+            "stock_scan_down": 1,
+            "stock_scan_us": True,
+            "stock_scan_xetra": True,
+        }
+    )
+    assert bool_venue["pulse_venue"] == "unknown"
+    assert "US-only" not in bool_venue["line"]

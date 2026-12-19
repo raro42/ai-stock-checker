@@ -1514,6 +1514,8 @@ def test_chart_payload_breadth_glance_from_daily(tmp_path: Path, monkeypatch):
     assert glance["tone"] == "up"
     assert "crypto 3/1" in glance["line"]
     assert "stock 6/4" in glance["line"]
+    assert "venue unknown" in glance["line"]
+    assert glance["pulse_venue"] == "unknown"
     assert "estimate · not full-universe" in glance["line"]
     assert glance["estimate"] is True
     assert glance["full_universe"] is False
