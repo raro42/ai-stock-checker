@@ -2249,6 +2249,12 @@ def build_scan_freshness(
     fresh within 2× interval speaks ``live`` (portfolio AI
     speak-both-sides after snapshot-only hid the calm paint —
     xang1234 snapshot-first home.json before scan tables).
+    When cash is last-published or mixed (weekend ``stocks paused`` /
+    US or Xetra closed), also speak ``TP/SL live`` on ``provenance_bit``
+    so last-publish wording cannot hide that defensive exits still fire
+    (tradermonty preserve-defensive-when-capping; session / Hours peer).
+    Dual cash-open stays calm (no cap-speak). Bit sits early on the
+    provenance chip so Charts age_label body cannot hide it.
     Not an entry gate.
     """
     pin = str(archive_pin or "").strip().casefold()
@@ -2277,6 +2283,7 @@ def build_scan_freshness(
         "scan_time": "",
         "provenance": "",
         "provenance_bit": "",
+        "defensive_exits_live": False,
         "snapshot": False,
         "snapshot_bit": "",
         "cash_print_us_age_sec": None,
@@ -2335,6 +2342,10 @@ def build_scan_freshness(
         tone = "stale"
     age_label = _format_age_short(age_sec)
     provenance, provenance_bit, print_meta = _scan_last_published_provenance(clock)
+    # Cash pause ≠ freeze: last-published / mixed buy skip must not hide TP/SL.
+    defensive_exits_live = provenance in {"last_published", "mixed"}
+    if defensive_exits_live and provenance_bit and "TP/SL live" not in provenance_bit:
+        provenance_bit = f"TP/SL live · {provenance_bit}"
     clash, cash_worst, runner_band = _scan_vs_cash_print_clash(tone, print_meta)
     clash_delta = _scan_vs_cash_clash_delta(tone, cash_worst) if clash else ""
     sleeve_delta = (
@@ -2394,6 +2405,7 @@ def build_scan_freshness(
         "scan_time": raw,
         "provenance": provenance,
         "provenance_bit": provenance_bit,
+        "defensive_exits_live": defensive_exits_live,
         "snapshot": snapshot,
         "snapshot_bit": snapshot_bit,
         "scan_vs_cash_clash": clash,

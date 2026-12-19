@@ -346,6 +346,8 @@ def test_soft_allow_short_history_last_clock_tone(
 def test_scan_freshness_empty() -> None:
     assert build_scan_freshness(None)["ready"] is False
     assert build_scan_freshness("")["ready"] is False
+    assert build_scan_freshness(None)["defensive_exits_live"] is False
+    assert "TP/SL" not in (build_scan_freshness("")["line"] or "")
 
 
 def test_scan_freshness_fresh() -> None:
@@ -402,6 +404,8 @@ def test_scan_freshness_unparsed() -> None:
     assert "age unknown" in g["line"]
     assert g["provenance"] == ""
     assert g["provenance_bit"] == ""
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
     assert g["snapshot"] is True
     assert g["snapshot_bit"] == "snapshot"
     assert "snapshot" in g["line"]
@@ -421,6 +425,8 @@ def test_scan_freshness_pin_only_speaks_snapshot() -> None:
     assert g["snapshot_bit"] == "snapshot"
     assert g["line"].startswith("snapshot ·")
     assert "latest missing" in g["line"]
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
 
 
 def test_scan_freshness_last_published_when_cash_closed() -> None:
@@ -434,6 +440,10 @@ def test_scan_freshness_last_published_when_cash_closed() -> None:
     assert g["tone"] == "fresh"
     assert g["provenance"] == "last_published"
     assert "last published" in g["line"]
+    assert g["defensive_exits_live"] is True
+    assert g["provenance_bit"].startswith("TP/SL live")
+    assert g["provenance_bit"].count("TP/SL live") == 1
+    assert "TP/SL live" in g["line"]
     assert "US closed" in g["provenance_bit"]
     assert "Xetra closed" in g["provenance_bit"]
     assert "crypto live" in g["provenance_bit"]
@@ -460,6 +470,8 @@ def test_scan_freshness_mixed_when_us_closed_xetra_open() -> None:
     )
     assert g["tone"] == "fresh"
     assert g["provenance"] == "mixed"
+    assert g["defensive_exits_live"] is True
+    assert g["provenance_bit"].startswith("TP/SL live")
     assert "compile mixed" in g["provenance_bit"]
     assert "US last-published" in g["provenance_bit"]
     assert "Xetra live" in g["provenance_bit"]
@@ -492,6 +504,8 @@ def test_scan_freshness_mixed_when_us_open_xetra_closed() -> None:
     )
     assert g["tone"] == "fresh"
     assert g["provenance"] == "mixed"
+    assert g["defensive_exits_live"] is True
+    assert g["provenance_bit"].startswith("TP/SL live")
     assert "US live" in g["provenance_bit"]
     assert "Xetra last-published" in g["provenance_bit"]
     assert "crypto live" in g["provenance_bit"]
@@ -525,6 +539,8 @@ def test_scan_freshness_live_when_both_cash_open() -> None:
     assert g["tone"] == "fresh"
     assert g["provenance"] == "live"
     assert g["provenance_bit"] == ""
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
     assert g["snapshot"] is False
     assert g["snapshot_bit"] == "live"
     assert "live" in g["line"]
@@ -536,6 +552,35 @@ def test_scan_freshness_live_when_both_cash_open() -> None:
     assert g["scan_vs_cash_clash_runner"] == ""
 
 
+def test_scan_freshness_cash_pause_preserve_defensive() -> None:
+    """Weekend / closed cash ≠ freeze — speak TP/SL live (tradermonty peer)."""
+    weekend = pytz.timezone("US/Eastern").localize(datetime(2026, 9, 12, 12, 0))
+    g = build_scan_freshness(
+        "2026-09-12T15:50:00+00:00",
+        now=weekend,
+        scan_interval_sec=900,
+    )
+    assert g["defensive_exits_live"] is True
+    assert g["provenance_bit"].startswith("TP/SL live")
+    assert g["provenance_bit"].count("TP/SL live") == 1
+    assert "stocks paused" in g["provenance_bit"]
+    closed = build_scan_freshness(
+        "2026-09-08T01:20:00",
+        now=datetime(2026, 9, 8, 1, 30, tzinfo=timezone.utc),
+        scan_interval_sec=900,
+    )
+    assert closed["defensive_exits_live"] is True
+    assert "TP/SL live" in closed["line"]
+    open_g = build_scan_freshness(
+        "2026-09-09T13:55:00+00:00",
+        now=pytz.timezone("US/Eastern").localize(datetime(2026, 9, 9, 10, 0)),
+        scan_interval_sec=900,
+    )
+    assert open_g["defensive_exits_live"] is False
+    assert "TP/SL" not in open_g["line"]
+    assert open_g["provenance_bit"] == ""
+
+
 def test_scan_freshness_weekend_stocks_paused() -> None:
     now = pytz.timezone("US/Eastern").localize(datetime(2026, 9, 12, 12, 0))
     g = build_scan_freshness(
@@ -544,6 +589,9 @@ def test_scan_freshness_weekend_stocks_paused() -> None:
         scan_interval_sec=900,
     )
     assert g["provenance"] == "last_published"
+    assert g["defensive_exits_live"] is True
+    assert g["provenance_bit"].startswith("TP/SL live")
+    assert g["provenance_bit"].count("TP/SL live") == 1
     assert "stocks paused" in g["provenance_bit"]
     assert "crypto live" in g["provenance_bit"]
     assert "US " in g["provenance_bit"]
@@ -609,6 +657,8 @@ def test_scan_freshness_weekend_sunday_cash_print_stale() -> None:
     assert g["cash_print_xetra_freshness"] == "stale"
     assert "stale" in g["provenance_bit"]
     assert "stocks paused" in g["provenance_bit"]
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
     assert g["scan_vs_cash_clash"] == (
         "scan vs cash clash · scan fresh · cash stale"
         " · scan-only · ×2 · 100% · Δ wide"

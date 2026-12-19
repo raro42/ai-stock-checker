@@ -104,7 +104,7 @@
   {% endif %}
   {% if fresh.provenance_bit %}
   <span class="pretrade-sep" aria-hidden="true">·</span>
-  <span class="scan-fresh-prov{% if fresh.provenance != 'live' %} warn{% endif %}">{{ fresh.provenance_bit }}</span>
+  <span class="scan-fresh-prov{% if fresh.provenance != 'live' %} warn{% endif %}"{% if fresh.defensive_exits_live %} title="Cash pause ≠ freeze — TP/SL still fire on open lots."{% endif %}>{{ fresh.provenance_bit }}</span>
   {% endif %}
   {% if fresh.scan_vs_cash_clash %}
   <span class="pretrade-sep" aria-hidden="true">·</span>
