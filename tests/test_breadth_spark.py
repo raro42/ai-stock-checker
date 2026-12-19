@@ -2744,6 +2744,7 @@ def test_breadth_glance_confirmed_thrust_from_history():
 def test_breadth_glance_empty_when_no_scan():
     empty = build_breadth_glance(None)
     assert empty["ready"] is False
+    assert empty["defensive_exits_live"] is False
     assert empty["chop_ready"] is False
     assert empty["chop_line"] == ""
     assert empty["chop_warn"] is False
@@ -3002,6 +3003,8 @@ def test_breadth_glance_speaks_day_meta_mismatch_and_empty():
     assert "estimate · not full-universe" in empty["line"]
     assert empty["crypto_net"] == 0
     assert empty["stock_net"] == 0
+    assert empty["defensive_exits_live"] is False
+    assert "TP/SL" not in empty["line"]
 
 
 def test_breadth_glance_infers_n_from_up_down():
@@ -4053,3 +4056,138 @@ def test_annotate_scan_history_attaches_meta_bit(tmp_path: Path):
     assert rows[0]["meta_severity"] == "mismatch"
     assert "meta mismatch" in rows[0]["meta_bit"]
     assert rows[0]["run_covers_day"] is False
+
+
+def test_breadth_glance_healthy_stays_calm_no_tpsl():
+    """Dual-advance / unknown fail-open ≠ freeze — stay calm (no cap-speak)."""
+    g = build_breadth_glance(
+        {
+            "crypto_n": 4,
+            "crypto_up": 3,
+            "crypto_down": 1,
+            "stock_scan_n": 10,
+            "stock_scan_up": 6,
+            "stock_scan_down": 4,
+        }
+    )
+    assert g["ready"] is True
+    assert g["is_risk_off"] is False
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
+    assert g["line"].startswith("crypto 3/1")
+
+
+def test_breadth_glance_risk_off_preserve_defensive():
+    """Weak A/D ≠ freeze — speak TP/SL live (tradermonty peer)."""
+    g = build_breadth_glance(
+        {
+            "crypto_n": 5,
+            "crypto_up": 1,
+            "crypto_down": 4,
+            "stock_scan_n": 10,
+            "stock_scan_up": 2,
+            "stock_scan_down": 8,
+        }
+    )
+    assert g["ready"] is True
+    assert g["is_risk_off"] is True
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
+    assert "crypto 1/4" in g["line"]
+    thin = build_breadth_glance(
+        {
+            "crypto_n": 5,
+            "crypto_up": 1,
+            "crypto_down": 4,
+            "stock_scan_n": 10,
+            "stock_scan_up": 2,
+            "stock_scan_down": 8,
+            "crypto_big_movers": 2,
+            "stock_breakouts_n": 8,
+            "stock_within_5pct_high": 1,
+        },
+        history=[
+            {
+                "day": f"2026-09-{d:02d}",
+                "crypto_n": 5,
+                "crypto_up": 1,
+                "crypto_down": 4,
+                "stock_scan_n": 10,
+                "stock_scan_up": 2,
+                "stock_scan_down": 8,
+            }
+            for d in range(1, 12)
+        ],
+        line_n=80,
+    )
+    assert thin["defensive_exits_live"] is True
+    assert thin["line"].startswith("TP/SL live")
+    assert thin["line"].endswith(BREADTH_GLANCE_COVERAGE)
+    assert len(thin["line"]) <= 80
+
+
+def test_breadth_glance_crypto_weak_split_preserve_defensive():
+    """Tape split with weak crypto still caps new crypto buys — speak TP/SL."""
+    g = build_breadth_glance(
+        {
+            "crypto_n": 5,
+            "crypto_up": 1,
+            "crypto_down": 4,
+            "stock_scan_n": 10,
+            "stock_scan_up": 7,
+            "stock_scan_down": 3,
+        }
+    )
+    assert g["ready"] is True
+    assert g["is_tape_split"] is True
+    assert g["defensive_exits_live"] is True
+    assert "TP/SL live" in g["line"]
+
+
+def test_breadth_glance_thin_stock_leaders_preserve_defensive():
+    """Stamped live stock_n/leaders that fail the gate speak TP/SL; scan_n does not."""
+    thin = build_breadth_glance(
+        {
+            "crypto_n": 4,
+            "crypto_up": 3,
+            "crypto_down": 1,
+            "stock_scan_n": 10,
+            "stock_scan_up": 6,
+            "stock_scan_down": 4,
+            "stock_n": 5,
+            "stock_leaders": 0,
+        }
+    )
+    assert thin["defensive_exits_live"] is True
+    assert "TP/SL live" in thin["line"]
+    daily = build_breadth_glance(
+        {
+            "crypto_n": 4,
+            "crypto_up": 3,
+            "crypto_down": 1,
+            "stock_scan_n": 10,
+            "stock_scan_up": 6,
+            "stock_scan_down": 4,
+        }
+    )
+    assert daily["defensive_exits_live"] is False
+    assert "TP/SL" not in daily["line"]
+
+
+def test_breadth_glance_bool_counts_do_not_invent_tpsl():
+    """True→1 must not invent a weak-advance freeze from damaged bool prints."""
+    g = build_breadth_glance(
+        {
+            "crypto_up": True,
+            "crypto_down": True,
+            "stock_scan_up": True,
+            "stock_scan_down": True,
+            "stock_n": True,
+            "stock_leaders": False,
+        }
+    )
+    # Bool sleeves collapse to 0 priced — silent empty, not a fake risk-off.
+    assert g["ready"] is False
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in (g.get("line") or "")

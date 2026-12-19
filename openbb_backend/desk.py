@@ -45586,6 +45586,48 @@ def _breadth_count(value: object) -> int:
     return _window_count_or_zero(value)
 
 
+def _breadth_glance_entry_capped(
+    pulse: Mapping[str, Any] | None,
+    *,
+    risk_off: bool = False,
+) -> bool:
+    """True when the scan-list pulse looks like a new-buy freeze (display only).
+
+    Crypto advance below the live gate floor, a risk-off tape, or stamped
+    stock_n/stock_leaders that would fail the live stock gate. Daily rows
+    omit leaders — do not treat ``stock_scan_n`` as the live stock_n, or
+    every history glance would invent a thin-leader freeze. Unknown /
+    fail-open stays calm (no cap-speak). Bool prints refuse via
+    ``_breadth_count``.
+    """
+    if not isinstance(pulse, Mapping) or not pulse:
+        return False
+    from stock_checker.scan_breadth_gate import (
+        min_advance_ratio,
+        new_entry_breadth_allowed,
+    )
+
+    crypto_up = _breadth_count(pulse.get("crypto_up"))
+    crypto_down = _breadth_count(pulse.get("crypto_down"))
+    crypto_total = crypto_up + crypto_down
+    if crypto_total > 0:
+        ratio = crypto_up / float(crypto_total)
+        if ratio < float(min_advance_ratio()):
+            return True
+    # Live stock gate keys only — daily glance rows do not stamp these.
+    if "stock_n" in pulse or "stock_leaders" in pulse:
+        stock_pulse = {
+            "stock_n": pulse.get("stock_n"),
+            "stock_leaders": pulse.get("stock_leaders"),
+        }
+        ok, _why = new_entry_breadth_allowed(
+            is_crypto=False, pulse=stock_pulse, enabled=True
+        )
+        if not ok:
+            return True
+    return bool(risk_off)
+
+
 def breadth_pulse_sleeve_counts(row: Mapping[str, Any] | None) -> tuple[int, int]:
     """``(crypto_n, stock_n)`` with up+down fallbacks (display / empty-live).
 
@@ -48620,6 +48662,12 @@ def build_breadth_glance(
     clock strip — same bit the tape and Charts speak.
     End-stamp missing share / lean / Δ stay on ``end_stamps_line`` (fold) —
     role ``stamp missing`` stays on ``newest_line``.
+    When the pulse looks like a new-buy freeze (crypto advance weak, risk-off
+    tape, or stamped thin stock leaders), also speak ``TP/SL live`` so weak
+    A/D cannot hide that defensive exits still fire (tradermonty
+    preserve-defensive-when-capping; entry-gates / session peer). Healthy
+    dual-advance / unknown fail-open stay calm (no cap-speak). Bit sits
+    early so the 280-char / thin clip keeps it.
     """
     empty = {
         "ready": False,
@@ -48688,6 +48736,7 @@ def build_breadth_glance(
         "crypto_advance_pct": None,
         "estimate": True,
         "full_universe": False,
+        "defensive_exits_live": False,
         "meta_severity": "",
         "meta_bit": "",
         "run_covers_day": None,
@@ -48941,7 +48990,13 @@ def build_breadth_glance(
     flip = is_tape_flip(prev_tape, tape)
     parts: list[str] = []
     score = 0
-    # Meta warn first so truncation keeps coverage + leaves the honesty bit.
+    # Weak A/D ≠ freeze: speak TP/SL live first so risk-off / thin crypto
+    # advance cannot hide that defensive exits still fire (entry-gates /
+    # session peer). Healthy dual-advance stays calm (no cap-speak).
+    defensive_exits_live = _breadth_glance_entry_capped(pulse, risk_off=risk_off)
+    if defensive_exits_live:
+        parts.append("TP/SL live")
+    # Meta warn next so truncation keeps coverage + leaves the honesty bit.
     if meta_bit:
         parts.append(meta_bit)
     if crypto_n > 0:
@@ -49104,7 +49159,23 @@ def build_breadth_glance(
     # (promote A/B / postmortem peers — truncate was still bare max_len=280).
     coverage = BREADTH_GLANCE_COVERAGE
     core = " · ".join(parts)
-    line = _clip_breadth_glance_line(core, coverage, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it (entry-slots /
+    # junk-filter peers). Coverage suffix still owns the tail.
+    if defensive_exits_live and core.startswith("TP/SL live"):
+        prefix = "TP/SL live · "
+        ceiling = _coerce_breadth_glance_line_chars(
+            BREADTH_GLANCE_LINE_CHARS if line_n is None else line_n
+        )
+        rest = core[len("TP/SL live") :].lstrip(" ·")
+        if ceiling > len(prefix) + 12:
+            rest_line = _clip_breadth_glance_line(
+                rest, coverage, ceiling - len(prefix)
+            )
+            line = f"{prefix}{rest_line}"
+        else:
+            line = _clip_breadth_glance_line(core, coverage, line_n)
+    else:
+        line = _clip_breadth_glance_line(core, coverage, line_n)
     if meta.get("tone") == "warn":
         tone = "warn"
     elif score > 0:
@@ -49180,6 +49251,7 @@ def build_breadth_glance(
         "crypto_advance_pct": crypto_adv_pct if crypto_n > 0 else None,
         "estimate": True,
         "full_universe": False,
+        "defensive_exits_live": defensive_exits_live,
         "meta_severity": meta_severity,
         "meta_bit": meta_bit,
         "run_covers_day": run_covers_day,
