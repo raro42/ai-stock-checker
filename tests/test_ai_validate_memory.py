@@ -659,6 +659,42 @@ def test_build_ai_debate_glance_empty(tmp_path: Path) -> None:
     assert g["freshness"] == ""
     assert g["debate_cascade"] == ""
     assert g["debate_cascade_warn"] is False
+    assert g["defensive_exits_live"] is False
+    assert "TP/SL" not in g["line"]
+
+
+def test_ai_debate_glance_speaks_tp_sl_when_ai_on(tmp_path: Path) -> None:
+    """HOLD/SELL debate counts must not hide that defensive exits still fire."""
+    record_ai_validate(
+        tmp_path,
+        {"action": "HOLD", "confidence": "LOW", "score": 10, "reasons": ["wait"]},
+        symbol="NVDA",
+        kept=True,
+    )
+    g = build_ai_debate_glance(tmp_path, runtime={"ai_mode": "validate"})
+    assert g["ready"] is True
+    assert g["hold"] == 1
+    assert g["ai_mode"] == "validate"
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
+    g_off = build_ai_debate_glance(tmp_path, runtime={"ai_mode": "off"})
+    assert g_off["defensive_exits_live"] is False
+    assert "TP/SL" not in g_off["line"]
+    g_short = build_ai_debate_glance(
+        tmp_path, runtime={"ai_mode": "full"}, line_n=12
+    )
+    assert len(g_short["line"]) == 12
+    assert g_short["line"].startswith("TP/SL live")
+    assert g_short["line"].endswith("…")
+
+
+def test_ai_debate_glance_empty_ai_on_still_speaks_tp_sl(tmp_path: Path) -> None:
+    g = build_ai_debate_glance(tmp_path, runtime={"ai_mode": "validate"})
+    assert g["tone"] == "empty"
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert "No validate" in g["line"]
 
 
 def test_coerce_ai_debate_line_chars_refuses_bool() -> None:
@@ -672,7 +708,7 @@ def test_coerce_ai_debate_line_chars_refuses_bool() -> None:
 
 def test_clip_ai_debate_line_refuses_bool_ceiling() -> None:
     """True→1 must not invent line[:True]; False must not wipe via [:False]."""
-    long = "x" * 120
+    long = "x" * 160
     assert len(long) > AI_DEBATE_LINE_CHARS
     default = _clip_ai_debate_line(long)
     assert len(default) == AI_DEBATE_LINE_CHARS

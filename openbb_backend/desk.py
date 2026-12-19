@@ -35695,8 +35695,8 @@ def _debate_confidence_bits(confidence: str) -> tuple[str, bool]:
 
 
 # AI-debate glance line ceiling — bare ``line[:95]+…`` lied when bool
-# (LAYA / AI-mode clip peers).
-AI_DEBATE_LINE_CHARS = 96
+# (LAYA / AI-mode clip peers). 128 fits TP/SL live + clash/lead bits.
+AI_DEBATE_LINE_CHARS = 128
 
 # Dead-LLM row ownership of the validate ring (contentful + unavailable).
 # Absolute ``N unavailable`` alone hid whether skips own half/most of Ideas.
@@ -36086,6 +36086,40 @@ def _clip_ai_debate_line(text: object, n: object = None) -> str:
     return s[: ceiling - 1] + "…"
 
 
+def _ai_debate_runtime_mode(
+    data_dir: Path, runtime: dict[str, Any] | None
+) -> str:
+    """Ops ``ai_mode`` for debate preserve-defensive honesty."""
+    if isinstance(runtime, dict):
+        return str(runtime.get("ai_mode") or "off").strip().lower() or "off"
+    from stock_checker.trader_config import load_trader_config
+
+    cfg = load_trader_config(data_dir)
+    return str(cfg.get("ai_mode") or "off").strip().lower() or "off"
+
+
+def _clip_ai_debate_preserving_exits(
+    line: str, line_n: object, live: bool
+) -> str:
+    """Clip debate line; reserve ``TP/SL live`` so thin clips keep the bit."""
+    s = str(line or "")
+    if live:
+        reserve = len("TP/SL live · ")
+        ceiling = _coerce_ai_debate_line_chars(
+            AI_DEBATE_LINE_CHARS if line_n is None else line_n
+        )
+        if ceiling > reserve + 1 and s.startswith("TP/SL live · "):
+            core = s[reserve:]
+            core_ceiling = ceiling - reserve
+            if len(core) > core_ceiling:
+                if core_ceiling <= 1:
+                    core = "…"[:core_ceiling]
+                else:
+                    core = core[: core_ceiling - 1] + "…"
+            return f"TP/SL live · {core}"
+    return _clip_ai_debate_line(s, line_n)
+
+
 def _debate_glance_cascade(
     line: str,
     *,
@@ -36141,6 +36175,7 @@ def build_ai_debate_glance(
     scan_interval_sec: int = 900,
     scan_time: Any = None,
     line_n: object = None,
+    runtime: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """FinRobot validate debate memory strip (display only).
 
@@ -36209,12 +36244,20 @@ def build_ai_debate_glance(
     The 96-char line keeps a short ``Δ ±Npp · lead · unavail|content``;
     ``debate_cascade`` holds the host phrases that line dropped (Δ severity,
     lean vs Δ, full sleeve, N×, named sides). Adverse lean opens the desk
-    fold. Not a research score and not a new gate.
+    fold. When the LLM path is on, also speak ``TP/SL live`` so HOLD/SELL /
+    gated debate counts cannot hide that defensive exits still fire
+    (tradermonty preserve-defensive-when-capping; LAYA / AI-validate-scope
+    peer). Off stays calm (no cap-speak). Bit sits early so 128-char /
+    thin clip keeps it. Not a research score and not a new gate.
     """
     from stock_checker.ai_validate_memory import summarize_ai_debates
     from stock_checker.promote_ab import _window_count_or_zero
 
     root = data_dir if data_dir is not None else Path(os.getenv("DATA_DIR", "data"))
+    if not isinstance(root, Path):
+        root = Path(root)
+    ai_mode = _ai_debate_runtime_mode(root, runtime)
+    defensive_exits_live = ai_mode != "off"
     stats = summarize_ai_debates(root)
     # tradermonty #700/#655 + FinRobot/portfolio AI: refuse bool —
     # True→1 invents a one-debate memory strip.
@@ -36286,6 +36329,8 @@ def build_ai_debate_glance(
         "debate_cascade": "",
         "debate_cascade_warn": False,
         "ring_n": 0,
+        "ai_mode": ai_mode,
+        "defensive_exits_live": defensive_exits_live,
     }
     if count <= 0:
         if unavailable > 0:
@@ -36340,6 +36385,11 @@ def build_ai_debate_glance(
                 f"{contentful_sfx}"
                 f" · Ideas · no contentful debates"
             )
+            if defensive_exits_live:
+                sole_line = f"TP/SL live · {sole_line}"
+                sole_line = _clip_ai_debate_preserving_exits(
+                    sole_line, line_n, True
+                )
             sole_cascade, sole_cascade_warn = _debate_glance_cascade(
                 sole_line,
                 lean=lean_bit,
@@ -36394,10 +36444,16 @@ def build_ai_debate_glance(
                 "debate_cascade_warn": sole_cascade_warn,
                 "ring_n": ring_n,
             }
+        empty_line = "No validate debates yet · Ideas empty"
+        if defensive_exits_live:
+            empty_line = f"TP/SL live · {empty_line}"
+            empty_line = _clip_ai_debate_preserving_exits(
+                empty_line, line_n, True
+            )
         return {
             "ready": True,
             "tone": "empty",
-            "line": "No validate debates yet · Ideas empty",
+            "line": empty_line,
             "count": 0,
             "buy": 0,
             "hold": 0,
@@ -37077,9 +37133,16 @@ def build_ai_debate_glance(
     if decision_vs_conf and not decision_vs_conf_warn:
         bits.append(decision_vs_conf)
     line = " · ".join(bits)
+    # LLM HOLD/SELL ≠ freeze: speak TP/SL live while validate/full is on
+    # so debate wording cannot hide that defensive exits still fire.
+    if defensive_exits_live:
+        line = f"TP/SL live · {line}"
     # True→1 must not invent a one-char Debate strip via line[:True]
     # (LAYA / AI-mode peers — truncate was still bare [:95]+…).
-    line = _clip_ai_debate_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it.
+    line = _clip_ai_debate_preserving_exits(
+        line, line_n, defensive_exits_live
+    )
     # Short Δ/lead stay on the strip; host size/sides/severity go in the fold
     # (fee-burn realized cascade peer — FinRobot / xang1234 claim honesty).
     debate_cascade, debate_cascade_warn = _debate_glance_cascade(
@@ -37164,6 +37227,8 @@ def build_ai_debate_glance(
         "ready": True,
         "tone": tone,
         "line": line,
+        "ai_mode": ai_mode,
+        "defensive_exits_live": defensive_exits_live,
         "count": count,
         "buy": buy,
         "hold": hold,
@@ -50902,6 +50967,7 @@ def load_desk_snapshot(
             root,
             scan_interval_sec=scan_interval_sec,
             scan_time=scan_time_raw,
+            runtime=runtime,
         ),
         "ai_validate_scope_glance": build_ai_validate_scope_glance(runtime),
         "session_glance": build_session_glance(weekend=weekend),

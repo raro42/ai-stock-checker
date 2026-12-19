@@ -2040,7 +2040,11 @@ def _widget_debate_health(data_dir: Path) -> dict[str, Any]:
         return quiet
     line = str(glance.get("line") or "").strip()
     # Desk empty placeholder is ready for Overview link — Workspace stays quiet.
-    if not line or line.startswith("No validate debates yet"):
+    # Preserve-defensive prefix must not make an empty ring look contentful.
+    core = line
+    if core.startswith("TP/SL live · "):
+        core = core[len("TP/SL live · ") :]
+    if not core or core.startswith("No validate debates yet"):
         return quiet
     return {
         "debate": line,
