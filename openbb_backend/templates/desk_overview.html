@@ -492,7 +492,7 @@
 
 <section class="block" aria-labelledby="pulse-h">
   <h2 id="pulse-h">Scan pulse</h2>
-  <p class="sub">Top ranked recs plus the crypto-leaders and listed-fund sleeves. Full four lists live on Screener.</p>
+  <p class="sub">Top ranked recs plus the crypto-leaders, stock-breakout, and listed-fund sleeves. Full four lists live on Screener.</p>
   {% if snap.recommendations %}
   <ul class="recs">
     {% for r in snap.recommendations[:3] %}
@@ -504,9 +504,9 @@
     </li>
     {% endfor %}
   </ul>
-  {% elif snap.crypto_leaders or snap.listed_funds %}
-  <p class="empty">No ranked recommendations this scan — crypto leaders and listed funds below still published.</p>
-  {% elif snap.crypto_leaders_present or snap.listed_funds_present %}
+  {% elif snap.crypto_leaders or snap.stock_breakouts or snap.listed_funds %}
+  <p class="empty">No ranked recommendations this scan — crypto leaders, stock breakouts, and listed funds below still published.</p>
+  {% elif snap.crypto_leaders_present or snap.stock_breakouts_present or snap.listed_funds_present %}
   <p class="empty">No ranked recommendations in the latest scan archive.</p>
   {% else %}
   <p class="empty">No scan archive yet.</p>
@@ -532,6 +532,24 @@
   <p class="empty">No crypto leaders in the latest scan archive.</p>
   {% else %}
   <p class="empty">Crypto-leaders sleeve missing from the latest scan — coverage incomplete, not a quiet empty crypto day.</p>
+  {% endif %}
+  <h3 id="overview-breakouts-h">Stock breakouts</h3>
+  {% if snap.stock_breakouts %}
+  <ul class="leaders">
+    {% for s in snap.stock_breakouts %}
+    <li>
+      {{ ticker(s.symbol, s.name) }}
+      <span class="meta">{{ s.sector }} · {{ s.strength }} · {% if s.pct_from_high is none %}n/a from high{% else %}{{ "%.1f"|format(s.pct_from_high) }}% from high{% endif %}</span>
+      <span class="amt">{% if s.price is none %}n/a{% else %}€{{ "{:,.2f}".format(s.price) }}{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif not snap.stock_breakouts_present %}
+  <p class="empty">Stock-breakout sleeve missing from the latest scan — coverage incomplete, not a quiet empty breakout day.</p>
+  {% elif snap.weekend_mode %}
+  <p class="empty">Weekend: stock breakouts paused (crypto still scans).</p>
+  {% else %}
+  <p class="empty">No stock breakouts in the latest scan archive.</p>
   {% endif %}
   <h3 id="overview-funds-h">Listed funds</h3>
   {% if snap.listed_funds %}

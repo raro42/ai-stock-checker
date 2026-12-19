@@ -467,8 +467,12 @@
       </li>
       {% endfor %}
     </ul>
+    {% elif not snap.stock_breakouts_present %}
+    <p class="empty">Stock-breakout sleeve missing from the latest scan — coverage incomplete, not a quiet empty breakout day.</p>
+    {% elif snap.weekend_mode %}
+    <p class="empty">Weekend: stock breakouts paused (crypto still scans).</p>
     {% else %}
-    <p class="empty">{% if snap.weekend_mode %}Weekend: stock breakouts paused (crypto still scans).{% else %}No equity breakout data in the latest scan.{% endif %}</p>
+    <p class="empty">No stock breakouts in the latest scan archive.</p>
     {% endif %}
   </div>
 </section>

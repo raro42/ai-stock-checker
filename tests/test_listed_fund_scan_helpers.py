@@ -503,10 +503,10 @@ def test_ideas_and_overview_list_crypto_leaders(tmp_path: Path, monkeypatch) -> 
     assert overview.status_code == 200
     assert screener.status_code == 200
     ideas_crypto = ideas.text.split('id="ideas-crypto-leaders-h"', 1)[1].split(
-        'id="ideas-funds-h"', 1
+        'id="ideas-breakouts-h"', 1
     )[0]
     overview_crypto = overview.text.split('id="overview-crypto-leaders-h"', 1)[1].split(
-        'id="overview-funds-h"', 1
+        'id="overview-breakouts-h"', 1
     )[0]
     assert "BTC-USD" in ideas_crypto
     assert "BTC-USD" in overview_crypto
@@ -521,15 +521,116 @@ def test_ideas_and_overview_list_crypto_leaders(tmp_path: Path, monkeypatch) -> 
     screener_miss = client.get("/desk/screener")
     ideas_miss_crypto = ideas_miss.text.split(
         'id="ideas-crypto-leaders-h"', 1
-    )[1].split('id="ideas-funds-h"', 1)[0]
+    )[1].split('id="ideas-breakouts-h"', 1)[0]
     overview_miss_crypto = overview_miss.text.split(
         'id="overview-crypto-leaders-h"', 1
-    )[1].split('id="overview-funds-h"', 1)[0]
+    )[1].split('id="overview-breakouts-h"', 1)[0]
     assert "quiet empty crypto day" in ideas_miss_crypto
     assert "quiet empty crypto day" in overview_miss_crypto
     assert "quiet empty crypto day" in screener_miss.text
     assert "BTC-USD" not in ideas_miss_crypto
     assert "BTC-USD" not in overview_miss_crypto
+
+
+def test_ideas_and_overview_list_stock_breakouts(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """A later breakout that missed recs must show on Ideas + Overview."""
+    data = tmp_path
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 4000,
+                "holdings": {},
+                "avg_buy_price": {},
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    arch = data / "archive"
+    arch.mkdir()
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-19T19:00:00Z",
+                "recommendations": [
+                    {
+                        "rank": 1,
+                        "symbol": "LFTO",
+                        "asset_class": "stock",
+                        "strategy": "breakout",
+                        "score": 40.0,
+                        "reasoning": "breakout",
+                    }
+                ],
+                "crypto_leaders": [],
+                "stock_breakouts": [
+                    {
+                        "symbol": "LFTO",
+                        "sector": "yahoo_mover",
+                        "price": 30.0,
+                        "pct_from_high": -0.1,
+                        "strength": "STRONG",
+                    },
+                    {
+                        "symbol": "RWE.DE",
+                        "sector": "utilities",
+                        "price": 42.0,
+                        "pct_from_high": -1.4,
+                        "strength": "MODERATE",
+                    },
+                ],
+                "listed_funds": [],
+            }
+        )
+    )
+    from openbb_backend import main as backend
+    from starlette.testclient import TestClient
+
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    snap = load_desk_snapshot(
+        data, live_marks=False, price_fetcher=lambda _syms: {}
+    )
+    assert snap["stock_breakouts_present"] is True
+    assert [row["symbol"] for row in snap["stock_breakouts"]] == ["LFTO", "RWE.DE"]
+
+    client = TestClient(backend.app)
+    ideas = client.get("/desk/ideas")
+    overview = client.get("/desk")
+    screener = client.get("/desk/screener")
+    assert ideas.status_code == 200
+    assert overview.status_code == 200
+    assert screener.status_code == 200
+    ideas_brk = ideas.text.split('id="ideas-breakouts-h"', 1)[1].split(
+        'id="ideas-funds-h"', 1
+    )[0]
+    overview_brk = overview.text.split('id="overview-breakouts-h"', 1)[1].split(
+        'id="overview-funds-h"', 1
+    )[0]
+    assert "RWE.DE" in ideas_brk
+    assert "RWE.DE" in overview_brk
+    assert "quiet empty breakout day" not in ideas_brk
+    assert "quiet empty breakout day" not in overview_brk
+
+    missing = json.loads((arch / "opportunities_latest.json").read_text())
+    del missing["stock_breakouts"]
+    (arch / "opportunities_latest.json").write_text(json.dumps(missing))
+    ideas_miss = client.get("/desk/ideas")
+    overview_miss = client.get("/desk")
+    screener_miss = client.get("/desk/screener")
+    ideas_miss_brk = ideas_miss.text.split('id="ideas-breakouts-h"', 1)[1].split(
+        'id="ideas-funds-h"', 1
+    )[0]
+    overview_miss_brk = overview_miss.text.split(
+        'id="overview-breakouts-h"', 1
+    )[1].split('id="overview-funds-h"', 1)[0]
+    assert "quiet empty breakout day" in ideas_miss_brk
+    assert "quiet empty breakout day" in overview_miss_brk
+    assert "quiet empty breakout day" in screener_miss.text
+    assert "RWE.DE" not in ideas_miss_brk
+    assert "RWE.DE" not in overview_miss_brk
 
 
 def test_opportunities_report_lists_fund_sleeve() -> None:

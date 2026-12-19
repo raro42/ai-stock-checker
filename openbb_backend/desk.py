@@ -51402,6 +51402,9 @@ def load_desk_snapshot(
             opportunities.get("crypto_leaders"), list
         ),
         "stock_breakouts": stock_breakouts,
+        "stock_breakouts_present": isinstance(
+            opportunities.get("stock_breakouts"), list
+        ),
         "listed_funds": listed_funds,
         "listed_funds_present": isinstance(
             opportunities.get("listed_funds"), list

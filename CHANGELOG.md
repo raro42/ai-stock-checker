@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Ideas Paper candidates and Overview Scan pulse list the stock-breakout sleeve. Ranked recs alone no longer hide later near-high names such as `RWE.DE` / `PLTR` that missed the rec mix. Missing `stock_breakouts` speaks incomplete coverage.
 - Screener lists the full published stock-breakout sleeve. A first-six clip no longer hides later names such as `MUV2.DE` / `QIA.DE` while the count strip already said 8.
 - Overview Scan pulse lists the full curated listed-fund sleeve. A first-three clip no longer hides held `4GLD.DE` when SXR8/VWCE/SPY fill the first rows.
 - Ideas Paper candidates, Overview Scan pulse, and Screener list the crypto-leaders sleeve. Ranked recs alone no longer hide unheld `BTC-USD` when the rec mix only named ETH. Missing `crypto_leaders` speaks incomplete coverage.

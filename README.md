@@ -40,12 +40,12 @@ Seven screens. One chrome. Local D3 — no CDN roulette.
 
 | Screen | Job |
 |--------|-----|
-| **Overview** | Equity, unrealized %, top holdings, scan pulse recs + crypto leaders + the full listed-fund sleeve |
+| **Overview** | Equity, unrealized %, top holdings, scan pulse recs + crypto leaders + stock breakouts + the full listed-fund sleeve |
 | **Charts** | Book path, allocation, since-buy, relative prices (holdings plus scan breakouts, crypto, and listed funds) |
 | **Screener** | Ranked paper candidates from the latest scan (recs, crypto, the full stock-breakout sleeve, listed funds). Scan log text reports list the same fund sleeve |
 | **Breadth** | Session exposure + scan pulse (A/D on leaders) |
 | **Book** | Holdings with dated paths since your buy; Scan/List marks include the listed-fund sleeve |
-| **Ideas** | Scanner picks + crypto-leaders sleeve + listed-fund sleeve + open research watch |
+| **Ideas** | Scanner picks + crypto-leaders sleeve + stock-breakout sleeve + listed-fund sleeve + open research watch |
 | **Ops** | Runtime knobs, gates, watchdog honesty, live logs from `data/` |
 
 Shared desk (this host): **[https://stock.zeitfenster.de/desk](https://stock.zeitfenster.de/desk)** · Local after compose: **[http://127.0.0.1:7779/desk](http://127.0.0.1:7779/desk)**
