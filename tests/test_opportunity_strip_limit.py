@@ -8,7 +8,6 @@ from pathlib import Path
 from openbb_backend.desk import (
     OPPORTUNITY_CRYPTO_STRIP,
     OPPORTUNITY_RECS_STRIP,
-    OPPORTUNITY_STOCK_STRIP,
     _coerce_opportunity_strip_limit,
     load_desk_snapshot,
 )
@@ -17,7 +16,6 @@ from openbb_backend.desk import (
 def test_opportunity_strip_defaults() -> None:
     assert OPPORTUNITY_RECS_STRIP == 8
     assert OPPORTUNITY_CRYPTO_STRIP == 6
-    assert OPPORTUNITY_STOCK_STRIP == 6
 
 
 def test_opportunity_strip_refuses_bool() -> None:
@@ -78,7 +76,8 @@ def test_load_desk_snapshot_refuses_bool_opportunity_strips(
     )
     monkeypatch.setenv("DESK_LIVE_MARKS", "0")
 
-    # Bool ceilings keep the full default strips (10/8/8 > 8/6/6 → capped).
+    # Bool ceilings keep recs/crypto default strips (10/8 > 8/6 → capped).
+    # Stock breakouts keep the full published sleeve — True→1 must not clip.
     snap_true = load_desk_snapshot(
         tmp_path,
         live_marks=False,
@@ -88,10 +87,10 @@ def test_load_desk_snapshot_refuses_bool_opportunity_strips(
     )
     assert snap_true["opportunity_recs_limit"] == OPPORTUNITY_RECS_STRIP
     assert snap_true["opportunity_crypto_limit"] == OPPORTUNITY_CRYPTO_STRIP
-    assert snap_true["opportunity_stock_limit"] == OPPORTUNITY_STOCK_STRIP
+    assert snap_true["opportunity_stock_limit"] == 8
     assert len(snap_true["recommendations"]) == OPPORTUNITY_RECS_STRIP
     assert len(snap_true["crypto_leaders"]) == OPPORTUNITY_CRYPTO_STRIP
-    assert len(snap_true["stock_breakouts"]) == OPPORTUNITY_STOCK_STRIP
+    assert len(snap_true["stock_breakouts"]) == 8
     # Pulse still sees full scan lists.
     assert snap_true["scan_breadth"]["crypto_n"] == 8
     assert snap_true["scan_breadth"]["stock_breakouts_n"] == 8
@@ -106,7 +105,7 @@ def test_load_desk_snapshot_refuses_bool_opportunity_strips(
     assert snap_false["opportunity_recs_limit"] == OPPORTUNITY_RECS_STRIP
     assert len(snap_false["recommendations"]) == OPPORTUNITY_RECS_STRIP
     assert len(snap_false["crypto_leaders"]) == OPPORTUNITY_CRYPTO_STRIP
-    assert len(snap_false["stock_breakouts"]) == OPPORTUNITY_STOCK_STRIP
+    assert len(snap_false["stock_breakouts"]) == 8
 
     snap_two = load_desk_snapshot(
         tmp_path,
@@ -124,3 +123,57 @@ def test_load_desk_snapshot_refuses_bool_opportunity_strips(
     # Absolute pulse counts stay full even when UI strip is thin.
     assert snap_two["scan_breadth"]["crypto_n"] == 8
     assert snap_two["scan_breadth"]["stock_breakouts_n"] == 8
+
+
+def test_default_snapshot_keeps_full_breakout_sleeve(tmp_path: Path, monkeypatch) -> None:
+    """A first-six clip hid later Xetra breakouts while Screener counted them."""
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 100000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text("")
+    archive = tmp_path / "archive"
+    archive.mkdir(parents=True, exist_ok=True)
+    symbols = ["ATEN", "CON.DE", "VZ", "V", "NET", "PLTR", "MUV2.DE", "QIA.DE"]
+    archive.joinpath("opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "recommendations": [],
+                "crypto_leaders": [],
+                "stock_breakouts": [
+                    {
+                        "symbol": sym,
+                        "price": 50.0,
+                        "pct_from_high": -1.0,
+                        "sector": "equity",
+                        "strength": "MODERATE",
+                    }
+                    for sym in symbols
+                ],
+            }
+        )
+    )
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert [row["symbol"] for row in snap["stock_breakouts"]] == symbols
+    assert snap["opportunity_stock_limit"] == 8
+    assert snap["screener_counts"]["n_brk"] == 8
+
+    from openbb_backend import main as backend
+    from starlette.testclient import TestClient
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    client = TestClient(backend.app)
+    screener = client.get("/desk/screener")
+    assert screener.status_code == 200
+    brk = screener.text.split('id="brk-h"', 1)[1].split('id="funds-h"', 1)[0]
+    assert "MUV2.DE" in brk
+    assert "QIA.DE" in brk
+    assert brk.count("<li>") == 8

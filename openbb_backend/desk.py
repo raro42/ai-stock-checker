@@ -121,11 +121,10 @@ def _load_jsonl(path: Path) -> list[dict]:
 
 
 RECENT_FILLS_LIMIT = 20
-# Opportunities Overview strips — bare ``recs[:8]`` / ``crypto[:6]`` /
-# ``stock[:6]`` lied when bool (pulse still uses full scan lists).
+# Opportunities Overview strips — bare ``recs[:8]`` / ``crypto[:6]``
+# lied when bool (pulse still uses full scan lists).
 OPPORTUNITY_RECS_STRIP = 8
 OPPORTUNITY_CRYPTO_STRIP = 6
-OPPORTUNITY_STOCK_STRIP = 6
 # Curated fund seed is 7 names; keep the whole sleeve on Screener.
 OPPORTUNITY_FUND_STRIP = 8
 # Ideas GitHub-watch strips — bare ``repos[:12]`` / ``idea_bullets[:8]`` /
@@ -49916,10 +49915,6 @@ def load_desk_snapshot(
         OPPORTUNITY_CRYPTO_STRIP if crypto_n is None else crypto_n,
         OPPORTUNITY_CRYPTO_STRIP,
     )
-    stock_cap = _coerce_opportunity_strip_limit(
-        OPPORTUNITY_STOCK_STRIP if stock_n is None else stock_n,
-        OPPORTUNITY_STOCK_STRIP,
-    )
     fund_cap = _coerce_opportunity_strip_limit(
         OPPORTUNITY_FUND_STRIP, OPPORTUNITY_FUND_STRIP
     )
@@ -50359,7 +50354,19 @@ def load_desk_snapshot(
     stock_raw_all = scan_list_rows(opportunities.get("stock_breakouts"))
     fund_raw_all = scan_list_rows(opportunities.get("listed_funds"))
     crypto_raw = crypto_raw_all[:crypto_cap]
-    stock_raw = stock_raw_all[:stock_cap]
+    # Published breakout sleeve is the scan list, not a first-six clip.
+    # Explicit positive stock_n still strips (tests); bool/gap keeps every row.
+    if (
+        stock_n is None
+        or isinstance(stock_n, bool)
+        or not isinstance(stock_n, int)
+        or stock_n <= 0
+    ):
+        stock_cap = len(stock_raw_all)
+        stock_raw = stock_raw_all
+    else:
+        stock_cap = stock_n
+        stock_raw = stock_raw_all[:stock_cap]
     fund_raw = fund_raw_all[:fund_cap]
 
     # StockBee-lite pulse from latest scan lists (not a full market A/D line).
