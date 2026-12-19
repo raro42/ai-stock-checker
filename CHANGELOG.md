@@ -7,6 +7,10 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ## [Unreleased]
 
+### Changed
+
+- Screener Total now counts the listed-fund sleeve (four lists). Missing `listed_funds` speaks incomplete `funds` rather than a quiet empty fund day. OpenBB opportunities markdown lists the same sleeve.
+
 ## [v0.3.0] - 2026-11-29
 
 Personality race + fund/metal sleeve + overdue desk ship after the cash freeze unlock.

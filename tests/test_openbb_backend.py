@@ -737,6 +737,7 @@ def test_opportunities_markdown_zero_result_quiet_incomplete_and_other_sleeves(
         "recommendations": [],
         "crypto_leaders": [],
         "stock_breakouts": [],
+        "listed_funds": [],
     }
     (arch / "opportunities_latest.json").write_text(
         json.dumps(quiet), encoding="utf-8"
@@ -753,27 +754,28 @@ def test_opportunities_markdown_zero_result_quiet_incomplete_and_other_sleeves(
     assert "nothing current · 0 · incomplete" in md
     assert "missing crypto" in md
     assert "brk" in md
-    # 2/3 missing → hot · 2/3 + vs 1 present · thin · 33.333…%
+    assert "funds" in md
+    # 3/4 missing → hot · 3/4 + vs 1 present · thin · 25%
     # + complementary lean align · hot|thin + share Δ (Screener weight-lean peer)
-    assert " · hot · 2/3" in md
+    assert " · hot · 3/4" in md
     assert "vs 1 present · thin ·" in md
     assert "missing vs present align · hot|thin" in md
     assert "Δ wide · +" in md and "pp" in md
     assert "lean vs Δ align · wide" in md
-    # 2/3 missing − 1/3 present → +pp → Δ lead · missing
-    # + quieter% > 0 → Δ lead size · 2× + named sides (Screener peer)
+    # 75−25 = +50pp → Δ lead · missing
+    # + quieter% > 0 → Δ lead size · 3× + named sides (Screener peer)
     assert "Δ lead · missing" in md
-    assert "Δ lead size · 2×" in md
+    assert "Δ lead size · 3×" in md
     assert "Δ lead size sides · missing" in md and "present" in md
     assert "# No recommendations" not in md
 
-    # One missing sleeve → mid share (n/3 only) + vs 2 present · mid %
-    # (both mid → lean silent → Δ silent → Δ lead / size silent)
+    # One missing sleeve → quiet · 1/4 + vs 3 present · strong · 75%
     one_miss = {
         "scan_time": "2026-12-11T00:00:00",
         "recommendations": [],
         "crypto_leaders": [],
         "stock_breakouts": None,
+        "listed_funds": [],
     }
     (arch / "opportunities_latest.json").write_text(
         json.dumps(one_miss), encoding="utf-8"
@@ -781,14 +783,12 @@ def test_opportunities_markdown_zero_result_quiet_incomplete_and_other_sleeves(
     md = backend.opportunities_markdown().body.decode()
     assert "nothing current · 0 · incomplete" in md
     assert "missing brk" in md
-    assert " · 1/3" in md
-    assert " · hot ·" not in md  # mid band — severity silent
-    assert "vs 2 present ·" in md
-    assert "missing vs present" not in md  # mid both → lean silent
-    assert "Δ " not in md  # no lean → no share Δ
-    assert "lean vs Δ" not in md
-    assert "Δ lead" not in md
-    assert "Δ lead size" not in md
+    assert " · quiet · 1/4" in md
+    assert "vs 3 present · strong · 75%" in md
+    assert "missing vs present align · quiet|strong" in md
+    assert "Δ wide · -50pp" in md
+    assert "Δ lead · present" in md
+    assert "Δ lead size · 3×" in md
     assert "# No recommendations" not in md
 
     # Rec empty but crypto has a row — must not look like a calm empty day.
@@ -804,6 +804,7 @@ def test_opportunities_markdown_zero_result_quiet_incomplete_and_other_sleeves(
             }
         ],
         "stock_breakouts": [],
+        "listed_funds": [],
     }
     (arch / "opportunities_latest.json").write_text(
         json.dumps(crypto_only), encoding="utf-8"
@@ -2046,6 +2047,7 @@ def test_openbb_debate_widgets_speak_honesty_cascade(
                 "recommendations": [],
                 "crypto_leaders": [],
                 "stock_breakouts": [],
+                "listed_funds": [],
             }
         ),
         encoding="utf-8",
@@ -2080,6 +2082,7 @@ def test_opportunities_markdown_speaks_last_known_llm_unreachable(
         "recommendations": [],
         "crypto_leaders": [],
         "stock_breakouts": [],
+        "listed_funds": [],
     }
     (arch / "opportunities_latest.json").write_text(
         json.dumps(quiet), encoding="utf-8"
@@ -3249,7 +3252,9 @@ def test_desk_html_screens(tmp_path: Path, monkeypatch):
     assert 'aria-label="Screener counts"' in screener.text
     assert "populated this scan" in screener.text
     assert ">Total<" in screener.text or "Total" in screener.text
-    assert "row slots" in screener.text or "unique" in screener.text
+    assert "Listed funds" in screener.text
+    assert "four lists" in screener.text
+    assert "row slots" in screener.text or "unique" in screener.text or "nothing current" in screener.text
     assert "breadth-glance" in screener.text
     assert "screener-breadth-h" in screener.text
     assert "Full breadth" in screener.text

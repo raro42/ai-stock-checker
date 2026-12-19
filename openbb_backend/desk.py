@@ -126,6 +126,8 @@ RECENT_FILLS_LIMIT = 20
 OPPORTUNITY_RECS_STRIP = 8
 OPPORTUNITY_CRYPTO_STRIP = 6
 OPPORTUNITY_STOCK_STRIP = 6
+# Curated fund seed is 7 names; keep the whole sleeve on Screener.
+OPPORTUNITY_FUND_STRIP = 8
 # Ideas GitHub-watch strips — bare ``repos[:12]`` / ``idea_bullets[:8]`` /
 # quiet-notes ``repos[:6]`` lied when bool (digest meters stay full counts).
 GH_WATCH_REPOS_STRIP = 12
@@ -2633,11 +2635,12 @@ def screener_weight_lean_meta(
 
 # Screener Total sleeves used for zero-result coverage (tradermonty #969
 # evaluation_coverage peer). Missing / non-list ≠ quiet empty day.
-# Short labels match junk list pointer (``in rec · crypto · brk``).
+# Short labels match junk list pointer (``in rec · crypto · brk · funds``).
 _SCREENER_ZERO_RESULT_SLEEVES = (
     ("recommendations", "rec"),
     ("crypto_leaders", "crypto"),
     ("stock_breakouts", "brk"),
+    ("listed_funds", "funds"),
 )
 SCREENER_ZERO_RESULT_SLEEVE_N = len(_SCREENER_ZERO_RESULT_SLEEVES)
 # Incomplete missing ownership of Total sleeves (portfolio AI count≠share).
@@ -2658,7 +2661,7 @@ def explain_screener_zero_result(
 ) -> str:
     """Reason code when Screener Total is empty (tradermonty #969).
 
-    ``quiet`` — all three sleeves present as lists (answered empty / all
+    ``quiet`` — all four sleeves present as lists (answered empty / all
     filtered). ``incomplete`` — any sleeve missing or non-list
     (undetermined ≠ quiet zero). Non-Mapping → ``\"\"`` (caller stays on
     ``row slots``). Display only — not a gate.
@@ -2676,9 +2679,9 @@ def screener_zero_result_missing_sleeves(
 ) -> str:
     """Short names of missing/non-list Total sleeves (xang1234 pointer).
 
-    Same ``rec`` / ``crypto`` / ``brk`` labels as junk ``in …`` so bare
-    ``incomplete`` cannot hide which coverage is undetermined. Quiet or
-    non-Mapping → ``\"\"``. Display only — not a gate.
+    Same ``rec`` / ``crypto`` / ``brk`` / ``funds`` labels as junk ``in …``
+    so bare ``incomplete`` cannot hide which coverage is undetermined.
+    Quiet or non-Mapping → ``\"\"``. Display only — not a gate.
     """
     if not isinstance(opportunities, Mapping):
         return ""
@@ -2694,10 +2697,10 @@ def screener_zero_result_missing_share(
 ) -> tuple[int, float | None, str, bool]:
     """Ownership of undetermined Total sleeves (portfolio AI count≠share).
 
-    When missing sleeve names already spoke, also return ``n/3`` +
+    When missing sleeve names already spoke, also return ``n/4`` +
     ``hot|quiet`` so absolute ``missing crypto`` cannot hide whether one
-    sleeve or all three are undetermined. hot ≥50% · quiet ≤25% · mid
-    shows ``n/3`` only. Empty missing → ``(0, None, \"\", False)``.
+    sleeve or all four are undetermined. hot ≥50% · quiet ≤25% · mid
+    shows ``n/4`` only. Empty missing → ``(0, None, \"\", False)``.
     Display only — not a gate.
     """
     if not isinstance(missing, str) or not missing.strip():
@@ -2765,7 +2768,7 @@ def screener_zero_result_missing_vs_present_lean(
 ) -> tuple[str, bool]:
     """Lean agreement of incomplete missing vs present share bands.
 
-    Absolute ``N/3`` + ``vs N present`` hid whether the two *severity*
+    Absolute ``N/4`` + ``vs N present`` hid whether the two *severity*
     bands agree (Mode A ``missing vs ready`` lean + portfolio AI
     speak-both-sides + xang1234). Align when ``hot|thin`` or
     ``quiet|strong``; clash when exactly one lean spoke or the pair
@@ -3046,7 +3049,7 @@ def build_screener_opportunity_counts(
     · Δ lead …`` (dual-clash + crossed warn) — ownership-spread mood
     match alone hid whether ownership polarity agrees with Δ severity.
     When junk already spoke, also name which
-    scan lists hold junk (``in rec · crypto · brk``) — total N junk ≠
+    scan lists hold junk (``in rec · crypto · brk · funds``) — total N junk ≠
     which sleeve is damaged (xang1234 #531 market-pointer + #540
     damaged-artifact visibility).     When ≥2 lists hold junk and one is
     strictly largest, also speak ``lead rec · N · P%`` (row count then
@@ -3073,7 +3076,7 @@ def build_screener_opportunity_counts(
     (``both clash`` warns; crossed warns; lead/share + junk/ok ≠ transitive)
     — soft-allow RS gap lead/lean + FinRobot + portfolio AI after the two
     relationships alone hid whether sleeve-conc↔book-heat and junk↔ok
-    agree. ``n_total`` is the sum of the three list
+    agree. ``n_total`` is the sum of the four list
     lengths (object rows). ``n_unique`` counts distinct symbols. When lists
     overlap, weight speaks uniqueness share (unique÷total) with
     strong/thin severity, then the waste side (``N dup · [hot|quiet] ·
@@ -3093,10 +3096,10 @@ def build_screener_opportunity_counts(
     ``nothing current · 0 · quiet|incomplete`` (warn) — quiet ``row slots``
     hid an empty publish (xang1234 #676 fail-publish-with-nothing-current
     adapted; missing/non-Mapping artifact stays silent ``row slots``).
-    tradermonty #969/#998 ZERO_RESULT_REASON: ``quiet`` when all three
+    tradermonty #969/#998 ZERO_RESULT_REASON: ``quiet`` when all four
     sleeves are lists (answered empty); ``incomplete`` when any sleeve is
     missing/non-list (undetermined ≠ quiet zero). When incomplete, also
-    ``· missing rec · crypto · brk`` (sleeve pointer; junk ``in …`` peer)
+    ``· missing rec · crypto · brk · funds`` (sleeve pointer; junk ``in …`` peer)
     so bare incomplete cannot hide which Total sleeve was undetermined.
     When missing share already spoke, also ``vs N present ·
     [strong|thin] · P%`` (Mode A ready-share peer; list-present ≠
@@ -3119,6 +3122,7 @@ def build_screener_opportunity_counts(
         "n_rec": 0,
         "n_crypto": 0,
         "n_brk": 0,
+        "n_funds": 0,
         "n_total": 0,
         "n_unique": 0,
         "n_dup": 0,
@@ -3146,6 +3150,7 @@ def build_screener_opportunity_counts(
         "n_junk_rec": 0,
         "n_junk_crypto": 0,
         "n_junk_brk": 0,
+        "n_junk_funds": 0,
         "junk_lists": "",
         "junk_list_lead": "",
         "junk_list_lead_name": "",
@@ -3228,19 +3233,22 @@ def build_screener_opportunity_counts(
     n_rec = len(_rows("recommendations"))
     n_crypto = len(_rows("crypto_leaders"))
     n_brk = len(_rows("stock_breakouts"))
+    n_funds = len(_rows("listed_funds"))
     n_junk_rec = scan_list_junk_count(opportunities.get("recommendations"))
     n_junk_crypto = scan_list_junk_count(opportunities.get("crypto_leaders"))
     n_junk_brk = scan_list_junk_count(opportunities.get("stock_breakouts"))
-    n_junk = n_junk_rec + n_junk_crypto + n_junk_brk
-    n_total = n_rec + n_crypto + n_brk
+    n_junk_funds = scan_list_junk_count(opportunities.get("listed_funds"))
+    n_junk = n_junk_rec + n_junk_crypto + n_junk_brk + n_junk_funds
+    n_total = n_rec + n_crypto + n_brk + n_funds
     unique = (
         _symbols("recommendations")
         | _symbols("crypto_leaders")
         | _symbols("stock_breakouts")
+        | _symbols("listed_funds")
     )
     n_unique = len(unique)
     n_dup = max(0, n_total - n_unique)
-    lists_populated = sum(1 for n in (n_rec, n_crypto, n_brk) if n > 0)
+    lists_populated = sum(1 for n in (n_rec, n_crypto, n_brk, n_funds) if n > 0)
     overlap = n_unique < n_total and n_total > 0
     unique_share_pct: float | None = None
     unique_share_severity = ""
@@ -3611,6 +3619,9 @@ def build_screener_opportunity_counts(
         if n_junk_brk:
             list_bits.append("brk")
             junk_buckets.append(("brk", n_junk_brk))
+        if n_junk_funds:
+            list_bits.append("funds")
+            junk_buckets.append(("funds", n_junk_funds))
         junk_lists = " · ".join(list_bits)
         in_bit = f"in {junk_lists}" if junk_lists else ""
         # ≥2 damaged lists + strict max → lead; sole-list silent on lead.
@@ -4066,6 +4077,7 @@ def build_screener_opportunity_counts(
         "n_rec": n_rec,
         "n_crypto": n_crypto,
         "n_brk": n_brk,
+        "n_funds": n_funds,
         "n_total": n_total,
         "n_unique": n_unique,
         "n_dup": n_dup,
@@ -4073,6 +4085,7 @@ def build_screener_opportunity_counts(
         "n_junk_rec": n_junk_rec,
         "n_junk_crypto": n_junk_crypto,
         "n_junk_brk": n_junk_brk,
+        "n_junk_funds": n_junk_funds,
         "junk_lists": junk_lists,
         "junk_list_lead": junk_list_lead,
         "junk_list_lead_name": junk_list_lead_name,
@@ -49856,6 +49869,9 @@ def load_desk_snapshot(
         OPPORTUNITY_STOCK_STRIP if stock_n is None else stock_n,
         OPPORTUNITY_STOCK_STRIP,
     )
+    fund_cap = _coerce_opportunity_strip_limit(
+        OPPORTUNITY_FUND_STRIP, OPPORTUNITY_FUND_STRIP
+    )
     # True→1 must not invent a one-repo Ideas strip via repos[:True]
     # (Opportunities / OpenBB markdown peers — Ideas was bare [:12]/[:8]/[:6]).
     gh_repos_cap = _coerce_gh_watch_strip_limit(
@@ -50290,8 +50306,10 @@ def load_desk_snapshot(
     recs_raw = scan_list_rows(opportunities.get("recommendations"))[:recs_cap]
     crypto_raw_all = scan_list_rows(opportunities.get("crypto_leaders"))
     stock_raw_all = scan_list_rows(opportunities.get("stock_breakouts"))
+    fund_raw_all = scan_list_rows(opportunities.get("listed_funds"))
     crypto_raw = crypto_raw_all[:crypto_cap]
     stock_raw = stock_raw_all[:stock_cap]
+    fund_raw = fund_raw_all[:fund_cap]
 
     # StockBee-lite pulse from latest scan lists (not a full market A/D line).
     # Refuse bool/gap/NaN % — never invent flat 0.0 / True→1.0 into A/D or near-high.
@@ -50418,7 +50436,7 @@ def load_desk_snapshot(
     for r in postmortems_raw:
         if r.get("symbol"):
             name_symbols.append(str(r["symbol"]))
-    for r in recs_raw + crypto_raw + stock_raw:
+    for r in recs_raw + crypto_raw + stock_raw + fund_raw:
         if r.get("symbol"):
             name_symbols.append(str(r["symbol"]))
     # unique, preserve order
@@ -50494,6 +50512,30 @@ def load_desk_snapshot(
                 "risk_note": r.get("risk_note") or "",
                 "risk_rr": r.get("risk_rr"),
                 "risk_rr_ok": r.get("risk_rr_ok"),
+            }
+        )
+
+    from stock_checker.listed_funds import listed_fund_theme_label
+
+    listed_funds = []
+    for r in fund_raw:
+        sym = r.get("symbol")
+        theme = str(r.get("theme") or "").strip()
+        listed_funds.append(
+            {
+                "symbol": sym,
+                "name": display_name(str(sym or ""), names),
+                "asset_class": r.get("asset_class") or r.get("sector") or "",
+                "theme": theme,
+                "theme_label": listed_fund_theme_label(theme),
+                "price": _coerce_desk_mark(r.get("price")),
+                "pct_from_high": _coerce_desk_signed_pct(r.get("pct_from_high")),
+                "daily_change_pct": _coerce_desk_signed_pct(
+                    r.get("daily_change_pct")
+                ),
+                "score": _coerce_desk_score(r.get("score")),
+                "reasoning": r.get("reasoning") or "",
+                "risk_note": r.get("risk_note") or "",
             }
         )
 
@@ -50663,12 +50705,12 @@ def load_desk_snapshot(
         {
             "title": "Screener counts strip",
             "from": "MonsterDeveloper/simple-stock-screener (simplicity)",
-            "note": "One glance: recommendation / crypto / breakout counts + session hint.",
+            "note": "One glance: recommendation / crypto / breakout / fund counts + session hint.",
         },
         {
             "title": "Screener opportunity scalar total",
             "from": "xang1234/stock-screener (opportunity-summary-scalar-counts)",
-            "note": "Total = sum of three list lengths; weight shows unique when lists overlap — not bool casts.",
+            "note": "Total = sum of four list lengths (recs / crypto / breakouts / funds); weight shows unique when lists overlap — not bool casts.",
         },
         {
             "title": "Screener junk-slot speak",
@@ -50703,7 +50745,7 @@ def load_desk_snapshot(
         {
             "title": "Screener junk list pointer",
             "from": "xang1234/stock-screener #531 market-pointer + #540 damaged-artifact",
-            "note": "When junk already spoke, weight also names which scan lists hold junk (in rec · crypto · brk); total N junk ≠ which sleeve is damaged.",
+            "note": "When junk already spoke, weight also names which scan lists hold junk (in rec · crypto · brk · funds); total N junk ≠ which sleeve is damaged.",
         },
         {
             "title": "Screener junk list lead",
@@ -51281,16 +51323,15 @@ def load_desk_snapshot(
         "recommendations": recs,
         "crypto_leaders": crypto_leaders,
         "stock_breakouts": stock_breakouts,
+        "listed_funds": listed_funds,
+        "listed_funds_present": isinstance(
+            opportunities.get("listed_funds"), list
+        ),
         "opportunity_recs_limit": recs_cap,
         "opportunity_crypto_limit": crypto_cap,
         "opportunity_stock_limit": stock_cap,
-        "screener_counts": build_screener_opportunity_counts(
-            {
-                "recommendations": recs,
-                "crypto_leaders": crypto_leaders,
-                "stock_breakouts": stock_breakouts,
-            }
-        ),
+        "opportunity_fund_limit": fund_cap,
+        "screener_counts": build_screener_opportunity_counts(opportunities),
         "scan_breadth": scan_breadth,
         "scan_breadth_history": scan_breadth_history,
         "breadth_glance": build_breadth_glance(

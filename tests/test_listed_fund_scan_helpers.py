@@ -207,5 +207,9 @@ def test_desk_snapshot_drops_funds_from_stock_breakouts(tmp_path: Path) -> None:
     assert [r["symbol"] for r in snap["stock_breakouts"]] == ["AAPL"]
     rec_syms = [r["symbol"] for r in snap["recommendations"]]
     assert rec_syms == ["AAPL", "VWCE.DE"]
+    assert [r["symbol"] for r in snap["listed_funds"]] == ["VWCE.DE"]
+    assert snap["listed_funds_present"] is True
+    assert snap["screener_counts"]["n_funds"] == 1
+    assert snap["screener_counts"]["n_total"] == 4
     assert snap["scan_breadth"]["stock_breakouts_n"] == 1
     assert snap["scan_breadth"]["stock_within_5pct_high"] == 1

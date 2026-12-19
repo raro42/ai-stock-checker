@@ -5,12 +5,13 @@
 {% set n_rec = sc.n_rec|default(snap.recommendations|length) %}
 {% set n_crypto = sc.n_crypto|default(snap.crypto_leaders|length) %}
 {% set n_brk = sc.n_brk|default(snap.stock_breakouts|length) %}
-{% set n_total = sc.n_total|default(n_rec + n_crypto + n_brk) %}
-{% set lists_populated = sc.lists_populated|default((1 if n_rec else 0) + (1 if n_crypto else 0) + (1 if n_brk else 0)) %}
+{% set n_funds = sc.n_funds|default(snap.listed_funds|default([])|length) %}
+{% set n_total = sc.n_total|default(n_rec + n_crypto + n_brk + n_funds) %}
+{% set lists_populated = sc.lists_populated|default((1 if n_rec else 0) + (1 if n_crypto else 0) + (1 if n_brk else 0) + (1 if n_funds else 0)) %}
 <header class="page-head">
   <p class="eyebrow">Screener</p>
   <h1>Opportunities</h1>
-  <p class="lede">One scan, three lists — ranked ideas, crypto leaders, stock breakouts. Risk notes are display-only (day-range / vol proxy), not live stops.</p>
+  <p class="lede">One scan, four lists — ranked ideas, crypto leaders, stock breakouts, listed funds. Risk notes are display-only (day-range / vol proxy), not live stops.</p>
   {{ scan_freshness(snap) }}
   <p class="sub">{{ snap.scanned_symbols }} symbols tracked</p>
   <p class="mode">{{ snap.weekend_hint }}</p>
@@ -30,6 +31,10 @@
     <span class="v">{{ n_brk }}</span>
   </div>
   <div>
+    <span class="k">Listed funds</span>
+    <span class="v">{{ n_funds }}</span>
+  </div>
+  <div>
     <span class="k">Total</span>
     <span class="v">{{ n_total }}</span>
     <span class="weight{% if sc.tone|default('flat') == 'warn' %} warn{% endif %}">{{ sc.weight_core|default(sc.weight|default("row slots")) }}</span>
@@ -42,7 +47,7 @@
   </div>
   <div>
     <span class="k">Lists</span>
-    <span class="v">{{ lists_populated }}/3</span>
+    <span class="v">{{ lists_populated }}/4</span>
     <span class="weight">populated this scan</span>
   </div>
 </section>
@@ -463,5 +468,26 @@
     <p class="empty">{% if snap.weekend_mode %}Weekend: stock breakouts paused (crypto still scans).{% else %}No equity breakout data in the latest scan.{% endif %}</p>
     {% endif %}
   </div>
+</section>
+
+<section class="block" aria-labelledby="funds-h">
+  <h2 id="funds-h">Listed funds</h2>
+  <p class="sub">Curated ETF / metal ETC sleeve — not stock breakouts. Display only; live buys still follow book rules.</p>
+  {% if snap.listed_funds %}
+  <ul class="leaders">
+    {% for f in snap.listed_funds %}
+    <li>
+      {{ ticker(f.symbol, f.name) }}
+      <span class="meta">{% if f.theme_label %}{{ f.theme_label }}{% elif f.asset_class %}{{ f.asset_class }}{% else %}fund{% endif %} · {% if f.pct_from_high is none %}n/a from high{% else %}{{ "%.1f"|format(f.pct_from_high) }}% from high{% endif %}{% if f.daily_change_pct is not none %} · <span class="{% if f.daily_change_pct >= 0 %}up{% else %}down{% endif %}">{{ "%+.1f"|format(f.daily_change_pct) }}% 24h</span>{% endif %}</span>
+      {% if f.risk_note %}<span class="meta risk">{{ f.risk_note }}</span>{% endif %}
+      <span class="amt">{% if f.price is none %}n/a{% else %}€{{ "{:,.2f}".format(f.price) }}{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif snap.listed_funds_present %}
+  <p class="empty">No listed-fund rows in the latest scan archive.</p>
+  {% else %}
+  <p class="empty">Listed-fund sleeve missing from the latest scan — coverage incomplete, not a quiet empty fund day.</p>
+  {% endif %}
 </section>
 {% endblock %}

@@ -202,6 +202,8 @@ def test_empty_and_non_mapping():
     assert empty["n_junk_rec"] == 0
     assert empty["n_junk_crypto"] == 0
     assert empty["n_junk_brk"] == 0
+    assert empty["n_funds"] == 0
+    assert empty["n_junk_funds"] == 0
     assert empty["junk_lists"] == ""
     assert empty["junk_list_lead"] == ""
     assert empty["junk_list_lead_name"] == ""
@@ -312,22 +314,34 @@ def test_explain_screener_zero_result_quiet_vs_incomplete():
         "recommendations": [],
         "crypto_leaders": [],
         "stock_breakouts": [],
+        "listed_funds": [],
     }
     assert explain_screener_zero_result(quiet_ops) == "quiet"
     assert screener_zero_result_missing_sleeves(quiet_ops) == ""
     assert explain_screener_zero_result({}) == "incomplete"
     assert (
-        screener_zero_result_missing_sleeves({}) == "rec · crypto · brk"
+        screener_zero_result_missing_sleeves({})
+        == "rec · crypto · brk · funds"
     )
     assert (
         explain_screener_zero_result(
-            {"recommendations": [], "crypto_leaders": [], "stock_breakouts": None}
+            {
+                "recommendations": [],
+                "crypto_leaders": [],
+                "stock_breakouts": None,
+                "listed_funds": [],
+            }
         )
         == "incomplete"
     )
     assert (
         screener_zero_result_missing_sleeves(
-            {"recommendations": [], "crypto_leaders": [], "stock_breakouts": None}
+            {
+                "recommendations": [],
+                "crypto_leaders": [],
+                "stock_breakouts": None,
+                "listed_funds": [],
+            }
         )
         == "brk"
     )
@@ -336,30 +350,50 @@ def test_explain_screener_zero_result_quiet_vs_incomplete():
     )
     assert (
         screener_zero_result_missing_sleeves({"recommendations": []})
-        == "crypto · brk"
+        == "crypto · brk · funds"
+    )
+    assert (
+        explain_screener_zero_result(
+            {
+                "recommendations": [],
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+            }
+        )
+        == "incomplete"
+    )
+    assert (
+        screener_zero_result_missing_sleeves(
+            {
+                "recommendations": [],
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+            }
+        )
+        == "funds"
     )
 
 
 def test_screener_zero_result_missing_share_bands():
-    """portfolio AI count≠share: absolute missing names ≠ N/3 ownership."""
-    assert SCREENER_ZERO_RESULT_SLEEVE_N == 3
-    # 1/3 ≈ 33% mid → n/3 only (between quiet≤25 and hot≥50).
+    """portfolio AI count≠share: absolute missing names ≠ N/4 ownership."""
+    assert SCREENER_ZERO_RESULT_SLEEVE_N == 4
+    # 1/4 = 25% quiet.
     n, pct, sev, warn = screener_zero_result_missing_share("crypto")
     assert n == 1
-    assert pct is not None and abs(pct - 100.0 / 3) < 0.1
-    assert sev == ""
+    assert pct == 25.0
+    assert sev == "quiet"
     assert warn is False
-    # 2/3 hot.
+    # 2/4 hot.
     n, pct, sev, warn = screener_zero_result_missing_share("crypto · brk")
     assert n == 2
-    assert pct is not None and abs(pct - 200.0 / 3) < 0.1
+    assert pct == 50.0
     assert sev == "hot"
     assert warn is True
-    # 3/3 hot.
+    # 4/4 hot.
     n, pct, sev, warn = screener_zero_result_missing_share(
-        "rec · crypto · brk"
+        "rec · crypto · brk · funds"
     )
-    assert n == 3
+    assert n == 4
     assert pct == 100.0
     assert sev == "hot"
     assert warn is True
@@ -367,26 +401,32 @@ def test_screener_zero_result_missing_share_bands():
 
 def test_screener_zero_result_present_share_bands():
     """Mode A ready peer: missing% alone ≠ determined sleeve remainder."""
-    assert SCREENER_ZERO_RESULT_SLEEVE_N == 3
+    assert SCREENER_ZERO_RESULT_SLEEVE_N == 4
     # Bool refuse — True must not invent a mid present share via int(True).
     assert screener_zero_result_present_share(True) == (0, None, "", False)  # type: ignore[arg-type]
-    # 3 missing → 0 present · thin · 0%.
-    n, pct, sev, warn = screener_zero_result_present_share(3)
+    # 4 missing → 0 present · thin · 0%.
+    n, pct, sev, warn = screener_zero_result_present_share(4)
     assert n == 0
     assert pct == 0.0
     assert sev == "thin"
     assert warn is True
-    # 2 missing → 1 present · thin · ~33%.
-    n, pct, sev, warn = screener_zero_result_present_share(2)
+    # 3 missing → 1 present · thin · 25%.
+    n, pct, sev, warn = screener_zero_result_present_share(3)
     assert n == 1
-    assert pct is not None and abs(pct - 100.0 / 3) < 0.1
+    assert pct == 25.0
     assert sev == "thin"
     assert warn is True
-    # 1 missing → 2 present · mid ~67% (no strong/thin).
-    n, pct, sev, warn = screener_zero_result_present_share(1)
+    # 2 missing → 2 present · mid 50% (no strong/thin).
+    n, pct, sev, warn = screener_zero_result_present_share(2)
     assert n == 2
-    assert pct is not None and abs(pct - 200.0 / 3) < 0.1
+    assert pct == 50.0
     assert sev == ""
+    assert warn is False
+    # 1 missing → 3 present · strong · 75%.
+    n, pct, sev, warn = screener_zero_result_present_share(1)
+    assert n == 3
+    assert pct == 75.0
+    assert sev == "strong"
     assert warn is False
     # Clamp over-total missing to all-missing present.
     n, pct, sev, warn = screener_zero_result_present_share(99)
@@ -665,6 +705,7 @@ def test_published_empty_speaks_nothing_current():
             "recommendations": [],
             "crypto_leaders": [],
             "stock_breakouts": [],
+            "listed_funds": [],
         }
     )
     assert c["n_total"] == 0
@@ -684,8 +725,8 @@ def test_published_empty_speaks_nothing_current():
     assert c["tone"] == "warn"
     bare = build_screener_opportunity_counts({})
     assert bare["zero_result_reason"] == "incomplete"
-    assert bare["zero_result_missing"] == "rec · crypto · brk"
-    assert bare["zero_result_missing_n"] == 3
+    assert bare["zero_result_missing"] == "rec · crypto · brk · funds"
+    assert bare["zero_result_missing_n"] == 4
     assert bare["zero_result_missing_share_severity"] == "hot"
     assert bare["zero_result_missing_share_warn"] is True
     assert bare["zero_result_present_n"] == 0
@@ -703,8 +744,8 @@ def test_published_empty_speaks_nothing_current():
     # All-missing quieter 0% → size silent (Mode A parity).
     assert bare["zero_result_missing_vs_present_delta_lead_size"] is None
     assert bare["weight_core"] == (
-        "nothing current · 0 · incomplete · missing rec · crypto · brk"
-        " · hot · 3/3 · vs 0 present · thin · 0%"
+        "nothing current · 0 · incomplete · missing rec · crypto · brk · funds"
+        " · hot · 4/4 · vs 0 present · thin · 0%"
     )
     assert bare["weight_lean"] == (
         "missing vs present align · hot|thin"
@@ -720,79 +761,86 @@ def test_published_empty_speaks_nothing_current():
     )
     assert bare["tone"] == "warn"
     partial = build_screener_opportunity_counts(
-        {"recommendations": [], "crypto_leaders": "bad", "stock_breakouts": []}
+        {
+            "recommendations": [],
+            "crypto_leaders": "bad",
+            "stock_breakouts": [],
+            "listed_funds": [],
+        }
     )
     assert partial["zero_result_reason"] == "incomplete"
     assert partial["zero_result_missing"] == "crypto"
     assert partial["zero_result_missing_n"] == 1
-    assert partial["zero_result_missing_share_severity"] == ""
+    assert partial["zero_result_missing_share_severity"] == "quiet"
     assert partial["zero_result_missing_share_warn"] is False
-    assert partial["zero_result_present_n"] == 2
-    assert partial["zero_result_present_share_severity"] == ""
+    assert partial["zero_result_present_n"] == 3
+    assert partial["zero_result_present_share_severity"] == "strong"
     assert partial["zero_result_present_share_warn"] is False
-    assert abs(partial["zero_result_present_share_pct"] - 200.0 / 3) < 0.1
-    # mid both → lean silent → Δ silent; strip stays absolute+share.
-    assert partial["zero_result_missing_vs_present"] == ""
-    assert partial["zero_result_missing_vs_present_delta_pp"] is None
-    assert partial["zero_result_missing_vs_present_delta_lead"] == ""
-    assert partial["zero_result_missing_vs_present_delta_lead_size"] is None
-    assert partial["weight_lean"] == ""
-    assert partial["weight"] == (
-        "nothing current · 0 · incomplete · missing crypto · 1/3"
-        f" · vs 2 present · {partial['zero_result_present_share_pct']:g}%"
+    assert partial["zero_result_present_share_pct"] == 75.0
+    # quiet|strong align; 25−75 = −50pp wide.
+    assert partial["zero_result_missing_vs_present"] == (
+        "missing vs present align · quiet|strong"
     )
-    assert partial["weight_core"] == partial["weight"]
+    assert partial["zero_result_missing_vs_present_warn"] is False
+    assert partial["zero_result_missing_vs_present_delta_pp"] == -50.0
+    assert partial["zero_result_missing_vs_present_delta_severity"] == "wide"
+    assert partial["zero_result_missing_vs_present_lean_vs_delta"] == "align · wide"
+    assert partial["zero_result_missing_vs_present_delta_lead"] == "present"
+    assert partial["zero_result_missing_vs_present_delta_lead_size"] == 3.0
+    assert partial["weight_core"] == (
+        "nothing current · 0 · incomplete · missing crypto · quiet · 1/4"
+        " · vs 3 present · strong · 75%"
+    )
+    assert partial["weight_lean"] == (
+        "missing vs present align · quiet|strong"
+        " · Δ wide · -50pp · lean vs Δ align · wide"
+        " · Δ lead · present"
+        " · Δ lead size · 3×"
+        " · Δ lead size sides · present 75% · missing 25%"
+    )
+    assert partial["weight"] == (
+        f"{partial['weight_core']} · {partial['weight_lean']}"
+    )
+    # Favorable quiet|strong stays calm; cap-4 names stages, overflow +2.
+    assert partial["weight_lean_meta"] == (
+        "quiet · 6 folds · missing · Δ · lean · lead · +2"
+    )
     two = build_screener_opportunity_counts(
-        {"recommendations": [], "crypto_leaders": None, "stock_breakouts": "x"}
+        {
+            "recommendations": [],
+            "crypto_leaders": None,
+            "stock_breakouts": "x",
+            "listed_funds": [],
+        }
     )
     assert two["zero_result_missing"] == "crypto · brk"
     assert two["zero_result_missing_n"] == 2
     assert two["zero_result_missing_share_severity"] == "hot"
-    assert two["zero_result_present_n"] == 1
-    assert two["zero_result_present_share_severity"] == "thin"
-    assert two["zero_result_present_share_warn"] is True
-    assert abs(two["zero_result_present_share_pct"] - 100.0 / 3) < 0.1
+    assert two["zero_result_present_n"] == 2
+    assert two["zero_result_present_share_severity"] == ""
+    assert two["zero_result_present_share_warn"] is False
+    assert two["zero_result_present_share_pct"] == 50.0
+    # hot missing vs mid present → clash (exactly one lean spoke).
     assert two["zero_result_missing_vs_present"] == (
-        "missing vs present align · hot|thin"
+        "missing vs present clash · missing hot · present ok"
     )
-    assert two["zero_result_missing_vs_present_warn"] is False
-    # 66.7−33.3 ≈ 33.3pp wide + adverse hot|thin warn.
-    assert two["zero_result_missing_vs_present_delta_pp"] is not None
-    assert abs(two["zero_result_missing_vs_present_delta_pp"] - 100.0 / 3) < 0.2
-    assert two["zero_result_missing_vs_present_delta_severity"] == "wide"
-    assert two["zero_result_missing_vs_present_lean_vs_delta"] == "align · wide"
-    assert two["zero_result_missing_vs_present_lean_vs_delta_warn"] is True
-    assert two["zero_result_missing_vs_present_delta_lead"] == "missing"
-    assert two["zero_result_missing_vs_present_delta_lead_size"] == 2.0
-    assert two["zero_result_missing_vs_present_delta_lead_size_louder_pct"] is not None
-    assert abs(
-        two["zero_result_missing_vs_present_delta_lead_size_louder_pct"]
-        - 200.0 / 3
-    ) < 0.1
-    assert two["zero_result_missing_vs_present_delta_lead_size_quieter_pct"] is not None
-    assert abs(
-        two["zero_result_missing_vs_present_delta_lead_size_quieter_pct"]
-        - 100.0 / 3
-    ) < 0.1
+    assert two["zero_result_missing_vs_present_warn"] is True
+    # 50−50 = 0pp → Δ thin; 0pp stays silent on Δ lead / size.
+    assert two["zero_result_missing_vs_present_delta_pp"] == 0.0
+    assert two["zero_result_missing_vs_present_delta_severity"] == "thin"
+    assert two["zero_result_missing_vs_present_lean_vs_delta"] == "align · thin"
+    assert two["zero_result_missing_vs_present_delta_lead"] == ""
+    assert two["zero_result_missing_vs_present_delta_lead_size"] is None
     assert two["weight_core"] == (
-        "nothing current · 0 · incomplete · missing crypto · brk · hot · 2/3"
-        f" · vs 1 present · thin · {two['zero_result_present_share_pct']:g}%"
+        "nothing current · 0 · incomplete · missing crypto · brk · hot · 2/4"
+        " · vs 2 present · 50%"
     )
-    dpp = two["zero_result_missing_vs_present_delta_pp"]
-    louder = two["zero_result_missing_vs_present_delta_lead_size_louder_pct"]
-    quieter = two["zero_result_missing_vs_present_delta_lead_size_quieter_pct"]
     assert two["weight_lean"] == (
-        "missing vs present align · hot|thin"
-        f" · Δ wide · +{dpp:g}pp · lean vs Δ align · wide"
-        " · Δ lead · missing"
-        " · Δ lead size · 2×"
-        f" · Δ lead size sides · missing {louder:g}% · present {quieter:g}%"
+        "missing vs present clash · missing hot · present ok"
+        " · Δ thin · 0pp · lean vs Δ align · thin"
     )
     assert two["weight"] == f"{two['weight_core']} · {two['weight_lean']}"
-    # Cap-4 inventory + overflow; size/sides land in ``+2``.
-    assert two["weight_lean_meta"] == (
-        "align · wide · missing · Δ · lean · lead · +2"
-    )
+    assert two["weight_lean_meta"] == "clash · missing · Δ · lean"
 
 
 def test_junk_appends_on_overlap_weight():
@@ -855,6 +903,7 @@ def test_scalar_list_lengths():
     assert c["n_rec"] == 2
     assert c["n_crypto"] == 1
     assert c["n_brk"] == 0
+    assert c["n_funds"] == 0
     assert c["n_total"] == 3
     assert c["n_unique"] == 3
     assert c["n_dup"] == 0
@@ -868,6 +917,31 @@ def test_scalar_list_lengths():
     assert c["weight_core"] == "row slots"
     assert c["weight_lean"] == ""
     assert c["tone"] == "flat"
+
+
+def test_listed_funds_count_in_total_missing_sleeve_incomplete():
+    """Fund sleeve is a Total list; missing listed_funds ≠ quiet empty funds."""
+    c = build_screener_opportunity_counts(
+        {
+            "recommendations": [{"symbol": "AAPL"}],
+            "crypto_leaders": [{"symbol": "BTC-USD"}],
+            "stock_breakouts": [],
+            "listed_funds": [{"symbol": "VWCE.DE"}, {"symbol": "GLD"}],
+        }
+    )
+    assert c["n_funds"] == 2
+    assert c["n_total"] == 4
+    assert c["lists_populated"] == 3
+    empty_funds = build_screener_opportunity_counts(
+        {
+            "recommendations": [],
+            "crypto_leaders": [],
+            "stock_breakouts": [],
+        }
+    )
+    assert empty_funds["zero_result_reason"] == "incomplete"
+    assert empty_funds["zero_result_missing"] == "funds"
+    assert empty_funds["n_funds"] == 0
 
 
 def test_overlap_speaks_unique_share_ok():

@@ -117,7 +117,7 @@ _DESK_SCREENS = {
         "template": "desk_screener.html",
         "label": "Screener",
         "title": "Screener — AI Stock Checker Paper Desk",
-        "description": "Ranked paper-trading opportunities, crypto leaders, and stock breakouts.",
+        "description": "Ranked paper-trading opportunities, crypto leaders, stock breakouts, and listed funds.",
     },
     "breadth": {
         "template": "desk_breadth.html",
@@ -1672,6 +1672,7 @@ _OPPORTUNITY_MARKDOWN_SLEEVES = (
     ("recommendations", "rec"),
     ("crypto_leaders", "crypto"),
     ("stock_breakouts", "brk"),
+    ("listed_funds", "funds"),
 )
 
 
@@ -1680,7 +1681,7 @@ def _opportunity_markdown_zero_result(data: object) -> str:
 
     Bare ``# No recommendations`` hid quiet≠incomplete and hid crypto/brk
     rows when only the recommendations sleeve was empty. Incomplete also
-    speaks missing share ``· hot|quiet · N/3`` + ``vs N present ·
+    speaks missing share ``· hot|quiet · N/4`` + ``vs N present ·
     [strong|thin] · P%`` so absolute ``missing crypto`` cannot hide
     ownership or usable remainder (Screener desk peer). When both share
     severity bands already spoke, also speak ``missing vs present
@@ -1813,7 +1814,7 @@ def _opportunities_markdown_body(
     calm ``# No recommendations``); incomplete also speaks missing share +
     vs present + missing vs present align|clash when both severity bands
     spoke + share Δ / lean vs Δ + ``Δ lead · missing|present`` when lean
-    vs Δ already spoke with a non-zero wide|thin Δ; crypto/brk sleeves
+    vs Δ already spoke with a non-zero wide|thin Δ; crypto/brk/fund sleeves
     still list when rec alone is empty.
 
     xang1234 #885 + portfolio AI refuse-quiet-empty: a contentful-looking

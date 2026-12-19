@@ -568,6 +568,7 @@ def test_opportunities_markdown_empty_json_beats_calm_txt_twin(
         "recommendations": [],
         "crypto_leaders": [],
         "stock_breakouts": [],
+        "listed_funds": [],
     }
     (arch / "opportunities_latest.json").write_text(
         json.dumps(quiet), encoding="utf-8"

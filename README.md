@@ -42,7 +42,7 @@ Seven screens. One chrome. Local D3 — no CDN roulette.
 |--------|-----|
 | **Overview** | Equity, unrealized %, top holdings |
 | **Charts** | Book path, allocation, since-buy, relative prices |
-| **Screener** | Ranked paper candidates from the latest scan |
+| **Screener** | Ranked paper candidates from the latest scan (recs, crypto, stock breakouts, listed funds) |
 | **Breadth** | Session exposure + scan pulse (A/D on leaders) |
 | **Book** | Holdings with dated paths since your buy |
 | **Ideas** | Scanner picks + open research watch |
