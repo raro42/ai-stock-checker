@@ -1338,6 +1338,7 @@ class MarketScanner:
                 - crypto_leaders: List of crypto opportunities
                 - stock_breakouts: List of stock breakouts
                 - recommendations: List of ranked recommendations
+                - listed_funds: List of curated ETF / metal ETC rows
                 - scan_time: ISO timestamp
         
         Returns:
@@ -1354,6 +1355,12 @@ class MarketScanner:
         lines.append("SUMMARY:")
         lines.append(f"  Total Crypto Leaders: {len(results['crypto_leaders'])}")
         lines.append(f"  Total Stock Breakouts: {len(results['stock_breakouts'])}")
+        from stock_checker.listed_funds import (
+            listed_funds_report_lines,
+            listed_funds_summary_line,
+        )
+
+        lines.append(listed_funds_summary_line(results))
         lines.append(f"  Total Recommendations: {len(results['recommendations'])}")
         lines.append("")
         
@@ -1408,6 +1415,8 @@ class MarketScanner:
                     f"{stock['strength']}"
                 )
             lines.append("")
+
+        lines.extend(listed_funds_report_lines(results))
         
         lines.append(f"{'='*80}")
         lines.append(f"End of Report")

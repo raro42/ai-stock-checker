@@ -42,7 +42,7 @@ Seven screens. One chrome. Local D3 — no CDN roulette.
 |--------|-----|
 | **Overview** | Equity, unrealized %, top holdings, scan pulse recs + listed funds |
 | **Charts** | Book path, allocation, since-buy, relative prices |
-| **Screener** | Ranked paper candidates from the latest scan (recs, crypto, stock breakouts, listed funds) |
+| **Screener** | Ranked paper candidates from the latest scan (recs, crypto, stock breakouts, listed funds). Scan log text reports list the same fund sleeve |
 | **Breadth** | Session exposure + scan pulse (A/D on leaders) |
 | **Book** | Holdings with dated paths since your buy; Scan/List marks include the listed-fund sleeve |
 | **Ideas** | Scanner picks + listed-fund sleeve + open research watch |
@@ -112,7 +112,7 @@ No secret sauce. No “proprietary neural alpha.” Just a few rude filters betw
 | Gate | What it actually does |
 |------|------------------------|
 | **Junk filter** | Stables, leveraged carnival tickets, and known noise stay in the lobby (`symbol_filters.py`) |
-| **Universe** | Curated US shares + **German Xetra (`.DE`)** shares + a short **ETF / metal ETC** list (`listed_funds.py`: `VWCE.DE`, `SXR8.DE`, `SPY`, `4GLD.DE`, `XAD6.DE`, `GLD`, `SLV`) with a dedicated **fund scan sleeve** (not breakout-only). Stock breakouts skip those funds; the fund sleeve drops Stock-typed or off-allowlist rows. No bonds / no leveraged funds. Yahoo movers stay US-screen oriented |
+| **Universe** | Curated US shares + **German Xetra (`.DE`)** shares + a short **ETF / metal ETC** list (`listed_funds.py`: `VWCE.DE`, `SXR8.DE`, `SPY`, `4GLD.DE`, `XAD6.DE`, `GLD`, `SLV`) with a dedicated **fund scan sleeve** (not breakout-only). Stock breakouts skip those funds; the fund sleeve drops Stock-typed or off-allowlist rows. Scan reports and Scan log list that sleeve. No bonds / no leveraged funds. Yahoo movers stay US-screen oriented |
 | **Session hours** | US equities: RTH 09:30–16:00 ET. German `.DE`: Xetra ~09:00–17:30 Europe/Berlin. Crypto 24/7 |
 | **Crypto live policy** | Buys **and live scan**: **BTC/ETH only**, max **1** crypto slot, exits **±10%**. Stocks: **TP +8% / SL −5%**, rotate only at **≥+5%**. Full alt scans are not part of the live paper path (`crypto_policy.py` / `exit_policy.py`) |
 | **Earnings blackout** | No new stock entries within ~2d before / 1d after Yahoo earnings on the **America/New_York date** (not UTC). Curated ETFs and metal ETCs skip this (no company earnings). **Empty or bad Yahoo → allow (suspect)** / missing calendar → allow (fail-open), not a silent waiver (`earnings_guard.py`) |

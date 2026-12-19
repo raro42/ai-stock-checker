@@ -114,7 +114,10 @@ def test_opportunities_markdown_refuses_bool_body_chars(tmp_path: Path) -> None:
     twin_true = _twin_body(body_true)
     assert twin_true.startswith("# Twin body")
     assert "KEEPME" in twin_true
-    assert len(twin_true) == len(twin)  # under default 12000 → full twin
+    assert twin.rstrip() in twin_true  # under default 12000 → full twin
+    # Missing listed_funds on the JSON twin must not hide behind a recs-only txt.
+    assert "LISTED FUNDS (ETF / metal ETC)" in twin_true
+    assert "coverage incomplete" in twin_true
 
     body_clip = _opportunities_markdown_body(tmp_path, body_n=20)
     twin_clip = _twin_body(body_clip)

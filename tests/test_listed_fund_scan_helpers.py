@@ -350,3 +350,142 @@ def test_ideas_and_overview_list_listed_funds(tmp_path: Path, monkeypatch) -> No
     assert "coverage incomplete" in ideas_miss.text
     assert "coverage incomplete" in overview_miss.text
     assert "quiet empty fund day" in ideas_miss.text
+
+
+def test_opportunities_report_lists_fund_sleeve() -> None:
+    """Held SPY that missed recs must appear on the human scan report."""
+    from stock_checker.listed_funds import LISTED_FUNDS_REPORT_HEADING
+    from stock_checker.market_scanner import MarketScanner
+
+    scanner = object.__new__(MarketScanner)
+    report = scanner._format_opportunities_report(
+        {
+            "scan_time": "2026-12-19T15:44:06Z",
+            "crypto_leaders": [],
+            "stock_breakouts": [],
+            "recommendations": [
+                {
+                    "rank": 1,
+                    "symbol": "AAPL",
+                    "asset_class": "stock",
+                    "strategy": "breakout",
+                    "score": 38.5,
+                    "reasoning": "breakout",
+                }
+            ],
+            "listed_funds": [
+                {
+                    "symbol": "SPY",
+                    "theme": "us_equity",
+                    "asset_class": "etf",
+                    "price": 510.0,
+                    "daily_change_pct": 0.4,
+                    "pct_from_high": -0.4,
+                    "score": True,
+                }
+            ],
+        }
+    )
+    assert "Total Listed Funds: 1" in report
+    assert LISTED_FUNDS_REPORT_HEADING in report
+    assert "SPY" in report
+    fund_block = report.split(LISTED_FUNDS_REPORT_HEADING, 1)[1]
+    assert "n/a" in fund_block
+    assert "True" not in fund_block
+
+    missing = scanner._format_opportunities_report(
+        {
+            "scan_time": "2026-12-19T15:44:06Z",
+            "crypto_leaders": [],
+            "stock_breakouts": [],
+            "recommendations": [],
+        }
+    )
+    assert "Total Listed Funds: incomplete" in missing
+    assert "coverage incomplete" in missing
+    assert "quiet empty fund day" in missing
+
+
+def test_scan_log_and_markdown_list_funds_when_txt_omits_sleeve(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Older text reports hid SPY; JSON twin + markdown backfill keep it visible."""
+    data = tmp_path
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 4000,
+                "holdings": {"SPY": 10},
+                "avg_buy_price": {"SPY": 500.0},
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    day = "2026-12-19"
+    arch = data / "archive"
+    arch.mkdir()
+    payload = {
+        "scan_time": "2026-12-19T15:44:06Z",
+        "recommendations": [
+            {
+                "rank": 1,
+                "symbol": "AAPL",
+                "asset_class": "stock",
+                "strategy": "breakout",
+                "score": 38.5,
+                "reasoning": "breakout",
+            }
+        ],
+        "crypto_leaders": [],
+        "stock_breakouts": [],
+        "listed_funds": [
+            {
+                "symbol": "SPY",
+                "theme": "us_equity",
+                "asset_class": "etf",
+                "price": 510.0,
+                "pct_from_high": -0.4,
+                "daily_change_pct": 0.4,
+                "score": 22.0,
+            }
+        ],
+    }
+    (arch / "opportunities_20261219_154406.json").write_text(json.dumps(payload))
+    (arch / "opportunities_20261219_154406.txt").write_text(
+        "PRE-MARKET OPPORTUNITY LIST\n"
+        "SUMMARY:\n"
+        "  Total Crypto Leaders: 0\n"
+        "  Total Stock Breakouts: 0\n"
+        "  Total Recommendations: 1\n"
+        "AAPL\n"
+        "End of Report\n",
+        encoding="utf-8",
+    )
+    (arch / "opportunities_latest.json").write_text(json.dumps(payload))
+    (arch / "opportunities_latest.txt").write_text(
+        (arch / "opportunities_20261219_154406.txt").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    from openbb_backend import main as backend
+    from starlette.testclient import TestClient
+
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    client = TestClient(backend.app)
+    log_page = client.get(f"/desk/scan-log/{day}")
+    assert log_page.status_code == 200
+    assert "Listed funds" in log_page.text
+    assert "SPY" in log_page.text
+    md = backend.opportunities_markdown().body.decode()
+    assert "LISTED FUNDS (ETF / metal ETC)" in md
+    assert "SPY" in md
+
+    missing = dict(payload)
+    del missing["listed_funds"]
+    (arch / "opportunities_20261219_154406.json").write_text(json.dumps(missing))
+    (arch / "opportunities_latest.json").write_text(json.dumps(missing))
+    log_miss = client.get(f"/desk/scan-log/{day}")
+    assert "coverage incomplete" in log_miss.text
+    assert "quiet empty fund day" in log_miss.text

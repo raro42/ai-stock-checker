@@ -2458,6 +2458,51 @@ def scan_list_rows(raw: Any) -> list[Mapping[str, Any]]:
     return [item for item in raw if isinstance(item, Mapping)]
 
 
+def scan_day_listed_funds(json_path: Path) -> dict[str, Any]:
+    """Listed-fund sleeve from one day's JSON twin.
+
+    Missing file or missing key speaks incomplete, not a quiet empty fund day.
+    Display only — not a gate.
+    """
+    empty: dict[str, Any] = {"listed_funds": [], "listed_funds_present": False}
+    if not json_path.is_file():
+        return empty
+    doc, _meta = load_json_checked(json_path, {})
+    if not isinstance(doc, dict):
+        return empty
+    from stock_checker.listed_funds import (
+        clean_opportunity_sleeves,
+        listed_fund_theme_label,
+    )
+
+    cleaned = clean_opportunity_sleeves(doc)
+    if isinstance(cleaned, dict):
+        doc = cleaned
+    present = isinstance(doc.get("listed_funds"), list)
+    rows: list[dict[str, Any]] = []
+    if present:
+        for row in scan_list_rows(doc.get("listed_funds")):
+            theme = str(row.get("theme") or "").strip()
+            rows.append(
+                {
+                    "symbol": row.get("symbol"),
+                    "name": row.get("name") or "",
+                    "asset_class": row.get("asset_class") or row.get("sector") or "",
+                    "theme": theme,
+                    "theme_label": listed_fund_theme_label(theme),
+                    "price": _coerce_desk_mark(row.get("price")),
+                    "pct_from_high": _coerce_desk_signed_pct(row.get("pct_from_high")),
+                    "daily_change_pct": _coerce_desk_signed_pct(
+                        row.get("daily_change_pct")
+                        if row.get("daily_change_pct") is not None
+                        else row.get("change_24h")
+                    ),
+                    "score": _coerce_desk_score(row.get("score")),
+                }
+            )
+    return {"listed_funds": rows, "listed_funds_present": present}
+
+
 def scan_list_junk_count(raw: Any) -> int:
     """Count non-object slots inside a scan list (display honesty).
 

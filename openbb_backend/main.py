@@ -53,6 +53,7 @@ from openbb_backend.desk import (
     realized_unreadable_vs_readable_delta_lead_size_sides,
     realized_unreadable_vs_readable_lean,
     scan_breadth_pulse_for_day,
+    scan_day_listed_funds,
     screener_zero_result_missing_share,
     screener_zero_result_missing_sleeves,
     screener_zero_result_missing_vs_present_delta,
@@ -1192,6 +1193,9 @@ def desk_scan_log(request: Request, day: str):
     # Cap huge archives for the browser view.
     if len(body) > 200_000:
         body = body[:200_000] + "\n\n… truncated …\n"
+    from stock_checker.listed_funds import listed_funds_in_report
+
+    fund_sleeve = scan_day_listed_funds(path.with_suffix(".json"))
     account_id = _desk_account_id(request)
     snap = load_desk_snapshot(DATA_DIR, account=account_id)
     # Day-specific glance (not "latest") — StockBee-style drill-down, display only.
@@ -1255,6 +1259,9 @@ def desk_scan_log(request: Request, day: str):
                 else ""
             ),
             "body": body,
+            "listed_funds": fund_sleeve.get("listed_funds") or [],
+            "listed_funds_present": bool(fund_sleeve.get("listed_funds_present")),
+            "report_has_listed_funds": listed_funds_in_report(body),
             "page": {
                 "screen": "breadth",
                 "title": f"Scan log {day} — AI Stock Checker Paper Desk",
@@ -1875,6 +1882,7 @@ def _opportunities_markdown_body(
 
     json_path = path if path.suffix.lower() == ".json" else path.with_suffix(".json")
     txt = path.with_suffix(".txt") if path.suffix.lower() == ".json" else path
+    data: Any = None
     # Empty / damaged / missing honesty before txt preference.
     if opportunity_publish_usable(json_path):
         data = _load_json(json_path, {})
@@ -1897,9 +1905,22 @@ def _opportunities_markdown_body(
         # tradermonty #737: locale/undecodable twin must not invent garbled
         # opportunity markdown (fail-open as damaged).
         try:
-            body = txt.read_text(encoding="utf-8")[:body_cap]
+            raw = txt.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
-            body = "# nothing current · 0 · damaged"
+            return _finish("# nothing current · 0 · damaged")
+        from stock_checker.listed_funds import (
+            listed_funds_in_report,
+            listed_funds_report_block,
+        )
+
+        extra = ""
+        if isinstance(data, dict) and not listed_funds_in_report(raw):
+            extra = listed_funds_report_block(data).strip()
+        clipped = raw[:body_cap]
+        if extra and len(clipped) + 2 + len(extra) <= body_cap:
+            body = clipped.rstrip() + "\n\n" + extra + "\n"
+        else:
+            body = clipped
         return _finish(body)
 
     if path.is_file():

@@ -15,6 +15,12 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 
+from stock_checker.technical_indicators import (
+    _finite_signed,
+    _valid_close,
+    coerce_score,
+)
+
 # sector "etf" = equity basket. sector "metal" = gold or silver note/fund.
 # theme = economic overlap key (not venue).
 LISTED_FUND_SEED: dict[str, dict[str, str]] = {
@@ -175,6 +181,94 @@ def group_listed_fund_themes(
         if theme:
             out[theme].append(sym)
     return dict(out)
+
+
+LISTED_FUNDS_REPORT_HEADING = "LISTED FUNDS (ETF / metal ETC)"
+
+
+def listed_funds_in_report(body: object) -> bool:
+    """True when a human scan report already names the fund sleeve."""
+    return isinstance(body, str) and LISTED_FUNDS_REPORT_HEADING in body
+
+
+def _report_price(value: object) -> str:
+    if not _valid_close(value):
+        return f"{'n/a':>10}"
+    return f"${float(value):>10.2f}"
+
+
+def _report_pct(value: object) -> str:
+    if not _finite_signed(value):
+        return f"{'n/a':>10}"
+    return f"{float(value):>9.2f}%"
+
+
+def _report_score(value: object) -> str:
+    score = coerce_score(value)
+    if score is None:
+        return f"{'n/a':>8}"
+    return f"{score:>8.1f}"
+
+
+def listed_funds_report_lines(results: object) -> list[str]:
+    """Human report block for the listed-fund sleeve.
+
+    Missing ``listed_funds`` speaks incomplete, not a quiet empty fund day.
+    Bool/gap marks speak n/a. Display only — not a gate.
+    """
+    lines = [
+        "=" * 80,
+        LISTED_FUNDS_REPORT_HEADING,
+        "=" * 80,
+    ]
+    if not isinstance(results, dict) or not isinstance(
+        results.get("listed_funds"), list
+    ):
+        lines.append(
+            "Listed-fund sleeve missing from this scan — coverage incomplete, "
+            "not a quiet empty fund day."
+        )
+        lines.append("")
+        return lines
+    rows = [row for row in results["listed_funds"] if isinstance(row, Mapping)]
+    if not rows:
+        lines.append("No listed-fund rows this scan.")
+        lines.append("")
+        return lines
+    lines.append(
+        f"{'Symbol':<10} {'Theme':<16} {'Price':<12} {'24h%':<10} "
+        f"{'From High':<12} {'Score'}"
+    )
+    lines.append("-" * 80)
+    for row in rows:
+        theme = listed_fund_theme_label(str(row.get("theme") or "")) or str(
+            row.get("asset_class") or row.get("sector") or "fund"
+        )
+        chg = row.get("daily_change_pct")
+        if chg is None:
+            chg = row.get("change_24h")
+        lines.append(
+            f"{str(row.get('symbol') or ''):<10} {theme:<16} "
+            f"{_report_price(row.get('price'))} {_report_pct(chg)} "
+            f"{_report_pct(row.get('pct_from_high'))} {_report_score(row.get('score'))}"
+        )
+    lines.append("")
+    return lines
+
+
+def listed_funds_report_block(results: object) -> str:
+    """Joined report block, including a trailing newline."""
+    return "\n".join(listed_funds_report_lines(results)) + "\n"
+
+
+def listed_funds_summary_line(results: object) -> str:
+    """SUMMARY count, or incomplete when the sleeve key is missing."""
+    if not isinstance(results, dict) or not isinstance(
+        results.get("listed_funds"), list
+    ):
+        return "  Total Listed Funds: incomplete"
+    n = sum(1 for row in results["listed_funds"] if isinstance(row, Mapping))
+    return f"  Total Listed Funds: {n}"
 
 
 def listed_fund_theme_overlaps(
