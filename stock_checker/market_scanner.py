@@ -1028,7 +1028,11 @@ class MarketScanner:
         """Scan curated ETF / metal ETC list for a fund sleeve (not breakout-only)."""
         import sys
 
-        from stock_checker.listed_funds import LISTED_FUND_SEED, listed_fund_theme_label
+        from stock_checker.listed_funds import (
+            LISTED_FUND_SEED,
+            keep_listed_fund_row,
+            listed_fund_theme_label,
+        )
 
         print(f"\n{'='*70}")
         print("🪙  LISTED FUNDS / METALS SCAN")
@@ -1083,6 +1087,11 @@ class MarketScanner:
             row["risk_rr"] = risk.get("rr")
             row["risk_rr_ok"] = risk.get("rr_ok")
             row["risk_pct"] = risk.get("risk_pct")
+            # xang1234 d29437f: never keep a Stock-typed / off-allowlist row
+            # on the fund sleeve.
+            if not keep_listed_fund_row(row):
+                print(f"   {symbol}: skip (not a listed fund)")
+                continue
             rows.append(row)
             print(f"   {symbol}: {row['reasoning']} · score {score:.1f}")
             self.persistence.track_scanned_symbol(symbol, "fund")
@@ -1148,6 +1157,8 @@ class MarketScanner:
         print(f"   Stocks: {', '.join(stocks_to_scan[:10])}{'...' if len(stocks_to_scan) > 10 else ''}")
         sys.stdout.flush()
 
+        from stock_checker.listed_funds import is_fund_sector, is_listed_fund
+
         breakouts = []
         # Batch advance/decline for this scan slice (broader than breakouts-only).
         stock_up = 0
@@ -1161,6 +1172,15 @@ class MarketScanner:
         for idx, symbol in enumerate(stocks_to_scan, 1):
             # Get sector info for display
             sector_name = self.universe_manager.universe["stocks"].get(symbol, {}).get("sector", "unknown")
+            # Funds stay on the fund sleeve — do not scan or rank them as stocks.
+            if is_listed_fund(symbol) or is_fund_sector(sector_name):
+                print(
+                    f"   [{idx}/{len(stocks_to_scan)}] Scanning {symbol}... "
+                    "✓ (listed fund — fund sleeve)"
+                )
+                sys.stdout.flush()
+                self.universe_manager.mark_scanned([symbol])
+                continue
             print(f"   [{idx}/{len(stocks_to_scan)}] Scanning {symbol}...", end=" ", flush=True)
             try:
                 # Add timeout protection (30 seconds per stock)
@@ -1658,7 +1678,16 @@ class MarketScanner:
         crypto_leaders = self.scan_live_crypto_majors()
 
         # Scan stocks
-        breakouts = self.scan_stock_breakouts()
+        from stock_checker.listed_funds import (
+            clean_opportunity_sleeves,
+            keep_stock_breakout_row,
+        )
+
+        breakouts = [
+            row
+            for row in self.scan_stock_breakouts()
+            if keep_stock_breakout_row(row)
+        ]
         listed_funds = self.scan_listed_funds()
 
         # Generate recommendations
@@ -1759,14 +1788,25 @@ class MarketScanner:
         print(f"{'='*70}\n")
 
         recommendations = filter_ranked_opportunities(recommendations)
+        cleaned = clean_opportunity_sleeves(
+            {
+                "crypto_leaders": filter_ranked_opportunities(crypto_leaders),
+                "stock_breakouts": filter_ranked_opportunities(breakouts),
+                "listed_funds": filter_ranked_opportunities(listed_funds),
+                "recommendations": recommendations,
+            }
+        )
+        if not isinstance(cleaned, dict):
+            cleaned = {}
+        recommendations = list(cleaned.get("recommendations") or [])
         # Re-rank after filtering
         for i, rec in enumerate(recommendations, 1):
             rec['rank'] = i
 
         results = {
-            'crypto_leaders': filter_ranked_opportunities(crypto_leaders),
-            'stock_breakouts': filter_ranked_opportunities(breakouts),
-            'listed_funds': filter_ranked_opportunities(listed_funds),
+            'crypto_leaders': list(cleaned.get("crypto_leaders") or []),
+            'stock_breakouts': list(cleaned.get("stock_breakouts") or []),
+            'listed_funds': list(cleaned.get("listed_funds") or []),
             'recommendations': recommendations,
             # scan_time stamped in save_opportunities_to_archive at publish
             # commit (xang1234 #894) — not here at assembly start.

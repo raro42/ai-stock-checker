@@ -1877,6 +1877,12 @@ def _opportunities_markdown_body(
     # Empty / damaged / missing honesty before txt preference.
     if opportunity_publish_usable(json_path):
         data = _load_json(json_path, {})
+        if isinstance(data, dict):
+            from stock_checker.listed_funds import clean_opportunity_sleeves
+
+            cleaned = clean_opportunity_sleeves(data)
+            if isinstance(cleaned, dict):
+                data = cleaned
         if isinstance(data, dict) and not opportunity_results_have_content(data):
             return _finish(_opportunity_markdown_zero_result(data))
     elif json_path.is_file():
@@ -1899,6 +1905,11 @@ def _opportunities_markdown_body(
         data = _load_json(path, {})
         if not isinstance(data, dict):
             data = {}
+        from stock_checker.listed_funds import clean_opportunity_sleeves
+
+        cleaned = clean_opportunity_sleeves(data)
+        if isinstance(cleaned, dict):
+            data = cleaned
         lines = ["# Latest opportunities", ""]
         shown = 0
         for key, _label in _OPPORTUNITY_MARKDOWN_SLEEVES:

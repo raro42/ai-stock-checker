@@ -49948,6 +49948,11 @@ def load_desk_snapshot(
     archive_res = resolve_opportunities_archive(root)
     opp_path = Path(archive_res["path"])
     opportunities = _load_json(opp_path, {})
+    from stock_checker.listed_funds import clean_opportunity_sleeves
+
+    cleaned_opp = clean_opportunity_sleeves(opportunities)
+    if isinstance(cleaned_opp, dict):
+        opportunities = cleaned_opp
 
     # tradermonty #700/#655: bool/gap cash·initial·fees must not invent €1 book.
     # Keep initial None when missing — do not invent €0 seed (ret_pct would

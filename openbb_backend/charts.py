@@ -104,6 +104,11 @@ def _load_opportunities(data_dir: Path) -> tuple[dict[str, Any], dict[str, Any]]
     opp = _load_json(Path(archive_res["path"]), {})
     if not isinstance(opp, dict):
         opp = {}
+    from stock_checker.listed_funds import clean_opportunity_sleeves
+
+    cleaned = clean_opportunity_sleeves(opp)
+    if isinstance(cleaned, dict):
+        opp = cleaned
     return opp, archive_res
 
 

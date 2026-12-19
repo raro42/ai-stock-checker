@@ -57,6 +57,22 @@ def test_get_stocks_to_scan_refuses_bool_limit(tmp_path) -> None:
     assert len(batch2) == 3
 
 
+def test_get_stocks_to_scan_skips_listed_funds(tmp_path) -> None:
+    """Fund sleeve names must not occupy the stock breakout batch."""
+    mgr = StockUniverseManager(data_dir=str(tmp_path))
+    mgr.universe["stocks"] = {
+        "AAPL": {"sector": "technology", "exchange": "NASDAQ"},
+        "SXR8.DE": {"sector": "etf", "exchange": "XETRA"},
+        "GLD": {"sector": "metal", "exchange": "NYSE"},
+        "MSFT": {"sector": "technology", "exchange": "NASDAQ"},
+    }
+    mgr.scan_history["scanned"] = {}
+    batch, _ = mgr.get_stocks_to_scan(limit=10, max_age_hours=24)
+    assert set(batch) == {"AAPL", "MSFT"}
+    stats = mgr.get_stats()
+    assert stats["total_stocks"] == 2
+
+
 def test_yahoo_discovery_due_manager_refuses_bool_max_age(tmp_path) -> None:
     """Manager must not pre-int(True)→1 past due_from_meta refuse."""
     mgr = StockUniverseManager(data_dir=str(tmp_path))

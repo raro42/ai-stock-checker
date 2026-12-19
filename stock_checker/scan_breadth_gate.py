@@ -112,6 +112,8 @@ def pulse_from_opportunities(
     opportunities: Sequence[Mapping[str, Any]] | None,
 ) -> dict[str, Any]:
     """Build a tiny A/D pulse from the current scan list (not full-universe)."""
+    from stock_checker.listed_funds import keep_stock_breakout_row
+
     rows = [r for r in (opportunities or []) if isinstance(r, Mapping)]
     crypto_up = crypto_down = 0
     stock_n = 0
@@ -131,6 +133,9 @@ def pulse_from_opportunities(
             elif chg < 0:
                 crypto_down += 1
         else:
+            # Funds near highs are not stock leaders (sleeve type honesty).
+            if not keep_stock_breakout_row(row):
+                continue
             stock_n += 1
             near = _pct_from_high(row)
             if near is None:

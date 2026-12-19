@@ -10,7 +10,7 @@ from typing import List, Dict
 from pathlib import Path
 
 from stock_checker.german_universe import GERMAN_XETRA_SEED
-from stock_checker.listed_funds import LISTED_FUND_SEED
+from stock_checker.listed_funds import LISTED_FUND_SEED, is_listed_fund
 from stock_checker.secret_redact import safe_exc_text
 
 # Yahoo US screens are not a Xetra listing file. Compare prune baselines
@@ -765,8 +765,13 @@ class StockUniverseManager:
         max_age_hours = _coerce_scan_max_age_hours(max_age_hours)
         cutoff_time = (datetime.now() - timedelta(hours=max_age_hours)).isoformat()
 
-        # Get all stocks
-        all_stocks = list(self.universe["stocks"].keys())
+        # Listed funds have their own sleeve — they are not stock-scan names
+        # (xang1234 d29437f: do not treat a fund as a stock breakout).
+        all_stocks = [
+            symbol
+            for symbol in self.universe["stocks"].keys()
+            if not is_listed_fund(symbol)
+        ]
 
         # Filter out recently scanned stocks
         unscanned = []
@@ -786,7 +791,7 @@ class StockUniverseManager:
         # If we've scanned everything recently, reset and start over
         was_reset = False
         if len(candidates) < limit:
-            print(f"🔄 Completed full market cycle! Scanned {len(self.universe['stocks'])} stocks")
+            print(f"🔄 Completed full market cycle! Scanned {len(all_stocks)} stocks")
             self.scan_history["last_full_cycle"] = datetime.now().isoformat()
             self.scan_history["scanned"] = {}
             self._save_scan_history()
@@ -811,8 +816,14 @@ class StockUniverseManager:
         # Reload scan history from disk to ensure we have latest data
         self.scan_history = self._load_scan_history()
         
-        total = len(self.universe["stocks"])
-        scanned = len(self.scan_history["scanned"])
+        equity = [
+            symbol
+            for symbol in (self.universe.get("stocks") or {})
+            if not is_listed_fund(symbol)
+        ]
+        scanned_map = self.scan_history.get("scanned") or {}
+        total = len(equity)
+        scanned = sum(1 for symbol in equity if symbol in scanned_map)
 
         return {
             "total_stocks": total,

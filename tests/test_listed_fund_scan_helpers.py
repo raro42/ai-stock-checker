@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+from openbb_backend.desk import load_desk_snapshot
 from stock_checker.entry_guards import ai_entry_allows
 from stock_checker.entry_slots import _is_crypto, score_sort_key
-from stock_checker.listed_funds import LISTED_FUND_SEED, is_listed_fund
+from stock_checker.listed_funds import (
+    LISTED_FUND_SEED,
+    clean_opportunity_sleeves,
+    is_listed_fund,
+    keep_listed_fund_row,
+    keep_scan_recommendation_row,
+    keep_stock_breakout_row,
+)
 
 
 def test_metals_and_etfs_seeded() -> None:
@@ -48,3 +59,153 @@ def test_listed_fund_score_sort_refuses_bool_gap_invent() -> None:
     assert invent[1]["symbol"] == "JUNK"
     invent_syms = [r["symbol"] for r in invent]
     assert invent_syms.index("JUNK") < invent_syms.index("FLAT")
+
+
+def test_reject_fund_on_stock_breakout_and_stock_on_fund_sleeve() -> None:
+    """xang1234 d29437f: do not label a fund as a stock, or a stock as a fund."""
+    assert keep_stock_breakout_row({"symbol": "AAPL", "sector": "technology"})
+    assert not keep_stock_breakout_row({"symbol": "SXR8.DE", "sector": "etf"})
+    assert not keep_stock_breakout_row({"symbol": "VWCE.DE", "sector": "etf"})
+    assert not keep_stock_breakout_row({"symbol": "GLD", "sector": "metal"})
+    # Fund-typed sector leak even off the allowlist.
+    assert not keep_stock_breakout_row({"symbol": "QQQ", "sector": "etf"})
+
+    assert keep_listed_fund_row(
+        {"symbol": "SPY", "asset_class": "etf", "strategy": "fund"}
+    )
+    assert not keep_listed_fund_row(
+        {"symbol": "AAPL", "asset_class": "etf", "strategy": "fund"}
+    )
+    assert not keep_listed_fund_row(
+        {"symbol": "SPY", "asset_class": "stock", "strategy": "fund"}
+    )
+    assert not keep_listed_fund_row(
+        {"symbol": "SXR8.DE", "asset_class": "etf", "strategy": "breakout"}
+    )
+
+    assert keep_scan_recommendation_row(
+        {"symbol": "AAPL", "asset_class": "stock", "strategy": "breakout"}
+    )
+    assert keep_scan_recommendation_row(
+        {"symbol": "VWCE.DE", "asset_class": "etf", "strategy": "fund"}
+    )
+    assert not keep_scan_recommendation_row(
+        {"symbol": "SXR8.DE", "asset_class": "stock", "strategy": "breakout"}
+    )
+
+
+def test_clean_opportunity_sleeves_drops_type_leaks_keeps_junk_slots() -> None:
+    cleaned = clean_opportunity_sleeves(
+        {
+            "stock_breakouts": [
+                {"symbol": "AAPL", "sector": "technology"},
+                {"symbol": "SXR8.DE", "sector": "etf"},
+                "junk",
+            ],
+            "listed_funds": [
+                {"symbol": "GLD", "asset_class": "metal"},
+                {"symbol": "AAPL", "asset_class": "stock"},
+                None,
+            ],
+            "recommendations": [
+                {"symbol": "AAPL", "asset_class": "stock", "strategy": "breakout"},
+                {
+                    "symbol": "SXR8.DE",
+                    "asset_class": "stock",
+                    "strategy": "breakout",
+                },
+                {"symbol": "GLD", "asset_class": "metal", "strategy": "fund"},
+            ],
+        }
+    )
+    assert [r["symbol"] for r in cleaned["stock_breakouts"] if isinstance(r, dict)] == [
+        "AAPL"
+    ]
+    assert "junk" in cleaned["stock_breakouts"]
+    assert [r["symbol"] for r in cleaned["listed_funds"] if isinstance(r, dict)] == [
+        "GLD"
+    ]
+    assert None in cleaned["listed_funds"]
+    assert [r["symbol"] for r in cleaned["recommendations"]] == ["AAPL", "GLD"]
+
+
+def test_desk_snapshot_drops_funds_from_stock_breakouts(tmp_path: Path) -> None:
+    """Live archive leak: SXR8.DE / VWCE.DE must not sit on Stock breakouts."""
+    data = tmp_path
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 10000,
+                "holdings": {},
+                "avg_buy_price": {},
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    arch = data / "archive"
+    arch.mkdir()
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-19T11:20:24Z",
+                "recommendations": [
+                    {
+                        "rank": 1,
+                        "symbol": "AAPL",
+                        "asset_class": "stock",
+                        "strategy": "breakout",
+                        "score": 38.5,
+                    },
+                    {
+                        "rank": 2,
+                        "symbol": "SXR8.DE",
+                        "asset_class": "stock",
+                        "strategy": "breakout",
+                        "score": 39.0,
+                    },
+                    {
+                        "rank": 3,
+                        "symbol": "VWCE.DE",
+                        "asset_class": "etf",
+                        "strategy": "fund",
+                        "score": 28.0,
+                    },
+                ],
+                "crypto_leaders": [],
+                "stock_breakouts": [
+                    {
+                        "symbol": "AAPL",
+                        "sector": "technology",
+                        "price": 105,
+                        "pct_from_high": -1.5,
+                        "strength": "MODERATE",
+                    },
+                    {
+                        "symbol": "SXR8.DE",
+                        "sector": "etf",
+                        "price": 500,
+                        "pct_from_high": -0.4,
+                        "strength": "STRONG",
+                    },
+                    {
+                        "symbol": "VWCE.DE",
+                        "sector": "etf",
+                        "price": 120,
+                        "pct_from_high": -0.8,
+                        "strength": "STRONG",
+                    },
+                ],
+                "listed_funds": [
+                    {"symbol": "VWCE.DE", "asset_class": "etf", "sector": "etf"},
+                    {"symbol": "AAPL", "asset_class": "stock", "sector": "technology"},
+                ],
+            }
+        )
+    )
+    snap = load_desk_snapshot(data)
+    assert [r["symbol"] for r in snap["stock_breakouts"]] == ["AAPL"]
+    rec_syms = [r["symbol"] for r in snap["recommendations"]]
+    assert rec_syms == ["AAPL", "VWCE.DE"]
+    assert snap["scan_breadth"]["stock_breakouts_n"] == 1
+    assert snap["scan_breadth"]["stock_within_5pct_high"] == 1

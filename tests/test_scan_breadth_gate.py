@@ -44,6 +44,19 @@ def test_pulse_refuses_bool_nan_no_invent_breadth():
     assert pulse["stock_leaders"] == 1
 
 
+def test_pulse_skips_listed_funds_as_stock_leaders():
+    """A fund near its high is not a stock breadth leader."""
+    pulse = pulse_from_opportunities(
+        [
+            {"symbol": "AAPL", "pct_from_high": 1.0},
+            {"symbol": "SXR8.DE", "pct_from_high": 0.2, "sector": "etf"},
+            {"symbol": "GLD", "pct_from_high": 0.1, "asset_class": "metal"},
+        ]
+    )
+    assert pulse["stock_n"] == 1
+    assert pulse["stock_leaders"] == 1
+
+
 def test_crypto_breadth_blocks_when_weak():
     pulse = {"crypto_up": 1, "crypto_down": 4, "stock_n": 0, "stock_leaders": 0}
     ok, why = new_entry_breadth_allowed(
