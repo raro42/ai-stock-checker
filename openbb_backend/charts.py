@@ -707,6 +707,8 @@ def _coerce_chart_days(value: object, default: int = 90) -> int:
 # Price / from-buy panel symbol ceilings — bare ``breakouts[:4]`` /
 # ``symbols[:8]`` / ``holdings[:10]`` lied when bool.
 PRICE_PANEL_BREAKOUT_CAP = 4
+PRICE_PANEL_CRYPTO_CAP = 2
+PRICE_PANEL_FUND_CAP = 4
 PRICE_PANEL_SYMBOLS_CAP = 8
 FROM_BUY_PANEL_SYMBOLS_CAP = 10
 
@@ -3251,6 +3253,46 @@ def fetch_price_history(
         return cleaned
 
 
+def _price_panel_sleeve_symbols(
+    raw: object, cap: int, *, skip: set[str] | None = None
+) -> list[str]:
+    """Usable scan-row symbols, capped after junk and held names drop.
+
+    Cap after ``skip`` so a sleeve whose first rows are already held cannot
+    hide later unheld funds / crypto behind the ceiling.
+    """
+    from openbb_backend.desk import scan_list_rows
+
+    held = skip or set()
+    out: list[str] = []
+    for row in scan_list_rows(raw):
+        if len(out) >= cap:
+            break
+        sym = row.get("symbol")
+        if not isinstance(sym, str):
+            continue
+        token = sym.strip()
+        if token and token not in held and token not in out:
+            out.append(token)
+    return out
+
+
+def _interleave_price_panel_extras(*sleeves: list[str]) -> list[str]:
+    """Round-robin scan sleeves so the first list cannot own every extra slot.
+
+    xang1234: check every sleeve, not just stock breakouts. Holdings stay
+    ahead of this list in ``build_price_panels``.
+    """
+    from itertools import zip_longest
+
+    out: list[str] = []
+    for group in zip_longest(*sleeves):
+        for sym in group:
+            if isinstance(sym, str) and sym and sym not in out:
+                out.append(sym)
+    return out
+
+
 def build_price_panels(
     data_dir: Path,
     *,
@@ -3274,6 +3316,10 @@ def build_price_panels(
         PRICE_PANEL_BREAKOUT_CAP if breakouts_n is None else breakouts_n,
         PRICE_PANEL_BREAKOUT_CAP,
     )
+    crypto_cap = _coerce_chart_symbol_cap(
+        PRICE_PANEL_CRYPTO_CAP, PRICE_PANEL_CRYPTO_CAP
+    )
+    fund_cap = _coerce_chart_symbol_cap(PRICE_PANEL_FUND_CAP, PRICE_PANEL_FUND_CAP)
     sym_cap = _coerce_chart_symbol_cap(
         PRICE_PANEL_SYMBOLS_CAP if symbols_n is None else symbols_n,
         PRICE_PANEL_SYMBOLS_CAP,
@@ -3284,14 +3330,18 @@ def build_price_panels(
     # Usable qty·avg only — bare holdings keys invent relative-price panels
     # from bool/gap lots (crypto-policy / listed-fund / open-slot peers).
     holdings = _usable_open_symbols(portfolio)
-    # Also include top scan breakouts for color
+    # Holdings first, then scan extras from every sleeve (not breakouts only).
     opp, _pin = _load_opportunities(shared)
-    breakouts = opp.get("stock_breakouts")
-    extras: list[str] = []
-    if isinstance(breakouts, list):
-        for r in breakouts[:brk_cap]:
-            if isinstance(r, dict) and r.get("symbol"):
-                extras.append(str(r["symbol"]))
+    held = {str(s) for s in holdings if s}
+    extras = _interleave_price_panel_extras(
+        _price_panel_sleeve_symbols(
+            opp.get("stock_breakouts"), brk_cap, skip=held
+        ),
+        _price_panel_sleeve_symbols(
+            opp.get("crypto_leaders"), crypto_cap, skip=held
+        ),
+        _price_panel_sleeve_symbols(opp.get("listed_funds"), fund_cap, skip=held),
+    )
     symbols: list[str] = []
     for s in holdings + extras:
         if s and s not in symbols:

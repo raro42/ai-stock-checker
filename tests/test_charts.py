@@ -4313,6 +4313,118 @@ def test_chart_panel_symbol_caps_refuse_bool(tmp_path: Path, monkeypatch):
     assert len(buy_short) == 1
 
 
+def test_price_panels_interleave_crypto_and_listed_funds(
+    tmp_path: Path, monkeypatch
+):
+    """Unheld BTC / SPY must chart beside breakouts — not breakouts-only extras."""
+    from openbb_backend.charts import build_price_panels
+
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 90000,
+                "holdings": {"AAPL": 5},
+                "avg_buy_price": {"AAPL": 100.0},
+            }
+        )
+    )
+    (tmp_path / "archive").mkdir(parents=True)
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "stock_breakouts": [
+                    {"symbol": "AMD"},
+                    {"symbol": "GOOG"},
+                    {"symbol": "META"},
+                ],
+                "crypto_leaders": [{"symbol": "BTC-USD"}, {"symbol": "ETH-USD"}],
+                "listed_funds": [
+                    {
+                        "symbol": "SPY",
+                        "asset_class": "etf",
+                        "theme": "us_equity",
+                    },
+                    {
+                        "symbol": "GLD",
+                        "asset_class": "etf",
+                        "theme": "gold",
+                    },
+                ],
+            }
+        )
+    )
+    cache = tmp_path / "chart_bars"
+    cache.mkdir()
+    for sym in ("AAPL", "AMD", "GOOG", "META", "BTC-USD", "ETH-USD", "SPY", "GLD"):
+        (cache / f"{sym}.json").write_text(
+            json.dumps(
+                {
+                    "symbol": sym,
+                    "interval": "1d",
+                    "fetched_at": 9e12,
+                    "points": [
+                        {"t": "2026-10-01T00:00:00Z", "close": 100},
+                        {"t": "2026-10-02T00:00:00Z", "close": 105},
+                    ],
+                }
+            )
+        )
+
+    panels = build_price_panels(tmp_path, live=False)
+    symbols = [p["symbol"] for p in panels]
+    assert symbols[0] == "AAPL"
+    assert "AMD" in symbols
+    assert "BTC-USD" in symbols
+    assert "SPY" in symbols
+    # Interleave: first extra of each sleeve before the second breakout.
+    assert symbols.index("BTC-USD") < symbols.index("GOOG")
+    assert symbols.index("SPY") < symbols.index("GOOG")
+    # Held fund is not duplicated when it also sits on the sleeve.
+    held = json.loads((tmp_path / "portfolio.json").read_text())
+    held["holdings"]["SPY"] = 2
+    held["avg_buy_price"]["SPY"] = 500.0
+    (tmp_path / "portfolio.json").write_text(json.dumps(held))
+    held_panels = [p["symbol"] for p in build_price_panels(tmp_path, live=False)]
+    assert held_panels.count("SPY") == 1
+    assert held_panels[0] == "AAPL"
+    assert "SPY" in held_panels[:2]
+    # First fund-cap rows all held must not hide a later unheld metal.
+    held["holdings"].update({"GLD": 1, "SLV": 1, "SXR8.DE": 1})
+    held["avg_buy_price"].update({"GLD": 300.0, "SLV": 30.0, "SXR8.DE": 700.0})
+    (tmp_path / "portfolio.json").write_text(json.dumps(held))
+    opp = json.loads(
+        (tmp_path / "archive" / "opportunities_latest.json").read_text()
+    )
+    opp["listed_funds"] = [
+        {"symbol": "SPY", "asset_class": "etf", "theme": "us_equity"},
+        {"symbol": "GLD", "asset_class": "etf", "theme": "gold"},
+        {"symbol": "SLV", "asset_class": "etf", "theme": "silver"},
+        {"symbol": "SXR8.DE", "asset_class": "etf", "theme": "us_equity"},
+        {"symbol": "XAD6.DE", "asset_class": "etf", "theme": "silver"},
+    ]
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(opp)
+    )
+    for sym in ("SLV", "SXR8.DE", "XAD6.DE"):
+        (cache / f"{sym}.json").write_text(
+            json.dumps(
+                {
+                    "symbol": sym,
+                    "interval": "1d",
+                    "fetched_at": 9e12,
+                    "points": [
+                        {"t": "2026-10-01T00:00:00Z", "close": 100},
+                        {"t": "2026-10-02T00:00:00Z", "close": 105},
+                    ],
+                }
+            )
+        )
+    later = [p["symbol"] for p in build_price_panels(tmp_path, live=False)]
+    assert "XAD6.DE" in later
+
+
 def test_from_buy_short_crypto_uses_intraday_cache(tmp_path: Path, monkeypatch):
     """Short holds must not collapse to buy→now when only daily bars exist."""
     import time

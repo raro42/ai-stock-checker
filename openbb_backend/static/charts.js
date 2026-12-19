@@ -4607,7 +4607,7 @@
       section(
         "Relative prices (~3 months, window start = 100)",
         "ch-px",
-        "Same calendar window for comparison (not your fill). Dates on the axis + range below."
+        "Holdings first, then scan breakouts / crypto / listed funds. Same calendar window (not your fill). Dates on the axis + range below."
       ),
       payload.prices
     );
