@@ -52,6 +52,7 @@ def test_atr_display_glance_refuses_bool_line_ceiling() -> None:
     g_short = build_atr_display_glance(line_n=12)
     assert len(g_short["line"]) == 12
     assert g_short["line"].endswith("…")
+    assert g_short["line"].startswith("TP/SL live")
 
 
 def test_atr_display_glance_ready() -> None:
@@ -64,11 +65,39 @@ def test_atr_display_glance_ready() -> None:
     assert g["atr_mult"] == float(DEFAULT_ATR_MULT)
     assert g["take_profit_pct"] == float(DEFAULT_TAKE_PROFIT_PCT)
     assert g["stop_loss_pct"] == float(DEFAULT_STOP_LOSS_PCT)
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
     assert "display only" in g["line"]
     assert "not ATR" in g["line"]
     assert f"~{DEFAULT_ATR_MULT:g}×" in g["line"]
     assert f"+{DEFAULT_TAKE_PROFIT_PCT:g}%" in g["line"]
     assert f"−{DEFAULT_STOP_LOSS_PCT:g}%" in g["line"]
+
+
+def test_atr_display_glance_preserve_defensive() -> None:
+    """ATR notes / soft n/a ≠ freeze — speak TP/SL live (tradermonty peer)."""
+    g = build_atr_display_glance()
+    assert g["defensive_exits_live"] is True
+    assert g["live_atr_stops"] is False
+    assert g["line"].startswith("TP/SL live")
+    assert g["line"].count("TP/SL live") == 1
+    missing = build_atr_display_glance(
+        [
+            {"risk_note": "stop atr €100 (−5%) · tgt +20% · R:R 4.0 (ok)"},
+            {"risk_note": "risk n/a"},
+        ]
+    )
+    assert missing["defensive_exits_live"] is True
+    assert missing["tone"] == "warn"
+    assert missing["line"].startswith("TP/SL live")
+    assert "1 soft n/a" in missing["line"]
+    assert missing["line"].count("TP/SL live") == 1
+    # Thin clip still keeps the preserve-defensive bit early.
+    thin = build_atr_display_glance(line_n=20)
+    assert thin["defensive_exits_live"] is True
+    assert thin["line"].startswith("TP/SL live")
+    assert len(thin["line"]) == 20
 
 
 def test_atr_display_glance_bool_vol_counts_refused(monkeypatch) -> None:
@@ -104,6 +133,8 @@ def test_atr_display_glance_vol_coverage() -> None:
     assert "1 soft n/a" in g["line"]
     assert "not ATR" in g["line"]
     assert g["live_atr_stops"] is False
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
 
     all_ok = build_atr_display_glance(
         [{"risk_note": "stop atr €10 (−4%) · tgt +20%"}]
@@ -144,9 +175,11 @@ def test_atr_display_glance_in_snapshot(tmp_path) -> None:
     g = snap["atr_display_glance"]
     assert g["ready"] is True
     assert g["live_atr_stops"] is False
+    assert g["defensive_exits_live"] is True
     assert g["vol_total"] == 2
     assert g["vol_with"] == 1
     assert g["vol_missing"] == 1
+    assert g["line"].startswith("TP/SL live")
     assert "1/2 with vol" in g["line"]
 
 
@@ -160,4 +193,6 @@ def test_atr_display_glance_in_chart_payload(tmp_path) -> None:
     g = load_chart_payload(tmp_path)["atr_display_glance"]
     assert g["ready"] is True
     assert g["live_atr_stops"] is False
+    assert g["defensive_exits_live"] is True
+    assert g["line"].startswith("TP/SL live")
     assert "not ATR" in g["line"]

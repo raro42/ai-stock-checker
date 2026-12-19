@@ -33165,7 +33165,10 @@ def build_atr_display_glance(
 
     Screener may show ~2×ATR stop notes. Missing vol → soft n/a on the note
     (not refuse). Live stock exits stay TP/SL via exit_policy — not ATR stops.
-    Guardrail mirror — not a new gate.
+    Always speak ``TP/SL live`` so ATR notes / soft n/a cannot hide that
+    defensive exits still fire (tradermonty preserve-defensive-when-capping;
+    junk-filter / exit-policy peer). Bit sits early so 96-char / thin clip
+    keeps it. Guardrail mirror — not a new gate.
     """
     from stock_checker.atr_risk import DEFAULT_ATR_MULT, atr_vol_coverage
     from stock_checker.exit_policy import (
@@ -33187,20 +33190,41 @@ def build_atr_display_glance(
             if missing == 0
             else f"{with_vol}/{total} with vol · {missing} soft n/a"
         )
-        line = (
+        core = (
             f"ATR ~{mult:g}× · {mid} · "
             f"live TP +{tp:g}% / SL −{sl:g}% (not ATR)"
         )
         tone = "warn" if missing > 0 else "display"
     else:
-        line = (
+        core = (
             f"Screener ATR ~{mult:g}× notes · display only · "
             f"live TP +{tp:g}% / SL −{sl:g}% (not ATR)"
         )
         tone = "display"
+    # ATR notes / soft n/a ≠ freeze: speak TP/SL live early so display-only
+    # stops cannot hide that defensive exits still fire (junk-filter /
+    # earnings / book-limits peer).
+    defensive_exits_live = True
+    line = f"TP/SL live · {core}"
     # True→1 must not invent a one-char ATR strip via line[:True]
     # (junk-filter / book-posture peers — truncate was still bare [:95]+…).
-    line = _clip_atr_display_line(line, line_n)
+    # Reserve the preserve-defensive bit so thin clips keep it (junk-filter /
+    # earnings / breakout peers).
+    reserve = len("TP/SL live · ")
+    ceiling = _coerce_atr_display_line_chars(
+        ATR_DISPLAY_LINE_CHARS if line_n is None else line_n
+    )
+    if ceiling > reserve + 1 and "TP/SL live · " in line:
+        rest = line[reserve:]
+        rest_ceiling = ceiling - reserve
+        if len(rest) > rest_ceiling:
+            if rest_ceiling <= 1:
+                rest = "…"[:rest_ceiling]
+            else:
+                rest = rest[: rest_ceiling - 1] + "…"
+        line = f"TP/SL live · {rest}"
+    else:
+        line = _clip_atr_display_line(line, line_n)
     return {
         "ready": True,
         "tone": tone,
@@ -33209,6 +33233,7 @@ def build_atr_display_glance(
         "take_profit_pct": tp,
         "stop_loss_pct": sl,
         "live_atr_stops": False,
+        "defensive_exits_live": defensive_exits_live,
         "vol_total": total,
         "vol_with": with_vol,
         "vol_missing": missing,
