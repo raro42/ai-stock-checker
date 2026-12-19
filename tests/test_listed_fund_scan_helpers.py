@@ -353,6 +353,94 @@ def test_ideas_and_overview_list_listed_funds(tmp_path: Path, monkeypatch) -> No
     assert "quiet empty fund day" in ideas_miss.text
 
 
+def test_overview_lists_held_fund_past_first_three(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """A first-three Overview clip hid held 4GLD.DE behind SXR8/VWCE/SPY."""
+    data = tmp_path
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 4000,
+                "holdings": {"SPY": 10, "4GLD.DE": 5},
+                "avg_buy_price": {"SPY": 500.0, "4GLD.DE": 100.0},
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    arch = data / "archive"
+    arch.mkdir()
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-19T18:54:04Z",
+                "recommendations": [
+                    {
+                        "rank": 1,
+                        "symbol": "AAPL",
+                        "asset_class": "stock",
+                        "strategy": "breakout",
+                        "score": 38.5,
+                        "reasoning": "breakout",
+                    }
+                ],
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+                "listed_funds": [
+                    {
+                        "symbol": "SXR8.DE",
+                        "asset_class": "etf",
+                        "theme": "us_equity",
+                        "price": 738.6,
+                        "pct_from_high": -2.2,
+                        "score": 29.7,
+                    },
+                    {
+                        "symbol": "VWCE.DE",
+                        "asset_class": "etf",
+                        "theme": "world_equity",
+                        "price": 169.3,
+                        "pct_from_high": -2.7,
+                        "score": 29.2,
+                    },
+                    {
+                        "symbol": "SPY",
+                        "asset_class": "etf",
+                        "theme": "us_equity",
+                        "price": 727.4,
+                        "pct_from_high": -6.9,
+                        "score": 28.5,
+                    },
+                    {
+                        "symbol": "4GLD.DE",
+                        "asset_class": "metal",
+                        "theme": "gold",
+                        "price": 109.8,
+                        "pct_from_high": -26.4,
+                        "score": 26.5,
+                    },
+                ],
+            }
+        )
+    )
+    from openbb_backend import main as backend
+    from starlette.testclient import TestClient
+
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    client = TestClient(backend.app)
+    overview = client.get("/desk")
+    assert overview.status_code == 200
+    funds = overview.text.split('id="overview-funds-h"', 1)[1].split(
+        "Open screener", 1
+    )[0]
+    assert "SXR8.DE" in funds
+    assert "VWCE.DE" in funds
+    assert "SPY" in funds
+    assert "4GLD.DE" in funds
+
+
 def test_ideas_and_overview_list_crypto_leaders(tmp_path: Path, monkeypatch) -> None:
     """Unheld BTC on crypto_leaders must show on Ideas + Overview, not recs-only."""
     data = tmp_path

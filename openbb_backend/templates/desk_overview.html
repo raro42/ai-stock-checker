@@ -536,7 +536,7 @@
   <h3 id="overview-funds-h">Listed funds</h3>
   {% if snap.listed_funds %}
   <ul class="leaders">
-    {% for f in snap.listed_funds[:3] %}
+    {% for f in snap.listed_funds %}
     <li>
       {{ ticker(f.symbol, f.name) }}
       <span class="meta">{% if f.theme_label %}{{ f.theme_label }}{% elif f.asset_class %}{{ f.asset_class }}{% else %}fund{% endif %} · {% if f.pct_from_high is none %}n/a from high{% else %}{{ "%.1f"|format(f.pct_from_high) }}% from high{% endif %}</span>

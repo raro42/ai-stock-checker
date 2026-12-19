@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Overview Scan pulse lists the full curated listed-fund sleeve. A first-three clip no longer hides held `4GLD.DE` when SXR8/VWCE/SPY fill the first rows.
 - Ideas Paper candidates, Overview Scan pulse, and Screener list the crypto-leaders sleeve. Ranked recs alone no longer hide unheld `BTC-USD` when the rec mix only named ETH. Missing `crypto_leaders` speaks incomplete coverage.
 - Charts relative prices keep holdings first, then interleave scan breakouts, crypto leaders, and listed funds. Unheld `BTC-USD` / ETF / metal names are no longer hidden by a breakouts-only extra list.
 - Screener Total now counts the listed-fund sleeve (four lists). Missing `listed_funds` speaks incomplete `funds` rather than a quiet empty fund day. OpenBB opportunities markdown lists the same sleeve.
