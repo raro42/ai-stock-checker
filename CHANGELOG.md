@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Live scan coverage speaks `N/M priced` beside `this pass N` when a pass asked more names than it priced. Overview, Screener, Scan log, and the copied report no longer say `this pass 100` while two names had no price.
 - Breadth Recent days, the scan-log day glance, and Charts backfill `N/M priced` from that day's archive when daily history omitted the batch size. A 2026-12-19 scan-log header that already said `99/100 priced` no longer sits beside a glance that only said `of 99`.
 - Near-high ratio is a share of the priced stock batch, not of the breakout sleeve. A live `4 near-high (100%)` beside 27 priced names was tautological — every published breakout is already within 5% of its high. Glance now speaks `4/27 near-high`. Older archives fall back to breakout near-highs over the priced count.
 - Breadth glance, Stock batch A/D, and Recent days speak `flat N` when up+down do not fill the priced count. A live `79/20 of 100` pulse no longer hides the unchanged name. Zero stays silent on the clipped glance. Daily history now persists stock and crypto flats.

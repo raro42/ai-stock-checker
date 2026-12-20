@@ -152,6 +152,7 @@ def format_scan_cycle_line(
     history_present: bool = False,
     history_ok: bool = True,
     batch_n: object = None,
+    priced_n: object = None,
 ) -> str:
     """Speak rotating stock-cycle progress beside live scan size.
 
@@ -159,7 +160,9 @@ def format_scan_cycle_line(
     crypto are not in this count. Bool counts stay silent rather than
     inventing ``True→1``. ``this pass N`` speaks when the latest batch is
     smaller or larger than the cycle — ``227/227`` after a leftover 27-name
-    pass is not a 227-name scan.
+    pass is not a 227-name scan. ``N/M priced`` speaks when that pass asked
+    more names than it priced, even if ``this pass`` stays silent because
+    the batch equals the cycle total.
     """
     scanned = (
         scanned_n
@@ -195,7 +198,10 @@ def format_scan_cycle_line(
         else None
     )
     if batch is not None and batch >= 0 and total and batch != total:
-        return f"{line} · this pass {batch}"
+        line = f"{line} · this pass {batch}"
+    priced_bit = stock_batch_priced_coverage_bit(priced_n, batch)
+    if priced_bit:
+        return f"{line} · {priced_bit}"
     return line
 
 
@@ -237,6 +243,46 @@ def join_scan_coverage_line(coverage_line: object, cycle_line: object) -> str:
     return cov
 
 
+def _coverage_count(value: object) -> int | None:
+    """Non-neg coverage count; bool/gap stay refused rather than ``True→1``."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
+
+
+def stock_batch_priced_coverage_bit(priced: object, batch: object) -> str:
+    """Speak ``N/M priced`` when a pass asked more names than it priced."""
+    priced_n = _coverage_count(priced)
+    batch_n = _coverage_count(batch)
+    if priced_n is None or batch_n is None or priced_n >= batch_n:
+        return ""
+    return f"{priced_n}/{batch_n} priced"
+
+
+def ensure_coverage_priced(line: object, pulse: object) -> str:
+    """Append that day's ``N/M priced`` when a coverage line omitted the skip.
+
+    A live stamp can already say ``this pass 100`` while two names had no
+    price. Do not invent today's cycle, and do not double-speak a bit that
+    pulse backfill already named.
+    """
+    if isinstance(line, bool) or line is None:
+        text = ""
+    else:
+        text = str(line).strip()
+    pulse_doc = pulse if isinstance(pulse, dict) else {}
+    bit = stock_batch_priced_coverage_bit(
+        pulse_doc.get("stock_scan_n"), pulse_doc.get("stock_scan_batch")
+    )
+    if not bit:
+        return text
+    if bit in text or " priced" in text:
+        return text
+    if not text or text == "scan coverage missing":
+        return pulse_coverage_backfill(pulse_doc) or text
+    return f"{text} · {bit}"
+
+
 def coverage_in_report(text: object) -> bool:
     """True when a human scan report already names live scan or this-pass size."""
     if isinstance(text, bool) or text is None:
@@ -249,23 +295,13 @@ def pulse_coverage_backfill(pulse: object) -> str:
     """Speak this-pass / priced from a day's pulse without inventing cycle."""
     if not isinstance(pulse, dict):
         return ""
-    batch = pulse.get("stock_scan_batch")
-    priced = pulse.get("stock_scan_n")
-    batch_n = (
-        batch
-        if isinstance(batch, int) and not isinstance(batch, bool) and batch >= 0
-        else None
-    )
-    priced_n = (
-        priced
-        if isinstance(priced, int) and not isinstance(priced, bool) and priced >= 0
-        else None
-    )
+    batch_n = _coverage_count(pulse.get("stock_scan_batch"))
     if batch_n is None:
         return ""
     line = f"this pass {batch_n}"
-    if priced_n is not None and priced_n != batch_n:
-        return f"{line} · {priced_n}/{batch_n} priced"
+    priced_bit = stock_batch_priced_coverage_bit(pulse.get("stock_scan_n"), batch_n)
+    if priced_bit:
+        return f"{line} · {priced_bit}"
     return line
 
 
@@ -275,6 +311,8 @@ def inject_scan_coverage_into_report(body: object, coverage_line: object) -> str
     A scan-log header can already speak this-pass size while the copied
     report still lists names with no denominator. Do not rewrite a body
     that already has Coverage, and do not invent a line from a bool.
+    An existing Coverage line that omitted a priced skip is upgraded by
+    ``upgrade_scan_coverage_in_report``.
     """
     if isinstance(body, bool) or body is None:
         return ""
@@ -316,19 +354,45 @@ def inject_scan_coverage_into_report(body: object, coverage_line: object) -> str
     return rebuilt
 
 
+def upgrade_scan_coverage_in_report(body: object, coverage_line: object) -> str:
+    """Rewrite an existing Coverage line when display honesty added a priced skip."""
+    if isinstance(body, bool) or body is None:
+        return ""
+    text = str(body)
+    if isinstance(coverage_line, bool) or coverage_line is None:
+        return text
+    line = str(coverage_line).strip()
+    if not line:
+        return text
+    if "Coverage:" not in text:
+        return inject_scan_coverage_into_report(text, line)
+    lines = text.splitlines()
+    for idx, raw_line in enumerate(lines):
+        if "Coverage:" not in raw_line:
+            continue
+        prefix = raw_line.split("Coverage:", 1)[0]
+        lines[idx] = f"{prefix}Coverage: {line}"
+        rebuilt = "\n".join(lines)
+        if text.endswith("\n") and not rebuilt.endswith("\n"):
+            rebuilt += "\n"
+        return rebuilt
+    return text
+
+
 def scan_coverage_backfill_line(doc: object) -> str:
     """Coverage for an older report: stamped line, else pulse, else missing."""
     if not isinstance(doc, dict):
         return "scan coverage missing"
+    pulse = doc.get("stock_scan_pulse")
     stamped = doc.get("scan_report_coverage")
     if isinstance(stamped, str) and stamped.strip() and not isinstance(stamped, bool):
-        return stamped.strip()
+        return ensure_coverage_priced(stamped.strip(), pulse)
     joined = join_scan_coverage_line(
         doc.get("scan_coverage_line"), doc.get("scan_cycle_line")
     )
     if joined:
-        return joined
-    pulse_line = pulse_coverage_backfill(doc.get("stock_scan_pulse"))
+        return ensure_coverage_priced(joined, pulse)
+    pulse_line = pulse_coverage_backfill(pulse)
     if pulse_line:
         return pulse_line
     return "scan coverage missing"
@@ -374,8 +438,10 @@ def build_scan_coverage_pack(
         else (None, None)
     )
     batch_n = None
+    priced_n = None
     if isinstance(pulse, dict):
         batch_n = pulse.get("stock_scan_batch")
+        priced_n = pulse.get("stock_scan_n")
     cycle = format_scan_cycle_line(
         cycle_scanned,
         cycle_total,
@@ -383,6 +449,7 @@ def build_scan_coverage_pack(
         history_present=history_present,
         history_ok=history_ok,
         batch_n=batch_n,
+        priced_n=priced_n,
     )
     return {
         "scan_coverage_line": coverage,

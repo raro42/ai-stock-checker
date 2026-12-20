@@ -1194,8 +1194,9 @@ def desk_scan_log(request: Request, day: str):
     from stock_checker.market_hours import honest_scan_report_body
     from stock_checker.stock_universe_manager import (
         coverage_in_report,
-        inject_scan_coverage_into_report,
+        ensure_coverage_priced,
         scan_coverage_backfill_line,
+        upgrade_scan_coverage_in_report,
     )
 
     fund_sleeve = scan_day_listed_funds(path.with_suffix(".json"))
@@ -1211,11 +1212,13 @@ def desk_scan_log(request: Request, day: str):
             if "Coverage:" in raw_line:
                 coverage_line = raw_line.split("Coverage:", 1)[1].strip()
                 break
+    pulse = json_doc.get("stock_scan_pulse") if isinstance(json_doc, dict) else None
     if not coverage_line:
         coverage_line = scan_coverage_backfill_line(
             json_doc if isinstance(json_doc, dict) else {}
         )
-    body = inject_scan_coverage_into_report(body, coverage_line)
+    coverage_line = ensure_coverage_priced(coverage_line, pulse)
+    body = upgrade_scan_coverage_in_report(body, coverage_line)
     account_id = _desk_account_id(request)
     snap = load_desk_snapshot(DATA_DIR, account=account_id)
     # Day-specific glance (not "latest") — StockBee-style drill-down, display only.
@@ -1939,16 +1942,27 @@ def _opportunities_markdown_body(
             extra = listed_funds_report_block(data).strip()
         from stock_checker.stock_universe_manager import (
             coverage_in_report,
-            inject_scan_coverage_into_report,
+            ensure_coverage_priced,
             scan_coverage_backfill_line,
+            upgrade_scan_coverage_in_report,
         )
         from stock_checker.market_hours import honest_scan_report_body
 
         scan_clock = data.get("scan_time") if isinstance(data, dict) else None
         clipped = honest_scan_report_body(raw, scan_time=scan_clock)
+        pulse = data.get("stock_scan_pulse") if isinstance(data, dict) else None
         if not coverage_in_report(clipped):
-            clipped = inject_scan_coverage_into_report(
+            clipped = upgrade_scan_coverage_in_report(
                 clipped, scan_coverage_backfill_line(data)
+            )
+        else:
+            stamped = ""
+            for raw_line in clipped.splitlines():
+                if "Coverage:" in raw_line:
+                    stamped = raw_line.split("Coverage:", 1)[1].strip()
+                    break
+            clipped = upgrade_scan_coverage_in_report(
+                clipped, ensure_coverage_priced(stamped, pulse)
             )
         clipped = clipped[:body_cap]
         if extra and len(clipped) + 2 + len(extra) <= body_cap:

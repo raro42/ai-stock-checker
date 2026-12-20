@@ -12,6 +12,7 @@ from stock_checker.stock_universe_manager import (
     format_scan_cycle_line,
     inject_scan_coverage_into_report,
     join_scan_coverage_line,
+    upgrade_scan_coverage_in_report,
     listing_venue,
     pulse_coverage_backfill,
     scan_coverage_backfill_line,
@@ -412,6 +413,22 @@ def test_scan_cycle_line_speaks_denominator_not_bare_history() -> None:
         format_scan_cycle_line(200, 227, batch_n=100)
         == "cycle 200/227 stocks · 27 unscanned · this pass 100"
     )
+    assert (
+        format_scan_cycle_line(200, 227, batch_n=100, priced_n=98)
+        == "cycle 200/227 stocks · 27 unscanned · this pass 100 · 98/100 priced"
+    )
+    assert (
+        format_scan_cycle_line(227, 227, batch_n=227, priced_n=225)
+        == "cycle 227/227 stocks · 225/227 priced"
+    )
+    assert (
+        format_scan_cycle_line(200, 227, batch_n=100, priced_n=100)
+        == "cycle 200/227 stocks · 27 unscanned · this pass 100"
+    )
+    assert (
+        format_scan_cycle_line(200, 227, batch_n=100, priced_n=True)
+        == "cycle 200/227 stocks · 27 unscanned · this pass 100"
+    )
     assert format_scan_cycle_line(227, 227, batch_n=227) == "cycle 227/227 stocks"
     assert format_scan_cycle_line(227, 227, batch_n=True) == "cycle 227/227 stocks"
     assert format_scan_cycle_line(227, 227, batch_n=None) == "cycle 227/227 stocks"
@@ -456,6 +473,21 @@ def test_scan_report_coverage_backfill_does_not_invent_cycle() -> None:
         == "this pass 100 · 99/100 priced"
     )
     assert scan_coverage_backfill_line({}) == "scan coverage missing"
+    assert (
+        scan_coverage_backfill_line(
+            {
+                "scan_report_coverage": (
+                    "236 live scan · 1796 ever scanned · cycle 200/227 stocks"
+                    " · 27 unscanned · this pass 100"
+                ),
+                "stock_scan_pulse": {"stock_scan_batch": 100, "stock_scan_n": 98},
+            }
+        )
+        == (
+            "236 live scan · 1796 ever scanned · cycle 200/227 stocks"
+            " · 27 unscanned · this pass 100 · 98/100 priced"
+        )
+    )
     assert coverage_in_report("Coverage: this pass 100")
     assert not coverage_in_report("Total Stock Breakouts: 10")
     assert not coverage_in_report(True)
@@ -476,6 +508,12 @@ def test_scan_report_coverage_backfill_does_not_invent_cycle() -> None:
     assert stamped.index("Total Recommendations") < stamped.index("Coverage:")
     assert "cycle " not in stamped
     assert inject_scan_coverage_into_report(stamped, "this pass 1") == stamped
+    upgraded = upgrade_scan_coverage_in_report(
+        stamped.replace(" · 99/100 priced", ""),
+        "this pass 100 · 99/100 priced",
+    )
+    assert "  Coverage: this pass 100 · 99/100 priced" in upgraded
+    assert upgraded.count("Coverage:") == 1
     assert inject_scan_coverage_into_report(older, True) == older
     assert inject_scan_coverage_into_report(True, "this pass 1") == ""
     assert (

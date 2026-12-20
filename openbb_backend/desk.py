@@ -50850,6 +50850,7 @@ def load_desk_snapshot(
         history_present=history_state != "missing",
         history_ok=history_ok,
         batch_n=stock_scan_batch,
+        priced_n=stock_pulse.get("stock_scan_n"),
     )
     last_full = (
         scan_history.get("last_full_cycle")
