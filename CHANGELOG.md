@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Near-high ratio is a share of the priced stock batch, not of the breakout sleeve. A live `4 near-high (100%)` beside 27 priced names was tautological — every published breakout is already within 5% of its high. Glance now speaks `4/27 near-high`. Older archives fall back to breakout near-highs over the priced count.
 - Breadth glance, Stock batch A/D, and Recent days speak `flat N` when up+down do not fill the priced count. A live `79/20 of 100` pulse no longer hides the unchanged name. Zero stays silent on the clipped glance. Daily history now persists stock and crypto flats.
 - Scan log and OpenBB opportunities markdown stamp `Coverage:` into an older report body that omitted the line. A day header that already said `this pass 100` no longer sits beside a copied list with no denominator. Pulse backfill still does not invent today's cycle onto a historical report.
 - Scan reports, Scan log, and OpenBB opportunities markdown no longer title every list `PRE-MARKET`. They stamp `PAPER SCAN` plus the US/Xetra/weekend session from the scan clock. A Sunday noon leftover pass is not pre-market. Older archives rewrite the heading on display and do not invent a session when the clock is missing.

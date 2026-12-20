@@ -395,9 +395,9 @@
       <span class="k">Near highs</span>
       <span class="v">{{ pulse.stock_within_5pct_high|default(0) }}</span>
       {% if pulse.near_high_pct is not none %}
-      <span class="weight">{{ "%.0f"|format(pulse.near_high_pct) }}% of {{ pulse.stock_breakouts_n|default(0) }} breakouts ≤5% from high · StockBee-lite</span>
+      <span class="weight">{{ "%.0f"|format(pulse.near_high_pct) }}% of {{ pulse.stock_scan_n|default(pulse.stock_breakouts_n)|default(0) }} priced ≤5% from high · StockBee-lite</span>
       {% else %}
-      <span class="weight">of {{ pulse.stock_breakouts_n|default(0) }} breakouts ≤5% from high</span>
+      <span class="weight">of {{ pulse.stock_scan_n|default(pulse.stock_breakouts_n)|default(0) }} priced ≤5% from high</span>
       {% endif %}
     </div>
     <div>
@@ -730,7 +730,7 @@
     <figure class="breadth-ad-spark" id="breadth-near-high-spark">
       {{ near_spark.svg|safe }}
       <figcaption>
-        Near-high ratio (% of stock breakouts) · {{ near_spark.n }} days ·
+        Near-high ratio (% of priced batch) · {{ near_spark.n }} days ·
         latest
         <span class="v {% if near_spark.tone == 'up' %}up{% elif near_spark.tone == 'down' %}down{% endif %}">
           {{ "%.0f"|format(near_spark.latest_pct) }}%
@@ -784,7 +784,7 @@
           <th scope="col" title="Crypto leaders up / down and advance % of leaders">A/D</th>
           <th scope="col" title="Mean 24h % change across those crypto leaders">avg</th>
           <th scope="col" title="How many leaders moved at least 4% (up or down), and % of leaders">±4%</th>
-          <th scope="col" title="Stock breakouts within 5% of their 52-week high, and % of breakouts">near-high</th>
+          <th scope="col" title="Priced scan names within 5% of their 52-week high, and % of the priced batch">near-high</th>
           <th scope="col" title="Both ±4% and near-high ratios ≥25%; confirmed = also risk-on (StockBee-lite; display only)">thrust</th>
           <th scope="col" title="Stock + crypto advance: risk-on (≥50%/≥50%), split (≥60%/≤40%), risk-off (both ≤40%), or mixed mid-range; display only">tape</th>
           <th scope="col" title="Stock batch priced this scan: up / down and advance %">stock A/D</th>
@@ -899,7 +899,7 @@
       <span class="k">A/D</span> crypto leaders up/down · advance % of leaders ·
       <span class="k">avg</span> mean 24h % ·
       <span class="k">±4%</span> |move| ≥ 4% · share of crypto leaders ·
-      <span class="k">near-high</span> stocks ≤5% from 52w high ·
+      <span class="k">near-high</span> priced batch ≤5% from 52w high ·
       <span class="k">thrust</span> confirmed = risk-on · alone = without dual advance ·
       <span class="k">tape</span> risk-on (both adv ≥50%) · split (60/40) · risk-off (both ≤40%) ·
       <span class="k">stock A/D</span> priced batch up/down · advance % of priced ·

@@ -18,6 +18,7 @@ from stock_checker.market_scanner import (
     finalize_crypto_momentum_score,
     pct_from_high_sort_key,
     rank_crypto_from_ticker,
+    stock_near_high,
     stock_pulse_side,
 )
 
@@ -42,6 +43,17 @@ def test_coerce_signed_pct_refuses_invalid_and_keeps_signed():
     assert coerce_signed_pct(math.nan) is None
     assert coerce_signed_pct(None) is None
     assert coerce_signed_pct("1.2") is None
+
+
+def test_stock_near_high_uses_breakout_band_not_tautology():
+    """Near-high is within 5% of the high — not ``pct <= 5`` of any print."""
+    assert stock_near_high(-1.0) is True
+    assert stock_near_high(-5.0) is True
+    assert stock_near_high(0.0) is True
+    assert stock_near_high(-5.01) is False
+    assert stock_near_high(-12.0) is False
+    assert stock_near_high(True) is False
+    assert stock_near_high(None) is False
 
 
 def test_stock_pulse_side_refuses_invalid_no_invent_flat():

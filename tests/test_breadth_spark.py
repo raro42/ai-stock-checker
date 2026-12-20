@@ -147,6 +147,27 @@ def test_near_high_ratio_pct():
     assert near_high_ratio_pct(2, 8) == 25.0
     assert near_high_ratio_pct(0, 5) == 0.0
     assert near_high_ratio_pct(3, 0) is None
+    assert near_high_ratio_pct(4, 27) == 14.8
+
+
+def test_breadth_glance_near_high_uses_priced_batch_not_breakouts():
+    """4 breakouts of 27 priced is ~15%, not tautological 100% of the sleeve."""
+    g = build_breadth_glance(
+        {
+            "crypto_n": 2,
+            "crypto_up": 0,
+            "crypto_down": 2,
+            "stock_scan_n": 27,
+            "stock_scan_up": 21,
+            "stock_scan_down": 6,
+            "stock_breakouts_n": 4,
+            "stock_within_5pct_high": 4,
+        }
+    )
+    assert g["near_high"] == 4
+    assert g["near_high_pct"] == 14.8
+    assert "4/27 near-high (15%)" in g["line"]
+    assert "100%" not in g["line"]
 
 
 def test_stock_advance_ratio_pct():
@@ -3426,12 +3447,12 @@ def test_breadth_glance_sums_nets_and_tone():
     assert g["crypto_net"] == 2
     assert g["stock_net"] == -3
     assert g["near_high"] == 2
-    assert g["near_high_pct"] == 25.0
+    assert g["near_high_pct"] == 20.0
     assert g["big_movers"] == 1
     assert g["mover_pct"] == 25.0
-    assert g["is_thrust"] is True
+    assert g["is_thrust"] is False
     assert g["is_confirmed_thrust"] is False
-    assert g["is_unconfirmed_thrust"] is True
+    assert g["is_unconfirmed_thrust"] is False
     assert g["thrust_streak"] == 0
     assert g["unconfirmed_thrust_streak"] == 0
     assert g["crypto_n"] == 4
@@ -3444,9 +3465,9 @@ def test_breadth_glance_sums_nets_and_tone():
     assert g["tone"] == "down"  # +2 + −3 = −1
     assert "crypto 3/1 (+2) of 4 · adv 75%" in g["line"]
     assert "stock 2/5 (-3) of 10 · flat 3 · adv 20%" in g["line"]
-    assert "2 near-high (25%)" in g["line"]
+    assert "2/10 near-high (20%)" in g["line"]
     assert "1 ±4% (25%)" in g["line"]
-    assert "thrust alone" in g["line"]
+    assert "thrust alone" not in g["line"]
     assert "split" in g["line"]
     assert "streak" not in g["line"]
     assert "estimate · not full-universe" in g["line"]

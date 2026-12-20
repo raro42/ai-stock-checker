@@ -434,6 +434,17 @@ def pct_from_high_sort_key(row: Mapping[str, object]) -> float:
     return pct if pct is not None else float("-inf")
 
 
+def stock_near_high(pct_from_high: object) -> bool:
+    """True when pct-from-high is readable and within the 5% breakout band.
+
+    xang1234 breadth: missing/bool % is not near-high. A tautological
+    ``pct <= 5`` recount of an already-filtered breakout list is not a
+    scan-list near-high share.
+    """
+    pct = coerce_signed_pct(pct_from_high)
+    return pct is not None and pct >= -5.0
+
+
 def stock_pulse_side(day_chg: object) -> Optional[str]:
     """Scan-batch A/D bucket: ``up`` / ``down`` / ``flat``, or None when % unavailable.
 
@@ -1165,6 +1176,7 @@ class MarketScanner:
         stock_down = 0
         stock_flat = 0
         stock_priced = 0
+        stock_near = 0
         # xang1234 #860: US|Xetra among priced equities (breadth keep-prior venue).
         stock_us = 0
         stock_xetra = 0
@@ -1239,6 +1251,9 @@ class MarketScanner:
                     self.persistence.track_scanned_symbol(symbol, "paper")
                     continue
                 price, high_52w, pct_from_high = broke
+                # Near-high share uses the priced batch, not the breakout sleeve.
+                if side is not None and stock_near_high(pct_from_high):
+                    stock_near += 1
 
                 # Breakout if within 5% of 52-week high
                 if pct_from_high >= -5:
@@ -1291,6 +1306,7 @@ class MarketScanner:
             "stock_scan_up": stock_up,
             "stock_scan_down": stock_down,
             "stock_scan_flat": stock_flat,
+            "stock_scan_near_high": stock_near,
             "stock_scan_us": stock_us,
             "stock_scan_xetra": stock_xetra,
             "stock_scan_batch": len(stocks_to_scan),

@@ -124,7 +124,7 @@ def _seed_portfolio(data: Path) -> None:
                         "symbol": "MSFT",
                         "sector": "tech",
                         "price": 400,
-                        "pct_from_high": 12.0,
+                        "pct_from_high": -12.0,
                         "strength": "WEAK",
                     },
                 ],
@@ -989,6 +989,7 @@ def test_desk_breadth_stock_pulse_refuses_bool_counts(
                     "stock_scan_up": True,
                     "stock_scan_down": False,
                     "stock_scan_flat": True,
+                    "stock_scan_near_high": True,
                 },
             }
         )
@@ -1000,6 +1001,7 @@ def test_desk_breadth_stock_pulse_refuses_bool_counts(
     assert sb["stock_scan_up"] == 0
     assert sb["stock_scan_down"] == 0
     assert sb["stock_scan_flat"] == 0
+    assert sb["stock_scan_near_high"] == 0
     assert sb["stock_advance_pct"] is None
     daily = json.loads((data / "scan_breadth_daily.json").read_text())
     assert daily[-1]["stock_scan_n"] == 0
@@ -1276,6 +1278,7 @@ def test_desk_snapshot_rich(tmp_path: Path):
     assert abs(sb["crypto_avg_chg"] - ((2.5 - 5.0 + 0.0) / 3)) < 1e-9
     assert sb["stock_breakouts_n"] == 2
     assert sb["stock_within_5pct_high"] == 1
+    assert sb["near_high_pct"] == round(100.0 * 1 / 30, 1)
     assert sb["stock_scan_n"] == 30
     assert sb["stock_scan_up"] == 18
     assert sb["stock_scan_down"] == 10

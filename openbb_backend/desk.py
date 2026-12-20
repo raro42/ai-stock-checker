@@ -44366,15 +44366,14 @@ def _upsert_scan_breadth_daily(
         "crypto_avg_chg": _coerce_desk_signed_pct(pulse.get("crypto_avg_chg")),
         "crypto_big_movers": _breadth_count(pulse.get("crypto_big_movers")),
         "stock_breakouts_n": _breadth_count(pulse.get("stock_breakouts_n")),
-        "stock_within_5pct_high": _breadth_count(
-            pulse.get("stock_within_5pct_high")
-        ),
+        "stock_within_5pct_high": near_high_count_for_pulse(pulse),
         "stock_scan_n": _breadth_count(pulse.get("stock_scan_n")),
         "stock_scan_up": _breadth_count(pulse.get("stock_scan_up")),
         "stock_scan_down": _breadth_count(pulse.get("stock_scan_down")),
         # Unchanged priced names sit in n but not in up/down.
         "stock_scan_flat": _breadth_count(pulse.get("stock_scan_flat")),
         "crypto_flat": _breadth_count(pulse.get("crypto_flat")),
+        "stock_scan_near_high": near_high_count_for_pulse(pulse),
         # xang1234 #860: US|Xetra among priced equities (keep-prior venue).
         "stock_scan_us": _breadth_count(pulse.get("stock_scan_us")),
         "stock_scan_xetra": _breadth_count(pulse.get("stock_scan_xetra")),
@@ -46042,9 +46041,30 @@ def crypto_mover_ratio_pct(movers: int, leaders_n: int) -> float | None:
     return scan_list_ratio_pct(movers, leaders_n)
 
 
-def near_high_ratio_pct(near: int, breakouts_n: int) -> float | None:
-    """Share of stock breakouts within 5% of high (StockBee-lite; display only)."""
-    return scan_list_ratio_pct(near, breakouts_n)
+def near_high_ratio_pct(near: int, priced_n: int) -> float | None:
+    """Share of the priced scan batch within 5% of high (StockBee-lite; display only).
+
+    Breakouts are already the near-high sleeve, so ``near / breakouts`` is
+    tautologically ~100%. Prefer the priced batch denominator. Older rows
+    without a priced count still fall back to the breakout sleeve.
+    """
+    return scan_list_ratio_pct(near, priced_n)
+
+
+def near_high_ratio_denom(priced_n: object, breakouts_n: object) -> int:
+    """Priced batch when it spoke; else the breakout sleeve for legacy rows."""
+    priced = _breadth_count(priced_n)
+    if priced > 0:
+        return priced
+    return _breadth_count(breakouts_n)
+
+
+def near_high_count_for_pulse(pulse: Mapping[str, Any]) -> int:
+    """Prefer the stamped batch near-high count; bool stamps stay refused."""
+    stamped = pulse.get("stock_scan_near_high")
+    if stamped is not None and not isinstance(stamped, bool):
+        return _breadth_count(stamped)
+    return _breadth_count(pulse.get("stock_within_5pct_high"))
 
 
 def stock_advance_ratio_pct(up: int, priced_n: int) -> float | None:
@@ -48486,16 +48506,18 @@ def _annotate_scan_history(
         )
         row["crypto_mover_pct"] = pct
         breakouts_n = _breadth_count(row.get("stock_breakouts_n"))
-        near = _breadth_count(row.get("stock_within_5pct_high"))
-        near_pct = near_high_ratio_pct(near, breakouts_n)
-        row["near_high_pct"] = near_pct
-        row["is_thrust"] = is_breadth_thrust_day(pct, near_pct)
+        near = near_high_count_for_pulse(row)
         stock_up = _breadth_count(row.get("stock_scan_up"))
         stock_down = _breadth_count(row.get("stock_scan_down"))
         stock_flat = _breadth_count(row.get("stock_scan_flat"))
         stock_n = _breadth_count(row.get("stock_scan_n")) or (
             stock_up + stock_down + stock_flat
         )
+        near_pct = near_high_ratio_pct(
+            near, near_high_ratio_denom(stock_n, breakouts_n)
+        )
+        row["near_high_pct"] = near_pct
+        row["is_thrust"] = is_breadth_thrust_day(pct, near_pct)
         row["stock_scan_n_resolved"] = stock_n
         row["stock_scan_flat_bit"] = breadth_ad_flat_bit(
             stock_up, stock_down, stock_n
@@ -48893,6 +48915,8 @@ def build_breadth_glance(
     When up+down do not fill the priced count, also speak ``flat N``
     so ``79/20 of 100`` cannot hide the unchanged name. Zero stays
     silent on this clipped line.
+    Near-high is a share of the priced batch (``4/27``), not 100% of
+    the already-filtered breakout sleeve.
     Live stock A/D also names US|Xetra mix (``US-only`` / ``Xetra-only`` /
     ``US · N%`` / ``venue unknown``) so a one-venue batch is not read as a
     dual-market day and a missing venue stamp is not a silent US default
@@ -49026,11 +49050,12 @@ def build_breadth_glance(
     stock_n = _breadth_count(pulse.get("stock_scan_n")) or (
         stock_up + stock_down + stock_flat
     )
-    near = _breadth_count(pulse.get("stock_within_5pct_high"))
+    near = near_high_count_for_pulse(pulse)
     breakouts_n = _breadth_count(pulse.get("stock_breakouts_n"))
+    near_denom = near_high_ratio_denom(stock_n, breakouts_n)
     movers = _breadth_count(pulse.get("crypto_big_movers"))
     mover_pct = crypto_mover_ratio_pct(movers, crypto_n)
-    near_pct = near_high_ratio_pct(near, breakouts_n)
+    near_pct = near_high_ratio_pct(near, near_denom)
     advance_pct = stock_advance_ratio_pct(stock_up, stock_n)
     crypto_adv_pct = crypto_advance_ratio_pct(crypto_up, crypto_n)
     thrust = is_breadth_thrust_day(mover_pct, near_pct)
@@ -49283,9 +49308,9 @@ def build_breadth_glance(
         if batch_bit:
             parts.append(batch_bit)
         score += stock_net
-    if breakouts_n > 0 or near > 0:
-        if near_pct is not None and breakouts_n > 0:
-            parts.append(f"{near} near-high ({near_pct:.0f}%)")
+    if breakouts_n > 0 or near > 0 or near_denom > 0:
+        if near_pct is not None and near_denom > 0:
+            parts.append(f"{near}/{near_denom} near-high ({near_pct:.0f}%)")
         else:
             parts.append(f"{near} near-high")
     if movers > 0:
@@ -49734,9 +49759,15 @@ def _resolve_crypto_mover_pct(row: dict[str, Any]) -> float | None:
 
 
 def _resolve_near_high_pct(row: dict[str, Any]) -> float | None:
+    stock_up = _breadth_count(row.get("stock_scan_up"))
+    stock_down = _breadth_count(row.get("stock_scan_down"))
+    stock_flat = _breadth_count(row.get("stock_scan_flat"))
+    stock_n = _breadth_count(row.get("stock_scan_n")) or (
+        stock_up + stock_down + stock_flat
+    )
     return near_high_ratio_pct(
-        _breadth_count(row.get("stock_within_5pct_high")),
-        _breadth_count(row.get("stock_breakouts_n")),
+        near_high_count_for_pulse(row),
+        near_high_ratio_denom(stock_n, row.get("stock_breakouts_n")),
     )
 
 
@@ -49782,14 +49813,14 @@ def build_breadth_near_high_spark(
     height: float = 52.0,
     pad: float = 5.0,
 ) -> dict[str, Any]:
-    """Inline SVG: multi-day near-high ratio (% of stock breakouts). Display only."""
+    """Inline SVG: multi-day near-high ratio (% of priced batch). Display only."""
     return build_breadth_ratio_spark(
         rows,
         count_key="stock_within_5pct_high",
         pct_key="near_high_pct",
         resolve_pct=_resolve_near_high_pct,
         label="Near-high ratio",
-        aria_noun="Stock breakouts within 5% of high ratio",
+        aria_noun="Priced scan batch within 5% of high ratio",
         width=width,
         height=height,
         pad=pad,
@@ -50502,14 +50533,12 @@ def load_desk_snapshot(
         sum(crypto_changes) / len(crypto_changes) if crypto_changes else None
     )
     crypto_big = sum(1 for c in crypto_changes if abs(c) >= 4.0)
-    stock_near = sum(
-        1
-        for r in stock_raw_all
-        if (pct := _coerce_desk_signed_pct(r.get("pct_from_high"))) is not None
-        and pct <= 5.0
+    from stock_checker.market_scanner import stock_near_high
+
+    stock_near_breakouts = sum(
+        1 for r in stock_raw_all if stock_near_high(r.get("pct_from_high"))
     )
     crypto_mover_pct = crypto_mover_ratio_pct(crypto_big, len(crypto_raw_all))
-    near_high_pct = near_high_ratio_pct(stock_near, len(stock_raw_all))
     crypto_advance_pct = crypto_advance_ratio_pct(crypto_up, len(crypto_raw_all))
     stock_pulse = opportunities.get("stock_scan_pulse") or {}
     if not isinstance(stock_pulse, dict):
@@ -50519,6 +50548,16 @@ def load_desk_snapshot(
     stock_scan_up = _breadth_count(stock_pulse.get("stock_scan_up"))
     stock_scan_down = _breadth_count(stock_pulse.get("stock_scan_down"))
     stock_scan_flat = _breadth_count(stock_pulse.get("stock_scan_flat"))
+    stamped_near = stock_pulse.get("stock_scan_near_high")
+    if stamped_near is not None and not isinstance(stamped_near, bool):
+        stock_near = _breadth_count(stamped_near)
+    else:
+        # Older archives omit the batch stamp — breakout near-highs over
+        # priced n, never ``pct <= 5`` of the already-filtered sleeve.
+        stock_near = stock_near_breakouts
+    near_high_pct = near_high_ratio_pct(
+        stock_near, near_high_ratio_denom(stock_scan_n, len(stock_raw_all))
+    )
     stock_scan_us = _breadth_count(stock_pulse.get("stock_scan_us"))
     stock_scan_xetra = _breadth_count(stock_pulse.get("stock_scan_xetra"))
     from stock_checker.promote_ab import _coerce_window_count
@@ -50588,6 +50627,7 @@ def load_desk_snapshot(
         "stock_scan_up": stock_scan_up,
         "stock_scan_down": stock_scan_down,
         "stock_scan_flat": stock_scan_flat,
+        "stock_scan_near_high": stock_near,
         "stock_scan_us": stock_scan_us,
         "stock_scan_xetra": stock_scan_xetra,
         "stock_scan_batch": stock_scan_batch,
