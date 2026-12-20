@@ -16,7 +16,7 @@ Screens (inspired by xang1234/stock-screener’s Daily / Scan / Breadth / Ops fl
 |------|--------|
 | `/desk` | Overview — equity + top holdings + scan pulse (full ranked recs + crypto leaders + stock breakouts + full listed-fund sleeve) |
 | `/desk/charts` | D3 charts — equity, allocation, since-buy paths, relative prices (holdings plus the full scan breakout, crypto, and listed-fund sleeves) |
-| `/desk/screener` | Recommendations, crypto leaders, the full stock-breakout sleeve, listed funds |
+| `/desk/screener` | Recommendations, crypto leaders, the full stock-breakout sleeve, listed funds; coverage speaks live scan size beside the ever-scanned cache |
 | `/desk/breadth` | Session, exposure, allocation; Scan log lists the listed-fund sleeve |
 | `/desk/book` | Full holdings + fills |
 | `/desk/ideas` | Scanner picks + crypto-leaders sleeve + stock-breakout sleeve + listed-fund sleeve + GitHub quiet tips (cached commit subject when a skip blanked `tip_message`) + the full watched-repo list |

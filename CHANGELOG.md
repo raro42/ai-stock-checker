@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Screener, Breadth, and Ops speak live paper-scan size (curated US/Xetra/funds plus BTC/ETH) beside the historical ever-scanned cache. A leftover cache of altcoins or dropped listings such as `OR.PA` no longer reads as “1796 symbols tracked.”
 - Paper scan and buys stay on US shares, Xetra `.DE`, and the curated fund list. Euronext names such as `OR.PA` no longer sit on stock breakouts or ranked recs, and a blank-exchange `.PA` row is not treated as a US listing.
 - Ideas Quiet notes speak the cached commit subject when a cadence skip left `tip_message` blank, and list every quiet tip. A first-six clip no longer hides later watched repos, and a skip-path digest no longer claims “no tip messages yet” while Watched repos already named last-commit dates.
 - Ideas Watched repos lists every GitHub-watch digest row. A first-twelve clip no longer hides later names such as `RyanJHamby/stock-screener` while the Ideas meter already said 15 repos.

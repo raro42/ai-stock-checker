@@ -50634,6 +50634,23 @@ def load_desk_snapshot(
         )
 
     scanned_count = len(scanned) if isinstance(scanned, dict) else 0
+    from stock_checker.stock_universe_manager import (
+        count_live_paper_scan_names,
+        format_scan_coverage_line,
+    )
+
+    universe_path = root / "stock_universe.json"
+    universe_present = universe_path.is_file()
+    live_scan_count = (
+        count_live_paper_scan_names(_load_json(universe_path, {}))
+        if universe_present
+        else None
+    )
+    scan_coverage_line = format_scan_coverage_line(
+        live_scan_count,
+        scanned_count,
+        universe_present=universe_present,
+    )
     hist_scanned = (
         scan_history.get("scanned") if isinstance(scan_history, dict) else {}
     )
@@ -51512,6 +51529,8 @@ def load_desk_snapshot(
         "archive_pin_lean_warn": bool(archive_res.get("pin_lean_warn")),
         "archive_pin_warn": bool(archive_res.get("warn")),
         "scanned_symbols": scanned_count,
+        "live_scan_symbols": live_scan_count,
+        "scan_coverage_line": scan_coverage_line,
         "scan_history_symbols": len(hist_scanned) if isinstance(hist_scanned, dict) else 0,
         "last_full_cycle": last_full or "",
         "watchdog": watchdog,

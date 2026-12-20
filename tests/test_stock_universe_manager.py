@@ -5,6 +5,8 @@ from pathlib import Path
 
 from stock_checker.stock_universe_manager import (
     StockUniverseManager,
+    count_live_paper_scan_names,
+    format_scan_coverage_line,
     listing_venue,
 )
 
@@ -351,6 +353,41 @@ def test_discover_yahoo_movers_partial_skips_prune(tmp_path: Path, monkeypatch):
     assert meta["last_yahoo_prune_skipped"] is True
     assert meta["last_yahoo_screens_ok"] == 2
     assert meta["last_yahoo_screens_failed"] == 1
+
+
+def test_live_scan_count_skips_off_venue_and_adds_majors() -> None:
+    """Leftover Euronext rows are not live paper scan names."""
+    assert count_live_paper_scan_names(None) is None
+    assert count_live_paper_scan_names({}) is None
+    assert (
+        count_live_paper_scan_names(
+            {
+                "stocks": {
+                    "AAPL": {"sector": "technology"},
+                    "SAP.DE": {"sector": "technology"},
+                    "SPY": {"sector": "etf"},
+                    "OR.PA": {"sector": "luxury"},
+                    "BRK.B": {"sector": "finance"},
+                }
+            }
+        )
+        == 6
+    )
+
+
+def test_scan_coverage_line_speaks_live_beside_ever_scanned() -> None:
+    """Historical altcoin cache must not read as the live paper universe."""
+    assert format_scan_coverage_line(236, 1796) == "236 live scan · 1796 ever scanned"
+    assert format_scan_coverage_line(236, 236) == "236 live scan"
+    assert format_scan_coverage_line(236, 0) == "236 live scan"
+    assert format_scan_coverage_line(None, 1796) == "universe missing · 1796 ever scanned"
+    assert format_scan_coverage_line(None, 0) == "universe missing"
+    assert (
+        format_scan_coverage_line(None, 1796, universe_present=True)
+        == "universe unreadable · 1796 ever scanned"
+    )
+    assert format_scan_coverage_line(True, 1796) == "universe missing · 1796 ever scanned"
+    assert format_scan_coverage_line(236, True) == "236 live scan"
 
 
 def test_listing_venue_mic_lite_us_vs_xetra():

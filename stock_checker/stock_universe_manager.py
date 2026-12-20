@@ -88,6 +88,47 @@ def _coerce_yahoo_max_new(
     return n
 
 
+def count_live_paper_scan_names(universe: object) -> int | None:
+    """Live paper scan names: curated US/Xetra/funds plus BTC/ETH.
+
+    ``None`` when the universe payload has no stocks map — missing is not a
+    quiet zero. Off-venue leftovers such as ``OR.PA`` do not count.
+    """
+    if not isinstance(universe, dict):
+        return None
+    stocks = universe.get("stocks")
+    if not isinstance(stocks, dict):
+        return None
+    from stock_checker.crypto_policy import LIVE_CRYPTO_SYMBOLS
+
+    equity_n = sum(1 for symbol in stocks if is_paper_equity_symbol(str(symbol)))
+    return equity_n + len(LIVE_CRYPTO_SYMBOLS)
+
+
+def format_scan_coverage_line(
+    live_n: object, ever_n: object, *, universe_present: bool = False
+) -> str:
+    """Speak live scan size beside the historical ever-scanned cache.
+
+    A leftover cache of altcoins / dropped names is not the live universe.
+    Bool counts stay silent rather than inventing ``True→1``.
+    """
+    live = live_n if isinstance(live_n, int) and not isinstance(live_n, bool) else None
+    ever = ever_n if isinstance(ever_n, int) and not isinstance(ever_n, bool) else 0
+    if ever < 0:
+        ever = 0
+    if live is None:
+        gap = "universe unreadable" if universe_present else "universe missing"
+        if ever:
+            return f"{gap} · {ever} ever scanned"
+        return gap
+    if live < 0:
+        live = 0
+    if ever and ever != live:
+        return f"{live} live scan · {ever} ever scanned"
+    return f"{live} live scan"
+
+
 def listing_venue(symbol: str, exchange: str = "") -> str:
     """Normalize listing to US / XETR / other (MIC-lite).
 

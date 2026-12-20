@@ -42,7 +42,7 @@ Seven screens. One chrome. Local D3 — no CDN roulette.
 |--------|-----|
 | **Overview** | Equity, unrealized %, top holdings, scan pulse full ranked recs + crypto leaders + stock breakouts + the full listed-fund sleeve |
 | **Charts** | Book path, allocation, since-buy, relative prices (holdings plus the full scan breakout, crypto, and listed-fund sleeves) |
-| **Screener** | Ranked paper candidates from the latest scan (recs, crypto, the full stock-breakout sleeve, listed funds). Scan log text reports list the same fund sleeve |
+| **Screener** | Ranked paper candidates from the latest scan (recs, crypto, the full stock-breakout sleeve, listed funds). Coverage speaks live universe size beside the historical ever-scanned cache. Scan log text reports list the same fund sleeve |
 | **Breadth** | Session exposure + scan pulse (A/D on leaders) |
 | **Book** | Holdings with dated paths since your buy; Scan/List marks include the listed-fund sleeve |
 | **Ideas** | Scanner picks + crypto-leaders sleeve + stock-breakout sleeve + listed-fund sleeve + GitHub quiet tips + the full watched-repo list |

@@ -362,6 +362,67 @@ def test_ideas_and_overview_list_listed_funds(tmp_path: Path, monkeypatch) -> No
     assert "quiet empty fund day" in ideas_miss.text
 
 
+def test_desk_scan_coverage_speaks_live_universe_not_cache(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """A leftover ever-scanned cache is not the live paper universe."""
+    data = tmp_path
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 10000,
+                "holdings": {},
+                "avg_buy_price": {},
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "stock_universe.json").write_text(
+        json.dumps(
+            {
+                "stocks": {
+                    "AAPL": {"sector": "technology"},
+                    "SAP.DE": {"sector": "technology"},
+                    "SPY": {"sector": "etf"},
+                    "OR.PA": {"sector": "luxury"},
+                }
+            }
+        )
+    )
+    (data / "scanned_symbols.json").write_text(
+        json.dumps(
+            {
+                "AAPL": {"source": "paper"},
+                "BTC-USD": {"source": "crypto"},
+                "SOL-USD": {"source": "crypto"},
+                "OR.PA": {"source": "paper"},
+            }
+        )
+    )
+    snap = load_desk_snapshot(data, live_marks=False)
+    assert snap["live_scan_symbols"] == 5
+    assert snap["scanned_symbols"] == 4
+    assert snap["scan_coverage_line"] == "5 live scan · 4 ever scanned"
+
+    from openbb_backend import main as backend
+    from starlette.testclient import TestClient
+
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    client = TestClient(backend.app)
+    screener = client.get("/desk/screener")
+    ops = client.get("/desk/ops")
+    breadth = client.get("/desk/breadth")
+    assert screener.status_code == 200
+    assert ops.status_code == 200
+    assert breadth.status_code == 200
+    for page in (screener, ops, breadth):
+        assert "5 live scan · 4 ever scanned" in page.text
+        assert "4 symbols tracked" not in page.text
+        assert "Tracked symbols 4" not in page.text
+
+
 def test_overview_lists_held_fund_past_first_three(
     tmp_path: Path, monkeypatch
 ) -> None:
