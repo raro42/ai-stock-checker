@@ -7,9 +7,13 @@ from stock_checker.stock_universe_manager import (
     StockUniverseManager,
     count_live_paper_scan_names,
     count_stock_cycle_progress,
+    coverage_in_report,
     format_scan_coverage_line,
     format_scan_cycle_line,
+    join_scan_coverage_line,
     listing_venue,
+    pulse_coverage_backfill,
+    scan_coverage_backfill_line,
 )
 
 
@@ -425,6 +429,35 @@ def test_scan_cycle_line_speaks_denominator_not_bare_history() -> None:
         format_scan_cycle_line(0, 227, history_ok=False, history_present=False)
         == "cycle missing · 227 cycle stocks"
     )
+
+
+def test_scan_report_coverage_backfill_does_not_invent_cycle() -> None:
+    """Older archives can speak this-pass size without today's cycle stamp."""
+    assert (
+        join_scan_coverage_line(
+            "236 live scan · 1796 ever scanned",
+            "cycle 200/227 stocks · 27 unscanned · this pass 100",
+        )
+        == "236 live scan · 1796 ever scanned · cycle 200/227 stocks · 27 unscanned · this pass 100"
+    )
+    assert join_scan_coverage_line("universe missing", "universe missing") == (
+        "universe missing"
+    )
+    assert join_scan_coverage_line(True, "cycle 1/2 stocks") == "cycle 1/2 stocks"
+    assert pulse_coverage_backfill({"stock_scan_batch": 100, "stock_scan_n": 99}) == (
+        "this pass 100 · 99/100 priced"
+    )
+    assert pulse_coverage_backfill({"stock_scan_batch": True, "stock_scan_n": 99}) == ""
+    assert (
+        scan_coverage_backfill_line(
+            {"stock_scan_pulse": {"stock_scan_batch": 100, "stock_scan_n": 99}}
+        )
+        == "this pass 100 · 99/100 priced"
+    )
+    assert scan_coverage_backfill_line({}) == "scan coverage missing"
+    assert coverage_in_report("Coverage: this pass 100")
+    assert not coverage_in_report("Total Stock Breakouts: 10")
+    assert not coverage_in_report(True)
 
 
 def test_scan_batch_finishes_leftovers_before_cycle_wrap(tmp_path: Path) -> None:

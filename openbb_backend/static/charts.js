@@ -1417,6 +1417,37 @@
     );
   }
 
+  function renderScanCoverage(payload) {
+    var lineText =
+      payload && typeof payload.scan_report_coverage === "string"
+        ? payload.scan_report_coverage
+        : "";
+    if (!lineText) {
+      var cov =
+        payload && typeof payload.scan_coverage_line === "string"
+          ? payload.scan_coverage_line
+          : "";
+      var cyc =
+        payload && typeof payload.scan_cycle_line === "string"
+          ? payload.scan_cycle_line
+          : "";
+      lineText = cov;
+      if (
+        cyc &&
+        cyc !== "universe missing" &&
+        cyc !== "universe unreadable" &&
+        lineText.indexOf(cyc) === -1
+      ) {
+        lineText = lineText ? lineText + " · " + cyc : cyc;
+      }
+    }
+    if (!lineText) return;
+    var p = document.createElement("p");
+    p.className = "sub scan-coverage";
+    p.textContent = lineText;
+    root.appendChild(p);
+  }
+
   function renderScanFreshness(payload) {
     var fresh = payload && payload.scan_freshness;
     if (!fresh || !fresh.ready) return;
@@ -4513,6 +4544,7 @@
     root.innerHTML = "";
     glanceMount = null;
     renderScanFreshness(payload);
+    renderScanCoverage(payload);
     renderScreenerCountsGlance(payload);
     renderPretradeGlance(payload);
     renderNextBuyGlance(payload);

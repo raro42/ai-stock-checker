@@ -1370,6 +1370,25 @@ class MarketScanner:
 
         lines.append(listed_funds_summary_line(results))
         lines.append(f"  Total Recommendations: {len(results['recommendations'])}")
+        from stock_checker.stock_universe_manager import (
+            coverage_in_report,
+            join_scan_coverage_line,
+            scan_coverage_backfill_line,
+        )
+
+        coverage = results.get("scan_report_coverage")
+        if not (isinstance(coverage, str) and coverage.strip()):
+            coverage = join_scan_coverage_line(
+                results.get("scan_coverage_line"), results.get("scan_cycle_line")
+            )
+        if not (isinstance(coverage, str) and coverage.strip()):
+            coverage = scan_coverage_backfill_line(results)
+        if isinstance(coverage, str) and coverage.strip() and coverage_in_report(
+            coverage
+        ):
+            lines.append(f"  Coverage: {coverage.strip()}")
+        elif isinstance(coverage, str) and coverage.strip() == "scan coverage missing":
+            lines.append("  Coverage: scan coverage missing")
         lines.append("")
         
         # Top Recommendations
@@ -1487,6 +1506,24 @@ class MarketScanner:
             publish_at = publish_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
             if isinstance(results, dict):
                 results["scan_time"] = publish_at
+                data_dir_stamp = getattr(self, "data_dir", None) or data_dir
+                try:
+                    from stock_checker.stock_universe_manager import (
+                        scan_coverage_from_data_dir,
+                    )
+
+                    pack = scan_coverage_from_data_dir(
+                        data_dir_stamp, pulse=results.get("stock_scan_pulse")
+                    )
+                    results["scan_coverage_line"] = pack.get("scan_coverage_line")
+                    results["scan_cycle_line"] = pack.get("scan_cycle_line")
+                    results["scan_report_coverage"] = pack.get(
+                        "scan_report_coverage"
+                    )
+                except (OSError, TypeError, ValueError):
+                    results.setdefault(
+                        "scan_report_coverage", "scan coverage missing"
+                    )
             date_str = publish_dt.strftime("%Y%m%d")
             time_str = publish_dt.strftime("%H%M%S")
 

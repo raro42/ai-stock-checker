@@ -10,6 +10,7 @@
   <h1>Holdings &amp; fills</h1>
   <p class="lede">Full paper ledger — each holding shows price since your buy (rebased to avg cost = 100), with the hold window dated under the path. No forecast lines.</p>
   {{ scan_freshness(snap) }}
+  <p class="sub">{{ snap.scan_coverage_line }}{% if snap.scan_cycle_line and snap.scan_cycle_line not in ("universe missing", "universe unreadable") %} · {{ snap.scan_cycle_line }}{% endif %}</p>
   <p class="marks">{{ snap.mark_note }}</p>
   {{ ledger_health_glance(
     snap,

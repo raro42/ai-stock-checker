@@ -41,10 +41,10 @@ Seven screens. One chrome. Local D3 — no CDN roulette.
 | Screen | Job |
 |--------|-----|
 | **Overview** | Equity, unrealized %, top holdings, scan pulse full ranked recs + crypto leaders + stock breakouts + the full listed-fund sleeve. Coverage speaks live scan size, rotating stock-cycle progress, and `this pass N` when that batch is not the whole cycle |
-| **Charts** | Book path, allocation, since-buy, relative prices (holdings plus the full scan breakout, crypto, and listed-fund sleeves) |
-| **Screener** | Ranked paper candidates from the latest scan (recs, crypto, the full stock-breakout sleeve, listed funds). Coverage speaks live universe size beside the historical ever-scanned cache, plus rotating stock-cycle progress (`N/M stocks`) and `this pass N` when that batch is not the whole cycle. Scan log text reports list the same fund sleeve |
+| **Charts** | Book path, allocation, since-buy, relative prices (holdings plus the full scan breakout, crypto, and listed-fund sleeves). Coverage speaks the same live scan / cycle / this-pass line as Overview |
+| **Screener** | Ranked paper candidates from the latest scan (recs, crypto, the full stock-breakout sleeve, listed funds). Coverage speaks live universe size beside the historical ever-scanned cache, plus rotating stock-cycle progress (`N/M stocks`) and `this pass N` when that batch is not the whole cycle. Scan log text reports list the same fund sleeve and stamp that coverage line; older logs backfill `this pass N` from the day's pulse without inventing today's cycle |
 | **Breadth** | Session exposure + scan pulse (A/D on leaders). When a pass prices fewer names than it asked, the pulse speaks `N/M priced`. Cycle progress stays beside last full-cycle wrap and this-pass batch size; leftover names finish before that wrap |
-| **Book** | Holdings with dated paths since your buy; Scan/List marks include the listed-fund sleeve |
+| **Book** | Holdings with dated paths since your buy; Scan/List marks include the listed-fund sleeve. Coverage speaks the same live scan / cycle / this-pass line as Overview |
 | **Ideas** | Scanner picks + crypto-leaders sleeve + stock-breakout sleeve + listed-fund sleeve + GitHub quiet tips + the full watched-repo list. Coverage speaks the same live scan / cycle / this-pass line as Overview |
 | **Ops** | Runtime knobs, gates, watchdog honesty, live logs from `data/`. Last full-cycle wrap stays distinct from current cycle progress and this-pass batch size |
 

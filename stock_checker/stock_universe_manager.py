@@ -223,6 +223,156 @@ def format_scan_coverage_line(
     return f"{live} live scan"
 
 
+def join_scan_coverage_line(coverage_line: object, cycle_line: object) -> str:
+    """Join live-scan size with cycle progress the way Screener already does."""
+    if isinstance(coverage_line, bool) or isinstance(cycle_line, bool):
+        coverage_line = "" if isinstance(coverage_line, bool) else coverage_line
+        cycle_line = "" if isinstance(cycle_line, bool) else cycle_line
+    cov = str(coverage_line or "").strip()
+    cyc = str(cycle_line or "").strip()
+    if not cov:
+        return cyc
+    if cyc and cyc not in ("universe missing", "universe unreadable") and cyc not in cov:
+        return f"{cov} · {cyc}"
+    return cov
+
+
+def coverage_in_report(text: object) -> bool:
+    """True when a human scan report already names live scan or this-pass size."""
+    if isinstance(text, bool) or text is None:
+        return False
+    blob = str(text)
+    return "live scan" in blob or "this pass " in blob or "scan coverage missing" in blob
+
+
+def pulse_coverage_backfill(pulse: object) -> str:
+    """Speak this-pass / priced from a day's pulse without inventing cycle."""
+    if not isinstance(pulse, dict):
+        return ""
+    batch = pulse.get("stock_scan_batch")
+    priced = pulse.get("stock_scan_n")
+    batch_n = (
+        batch
+        if isinstance(batch, int) and not isinstance(batch, bool) and batch >= 0
+        else None
+    )
+    priced_n = (
+        priced
+        if isinstance(priced, int) and not isinstance(priced, bool) and priced >= 0
+        else None
+    )
+    if batch_n is None:
+        return ""
+    line = f"this pass {batch_n}"
+    if priced_n is not None and priced_n != batch_n:
+        return f"{line} · {priced_n}/{batch_n} priced"
+    return line
+
+
+def scan_coverage_backfill_line(doc: object) -> str:
+    """Coverage for an older report: stamped line, else pulse, else missing."""
+    if not isinstance(doc, dict):
+        return "scan coverage missing"
+    stamped = doc.get("scan_report_coverage")
+    if isinstance(stamped, str) and stamped.strip() and not isinstance(stamped, bool):
+        return stamped.strip()
+    joined = join_scan_coverage_line(
+        doc.get("scan_coverage_line"), doc.get("scan_cycle_line")
+    )
+    if joined:
+        return joined
+    pulse_line = pulse_coverage_backfill(doc.get("stock_scan_pulse"))
+    if pulse_line:
+        return pulse_line
+    return "scan coverage missing"
+
+
+def _read_json_object(path: Path) -> tuple[dict, str]:
+    if not path.is_file():
+        return {}, "missing"
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return {}, "damaged"
+    if not isinstance(doc, dict):
+        return {}, "damaged"
+    return doc, "ok"
+
+
+def build_scan_coverage_pack(
+    universe: object,
+    scan_history: object,
+    scanned_symbols: object,
+    pulse: object = None,
+    *,
+    universe_present: bool = False,
+    history_present: bool = False,
+    history_ok: bool = True,
+) -> dict:
+    """Stamp live scan size + cycle progress for desk, Charts, and scan reports."""
+    live = count_live_paper_scan_names(universe) if universe_present else None
+    if universe_present and live is None:
+        live = None
+    ever = (
+        len(scanned_symbols)
+        if isinstance(scanned_symbols, dict)
+        else 0
+    )
+    coverage = format_scan_coverage_line(
+        live, ever, universe_present=universe_present
+    )
+    cycle_scanned, cycle_total = (
+        count_stock_cycle_progress(universe, scan_history)
+        if universe_present
+        else (None, None)
+    )
+    batch_n = None
+    if isinstance(pulse, dict):
+        batch_n = pulse.get("stock_scan_batch")
+    cycle = format_scan_cycle_line(
+        cycle_scanned,
+        cycle_total,
+        universe_present=universe_present,
+        history_present=history_present,
+        history_ok=history_ok,
+        batch_n=batch_n,
+    )
+    return {
+        "scan_coverage_line": coverage,
+        "scan_cycle_line": cycle,
+        "scan_report_coverage": join_scan_coverage_line(coverage, cycle),
+        "live_scan_symbols": live,
+        "scanned_symbols": ever,
+        "scan_cycle_scanned": cycle_scanned,
+        "scan_cycle_total": cycle_total,
+    }
+
+
+def scan_coverage_from_data_dir(
+    data_dir: object, pulse: object = None
+) -> dict:
+    """Load universe / cycle / ever-scanned files and stamp coverage."""
+    root = Path(str(data_dir or "."))
+    universe, universe_state = _read_json_object(root / "stock_universe.json")
+    history, history_state = _read_json_object(root / "stock_scan_history.json")
+    scanned, scanned_state = _read_json_object(root / "scanned_symbols.json")
+    if pulse is None:
+        latest, latest_state = _read_json_object(
+            root / "archive" / "opportunities_latest.json"
+        )
+        if latest_state == "ok":
+            pulse = latest.get("stock_scan_pulse")
+    return build_scan_coverage_pack(
+        universe if universe_state == "ok" else {},
+        history if history_state == "ok" else {},
+        scanned if scanned_state == "ok" else {},
+        pulse,
+        universe_present=universe_state != "missing",
+        history_present=history_state != "missing",
+        history_ok=history_state == "ok",
+    )
+
+
 def listing_venue(symbol: str, exchange: str = "") -> str:
     """Normalize listing to US / XETR / other (MIC-lite).
 

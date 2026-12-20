@@ -4706,6 +4706,13 @@ def load_chart_payload(
         concentration_glance, listed_fund_overlap_glance
     )
 
+    from stock_checker.stock_universe_manager import scan_coverage_from_data_dir
+
+    coverage_pack = scan_coverage_from_data_dir(
+        root,
+        pulse=opp.get("stock_scan_pulse") if isinstance(opp, dict) else None,
+    )
+
     allocation_rows = build_allocation(root, account=aid)
     allocation_open, allocation_open_pct = allocation_open_pnl_pair(
         allocation_rows
@@ -4741,6 +4748,11 @@ def load_chart_payload(
         # Screener Total chip already splits weight_core / weight_lean.
         # Charts had no list-count strip, so junk/dup/incomplete stayed off-page.
         "screener_counts": build_screener_opportunity_counts(opp),
+        "scan_coverage_line": str(coverage_pack.get("scan_coverage_line") or ""),
+        "scan_cycle_line": str(coverage_pack.get("scan_cycle_line") or ""),
+        "scan_report_coverage": str(
+            coverage_pack.get("scan_report_coverage") or ""
+        ),
         "scan_freshness": build_scan_freshness(
             scan_time,
             archive_pin=str(archive_res.get("pin") or ""),

@@ -422,7 +422,16 @@ def test_desk_scan_coverage_speaks_live_universe_not_cache(
         json.dumps(
             {
                 "scan_time": "2026-12-20T09:33:30Z",
-                "recommendations": [],
+                "recommendations": [
+                    {
+                        "rank": 1,
+                        "symbol": "AAPL",
+                        "asset_class": "stock",
+                        "strategy": "breakout",
+                        "score": 38.5,
+                        "reasoning": "breakout",
+                    }
+                ],
                 "crypto_leaders": [],
                 "stock_breakouts": [],
                 "listed_funds": [],
@@ -439,10 +448,31 @@ def test_desk_scan_coverage_speaks_live_universe_not_cache(
     snap_pass = load_desk_snapshot(data, live_marks=False)
     assert snap_pass["scan_cycle_line"] == "cycle 1/2 stocks · 1 unscanned · this pass 1"
 
+    (arch / "opportunities_20261220_093330.json").write_text(
+        (arch / "opportunities_latest.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    (arch / "opportunities_20261220_093330.txt").write_text(
+        "PRE-MARKET OPPORTUNITY LIST\n"
+        "SUMMARY:\n"
+        "  Total Crypto Leaders: 0\n"
+        "  Total Stock Breakouts: 0\n"
+        "  Total Listed Funds: 0\n"
+        "  Total Recommendations: 1\n"
+        "AAPL\n"
+        "End of Report\n",
+        encoding="utf-8",
+    )
+    (arch / "opportunities_latest.txt").write_text(
+        (arch / "opportunities_20261220_093330.txt").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+
     from openbb_backend import main as backend
     from starlette.testclient import TestClient
 
     monkeypatch.setattr(backend, "DATA_DIR", data)
+    monkeypatch.setattr(backend, "API_KEY", "")
     monkeypatch.setenv("DESK_LIVE_MARKS", "0")
     client = TestClient(backend.app)
     screener = client.get("/desk/screener")
@@ -450,17 +480,32 @@ def test_desk_scan_coverage_speaks_live_universe_not_cache(
     breadth = client.get("/desk/breadth")
     overview = client.get("/desk")
     ideas = client.get("/desk/ideas")
+    book = client.get("/desk/book")
+    scan_log = client.get("/desk/scan-log/2026-12-20")
+    charts = client.get("/desk/api/charts")
     assert screener.status_code == 200
     assert ops.status_code == 200
     assert breadth.status_code == 200
     assert overview.status_code == 200
     assert ideas.status_code == 200
-    for page in (screener, ops, breadth, overview, ideas):
+    assert book.status_code == 200
+    assert scan_log.status_code == 200
+    assert charts.status_code == 200
+    for page in (screener, ops, breadth, overview, ideas, book):
         assert "5 live scan · 4 ever scanned" in page.text
         assert "cycle 1/2 stocks · 1 unscanned · this pass 1" in page.text
         assert "4 symbols tracked" not in page.text
         assert "Tracked symbols 4" not in page.text
         assert "history covers" not in page.text
+    chart_payload = charts.json()
+    assert chart_payload["scan_report_coverage"] == (
+        "5 live scan · 4 ever scanned · cycle 1/2 stocks · 1 unscanned · this pass 1"
+    )
+    # Older txt omitted coverage; pulse backfill must not invent today's cycle
+    # onto a day report as if the archive had stamped it.
+    assert "this pass 1" in scan_log.text
+    md = backend.opportunities_markdown().body.decode()
+    assert "this pass 1" in md
     assert "Last full cycle" in ops.text
     assert "Scan cycle 2026-12-20T04:05:00" not in ops.text
 
@@ -881,6 +926,7 @@ def test_opportunities_report_lists_fund_sleeve() -> None:
     assert "Total Listed Funds: incomplete" in missing
     assert "coverage incomplete" in missing
     assert "quiet empty fund day" in missing
+    assert "Coverage: scan coverage missing" in missing
 
 
 def test_scan_log_and_markdown_list_funds_when_txt_omits_sleeve(

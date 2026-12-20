@@ -1194,8 +1194,23 @@ def desk_scan_log(request: Request, day: str):
     if len(body) > 200_000:
         body = body[:200_000] + "\n\n… truncated …\n"
     from stock_checker.listed_funds import listed_funds_in_report
+    from stock_checker.stock_universe_manager import (
+        coverage_in_report,
+        scan_coverage_backfill_line,
+    )
 
     fund_sleeve = scan_day_listed_funds(path.with_suffix(".json"))
+    json_doc, _json_meta = load_json_checked(path.with_suffix(".json"), {})
+    coverage_line = ""
+    if coverage_in_report(body):
+        for raw_line in body.splitlines():
+            if "Coverage:" in raw_line:
+                coverage_line = raw_line.split("Coverage:", 1)[1].strip()
+                break
+    if not coverage_line:
+        coverage_line = scan_coverage_backfill_line(
+            json_doc if isinstance(json_doc, dict) else {}
+        )
     account_id = _desk_account_id(request)
     snap = load_desk_snapshot(DATA_DIR, account=account_id)
     # Day-specific glance (not "latest") — StockBee-style drill-down, display only.
@@ -1259,6 +1274,7 @@ def desk_scan_log(request: Request, day: str):
                 else ""
             ),
             "body": body,
+            "coverage_line": coverage_line,
             "listed_funds": fund_sleeve.get("listed_funds") or [],
             "listed_funds_present": bool(fund_sleeve.get("listed_funds_present")),
             "report_has_listed_funds": listed_funds_in_report(body),
@@ -1916,9 +1932,22 @@ def _opportunities_markdown_body(
         extra = ""
         if isinstance(data, dict) and not listed_funds_in_report(raw):
             extra = listed_funds_report_block(data).strip()
+        from stock_checker.stock_universe_manager import (
+            coverage_in_report,
+            scan_coverage_backfill_line,
+        )
+
+        cov_extra = ""
+        if not coverage_in_report(raw):
+            cov_line = scan_coverage_backfill_line(data)
+            if cov_line:
+                cov_extra = f"Coverage: {cov_line}"
         clipped = raw[:body_cap]
-        if extra and len(clipped) + 2 + len(extra) <= body_cap:
-            body = clipped.rstrip() + "\n\n" + extra + "\n"
+        prefix = (cov_extra + "\n\n") if cov_extra else ""
+        if extra and len(prefix) + len(clipped) + 2 + len(extra) <= body_cap:
+            body = prefix + clipped.rstrip() + "\n\n" + extra + "\n"
+        elif prefix and len(prefix) + len(clipped) <= body_cap:
+            body = prefix + clipped
         else:
             body = clipped
         return _finish(body)
@@ -1932,7 +1961,14 @@ def _opportunities_markdown_body(
         cleaned = clean_opportunity_sleeves(data)
         if isinstance(cleaned, dict):
             data = cleaned
-        lines = ["# Latest opportunities", ""]
+        from stock_checker.stock_universe_manager import scan_coverage_backfill_line
+
+        lines = [
+            "# Latest opportunities",
+            "",
+            f"Coverage: {scan_coverage_backfill_line(data)}",
+            "",
+        ]
         shown = 0
         for key, _label in _OPPORTUNITY_MARKDOWN_SLEEVES:
             rows = data.get(key)
