@@ -269,6 +269,53 @@ def pulse_coverage_backfill(pulse: object) -> str:
     return line
 
 
+def inject_scan_coverage_into_report(body: object, coverage_line: object) -> str:
+    """Stamp Coverage into an older report body that omitted the scan size.
+
+    A scan-log header can already speak this-pass size while the copied
+    report still lists names with no denominator. Do not rewrite a body
+    that already has Coverage, and do not invent a line from a bool.
+    """
+    if isinstance(body, bool) or body is None:
+        return ""
+    text = str(body)
+    if isinstance(coverage_line, bool) or coverage_line is None:
+        return text
+    line = str(coverage_line).strip()
+    if not line or "Coverage:" in text:
+        return text
+    stamp = f"  Coverage: {line}"
+    lines = text.splitlines()
+    insert_at = None
+    last_summary = None
+    in_summary = False
+    for idx, raw_line in enumerate(lines):
+        stripped = raw_line.strip()
+        if stripped == "SUMMARY:":
+            in_summary = True
+            last_summary = idx
+            continue
+        if in_summary:
+            if not stripped:
+                continue
+            if stripped.startswith("="):
+                break
+            last_summary = idx
+    if last_summary is not None:
+        insert_at = last_summary + 1
+    else:
+        for idx, raw_line in enumerate(lines):
+            if raw_line.startswith("Session:") or raw_line.startswith("Generated:"):
+                insert_at = idx + 1
+    if insert_at is None:
+        return text
+    lines.insert(insert_at, stamp)
+    rebuilt = "\n".join(lines)
+    if text.endswith("\n") and not rebuilt.endswith("\n"):
+        rebuilt += "\n"
+    return rebuilt
+
+
 def scan_coverage_backfill_line(doc: object) -> str:
     """Coverage for an older report: stamped line, else pulse, else missing."""
     if not isinstance(doc, dict):

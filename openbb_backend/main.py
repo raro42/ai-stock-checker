@@ -1194,6 +1194,7 @@ def desk_scan_log(request: Request, day: str):
     from stock_checker.market_hours import honest_scan_report_body
     from stock_checker.stock_universe_manager import (
         coverage_in_report,
+        inject_scan_coverage_into_report,
         scan_coverage_backfill_line,
     )
 
@@ -1214,6 +1215,7 @@ def desk_scan_log(request: Request, day: str):
         coverage_line = scan_coverage_backfill_line(
             json_doc if isinstance(json_doc, dict) else {}
         )
+    body = inject_scan_coverage_into_report(body, coverage_line)
     account_id = _desk_account_id(request)
     snap = load_desk_snapshot(DATA_DIR, account=account_id)
     # Day-specific glance (not "latest") — StockBee-style drill-down, display only.
@@ -1937,23 +1939,20 @@ def _opportunities_markdown_body(
             extra = listed_funds_report_block(data).strip()
         from stock_checker.stock_universe_manager import (
             coverage_in_report,
+            inject_scan_coverage_into_report,
             scan_coverage_backfill_line,
         )
-
-        cov_extra = ""
-        if not coverage_in_report(raw):
-            cov_line = scan_coverage_backfill_line(data)
-            if cov_line:
-                cov_extra = f"Coverage: {cov_line}"
         from stock_checker.market_hours import honest_scan_report_body
 
         scan_clock = data.get("scan_time") if isinstance(data, dict) else None
-        clipped = honest_scan_report_body(raw, scan_time=scan_clock)[:body_cap]
-        prefix = (cov_extra + "\n\n") if cov_extra else ""
-        if extra and len(prefix) + len(clipped) + 2 + len(extra) <= body_cap:
-            body = prefix + clipped.rstrip() + "\n\n" + extra + "\n"
-        elif prefix and len(prefix) + len(clipped) <= body_cap:
-            body = prefix + clipped
+        clipped = honest_scan_report_body(raw, scan_time=scan_clock)
+        if not coverage_in_report(clipped):
+            clipped = inject_scan_coverage_into_report(
+                clipped, scan_coverage_backfill_line(data)
+            )
+        clipped = clipped[:body_cap]
+        if extra and len(clipped) + 2 + len(extra) <= body_cap:
+            body = clipped.rstrip() + "\n\n" + extra + "\n"
         else:
             body = clipped
         return _finish(body)

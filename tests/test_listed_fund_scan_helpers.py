@@ -504,8 +504,12 @@ def test_desk_scan_coverage_speaks_live_universe_not_cache(
     # Older txt omitted coverage; pulse backfill must not invent today's cycle
     # onto a day report as if the archive had stamped it.
     assert "this pass 1" in scan_log.text
+    log_pre = scan_log.text.split('<pre class="scan-log"', 1)[1].split("</pre>", 1)[0]
+    assert "Coverage: this pass 1" in log_pre
+    assert "cycle 1/2" not in log_pre
     md = backend.opportunities_markdown().body.decode()
-    assert "this pass 1" in md
+    assert "Coverage: this pass 1" in md
+    assert "cycle 1/2" not in md
     assert "Last full cycle" in ops.text
     assert "Scan cycle 2026-12-20T04:05:00" not in ops.text
 
@@ -1004,11 +1008,14 @@ def test_scan_log_and_markdown_list_funds_when_txt_omits_sleeve(
     assert "PRE-MARKET OPPORTUNITY LIST" not in log_page.text
     assert "PAPER SCAN OPPORTUNITY LIST" in log_page.text
     assert "Session: weekend · stocks paused · crypto live" in log_page.text
+    log_pre = log_page.text.split('<pre class="scan-log"', 1)[1].split("</pre>", 1)[0]
+    assert "Coverage: scan coverage missing" in log_pre
     md = backend.opportunities_markdown().body.decode()
     assert "LISTED FUNDS (ETF / metal ETC)" in md
     assert "SPY" in md
     assert "PRE-MARKET OPPORTUNITY LIST" not in md
     assert "Session: weekend · stocks paused · crypto live" in md
+    assert "Coverage: scan coverage missing" in md
 
     missing = dict(payload)
     del missing["listed_funds"]

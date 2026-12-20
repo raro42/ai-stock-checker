@@ -10,6 +10,7 @@ from stock_checker.stock_universe_manager import (
     coverage_in_report,
     format_scan_coverage_line,
     format_scan_cycle_line,
+    inject_scan_coverage_into_report,
     join_scan_coverage_line,
     listing_venue,
     pulse_coverage_backfill,
@@ -458,6 +459,29 @@ def test_scan_report_coverage_backfill_does_not_invent_cycle() -> None:
     assert coverage_in_report("Coverage: this pass 100")
     assert not coverage_in_report("Total Stock Breakouts: 10")
     assert not coverage_in_report(True)
+    older = (
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-19T23:43:35Z\n"
+        "Session: weekend · stocks paused · crypto live\n"
+        "SUMMARY:\n"
+        "  Total Crypto Leaders: 2\n"
+        "  Total Recommendations: 6\n"
+        "\n"
+        "TOP RECOMMENDATIONS\n"
+    )
+    stamped = inject_scan_coverage_into_report(
+        older, "this pass 100 · 99/100 priced"
+    )
+    assert "  Coverage: this pass 100 · 99/100 priced" in stamped
+    assert stamped.index("Total Recommendations") < stamped.index("Coverage:")
+    assert "cycle " not in stamped
+    assert inject_scan_coverage_into_report(stamped, "this pass 1") == stamped
+    assert inject_scan_coverage_into_report(older, True) == older
+    assert inject_scan_coverage_into_report(True, "this pass 1") == ""
+    assert (
+        inject_scan_coverage_into_report("# Twin body\nKEEPME\n", "this pass 1")
+        == "# Twin body\nKEEPME\n"
+    )
 
 
 def test_scan_batch_finishes_leftovers_before_cycle_wrap(tmp_path: Path) -> None:
