@@ -1521,6 +1521,51 @@ def test_chart_payload_breadth_glance_from_daily(tmp_path: Path, monkeypatch):
     assert glance["full_universe"] is False
 
 
+def test_chart_payload_breadth_glance_backfills_day_batch(tmp_path: Path, monkeypatch):
+    """Charts glance must not hide a no-price skip that daily history omitted."""
+    _seed(tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    archive = tmp_path / "archive"
+    archive.mkdir(parents=True, exist_ok=True)
+    (archive / "opportunities_20261219_234335.json").write_text(
+        json.dumps(
+            {
+                "stock_breakouts": [{"symbol": "ANT"}],
+                "stock_scan_pulse": {
+                    "stock_scan_n": 99,
+                    "stock_scan_batch": 100,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (archive / "opportunities_20261219_234335.txt").write_text(
+        "PAPER SCAN\n", encoding="utf-8"
+    )
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps(
+            [
+                {
+                    "day": "2026-12-19",
+                    "crypto_n": 2,
+                    "crypto_up": 2,
+                    "crypto_down": 0,
+                    "stock_scan_n": 99,
+                    "stock_scan_up": 80,
+                    "stock_scan_down": 19,
+                    "stock_within_5pct_high": 10,
+                    "stock_breakouts_n": 10,
+                }
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    glance = load_chart_payload(tmp_path)["breadth_glance"]
+    assert "99/100 priced" in glance["line"]
+
+
 def test_chart_last_bar_meta_fresh_aging_stale():
     """tradermonty #675 display-only: last daily close age band."""
     from datetime import datetime, timezone

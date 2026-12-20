@@ -3926,7 +3926,13 @@ def _scan_breadth_history_rows(data_dir: Path) -> list[dict[str, Any]]:
     rows = _load_json(data_dir / "scan_breadth_daily.json", [])
     if not isinstance(rows, list):
         return []
-    kept = [r for r in rows if isinstance(r, dict)]
+    from openbb_backend.desk import fill_history_stock_scan_batch
+
+    kept = [
+        fill_history_stock_scan_batch(data_dir, dict(r))
+        for r in rows
+        if isinstance(r, dict)
+    ]
     return _stamp_latest_scan_replay(data_dir, kept)
 
 def _book_risk_glance_from_portfolio(data_dir: Path, portfolio: dict[str, Any]) -> dict[str, Any]:

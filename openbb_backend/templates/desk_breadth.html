@@ -853,6 +853,9 @@
             {{ d.stock_scan_up|default(0) }}/{{ d.stock_scan_down|default(0) }}{% if d.stock_advance_pct is not none %}
             <span class="weight">({{ "%.0f"|format(d.stock_advance_pct) }}%)</span>
             {% endif %}
+            {% if d.stock_batch_priced_bit %}
+            <span class="weight"> · {{ d.stock_batch_priced_bit }}</span>
+            {% endif %}
             {% if d.stock_scan_flat_bit %}
             <span class="weight"> · {{ d.stock_scan_flat_bit }}</span>
             {% endif %}

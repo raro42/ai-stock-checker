@@ -45739,6 +45739,46 @@ def _breadth_count(value: object) -> int:
     return _window_count_or_zero(value)
 
 
+def stock_scan_batch_from_archive_json(path: Path) -> int | None:
+    """Batch size from a day's opportunities JSON twin. Bool/gap stay refused."""
+    from stock_checker.promote_ab import _coerce_window_count
+
+    twin = path if path.suffix == ".json" else path.with_suffix(".json")
+    doc, _meta = load_json_checked(twin, {})
+    if not isinstance(doc, dict):
+        return None
+    pulse = doc.get("stock_scan_pulse")
+    if not isinstance(pulse, dict):
+        return None
+    return _coerce_window_count(pulse.get("stock_scan_batch"))
+
+
+def fill_history_stock_scan_batch(
+    data_dir: Path, row: dict[str, Any]
+) -> dict[str, Any]:
+    """Keep a readable daily batch stamp; older rows borrow that day's archive.
+
+    Daily history started persisting ``stock_scan_batch`` after some days
+    already closed. A scan-log header can say ``99/100 priced`` while the
+    day glance still says ``of 99``. Do not invent today's batch onto a
+    historical row, and do not treat a bool stamp as a one-name batch.
+    """
+    from stock_checker.promote_ab import _coerce_window_count
+
+    stamped = _coerce_window_count(row.get("stock_scan_batch"))
+    if stamped is not None:
+        row["stock_scan_batch"] = stamped
+        return row
+    row.pop("stock_scan_batch", None)
+    archive = find_day_scan_archive(data_dir, str(row.get("day") or ""))
+    if archive is None:
+        return row
+    batch = stock_scan_batch_from_archive_json(archive)
+    if batch is not None:
+        row["stock_scan_batch"] = batch
+    return row
+
+
 def stock_scan_batch_priced_bit(priced: object, batch: object) -> str:
     """Speak ``N/M priced`` when the scan asked more names than A/D priced.
 
@@ -48519,6 +48559,10 @@ def _annotate_scan_history(
         row["near_high_pct"] = near_pct
         row["is_thrust"] = is_breadth_thrust_day(pct, near_pct)
         row["stock_scan_n_resolved"] = stock_n
+        fill_history_stock_scan_batch(data_dir, row)
+        row["stock_batch_priced_bit"] = stock_scan_batch_priced_bit(
+            stock_n, row.get("stock_scan_batch")
+        )
         row["stock_scan_flat_bit"] = breadth_ad_flat_bit(
             stock_up, stock_down, stock_n
         )
@@ -48569,6 +48613,7 @@ def scan_breadth_pulse_for_day(
     for row in rows:
         if isinstance(row, dict) and str(row.get("day") or "") == want:
             out = dict(row)
+            fill_history_stock_scan_batch(data_dir, out)
             meta = build_breadth_day_meta(out)
             out["meta_severity"] = str(meta.get("severity") or "")
             out["meta_tone"] = str(meta.get("tone") or "flat")

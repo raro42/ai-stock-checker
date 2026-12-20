@@ -3520,6 +3520,98 @@ def test_stock_scan_batch_priced_bit_speaks_only_when_batch_exceeds_priced():
     assert "/10 priced" not in missing["line"]
 
 
+def test_history_batch_backfill_speaks_priced_skip(tmp_path: Path):
+    """Older daily rows omitted batch size; the day archive still knows the skip."""
+    from openbb_backend.desk import (
+        _annotate_scan_history,
+        fill_history_stock_scan_batch,
+        stock_scan_batch_from_archive_json,
+    )
+
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    twin = archive / "opportunities_20261219_234335.json"
+    twin.write_text(
+        json.dumps(
+            {
+                "stock_breakouts": [{"symbol": "ANT"}],
+                "stock_scan_pulse": {
+                    "stock_scan_n": 99,
+                    "stock_scan_batch": 100,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (archive / "opportunities_20261219_234335.txt").write_text(
+        "PAPER SCAN\n", encoding="utf-8"
+    )
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps(
+            [
+                {
+                    "day": "2026-12-19",
+                    "scan_time": "2026-12-19T23:43:35Z",
+                    "crypto_n": 2,
+                    "crypto_up": 2,
+                    "crypto_down": 0,
+                    "stock_scan_n": 99,
+                    "stock_scan_up": 80,
+                    "stock_scan_down": 19,
+                    "stock_breakouts_n": 10,
+                    "stock_within_5pct_high": 10,
+                }
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    assert stock_scan_batch_from_archive_json(twin) == 100
+    bool_twin = archive / "bool.json"
+    bool_twin.write_text(
+        json.dumps({"stock_scan_pulse": {"stock_scan_batch": True}}),
+        encoding="utf-8",
+    )
+    assert stock_scan_batch_from_archive_json(bool_twin) is None
+    filled = fill_history_stock_scan_batch(
+        tmp_path, {"day": "2026-12-19", "stock_scan_n": 99}
+    )
+    assert filled["stock_scan_batch"] == 100
+    kept = fill_history_stock_scan_batch(
+        tmp_path,
+        {"day": "2026-12-19", "stock_scan_n": 99, "stock_scan_batch": 99},
+    )
+    assert kept["stock_scan_batch"] == 99
+    refused = fill_history_stock_scan_batch(
+        tmp_path,
+        {"day": "2026-12-18", "stock_scan_n": 99, "stock_scan_batch": True},
+    )
+    assert "stock_scan_batch" not in refused
+    pulse = scan_breadth_pulse_for_day(tmp_path, "2026-12-19")
+    assert pulse is not None
+    assert pulse["stock_scan_batch"] == 100
+    glance = build_breadth_glance(pulse)
+    assert "stock 80/19 (+61) of 99" in glance["line"]
+    assert "99/100 priced" in glance["line"]
+    rows = _annotate_scan_history(
+        tmp_path,
+        [
+            {
+                "day": "2026-12-19",
+                "scan_time": "2026-12-19T23:43:35Z",
+                "stock_scan_n": 99,
+                "stock_scan_up": 80,
+                "stock_scan_down": 19,
+            }
+        ],
+    )
+    assert rows[0]["stock_batch_priced_bit"] == "99/100 priced"
+    missing = fill_history_stock_scan_batch(
+        tmp_path, {"day": "2026-12-01", "stock_scan_n": 99}
+    )
+    assert "stock_scan_batch" not in missing
+
+
 def test_breadth_ad_flat_bit_speaks_only_when_up_down_miss_priced():
     """Unchanged names are not a quiet 79/20 of 100 — bool/gap/zero stay silent."""
     assert breadth_ad_flat_bit(79, 20, 100) == "flat 1"
