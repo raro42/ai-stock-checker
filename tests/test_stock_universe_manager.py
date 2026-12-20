@@ -416,6 +416,41 @@ def test_scan_cycle_line_speaks_denominator_not_bare_history() -> None:
     )
 
 
+def test_scan_batch_finishes_leftovers_before_cycle_wrap(tmp_path: Path) -> None:
+    """A short leftover batch is not a full cycle — weekend 27 < 100 must not skip."""
+    mgr = StockUniverseManager(data_dir=str(tmp_path))
+    names = [f"S{i}" for i in range(40)]
+    mgr.universe["stocks"] = {
+        name: {"sector": "test", "exchange": "US"} for name in names
+    }
+    recent = datetime.now().isoformat()
+    leftover = names[-27:]
+    mgr.scan_history["scanned"] = {name: recent for name in names[:-27]}
+    mgr.scan_history["last_full_cycle"] = "2026-12-20T05:12:29"
+    batch, reset = mgr.get_stocks_to_scan(limit=100, max_age_hours=48)
+    assert reset is False
+    assert set(batch) == set(leftover)
+    assert mgr.scan_history["last_full_cycle"] == "2026-12-20T05:12:29"
+    assert len(mgr.scan_history["scanned"]) == 13
+
+
+def test_scan_batch_wraps_only_when_cycle_is_fresh(tmp_path: Path) -> None:
+    """Reset after every cycle name was scanned inside the re-scan window."""
+    mgr = StockUniverseManager(data_dir=str(tmp_path))
+    names = [f"S{i}" for i in range(12)]
+    mgr.universe["stocks"] = {
+        name: {"sector": "test", "exchange": "US"} for name in names
+    }
+    recent = datetime.now().isoformat()
+    mgr.scan_history["scanned"] = {name: recent for name in names}
+    batch, reset = mgr.get_stocks_to_scan(limit=5, max_age_hours=24)
+    assert reset is True
+    assert len(batch) == 5
+    assert set(batch) <= set(names)
+    assert mgr.scan_history["scanned"] == {}
+    assert mgr.scan_history.get("last_full_cycle")
+
+
 def test_stock_cycle_progress_skips_funds_and_off_venue() -> None:
     universe = {
         "stocks": {

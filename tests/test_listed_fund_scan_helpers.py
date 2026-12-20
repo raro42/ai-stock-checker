@@ -434,6 +434,8 @@ def test_desk_scan_coverage_speaks_live_universe_not_cache(
         assert "4 symbols tracked" not in page.text
         assert "Tracked symbols 4" not in page.text
         assert "history covers" not in page.text
+    assert "Last full cycle" in ops.text
+    assert "Scan cycle 2026-12-20T04:05:00" not in ops.text
 
 
 def test_overview_lists_held_fund_past_first_three(

@@ -897,13 +897,8 @@ class StockUniverseManager:
         max_age_hours = _coerce_scan_max_age_hours(max_age_hours)
         cutoff_time = (datetime.now() - timedelta(hours=max_age_hours)).isoformat()
 
-        # Listed funds have their own sleeve — they are not stock-scan names
-        # (xang1234 d29437f: do not treat a fund as a stock breakout).
-        all_stocks = [
-            symbol
-            for symbol in self.universe["stocks"].keys()
-            if not is_listed_fund(symbol)
-        ]
+        # Cycle names match desk progress: paper equities minus listed funds.
+        all_stocks = stock_cycle_equity_names(self.universe) or []
 
         # Filter out recently scanned stocks
         unscanned = []
@@ -920,9 +915,10 @@ class StockUniverseManager:
         # Prioritize: unscanned first, then stale
         candidates = unscanned + stale
 
-        # If we've scanned everything recently, reset and start over
+        # Wrap only after every cycle name is fresh. A short leftover batch
+        # (weekend 27 < 100, weekday 27 < 30) is not a completed cycle.
         was_reset = False
-        if len(candidates) < limit:
+        if not candidates and all_stocks:
             print(f"🔄 Completed full market cycle! Scanned {len(all_stocks)} stocks")
             self.scan_history["last_full_cycle"] = datetime.now().isoformat()
             self.scan_history["scanned"] = {}
