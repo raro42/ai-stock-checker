@@ -808,6 +808,9 @@
             {{ d.crypto_up }}/{{ d.crypto_down }}{% if d.crypto_advance_pct is not none %}
             <span class="weight">({{ "%.0f"|format(d.crypto_advance_pct) }}%)</span>
             {% endif %}
+            {% if d.crypto_flat_bit %}
+            <span class="weight"> · {{ d.crypto_flat_bit }}</span>
+            {% endif %}
           </td>
           <td>{% if d.crypto_avg_chg is not none %}{{ "%+.1f"|format(d.crypto_avg_chg) }}%{% else %}<span class="meta" title="No readable 24h % that day">n/a</span>{% endif %}</td>
           <td>
@@ -849,6 +852,9 @@
             {% if d.stock_scan_n is defined and d.stock_scan_n %}
             {{ d.stock_scan_up|default(0) }}/{{ d.stock_scan_down|default(0) }}{% if d.stock_advance_pct is not none %}
             <span class="weight">({{ "%.0f"|format(d.stock_advance_pct) }}%)</span>
+            {% endif %}
+            {% if d.stock_scan_flat_bit %}
+            <span class="weight"> · {{ d.stock_scan_flat_bit }}</span>
             {% endif %}
             {% else %}
             —

@@ -1005,6 +1005,7 @@ def test_desk_breadth_stock_pulse_refuses_bool_counts(
     assert daily[-1]["stock_scan_n"] == 0
     assert daily[-1]["stock_scan_up"] == 0
     assert daily[-1]["stock_scan_down"] == 0
+    assert daily[-1]["stock_scan_flat"] == 0
 
 
 def test_desk_snapshot_refuses_invalid_holdings_cash(tmp_path: Path, monkeypatch):
@@ -3273,9 +3274,13 @@ def test_desk_html_screens(tmp_path: Path, monkeypatch):
     assert "breadth-glance" in overview.text
     assert "Full breadth" in overview.text
     assert "Scan-list estimate with priced counts" in overview.text
+    assert "stock 18/10" in overview.text
+    assert "flat 2" in overview.text
     breadth = client.get("/desk/breadth")
     assert "Scan pulse" in breadth.text
     assert "Crypto A/D" in breadth.text
+    assert "flat 2" in breadth.text
+    assert "Stock batch A/D 18/10 of 30 priced names this scan · flat 2" in breadth.text
     assert "Recent days" in breadth.text
     assert 'id="pulse-key"' in breadth.text
     assert "breadth-days-table" in breadth.text

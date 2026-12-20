@@ -7,6 +7,7 @@ from pathlib import Path
 from openbb_backend.desk import (
     BREADTH_GLANCE_COVERAGE,
     BREADTH_GLANCE_LINE_CHARS,
+    breadth_ad_flat_bit,
     stock_scan_batch_priced_bit,
     alone_density_pct,
     breadth_chop_fold_meta,
@@ -3442,7 +3443,7 @@ def test_breadth_glance_sums_nets_and_tone():
     assert g["tape_label"] == "split"
     assert g["tone"] == "down"  # +2 + −3 = −1
     assert "crypto 3/1 (+2) of 4 · adv 75%" in g["line"]
-    assert "stock 2/5 (-3) of 10 · adv 20%" in g["line"]
+    assert "stock 2/5 (-3) of 10 · flat 3 · adv 20%" in g["line"]
     assert "2 near-high (25%)" in g["line"]
     assert "1 ±4% (25%)" in g["line"]
     assert "thrust alone" in g["line"]
@@ -3496,6 +3497,53 @@ def test_stock_scan_batch_priced_bit_speaks_only_when_batch_exceeds_priced():
         }
     )
     assert "/10 priced" not in missing["line"]
+
+
+def test_breadth_ad_flat_bit_speaks_only_when_up_down_miss_priced():
+    """Unchanged names are not a quiet 79/20 of 100 — bool/gap/zero stay silent."""
+    assert breadth_ad_flat_bit(79, 20, 100) == "flat 1"
+    assert breadth_ad_flat_bit(6, 4, 10) == ""
+    assert breadth_ad_flat_bit(True, 20, 100) == ""
+    assert breadth_ad_flat_bit(79, False, 100) == ""
+    assert breadth_ad_flat_bit(79, 20, True) == ""
+    assert breadth_ad_flat_bit(79, 20, None) == ""
+    g = build_breadth_glance(
+        {
+            "crypto_n": 2,
+            "crypto_up": 0,
+            "crypto_down": 1,
+            "stock_scan_n": 100,
+            "stock_scan_up": 79,
+            "stock_scan_down": 20,
+        }
+    )
+    assert "crypto 0/1 (-1) of 2 · flat 1" in g["line"]
+    assert "stock 79/20 (+59) of 100 · flat 1" in g["line"]
+    quiet = build_breadth_glance(
+        {
+            "crypto_n": 2,
+            "crypto_up": 0,
+            "crypto_down": 2,
+            "stock_scan_n": 10,
+            "stock_scan_up": 6,
+            "stock_scan_down": 4,
+        }
+    )
+    assert "flat " not in quiet["line"]
+    inferred = build_breadth_glance(
+        {
+            "crypto_up": 0,
+            "crypto_down": 1,
+            "crypto_flat": 1,
+            "stock_scan_up": 6,
+            "stock_scan_down": 3,
+            "stock_scan_flat": 1,
+        }
+    )
+    assert inferred["crypto_n"] == 2
+    assert inferred["stock_n"] == 10
+    assert "crypto 0/1 (-1) of 2 · flat 1" in inferred["line"]
+    assert "stock 6/3 (+3) of 10 · flat 1" in inferred["line"]
 
 
 def test_breadth_glance_thrust_streak_from_history():

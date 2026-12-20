@@ -44372,6 +44372,9 @@ def _upsert_scan_breadth_daily(
         "stock_scan_n": _breadth_count(pulse.get("stock_scan_n")),
         "stock_scan_up": _breadth_count(pulse.get("stock_scan_up")),
         "stock_scan_down": _breadth_count(pulse.get("stock_scan_down")),
+        # Unchanged priced names sit in n but not in up/down.
+        "stock_scan_flat": _breadth_count(pulse.get("stock_scan_flat")),
+        "crypto_flat": _breadth_count(pulse.get("crypto_flat")),
         # xang1234 #860: US|Xetra among priced equities (keep-prior venue).
         "stock_scan_us": _breadth_count(pulse.get("stock_scan_us")),
         "stock_scan_xetra": _breadth_count(pulse.get("stock_scan_xetra")),
@@ -45753,6 +45756,26 @@ def stock_scan_batch_priced_bit(priced: object, batch: object) -> str:
     if batch_n <= priced_n:
         return ""
     return f"{priced_n}/{batch_n} priced"
+
+
+def breadth_ad_flat_bit(up: object, down: object, priced_n: object) -> str:
+    """Speak ``flat N`` when A/D up+down does not fill the priced count.
+
+    Bare ``79/20 of 100`` hides the unchanged name. Zero stays silent on
+    the clipped glance. Bool/gap counts stay silent rather than inventing
+    ``True→1``. Display only — not a gate.
+    """
+    from stock_checker.promote_ab import _coerce_window_count
+
+    up_n = _coerce_window_count(up)
+    down_n = _coerce_window_count(down)
+    n = _coerce_window_count(priced_n)
+    if up_n is None or down_n is None or n is None:
+        return ""
+    flat_n = n - up_n - down_n
+    if flat_n <= 0:
+        return ""
+    return f"flat {flat_n}"
 
 
 def _breadth_glance_entry_capped(
@@ -48448,12 +48471,19 @@ def _annotate_scan_history(
         crypto_n = _breadth_count(row.get("crypto_n"))
         if crypto_n <= 0:
             # Legacy daily rows often omit crypto_n — infer from A/D counts.
-            crypto_n = _breadth_count(row.get("crypto_up")) + _breadth_count(
-                row.get("crypto_down")
+            crypto_n = (
+                _breadth_count(row.get("crypto_up"))
+                + _breadth_count(row.get("crypto_down"))
+                + _breadth_count(row.get("crypto_flat"))
             )
         movers = _breadth_count(row.get("crypto_big_movers"))
         pct = crypto_mover_ratio_pct(movers, crypto_n)
         row["crypto_n_resolved"] = crypto_n
+        row["crypto_flat_bit"] = breadth_ad_flat_bit(
+            _breadth_count(row.get("crypto_up")),
+            _breadth_count(row.get("crypto_down")),
+            crypto_n,
+        )
         row["crypto_mover_pct"] = pct
         breakouts_n = _breadth_count(row.get("stock_breakouts_n"))
         near = _breadth_count(row.get("stock_within_5pct_high"))
@@ -48462,10 +48492,14 @@ def _annotate_scan_history(
         row["is_thrust"] = is_breadth_thrust_day(pct, near_pct)
         stock_up = _breadth_count(row.get("stock_scan_up"))
         stock_down = _breadth_count(row.get("stock_scan_down"))
+        stock_flat = _breadth_count(row.get("stock_scan_flat"))
         stock_n = _breadth_count(row.get("stock_scan_n")) or (
-            stock_up + stock_down
+            stock_up + stock_down + stock_flat
         )
         row["stock_scan_n_resolved"] = stock_n
+        row["stock_scan_flat_bit"] = breadth_ad_flat_bit(
+            stock_up, stock_down, stock_n
+        )
         stock_adv = stock_advance_ratio_pct(stock_up, stock_n)
         crypto_up = _breadth_count(row.get("crypto_up"))
         crypto_adv = crypto_advance_ratio_pct(crypto_up, crypto_n)
@@ -48856,6 +48890,9 @@ def build_breadth_glance(
     early so the 296-char / thin clip keeps it.
     When the scan asked more names than A/D priced, also speak
     ``N/M priced`` so ``of 99`` cannot hide a no-price skip.
+    When up+down do not fill the priced count, also speak ``flat N``
+    so ``79/20 of 100`` cannot hide the unchanged name. Zero stays
+    silent on this clipped line.
     Live stock A/D also names US|Xetra mix (``US-only`` / ``Xetra-only`` /
     ``US · N%`` / ``venue unknown``) so a one-venue batch is not read as a
     dual-market day and a missing venue stamp is not a silent US default
@@ -48981,8 +49018,14 @@ def build_breadth_glance(
     stock_up = _breadth_count(pulse.get("stock_scan_up"))
     stock_down = _breadth_count(pulse.get("stock_scan_down"))
     # Infer n from up+down when daily rows omit crypto_n / stock_scan_n.
-    crypto_n = _breadth_count(pulse.get("crypto_n")) or (crypto_up + crypto_down)
-    stock_n = _breadth_count(pulse.get("stock_scan_n")) or (stock_up + stock_down)
+    crypto_flat = _breadth_count(pulse.get("crypto_flat"))
+    stock_flat = _breadth_count(pulse.get("stock_scan_flat"))
+    crypto_n = _breadth_count(pulse.get("crypto_n")) or (
+        crypto_up + crypto_down + crypto_flat
+    )
+    stock_n = _breadth_count(pulse.get("stock_scan_n")) or (
+        stock_up + stock_down + stock_flat
+    )
     near = _breadth_count(pulse.get("stock_within_5pct_high"))
     breakouts_n = _breadth_count(pulse.get("stock_breakouts_n"))
     movers = _breadth_count(pulse.get("crypto_big_movers"))
@@ -49199,14 +49242,17 @@ def build_breadth_glance(
     if meta_bit:
         parts.append(meta_bit)
     if crypto_n > 0:
+        crypto_flat_bit = breadth_ad_flat_bit(crypto_up, crypto_down, crypto_n)
+        crypto_flat_sfx = f" · {crypto_flat_bit}" if crypto_flat_bit else ""
         if crypto_adv_pct is not None:
             parts.append(
                 f"crypto {crypto_up}/{crypto_down} ({crypto_net:+d}) of {crypto_n}"
-                f" · adv {crypto_adv_pct:.0f}%"
+                f"{crypto_flat_sfx} · adv {crypto_adv_pct:.0f}%"
             )
         else:
             parts.append(
                 f"crypto {crypto_up}/{crypto_down} ({crypto_net:+d}) of {crypto_n}"
+                f"{crypto_flat_sfx}"
             )
         score += crypto_net
     pulse_venue = ""
@@ -49219,15 +49265,17 @@ def build_breadth_glance(
         # Keep-prior meta already named US|Xetra — do not double-speak.
         if venue_sfx and _breadth_meta_spoke_venue(meta_bit):
             venue_sfx = ""
+        stock_flat_bit = breadth_ad_flat_bit(stock_up, stock_down, stock_n)
+        stock_flat_sfx = f" · {stock_flat_bit}" if stock_flat_bit else ""
         if advance_pct is not None:
             parts.append(
                 f"stock {stock_up}/{stock_down} ({stock_net:+d}) of {stock_n}"
-                f" · adv {advance_pct:.0f}%{venue_sfx}"
+                f"{stock_flat_sfx} · adv {advance_pct:.0f}%{venue_sfx}"
             )
         else:
             parts.append(
                 f"stock {stock_up}/{stock_down} ({stock_net:+d}) of {stock_n}"
-                f"{venue_sfx}"
+                f"{stock_flat_sfx}{venue_sfx}"
             )
         batch_bit = stock_scan_batch_priced_bit(
             stock_n, pulse.get("stock_scan_batch")
@@ -50489,9 +50537,14 @@ def load_desk_snapshot(
         batch_note = (
             f" · {stock_batch_priced_bit}" if stock_batch_priced_bit else ""
         )
+        flat_bit = breadth_ad_flat_bit(
+            stock_scan_up, stock_scan_down, stock_scan_n
+        )
+        flat_note = f" · {flat_bit}" if flat_bit else ""
         stock_ad_note = (
             f"Stock batch A/D {stock_scan_up}/{stock_scan_down} "
-            f"of {stock_scan_n} priced names this scan{batch_note}{adv_bit}"
+            f"of {stock_scan_n} priced names this scan"
+            f"{batch_note}{flat_note}{adv_bit}"
         )
     else:
         stock_ad_note = "Stock batch A/D awaits next equity scan"
