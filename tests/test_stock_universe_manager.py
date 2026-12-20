@@ -399,6 +399,17 @@ def test_scan_cycle_line_speaks_denominator_not_bare_history() -> None:
         == "cycle 200/227 stocks · 27 unscanned"
     )
     assert format_scan_cycle_line(227, 227) == "cycle 227/227 stocks"
+    assert (
+        format_scan_cycle_line(227, 227, batch_n=27)
+        == "cycle 227/227 stocks · this pass 27"
+    )
+    assert (
+        format_scan_cycle_line(200, 227, batch_n=100)
+        == "cycle 200/227 stocks · 27 unscanned · this pass 100"
+    )
+    assert format_scan_cycle_line(227, 227, batch_n=227) == "cycle 227/227 stocks"
+    assert format_scan_cycle_line(227, 227, batch_n=True) == "cycle 227/227 stocks"
+    assert format_scan_cycle_line(227, 227, batch_n=None) == "cycle 227/227 stocks"
     assert format_scan_cycle_line(0, 227) == "cycle 0/227 stocks · 227 unscanned"
     assert format_scan_cycle_line(True, 227) == "cycle 0/227 stocks · 227 unscanned"
     assert format_scan_cycle_line(200, True) == "universe missing"

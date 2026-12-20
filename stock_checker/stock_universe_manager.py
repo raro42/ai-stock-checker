@@ -151,12 +151,15 @@ def format_scan_cycle_line(
     universe_present: bool = False,
     history_present: bool = False,
     history_ok: bool = True,
+    batch_n: object = None,
 ) -> str:
     """Speak rotating stock-cycle progress beside live scan size.
 
     Bare ``history covers 200 names`` hides the cycle denominator. Funds and
     crypto are not in this count. Bool counts stay silent rather than
-    inventing ``True→1``.
+    inventing ``True→1``. ``this pass N`` speaks when the latest batch is
+    smaller or larger than the cycle — ``227/227`` after a leftover 27-name
+    pass is not a 227-name scan.
     """
     scanned = (
         scanned_n
@@ -183,8 +186,17 @@ def format_scan_cycle_line(
         scanned = total
     pending = total - scanned
     if pending:
-        return f"cycle {scanned}/{total} stocks · {pending} unscanned"
-    return f"cycle {scanned}/{total} stocks"
+        line = f"cycle {scanned}/{total} stocks · {pending} unscanned"
+    else:
+        line = f"cycle {scanned}/{total} stocks"
+    batch = (
+        batch_n
+        if isinstance(batch_n, int) and not isinstance(batch_n, bool)
+        else None
+    )
+    if batch is not None and batch >= 0 and total and batch != total:
+        return f"{line} · this pass {batch}"
+    return line
 
 
 def format_scan_coverage_line(

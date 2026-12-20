@@ -416,6 +416,29 @@ def test_desk_scan_coverage_speaks_live_universe_not_cache(
     assert snap["scan_history_symbols"] == 1
     assert snap["scan_cycle_total"] == 2
 
+    arch = data / "archive"
+    arch.mkdir()
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-20T09:33:30Z",
+                "recommendations": [],
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+                "listed_funds": [],
+                "stock_scan_pulse": {
+                    "stock_scan_n": 1,
+                    "stock_scan_up": 1,
+                    "stock_scan_down": 0,
+                    "stock_scan_flat": 0,
+                    "stock_scan_batch": 1,
+                },
+            }
+        )
+    )
+    snap_pass = load_desk_snapshot(data, live_marks=False)
+    assert snap_pass["scan_cycle_line"] == "cycle 1/2 stocks · 1 unscanned · this pass 1"
+
     from openbb_backend import main as backend
     from starlette.testclient import TestClient
 
@@ -430,7 +453,7 @@ def test_desk_scan_coverage_speaks_live_universe_not_cache(
     assert breadth.status_code == 200
     for page in (screener, ops, breadth):
         assert "5 live scan · 4 ever scanned" in page.text
-        assert "cycle 1/2 stocks · 1 unscanned" in page.text
+        assert "cycle 1/2 stocks · 1 unscanned · this pass 1" in page.text
         assert "4 symbols tracked" not in page.text
         assert "Tracked symbols 4" not in page.text
         assert "history covers" not in page.text

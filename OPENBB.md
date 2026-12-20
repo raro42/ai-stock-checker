@@ -16,11 +16,11 @@ Screens (inspired by xang1234/stock-screener’s Daily / Scan / Breadth / Ops fl
 |------|--------|
 | `/desk` | Overview — equity + top holdings + scan pulse (full ranked recs + crypto leaders + stock breakouts + full listed-fund sleeve) |
 | `/desk/charts` | D3 charts — equity, allocation, since-buy paths, relative prices (holdings plus the full scan breakout, crypto, and listed-fund sleeves) |
-| `/desk/screener` | Recommendations, crypto leaders, the full stock-breakout sleeve, listed funds; coverage speaks live scan size beside the ever-scanned cache and rotating stock-cycle progress |
-| `/desk/breadth` | Session, exposure, allocation; Scan log lists the listed-fund sleeve; cycle progress stays beside last full-cycle wrap; stock A/D speaks `N/M priced` when the pass asked more names than it priced |
+| `/desk/screener` | Recommendations, crypto leaders, the full stock-breakout sleeve, listed funds; coverage speaks live scan size beside the ever-scanned cache, rotating stock-cycle progress, and `this pass N` when the latest batch is not the whole cycle |
+| `/desk/breadth` | Session, exposure, allocation; Scan log lists the listed-fund sleeve; cycle progress stays beside last full-cycle wrap and this-pass batch size; stock A/D speaks `N/M priced` when the pass asked more names than it priced |
 | `/desk/book` | Full holdings + fills |
 | `/desk/ideas` | Scanner picks + crypto-leaders sleeve + stock-breakout sleeve + listed-fund sleeve + GitHub quiet tips (cached commit subject when a skip blanked `tip_message`) + the full watched-repo list |
-| `/desk/ops` | Knobs + watchdog / runtime; last full-cycle wrap stays distinct from current unfinished cycle progress |
+| `/desk/ops` | Knobs + watchdog / runtime; last full-cycle wrap stays distinct from current cycle progress and this-pass batch size |
 
 Includes favicon, skip-link, landmarks, `aria-current` nav, meta description, and CSP (`img-src 'self'`; `connect-src 'self'` for chart JSON). Countdown via local `desk.js`. Charts use **vendored D3 v7** (`static/d3.min.js`, no CDN). JSON: `/desk/api`, charts: `/desk/api/charts`.
 

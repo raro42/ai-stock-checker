@@ -50711,6 +50711,7 @@ def load_desk_snapshot(
         universe_present=universe_present,
         history_present=history_state != "missing",
         history_ok=history_ok,
+        batch_n=stock_scan_batch,
     )
     last_full = (
         scan_history.get("last_full_cycle")

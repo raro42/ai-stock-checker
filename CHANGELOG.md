@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Screener, Breadth, and Ops speak `this pass N` beside rotating stock-cycle progress when the latest batch is not the whole cycle. A leftover 27-name weekend pass that finished `cycle 227/227` is no longer read as a 227-name scan.
 - Breadth stock A/D speaks `N/M priced` when the scan asked more names than it priced. A 100-name pass that skipped one no-price quote is no longer a quiet `of 99`.
 - Window A close span and sell-session days use the America/New_York session date. A Saturday 01:08 UTC close is still Friday evening in New York, so `A span` no longer ends on the UTC date and a Friday-evening close is not a second UTC sell day.
 - Window A trading-day count and last-sell age use the America/New_York session date, not the host clock. After Berlin midnight the US session can still be the prior date, so a host `date.today()` no longer ticks Window A early.
