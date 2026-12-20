@@ -656,9 +656,9 @@
       <span class="k">Stock batch A/D</span>
       <span class="v">{{ pulse.stock_scan_up|default(0) }} / {{ pulse.stock_scan_down|default(0) }}</span>
       {% if pulse.stock_advance_pct is not none %}
-      <span class="weight">of {{ pulse.stock_scan_n|default(0) }} priced · advance {{ "%.0f"|format(pulse.stock_advance_pct) }}% · flat {{ pulse.stock_scan_flat|default(0) }} · StockBee-lite</span>
+      <span class="weight">of {{ pulse.stock_scan_n|default(0) }} priced{% if pulse.stock_batch_priced_bit %} · {{ pulse.stock_batch_priced_bit }}{% endif %} · advance {{ "%.0f"|format(pulse.stock_advance_pct) }}% · flat {{ pulse.stock_scan_flat|default(0) }} · StockBee-lite</span>
       {% else %}
-      <span class="weight">of {{ pulse.stock_scan_n|default(0) }} priced this cycle · flat {{ pulse.stock_scan_flat|default(0) }}</span>
+      <span class="weight">of {{ pulse.stock_scan_n|default(0) }} priced this scan{% if pulse.stock_batch_priced_bit %} · {{ pulse.stock_batch_priced_bit }}{% endif %} · flat {{ pulse.stock_scan_flat|default(0) }}</span>
       {% endif %}
     </div>
   </section>
@@ -787,7 +787,7 @@
           <th scope="col" title="Stock breakouts within 5% of their 52-week high, and % of breakouts">near-high</th>
           <th scope="col" title="Both ±4% and near-high ratios ≥25%; confirmed = also risk-on (StockBee-lite; display only)">thrust</th>
           <th scope="col" title="Stock + crypto advance: risk-on (≥50%/≥50%), split (≥60%/≤40%), risk-off (both ≤40%), or mixed mid-range; display only">tape</th>
-          <th scope="col" title="Stock batch priced this cycle: up / down and advance %">stock A/D</th>
+          <th scope="col" title="Stock batch priced this scan: up / down and advance %">stock A/D</th>
           <th scope="col">Log</th>
         </tr>
       </thead>

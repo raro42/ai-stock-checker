@@ -1153,7 +1153,7 @@ class MarketScanner:
         if cycle_just_reset:
             print(f"📋  Starting new cycle: Scanning {len(stocks_to_scan)} stocks")
         else:
-            print(f"📋  Scanning {len(stocks_to_scan)} stocks this cycle")
+            print(f"📋  Scanning {len(stocks_to_scan)} stocks this pass")
         print(f"   Stocks: {', '.join(stocks_to_scan[:10])}{'...' if len(stocks_to_scan) > 10 else ''}")
         sys.stdout.flush()
 

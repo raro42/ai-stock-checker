@@ -7,6 +7,7 @@ from pathlib import Path
 from openbb_backend.desk import (
     BREADTH_GLANCE_COVERAGE,
     BREADTH_GLANCE_LINE_CHARS,
+    stock_scan_batch_priced_bit,
     alone_density_pct,
     breadth_chop_fold_meta,
     breadth_confirmed_thrust_streak,
@@ -3450,6 +3451,51 @@ def test_breadth_glance_sums_nets_and_tone():
     assert "estimate · not full-universe" in g["line"]
     assert g["estimate"] is True
     assert g["full_universe"] is False
+
+
+def test_stock_scan_batch_priced_bit_speaks_only_when_batch_exceeds_priced():
+    """A no-price skip is not a quiet ``of N`` — bool/missing/equal stay silent."""
+    assert stock_scan_batch_priced_bit(99, 100) == "99/100 priced"
+    assert stock_scan_batch_priced_bit(100, 100) == ""
+    assert stock_scan_batch_priced_bit(99, None) == ""
+    assert stock_scan_batch_priced_bit(99, True) == ""
+    assert stock_scan_batch_priced_bit(True, 100) == ""
+    g = build_breadth_glance(
+        {
+            "crypto_n": 2,
+            "crypto_up": 0,
+            "crypto_down": 2,
+            "stock_scan_n": 99,
+            "stock_scan_up": 77,
+            "stock_scan_down": 22,
+            "stock_scan_batch": 100,
+        }
+    )
+    assert "stock 77/22 (+55) of 99" in g["line"]
+    assert "99/100 priced" in g["line"]
+    quiet = build_breadth_glance(
+        {
+            "crypto_n": 2,
+            "crypto_up": 0,
+            "crypto_down": 2,
+            "stock_scan_n": 10,
+            "stock_scan_up": 6,
+            "stock_scan_down": 4,
+            "stock_scan_batch": 10,
+        }
+    )
+    assert "10/10 priced" not in quiet["line"]
+    missing = build_breadth_glance(
+        {
+            "crypto_n": 2,
+            "crypto_up": 0,
+            "crypto_down": 2,
+            "stock_scan_n": 10,
+            "stock_scan_up": 6,
+            "stock_scan_down": 4,
+        }
+    )
+    assert "/10 priced" not in missing["line"]
 
 
 def test_breadth_glance_thrust_streak_from_history():

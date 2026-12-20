@@ -1278,9 +1278,12 @@ def test_desk_snapshot_rich(tmp_path: Path):
     assert sb["stock_scan_n"] == 30
     assert sb["stock_scan_up"] == 18
     assert sb["stock_scan_down"] == 10
+    assert sb["stock_scan_batch"] == 30
+    assert sb["stock_batch_priced_bit"] == ""
     assert snap["stock_breakouts"][0]["risk_note"]
     assert snap["scan_breadth_history"]
     assert snap["scan_breadth_history"][-1]["crypto_up"] == 1
+    assert snap["scan_breadth_history"][-1]["stock_scan_batch"] == 30
     assert (tmp_path / "scan_breadth_daily.json").exists()
     assert any(h["symbol"] == "BTC-USD" and h["name"] == "Bitcoin" for h in snap["holdings"])
     assert "needs_agent=0" in snap["watchdog"]

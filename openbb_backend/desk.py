@@ -44377,6 +44377,11 @@ def _upsert_scan_breadth_daily(
         "stock_scan_xetra": _breadth_count(pulse.get("stock_scan_xetra")),
         "archive_file": archive_name,
     }
+    from stock_checker.promote_ab import _coerce_window_count
+
+    batch_n = _coerce_window_count(pulse.get("stock_scan_batch"))
+    if batch_n is not None:
+        entry["stock_scan_batch"] = batch_n
     prior_today = next((r for r in rows if str(r.get("day")) == day), None)
     if (
         breadth_pulse_priced(entry) <= 0
@@ -45730,6 +45735,24 @@ def _breadth_count(value: object) -> int:
     from stock_checker.promote_ab import _window_count_or_zero
 
     return _window_count_or_zero(value)
+
+
+def stock_scan_batch_priced_bit(priced: object, batch: object) -> str:
+    """Speak ``N/M priced`` when the scan asked more names than A/D priced.
+
+    A 100-name pass with one no-price quote is not a quiet ``of 99``.
+    Missing or bool batch stays silent. Equal batch stays silent.
+    Display only — not a gate.
+    """
+    from stock_checker.promote_ab import _coerce_window_count
+
+    priced_n = _coerce_window_count(priced)
+    batch_n = _coerce_window_count(batch)
+    if priced_n is None or batch_n is None:
+        return ""
+    if batch_n <= priced_n:
+        return ""
+    return f"{priced_n}/{batch_n} priced"
 
 
 def _breadth_glance_entry_capped(
@@ -48501,8 +48524,9 @@ def scan_breadth_pulse_for_day(
 
 
 # Breadth pulse glance line ceiling — bare ``max_len = 280`` / ``core[:budget]``
-# lied when bool (promote A/B / postmortem clip peers).
-BREADTH_GLANCE_LINE_CHARS = 280
+# lied when bool (promote A/B / postmortem clip peers). 296 keeps the
+# priced/batch bit after stock A/D without eating the prior tail.
+BREADTH_GLANCE_LINE_CHARS = 296
 BREADTH_GLANCE_COVERAGE = "estimate · not full-universe"
 
 
@@ -48829,7 +48853,9 @@ def build_breadth_glance(
     A/D cannot hide that defensive exits still fire (tradermonty
     preserve-defensive-when-capping; entry-gates / session peer). Healthy
     dual-advance / unknown fail-open stay calm (no cap-speak). Bit sits
-    early so the 280-char / thin clip keeps it.
+    early so the 296-char / thin clip keeps it.
+    When the scan asked more names than A/D priced, also speak
+    ``N/M priced`` so ``of 99`` cannot hide a no-price skip.
     Live stock A/D also names US|Xetra mix (``US-only`` / ``Xetra-only`` /
     ``US · N%`` / ``venue unknown``) so a one-venue batch is not read as a
     dual-market day and a missing venue stamp is not a silent US default
@@ -49203,6 +49229,11 @@ def build_breadth_glance(
                 f"stock {stock_up}/{stock_down} ({stock_net:+d}) of {stock_n}"
                 f"{venue_sfx}"
             )
+        batch_bit = stock_scan_batch_priced_bit(
+            stock_n, pulse.get("stock_scan_batch")
+        )
+        if batch_bit:
+            parts.append(batch_bit)
         score += stock_net
     if breakouts_n > 0 or near > 0:
         if near_pct is not None and breakouts_n > 0:
@@ -50442,6 +50473,12 @@ def load_desk_snapshot(
     stock_scan_flat = _breadth_count(stock_pulse.get("stock_scan_flat"))
     stock_scan_us = _breadth_count(stock_pulse.get("stock_scan_us"))
     stock_scan_xetra = _breadth_count(stock_pulse.get("stock_scan_xetra"))
+    from stock_checker.promote_ab import _coerce_window_count
+
+    stock_scan_batch = _coerce_window_count(stock_pulse.get("stock_scan_batch"))
+    stock_batch_priced_bit = stock_scan_batch_priced_bit(
+        stock_scan_n, stock_scan_batch
+    )
     stock_advance_pct = stock_advance_ratio_pct(stock_scan_up, stock_scan_n)
     if stock_scan_n > 0:
         adv_bit = (
@@ -50449,9 +50486,12 @@ def load_desk_snapshot(
             if stock_advance_pct is not None
             else ""
         )
+        batch_note = (
+            f" · {stock_batch_priced_bit}" if stock_batch_priced_bit else ""
+        )
         stock_ad_note = (
             f"Stock batch A/D {stock_scan_up}/{stock_scan_down} "
-            f"of {stock_scan_n} priced names this scan{adv_bit}"
+            f"of {stock_scan_n} priced names this scan{batch_note}{adv_bit}"
         )
     else:
         stock_ad_note = "Stock batch A/D awaits next equity scan"
@@ -50497,9 +50537,11 @@ def load_desk_snapshot(
         "stock_scan_flat": stock_scan_flat,
         "stock_scan_us": stock_scan_us,
         "stock_scan_xetra": stock_scan_xetra,
+        "stock_scan_batch": stock_scan_batch,
+        "stock_batch_priced_bit": stock_batch_priced_bit,
         "stock_advance_pct": stock_advance_pct,
         "note": (
-            "Scan-list pulse: crypto leaders + this-cycle stock batch A/D "
+            "Scan-list pulse: crypto leaders + this-scan stock batch A/D "
             "(not full-universe advance/decline). "
             + stock_ad_note
             + crypto_adv_bit

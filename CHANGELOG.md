@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Breadth stock A/D speaks `N/M priced` when the scan asked more names than it priced. A 100-name pass that skipped one no-price quote is no longer a quiet `of 99`.
 - Window A close span and sell-session days use the America/New_York session date. A Saturday 01:08 UTC close is still Friday evening in New York, so `A span` no longer ends on the UTC date and a Friday-evening close is not a second UTC sell day.
 - Window A trading-day count and last-sell age use the America/New_York session date, not the host clock. After Berlin midnight the US session can still be the prior date, so a host `date.today()` no longer ticks Window A early.
 - Stock breakout rotation finishes leftover names before wrapping the cycle. A short last batch (weekend 27 remaining vs a 100-name pass, or weekday leftovers under 30) no longer stamps a full cycle and skips names such as `QCOM` / `PG`. Ops labels the wrap timestamp `Last full cycle` so it is not read as the current unfinished pass.
