@@ -537,6 +537,7 @@
   </ul>
   {% elif snap.github_watch_notes %}
   <h3 class="ideas-sub">Quiet — latest tip on each (no new commits this pass)</h3>
+  <p class="sub">Full quiet-tip list — a first-six clip no longer hides later watched repos. Skip-path digests still speak the cached commit subject.</p>
   <ul class="ideas">
     {% for idea in snap.github_watch_notes %}
     <li>{{ idea }}</li>

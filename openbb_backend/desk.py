@@ -132,6 +132,8 @@ OPPORTUNITY_FUND_STRIP = 8
 # Default watched-repo list keeps every digest row; a positive
 # ``gh_repos_n`` still strips. ``GH_WATCH_REPOS_STRIP`` is the old
 # first-twelve clip, kept so explicit thin tests can still name it.
+# Default quiet notes keep every repo tip; a positive ``gh_notes_n``
+# still strips. ``GH_WATCH_NOTES_STRIP`` is the old first-six clip.
 GH_WATCH_REPOS_STRIP = 12
 GH_WATCH_IDEAS_STRIP = 8
 GH_WATCH_NOTES_STRIP = 6
@@ -231,6 +233,24 @@ def _coerce_gh_watch_tip_sha_chars(
     bare ``[:7]``).
     """
     return _coerce_recent_fills_limit(value, default=default)
+
+
+def _gh_watch_tip_text(row: object) -> str:
+    """Digest tip_message, or the newest cached commit message.
+
+    Cadence skips persist empty ``tip_message`` while ``commits`` still
+    hold the last published subject. Ideas quiet notes must not treat
+    that as "no tip messages yet".
+    """
+    if not isinstance(row, dict):
+        return ""
+    tip = str(row.get("tip_message") or "").strip()
+    if tip:
+        return tip
+    commits = row.get("commits") or []
+    if isinstance(commits, list) and commits and isinstance(commits[0], dict):
+        return str(commits[0].get("message") or "").strip()
+    return ""
 
 
 def _clip_gh_watch_tip(
@@ -49938,10 +49958,16 @@ def load_desk_snapshot(
         GH_WATCH_IDEAS_STRIP if gh_ideas_n is None else gh_ideas_n,
         GH_WATCH_IDEAS_STRIP,
     )
-    gh_notes_cap = _coerce_gh_watch_strip_limit(
-        GH_WATCH_NOTES_STRIP if gh_notes_n is None else gh_notes_n,
-        GH_WATCH_NOTES_STRIP,
-    )
+    # Default / bool keep every quiet tip; a positive ``gh_notes_n`` still strips.
+    if (
+        gh_notes_n is None
+        or isinstance(gh_notes_n, bool)
+        or not isinstance(gh_notes_n, int)
+        or gh_notes_n <= 0
+    ):
+        gh_notes_cap: int | None = None
+    else:
+        gh_notes_cap = gh_notes_n
     # True→1 must not invent a one-char tip via tip[:True]
     # (Ideas strip peers — tip display was bare [:109] / sha[:7]).
     gh_tip_cap = _coerce_gh_watch_tip_chars(
@@ -50638,7 +50664,8 @@ def load_desk_snapshot(
         if not isinstance(row, dict):
             continue
         # True→1 must not invent a one-char tip / tip_short via tip[:True].
-        tip = _clip_gh_watch_tip(row.get("tip_message"), gh_tip_cap)
+        # Empty skip-path tip_message still falls back to commits[0].
+        tip = _clip_gh_watch_tip(_gh_watch_tip_text(row), gh_tip_cap)
         sha = str(row.get("tip_sha") or "").strip()
         tip_short = _clip_gh_watch_tip_sha(sha, gh_tip_sha_cap)
         # Prefer tip commit date, else newest listed commit, else repo pushed_at.
@@ -50704,7 +50731,10 @@ def load_desk_snapshot(
     # True→1 must not invent a one-char quiet note via idea[:True].
     gh_watch_notes: list[str] = []
     if not gh_ideas and gh_repos:
-        for r in gh_repos[:gh_notes_cap]:
+        note_rows = gh_repos if gh_notes_cap is None else gh_repos[:gh_notes_cap]
+        if gh_notes_cap is None:
+            gh_notes_cap = len(note_rows)
+        for r in note_rows:
             if r["tip_message"]:
                 when = r.get("last_commit_at") or r.get("pushed_at") or ""
                 when_bit = f" · {when}" if when else ""
@@ -50714,6 +50744,8 @@ def load_desk_snapshot(
                 )
                 if note:
                     gh_watch_notes.append(note)
+    if gh_notes_cap is None:
+        gh_notes_cap = len(gh_repos)
 
     adopted_ideas = [
         {

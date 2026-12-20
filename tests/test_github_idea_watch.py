@@ -502,6 +502,10 @@ def test_run_watch_offline(tmp_path: Path, monkeypatch):
     )
     assert digest2["skipped_count"] >= 1
     assert digest2["update_count"] == 0
+    skipped = next(r for r in digest2["repos"] if r["repo"] == "acme/screener")
+    assert skipped.get("skipped") is True
+    # Skip must keep the last published subject, not blank tip_message.
+    assert skipped.get("tip_message") == "add RSI filter"
 
     # Make due + new tip commit
     st = json.loads((state_dir / "state.json").read_text())

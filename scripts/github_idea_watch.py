@@ -49,6 +49,24 @@ def _today() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
 
+def _cached_tip_message(row: object) -> str:
+    """Last published tip text, or the newest cached commit message.
+
+    Skip / unchanged / fetch-error paths used to persist ``tip_message=""``
+    even when the prior digest still held the commit list. Ideas then said
+    "no tip messages yet" while Watched repos already named last-commit dates.
+    """
+    if not isinstance(row, dict):
+        return ""
+    tip = str(row.get("tip_message") or "").strip()
+    if tip:
+        return tip
+    commits = row.get("commits") or []
+    if isinstance(commits, list) and commits and isinstance(commits[0], dict):
+        return str(commits[0].get("message") or "").strip()
+    return ""
+
+
 def _parse_iso(value: str) -> Optional[datetime]:
     if not value or not isinstance(value, str):
         return None
@@ -977,7 +995,7 @@ def run_watch(
                 "baseline": False,
                 "tip_sha": prev.get("last_commit_sha") or "",
                 "tip_tag": prev.get("last_release_tag") or "",
-                "tip_message": "",
+                "tip_message": _cached_tip_message(cached),
             }
             activities.append(act)
             diffs.append(diff)
@@ -986,7 +1004,13 @@ def run_watch(
         checked += 1
         meta = fetch_repo_meta(client, repo)
         if meta.get("error"):
-            act = {**meta, "commits": [], "releases": [], "skipped": False}
+            cached = prev_by_repo.get(repo) or {}
+            act = {
+                **meta,
+                "commits": cached.get("commits") or [],
+                "releases": cached.get("releases") or [],
+                "skipped": False,
+            }
             interval = _coerce_check_interval_sec(prev.get("check_interval_sec"))
             schedule = _schedule_fields(
                 avg_gap=prev.get("avg_commit_gap_sec"), interval=interval, now=now
@@ -1010,7 +1034,7 @@ def run_watch(
                     "baseline": False,
                     "tip_sha": prev.get("last_commit_sha") or "",
                     "tip_tag": prev.get("last_release_tag") or "",
-                    "tip_message": "",
+                    "tip_message": _cached_tip_message(cached),
                 }
             )
             continue
@@ -1066,7 +1090,7 @@ def run_watch(
                     "baseline": False,
                     "tip_sha": prev.get("last_commit_sha") or "",
                     "tip_tag": prev.get("last_release_tag") or "",
-                    "tip_message": "",
+                    "tip_message": _cached_tip_message(cached),
                 }
             )
             continue

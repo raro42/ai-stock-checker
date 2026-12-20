@@ -101,7 +101,8 @@ def test_load_desk_snapshot_refuses_bool_gh_watch_strips(
     # Bool repo ceiling keeps every digest row — True→1 must not clip.
     assert snap_true["github_watch_repos_limit"] == 15
     assert snap_true["github_watch_ideas_limit"] == GH_WATCH_IDEAS_STRIP
-    assert snap_true["github_watch_notes_limit"] == GH_WATCH_NOTES_STRIP
+    # Bool notes ceiling keeps every quiet tip — True→1 must not clip.
+    assert snap_true["github_watch_notes_limit"] == 15
     assert len(snap_true["github_repos"]) == 15
     assert len(snap_true["github_ideas"]) == GH_WATCH_IDEAS_STRIP
     # Quiet notes stay empty when idea_bullets already spoke.
@@ -184,8 +185,9 @@ def test_load_desk_snapshot_refuses_bool_gh_watch_quiet_notes(
         price_fetcher=lambda _syms: {},
         gh_notes_n=True,
     )
-    assert len(snap_true["github_watch_notes"]) == GH_WATCH_NOTES_STRIP
-    assert snap_true["github_watch_notes_limit"] == GH_WATCH_NOTES_STRIP
+    # Bool / default keep every quiet tip (10 repos > old first-six clip).
+    assert len(snap_true["github_watch_notes"]) == 10
+    assert snap_true["github_watch_notes_limit"] == 10
 
     snap_thin = load_desk_snapshot(
         tmp_path,
@@ -256,3 +258,71 @@ def test_default_snapshot_keeps_later_watched_repos(
     assert "acme/watch14" in names
     # Newer later tips sort ahead of older first-twelve rows.
     assert names.index("acme/watch14") < names.index("acme/watch0")
+    # Quiet notes keep every tip, not a first-six clip.
+    assert len(snap["github_watch_notes"]) == 15
+    assert snap["github_watch_notes_limit"] == 15
+    assert any("acme/watch14:" in note for note in snap["github_watch_notes"])
+
+
+def test_empty_skip_tip_falls_back_to_cached_commit(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Cadence skips blank tip_message while commits still hold the subject."""
+    _seed_portfolio(tmp_path)
+    gw = tmp_path / "github_watch"
+    gw.mkdir(parents=True, exist_ok=True)
+    (gw / "latest.json").write_text(
+        json.dumps(
+            {
+                "generated_at": "2026-12-20T00:35:06Z",
+                "repo_count": 2,
+                "checked_count": 0,
+                "update_count": 0,
+                "idea_bullets": [],
+                "repos": [
+                    {
+                        "repo": "tradermonty/claude-trading-skills",
+                        "url": "https://github.com/tradermonty/claude-trading-skills",
+                        "why": "skills",
+                        "stars": 11108,
+                        "pushed_at": "2026-12-19T22:25:32Z",
+                        "has_updates": False,
+                        "skipped": True,
+                        "tip_sha": "5aa9a74ad72798a906806fb9f5b3b8835b5e7263",
+                        "tip_message": "",
+                        "commits": [
+                            {
+                                "sha": "5aa9a74ad72798a906806fb9f5b3b8835b5e7263",
+                                "date": "2026-12-19T22:25:32Z",
+                                "message": "Merge pull request #1087 from tradermonty/feat/1078-strategy-portfolio-analyzer",
+                            }
+                        ],
+                    },
+                    {
+                        "repo": "d1l1x/stock-screener",
+                        "url": "https://github.com/d1l1x/stock-screener",
+                        "why": "screener",
+                        "stars": 0,
+                        "pushed_at": "2023-08-13T19:18:50Z",
+                        "has_updates": False,
+                        "tip_sha": "0a1f481b",
+                        "tip_message": "",
+                        "commits": [],
+                    },
+                ],
+            }
+        )
+    )
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    snap = load_desk_snapshot(
+        tmp_path,
+        live_marks=False,
+        price_fetcher=lambda _syms: {},
+    )
+    notes = snap["github_watch_notes"]
+    assert len(notes) == 1
+    assert "tradermonty/claude-trading-skills:" in notes[0]
+    assert "Merge pull request #1087" in notes[0]
+    tips = {row["repo"]: row["tip_message"] for row in snap["github_repos"]}
+    assert tips["tradermonty/claude-trading-skills"].startswith("Merge pull request")
+    assert tips["d1l1x/stock-screener"] == ""
