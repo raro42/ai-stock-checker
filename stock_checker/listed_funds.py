@@ -72,11 +72,14 @@ def keep_stock_breakout_row(row: object) -> bool:
     """
     if not isinstance(row, Mapping):
         return False
-    if is_listed_fund(str(row.get("symbol") or "")):
+    symbol = str(row.get("symbol") or "")
+    if is_listed_fund(symbol):
         return False
     if is_fund_sector(row.get("sector")) or is_fund_sector(row.get("asset_class")):
         return False
-    return True
+    from stock_checker.symbol_filters import is_paper_equity_symbol
+
+    return is_paper_equity_symbol(symbol)
 
 
 def keep_listed_fund_row(row: object) -> bool:
@@ -112,7 +115,12 @@ def keep_scan_recommendation_row(row: object) -> bool:
         is_fund_sector(row.get("sector")) or is_fund_sector(row.get("asset_class"))
     ):
         return False
-    return True
+    from stock_checker.market_hours import is_crypto_symbol
+    from stock_checker.symbol_filters import is_paper_equity_symbol
+
+    if is_crypto_symbol(symbol):
+        return True
+    return is_paper_equity_symbol(symbol)
 
 
 def _clean_sleeve_rows(raw: object, keep) -> object:

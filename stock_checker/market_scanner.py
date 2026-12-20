@@ -1173,6 +1173,14 @@ class MarketScanner:
             # Get sector info for display
             sector_name = self.universe_manager.universe["stocks"].get(symbol, {}).get("sector", "unknown")
             # Funds stay on the fund sleeve — do not scan or rank them as stocks.
+            if not is_tradeable_symbol(symbol, allow_crypto=False):
+                print(
+                    f"   [{idx}/{len(stocks_to_scan)}] Scanning {symbol}... "
+                    "✓ (off-universe listing — skipped)"
+                )
+                sys.stdout.flush()
+                self.universe_manager.mark_scanned([symbol])
+                continue
             if is_listed_fund(symbol) or is_fund_sector(sector_name):
                 print(
                     f"   [{idx}/{len(stocks_to_scan)}] Scanning {symbol}... "

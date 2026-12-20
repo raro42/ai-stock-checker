@@ -12,6 +12,7 @@ from pathlib import Path
 from stock_checker.german_universe import GERMAN_XETRA_SEED
 from stock_checker.listed_funds import LISTED_FUND_SEED, is_listed_fund
 from stock_checker.secret_redact import safe_exc_text
+from stock_checker.symbol_filters import is_paper_equity_symbol
 
 # Yahoo US screens are not a Xetra listing file. Compare prune baselines
 # as MIC-lite venues (xang1234 ae9c507), not raw NYSE vs "US" strings.
@@ -92,10 +93,13 @@ def listing_venue(symbol: str, exchange: str = "") -> str:
 
     ``.DE`` suffix wins over a stamped US tag so a Yahoo US snapshot cannot
     deactivate a Xetra row. Unknown exchanges stay distinct from US.
+    Off-venue suffixes such as ``.PA`` are not a silent US default.
     """
     sym = str(symbol or "").strip().upper()
     if sym.endswith(".DE"):
         return "XETR"
+    if "." in sym and not is_paper_equity_symbol(sym):
+        return sym.rsplit(".", 1)[-1] or "OTHER"
     ex = str(exchange or "").strip().upper()
     if ex in _XETR_VENUE_EXCHANGES:
         return "XETR"
@@ -277,12 +281,9 @@ class StockUniverseManager:
             "BITF": {"sector": "crypto", "exchange": "NASDAQ"},
             "CIFR": {"sector": "crypto", "exchange": "NASDAQ"},
 
-            # German Xetra (.DE) + a few other EU / ADR names
+            # German Xetra (.DE) + US-listed ADR / dual names
             **GERMAN_XETRA_SEED,
             "SAP": {"sector": "technology", "exchange": "NYSE"},
-            "AIR.PA": {"sector": "aerospace", "exchange": "EURONEXT"},
-            "OR.PA": {"sector": "luxury", "exchange": "EURONEXT"},
-            "MC.PA": {"sector": "luxury", "exchange": "EURONEXT"},
             "SHEL": {"sector": "energy", "exchange": "NYSE"},
             "BP": {"sector": "energy", "exchange": "NYSE"},
 
@@ -345,6 +346,12 @@ class StockUniverseManager:
         for dead in ("PXD",):
             if self._drop_stock(dead):
                 removed = True
+        stocks = self.universe.get("stocks")
+        if isinstance(stocks, dict):
+            for symbol in list(stocks):
+                if not is_paper_equity_symbol(str(symbol)):
+                    if self._drop_stock(symbol):
+                        removed = True
 
         # Large-cap refresh + liquid US names + German Xetra (same as seed).
         extras = {
@@ -712,6 +719,8 @@ class StockUniverseManager:
 
     def add_stock(self, symbol: str, sector: str = "unknown", exchange: str = "unknown"):
         """Add a stock to the universe."""
+        if not is_paper_equity_symbol(str(symbol or "")):
+            return False
         if symbol not in self.universe["stocks"]:
             self.universe["stocks"][symbol] = {
                 "sector": sector,

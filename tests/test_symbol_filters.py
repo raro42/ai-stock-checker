@@ -24,8 +24,20 @@ def test_rejects_leveraged_tokens():
 
 def test_allows_major_assets():
     assert is_tradeable_symbol("AAPL")
+    assert is_tradeable_symbol("SAP.DE")
+    assert is_tradeable_symbol("BRK.B")
+    assert is_tradeable_symbol("4GLD.DE")
     assert is_tradeable_symbol("BTC-USD")
     assert is_tradeable_symbol("ETHUSDT")
+
+
+def test_rejects_off_venue_equity_listings():
+    """Live scan had OR.PA on stock breakouts; session hours are US/Xetra only."""
+    assert not is_tradeable_symbol("OR.PA")
+    assert not is_tradeable_symbol("AIR.PA")
+    assert not is_tradeable_symbol("MC.PA")
+    assert not is_tradeable_symbol("VOD.L")
+    assert not is_tradeable_symbol("OR.PA", allow_crypto=False)
 
 
 def test_filter_list_and_opportunities():
@@ -36,6 +48,7 @@ def test_filter_list_and_opportunities():
     opps = filter_ranked_opportunities(
         [
             {"symbol": "USDC-USD", "score": 99},
+            {"symbol": "OR.PA", "score": 80},
             {"symbol": "NVDA", "score": 10},
         ]
     )

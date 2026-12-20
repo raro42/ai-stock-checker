@@ -64,11 +64,35 @@ def is_leveraged_token(symbol: str) -> bool:
     return bool(LEVERAGED_TOKEN_RE.search(base))
 
 
+# US class shares (BRK.B). Other dotted suffixes are foreign listings.
+_US_CLASS_SUFFIXES = frozenset({"A", "B", "C"})
+
+
+def is_paper_equity_symbol(symbol: str) -> bool:
+    """True for US tickers, US class shares, Xetra ``.DE``, or curated funds.
+
+    Session hours treat non-``.DE`` names as US cash. Off-venue listings such
+    as Euronext ``OR.PA`` must not enter scan, sleeves, or paper buys.
+    """
+    s = str(symbol or "").upper().strip()
+    if not s:
+        return False
+    from stock_checker.listed_funds import is_listed_fund
+
+    if is_listed_fund(s) or s.endswith(".DE"):
+        return True
+    if "." not in s:
+        return True
+    tail = s.rsplit(".", 1)[-1]
+    return tail in _US_CLASS_SUFFIXES
+
+
 def is_tradeable_symbol(symbol: str, *, allow_crypto: bool = True) -> bool:
     """
     Return True if the symbol is allowed in scans and paper trades.
 
-    Stocks (no -USD / USDT suffix) pass. Crypto must not be stable/leveraged/excluded.
+    Crypto must not be stable/leveraged/excluded. Equities must be US,
+    Xetra ``.DE``, or a curated listed fund.
     """
     if not symbol or not str(symbol).strip():
         return False
@@ -84,10 +108,9 @@ def is_tradeable_symbol(symbol: str, *, allow_crypto: bool = True) -> bool:
         return False
 
     is_crypto = s.endswith(("-USD", "-USDT", "USDT")) or "/" in s
-    if is_crypto and not allow_crypto:
-        return False
-
-    return True
+    if is_crypto:
+        return bool(allow_crypto)
+    return is_paper_equity_symbol(s)
 
 
 def filter_tradeable_symbols(

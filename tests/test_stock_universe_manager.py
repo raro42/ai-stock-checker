@@ -18,18 +18,22 @@ def test_ensure_curated_seed_adds_missing_and_drops_pxd(tmp_path: Path):
         "stocks": {
             "PXD": {"sector": "energy", "exchange": "NASDAQ", "added": "x"},
             "AAPL": {"sector": "technology", "exchange": "NASDAQ", "added": "x"},
+            "OR.PA": {"sector": "luxury", "exchange": "EURONEXT", "added": "x"},
         },
-        "sectors": {"energy": ["PXD"], "technology": ["AAPL"]},
-        "exchanges": {"NASDAQ": ["PXD", "AAPL"]},
+        "sectors": {"energy": ["PXD"], "technology": ["AAPL"], "luxury": ["OR.PA"]},
+        "exchanges": {"NASDAQ": ["PXD", "AAPL"], "EURONEXT": ["OR.PA"]},
     }
     mgr._save_universe()
     added = mgr.ensure_curated_seed()
     assert "PXD" not in mgr.universe["stocks"]
+    assert "OR.PA" not in mgr.universe["stocks"]
     assert "IBM" in mgr.universe["stocks"]
     assert "AAPL" in mgr.universe["stocks"]
     assert "SAP.DE" in mgr.universe["stocks"]
     assert "4GLD.DE" in mgr.universe["stocks"]
     assert "VWCE.DE" in mgr.universe["stocks"]
+    assert "AIR.PA" not in mgr.universe["stocks"]
+    assert "MC.PA" not in mgr.universe["stocks"]
     assert mgr.universe["stocks"]["4GLD.DE"]["sector"] == "metal"
     assert added >= 1
 
@@ -356,6 +360,15 @@ def test_listing_venue_mic_lite_us_vs_xetra():
     assert listing_venue("SAP.DE", "US") == "XETR"
     assert listing_venue("VWCE.DE", "XETRA") == "XETR"
     assert listing_venue("FOO", "LSE") == "LSE"
+    assert listing_venue("OR.PA", "") == "PA"
+    assert listing_venue("BRK.B", "NYSE") == "US"
+
+
+def test_add_stock_refuses_off_venue_listing(tmp_path: Path):
+    mgr = StockUniverseManager(data_dir=str(tmp_path))
+    assert mgr.add_stock("OR.PA", "luxury", "EURONEXT") is False
+    assert "OR.PA" not in mgr.universe["stocks"]
+    assert "SAP.DE" in mgr.universe["stocks"]
 
 
 def test_prune_dropped_yahoo_movers_scopes_us_baseline(tmp_path: Path):

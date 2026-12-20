@@ -64,6 +64,8 @@ def test_listed_fund_score_sort_refuses_bool_gap_invent() -> None:
 def test_reject_fund_on_stock_breakout_and_stock_on_fund_sleeve() -> None:
     """xang1234 d29437f: do not label a fund as a stock, or a stock as a fund."""
     assert keep_stock_breakout_row({"symbol": "AAPL", "sector": "technology"})
+    assert keep_stock_breakout_row({"symbol": "SAP.DE", "sector": "technology"})
+    assert not keep_stock_breakout_row({"symbol": "OR.PA", "sector": "luxury"})
     assert not keep_stock_breakout_row({"symbol": "SXR8.DE", "sector": "etf"})
     assert not keep_stock_breakout_row({"symbol": "VWCE.DE", "sector": "etf"})
     assert not keep_stock_breakout_row({"symbol": "GLD", "sector": "metal"})
@@ -99,6 +101,7 @@ def test_clean_opportunity_sleeves_drops_type_leaks_keeps_junk_slots() -> None:
         {
             "stock_breakouts": [
                 {"symbol": "AAPL", "sector": "technology"},
+                {"symbol": "OR.PA", "sector": "luxury"},
                 {"symbol": "SXR8.DE", "sector": "etf"},
                 "junk",
             ],
@@ -109,6 +112,8 @@ def test_clean_opportunity_sleeves_drops_type_leaks_keeps_junk_slots() -> None:
             ],
             "recommendations": [
                 {"symbol": "AAPL", "asset_class": "stock", "strategy": "breakout"},
+                {"symbol": "ETH-USD", "asset_class": "crypto", "strategy": "momentum"},
+                {"symbol": "OR.PA", "asset_class": "stock", "strategy": "breakout"},
                 {
                     "symbol": "SXR8.DE",
                     "asset_class": "stock",
@@ -126,7 +131,11 @@ def test_clean_opportunity_sleeves_drops_type_leaks_keeps_junk_slots() -> None:
         "GLD"
     ]
     assert None in cleaned["listed_funds"]
-    assert [r["symbol"] for r in cleaned["recommendations"]] == ["AAPL", "GLD"]
+    assert [r["symbol"] for r in cleaned["recommendations"]] == [
+        "AAPL",
+        "ETH-USD",
+        "GLD",
+    ]
 
 
 def test_desk_snapshot_drops_funds_from_stock_breakouts(tmp_path: Path) -> None:
