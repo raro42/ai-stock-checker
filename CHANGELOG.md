@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Scan coverage speaks listed-fund and BTC/ETH sleeve counts beside the stock `this pass N` batch. A leftover 27-name stock pass no longer hides that the same scan also priced 7 funds and 2 crypto majors. A skipped fund or crypto quote speaks `N/M funds priced` / `N/M crypto priced`. Older archives infer those counts from the day's published sleeves and do not invent today's cycle.
 - Live scan coverage speaks `N/M priced` beside `this pass N` when a pass asked more names than it priced. Overview, Screener, Scan log, and the copied report no longer say `this pass 100` while two names had no price.
 - Breadth Recent days, the scan-log day glance, and Charts backfill `N/M priced` from that day's archive when daily history omitted the batch size. A 2026-12-19 scan-log header that already said `99/100 priced` no longer sits beside a glance that only said `of 99`.
 - Near-high ratio is a share of the priced stock batch, not of the breakout sleeve. A live `4 near-high (100%)` beside 27 priced names was tautological — every published breakout is already within 5% of its high. Glance now speaks `4/27 near-high`. Older archives fall back to breakout near-highs over the priced count.

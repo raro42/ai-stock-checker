@@ -4717,6 +4717,7 @@ def load_chart_payload(
     coverage_pack = scan_coverage_from_data_dir(
         root,
         pulse=opp.get("stock_scan_pulse") if isinstance(opp, dict) else None,
+        opportunities=opp if isinstance(opp, dict) else None,
     )
 
     allocation_rows = build_allocation(root, account=aid)

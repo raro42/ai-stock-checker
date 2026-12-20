@@ -259,12 +259,91 @@ def stock_batch_priced_coverage_bit(priced: object, batch: object) -> str:
     return f"{priced_n}/{batch_n} priced"
 
 
+def _sleeve_row_count(rows: object) -> int | None:
+    """Published sleeve length; bool/non-list stay silent."""
+    if isinstance(rows, bool) or not isinstance(rows, list):
+        return None
+    return len(rows)
+
+
+def sleeve_scan_coverage_bit(priced: object, asked: object, noun: str) -> str:
+    """Speak a fund/crypto sleeve count, or ``N/M priced`` when a name skipped."""
+    priced_n = _coverage_count(priced)
+    asked_n = _coverage_count(asked)
+    label = str(noun or "").strip()
+    if priced_n is None or asked_n is None or asked_n <= 0 or not label:
+        return ""
+    if priced_n < asked_n:
+        return f"{priced_n}/{asked_n} {label} priced"
+    return f"{label} {priced_n}"
+
+
+def _paper_fund_asked() -> int:
+    return len(LISTED_FUND_SEED)
+
+
+def _paper_crypto_asked() -> int:
+    from stock_checker.crypto_policy import LIVE_CRYPTO_SYMBOLS
+
+    return len(LIVE_CRYPTO_SYMBOLS)
+
+
+def scan_sleeve_coverage_bits(doc: object) -> str:
+    """Fund + crypto pass bits from pulse stamps, else published sleeves.
+
+    ``this pass 27`` is the rotating stock batch. Funds and BTC/ETH scan
+    every pass; a coverage line that omits them reads as a stock-only scan.
+    Missing sleeves stay silent rather than inventing the seed size.
+    """
+    payload = doc if isinstance(doc, dict) else {}
+    pulse = payload.get("stock_scan_pulse")
+    pulse_doc = pulse if isinstance(pulse, dict) else {}
+    fund_n = _coverage_count(pulse_doc.get("fund_scan_n"))
+    fund_asked = _coverage_count(pulse_doc.get("fund_scan_batch"))
+    if fund_n is None:
+        fund_n = _sleeve_row_count(payload.get("listed_funds"))
+    if fund_asked is None and fund_n is not None:
+        fund_asked = _paper_fund_asked()
+    crypto_n = _coverage_count(pulse_doc.get("crypto_scan_n"))
+    crypto_asked = _coverage_count(pulse_doc.get("crypto_scan_batch"))
+    if crypto_n is None:
+        crypto_n = _sleeve_row_count(payload.get("crypto_leaders"))
+    if crypto_asked is None and crypto_n is not None:
+        crypto_asked = _paper_crypto_asked()
+    bits = [
+        bit
+        for bit in (
+            sleeve_scan_coverage_bit(fund_n, fund_asked, "funds"),
+            sleeve_scan_coverage_bit(crypto_n, crypto_asked, "crypto"),
+        )
+        if bit
+    ]
+    return " · ".join(bits)
+
+
+def append_scan_sleeve_coverage(line: object, doc: object) -> str:
+    """Append fund/crypto pass bits when a coverage line omitted those sleeves."""
+    if isinstance(line, bool) or line is None:
+        text = ""
+    else:
+        text = str(line).strip()
+    bits = scan_sleeve_coverage_bits(doc)
+    if not bits:
+        return text
+    if bits in text:
+        return text
+    if not text:
+        return bits
+    return f"{text} · {bits}"
+
+
 def ensure_coverage_priced(line: object, pulse: object) -> str:
     """Append that day's ``N/M priced`` when a coverage line omitted the skip.
 
     A live stamp can already say ``this pass 100`` while two names had no
     price. Do not invent today's cycle, and do not double-speak a bit that
-    pulse backfill already named.
+    pulse backfill already named. A fund/crypto ``priced`` skip is not the
+    stock-batch skip.
     """
     if isinstance(line, bool) or line is None:
         text = ""
@@ -276,7 +355,15 @@ def ensure_coverage_priced(line: object, pulse: object) -> str:
     )
     if not bit:
         return text
-    if bit in text or " priced" in text:
+    if bit in text:
+        return text
+    stock_priced_spoken = any(
+        token.endswith(" priced")
+        and " funds " not in f" {token} "
+        and " crypto " not in f" {token} "
+        for token in text.split(" · ")
+    )
+    if stock_priced_spoken:
         return text
     if not text or text == "scan coverage missing":
         return pulse_coverage_backfill(pulse_doc) or text
@@ -386,15 +473,24 @@ def scan_coverage_backfill_line(doc: object) -> str:
     pulse = doc.get("stock_scan_pulse")
     stamped = doc.get("scan_report_coverage")
     if isinstance(stamped, str) and stamped.strip() and not isinstance(stamped, bool):
-        return ensure_coverage_priced(stamped.strip(), pulse)
+        return append_scan_sleeve_coverage(
+            ensure_coverage_priced(stamped.strip(), pulse), doc
+        )
     joined = join_scan_coverage_line(
         doc.get("scan_coverage_line"), doc.get("scan_cycle_line")
     )
     if joined:
-        return ensure_coverage_priced(joined, pulse)
+        return append_scan_sleeve_coverage(
+            ensure_coverage_priced(joined, pulse), doc
+        )
     pulse_line = pulse_coverage_backfill(pulse)
     if pulse_line:
-        return pulse_line
+        return append_scan_sleeve_coverage(
+            ensure_coverage_priced(pulse_line, pulse), doc
+        )
+    sleeved = append_scan_sleeve_coverage("scan coverage missing", doc)
+    if sleeved:
+        return sleeved
     return "scan coverage missing"
 
 
@@ -415,6 +511,7 @@ def build_scan_coverage_pack(
     scan_history: object,
     scanned_symbols: object,
     pulse: object = None,
+    opportunities: object = None,
     *,
     universe_present: bool = False,
     history_present: bool = False,
@@ -451,6 +548,12 @@ def build_scan_coverage_pack(
         batch_n=batch_n,
         priced_n=priced_n,
     )
+    sleeve_doc: dict = {}
+    if isinstance(opportunities, dict):
+        sleeve_doc.update(opportunities)
+    if isinstance(pulse, dict):
+        sleeve_doc["stock_scan_pulse"] = pulse
+    cycle = append_scan_sleeve_coverage(cycle, sleeve_doc)
     return {
         "scan_coverage_line": coverage,
         "scan_cycle_line": cycle,
@@ -463,24 +566,29 @@ def build_scan_coverage_pack(
 
 
 def scan_coverage_from_data_dir(
-    data_dir: object, pulse: object = None
+    data_dir: object, pulse: object = None, opportunities: object = None
 ) -> dict:
     """Load universe / cycle / ever-scanned files and stamp coverage."""
     root = Path(str(data_dir or "."))
     universe, universe_state = _read_json_object(root / "stock_universe.json")
     history, history_state = _read_json_object(root / "stock_scan_history.json")
     scanned, scanned_state = _read_json_object(root / "scanned_symbols.json")
-    if pulse is None:
+    latest_doc: dict | None = None
+    if pulse is None or not isinstance(opportunities, dict):
         latest, latest_state = _read_json_object(
             root / "archive" / "opportunities_latest.json"
         )
         if latest_state == "ok":
-            pulse = latest.get("stock_scan_pulse")
+            latest_doc = latest
+            if pulse is None:
+                pulse = latest.get("stock_scan_pulse")
+    opp_doc = opportunities if isinstance(opportunities, dict) else latest_doc
     return build_scan_coverage_pack(
         universe if universe_state == "ok" else {},
         history if history_state == "ok" else {},
         scanned if scanned_state == "ok" else {},
         pulse,
+        opp_doc,
         universe_present=universe_state != "missing",
         history_present=history_state != "missing",
         history_ok=history_state == "ok",

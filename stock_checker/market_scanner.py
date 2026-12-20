@@ -1537,7 +1537,9 @@ class MarketScanner:
                     )
 
                     pack = scan_coverage_from_data_dir(
-                        data_dir_stamp, pulse=results.get("stock_scan_pulse")
+                        data_dir_stamp,
+                        pulse=results.get("stock_scan_pulse"),
+                        opportunities=results,
                     )
                     results["scan_coverage_line"] = pack.get("scan_coverage_line")
                     results["scan_cycle_line"] = pack.get("scan_cycle_line")
@@ -1890,6 +1892,16 @@ class MarketScanner:
             # commit (xang1234 #894) — not here at assembly start.
             'stock_scan_pulse': getattr(self, "_last_stock_scan_pulse", {}) or {},
         }
+        from stock_checker.crypto_policy import LIVE_CRYPTO_SYMBOLS
+        from stock_checker.listed_funds import LISTED_FUND_SEED
+
+        pulse = dict(results.get("stock_scan_pulse") or {})
+        pulse["fund_scan_batch"] = len(LISTED_FUND_SEED)
+        pulse["fund_scan_n"] = len(results["listed_funds"])
+        pulse["crypto_scan_batch"] = len(LIVE_CRYPTO_SYMBOLS)
+        pulse["crypto_scan_n"] = len(results["crypto_leaders"])
+        results["stock_scan_pulse"] = pulse
+        self._last_stock_scan_pulse = pulse
 
         # Always pin latest for Mode B followers + desk (was weekend/closed-only).
         self.save_opportunities_to_archive(results, data_dir=self.data_dir)

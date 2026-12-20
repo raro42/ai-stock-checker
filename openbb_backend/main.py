@@ -1193,6 +1193,7 @@ def desk_scan_log(request: Request, day: str):
     from stock_checker.listed_funds import listed_funds_in_report
     from stock_checker.market_hours import honest_scan_report_body
     from stock_checker.stock_universe_manager import (
+        append_scan_sleeve_coverage,
         coverage_in_report,
         ensure_coverage_priced,
         scan_coverage_backfill_line,
@@ -1218,6 +1219,9 @@ def desk_scan_log(request: Request, day: str):
             json_doc if isinstance(json_doc, dict) else {}
         )
     coverage_line = ensure_coverage_priced(coverage_line, pulse)
+    coverage_line = append_scan_sleeve_coverage(
+        coverage_line, json_doc if isinstance(json_doc, dict) else {}
+    )
     body = upgrade_scan_coverage_in_report(body, coverage_line)
     account_id = _desk_account_id(request)
     snap = load_desk_snapshot(DATA_DIR, account=account_id)
@@ -1941,6 +1945,7 @@ def _opportunities_markdown_body(
         if isinstance(data, dict) and not listed_funds_in_report(raw):
             extra = listed_funds_report_block(data).strip()
         from stock_checker.stock_universe_manager import (
+            append_scan_sleeve_coverage,
             coverage_in_report,
             ensure_coverage_priced,
             scan_coverage_backfill_line,
@@ -1962,7 +1967,11 @@ def _opportunities_markdown_body(
                     stamped = raw_line.split("Coverage:", 1)[1].strip()
                     break
             clipped = upgrade_scan_coverage_in_report(
-                clipped, ensure_coverage_priced(stamped, pulse)
+                clipped,
+                append_scan_sleeve_coverage(
+                    ensure_coverage_priced(stamped, pulse),
+                    data if isinstance(data, dict) else {},
+                ),
             )
         clipped = clipped[:body_cap]
         if extra and len(clipped) + 2 + len(extra) <= body_cap:

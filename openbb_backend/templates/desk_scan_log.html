@@ -15,7 +15,7 @@
   {% endif %}
   {{ scan_freshness(snap) }}
   {% if coverage_line %}
-  <p class="sysline{% if coverage_line == 'scan coverage missing' %} v down{% endif %}">{{ coverage_line }}</p>
+  <p class="sysline{% if coverage_line.startswith('scan coverage missing') %} v down{% endif %}">{{ coverage_line }}</p>
   {% endif %}
   <p class="sysline">
     <a href="{{ '/desk/breadth'|desk_href(snap.account_id) }}">← Back to Breadth</a>

@@ -50818,6 +50818,7 @@ def load_desk_snapshot(
 
     scanned_count = len(scanned) if isinstance(scanned, dict) else 0
     from stock_checker.stock_universe_manager import (
+        append_scan_sleeve_coverage,
         count_live_paper_scan_names,
         count_stock_cycle_progress,
         format_scan_coverage_line,
@@ -50851,6 +50852,18 @@ def load_desk_snapshot(
         history_ok=history_ok,
         batch_n=stock_scan_batch,
         priced_n=stock_pulse.get("stock_scan_n"),
+    )
+    scan_cycle_line = append_scan_sleeve_coverage(
+        scan_cycle_line,
+        {
+            "stock_scan_pulse": stock_pulse,
+            "listed_funds": opportunities.get("listed_funds")
+            if isinstance(opportunities, dict)
+            else None,
+            "crypto_leaders": opportunities.get("crypto_leaders")
+            if isinstance(opportunities, dict)
+            else None,
+        },
     )
     last_full = (
         scan_history.get("last_full_cycle")

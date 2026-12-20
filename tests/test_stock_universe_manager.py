@@ -5,9 +5,11 @@ from pathlib import Path
 
 from stock_checker.stock_universe_manager import (
     StockUniverseManager,
+    append_scan_sleeve_coverage,
     count_live_paper_scan_names,
     count_stock_cycle_progress,
     coverage_in_report,
+    ensure_coverage_priced,
     format_scan_coverage_line,
     format_scan_cycle_line,
     inject_scan_coverage_into_report,
@@ -16,6 +18,8 @@ from stock_checker.stock_universe_manager import (
     listing_venue,
     pulse_coverage_backfill,
     scan_coverage_backfill_line,
+    scan_sleeve_coverage_bits,
+    sleeve_scan_coverage_bit,
 )
 
 
@@ -519,6 +523,63 @@ def test_scan_report_coverage_backfill_does_not_invent_cycle() -> None:
     assert (
         inject_scan_coverage_into_report("# Twin body\nKEEPME\n", "this pass 1")
         == "# Twin body\nKEEPME\n"
+    )
+
+
+def test_scan_coverage_speaks_fund_and_crypto_sleeves() -> None:
+    """A stock this-pass count is not the whole scan — funds and BTC/ETH scan too."""
+    assert sleeve_scan_coverage_bit(7, 7, "funds") == "funds 7"
+    assert sleeve_scan_coverage_bit(6, 7, "funds") == "6/7 funds priced"
+    assert sleeve_scan_coverage_bit(2, 2, "crypto") == "crypto 2"
+    assert sleeve_scan_coverage_bit(1, 2, "crypto") == "1/2 crypto priced"
+    assert sleeve_scan_coverage_bit(True, 7, "funds") == ""
+    assert sleeve_scan_coverage_bit(7, True, "funds") == ""
+    assert (
+        scan_sleeve_coverage_bits(
+            {
+                "listed_funds": [{}] * 7,
+                "crypto_leaders": [{}, {}],
+            }
+        )
+        == "funds 7 · crypto 2"
+    )
+    assert (
+        scan_sleeve_coverage_bits(
+            {
+                "listed_funds": [{}] * 6,
+                "crypto_leaders": [{}],
+            }
+        )
+        == "6/7 funds priced · 1/2 crypto priced"
+    )
+    assert scan_sleeve_coverage_bits({"listed_funds": True, "crypto_leaders": []}) == (
+        "0/2 crypto priced"
+    )
+    assert scan_sleeve_coverage_bits({}) == ""
+    assert (
+        append_scan_sleeve_coverage(
+            "cycle 227/227 stocks · this pass 27",
+            {"listed_funds": [{}] * 7, "crypto_leaders": [{}, {}]},
+        )
+        == "cycle 227/227 stocks · this pass 27 · funds 7 · crypto 2"
+    )
+    assert (
+        scan_coverage_backfill_line(
+            {
+                "stock_scan_pulse": {"stock_scan_batch": 100, "stock_scan_n": 99},
+                "listed_funds": [{}] * 7,
+                "crypto_leaders": [{}, {}],
+            }
+        )
+        == "this pass 100 · 99/100 priced · funds 7 · crypto 2"
+    )
+    # Fund skip speech must not hide a stock-batch priced skip upgrade.
+    assert (
+        ensure_coverage_priced(
+            "this pass 100 · 6/7 funds priced",
+            {"stock_scan_batch": 100, "stock_scan_n": 98},
+        )
+        == "this pass 100 · 6/7 funds priced · 98/100 priced"
     )
 
 
