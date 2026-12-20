@@ -365,6 +365,7 @@
 <section class="block" aria-labelledby="paper-h">
   <h2 id="paper-h">Paper candidates</h2>
   <p class="sub">Ranked scanner recommendations. Crypto leaders, stock breakouts, and listed funds are separate sleeves — an unheld <code>BTC-USD</code>, a later near-high name, or a held ETF that missed the rec mix still belongs here. Full four lists live on Screener. Not advice — paper marks only.</p>
+  <p class="sub">{{ snap.scan_coverage_line }}{% if snap.scan_cycle_line and snap.scan_cycle_line not in ("universe missing", "universe unreadable") %} · {{ snap.scan_cycle_line }}{% endif %}</p>
   {% if snap.recommendations %}
   <ul class="recs">
     {% for r in snap.recommendations %}
