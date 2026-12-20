@@ -115,7 +115,8 @@ WINDOW_A_QUARTER_KELLY_FRAC = 0.25
 # ok speaks when the count is met (xang1234 speak-both-sides). Warn only
 # (still ready for B). Not a live sizer. Missing wins/losses → no bit.
 WINDOW_A_KELLY_SAMPLE_MIN = 10
-# Unique UTC calendar days with a SELL (xang1234 #747 / 9a12dc1 Few dates).
+# Unique America/New_York sell dates (xang1234 #747 / 9a12dc1 Few dates).
+# UTC midnight would count a Friday-evening NY close as the next UTC day.
 # Kelly sample counts decided closes; closes clustered on few days are still
 # a thin control calendar. few <5 warns only (still ready for B). Missing
 # ``sell_sessions`` → fail-open (no bit). Not a live halt.
@@ -130,7 +131,7 @@ WINDOW_A_SELL_SESSION_MIN = 5
 # only; mid share silent; still ready for B).
 WINDOW_A_WEEKEND_SHARE_HOT_PCT = 50.0
 WINDOW_A_WEEKEND_SHARE_QUIET_PCT = 25.0
-# Sells per unique UTC sell-session day (xang1234 #747 Few dates +
+# Sells per unique NY sell-session day (xang1234 #747 Few dates +
 # portfolio AI count≠calendar). Few days alone ≠ how clustered the
 # closes are on those days. fat ≥2.0× warns only (still ready for B).
 # ok speaks when sessions already spoke and ratio < fat. Missing
@@ -2443,7 +2444,7 @@ def window_a_sample_readiness(
     ``closes_net_profit_factor_eats_edge`` warns (fees eat PF). Thin /
     eats-edge warn only (still ready for B). Missing fees/grosses →
     fail-open. When ``sell_sessions`` is present and closes exist, speak
-    calendar spread ``A sell sessions [few|ok] · N days`` (unique UTC
+    calendar spread ``A sell sessions [few|ok] · N days`` (unique NY
     sell dates vs ``WINDOW_A_SELL_SESSION_MIN``) — xang1234 #747 /
     9a12dc1 Few dates after Kelly N closes; N closes on one day ≠ a
     multi-day control. ``few`` warns only (still ready for B). Missing
@@ -9503,6 +9504,20 @@ def window_session_as_of(as_of: date | None = None) -> date:
     return us_session_date()
 
 
+def trade_session_date(ts: datetime) -> date:
+    """US/Eastern calendar date for a parsed trade stamp.
+
+    Naive stamps are UTC, matching ``parse_trade_timestamp``. A Friday
+    20:08 New York close is still Friday even when UTC has rolled to
+    Saturday. Display only — not a gate.
+    """
+    from stock_checker.market_hours import us_session_date
+
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    return us_session_date(now=ts)
+
+
 def weekday_trading_days(start: date, end: date) -> int:
     """Count Mon–Fri calendar days from start through end (inclusive)."""
     if end < start:
@@ -9654,7 +9669,7 @@ def _coerce_window_iso_date(value: object) -> str | None:
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, datetime):
-        return value.date().isoformat()
+        return trade_session_date(value).isoformat()
     if isinstance(value, date):
         return value.isoformat()
     text = str(value).strip()
@@ -9734,8 +9749,9 @@ def ending_win_streak(sells: Iterable[dict[str, Any]]) -> int | None:
 
 
 def sell_session_count(sells: Iterable[dict[str, Any]]) -> int:
-    """Unique UTC calendar days with a dated SELL (xang1234 few-dates).
+    """Unique America/New_York dates with a dated SELL (xang1234 few-dates).
 
+    UTC midnight must not split a Friday-evening NY close onto Saturday.
     Unparseable timestamps are skipped. Zero when no dated sells. Display
     only — not a gate.
     """
@@ -9744,7 +9760,7 @@ def sell_session_count(sells: Iterable[dict[str, Any]]) -> int:
         raw = sell.get("timestamp") if isinstance(sell, dict) else None
         ts = parse_trade_timestamp(raw)
         if ts is not None:
-            days.add(ts.date())
+            days.add(trade_session_date(ts))
     return len(days)
 
 
@@ -9952,9 +9968,10 @@ def median_close_pnl(sells: Iterable[dict[str, Any]]) -> float | None:
 def close_date_span(
     sells: Iterable[dict[str, Any]],
 ) -> tuple[str | None, str | None, int | None]:
-    """First/last dated SELL UTC dates and calendar span days.
+    """First/last dated SELL New York session dates and calendar span days.
 
-    Unparseable timestamps skip. Empty → (None, None, None). Display only.
+    A Saturday 01:08 UTC close is still Friday in New York. Unparseable
+    timestamps skip. Empty → (None, None, None). Display only.
     """
     days: list[date] = []
     for sell in sells:
@@ -9962,7 +9979,7 @@ def close_date_span(
             continue
         ts = parse_trade_timestamp(sell.get("timestamp"))
         if ts is not None:
-            days.append(ts.date())
+            days.append(trade_session_date(ts))
     if not days:
         return None, None, None
     first = min(days)

@@ -73,6 +73,54 @@ def test_window_a_close_age_uses_new_york_sell_date() -> None:
     assert sample["fresh_closes"] is True
 
 
+def test_window_a_close_span_and_sessions_use_new_york_date() -> None:
+    """Saturday 01:08 UTC is still Friday evening in New York."""
+    from stock_checker.promote_ab import (
+        close_date_span,
+        sell_session_count,
+        summarize_window_trades,
+        trade_session_date,
+    )
+
+    friday_evening = parse_trade_timestamp("2026-12-19 01:08:18")
+    assert friday_evening is not None
+    assert trade_session_date(friday_evening) == date(2026, 12, 18)
+
+    sells = [
+        {
+            "type": "SELL",
+            "timestamp": "2026-08-13 15:00:00",
+            "profit_loss": 10.0,
+            "commission": 1.0,
+            "symbol": "JPM",
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-18 20:00:00",
+            "profit_loss": 8.0,
+            "commission": 1.0,
+            "symbol": "ETH-USD",
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "profit_loss": 340.0,
+            "commission": 1.0,
+            "symbol": "BTC-USD",
+        },
+    ]
+    assert close_date_span(sells) == ("2026-08-13", "2026-12-18", 127)
+    # Friday NY afternoon + Friday NY evening share one session date.
+    assert sell_session_count(sells) == 2
+    stats = summarize_window_trades(
+        sells, start=datetime(2026, 8, 12, 15, 22, tzinfo=timezone.utc)
+    )
+    assert stats["first_close"] == "2026-08-13"
+    assert stats["last_close"] == "2026-12-18"
+    assert stats["close_span_days"] == 127
+    assert stats["sell_sessions"] == 2
+
+
 def test_promote_ab_snapshot_window_a_target_met() -> None:
     snap = promote_ab_snapshot(False, as_of=date(2026, 9, 9))
     assert snap["window"] == "A"
@@ -6899,7 +6947,7 @@ def test_window_a_kelly_sample_size() -> None:
 
 
 def test_window_a_sell_sessions_few_dates() -> None:
-    """Kelly N closes ≠ calendar spread. Few UTC sell days warn only."""
+    """Kelly N closes ≠ calendar spread. Few NY sell days warn only."""
     from stock_checker.promote_ab import (
         WINDOW_A_SELL_SESSION_MIN,
         format_window_a_closes_sell_sessions_bit,
@@ -6972,7 +7020,7 @@ def test_window_a_sell_sessions_few_dates() -> None:
         "A Kelly vs sessions clash · ok · few"
     )
 
-    # summarize counts unique UTC calendar days (xang1234 few-dates).
+    # summarize counts unique NY session dates (xang1234 few-dates).
     same_day = [
         {
             "type": "SELL",
