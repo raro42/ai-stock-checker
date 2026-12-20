@@ -105,6 +105,88 @@ def count_live_paper_scan_names(universe: object) -> int | None:
     return equity_n + len(LIVE_CRYPTO_SYMBOLS)
 
 
+def stock_cycle_equity_names(universe: object) -> list[str] | None:
+    """Stock-cycle names: paper equities minus listed funds.
+
+    Funds and BTC/ETH scan every pass; this list is the rotating breakout
+    cycle. ``None`` when the universe payload has no stocks map.
+    """
+    if not isinstance(universe, dict):
+        return None
+    stocks = universe.get("stocks")
+    if not isinstance(stocks, dict):
+        return None
+    return [
+        str(symbol)
+        for symbol in stocks
+        if is_paper_equity_symbol(str(symbol)) and not is_listed_fund(str(symbol))
+    ]
+
+
+def count_stock_cycle_progress(
+    universe: object, scan_history: object
+) -> tuple[int | None, int | None]:
+    """Return ``(scanned_in_cycle, cycle_total)`` for the rotating stock scan.
+
+    Scanned counts only names still on the current cycle list, so leftover
+    history keys cannot inflate progress. ``(None, None)`` when the universe
+    is missing a stocks map.
+    """
+    names = stock_cycle_equity_names(universe)
+    if names is None:
+        return None, None
+    scanned_map: dict = {}
+    if isinstance(scan_history, dict):
+        raw = scan_history.get("scanned")
+        if isinstance(raw, dict):
+            scanned_map = raw
+    scanned = sum(1 for symbol in names if symbol in scanned_map)
+    return scanned, len(names)
+
+
+def format_scan_cycle_line(
+    scanned_n: object,
+    total_n: object,
+    *,
+    universe_present: bool = False,
+    history_present: bool = False,
+    history_ok: bool = True,
+) -> str:
+    """Speak rotating stock-cycle progress beside live scan size.
+
+    Bare ``history covers 200 names`` hides the cycle denominator. Funds and
+    crypto are not in this count. Bool counts stay silent rather than
+    inventing ``True→1``.
+    """
+    scanned = (
+        scanned_n
+        if isinstance(scanned_n, int) and not isinstance(scanned_n, bool)
+        else None
+    )
+    total = (
+        total_n
+        if isinstance(total_n, int) and not isinstance(total_n, bool)
+        else None
+    )
+    if total is None:
+        return "universe unreadable" if universe_present else "universe missing"
+    if total < 0:
+        total = 0
+    if not history_ok:
+        gap = "cycle unreadable" if history_present else "cycle missing"
+        return f"{gap} · {total} cycle stocks"
+    if scanned is None:
+        scanned = 0
+    if scanned < 0:
+        scanned = 0
+    if scanned > total:
+        scanned = total
+    pending = total - scanned
+    if pending:
+        return f"cycle {scanned}/{total} stocks · {pending} unscanned"
+    return f"cycle {scanned}/{total} stocks"
+
+
 def format_scan_coverage_line(
     live_n: object, ever_n: object, *, universe_present: bool = False
 ) -> str:
@@ -866,14 +948,9 @@ class StockUniverseManager:
         # Reload scan history from disk to ensure we have latest data
         self.scan_history = self._load_scan_history()
         
-        equity = [
-            symbol
-            for symbol in (self.universe.get("stocks") or {})
-            if not is_listed_fund(symbol)
-        ]
-        scanned_map = self.scan_history.get("scanned") or {}
-        total = len(equity)
-        scanned = sum(1 for symbol in equity if symbol in scanned_map)
+        scanned, total = count_stock_cycle_progress(self.universe, self.scan_history)
+        if scanned is None or total is None:
+            scanned, total = 0, 0
 
         return {
             "total_stocks": total,

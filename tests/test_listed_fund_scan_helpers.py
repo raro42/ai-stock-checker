@@ -400,10 +400,21 @@ def test_desk_scan_coverage_speaks_live_universe_not_cache(
             }
         )
     )
+    (data / "stock_scan_history.json").write_text(
+        json.dumps(
+            {
+                "scanned": {"AAPL": "t", "SPY": "t", "OR.PA": "t"},
+                "last_full_cycle": "2026-12-20T04:05:00",
+            }
+        )
+    )
     snap = load_desk_snapshot(data, live_marks=False)
     assert snap["live_scan_symbols"] == 5
     assert snap["scanned_symbols"] == 4
     assert snap["scan_coverage_line"] == "5 live scan · 4 ever scanned"
+    assert snap["scan_cycle_line"] == "cycle 1/2 stocks · 1 unscanned"
+    assert snap["scan_history_symbols"] == 1
+    assert snap["scan_cycle_total"] == 2
 
     from openbb_backend import main as backend
     from starlette.testclient import TestClient
@@ -419,8 +430,10 @@ def test_desk_scan_coverage_speaks_live_universe_not_cache(
     assert breadth.status_code == 200
     for page in (screener, ops, breadth):
         assert "5 live scan · 4 ever scanned" in page.text
+        assert "cycle 1/2 stocks · 1 unscanned" in page.text
         assert "4 symbols tracked" not in page.text
         assert "Tracked symbols 4" not in page.text
+        assert "history covers" not in page.text
 
 
 def test_overview_lists_held_fund_past_first_three(

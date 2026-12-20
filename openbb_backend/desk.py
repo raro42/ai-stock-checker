@@ -50031,7 +50031,9 @@ def load_desk_snapshot(
     exit_times_raw = _load_json(ledger / "exit_times.json", {})
     if not isinstance(exit_times_raw, dict):
         exit_times_raw = {}
-    scan_history = _load_json(root / "stock_scan_history.json", {})
+    scan_history, scan_history_meta = load_json_checked(
+        root / "stock_scan_history.json", {}
+    )
     scanned = _load_json(root / "scanned_symbols.json", {})
     watchdog_path = root / "watchdog" / "status.txt"
     # tradermonty #737: locale/undecodable status must not invent a garbled
@@ -50636,26 +50638,41 @@ def load_desk_snapshot(
     scanned_count = len(scanned) if isinstance(scanned, dict) else 0
     from stock_checker.stock_universe_manager import (
         count_live_paper_scan_names,
+        count_stock_cycle_progress,
         format_scan_coverage_line,
+        format_scan_cycle_line,
     )
 
     universe_path = root / "stock_universe.json"
-    universe_present = universe_path.is_file()
+    universe_doc, universe_meta = load_json_checked(universe_path, {})
+    universe_present = universe_meta.get("state") != "missing"
+    universe_ok = universe_meta.get("state") == "ok"
     live_scan_count = (
-        count_live_paper_scan_names(_load_json(universe_path, {}))
-        if universe_present
-        else None
+        count_live_paper_scan_names(universe_doc) if universe_ok else None
     )
     scan_coverage_line = format_scan_coverage_line(
         live_scan_count,
         scanned_count,
         universe_present=universe_present,
     )
-    hist_scanned = (
-        scan_history.get("scanned") if isinstance(scan_history, dict) else {}
+    history_state = str(scan_history_meta.get("state") or "missing")
+    history_ok = history_state == "ok"
+    cycle_scanned, cycle_total = (
+        count_stock_cycle_progress(universe_doc, scan_history)
+        if universe_ok
+        else (None, None)
+    )
+    scan_cycle_line = format_scan_cycle_line(
+        cycle_scanned,
+        cycle_total,
+        universe_present=universe_present,
+        history_present=history_state != "missing",
+        history_ok=history_ok,
     )
     last_full = (
-        scan_history.get("last_full_cycle") if isinstance(scan_history, dict) else None
+        scan_history.get("last_full_cycle")
+        if history_ok and isinstance(scan_history, dict)
+        else None
     )
     weekend = datetime.now(timezone.utc).weekday() >= 5
 
@@ -51531,7 +51548,9 @@ def load_desk_snapshot(
         "scanned_symbols": scanned_count,
         "live_scan_symbols": live_scan_count,
         "scan_coverage_line": scan_coverage_line,
-        "scan_history_symbols": len(hist_scanned) if isinstance(hist_scanned, dict) else 0,
+        "scan_cycle_line": scan_cycle_line,
+        "scan_history_symbols": cycle_scanned if isinstance(cycle_scanned, int) else 0,
+        "scan_cycle_total": cycle_total if isinstance(cycle_total, int) else 0,
         "last_full_cycle": last_full or "",
         "watchdog": watchdog,
         "has_scan": bool(opportunities),

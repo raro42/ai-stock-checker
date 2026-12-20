@@ -13,7 +13,7 @@
   <h1>Opportunities</h1>
   <p class="lede">One scan, four lists — ranked ideas, crypto leaders, stock breakouts, listed funds. Risk notes are display-only (day-range / vol proxy), not live stops.</p>
   {{ scan_freshness(snap) }}
-  <p class="sub">{{ snap.scan_coverage_line }}</p>
+  <p class="sub">{{ snap.scan_coverage_line }}{% if snap.scan_cycle_line and snap.scan_cycle_line not in ("universe missing", "universe unreadable") %} · {{ snap.scan_cycle_line }}{% endif %}</p>
   <p class="mode">{{ snap.weekend_hint }}</p>
 </header>
 

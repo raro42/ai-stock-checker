@@ -6,7 +6,9 @@ from pathlib import Path
 from stock_checker.stock_universe_manager import (
     StockUniverseManager,
     count_live_paper_scan_names,
+    count_stock_cycle_progress,
     format_scan_coverage_line,
+    format_scan_cycle_line,
     listing_venue,
 )
 
@@ -388,6 +390,51 @@ def test_scan_coverage_line_speaks_live_beside_ever_scanned() -> None:
     )
     assert format_scan_coverage_line(True, 1796) == "universe missing · 1796 ever scanned"
     assert format_scan_coverage_line(236, True) == "236 live scan"
+
+
+def test_scan_cycle_line_speaks_denominator_not_bare_history() -> None:
+    """A rotating stock cycle is not the live universe or a bare name count."""
+    assert (
+        format_scan_cycle_line(200, 227)
+        == "cycle 200/227 stocks · 27 unscanned"
+    )
+    assert format_scan_cycle_line(227, 227) == "cycle 227/227 stocks"
+    assert format_scan_cycle_line(0, 227) == "cycle 0/227 stocks · 227 unscanned"
+    assert format_scan_cycle_line(True, 227) == "cycle 0/227 stocks · 227 unscanned"
+    assert format_scan_cycle_line(200, True) == "universe missing"
+    assert (
+        format_scan_cycle_line(None, None, universe_present=True)
+        == "universe unreadable"
+    )
+    assert (
+        format_scan_cycle_line(200, 227, history_ok=False, history_present=True)
+        == "cycle unreadable · 227 cycle stocks"
+    )
+    assert (
+        format_scan_cycle_line(0, 227, history_ok=False, history_present=False)
+        == "cycle missing · 227 cycle stocks"
+    )
+
+
+def test_stock_cycle_progress_skips_funds_and_off_venue() -> None:
+    universe = {
+        "stocks": {
+            "AAPL": {},
+            "SAP.DE": {},
+            "SPY": {},
+            "OR.PA": {},
+        }
+    }
+    history = {
+        "scanned": {
+            "AAPL": "t",
+            "SPY": "t",
+            "OR.PA": "t",
+            "SOL-USD": "t",
+        }
+    }
+    assert count_stock_cycle_progress(universe, history) == (1, 2)
+    assert count_stock_cycle_progress({}, history) == (None, None)
 
 
 def test_listing_venue_mic_lite_us_vs_xetra():
