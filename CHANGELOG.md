@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Charts breadth glance uses the same last-14 UTC-day window as Overview and Breadth Recent days. A live Charts `density 0% (0/18)` no longer disagrees with desk `0/14` while the daily file still keeps older rows.
 - Breadth glance, Stock batch A/D, Recent days, the scan-log day glance, and Charts speak listed-fund A/D beside stock A/D when fund rows have a readable day change. A live `stock 82/15 of 98 · adv 84% · funds 7` pulse no longer hides that equity funds rose while metals fell (`funds 3/4 of 7`). Coverage lines still speak priced sleeve counts. Older daily rows backfill fund A/D from that day's archive and do not invent today's cycle.
 - Breadth glance, Stock batch A/D, Recent days, the scan-log day glance, and Charts speak listed-fund and BTC/ETH sleeve counts beside stock A/D. A `stock 76/23 of 100` pulse no longer hides that the same pass also priced 7 funds and 2 crypto majors. Older daily rows backfill those counts from that day's archive and do not invent today's cycle.
 - Scan coverage speaks listed-fund and BTC/ETH sleeve counts beside the stock `this pass N` batch. A leftover 27-name stock pass no longer hides that the same scan also priced 7 funds and 2 crypto majors. A skipped fund or crypto quote speaks `N/M funds priced` / `N/M crypto priced`. Older archives infer those counts from the day's published sleeves and do not invent today's cycle.

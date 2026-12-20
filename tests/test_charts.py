@@ -1615,6 +1615,50 @@ def test_chart_payload_breadth_glance_backfills_day_sleeves(
     assert "funds 7 · crypto 2" in glance["line"]
 
 
+def test_chart_payload_breadth_glance_matches_desk_14_day_window(
+    tmp_path: Path, monkeypatch
+):
+    """Charts density must use the same 14-day window as Overview / Breadth."""
+    from openbb_backend.charts import _scan_breadth_history_rows
+    from openbb_backend.desk import (
+        BREADTH_GLANCE_HISTORY_DAYS,
+        clip_breadth_glance_history,
+    )
+
+    _seed(tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    rows = []
+    for i in range(18):
+        day = f"2026-12-{i + 1:02d}"
+        rows.append(
+            {
+                "day": day,
+                "crypto_n": 2,
+                "crypto_up": 0,
+                "crypto_down": 2,
+                "stock_scan_n": 10,
+                "stock_scan_up": 6,
+                "stock_scan_down": 4,
+                "stock_within_5pct_high": 0,
+                "stock_breakouts_n": 0,
+            }
+        )
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps(rows) + "\n", encoding="utf-8"
+    )
+    hist = _scan_breadth_history_rows(tmp_path)
+    assert len(hist) == BREADTH_GLANCE_HISTORY_DAYS
+    assert hist[0]["day"] == "2026-12-05"
+    assert hist[-1]["day"] == "2026-12-18"
+    glance = load_chart_payload(tmp_path)["breadth_glance"]
+    assert "density 0% (0/14)" in glance["line"]
+    assert "0/18" not in glance["line"]
+    assert clip_breadth_glance_history(True) == []
+    assert clip_breadth_glance_history(rows, True)[-1]["day"] == "2026-12-18"
+    assert len(clip_breadth_glance_history(rows, True)) == 14
+
+
 def test_chart_last_bar_meta_fresh_aging_stale():
     """tradermonty #675 display-only: last daily close age band."""
     from datetime import datetime, timezone

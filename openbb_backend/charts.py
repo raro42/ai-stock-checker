@@ -3931,6 +3931,8 @@ def _scan_breadth_history_rows(data_dir: Path) -> list[dict[str, Any]]:
         fill_history_stock_scan_batch,
     )
 
+    from openbb_backend.desk import clip_breadth_glance_history
+
     kept = [
         fill_history_scan_sleeves(
             data_dir, fill_history_stock_scan_batch(data_dir, dict(r))
@@ -3938,7 +3940,12 @@ def _scan_breadth_history_rows(data_dir: Path) -> list[dict[str, Any]]:
         for r in rows
         if isinstance(r, dict)
     ]
-    return _stamp_latest_scan_replay(data_dir, kept)
+    kept.sort(key=lambda r: str(r.get("day") or ""))
+    # Same 14-day window as Overview / Breadth Recent days. The daily
+    # file keeps 30; Charts density ``0/18`` beside desk ``0/14`` lied.
+    return _stamp_latest_scan_replay(
+        data_dir, clip_breadth_glance_history(kept)
+    )
 
 def _book_risk_glance_from_portfolio(data_dir: Path, portfolio: dict[str, Any]) -> dict[str, Any]:
     """Slots/posture glance from cost marks (display only; Book has full strip)."""

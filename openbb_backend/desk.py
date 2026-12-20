@@ -44421,8 +44421,12 @@ def _upsert_scan_breadth_daily(
                 json.dumps(kept, indent=2) + "\n", encoding="utf-8"
             )
         except OSError:
-            return _annotate_scan_history(data_dir, rows[-14:])
-        return _annotate_scan_history(data_dir, kept[-14:])
+            return _annotate_scan_history(
+                data_dir, clip_breadth_glance_history(rows)
+            )
+        return _annotate_scan_history(
+            data_dir, clip_breadth_glance_history(kept)
+        )
     # Contentful / first-empty write clears empty-live stamp (fresh publish).
     entry.pop("empty_live_kept_at", None)
     out = [r for r in rows if str(r.get("day")) != day]
@@ -44433,8 +44437,10 @@ def _upsert_scan_breadth_daily(
         data_dir.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     except OSError:
-        return _annotate_scan_history(data_dir, rows[-14:])
-    return _annotate_scan_history(data_dir, out[-14:])
+        return _annotate_scan_history(
+            data_dir, clip_breadth_glance_history(rows)
+        )
+    return _annotate_scan_history(data_dir, clip_breadth_glance_history(out))
 
 
 def _day_scan_txts(data_dir: Path, day: str) -> list[Path]:
@@ -48846,6 +48852,30 @@ def scan_breadth_pulse_for_day(
 # priced/batch bit and fund A/D / crypto sleeve counts after stock A/D.
 BREADTH_GLANCE_LINE_CHARS = 352
 BREADTH_GLANCE_COVERAGE = "estimate · not full-universe"
+# Desk snapshot + Charts glance share this window. Daily file keeps 30;
+# density ``0/18`` on Charts vs ``0/14`` on Overview is a claim mismatch.
+BREADTH_GLANCE_HISTORY_DAYS = 14
+
+
+def clip_breadth_glance_history(
+    rows: object, days: object = None
+) -> list[dict[str, Any]]:
+    """Last N UTC-day pulse rows for the glance / Recent days window.
+
+    Charts used to pass the whole daily file, so density denominators
+    drifted from Overview. Bool / gap / ≤0 ceilings fall back to 14.
+    """
+    from stock_checker.technical_indicators import coerce_nonneg_int
+
+    if isinstance(rows, bool) or not isinstance(rows, list):
+        return []
+    kept = [r for r in rows if isinstance(r, dict)]
+    n = coerce_nonneg_int(
+        BREADTH_GLANCE_HISTORY_DAYS if days is None else days
+    )
+    if n is None or n <= 0:
+        n = BREADTH_GLANCE_HISTORY_DAYS
+    return kept[-n:]
 
 
 def _coerce_breadth_glance_line_chars(
@@ -50969,10 +50999,8 @@ def load_desk_snapshot(
         hist_raw = _load_json(data_dir / "scan_breadth_daily.json", [])
         scan_breadth_history = _annotate_scan_history(
             data_dir,
-            (
-                [r for r in hist_raw if isinstance(r, dict)][-14:]
-                if isinstance(hist_raw, list)
-                else []
+            clip_breadth_glance_history(
+                hist_raw if isinstance(hist_raw, list) else []
             ),
         )
 
