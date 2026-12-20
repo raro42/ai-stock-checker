@@ -120,3 +120,78 @@ def is_equity_session_closed(symbol: str, *, now: Optional[datetime] = None) -> 
     if is_german_equity(symbol):
         return is_xetra_session_closed(now=now)
     return is_us_cash_session_closed(now=now)
+
+
+PAPER_SCAN_REPORT_HEADING = "PAPER SCAN OPPORTUNITY LIST"
+PREMARKET_SCAN_REPORT_HEADING = "PRE-MARKET OPPORTUNITY LIST"
+
+
+def parse_scan_report_time(raw: object) -> Optional[datetime]:
+    """Parse a scan-report clock. Bool/blank stay missing rather than now."""
+    if isinstance(raw, bool) or raw is None:
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def scan_report_session_line(*, now: Optional[datetime] = None) -> str:
+    """Speak US/Xetra/weekend beside a scan list. A Sunday noon pass is not pre-market."""
+    if now is None:
+        return "Session: session clock missing"
+    local_us = _to_local(US_TZ, now)
+    if local_us.weekday() >= 5:
+        return "Session: weekend · stocks paused · crypto live"
+    us_open = not is_us_cash_session_closed(now=now)
+    xetra_open = not is_xetra_session_closed(now=now)
+    if us_open and xetra_open:
+        return "Session: US cash · Xetra cash"
+    if xetra_open:
+        return "Session: US closed · Xetra cash"
+    if us_open:
+        return "Session: US cash · Xetra closed"
+    return "Session: US closed · Xetra closed · crypto live"
+
+
+def honest_scan_report_body(body: object, *, scan_time: object = None) -> str:
+    """Rewrite a lying PRE-MARKET heading and stamp the session clock.
+
+    Older archives keep the stale title on disk. Display uses the report
+    clock so a weekend scan log does not keep calling itself pre-market.
+    """
+    if isinstance(body, bool) or body is None:
+        return ""
+    text = str(body)
+    when = parse_scan_report_time(scan_time)
+    if when is None:
+        for raw_line in text.splitlines():
+            if raw_line.startswith("Generated:"):
+                when = parse_scan_report_time(raw_line.split(":", 1)[1])
+                break
+    heading = PAPER_SCAN_REPORT_HEADING
+    if PREMARKET_SCAN_REPORT_HEADING in text:
+        text = text.replace(PREMARKET_SCAN_REPORT_HEADING, heading, 1)
+    session = scan_report_session_line(now=when)
+    if session in text:
+        return text
+    lines = text.splitlines()
+    insert_at = None
+    for idx, raw_line in enumerate(lines):
+        if raw_line.startswith("Generated:"):
+            insert_at = idx + 1
+            break
+        if raw_line.strip() == heading:
+            insert_at = idx + 1
+    if insert_at is None:
+        return text
+    lines.insert(insert_at, session)
+    rebuilt = "\n".join(lines)
+    if text.endswith("\n"):
+        rebuilt += "\n"
+    return rebuilt

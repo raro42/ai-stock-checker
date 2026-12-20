@@ -1001,9 +1001,14 @@ def test_scan_log_and_markdown_list_funds_when_txt_omits_sleeve(
     assert log_page.status_code == 200
     assert "Listed funds" in log_page.text
     assert "SPY" in log_page.text
+    assert "PRE-MARKET OPPORTUNITY LIST" not in log_page.text
+    assert "PAPER SCAN OPPORTUNITY LIST" in log_page.text
+    assert "Session: weekend · stocks paused · crypto live" in log_page.text
     md = backend.opportunities_markdown().body.decode()
     assert "LISTED FUNDS (ETF / metal ETC)" in md
     assert "SPY" in md
+    assert "PRE-MARKET OPPORTUNITY LIST" not in md
+    assert "Session: weekend · stocks paused · crypto live" in md
 
     missing = dict(payload)
     del missing["listed_funds"]

@@ -1352,10 +1352,18 @@ class MarketScanner:
         Returns:
             Formatted string report
         """
+        from stock_checker.market_hours import (
+            PAPER_SCAN_REPORT_HEADING,
+            parse_scan_report_time,
+            scan_report_session_line,
+        )
+
+        scan_when = parse_scan_report_time(results.get("scan_time"))
         lines = [
             f"\n{'='*80}",
-            f"PRE-MARKET OPPORTUNITY LIST",
+            PAPER_SCAN_REPORT_HEADING,
             f"Generated: {results['scan_time']}",
+            scan_report_session_line(now=scan_when),
             f"{'='*80}\n",
         ]
         

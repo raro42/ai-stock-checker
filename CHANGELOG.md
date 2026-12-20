@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Scan reports, Scan log, and OpenBB opportunities markdown no longer title every list `PRE-MARKET`. They stamp `PAPER SCAN` plus the US/Xetra/weekend session from the scan clock. A Sunday noon leftover pass is not pre-market. Older archives rewrite the heading on display and do not invent a session when the clock is missing.
 - Scan reports, Scan log, OpenBB opportunities markdown, Charts, and Book speak scan coverage. A 100-name pass no longer looks like a full-universe list on the archive or remaining desk screens. Older logs backfill `this pass N` from that day's pulse and do not invent today's cycle.
 - Overview and Ideas speak the same live-scan / cycle / `this pass N` coverage line as Screener. Landing-page recs no longer hide that a 100-name pass is only part of the 227-name stock cycle.
 - Screener, Breadth, and Ops speak `this pass N` beside rotating stock-cycle progress when the latest batch is not the whole cycle. A leftover 27-name weekend pass that finished `cycle 227/227` is no longer read as a 227-name scan.

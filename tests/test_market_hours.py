@@ -8,12 +8,16 @@ import pytz
 
 from stock_checker.german_universe import GERMAN_XETRA_SEED
 from stock_checker.market_hours import (
+    PAPER_SCAN_REPORT_HEADING,
+    honest_scan_report_body,
     is_equity_session_closed,
     is_german_equity,
     is_us_cash_session_closed,
     is_xetra_session_closed,
     last_us_cash_session_close,
     last_xetra_session_close,
+    parse_scan_report_time,
+    scan_report_session_line,
     us_session_date,
 )
 from stock_checker.market_scanner import MarketScanner
@@ -90,6 +94,65 @@ def test_crypto_never_session_closed():
 def test_scanner_us_helpers_delegate():
     scanner = MarketScanner.__new__(MarketScanner)
     assert hasattr(scanner, "is_symbol_session_closed")
+
+
+def test_scan_report_session_is_not_always_premarket():
+    """A Sunday noon scan and a Xetra morning are not US pre-market."""
+    sunday = datetime(2026, 12, 20, 12, 44, tzinfo=timezone.utc)
+    assert scan_report_session_line(now=sunday) == (
+        "Session: weekend · stocks paused · crypto live"
+    )
+    berlin = pytz.timezone("Europe/Berlin")
+    xetra_morning = berlin.localize(datetime(2026, 7, 20, 10, 0))
+    assert scan_report_session_line(now=xetra_morning) == (
+        "Session: US closed · Xetra cash"
+    )
+    et = pytz.timezone("US/Eastern")
+    us_afternoon = et.localize(datetime(2026, 7, 22, 15, 0))
+    assert scan_report_session_line(now=us_afternoon) == (
+        "Session: US cash · Xetra closed"
+    )
+    both_open = et.localize(datetime(2026, 7, 22, 11, 0))
+    assert scan_report_session_line(now=both_open) == (
+        "Session: US cash · Xetra cash"
+    )
+    overnight = et.localize(datetime(2026, 7, 22, 21, 0))
+    assert scan_report_session_line(now=overnight) == (
+        "Session: US closed · Xetra closed · crypto live"
+    )
+    assert scan_report_session_line(now=None) == "Session: session clock missing"
+    assert parse_scan_report_time(True) is None
+    assert parse_scan_report_time("") is None
+
+
+def test_honest_scan_report_rewrites_premarket_heading():
+    old = (
+        "PRE-MARKET OPPORTUNITY LIST\n"
+        "Generated: 2026-12-20T12:44:25Z\n"
+        "SUMMARY:\n"
+    )
+    got = honest_scan_report_body(old)
+    assert "PRE-MARKET OPPORTUNITY LIST" not in got
+    assert PAPER_SCAN_REPORT_HEADING in got
+    assert "Session: weekend · stocks paused · crypto live" in got
+    already = honest_scan_report_body(got)
+    assert already.count("Session: weekend · stocks paused · crypto live") == 1
+
+
+def test_scanner_report_heading_follows_scan_clock() -> None:
+    scanner = object.__new__(MarketScanner)
+    report = scanner._format_opportunities_report(
+        {
+            "scan_time": "2026-12-20T12:44:25Z",
+            "crypto_leaders": [],
+            "stock_breakouts": [],
+            "recommendations": [],
+            "listed_funds": [],
+        }
+    )
+    assert PAPER_SCAN_REPORT_HEADING in report
+    assert "PRE-MARKET OPPORTUNITY LIST" not in report
+    assert "Session: weekend · stocks paused · crypto live" in report
 
 
 def test_ensure_curated_seed_adds_german(tmp_path: Path):

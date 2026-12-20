@@ -1190,10 +1190,8 @@ def desk_scan_log(request: Request, day: str):
         body = path.read_text(encoding="utf-8", errors="replace")
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc)[:120]) from exc
-    # Cap huge archives for the browser view.
-    if len(body) > 200_000:
-        body = body[:200_000] + "\n\n… truncated …\n"
     from stock_checker.listed_funds import listed_funds_in_report
+    from stock_checker.market_hours import honest_scan_report_body
     from stock_checker.stock_universe_manager import (
         coverage_in_report,
         scan_coverage_backfill_line,
@@ -1201,6 +1199,11 @@ def desk_scan_log(request: Request, day: str):
 
     fund_sleeve = scan_day_listed_funds(path.with_suffix(".json"))
     json_doc, _json_meta = load_json_checked(path.with_suffix(".json"), {})
+    scan_clock = json_doc.get("scan_time") if isinstance(json_doc, dict) else None
+    body = honest_scan_report_body(body, scan_time=scan_clock)
+    # Cap huge archives for the browser view.
+    if len(body) > 200_000:
+        body = body[:200_000] + "\n\n… truncated …\n"
     coverage_line = ""
     if coverage_in_report(body):
         for raw_line in body.splitlines():
@@ -1942,7 +1945,10 @@ def _opportunities_markdown_body(
             cov_line = scan_coverage_backfill_line(data)
             if cov_line:
                 cov_extra = f"Coverage: {cov_line}"
-        clipped = raw[:body_cap]
+        from stock_checker.market_hours import honest_scan_report_body
+
+        scan_clock = data.get("scan_time") if isinstance(data, dict) else None
+        clipped = honest_scan_report_body(raw, scan_time=scan_clock)[:body_cap]
         prefix = (cov_extra + "\n\n") if cov_extra else ""
         if extra and len(prefix) + len(clipped) + 2 + len(extra) <= body_cap:
             body = prefix + clipped.rstrip() + "\n\n" + extra + "\n"
@@ -1961,11 +1967,20 @@ def _opportunities_markdown_body(
         cleaned = clean_opportunity_sleeves(data)
         if isinstance(cleaned, dict):
             data = cleaned
+        from stock_checker.market_hours import (
+            PAPER_SCAN_REPORT_HEADING,
+            parse_scan_report_time,
+            scan_report_session_line,
+        )
         from stock_checker.stock_universe_manager import scan_coverage_backfill_line
 
         lines = [
             "# Latest opportunities",
             "",
+            PAPER_SCAN_REPORT_HEADING,
+            scan_report_session_line(
+                now=parse_scan_report_time(data.get("scan_time"))
+            ),
             f"Coverage: {scan_coverage_backfill_line(data)}",
             "",
         ]
