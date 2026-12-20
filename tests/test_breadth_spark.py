@@ -3632,6 +3632,27 @@ def test_breadth_glance_speaks_fund_and_crypto_sleeves():
     )
     assert "stock 76/23 (+53) of 100" in g["line"]
     assert "funds 7 · crypto 2" in g["line"]
+    outcome = build_breadth_glance(
+        {
+            "crypto_n": 2,
+            "crypto_up": 0,
+            "crypto_down": 2,
+            "stock_scan_n": 98,
+            "stock_scan_up": 82,
+            "stock_scan_down": 15,
+            "stock_scan_flat": 1,
+            "stock_scan_batch": 100,
+            "fund_scan_n": 7,
+            "fund_scan_batch": 7,
+            "fund_scan_up": 3,
+            "fund_scan_down": 4,
+            "fund_scan_flat": 0,
+            "crypto_scan_n": 2,
+            "crypto_scan_batch": 2,
+        }
+    )
+    assert "funds 3/4 of 7 · crypto 2" in outcome["line"]
+    assert "funds 7 · crypto 2" not in outcome["line"]
     skip = build_breadth_glance(
         {
             "crypto_n": 1,
@@ -3758,6 +3779,97 @@ def test_history_sleeve_backfill_speaks_funds(tmp_path: Path):
         ],
     )
     assert rows[0]["sleeve_coverage_bit"] == "funds 7 · crypto 2"
+
+
+def test_history_sleeve_backfill_speaks_fund_ad(tmp_path: Path):
+    """Older daily rows omitted fund A/D; that day's sleeve change still knows it."""
+    from openbb_backend.desk import fill_history_scan_sleeves, listed_fund_ad_bit
+
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    twin = archive / "opportunities_20261220_212544.json"
+    twin.write_text(
+        json.dumps(
+            {
+                "listed_funds": [
+                    {"symbol": "SPY", "daily_change_pct": 1.5},
+                    {"symbol": "SXR8.DE", "daily_change_pct": 2.1},
+                    {"symbol": "VWCE.DE", "daily_change_pct": 1.7},
+                    {"symbol": "GLD", "daily_change_pct": -1.5},
+                    {"symbol": "SLV", "daily_change_pct": -2.0},
+                    {"symbol": "4GLD.DE", "daily_change_pct": -0.5},
+                    {"symbol": "XAD6.DE", "daily_change_pct": -0.7},
+                    {"symbol": "BAD", "daily_change_pct": True},
+                ],
+                "crypto_leaders": [{"symbol": "BTC-USD"}, {"symbol": "ETH-USD"}],
+                "stock_scan_pulse": {
+                    "stock_scan_n": 98,
+                    "fund_scan_n": 7,
+                    "fund_scan_batch": 7,
+                    "crypto_scan_n": 2,
+                    "crypto_scan_batch": 2,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (archive / "opportunities_20261220_212544.txt").write_text(
+        "PAPER SCAN\n", encoding="utf-8"
+    )
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps(
+            [
+                {
+                    "day": "2026-12-20",
+                    "scan_time": "2026-12-20T21:25:44Z",
+                    "crypto_n": 2,
+                    "crypto_up": 0,
+                    "crypto_down": 2,
+                    "stock_scan_n": 98,
+                    "stock_scan_up": 82,
+                    "stock_scan_down": 15,
+                    "stock_scan_flat": 1,
+                    "fund_scan_n": 7,
+                    "fund_scan_batch": 7,
+                    "crypto_scan_n": 2,
+                    "crypto_scan_batch": 2,
+                }
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    filled = fill_history_scan_sleeves(
+        tmp_path,
+        {
+            "day": "2026-12-20",
+            "stock_scan_n": 98,
+            "fund_scan_n": 7,
+            "fund_scan_batch": 7,
+            "crypto_scan_n": 2,
+            "crypto_scan_batch": 2,
+        },
+    )
+    assert filled["sleeve_coverage_bit"] == "funds 3/4 of 7 · crypto 2"
+    assert filled["fund_scan_up"] == 3
+    assert filled["fund_scan_down"] == 4
+    assert "listed_funds" not in filled
+    assert listed_fund_ad_bit(3, 4, 0) == "funds 3/4 of 7"
+    assert listed_fund_ad_bit(True, 4, 0) == ""
+    refused = fill_history_scan_sleeves(
+        tmp_path,
+        {
+            "day": "2026-12-18",
+            "fund_scan_up": True,
+            "fund_scan_down": True,
+            "fund_scan_n": True,
+        },
+    )
+    assert "sleeve_coverage_bit" not in refused
+    pulse = scan_breadth_pulse_for_day(tmp_path, "2026-12-20")
+    assert pulse is not None
+    glance = build_breadth_glance(pulse)
+    assert "funds 3/4 of 7 · crypto 2" in glance["line"]
 
 
 def test_breadth_ad_flat_bit_speaks_only_when_up_down_miss_priced():

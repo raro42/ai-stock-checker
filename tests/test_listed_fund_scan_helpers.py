@@ -15,6 +15,7 @@ from stock_checker.listed_funds import (
     keep_listed_fund_row,
     keep_scan_recommendation_row,
     keep_stock_breakout_row,
+    listed_fund_scan_ad,
 )
 
 
@@ -1037,3 +1038,21 @@ def test_scan_log_and_markdown_list_funds_when_txt_omits_sleeve(
     log_miss = client.get(f"/desk/scan-log/{day}")
     assert "coverage incomplete" in log_miss.text
     assert "quiet empty fund day" in log_miss.text
+
+
+def test_listed_fund_scan_ad_skips_unreadable_change() -> None:
+    """Coverage count is not A/D — bool/gap % must not invent a flat fund."""
+    rows = [
+        {"symbol": "SPY", "daily_change_pct": 1.5},
+        {"symbol": "GLD", "daily_change_pct": -1.5},
+        {"symbol": "SLV", "change_24h": 0.0},
+        {"symbol": "BAD", "daily_change_pct": True},
+        {"symbol": "GAP"},
+    ]
+    assert listed_fund_scan_ad(rows) == {
+        "fund_scan_up": 1,
+        "fund_scan_down": 1,
+        "fund_scan_flat": 1,
+    }
+    assert listed_fund_scan_ad(True) is None
+    assert listed_fund_scan_ad([{"symbol": "SPY"}]) is None

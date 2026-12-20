@@ -279,6 +279,48 @@ def listed_funds_summary_line(results: object) -> str:
     return f"  Total Listed Funds: {n}"
 
 
+def _listed_fund_day_chg(row: Mapping[str, object]) -> float | None:
+    """Readable fund 24h %; bool/gap stay unavailable (never True→+1%)."""
+    for key in ("daily_change_pct", "change_24h", "change_pct"):
+        value = row.get(key)
+        if _finite_signed(value):
+            return float(value)  # type: ignore[arg-type]
+    return None
+
+
+def listed_fund_scan_ad(rows: object) -> dict[str, int] | None:
+    """Fund-sleeve A/D from readable day change. Missing % is not a flat.
+
+    Coverage ``funds 7`` is how many names priced. Stock A/D 84% can hide
+    a split fund sleeve (equity funds up, metals down). Bool rows stay
+    silent. Display only — not a breadth gate.
+    """
+    if isinstance(rows, bool) or not isinstance(rows, list):
+        return None
+    up = down = flat = 0
+    seen = False
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        chg = _listed_fund_day_chg(row)
+        if chg is None:
+            continue
+        seen = True
+        if chg > 0:
+            up += 1
+        elif chg < 0:
+            down += 1
+        else:
+            flat += 1
+    if not seen:
+        return None
+    return {
+        "fund_scan_up": up,
+        "fund_scan_down": down,
+        "fund_scan_flat": flat,
+    }
+
+
 def listed_fund_theme_overlaps(
     symbols: Iterable[str],
 ) -> list[tuple[str, list[str]]]:

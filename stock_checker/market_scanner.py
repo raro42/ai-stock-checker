@@ -1898,6 +1898,11 @@ class MarketScanner:
         pulse = dict(results.get("stock_scan_pulse") or {})
         pulse["fund_scan_batch"] = len(LISTED_FUND_SEED)
         pulse["fund_scan_n"] = len(results["listed_funds"])
+        from stock_checker.listed_funds import listed_fund_scan_ad
+
+        fund_ad = listed_fund_scan_ad(results["listed_funds"])
+        if fund_ad:
+            pulse.update(fund_ad)
         pulse["crypto_scan_batch"] = len(LIVE_CRYPTO_SYMBOLS)
         pulse["crypto_scan_n"] = len(results["crypto_leaders"])
         results["stock_scan_pulse"] = pulse
