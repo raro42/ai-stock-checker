@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Ideas Watched repos lists every GitHub-watch digest row. A first-twelve clip no longer hides later names such as `RyanJHamby/stock-screener` while the Ideas meter already said 15 repos.
 - Charts relative prices keep holdings first, then every published scan breakout, crypto leader, and listed fund. An eight-series clip no longer hides later metals such as `GLD` / `SLV` or later breakouts such as `RWE.DE` / `PLTR` that Screener already named.
 - Overview Scan pulse lists the full ranked recommendation mix. A first-three clip no longer hides later recs such as `PG` / `SXR8.DE` / `VWCE.DE` that Ideas and Screener already named.
 - Ideas Paper candidates and Overview Scan pulse list the stock-breakout sleeve. Ranked recs alone no longer hide later near-high names such as `RWE.DE` / `PLTR` that missed the rec mix. Missing `stock_breakouts` speaks incomplete coverage.

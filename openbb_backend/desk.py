@@ -127,8 +127,11 @@ OPPORTUNITY_RECS_STRIP = 8
 OPPORTUNITY_CRYPTO_STRIP = 6
 # Curated fund seed is 7 names; keep the whole sleeve on Screener.
 OPPORTUNITY_FUND_STRIP = 8
-# Ideas GitHub-watch strips — bare ``repos[:12]`` / ``idea_bullets[:8]`` /
-# quiet-notes ``repos[:6]`` lied when bool (digest meters stay full counts).
+# Ideas GitHub-watch strips — bare ``idea_bullets[:8]`` / quiet-notes
+# ``repos[:6]`` lied when bool (digest meters stay full counts).
+# Default watched-repo list keeps every digest row; a positive
+# ``gh_repos_n`` still strips. ``GH_WATCH_REPOS_STRIP`` is the old
+# first-twelve clip, kept so explicit thin tests can still name it.
 GH_WATCH_REPOS_STRIP = 12
 GH_WATCH_IDEAS_STRIP = 8
 GH_WATCH_NOTES_STRIP = 6
@@ -49920,10 +49923,17 @@ def load_desk_snapshot(
     )
     # True→1 must not invent a one-repo Ideas strip via repos[:True]
     # (Opportunities / OpenBB markdown peers — Ideas was bare [:12]/[:8]/[:6]).
-    gh_repos_cap = _coerce_gh_watch_strip_limit(
-        GH_WATCH_REPOS_STRIP if gh_repos_n is None else gh_repos_n,
-        GH_WATCH_REPOS_STRIP,
-    )
+    # Default / bool keep every published digest repo; a positive
+    # ``gh_repos_n`` still strips after newest-first sort.
+    if (
+        gh_repos_n is None
+        or isinstance(gh_repos_n, bool)
+        or not isinstance(gh_repos_n, int)
+        or gh_repos_n <= 0
+    ):
+        gh_repos_cap: int | None = None
+    else:
+        gh_repos_cap = gh_repos_n
     gh_ideas_cap = _coerce_gh_watch_strip_limit(
         GH_WATCH_IDEAS_STRIP if gh_ideas_n is None else gh_ideas_n,
         GH_WATCH_IDEAS_STRIP,
@@ -50621,7 +50631,12 @@ def load_desk_snapshot(
     gh_repo_count = _sample_count(gh_watch.get("repo_count"))
     gh_checked = _sample_count(gh_watch.get("checked_count"))
     gh_repos: list[dict[str, Any]] = []
-    for row in (gh_watch.get("repos") or [])[:gh_repos_cap]:
+    raw_repos = gh_watch.get("repos") or []
+    if not isinstance(raw_repos, list):
+        raw_repos = []
+    for row in raw_repos:
+        if not isinstance(row, dict):
+            continue
         # True→1 must not invent a one-char tip / tip_short via tip[:True].
         tip = _clip_gh_watch_tip(row.get("tip_message"), gh_tip_cap)
         sha = str(row.get("tip_sha") or "").strip()
@@ -50674,10 +50689,16 @@ def load_desk_snapshot(
             }
         )
     # Newest tip / activity first (ISO dates sort lexicographically).
+    # Sort before any explicit strip so a first-twelve digest clip cannot
+    # hide a later watched repo that committed more recently.
     gh_repos.sort(
         key=lambda r: r.get("last_commit_at") or r.get("pushed_at") or "",
         reverse=True,
     )
+    if gh_repos_cap is None:
+        gh_repos_cap = len(gh_repos)
+    else:
+        gh_repos = gh_repos[:gh_repos_cap]
     # When the watch is quiet, still surface latest tip per repo so Ideas isn't blank.
     # True→1 must not invent a one-note quiet strip via repos[:True].
     # True→1 must not invent a one-char quiet note via idea[:True].

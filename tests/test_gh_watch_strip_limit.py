@@ -98,10 +98,11 @@ def test_load_desk_snapshot_refuses_bool_gh_watch_strips(
         gh_ideas_n=True,
         gh_notes_n=True,
     )
-    assert snap_true["github_watch_repos_limit"] == GH_WATCH_REPOS_STRIP
+    # Bool repo ceiling keeps every digest row — True→1 must not clip.
+    assert snap_true["github_watch_repos_limit"] == 15
     assert snap_true["github_watch_ideas_limit"] == GH_WATCH_IDEAS_STRIP
     assert snap_true["github_watch_notes_limit"] == GH_WATCH_NOTES_STRIP
-    assert len(snap_true["github_repos"]) == GH_WATCH_REPOS_STRIP
+    assert len(snap_true["github_repos"]) == 15
     assert len(snap_true["github_ideas"]) == GH_WATCH_IDEAS_STRIP
     # Quiet notes stay empty when idea_bullets already spoke.
     assert snap_true["github_watch_notes"] == []
@@ -117,7 +118,7 @@ def test_load_desk_snapshot_refuses_bool_gh_watch_strips(
         gh_ideas_n=False,
         gh_notes_n=False,
     )
-    assert len(snap_false["github_repos"]) == GH_WATCH_REPOS_STRIP
+    assert len(snap_false["github_repos"]) == 15
     assert len(snap_false["github_ideas"]) == GH_WATCH_IDEAS_STRIP
 
     snap_thin = load_desk_snapshot(
@@ -194,3 +195,64 @@ def test_load_desk_snapshot_refuses_bool_gh_watch_quiet_notes(
     )
     assert len(snap_thin["github_watch_notes"]) == 2
     assert snap_thin["github_watch_notes_limit"] == 2
+
+
+def test_default_snapshot_keeps_later_watched_repos(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """A first-twelve digest clip hid later watched repos, including a newer tip."""
+    _seed_portfolio(tmp_path)
+    gw = tmp_path / "github_watch"
+    gw.mkdir(parents=True, exist_ok=True)
+    repos = []
+    for i in range(15):
+        # First twelve sit in digest order; the last three include a newer tip
+        # that a pre-sort [:12] clip would drop.
+        day = 10 + i if i < 12 else 28
+        repos.append(
+            {
+                "repo": f"acme/watch{i}",
+                "url": f"https://github.com/acme/watch{i}",
+                "why": "watch",
+                "stars": i,
+                "pushed_at": f"2026-12-{day:02d}T12:00:00Z",
+                "has_updates": False,
+                "tip_sha": f"{i:016x}",
+                "tip_message": f"Tip {i}",
+                "commits": [
+                    {
+                        "sha": f"{i:016x}deadbeef",
+                        "date": f"2026-12-{day:02d}T08:00:00Z",
+                        "message": f"Tip {i}",
+                    }
+                ],
+            }
+        )
+    (gw / "latest.json").write_text(
+        json.dumps(
+            {
+                "generated_at": "2026-12-20T00:00:00Z",
+                "repo_count": 15,
+                "checked_count": 1,
+                "update_count": 0,
+                "idea_bullets": [],
+                "repos": repos,
+            }
+        )
+    )
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+
+    snap = load_desk_snapshot(
+        tmp_path,
+        live_marks=False,
+        price_fetcher=lambda _syms: {},
+    )
+    names = [row["repo"] for row in snap["github_repos"]]
+    assert len(names) == 15
+    assert snap["github_watch_repos_limit"] == 15
+    assert snap["github_watch_repos"] == 15
+    assert "acme/watch12" in names
+    assert "acme/watch13" in names
+    assert "acme/watch14" in names
+    # Newer later tips sort ahead of older first-twelve rows.
+    assert names.index("acme/watch14") < names.index("acme/watch0")
