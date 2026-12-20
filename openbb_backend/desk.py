@@ -25852,6 +25852,7 @@ def build_promote_ab_glance(
         promote_ab_snapshot,
         window_a_sample_readiness,
         window_b_readiness,
+        window_session_as_of,
         window_stats_from_data_dir,
     )
 
@@ -26282,7 +26283,7 @@ def build_promote_ab_glance(
     if not isinstance(runtime, dict):
         return empty
     promote_on = bool(runtime.get("promote_experiment_strategy"))
-    as_of_day = as_of or date.today()
+    as_of_day = window_session_as_of(as_of)
     snap = promote_ab_snapshot(promote_on, as_of=as_of_day)
     window = str(snap.get("window") or "A")
     # tradermonty #700/#655: refuse bool — True→1d invents Window A age meter.

@@ -3241,8 +3241,12 @@ def window_a_sample_readiness(
         and not thin_closes
         and sells >= sell_need
     ):
-        today = as_of or date.today()
-        sell_stale_days = _weekday_days_since(last_sell_dt.date(), today)
+        today = window_session_as_of(as_of)
+        from stock_checker.market_hours import us_session_date
+
+        sell_stale_days = _weekday_days_since(
+            us_session_date(now=last_sell_dt), today
+        )
         if sell_stale_days > stale_need:
             stale_closes = True
             closes_freshness = "stale"
@@ -9485,6 +9489,20 @@ def format_window_a_sample_status_bit(sample: dict[str, Any] | None) -> str:
     return ""
 
 
+def window_session_as_of(as_of: date | None = None) -> date:
+    """Window A/B calendar day on the US session clock, not host TZ.
+
+    Earnings blackout and the live scanner already use America/New_York.
+    Host ``date.today()`` ticks a Berlin midnight while New York is still
+    the prior date (tradermonty #1152 session dates + staskh NY-date tests).
+    """
+    if as_of is not None:
+        return as_of
+    from stock_checker.market_hours import us_session_date
+
+    return us_session_date()
+
+
 def weekday_trading_days(start: date, end: date) -> int:
     """Count Mon–Fri calendar days from start through end (inclusive)."""
     if end < start:
@@ -9505,7 +9523,7 @@ def promote_ab_snapshot(
     as_of: date | None = None,
 ) -> dict[str, Any]:
     """Compact Window A/B status for desk honesty (not a gate)."""
-    today = as_of or date.today()
+    today = window_session_as_of(as_of)
     if WINDOW_B_START is not None:
         b_days = weekday_trading_days(WINDOW_B_START, today)
         return {

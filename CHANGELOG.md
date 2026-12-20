@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Window A trading-day count and last-sell age use the America/New_York session date, not the host clock. After Berlin midnight the US session can still be the prior date, so a host `date.today()` no longer ticks Window A early.
 - Stock breakout rotation finishes leftover names before wrapping the cycle. A short last batch (weekend 27 remaining vs a 100-name pass, or weekday leftovers under 30) no longer stamps a full cycle and skips names such as `QCOM` / `PG`. Ops labels the wrap timestamp `Last full cycle` so it is not read as the current unfinished pass.
 - Screener, Breadth, and Ops speak rotating stock-cycle progress (`cycle 200/227 stocks · 27 unscanned`) beside live scan size. Bare “history covers 200 names” no longer hides the cycle denominator, and listed funds stay out of that stock-cycle count.
 - Screener, Breadth, and Ops speak live paper-scan size (curated US/Xetra/funds plus BTC/ETH) beside the historical ever-scanned cache. A leftover cache of altcoins or dropped listings such as `OR.PA` no longer reads as “1796 symbols tracked.”

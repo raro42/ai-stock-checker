@@ -83,6 +83,16 @@ def last_us_cash_session_close(*, now: Optional[datetime] = None) -> datetime:
     return last_session_close_at(tz_name=US_TZ, close_t=US_CLOSE, now=now)
 
 
+def us_session_date(*, now: Optional[datetime] = None):
+    """US/Eastern calendar date for session-day meters (not host TZ / UTC).
+
+    Aware stamps convert to America/New_York. Naive ``now`` is US/Eastern
+    wall time, matching ``_to_local``. Holidays stay ignored, same as the
+    cash-session helpers. Display/ops honesty — not a gate.
+    """
+    return _to_local(US_TZ, now).date()
+
+
 def last_xetra_session_close(*, now: Optional[datetime] = None) -> datetime:
     return last_session_close_at(tz_name=XETRA_TZ, close_t=XETRA_CLOSE, now=now)
 

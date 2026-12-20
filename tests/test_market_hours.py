@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for market hours helpers (no network)."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import pytz
@@ -14,6 +14,7 @@ from stock_checker.market_hours import (
     is_xetra_session_closed,
     last_us_cash_session_close,
     last_xetra_session_close,
+    us_session_date,
 )
 from stock_checker.market_scanner import MarketScanner
 from stock_checker.stock_universe_manager import StockUniverseManager
@@ -24,6 +25,12 @@ def test_german_equity_suffix():
     assert is_german_equity("vow3.de")
     assert not is_german_equity("SAP")
     assert not is_german_equity("AAPL")
+
+
+def test_us_session_date_stays_on_new_york_calendar():
+    """02:00 UTC is still the prior US session date. Host/UTC midnight is not."""
+    now = datetime(2026, 9, 19, 2, 0, tzinfo=timezone.utc)
+    assert us_session_date(now=now) == date(2026, 9, 18)
 
 
 def test_xetra_open_while_us_premarket():

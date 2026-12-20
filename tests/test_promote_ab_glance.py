@@ -27,6 +27,7 @@ from stock_checker.promote_ab import (
     window_a_sample_readiness,
     window_a_sleeve_mix,
     window_b_readiness,
+    window_session_as_of,
 )
 
 
@@ -35,6 +36,41 @@ def test_weekday_trading_days_inclusive() -> None:
     assert weekday_trading_days(date(2026, 8, 12), date(2026, 8, 14)) == 3
     # Weekend alone
     assert weekday_trading_days(date(2026, 8, 15), date(2026, 8, 16)) == 0
+
+
+def test_window_session_as_of_keeps_explicit_date() -> None:
+    assert window_session_as_of(date(2026, 9, 9)) == date(2026, 9, 9)
+
+
+def test_promote_ab_snapshot_uses_us_session_date(monkeypatch) -> None:
+    """Berlin midnight must not add a US trading day while NY is still Monday."""
+    monkeypatch.setattr(
+        "stock_checker.market_hours.us_session_date",
+        lambda now=None: date(2026, 9, 14),
+    )
+    ny_monday = promote_ab_snapshot(False)
+    host_tuesday = promote_ab_snapshot(False, as_of=date(2026, 9, 15))
+    assert ny_monday["trading_days"] == weekday_trading_days(
+        date(2026, 8, 12), date(2026, 9, 14)
+    )
+    assert host_tuesday["trading_days"] == ny_monday["trading_days"] + 1
+
+
+def test_window_a_close_age_uses_new_york_sell_date() -> None:
+    """Monday 02:00 UTC is still Sunday in New York, so age includes Monday."""
+    sample = window_a_sample_readiness(
+        {
+            "trades": 12,
+            "buys": 8,
+            "sells": 4,
+            "fees": 40.0,
+            "realized_pnl": 100.0,
+            "last_sell": "2026-09-14T02:00:00+00:00",
+        },
+        as_of=date(2026, 9, 15),
+    )
+    assert sample["sell_stale_days"] == 2
+    assert sample["fresh_closes"] is True
 
 
 def test_promote_ab_snapshot_window_a_target_met() -> None:
