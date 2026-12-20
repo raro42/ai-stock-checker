@@ -34,6 +34,7 @@ from openbb_backend.desk import (
     _fill_signed,
     build_ai_debate_glance,
     build_ai_mode_glance,
+    breadth_glance_history_for_day,
     build_breadth_day_meta,
     build_breadth_glance,
     build_ledger_health,
@@ -1226,15 +1227,15 @@ def desk_scan_log(request: Request, day: str):
     account_id = _desk_account_id(request)
     snap = load_desk_snapshot(DATA_DIR, account=account_id)
     # Day-specific glance (not "latest") — StockBee-style drill-down, display only.
+    # Density uses the 14 UTC days ending on this day, not today's window
+    # minus later rows (that leftover clip spoke ``0/13`` on yesterday).
     day_pulse = scan_breadth_pulse_for_day(DATA_DIR, day)
     day_meta = build_breadth_day_meta(day_pulse)
     snap = {
         **snap,
         "breadth_glance": build_breadth_glance(
             day_pulse,
-            history=snap.get("scan_breadth_history")
-            if isinstance(snap.get("scan_breadth_history"), list)
-            else None,
+            history=breadth_glance_history_for_day(DATA_DIR, day),
         ),
     }
     canon = f"/desk/scan-log/{day}"

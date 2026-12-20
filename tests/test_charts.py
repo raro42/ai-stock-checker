@@ -1657,6 +1657,13 @@ def test_chart_payload_breadth_glance_matches_desk_14_day_window(
     assert clip_breadth_glance_history(True) == []
     assert clip_breadth_glance_history(rows, True)[-1]["day"] == "2026-12-18"
     assert len(clip_breadth_glance_history(rows, True)) == 14
+    prior = clip_breadth_glance_history(rows, through_day="2026-12-17")
+    assert len(prior) == BREADTH_GLANCE_HISTORY_DAYS
+    assert prior[0]["day"] == "2026-12-04"
+    assert prior[-1]["day"] == "2026-12-17"
+    assert clip_breadth_glance_history(rows, through_day=True)[-1]["day"] == (
+        "2026-12-18"
+    )
 
 
 def test_chart_last_bar_meta_fresh_aging_stale():

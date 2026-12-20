@@ -4759,3 +4759,41 @@ def test_breadth_glance_live_venue_mix_not_empty():
     )
     assert bool_venue["pulse_venue"] == "unknown"
     assert "US-only" not in bool_venue["line"]
+
+
+def test_scan_log_day_glance_density_uses_window_ending_that_day(tmp_path: Path):
+    """Yesterday's scan-log must not drop a day off today's 14-day clip."""
+    from openbb_backend.desk import (
+        breadth_glance_history_for_day,
+        clip_breadth_glance_history,
+    )
+
+    rows = []
+    for i in range(18):
+        day = f"2026-12-{i + 1:02d}"
+        rows.append(
+            {
+                "day": day,
+                "crypto_n": 2,
+                "crypto_up": 0,
+                "crypto_down": 2,
+                "stock_scan_n": 10,
+                "stock_scan_up": 6,
+                "stock_scan_down": 4,
+                "stock_within_5pct_high": 0,
+                "stock_breakouts_n": 0,
+            }
+        )
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps(rows) + "\n", encoding="utf-8"
+    )
+    live = clip_breadth_glance_history(rows)
+    stale = build_breadth_glance(rows[16], history=live)
+    assert "density 0% (0/13)" in stale["line"]
+    hist = breadth_glance_history_for_day(tmp_path, "2026-12-17")
+    assert len(hist) == 14
+    assert hist[0]["day"] == "2026-12-04"
+    assert hist[-1]["day"] == "2026-12-17"
+    glance = build_breadth_glance(rows[16], history=hist)
+    assert "density 0% (0/14)" in glance["line"]
+    assert "0/13" not in glance["line"]

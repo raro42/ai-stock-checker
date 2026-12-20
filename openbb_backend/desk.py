@@ -48854,28 +48854,49 @@ BREADTH_GLANCE_LINE_CHARS = 352
 BREADTH_GLANCE_COVERAGE = "estimate · not full-universe"
 # Desk snapshot + Charts glance share this window. Daily file keeps 30;
 # density ``0/18`` on Charts vs ``0/14`` on Overview is a claim mismatch.
+# Scan-log day glance uses the same 14 days ending on the viewed UTC day.
 BREADTH_GLANCE_HISTORY_DAYS = 14
 
 
 def clip_breadth_glance_history(
-    rows: object, days: object = None
+    rows: object, days: object = None, *, through_day: object = None
 ) -> list[dict[str, Any]]:
     """Last N UTC-day pulse rows for the glance / Recent days window.
 
     Charts used to pass the whole daily file, so density denominators
-    drifted from Overview. Bool / gap / ≤0 ceilings fall back to 14.
+    drifted from Overview. A scan-log for yesterday used today's clip
+    then dropped later days, so ``0/13`` disagreed with live ``0/14``.
+    Bool / gap / ≤0 ceilings fall back to 14. Bool ``through_day`` is
+    ignored.
     """
     from stock_checker.technical_indicators import coerce_nonneg_int
 
     if isinstance(rows, bool) or not isinstance(rows, list):
         return []
     kept = [r for r in rows if isinstance(r, dict)]
+    kept.sort(key=lambda r: str(r.get("day") or ""))
+    if not isinstance(through_day, bool):
+        want = str(through_day or "").strip()
+        if want:
+            kept = [r for r in kept if str(r.get("day") or "") <= want]
     n = coerce_nonneg_int(
         BREADTH_GLANCE_HISTORY_DAYS if days is None else days
     )
     if n is None or n <= 0:
         n = BREADTH_GLANCE_HISTORY_DAYS
     return kept[-n:]
+
+
+def breadth_glance_history_for_day(
+    data_dir: Path, day: object
+) -> list[dict[str, Any]]:
+    """Annotated last-14 pulse rows ending on ``day`` (scan-log glance)."""
+    rows = _load_json(data_dir / "scan_breadth_daily.json", [])
+    clipped = clip_breadth_glance_history(
+        rows if isinstance(rows, list) else [],
+        through_day=day,
+    )
+    return _annotate_scan_history(data_dir, clipped)
 
 
 def _coerce_breadth_glance_line_chars(
