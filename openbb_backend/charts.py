@@ -3926,10 +3926,15 @@ def _scan_breadth_history_rows(data_dir: Path) -> list[dict[str, Any]]:
     rows = _load_json(data_dir / "scan_breadth_daily.json", [])
     if not isinstance(rows, list):
         return []
-    from openbb_backend.desk import fill_history_stock_scan_batch
+    from openbb_backend.desk import (
+        fill_history_scan_sleeves,
+        fill_history_stock_scan_batch,
+    )
 
     kept = [
-        fill_history_stock_scan_batch(data_dir, dict(r))
+        fill_history_scan_sleeves(
+            data_dir, fill_history_stock_scan_batch(data_dir, dict(r))
+        )
         for r in rows
         if isinstance(r, dict)
     ]

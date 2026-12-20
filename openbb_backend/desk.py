@@ -44384,6 +44384,17 @@ def _upsert_scan_breadth_daily(
     batch_n = _coerce_window_count(pulse.get("stock_scan_batch"))
     if batch_n is not None:
         entry["stock_scan_batch"] = batch_n
+    # Funds and BTC/ETH scan every pass; A/D history that omits them
+    # reads as a stock-only day (xang1234 check every sleeve).
+    for key in (
+        "fund_scan_n",
+        "fund_scan_batch",
+        "crypto_scan_n",
+        "crypto_scan_batch",
+    ):
+        stamped = _coerce_window_count(pulse.get(key))
+        if stamped is not None:
+            entry[key] = stamped
     prior_today = next((r for r in rows if str(r.get("day")) == day), None)
     if (
         breadth_pulse_priced(entry) <= 0
@@ -45776,6 +45787,79 @@ def fill_history_stock_scan_batch(
     batch = stock_scan_batch_from_archive_json(archive)
     if batch is not None:
         row["stock_scan_batch"] = batch
+    return row
+
+
+_SLEEVE_SCAN_KEYS = (
+    "fund_scan_n",
+    "fund_scan_batch",
+    "crypto_scan_n",
+    "crypto_scan_batch",
+)
+
+
+def _archive_json_doc(path: Path) -> dict[str, Any]:
+    """JSON twin of a day scan archive. Damaged/missing stay empty."""
+    twin = path if path.suffix == ".json" else path.with_suffix(".json")
+    doc, _meta = load_json_checked(twin, {})
+    return doc if isinstance(doc, dict) else {}
+
+
+def fill_history_scan_sleeves(
+    data_dir: Path, row: dict[str, Any]
+) -> dict[str, Any]:
+    """Keep readable daily sleeve stamps; older rows borrow that day's archive.
+
+    Daily history started persisting fund/crypto scan counts after some days
+    already closed. A scan-log header can say ``funds 7 · crypto 2`` while
+    Recent days only name stock A/D. Do not invent today's cycle, and do
+    not treat a bool stamp as a one-name sleeve.
+    """
+    from stock_checker.promote_ab import _coerce_window_count
+    from stock_checker.stock_universe_manager import scan_sleeve_coverage_bits
+
+    missing = False
+    for key in _SLEEVE_SCAN_KEYS:
+        stamped = _coerce_window_count(row.get(key))
+        if stamped is not None:
+            row[key] = stamped
+        else:
+            row.pop(key, None)
+            missing = True
+    if missing:
+        archive = find_day_scan_archive(data_dir, str(row.get("day") or ""))
+        if archive is not None:
+            doc = _archive_json_doc(archive)
+            pulse = doc.get("stock_scan_pulse")
+            pulse_doc = pulse if isinstance(pulse, dict) else {}
+            for key in _SLEEVE_SCAN_KEYS:
+                if _coerce_window_count(row.get(key)) is not None:
+                    continue
+                stamped = _coerce_window_count(pulse_doc.get(key))
+                if stamped is not None:
+                    row[key] = stamped
+            # Older archives omitted pulse stamps — published sleeves still
+            # name that day's priced funds / crypto. Seed asked stays the
+            # same fallback the coverage line already uses.
+            if isinstance(doc.get("listed_funds"), list):
+                row.setdefault("listed_funds", doc.get("listed_funds"))
+            if isinstance(doc.get("crypto_leaders"), list):
+                row.setdefault("crypto_leaders", doc.get("crypto_leaders"))
+    bit = scan_sleeve_coverage_bits(
+        {
+            "stock_scan_pulse": row,
+            "listed_funds": row.get("listed_funds"),
+            "crypto_leaders": row.get("crypto_leaders"),
+        }
+    )
+    if bit:
+        row["sleeve_coverage_bit"] = bit
+    else:
+        row.pop("sleeve_coverage_bit", None)
+    # History rows are counts, not scan lists — do not leak archive sleeves
+    # onto the Breadth table payload.
+    row.pop("listed_funds", None)
+    row.pop("crypto_leaders", None)
     return row
 
 
@@ -48560,6 +48644,7 @@ def _annotate_scan_history(
         row["is_thrust"] = is_breadth_thrust_day(pct, near_pct)
         row["stock_scan_n_resolved"] = stock_n
         fill_history_stock_scan_batch(data_dir, row)
+        fill_history_scan_sleeves(data_dir, row)
         row["stock_batch_priced_bit"] = stock_scan_batch_priced_bit(
             stock_n, row.get("stock_scan_batch")
         )
@@ -48614,6 +48699,7 @@ def scan_breadth_pulse_for_day(
         if isinstance(row, dict) and str(row.get("day") or "") == want:
             out = dict(row)
             fill_history_stock_scan_batch(data_dir, out)
+            fill_history_scan_sleeves(data_dir, out)
             meta = build_breadth_day_meta(out)
             out["meta_severity"] = str(meta.get("severity") or "")
             out["meta_tone"] = str(meta.get("tone") or "flat")
@@ -48625,9 +48711,9 @@ def scan_breadth_pulse_for_day(
 
 
 # Breadth pulse glance line ceiling — bare ``max_len = 280`` / ``core[:budget]``
-# lied when bool (promote A/B / postmortem clip peers). 296 keeps the
-# priced/batch bit after stock A/D without eating the prior tail.
-BREADTH_GLANCE_LINE_CHARS = 296
+# lied when bool (promote A/B / postmortem clip peers). 336 keeps the
+# priced/batch bit and fund/crypto sleeve counts after stock A/D.
+BREADTH_GLANCE_LINE_CHARS = 336
 BREADTH_GLANCE_COVERAGE = "estimate · not full-universe"
 
 
@@ -48962,6 +49048,9 @@ def build_breadth_glance(
     silent on this clipped line.
     Near-high is a share of the priced batch (``4/27``), not 100% of
     the already-filtered breakout sleeve.
+    Fund and crypto sleeves scan every pass — speak ``funds 7 · crypto 2``
+    (or ``N/M priced`` when a sleeve quote skipped) so stock A/D cannot
+    hide those names. Missing stamps stay silent.
     Live stock A/D also names US|Xetra mix (``US-only`` / ``Xetra-only`` /
     ``US · N%`` / ``venue unknown``) so a one-venue batch is not read as a
     dual-market day and a missing venue stamp is not a silent US default
@@ -49353,6 +49442,14 @@ def build_breadth_glance(
         if batch_bit:
             parts.append(batch_bit)
         score += stock_net
+    from stock_checker.stock_universe_manager import scan_sleeve_coverage_bits
+
+    raw_sleeve = pulse.get("sleeve_coverage_bit")
+    sleeve_bit = raw_sleeve.strip() if isinstance(raw_sleeve, str) else ""
+    if not sleeve_bit:
+        sleeve_bit = scan_sleeve_coverage_bits({"stock_scan_pulse": pulse})
+    if sleeve_bit:
+        parts.append(sleeve_bit)
     if breakouts_n > 0 or near > 0 or near_denom > 0:
         if near_pct is not None and near_denom > 0:
             parts.append(f"{near}/{near_denom} near-high ({near_pct:.0f}%)")
@@ -50637,6 +50734,36 @@ def load_desk_snapshot(
     else:
         crypto_adv_bit = ""
     tape_label = breadth_tape_label(stock_advance_pct, crypto_advance_pct)
+    from stock_checker.crypto_policy import LIVE_CRYPTO_SYMBOLS
+    from stock_checker.listed_funds import LISTED_FUND_SEED
+    from stock_checker.stock_universe_manager import scan_sleeve_coverage_bits
+
+    fund_scan_n = _coerce_window_count(stock_pulse.get("fund_scan_n"))
+    fund_scan_batch = _coerce_window_count(stock_pulse.get("fund_scan_batch"))
+    if fund_scan_n is None and isinstance(opportunities.get("listed_funds"), list):
+        fund_scan_n = len(fund_raw_all)
+    if fund_scan_batch is None and fund_scan_n is not None:
+        fund_scan_batch = len(LISTED_FUND_SEED)
+    crypto_scan_n = _coerce_window_count(stock_pulse.get("crypto_scan_n"))
+    crypto_scan_batch = _coerce_window_count(stock_pulse.get("crypto_scan_batch"))
+    if crypto_scan_n is None and isinstance(
+        opportunities.get("crypto_leaders"), list
+    ):
+        crypto_scan_n = len(crypto_raw_all)
+    if crypto_scan_batch is None and crypto_scan_n is not None:
+        crypto_scan_batch = len(LIVE_CRYPTO_SYMBOLS)
+    sleeve_coverage_bit = scan_sleeve_coverage_bits(
+        {
+            "stock_scan_pulse": {
+                "fund_scan_n": fund_scan_n,
+                "fund_scan_batch": fund_scan_batch,
+                "crypto_scan_n": crypto_scan_n,
+                "crypto_scan_batch": crypto_scan_batch,
+            }
+        }
+    )
+    if sleeve_coverage_bit:
+        stock_ad_note = f"{stock_ad_note} · {sleeve_coverage_bit}"
     scan_breadth = {
         "crypto_n": len(crypto_raw_all),
         "crypto_up": crypto_up,
@@ -50678,6 +50805,11 @@ def load_desk_snapshot(
         "stock_scan_batch": stock_scan_batch,
         "stock_batch_priced_bit": stock_batch_priced_bit,
         "stock_advance_pct": stock_advance_pct,
+        "fund_scan_n": fund_scan_n,
+        "fund_scan_batch": fund_scan_batch,
+        "crypto_scan_n": crypto_scan_n,
+        "crypto_scan_batch": crypto_scan_batch,
+        "sleeve_coverage_bit": sleeve_coverage_bit,
         "note": (
             "Scan-list pulse: crypto leaders + this-scan stock batch A/D "
             "(not full-universe advance/decline). "

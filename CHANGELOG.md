@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Breadth glance, Stock batch A/D, Recent days, the scan-log day glance, and Charts speak listed-fund and BTC/ETH sleeve counts beside stock A/D. A `stock 76/23 of 100` pulse no longer hides that the same pass also priced 7 funds and 2 crypto majors. Older daily rows backfill those counts from that day's archive and do not invent today's cycle.
 - Scan coverage speaks listed-fund and BTC/ETH sleeve counts beside the stock `this pass N` batch. A leftover 27-name stock pass no longer hides that the same scan also priced 7 funds and 2 crypto majors. A skipped fund or crypto quote speaks `N/M funds priced` / `N/M crypto priced`. Older archives infer those counts from the day's published sleeves and do not invent today's cycle.
 - Live scan coverage speaks `N/M priced` beside `this pass N` when a pass asked more names than it priced. Overview, Screener, Scan log, and the copied report no longer say `this pass 100` while two names had no price.
 - Breadth Recent days, the scan-log day glance, and Charts backfill `N/M priced` from that day's archive when daily history omitted the batch size. A 2026-12-19 scan-log header that already said `99/100 priced` no longer sits beside a glance that only said `of 99`.

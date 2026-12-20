@@ -3612,6 +3612,154 @@ def test_history_batch_backfill_speaks_priced_skip(tmp_path: Path):
     assert "stock_scan_batch" not in missing
 
 
+def test_breadth_glance_speaks_fund_and_crypto_sleeves():
+    """Stock A/D is not the whole pass — funds and BTC/ETH scan every time."""
+    g = build_breadth_glance(
+        {
+            "crypto_n": 2,
+            "crypto_up": 2,
+            "crypto_down": 0,
+            "stock_scan_n": 100,
+            "stock_scan_up": 76,
+            "stock_scan_down": 23,
+            "stock_scan_flat": 1,
+            "stock_scan_batch": 100,
+            "fund_scan_n": 7,
+            "fund_scan_batch": 7,
+            "crypto_scan_n": 2,
+            "crypto_scan_batch": 2,
+        }
+    )
+    assert "stock 76/23 (+53) of 100" in g["line"]
+    assert "funds 7 · crypto 2" in g["line"]
+    skip = build_breadth_glance(
+        {
+            "crypto_n": 1,
+            "crypto_up": 1,
+            "crypto_down": 0,
+            "stock_scan_n": 100,
+            "stock_scan_up": 76,
+            "stock_scan_down": 23,
+            "fund_scan_n": 6,
+            "fund_scan_batch": 7,
+            "crypto_scan_n": 1,
+            "crypto_scan_batch": 2,
+        }
+    )
+    assert "6/7 funds priced" in skip["line"]
+    assert "1/2 crypto priced" in skip["line"]
+    quiet = build_breadth_glance(
+        {
+            "crypto_n": 2,
+            "crypto_up": 2,
+            "crypto_down": 0,
+            "stock_scan_n": 10,
+            "stock_scan_up": 6,
+            "stock_scan_down": 4,
+        }
+    )
+    assert "funds " not in quiet["line"]
+    assert " · crypto 2" not in quiet["line"]
+    refused = build_breadth_glance(
+        {
+            "crypto_n": 2,
+            "crypto_up": 2,
+            "crypto_down": 0,
+            "stock_scan_n": 10,
+            "stock_scan_up": 6,
+            "stock_scan_down": 4,
+            "fund_scan_n": True,
+            "fund_scan_batch": 7,
+            "sleeve_coverage_bit": True,
+        }
+    )
+    assert "funds " not in refused["line"]
+    assert "True" not in refused["line"]
+
+
+def test_history_sleeve_backfill_speaks_funds(tmp_path: Path):
+    """Older daily rows omitted sleeve counts; the day archive still knows them."""
+    from openbb_backend.desk import _annotate_scan_history, fill_history_scan_sleeves
+
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    twin = archive / "opportunities_20261219_234335.json"
+    twin.write_text(
+        json.dumps(
+            {
+                "listed_funds": [{"symbol": "SPY"}] * 7,
+                "crypto_leaders": [{"symbol": "BTC-USD"}, {"symbol": "ETH-USD"}],
+                "stock_scan_pulse": {"stock_scan_n": 99, "stock_scan_batch": 100},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (archive / "opportunities_20261219_234335.txt").write_text(
+        "PAPER SCAN\n", encoding="utf-8"
+    )
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps(
+            [
+                {
+                    "day": "2026-12-19",
+                    "scan_time": "2026-12-19T23:43:35Z",
+                    "crypto_n": 2,
+                    "crypto_up": 2,
+                    "crypto_down": 0,
+                    "stock_scan_n": 99,
+                    "stock_scan_up": 80,
+                    "stock_scan_down": 19,
+                    "stock_breakouts_n": 10,
+                    "stock_within_5pct_high": 10,
+                }
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    filled = fill_history_scan_sleeves(
+        tmp_path, {"day": "2026-12-19", "stock_scan_n": 99}
+    )
+    assert filled["sleeve_coverage_bit"] == "funds 7 · crypto 2"
+    assert "listed_funds" not in filled
+    kept = fill_history_scan_sleeves(
+        tmp_path,
+        {
+            "day": "2026-12-19",
+            "fund_scan_n": 6,
+            "fund_scan_batch": 7,
+            "crypto_scan_n": 2,
+            "crypto_scan_batch": 2,
+        },
+    )
+    assert kept["sleeve_coverage_bit"] == "6/7 funds priced · crypto 2"
+    refused = fill_history_scan_sleeves(
+        tmp_path,
+        {"day": "2026-12-18", "fund_scan_n": True, "crypto_scan_n": True},
+    )
+    assert "sleeve_coverage_bit" not in refused
+    pulse = scan_breadth_pulse_for_day(tmp_path, "2026-12-19")
+    assert pulse is not None
+    glance = build_breadth_glance(pulse)
+    assert "funds 7 · crypto 2" in glance["line"]
+    rows = _annotate_scan_history(
+        tmp_path,
+        [
+            {
+                "day": "2026-12-19",
+                "scan_time": "2026-12-19T23:43:35Z",
+                "stock_scan_n": 99,
+                "stock_scan_up": 80,
+                "stock_scan_down": 19,
+                "crypto_n": 2,
+                "crypto_up": 2,
+                "crypto_down": 0,
+            }
+        ],
+    )
+    assert rows[0]["sleeve_coverage_bit"] == "funds 7 · crypto 2"
+
+
 def test_breadth_ad_flat_bit_speaks_only_when_up_down_miss_priced():
     """Unchanged names are not a quiet 79/20 of 100 — bool/gap/zero stay silent."""
     assert breadth_ad_flat_bit(79, 20, 100) == "flat 1"

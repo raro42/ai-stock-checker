@@ -656,9 +656,9 @@
       <span class="k">Stock batch A/D</span>
       <span class="v">{{ pulse.stock_scan_up|default(0) }} / {{ pulse.stock_scan_down|default(0) }}</span>
       {% if pulse.stock_advance_pct is not none %}
-      <span class="weight">of {{ pulse.stock_scan_n|default(0) }} priced{% if pulse.stock_batch_priced_bit %} · {{ pulse.stock_batch_priced_bit }}{% endif %} · advance {{ "%.0f"|format(pulse.stock_advance_pct) }}% · flat {{ pulse.stock_scan_flat|default(0) }} · StockBee-lite</span>
+      <span class="weight">of {{ pulse.stock_scan_n|default(0) }} priced{% if pulse.stock_batch_priced_bit %} · {{ pulse.stock_batch_priced_bit }}{% endif %}{% if pulse.sleeve_coverage_bit %} · {{ pulse.sleeve_coverage_bit }}{% endif %} · advance {{ "%.0f"|format(pulse.stock_advance_pct) }}% · flat {{ pulse.stock_scan_flat|default(0) }} · StockBee-lite</span>
       {% else %}
-      <span class="weight">of {{ pulse.stock_scan_n|default(0) }} priced this scan{% if pulse.stock_batch_priced_bit %} · {{ pulse.stock_batch_priced_bit }}{% endif %} · flat {{ pulse.stock_scan_flat|default(0) }}</span>
+      <span class="weight">of {{ pulse.stock_scan_n|default(0) }} priced this scan{% if pulse.stock_batch_priced_bit %} · {{ pulse.stock_batch_priced_bit }}{% endif %}{% if pulse.sleeve_coverage_bit %} · {{ pulse.sleeve_coverage_bit }}{% endif %} · flat {{ pulse.stock_scan_flat|default(0) }}</span>
       {% endif %}
     </div>
   </section>
@@ -858,6 +858,9 @@
             {% endif %}
             {% if d.stock_scan_flat_bit %}
             <span class="weight"> · {{ d.stock_scan_flat_bit }}</span>
+            {% endif %}
+            {% if d.sleeve_coverage_bit %}
+            <span class="weight"> · {{ d.sleeve_coverage_bit }}</span>
             {% endif %}
             {% else %}
             —
