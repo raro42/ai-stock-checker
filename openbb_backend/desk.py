@@ -2228,6 +2228,7 @@ def build_scan_freshness(
     scan_time: Any,
     *,
     now: Optional[datetime] = None,
+    provenance_now: Optional[datetime] = None,
     scan_interval_sec: int = 900,
     archive_pin: str = "",
     archive_pin_bit: str = "",
@@ -2365,7 +2366,14 @@ def build_scan_freshness(
     else:
         tone = "stale"
     age_label = _format_age_short(age_sec)
-    provenance, provenance_bit, print_meta = _scan_last_published_provenance(clock)
+    # Archive age is vs live now. Last-published cash clocks follow the
+    # scan itself so a Friday log does not inherit today's weekend pause.
+    prov_clock = provenance_now if provenance_now is not None else clock
+    if prov_clock.tzinfo is None:
+        prov_clock = prov_clock.replace(tzinfo=timezone.utc)
+    provenance, provenance_bit, print_meta = _scan_last_published_provenance(
+        prov_clock
+    )
     # Cash pause ≠ freeze: last-published / mixed buy skip must not hide TP/SL.
     defensive_exits_live = provenance in {"last_published", "mixed"}
     if defensive_exits_live and provenance_bit and "TP/SL live" not in provenance_bit:
@@ -29925,6 +29933,69 @@ def build_scan_log_session_glance(
             "defensive_exits_live": False,
         }
     return build_session_glance(now=when)
+
+
+def build_scan_log_freshness(
+    *,
+    scan_time: object = None,
+    body: object = None,
+    now: datetime | None = None,
+    scan_interval_sec: int = 900,
+) -> dict[str, Any]:
+    """Scan-log freshness for that archive — not today's live latest scan.
+
+    Age is vs live now so a Friday report is not ``7m ago · live``. Cash
+    provenance uses the archive clock so that Friday log does not inherit
+    today's New York weekend ``stocks paused``. Missing clock speaks
+    missing and does not invent today's scan. Live pin bits stay on
+    Overview. Display only.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return {
+            "ready": True,
+            "tone": "unknown",
+            "age_sec": None,
+            "age_label": "",
+            "line": "scan clock missing",
+            "scan_time": "",
+            "provenance": "",
+            "provenance_bit": "",
+            "defensive_exits_live": False,
+            "snapshot": True,
+            "snapshot_bit": "snapshot",
+            "cash_print_us_age_sec": None,
+            "cash_print_us_freshness": "",
+            "cash_print_us_last_published": False,
+            "cash_print_xetra_age_sec": None,
+            "cash_print_xetra_freshness": "",
+            "cash_print_xetra_last_published": False,
+            "scan_vs_cash_clash": "",
+            "scan_vs_cash_print": "",
+            "scan_vs_cash_clash_delta": "",
+            "scan_vs_cash_clash_sleeve_delta": "",
+            "scan_vs_cash_clash_delta_vs_sleeve": "",
+            "scan_vs_cash_clash_delta_vs_sleeve_warn": False,
+            "scan_vs_cash_clash_runner": "",
+            "archive_pin": "",
+            "archive_pin_bit": "",
+            "archive_pin_bit_core": "",
+            "archive_pin_lean": "",
+            "archive_pin_lean_warn": False,
+            "archive_pin_lean_meta": "",
+            "archive_pin_warn": False,
+        }
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    stamp = when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return build_scan_freshness(
+        stamp,
+        now=now,
+        provenance_now=when,
+        scan_interval_sec=scan_interval_sec,
+    )
 
 
 _HOURS_INACTIVE_QUIET_NAME_CAP = 4

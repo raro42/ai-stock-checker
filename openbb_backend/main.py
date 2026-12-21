@@ -37,6 +37,8 @@ from openbb_backend.desk import (
     breadth_glance_history_for_day,
     build_breadth_day_meta,
     build_breadth_glance,
+    _coerce_scan_interval_min_to_sec,
+    build_scan_log_freshness,
     build_scan_log_session_glance,
     build_ledger_health,
     SCREENER_ZERO_RESULT_SLEEVE_N,
@@ -1241,6 +1243,16 @@ def desk_scan_log(request: Request, day: str):
         # Live weekend pause must not rewrite a Friday archive as crypto-only.
         "session_glance": build_scan_log_session_glance(
             scan_time=scan_clock, body=body
+        ),
+        # Live latest scan must not stamp a Friday archive as 7m ago · live.
+        "scan_freshness": build_scan_log_freshness(
+            scan_time=scan_clock,
+            body=body,
+            scan_interval_sec=_coerce_scan_interval_min_to_sec(
+                (snap.get("runtime") or {}).get("scan_interval_min")
+                if isinstance(snap.get("runtime"), dict)
+                else None
+            ),
         ),
     }
     canon = f"/desk/scan-log/{day}"

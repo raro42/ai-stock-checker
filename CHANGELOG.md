@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Scan-log freshness follows that day's scan clock. A Friday archive no longer says `fresh · live · 7m ago` with today's latest stamp and New York weekend `stocks paused`. Age is vs now on the archive clock; cash provenance uses that scan. A missing clock speaks `scan clock missing` instead of inventing today's scan.
 - Scan-log session glance follows that day's scan clock. A Friday archive viewed on a New York weekend no longer says `weekend · crypto-only · stocks paused` beside a report that already says `Session: US closed · Xetra closed · crypto live`. A missing clock speaks `session clock missing` instead of inventing today's pause.
 - Desk session glance, Ops weekend mode, and scan-freshness `stocks paused` follow America/New_York, same as the scanner and scan report. Monday 02:00 CEST is still Sunday evening in New York, so Overview no longer says `weekday · stocks + crypto` beside a scan log that already says `Session: weekend · stocks paused · crypto live`. Friday evening in New York stays a weekday after UTC has rolled to Saturday.
 - Breadth history gaps treat stored weekend UTC pulses as scan days. A live 14-day tape with Saturday and Sunday rows no longer speaks `history gaps · 4` for Friday→Saturday and Saturday→Sunday while Recent days already listed those captures. Flip density counts those weekend pairs. Fri→Mon stays adjacent when weekend rows are absent.

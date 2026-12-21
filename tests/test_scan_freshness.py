@@ -8,6 +8,7 @@ import pytz
 
 from openbb_backend.desk import (
     build_scan_freshness,
+    build_scan_log_freshness,
     cash_print_band_size,
     gap_cursor_pin_size,
     scan_archive_pin_size,
@@ -857,3 +858,109 @@ def test_scan_freshness_delta_vs_sleeve_clash() -> None:
     assert bit == "clash · Δ wide · sleeve thin"
     assert warn is True
     assert "Xetra cash stale · US aging" in clash
+
+
+def test_scan_log_freshness_uses_archive_clock() -> None:
+    """A Friday archive must not inherit today's live scan age or weekend pause."""
+    live_now = datetime(2026, 12, 21, 4, 0, tzinfo=timezone.utc)
+    g = build_scan_log_freshness(
+        scan_time="2026-12-18T23:49:10Z",
+        body="Generated: 2026-12-21T03:55:57Z\n",
+        now=live_now,
+        scan_interval_sec=900,
+    )
+    assert g["scan_time"] == "2026-12-18T23:49:10Z"
+    assert g["tone"] == "stale"
+    assert g["snapshot"] is True
+    assert g["snapshot_bit"] == "snapshot"
+    assert "stocks paused" not in (g["provenance_bit"] or "")
+    assert "US closed" in (g["provenance_bit"] or "")
+    live = build_scan_freshness(
+        "2026-12-21T03:55:57Z", now=live_now, scan_interval_sec=900
+    )
+    assert live["tone"] == "fresh"
+    assert "stocks paused" in live["provenance_bit"]
+    body_only = build_scan_log_freshness(
+        body="Generated: 2026-12-18T23:49:10Z\n",
+        now=live_now,
+    )
+    assert body_only["scan_time"] == "2026-12-18T23:49:10Z"
+    missing = build_scan_log_freshness(scan_time=True, body="no clock")
+    assert missing["line"] == "scan clock missing"
+    assert missing["scan_time"] == ""
+    assert "stocks paused" not in missing["line"]
+    assert "7m ago" not in missing["line"]
+
+
+def test_scan_log_page_freshness_follows_day_clock(tmp_path, monkeypatch) -> None:
+    """Live latest scan must not stamp a Friday archive as fresh · live."""
+    import json
+    from datetime import datetime, timezone
+
+    from starlette.testclient import TestClient
+
+    (tmp_path / "portfolio.json").write_text(
+        '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
+        '"total_fees_paid": 0}',
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / "opportunities_20261218_234910.txt").write_text(
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-18T23:49:10Z\n"
+        "Session: US closed · Xetra closed · crypto live\n"
+        "SUMMARY:\n",
+        encoding="utf-8",
+    )
+    (arch / "opportunities_20261218_234910.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-18T23:49:10Z",
+                "crypto_leaders": [{"symbol": "BTC-USD"}],
+                "stock_breakouts": [],
+                "recommendations": [],
+                "listed_funds": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    live_when = datetime.now(timezone.utc)
+    live_stamp = live_when.strftime("%Y-%m-%dT%H:%M:%SZ")
+    live_name = live_when.strftime("opportunities_%Y%m%d_%H%M%S")
+    latest = {
+        "scan_time": live_stamp,
+        "crypto_leaders": [{"symbol": "ETH-USD"}],
+        "stock_breakouts": [],
+        "recommendations": [],
+        "listed_funds": [],
+    }
+    (arch / f"{live_name}.json").write_text(
+        json.dumps(latest), encoding="utf-8"
+    )
+    (arch / f"{live_name}.txt").write_text(
+        f"PAPER SCAN OPPORTUNITY LIST\nGenerated: {live_stamp}\nSUMMARY:\n",
+        encoding="utf-8",
+    )
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(latest), encoding="utf-8"
+    )
+    (arch / "opportunities_latest.txt").write_text(
+        f"PAPER SCAN OPPORTUNITY LIST\nGenerated: {live_stamp}\nSUMMARY:\n",
+        encoding="utf-8",
+    )
+    import openbb_backend.main as backend
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    page = TestClient(backend.app).get("/desk/scan-log/2026-12-18")
+    assert page.status_code == 200
+    fresh = page.text.split('<p class="scan-fresh', 1)[1].split("</p>", 1)[0]
+    assert "2026-12-18T23:49:10Z" in fresh
+    assert live_stamp not in fresh
+    assert "stocks paused" not in fresh
+    live = TestClient(backend.app).get("/desk")
+    assert live.status_code == 200
+    live_fresh = live.text.split('<p class="scan-fresh', 1)[1].split("</p>", 1)[0]
+    assert live_stamp in live_fresh
