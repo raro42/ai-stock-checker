@@ -134,7 +134,7 @@
 {% set policy_warn = snap.policy_honesty_warn|default(false) %}
 <details class="policy-honesty{% if policy_warn %} warn{% endif %}" id="policy-honesty"{% if policy_warn %} open{% endif %}>
   <summary>Policy honesty <span class="meta">{{ policy_meta }}</span></summary>
-  <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles.</p>
+  <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, and ATR follow this day's strips, not today's live chip.</p>
 
 {{ crypto_policy_glance(
   snap,

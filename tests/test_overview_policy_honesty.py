@@ -2,7 +2,17 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
 from pathlib import Path
+
+from openbb_backend.desk import (
+    build_atr_display_glance,
+    build_equity_hours_glance,
+    build_scan_log_atr_display_glance,
+    build_scan_log_equity_hours_glance,
+    policy_honesty_fold_meta,
+)
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
 
@@ -186,3 +196,117 @@ def test_promote_honesty_fold_in_macro_and_charts() -> None:
     assert "{% if 'align deep' in warns %} open{% endif %}" in macro
     assert "fold.open = hot" in js
     assert ".promote-honesty.warn" in css
+
+
+def test_scan_log_policy_honesty_follows_day_hours_and_atr() -> None:
+    """A Friday archive chip must not keep today's live Hours quiet."""
+    monday = datetime(2026, 12, 21, 9, 30, tzinfo=timezone.utc)
+    live_hours = build_equity_hours_glance(now=monday)
+    friday_hours = build_scan_log_equity_hours_glance(
+        scan_time="2026-12-18T23:49:10Z"
+    )
+    live_atr = build_atr_display_glance(
+        [
+            {"symbol": "ETH-USD", "risk_note": "stop atr €100 (−5%) · tgt +20%"},
+            {"symbol": "SPY", "risk_note": "risk n/a (stop ≥ entry)"},
+        ]
+    )
+    friday_atr = build_scan_log_atr_display_glance(
+        {
+            "scan_time": "2026-12-18T23:49:10Z",
+            "crypto_leaders": [
+                {
+                    "symbol": "BTC-USD",
+                    "risk_note": "stop atr €200 (−6%) · tgt +20%",
+                }
+            ],
+            "stock_breakouts": [],
+            "recommendations": [],
+            "listed_funds": [],
+        },
+        scan_time="2026-12-18T23:49:10Z",
+        now=monday,
+        live_glance=live_atr,
+    )
+    assert live_hours["tone"] != "warn"
+    assert "half cash" in live_hours["line"]
+    assert friday_hours["tone"] == "warn"
+    assert "all cash" in friday_hours["line"]
+    live_meta, _ = policy_honesty_fold_meta(
+        {
+            "equity_hours_glance": live_hours,
+            "atr_display_glance": live_atr,
+        }
+    )
+    day_meta, day_warn = policy_honesty_fold_meta(
+        {
+            "equity_hours_glance": friday_hours,
+            "atr_display_glance": friday_atr,
+        }
+    )
+    live_hot, _, live_quiet = live_meta.partition("quiet ·")
+    day_hot, _, day_quiet = day_meta.partition("quiet ·")
+    assert "Hours" not in live_hot
+    assert "Hours" in live_quiet
+    assert day_warn is True
+    assert "Hours" in day_hot
+    assert "Hours" not in day_quiet
+    assert "1/1 with vol" in friday_atr["line"]
+    assert "1/2 with vol" in live_atr["line"]
+
+
+def test_scan_log_page_policy_honesty_follows_day_hours(
+    tmp_path, monkeypatch
+) -> None:
+    """Live Policy honesty must not sit beside a Friday all-cash Hours strip."""
+    from starlette.testclient import TestClient
+
+    (tmp_path / "portfolio.json").write_text(
+        '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
+        '"total_fees_paid": 0}',
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / "opportunities_20261218_234910.txt").write_text(
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-18T23:49:10Z\n"
+        "Session: US closed · Xetra closed · crypto live\n"
+        "SUMMARY:\n",
+        encoding="utf-8",
+    )
+    (arch / "opportunities_20261218_234910.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-18T23:49:10Z",
+                "crypto_leaders": [
+                    {
+                        "symbol": "BTC-USD",
+                        "risk_note": "stop atr €200 (−6%) · tgt +20%",
+                    }
+                ],
+                "stock_breakouts": [],
+                "recommendations": [],
+                "listed_funds": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    import openbb_backend.main as backend
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    page = TestClient(backend.app).get("/desk/scan-log/2026-12-18")
+    assert page.status_code == 200
+    hours = page.text.split('id="scan-log-equity-hours-h"', 1)[1].split(
+        "</section>", 1
+    )[0]
+    assert "all cash" in hours
+    policy = page.text.split('id="policy-honesty"', 1)[1].split("</summary>", 1)[0]
+    hot, _, quiet = policy.partition("quiet ·")
+    assert "Hours" in hot
+    assert "Hours" not in quiet
+    assert "this day's strips" in page.text
+    live = TestClient(backend.app).get("/desk")
+    assert live.status_code == 200

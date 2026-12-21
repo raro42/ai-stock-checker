@@ -48,6 +48,7 @@ from openbb_backend.desk import (
     explain_screener_zero_result,
     scan_log_replay_coalesce,
     load_desk_snapshot,
+    policy_honesty_fold_meta,
     load_json_checked,
     load_jsonl_checked,
     resolve_opportunities_archive,
@@ -1273,6 +1274,11 @@ def desk_scan_log(request: Request, day: str):
             live_glance=snap.get("atr_display_glance"),
         ),
     }
+    # Live Policy honesty must not keep Hours quiet beside a Friday
+    # all-cash warn, or name today's ATR coverage on an older archive.
+    ph_meta, ph_warn = policy_honesty_fold_meta(snap)
+    snap["policy_honesty_meta"] = ph_meta
+    snap["policy_honesty_warn"] = ph_warn
     canon = f"/desk/scan-log/{day}"
     if account_id:
         canon = f"{canon}?account={account_id}"
