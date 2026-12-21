@@ -134,7 +134,7 @@
 {% set policy_warn = snap.policy_honesty_warn|default(false) %}
 <details class="policy-honesty{% if policy_warn %} warn{% endif %}" id="policy-honesty"{% if policy_warn %} open{% endif %}>
   <summary>Policy honesty <span class="meta">{{ policy_meta }}</span></summary>
-    <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, ATR, day loss, rebuy, and Hold lock follow this day's strips, not today's live chip. Debate, LAYA, improve, and soft-allow clash follow this day's scan clock.</p>
+    <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, ATR, day loss, rebuy, Hold lock, and Stuck follow this day's strips, not today's live chip. Debate, LAYA, improve, and soft-allow clash follow this day's scan clock.</p>
 
 {{ crypto_policy_glance(
   snap,
@@ -381,7 +381,7 @@
   "scan-log-stuck-h",
   "/desk/book",
   "Book →",
-  "Past min-hold underwater beside the day archive — capital trapped until TP/SL/trim."
+  "Past min-hold underwater as of this day's scan — older logs do not inherit today's trapped names. Not a gate."
 ) }}
 
 {{ min_hold_lock_glance(

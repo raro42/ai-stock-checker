@@ -172,7 +172,10 @@ def open_holdings_as_of(
     Scan-log min-hold rebuilds the book as of that archive clock. Later
     buys and sells must not rewrite an older day as today's rotate/trim OK.
     Bool/gap as-of stamps return empty — ``True→1970`` must not invent a
-    book. A fill with no readable clock is skipped. Display only.
+    book. A fill with no readable clock is skipped. Readable buy prices
+    rebuild ``avg_buy`` the same way the paper book averages adds; a buy
+    with no price drops that lot's cost so stuck-capital cannot invent
+    underwater from a gap. Display only.
     """
     from stock_checker.technical_indicators import _finite_signed
 
@@ -181,6 +184,7 @@ def open_holdings_as_of(
     cutoff = float(as_of_epoch)  # type: ignore[arg-type]
     qty: dict[str, float] = {}
     entry: dict[str, float] = {}
+    avg: dict[str, float] = {}
     for row in iter_trades(data_dir):
         epoch = _parse_trade_epoch(str(row.get("timestamp") or ""))
         if epoch is None or epoch > cutoff:
@@ -194,9 +198,20 @@ def open_holdings_as_of(
         fill_qty = float(raw_qty)  # type: ignore[arg-type]
         kind = str(row.get("type") or "").upper()
         if kind == "BUY":
-            qty[sym] = qty.get(sym, 0.0) + fill_qty
+            old_qty = qty.get(sym, 0.0)
+            qty[sym] = old_qty + fill_qty
             # Trader overwrites position_entry_times on every successful buy.
             entry[sym] = epoch
+            raw_px = row.get("price")
+            if _finite_signed(raw_px) and float(raw_px) > 0.0:  # type: ignore[arg-type]
+                px = float(raw_px)  # type: ignore[arg-type]
+                old_avg = avg.get(sym)
+                if old_qty > 0.0 and old_avg is not None:
+                    avg[sym] = (old_qty * old_avg + fill_qty * px) / qty[sym]
+                else:
+                    avg[sym] = px
+            else:
+                avg.pop(sym, None)
             continue
         if kind != "SELL":
             continue
@@ -204,6 +219,7 @@ def open_holdings_as_of(
         if left <= 1e-12:
             qty.pop(sym, None)
             entry.pop(sym, None)
+            avg.pop(sym, None)
         else:
             qty[sym] = left
     out: list[dict[str, Any]] = []
@@ -215,6 +231,9 @@ def open_holdings_as_of(
         opened = entry.get(sym)
         if opened is not None:
             row["held_seconds"] = max(0.0, cutoff - opened)
+        cost = avg.get(sym)
+        if cost is not None:
+            row["avg_buy"] = cost
         out.append(row)
     return out
 

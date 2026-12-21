@@ -3917,5 +3917,52 @@ def test_open_holdings_as_of_ignores_later_fills(tmp_path: Path) -> None:
     assert set(lots) == {"4GLD.DE", "BTC-USD"}
     assert lots["BTC-USD"]["held_seconds"] < 24 * 3600
     assert lots["4GLD.DE"]["held_seconds"] > 24 * 3600
+    assert "avg_buy" not in lots["4GLD.DE"]
     assert open_holdings_as_of(tmp_path, True) == []  # type: ignore[arg-type]
     assert open_holdings_as_of(tmp_path, False) == []  # type: ignore[arg-type]
+
+
+def test_open_holdings_as_of_rebuilds_avg_buy_from_priced_fills(tmp_path: Path) -> None:
+    """Adds average like the paper book; a later sell keeps remaining cost."""
+    import json
+    from datetime import datetime, timezone
+
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-10 16:29:46",
+            "symbol": "4GLD.DE",
+            "quantity": 10.0,
+            "price": 100.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-11 16:29:46",
+            "symbol": "4GLD.DE",
+            "quantity": 10.0,
+            "price": 120.0,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-16 15:04:54",
+            "symbol": "4GLD.DE",
+            "quantity": 5.0,
+            "price": 110.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-19 01:15:20",
+            "symbol": "ETH-USD",
+            "quantity": 4.39,
+            "price": 1546.25,
+        },
+    ]
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+    clock = datetime(2026, 12, 16, 23, 46, 39, tzinfo=timezone.utc).timestamp()
+    lots = {r["symbol"]: r for r in open_holdings_as_of(tmp_path, clock)}
+    assert set(lots) == {"4GLD.DE"}
+    assert lots["4GLD.DE"]["quantity"] == 15.0
+    assert lots["4GLD.DE"]["avg_buy"] == 110.0

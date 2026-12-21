@@ -30573,6 +30573,143 @@ def build_scan_log_min_hold_lock_glance(
     )
 
 
+def _scan_log_stuck_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log Stuck strip — missing day, clock, or marks."""
+    glance = dict(build_stuck_capital_glance([]))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["line"] = _clip_stuck_capital_line(line, line_n)
+    glance["count"] = 0
+    glance["symbols"] = []
+    glance["total_eur"] = None
+    glance["defensive_exits_live"] = False
+    return glance
+
+
+def _scan_log_archive_marks(json_doc: object) -> dict[str, float]:
+    """Sleeve prices stamped on one day's JSON twin. Bool/gap stay out."""
+    from stock_checker.listed_funds import clean_opportunity_sleeves
+    from stock_checker.technical_indicators import _finite_signed
+
+    if not isinstance(json_doc, Mapping):
+        return {}
+    cleaned = clean_opportunity_sleeves(dict(json_doc))
+    doc = cleaned if isinstance(cleaned, Mapping) else json_doc
+    marks: dict[str, float] = {}
+    for key in _SCAN_LOG_ATR_SLEEVES:
+        for row in scan_list_rows(doc.get(key)):
+            sym = str(row.get("symbol") or "").strip().upper()
+            raw = row.get("price")
+            if not sym or not _finite_signed(raw) or float(raw) <= 0.0:  # type: ignore[arg-type]
+                continue
+            marks[sym] = float(raw)  # type: ignore[arg-type]
+    return marks
+
+
+def build_scan_log_stuck_capital_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    json_doc: object = None,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    now: Optional[datetime] = None,
+    min_hold_hours: float | None = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Stuck-capital glance for a scan-log UTC day — that scan clock, not today's.
+
+    A Friday log viewed later must not inherit today's ``ETH-USD`` underwater
+    trap when that Friday still held funds bought that week. Today's UTC
+    scan-log keeps the live glance. Marks come from that day's archive
+    sleeves; a past-min-hold lot with no archive price speaks marks missing
+    and does not invent today's last. A missing day or clock speaks missing.
+    Display only; not a gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import open_holdings_as_of, utc_day_key
+    from stock_checker.technical_indicators import _finite_signed
+
+    if isinstance(day, bool):
+        return _scan_log_stuck_quiet_glance(
+            "stuck-capital day missing", line_n=line_n
+        )
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_stuck_quiet_glance(
+            "stuck-capital day missing", line_n=line_n
+        )
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping):
+            return dict(live_glance)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_stuck_quiet_glance(
+            "stuck-capital clock missing", line_n=line_n
+        )
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    hold_h = 24.0
+    if min_hold_hours is not None and _finite_signed(min_hold_hours):
+        hold_h = float(min_hold_hours)  # type: ignore[arg-type]
+    elif isinstance(live_glance, Mapping) and live_glance.get("ready"):
+        hours = live_glance.get("min_hold_hours")
+        if _finite_signed(hours):
+            hold_h = float(hours)  # type: ignore[arg-type]
+    min_hold_s = max(4.0, hold_h) * 3600.0
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    lots = open_holdings_as_of(ledger, when.timestamp())
+    marks = _scan_log_archive_marks(json_doc)
+    stuck: list[dict[str, Any]] = []
+    unmarked = 0
+    for lot in lots:
+        held_raw = lot.get("held_seconds")
+        if not _finite_signed(held_raw):
+            unmarked += 1
+            continue
+        held_ok = float(held_raw)  # type: ignore[arg-type]
+        if held_ok < min_hold_s:
+            continue
+        avg = lot.get("avg_buy")
+        mark = marks.get(str(lot.get("symbol") or "").strip().upper())
+        qty = lot.get("quantity")
+        if (
+            not _finite_signed(avg)
+            or float(avg) <= 0.0  # type: ignore[arg-type]
+            or mark is None
+            or not _finite_signed(qty)
+            or float(qty) <= 0.0  # type: ignore[arg-type]
+        ):
+            unmarked += 1
+            continue
+        buy = float(avg)  # type: ignore[arg-type]
+        held_qty = float(qty)  # type: ignore[arg-type]
+        unreal = held_qty * (mark - buy)
+        pct = ((mark - buy) / buy) * 100.0
+        if pct >= 0.0:
+            continue
+        stuck.append(
+            {
+                "symbol": lot.get("symbol"),
+                "unrealized": unreal,
+                "unrealized_pct": pct,
+            }
+        )
+    if unmarked:
+        return _scan_log_stuck_quiet_glance(
+            "stuck-capital marks missing", line_n=line_n
+        )
+    return build_stuck_capital_glance(stuck, line_n=line_n)
+
+
 def scan_log_archive_scan_stamp(
     *,
     scan_time: object = None,

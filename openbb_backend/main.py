@@ -44,6 +44,7 @@ from openbb_backend.desk import (
     build_scan_log_post_sl_cooldown_glance,
     build_scan_log_postmortem_glance,
     build_scan_log_min_hold_lock_glance,
+    build_scan_log_stuck_capital_glance,
     build_scan_log_rebuy_cooldown_glance,
     build_scan_log_equity_hours_glance,
     build_scan_log_freshness,
@@ -1322,6 +1323,16 @@ def desk_scan_log(request: Request, day: str):
             body=body,
             account=account_id,
             live_glance=snap.get("min_hold_lock_glance"),
+        ),
+        # Live ETH underwater must not stamp a Friday archive after that day's book.
+        "stuck_capital_glance": build_scan_log_stuck_capital_glance(
+            DATA_DIR,
+            day,
+            json_doc=json_doc if isinstance(json_doc, dict) else None,
+            scan_time=scan_clock,
+            body=body,
+            account=account_id,
+            live_glance=snap.get("stuck_capital_glance"),
         ),
     }
     # Live latest scan must not keep debate / LAYA / improve / soft-allow

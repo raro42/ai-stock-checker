@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from openbb_backend.desk import (
     STUCK_CAPITAL_GLANCE_BIT_CAP,
     STUCK_CAPITAL_GLANCE_SYMBOLS_CAP,
@@ -11,6 +13,7 @@ from openbb_backend.desk import (
     _coerce_stuck_capital_name_cap,
     _stuck_capital_bit,
     _stuck_capital_list_chip,
+    build_scan_log_stuck_capital_glance,
     build_stuck_capital_glance,
     build_stuck_capital_note,
     stuck_capital_sort_key,
@@ -420,3 +423,189 @@ def test_stuck_capital_glance_refuses_bool_line_ceiling() -> None:
     assert g_false["line"] == g["line"]
     assert len(g["line"]) <= STUCK_CAPITAL_LINE_CHARS
     assert "past min-hold underwater" in g["line"]
+
+
+NOW = datetime(2026, 12, 21, 16, 50, tzinfo=timezone.utc)
+
+
+def _write_dec16_stuck_book(root) -> None:
+    import json
+
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-11-30 14:34:21",
+            "symbol": "VWCE.DE",
+            "quantity": 54.57,
+            "price": 167.46,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-07 14:34:21",
+            "symbol": "SPY",
+            "quantity": 11.48,
+            "price": 723.6,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-10 16:29:46",
+            "symbol": "4GLD.DE",
+            "quantity": 60.5,
+            "price": 111.79,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-16 15:04:54",
+            "symbol": "ETH-USD",
+            "quantity": 5.06,
+            "price": 1350.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 44028.73,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 45000.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-19 01:15:20",
+            "symbol": "ETH-USD",
+            "quantity": 4.39,
+            "price": 1546.25,
+        },
+    ]
+    (root / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _dec16_marks(*, drop_gold: bool = False) -> dict:
+    funds = [
+        {"symbol": "VWCE.DE", "price": 161.68},
+        {"symbol": "SPY", "price": 696.15},
+    ]
+    if not drop_gold:
+        funds.append({"symbol": "4GLD.DE", "price": 108.88})
+    return {
+        "listed_funds": funds,
+        "crypto_leaders": [{"symbol": "BTC-USD", "price": 43993.48}],
+        "stock_breakouts": [],
+        "recommendations": [],
+    }
+
+
+def test_scan_log_stuck_uses_that_scan_clock_not_live_eth(tmp_path) -> None:
+    """A 16 Dec archive must not inherit today's ETH-USD underwater trap."""
+    _write_dec16_stuck_book(tmp_path)
+    live = build_stuck_capital_glance(
+        [
+            {
+                "symbol": "ETH-USD",
+                "unrealized": -307.0,
+                "unrealized_pct": -4.5,
+            },
+            {
+                "symbol": "4GLD.DE",
+                "unrealized": -171.0,
+                "unrealized_pct": -2.5,
+            },
+        ]
+    )
+    day = build_scan_log_stuck_capital_glance(
+        tmp_path,
+        "2026-12-16",
+        json_doc=_dec16_marks(),
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+        min_hold_hours=24,
+    )
+    assert "ETH-USD" in str(live.get("line") or "")
+    assert day["ready"] is True
+    assert day["count"] == 3
+    assert "4GLD.DE" in (day.get("symbols") or [])
+    assert "VWCE.DE" in (day.get("symbols") or [])
+    assert "SPY" in (day.get("symbols") or [])
+    assert "ETH-USD" not in (day.get("symbols") or [])
+    assert "BTC-USD" not in (day.get("symbols") or [])
+    assert "ETH-USD" not in str(day.get("line") or "")
+    assert "past min-hold underwater" in str(day.get("line") or "")
+
+
+def test_scan_log_stuck_keeps_live_glance_on_today(tmp_path) -> None:
+    live = {
+        "ready": True,
+        "tone": "warn",
+        "line": "2 past min-hold underwater · TP/SL live · €-478 · ETH-USD",
+        "count": 2,
+        "symbols": ["ETH-USD", "4GLD.DE"],
+    }
+    got = build_scan_log_stuck_capital_glance(
+        tmp_path,
+        "2026-12-21",
+        json_doc=_dec16_marks(),
+        scan_time="2026-12-21T15:45:51Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["line"] == live["line"]
+    assert got["tone"] == "warn"
+
+
+def test_scan_log_stuck_missing_clock_does_not_invent_live_trap(tmp_path) -> None:
+    live = build_stuck_capital_glance(
+        [{"symbol": "ETH-USD", "unrealized": -307.0, "unrealized_pct": -4.5}]
+    )
+    got = build_scan_log_stuck_capital_glance(
+        tmp_path,
+        "2026-12-16",
+        json_doc=_dec16_marks(),
+        scan_time=None,
+        body="no generated stamp",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["ready"] is True
+    assert "missing" in str(got.get("line") or "")
+    assert "ETH-USD" not in str(got.get("line") or "")
+    missing_day = build_scan_log_stuck_capital_glance(
+        tmp_path,
+        True,
+        json_doc=_dec16_marks(),
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert "missing" in str(missing_day.get("line") or "")
+    assert "ETH-USD" not in str(missing_day.get("line") or "")
+
+
+def test_scan_log_stuck_missing_archive_mark_does_not_use_live_last(
+    tmp_path,
+) -> None:
+    _write_dec16_stuck_book(tmp_path)
+    live = build_stuck_capital_glance(
+        [{"symbol": "ETH-USD", "unrealized": -307.0, "unrealized_pct": -4.5}]
+    )
+    got = build_scan_log_stuck_capital_glance(
+        tmp_path,
+        "2026-12-16",
+        json_doc=_dec16_marks(drop_gold=True),
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+        min_hold_hours=24,
+    )
+    assert got["ready"] is True
+    assert "marks missing" in str(got.get("line") or "")
+    assert "ETH-USD" not in str(got.get("line") or "")
+    assert "4GLD.DE" not in str(got.get("line") or "")
