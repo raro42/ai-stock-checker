@@ -163,6 +163,62 @@ def exit_times_as_of(
     return out
 
 
+def open_holdings_as_of(
+    data_dir: Path | str,
+    as_of_epoch: object,
+) -> list[dict[str, Any]]:
+    """Open lots reconstructed from fills at or before ``as_of_epoch``.
+
+    Scan-log min-hold rebuilds the book as of that archive clock. Later
+    buys and sells must not rewrite an older day as today's rotate/trim OK.
+    Bool/gap as-of stamps return empty — ``True→1970`` must not invent a
+    book. A fill with no readable clock is skipped. Display only.
+    """
+    from stock_checker.technical_indicators import _finite_signed
+
+    if not _finite_signed(as_of_epoch):
+        return []
+    cutoff = float(as_of_epoch)  # type: ignore[arg-type]
+    qty: dict[str, float] = {}
+    entry: dict[str, float] = {}
+    for row in iter_trades(data_dir):
+        epoch = _parse_trade_epoch(str(row.get("timestamp") or ""))
+        if epoch is None or epoch > cutoff:
+            continue
+        sym = str(row.get("symbol") or "").strip().upper()
+        if not sym:
+            continue
+        raw_qty = row.get("quantity")
+        if not _finite_signed(raw_qty) or float(raw_qty) <= 0.0:  # type: ignore[arg-type]
+            continue
+        fill_qty = float(raw_qty)  # type: ignore[arg-type]
+        kind = str(row.get("type") or "").upper()
+        if kind == "BUY":
+            qty[sym] = qty.get(sym, 0.0) + fill_qty
+            # Trader overwrites position_entry_times on every successful buy.
+            entry[sym] = epoch
+            continue
+        if kind != "SELL":
+            continue
+        left = qty.get(sym, 0.0) - fill_qty
+        if left <= 1e-12:
+            qty.pop(sym, None)
+            entry.pop(sym, None)
+        else:
+            qty[sym] = left
+    out: list[dict[str, Any]] = []
+    for sym in sorted(qty):
+        held_qty = qty[sym]
+        if held_qty <= 1e-12:
+            continue
+        row = {"symbol": sym, "quantity": held_qty}
+        opened = entry.get(sym)
+        if opened is not None:
+            row["held_seconds"] = max(0.0, cutoff - opened)
+        out.append(row)
+    return out
+
+
 def post_sl_buy_block_until(
     data_dir: Path | str,
     *,

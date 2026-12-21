@@ -134,7 +134,7 @@
 {% set policy_warn = snap.policy_honesty_warn|default(false) %}
 <details class="policy-honesty{% if policy_warn %} warn{% endif %}" id="policy-honesty"{% if policy_warn %} open{% endif %}>
   <summary>Policy honesty <span class="meta">{{ policy_meta }}</span></summary>
-    <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, ATR, day loss, and rebuy follow this day's strips, not today's live chip. Debate, LAYA, improve, and soft-allow clash follow this day's scan clock.</p>
+    <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, ATR, day loss, rebuy, and Hold lock follow this day's strips, not today's live chip. Debate, LAYA, improve, and soft-allow clash follow this day's scan clock.</p>
 
 {{ crypto_policy_glance(
   snap,
@@ -389,7 +389,7 @@
   "scan-log-min-hold-lock-h",
   "/desk/ops#ops-min-hold",
   "Ops hold →",
-  "Lots still inside min-hold beside the day archive — cannot rotate/trim yet. Not a gate."
+  "Lots still inside min-hold as of this day's scan — older logs do not inherit today's rotate/trim OK. Not a gate."
 ) }}
 
 {{ postmortem_glance(

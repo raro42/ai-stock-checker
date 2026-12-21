@@ -30490,6 +30490,89 @@ def build_scan_log_postmortem_glance(
     return build_postmortem_glance(rounds, line_n=line_n)
 
 
+def _scan_log_min_hold_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log Hold lock strip — missing day or clock, not today's unlock."""
+    glance = dict(build_min_hold_lock_glance([]))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["line"] = _clip_min_hold_lock_line(line, line_n)
+    glance["locked"] = 0
+    glance["timed"] = 0
+    glance["ghost"] = 0
+    glance["defensive_exits_live"] = False
+    glance["earliest_symbol"] = ""
+    glance["earliest_left"] = ""
+    return glance
+
+
+def build_scan_log_min_hold_lock_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    now: Optional[datetime] = None,
+    min_hold_hours: float | None = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Min-hold lock for a scan-log UTC day — that scan clock, not today's book.
+
+    A Friday log viewed later must not inherit today's ``all 5 past min-hold
+    · rotate/trim OK`` when that Friday still had a lot inside the 24h lock.
+    Today's UTC scan-log keeps the live glance. A missing day or clock speaks
+    missing; it does not invent today's unlock. Older days omit live marks
+    so today's € free cannot stamp a reconstructed book. Display only; not a
+    gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import open_holdings_as_of, utc_day_key
+    from stock_checker.technical_indicators import _finite_signed
+
+    if isinstance(day, bool):
+        return _scan_log_min_hold_quiet_glance(
+            "min-hold day missing", line_n=line_n
+        )
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_min_hold_quiet_glance(
+            "min-hold day missing", line_n=line_n
+        )
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping) and live_glance.get("ready"):
+            return dict(live_glance)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_min_hold_quiet_glance(
+            "min-hold clock missing", line_n=line_n
+        )
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    hold_h = 24.0
+    if min_hold_hours is not None and _finite_signed(min_hold_hours):
+        hold_h = float(min_hold_hours)  # type: ignore[arg-type]
+    elif isinstance(live_glance, Mapping) and live_glance.get("ready"):
+        hours = live_glance.get("min_hold_hours")
+        if _finite_signed(hours):
+            hold_h = float(hours)  # type: ignore[arg-type]
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    lots = open_holdings_as_of(ledger, when.timestamp())
+    if not lots:
+        return _scan_log_min_hold_quiet_glance(
+            "min-hold book empty", line_n=line_n
+        )
+    return build_min_hold_lock_glance(
+        lots, min_hold_hours=hold_h, line_n=line_n
+    )
+
+
 def scan_log_archive_scan_stamp(
     *,
     scan_time: object = None,

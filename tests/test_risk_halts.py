@@ -6,6 +6,7 @@ from stock_checker.risk_halts import (
     concentration_allows,
     daily_loss_halt,
     exit_times_as_of,
+    open_holdings_as_of,
     realized_pnl_for_utc_day,
     utc_day_key,
 )
@@ -3874,3 +3875,47 @@ def test_latest_stop_loss_sell_as_of_ignores_later_stop(tmp_path: Path) -> None:
     assert live[0] == "BTC-USD"
     assert latest_stop_loss_sell(tmp_path, as_of_epoch=True) is None  # type: ignore[arg-type]
     assert latest_stop_loss_sell(tmp_path, as_of_epoch=False) is None  # type: ignore[arg-type]
+
+
+def test_open_holdings_as_of_ignores_later_fills(tmp_path: Path) -> None:
+    """Later buys and sells must not rewrite an older scan clock's book."""
+    import json
+    from datetime import datetime, timezone
+
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-10 16:29:46",
+            "symbol": "4GLD.DE",
+            "quantity": 60.5,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-19 01:15:20",
+            "symbol": "ETH-USD",
+            "quantity": 4.39,
+        },
+    ]
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+    clock = datetime(2026, 12, 16, 23, 46, 39, tzinfo=timezone.utc).timestamp()
+    lots = {r["symbol"]: r for r in open_holdings_as_of(tmp_path, clock)}
+    assert set(lots) == {"4GLD.DE", "BTC-USD"}
+    assert lots["BTC-USD"]["held_seconds"] < 24 * 3600
+    assert lots["4GLD.DE"]["held_seconds"] > 24 * 3600
+    assert open_holdings_as_of(tmp_path, True) == []  # type: ignore[arg-type]
+    assert open_holdings_as_of(tmp_path, False) == []  # type: ignore[arg-type]

@@ -43,6 +43,7 @@ from openbb_backend.desk import (
     build_scan_log_daily_loss_glance,
     build_scan_log_post_sl_cooldown_glance,
     build_scan_log_postmortem_glance,
+    build_scan_log_min_hold_lock_glance,
     build_scan_log_rebuy_cooldown_glance,
     build_scan_log_equity_hours_glance,
     build_scan_log_freshness,
@@ -1312,6 +1313,15 @@ def desk_scan_log(request: Request, day: str):
             body=body,
             account=account_id,
             live_glance=snap.get("postmortem_glance"),
+        ),
+        # Live rotate/trim OK must not stamp a Friday archive after that day's buy.
+        "min_hold_lock_glance": build_scan_log_min_hold_lock_glance(
+            DATA_DIR,
+            day,
+            scan_time=scan_clock,
+            body=body,
+            account=account_id,
+            live_glance=snap.get("min_hold_lock_glance"),
         ),
     }
     # Live latest scan must not keep debate / LAYA / improve / soft-allow

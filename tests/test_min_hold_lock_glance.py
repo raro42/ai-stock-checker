@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from openbb_backend.desk import (
     MIN_HOLD_LOCK_LINE_CHARS,
     _clip_min_hold_lock_line,
@@ -15,6 +17,7 @@ from openbb_backend.desk import (
     _min_hold_locked_eur_bit,
     apply_min_hold_lock_fields,
     build_min_hold_lock_glance,
+    build_scan_log_min_hold_lock_glance,
     min_hold_book_eur,
     min_hold_earliest_eur,
     min_hold_earliest_lock_vs_open_delta,
@@ -1525,3 +1528,132 @@ def test_min_hold_lock_glance_refuses_bool_line_ceiling() -> None:
     thin = build_min_hold_lock_glance(holdings, min_hold_hours=24, line_n=12)
     assert len(thin["line"]) == 12
     assert thin["line"].endswith("…")
+
+
+NOW = datetime(2026, 12, 21, 16, 50, tzinfo=timezone.utc)
+
+
+def _write_dec16_book(root) -> None:
+    import json
+
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-11-30 14:34:21",
+            "symbol": "VWCE.DE",
+            "quantity": 54.57,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-10 16:29:46",
+            "symbol": "4GLD.DE",
+            "quantity": 60.5,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-10 02:19:20",
+            "symbol": "ETH-USD",
+            "quantity": 5.06,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-16 15:04:54",
+            "symbol": "ETH-USD",
+            "quantity": 5.06,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-19 01:15:20",
+            "symbol": "ETH-USD",
+            "quantity": 4.39,
+        },
+    ]
+    (root / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_scan_log_min_hold_uses_that_scan_clock_not_live_unlock(tmp_path) -> None:
+    """A 16 Dec archive must not inherit today's all-past rotate/trim OK."""
+    _write_dec16_book(tmp_path)
+    live = build_min_hold_lock_glance(
+        [
+            {"symbol": "VWCE.DE", "held_seconds": 2_000_000},
+            {"symbol": "4GLD.DE", "held_seconds": 900_000},
+            {"symbol": "ETH-USD", "held_seconds": 200_000},
+        ],
+        min_hold_hours=24,
+    )
+    day = build_scan_log_min_hold_lock_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+        min_hold_hours=24,
+    )
+    assert "rotate/trim OK" in str(live.get("line") or "")
+    assert day["ready"] is True
+    assert day["locked"] == 1
+    assert "BTC-USD" in str(day.get("line") or "")
+    assert "rotate/trim OK" not in str(day.get("line") or "")
+    assert "ETH-USD" not in str(day.get("line") or "")
+
+
+def test_scan_log_min_hold_keeps_live_glance_on_today(tmp_path) -> None:
+    live = {
+        "ready": True,
+        "tone": "quiet",
+        "line": "all 5 past min-hold (24h) · rotate/trim OK",
+        "locked": 0,
+        "timed": 5,
+    }
+    got = build_scan_log_min_hold_lock_glance(
+        tmp_path,
+        "2026-12-21",
+        scan_time="2026-12-21T15:45:51Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["line"] == live["line"]
+    assert got["tone"] == "quiet"
+
+
+def test_scan_log_min_hold_missing_clock_does_not_invent_live_unlock(tmp_path) -> None:
+    live = build_min_hold_lock_glance(
+        [{"symbol": "VWCE.DE", "held_seconds": 2_000_000}],
+        min_hold_hours=24,
+    )
+    got = build_scan_log_min_hold_lock_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="no generated stamp",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["ready"] is True
+    assert "missing" in str(got.get("line") or "")
+    assert "rotate/trim OK" not in str(got.get("line") or "")
+    missing_day = build_scan_log_min_hold_lock_glance(
+        tmp_path,
+        True,
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert "missing" in str(missing_day.get("line") or "")
+    assert "rotate/trim OK" not in str(missing_day.get("line") or "")
