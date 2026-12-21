@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Policy honesty names Improve from the tick's age band, not the escalated start-only tone. A live `2m ago · fresh · start only` strip no longer sits under a chip that says `improve aging`. A stale tick still speaks `improve stale` even when a failed rc paints the glance warn.
 - Debate glance keeps `clash · scan stale` on the 128-char strip when a crowded ring would clip it. A Friday scan-log whose header is already `stale · 2d ago` no longer hides that clash behind `23 debates · 9 BUY · 14 HOLD`. Thin clips that cannot fit the bit stay clipped; the field still holds the clash.
 - Scan-log debate, LAYA, improve-tick, and soft-allow scan clash follow that day's scan clock. A Friday archive whose header is already `stale · 2d ago` no longer keeps those clashes silent because today's live scan is fresh. A missing clock drops the scan clash instead of inventing today's scan. Overview advisory glances stay live.
 - Scan-log Policy honesty recomputes after that day's Session, Hours, Universe, and ATR strips. A Friday archive whose Hours strip says `all cash` no longer keeps today's live chip that lists Hours as quiet. Overview Policy honesty stays live.

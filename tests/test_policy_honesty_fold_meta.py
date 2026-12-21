@@ -162,6 +162,54 @@ def test_policy_honesty_fold_meta_counts_static_fold_glances() -> None:
     assert meta == "quiet · 4 folds · exits · earnings · roles · stale-rot"
 
 
+def test_policy_honesty_improve_uses_freshness_not_escalated_tone() -> None:
+    """Start-only tone aging must not stamp a fresh improve clock as aging."""
+    meta, warn = policy_honesty_fold_meta(
+        {
+            "improve_tick_glance": {
+                "ready": True,
+                "tone": "aging",
+                "freshness": "fresh",
+            }
+        }
+    )
+    assert warn is True
+    assert meta == "warn · 1 hot of 1 · improve · quiet · 0 folds"
+    assert "improve aging" not in meta
+    stale, stale_warn = policy_honesty_fold_meta(
+        {
+            "improve_tick_glance": {
+                "ready": True,
+                "tone": "warn",
+                "freshness": "stale",
+            }
+        }
+    )
+    assert stale_warn is True
+    assert stale == "warn · 1 hot of 1 · improve stale · quiet · 0 folds"
+    aging, aging_warn = policy_honesty_fold_meta(
+        {
+            "improve_tick_glance": {
+                "ready": True,
+                "tone": "aging",
+                "freshness": "aging",
+            }
+        }
+    )
+    assert aging_warn is True
+    assert "improve aging" in aging
+    refused, _ = policy_honesty_fold_meta(
+        {
+            "improve_tick_glance": {
+                "ready": True,
+                "tone": "aging",
+                "freshness": True,
+            }
+        }
+    )
+    assert "improve aging" in refused
+
+
 def test_policy_honesty_fold_meta_stale_rotation_warn_still_hot() -> None:
     """Identity tone stale stays calm; a real warn on that glance still opens."""
     meta, warn = policy_honesty_fold_meta(

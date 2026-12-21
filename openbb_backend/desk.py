@@ -9698,7 +9698,10 @@ def policy_honesty_fold_meta(
     (``warn · N hot of M · … · quiet · K folds · crypto · AI · …``).
     Stale-rotation's tone ``stale`` is the policy name, not a clock band, so
     it stays calm. An all-hot storm still speaks ``quiet · 0 folds``.
-    Aging/stale append the severity word. Display only; not a gate.
+    Aging/stale append the severity word. Improve names that clock from
+    ``freshness``, not the escalated start-only / clash tone, so a
+    ``2m ago · fresh`` strip cannot be listed as ``improve aging``.
+    Display only; not a gate.
     """
     if not isinstance(snap, dict):
         return _POLICY_HONESTY_QUIET, False
@@ -9719,8 +9722,17 @@ def policy_honesty_fold_meta(
         if tone not in _POLICY_HONESTY_ADVERSE:
             quiet_labels.append(label)
             continue
-        if tone in {"aging", "stale"}:
-            labels.append(f"{label} {tone}")
+        clock = tone if tone in {"aging", "stale"} else ""
+        if key == "improve_tick_glance":
+            freshness = glance.get("freshness")
+            if isinstance(freshness, str) and freshness.strip().lower() in {
+                "fresh",
+                "aging",
+                "stale",
+            }:
+                clock = freshness.strip().lower()
+        if clock in {"aging", "stale"}:
+            labels.append(f"{label} {clock}")
         else:
             labels.append(label)
     if not labels:
