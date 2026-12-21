@@ -40,6 +40,7 @@ from openbb_backend.desk import (
     _coerce_scan_interval_min_to_sec,
     apply_scan_log_advisory_scan_clock,
     build_scan_log_atr_display_glance,
+    build_scan_log_daily_loss_glance,
     build_scan_log_equity_hours_glance,
     build_scan_log_freshness,
     build_scan_log_session_glance,
@@ -1273,6 +1274,14 @@ def desk_scan_log(request: Request, day: str):
             scan_time=scan_clock,
             body=body,
             live_glance=snap.get("atr_display_glance"),
+        ),
+        # Live UTC-day P&L must not stamp a Friday archive as today's €0 clear.
+        "daily_loss_glance": build_scan_log_daily_loss_glance(
+            DATA_DIR,
+            day,
+            initial=snap.get("initial"),
+            account=account_id,
+            live_glance=snap.get("daily_loss_glance"),
         ),
     }
     # Live latest scan must not keep debate / LAYA / improve / soft-allow

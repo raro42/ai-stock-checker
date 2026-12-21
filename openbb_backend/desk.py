@@ -30206,6 +30206,70 @@ def build_scan_log_atr_display_glance(
     return build_atr_display_glance(rows, line_n=line_n)
 
 
+def _scan_log_daily_loss_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log day-loss strip — missing day, do not invent today's P&L."""
+    clipped = _clip_daily_loss_line(line, line_n)
+    return {
+        "ready": True,
+        "tone": "unknown",
+        "line": clipped,
+        "pnl": None,
+        "initial": None,
+        "threshold_pct": 0.0,
+        "limit_eur": None,
+        "headroom_eur": None,
+        "headroom_pp": None,
+        "halted": False,
+        "defensive_exits_live": False,
+        "ratio": 0.0,
+    }
+
+
+def build_scan_log_daily_loss_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    initial: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    now: Optional[datetime] = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Daily-loss glance for a scan-log UTC day — that day's sells, not today's.
+
+    A Friday log viewed later must not inherit today's ``UTC day €0.00 · clear``
+    when that Friday realized a loss. Today's UTC scan-log keeps the live
+    glance. A missing or bool day speaks missing; it does not invent today's
+    P&L. Display only; not a gate.
+    """
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import realized_pnl_for_utc_day, utc_day_key
+
+    if isinstance(day, bool):
+        return _scan_log_daily_loss_quiet_glance(
+            "day loss day missing", line_n=line_n
+        )
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_daily_loss_quiet_glance(
+            "day loss day missing", line_n=line_n
+        )
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping) and live_glance.get("ready"):
+            return dict(live_glance)
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    return build_daily_loss_glance(
+        realized_pnl_for_utc_day(ledger, day=want),
+        initial,  # type: ignore[arg-type]
+        line_n=line_n,
+    )
+
+
 def scan_log_archive_scan_stamp(
     *,
     scan_time: object = None,

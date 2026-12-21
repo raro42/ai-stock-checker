@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Scan-log day loss follows that UTC day's sells. A 16 Dec archive no longer says `UTC day €0.00 · clear` beside a day that realized `€-778.24`. Today's UTC scan-log keeps the live glance. A missing day speaks `day loss day missing` instead of inventing today's P&L. Overview day loss stays live.
 - Scan report headings speak US and Xetra open or closed. A live Monday heading no longer says `Xetra cash` beside Hours that already say `Xetra open`. Display rewrites a stored `cash` line from that day's clock and does not invent today's session when the clock is missing.
 - Policy honesty names Improve from the tick's age band, not the escalated start-only tone. A live `2m ago · fresh · start only` strip no longer sits under a chip that says `improve aging`. A stale tick still speaks `improve stale` even when a failed rc paints the glance warn.
 - Debate glance keeps `clash · scan stale` on the 128-char strip when a crowded ring would clip it. A Friday scan-log whose header is already `stale · 2d ago` no longer hides that clash behind `23 debates · 9 BUY · 14 HOLD`. Thin clips that cannot fit the bit stay clipped; the field still holds the clash.

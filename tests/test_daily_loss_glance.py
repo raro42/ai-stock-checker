@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
 from openbb_backend.charts import load_chart_payload
 from openbb_backend.desk import (
     DAILY_LOSS_LINE_CHARS,
     _clip_daily_loss_line,
     _coerce_daily_loss_line_chars,
     build_daily_loss_glance,
+    build_scan_log_daily_loss_glance,
     load_desk_snapshot,
 )
 
@@ -231,3 +236,87 @@ def test_daily_loss_glance_refuses_bool_line_ceiling() -> None:
     g_short = build_daily_loss_glance(50.0, 100_000.0, line_n=12)
     assert len(g_short["line"]) == 12
     assert g_short["line"].endswith("…")
+
+
+NOW = datetime(2026, 12, 21, 14, 50, tzinfo=timezone.utc)
+
+
+def _write_day_sell(root: Path, day: str, pnl: float) -> None:
+    (root / "portfolio.json").write_text(
+        '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
+        '"total_fees_paid": 0}',
+        encoding="utf-8",
+    )
+    (root / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "type": "SELL",
+                "timestamp": f"{day} 15:04:54",
+                "symbol": "ETH-USD",
+                "quantity": 1,
+                "price": 10,
+                "commission": 1,
+                "profit_loss": pnl,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_scan_log_daily_loss_uses_that_utc_day_not_live_today(
+    tmp_path: Path,
+) -> None:
+    """A Friday archive must not inherit today's €0 · clear after a later quiet day."""
+    _write_day_sell(tmp_path, "2026-12-16", -778.24)
+    live = build_daily_loss_glance(0.0, 100_000.0)
+    day = build_scan_log_daily_loss_glance(
+        tmp_path,
+        "2026-12-16",
+        initial=100_000.0,
+        live_glance=live,
+        now=NOW,
+    )
+    assert "€0.00" in str(live.get("line") or "")
+    assert "clear" in str(live.get("line") or "")
+    assert day["ready"] is True
+    assert day["tone"] == "warn"
+    assert day["pnl"] == -778.24
+    assert "€-778.24" in str(day.get("line") or "")
+    assert "clear" not in str(day.get("line") or "")
+
+
+def test_scan_log_daily_loss_keeps_live_glance_on_today(tmp_path: Path) -> None:
+    live = {
+        "ready": True,
+        "tone": "clear",
+        "line": "UTC day €0.00 · halt −€2,000 · −2% of start · €2,000 · 2pp left · clear",
+        "pnl": 0.0,
+    }
+    got = build_scan_log_daily_loss_glance(
+        tmp_path,
+        "2026-12-21",
+        initial=100_000.0,
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["line"] == live["line"]
+    assert got["tone"] == "clear"
+
+
+def test_scan_log_daily_loss_missing_day_does_not_invent_live_clear(
+    tmp_path: Path,
+) -> None:
+    live = build_daily_loss_glance(0.0, 100_000.0)
+    for bad in (True, False, "", "Friday", None):
+        got = build_scan_log_daily_loss_glance(
+            tmp_path,
+            bad,
+            initial=100_000.0,
+            live_glance=live,
+            now=NOW,
+        )
+        assert got["ready"] is True
+        assert "missing" in str(got.get("line") or "")
+        assert "€0.00" not in str(got.get("line") or "")
+        assert "clear" not in str(got.get("line") or "")

@@ -134,7 +134,7 @@
 {% set policy_warn = snap.policy_honesty_warn|default(false) %}
 <details class="policy-honesty{% if policy_warn %} warn{% endif %}" id="policy-honesty"{% if policy_warn %} open{% endif %}>
   <summary>Policy honesty <span class="meta">{{ policy_meta }}</span></summary>
-  <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, and ATR follow this day's strips, not today's live chip. Debate, LAYA, improve, and soft-allow clash follow this day's scan clock.</p>
+    <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, ATR, and day loss follow this day's strips, not today's live chip. Debate, LAYA, improve, and soft-allow clash follow this day's scan clock.</p>
 
 {{ crypto_policy_glance(
   snap,
@@ -317,7 +317,7 @@
   "scan-log-day-loss-h",
   "/desk#pretrade-h",
   "Pre-trade →",
-  "UTC-day realized vs −2% halt beside the day archive — headroom before FAIL. Soft buy block only."
+  "UTC-day realized for this scan day vs −2% halt — older logs use that day's sells rather than today's live P&L. Soft buy block only."
 ) }}
 
 {{ concentration_glance(
