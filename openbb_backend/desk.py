@@ -30112,6 +30112,88 @@ def build_scan_log_universe_discovery_glance(
     )
 
 
+_SCAN_LOG_ATR_SLEEVES = (
+    "crypto_leaders",
+    "stock_breakouts",
+    "recommendations",
+    "listed_funds",
+)
+
+
+def _scan_log_atr_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log ATR strip — missing clock or unstamped archive."""
+    clipped = _clip_atr_display_line(line, line_n)
+    return {
+        "ready": True,
+        "tone": "unknown",
+        "line": clipped,
+        "atr_mult": None,
+        "take_profit_pct": None,
+        "stop_loss_pct": None,
+        "live_atr_stops": False,
+        "defensive_exits_live": False,
+        "vol_total": 0,
+        "vol_with": 0,
+        "vol_missing": 0,
+        "vol_coverage_pct": None,
+    }
+
+
+def _scan_log_atr_rows(json_doc: object) -> list[Mapping[str, Any]] | None:
+    """ATR rows stamped on one day's JSON twin, or ``None`` when unstamped."""
+    if not isinstance(json_doc, Mapping):
+        return None
+    from stock_checker.listed_funds import clean_opportunity_sleeves
+
+    cleaned = clean_opportunity_sleeves(dict(json_doc))
+    doc = cleaned if isinstance(cleaned, Mapping) else json_doc
+    if not any(isinstance(doc.get(key), list) for key in _SCAN_LOG_ATR_SLEEVES):
+        return None
+    rows: list[Mapping[str, Any]] = []
+    for key in _SCAN_LOG_ATR_SLEEVES:
+        rows.extend(scan_list_rows(doc.get(key)))
+    return rows
+
+
+def build_scan_log_atr_display_glance(
+    json_doc: object = None,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    now: Optional[datetime] = None,
+    live_glance: object = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """ATR glance for a scan-log day — that archive's notes, not today's live scan.
+
+    A Friday log viewed two days later must not inherit today's
+    ``6/16 with vol · 10 soft n/a``. Today's UTC scan-log keeps the live
+    glance. Missing clock or an unstamped older twin speaks missing; it
+    does not invent today's vol coverage. Display only.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_atr_quiet_glance("ATR clock missing", line_n=line_n)
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if when.astimezone(timezone.utc).date() == clock.astimezone(timezone.utc).date():
+        if isinstance(live_glance, Mapping) and live_glance.get("ready"):
+            return dict(live_glance)
+        rows = _scan_log_atr_rows(json_doc)
+        return build_atr_display_glance(rows or [], line_n=line_n)
+    rows = _scan_log_atr_rows(json_doc)
+    if rows is None:
+        return _scan_log_atr_quiet_glance("ATR stamp missing", line_n=line_n)
+    return build_atr_display_glance(rows, line_n=line_n)
+
+
 _HOURS_INACTIVE_QUIET_NAME_CAP = 4
 
 

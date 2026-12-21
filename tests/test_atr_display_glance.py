@@ -5,11 +5,14 @@ from __future__ import annotations
 import json
 
 from openbb_backend.charts import load_chart_payload
+from datetime import datetime, timezone
+
 from openbb_backend.desk import (
     ATR_DISPLAY_LINE_CHARS,
     _clip_atr_display_line,
     _coerce_atr_display_line_chars,
     build_atr_display_glance,
+    build_scan_log_atr_display_glance,
     load_desk_snapshot,
 )
 from stock_checker.atr_risk import DEFAULT_ATR_MULT
@@ -196,3 +199,190 @@ def test_atr_display_glance_in_chart_payload(tmp_path) -> None:
     assert g["defensive_exits_live"] is True
     assert g["line"].startswith("TP/SL live")
     assert "not ATR" in g["line"]
+
+
+def test_scan_log_atr_glance_hides_later_live_coverage() -> None:
+    """A Friday archive must not inherit Monday's live ATR vol coverage."""
+    now = datetime(2026, 12, 21, 8, 20, tzinfo=timezone.utc)
+    live = build_atr_display_glance(
+        [
+            {"symbol": "ETH-USD", "risk_note": "stop atr €100 (−5%) · tgt +20%"},
+            {"symbol": "BTC-USD", "risk_note": "stop atr €200 (−6%) · tgt +20%"},
+            {"symbol": "PG", "risk_note": "stop swing €10 (−3%) · tgt +20%"},
+            {"symbol": "NTSK", "risk_note": "stop swing €20 (−4%) · tgt +20%"},
+            {"symbol": "SPY", "risk_note": "risk n/a (stop ≥ entry)"},
+            {"symbol": "SXR8.DE", "risk_note": "risk n/a (stop ≥ entry)"},
+            {"symbol": "VWCE.DE", "risk_note": "risk n/a (stop ≥ entry)"},
+            {"symbol": "4GLD.DE", "risk_note": "risk n/a (stop ≥ entry)"},
+            {"symbol": "XAD6.DE", "risk_note": "risk n/a (stop ≥ entry)"},
+            {"symbol": "GLD", "risk_note": "risk n/a (stop ≥ entry)"},
+            {"symbol": "SLV", "risk_note": "risk n/a (stop ≥ entry)"},
+            {"symbol": "ETH-USD", "risk_note": ""},
+            {"symbol": "AAPL", "risk_note": "stop atr €50 (−2%) · tgt +20%"},
+            {"symbol": "MSFT", "risk_note": "stop atr €60 (−2%) · tgt +20%"},
+            {"symbol": "SAP.DE", "risk_note": "risk n/a (stop ≥ entry)"},
+            {"symbol": "SIE.DE", "risk_note": "risk n/a (stop ≥ entry)"},
+        ]
+    )
+    assert "6/16 with vol" in live["line"]
+    assert "10 soft n/a" in live["line"]
+    friday_doc = {
+        "scan_time": "2026-12-18T23:49:10Z",
+        "crypto_leaders": [
+            {
+                "symbol": "ETH-USD",
+                "risk_note": "stop atr €1249 (−17%) · tgt +20%",
+            },
+            {
+                "symbol": "BTC-USD",
+                "risk_note": "stop atr €40764 (−11%) · tgt +20%",
+            },
+        ],
+        "stock_breakouts": [
+            {
+                "symbol": "LFTO",
+                "risk_note": "stop swing €30 (−10%) · tgt +20%",
+            },
+            {
+                "symbol": "QIA.DE",
+                "risk_note": "stop atr €45 (−0.7%) · tgt +20%",
+            },
+        ],
+        "recommendations": [
+            {"symbol": "ETH-USD", "strategy": "momentum", "reasoning": "leader"},
+            {
+                "symbol": "LFTO",
+                "strategy": "breakout",
+                "risk_note": "stop swing €30 (−10%) · tgt +20%",
+            },
+            {
+                "symbol": "QIA.DE",
+                "strategy": "breakout",
+                "risk_note": "stop atr €45 (−0.7%) · tgt +20%",
+            },
+            {
+                "symbol": "SXR8.DE",
+                "strategy": "fund",
+                "risk_note": "risk n/a (stop ≥ entry)",
+            },
+            {
+                "symbol": "VWCE.DE",
+                "strategy": "fund",
+                "risk_note": "risk n/a (stop ≥ entry)",
+            },
+        ],
+        "listed_funds": [
+            {"symbol": "SXR8.DE", "risk_note": "risk n/a (stop ≥ entry)"},
+            {"symbol": "VWCE.DE", "risk_note": "risk n/a (stop ≥ entry)"},
+            {"symbol": "SPY", "risk_note": "risk n/a (stop ≥ entry)"},
+            {"symbol": "4GLD.DE", "risk_note": "risk n/a (stop ≥ entry)"},
+            {"symbol": "XAD6.DE", "risk_note": "risk n/a (stop ≥ entry)"},
+            {"symbol": "GLD", "risk_note": "risk n/a (stop ≥ entry)"},
+            {"symbol": "SLV", "risk_note": "risk n/a (stop ≥ entry)"},
+        ],
+    }
+    friday = build_scan_log_atr_display_glance(
+        friday_doc,
+        scan_time="2026-12-18T23:49:10Z",
+        now=now,
+        live_glance=live,
+    )
+    assert "6/15 with vol" in friday["line"]
+    assert "9 soft n/a" in friday["line"]
+    assert "6/16 with vol" not in friday["line"]
+    assert "10 soft n/a" not in friday["line"]
+    today = build_scan_log_atr_display_glance(
+        friday_doc,
+        scan_time="2026-12-21T08:19:11Z",
+        now=now,
+        live_glance=live,
+    )
+    assert today["line"] == live["line"]
+    body_only = build_scan_log_atr_display_glance(
+        None,
+        body="Generated: 2026-12-18T23:49:10Z\n",
+        now=now,
+        live_glance=live,
+    )
+    assert body_only["line"] == "ATR stamp missing"
+    missing = build_scan_log_atr_display_glance(
+        friday_doc, scan_time=True, body="no clock", now=now, live_glance=live
+    )
+    assert missing["line"] == "ATR clock missing"
+    assert "6/16" not in missing["line"]
+
+
+def test_scan_log_page_atr_hides_live_coverage(tmp_path, monkeypatch) -> None:
+    """Live ATR vol coverage must not sit beside a Friday archive."""
+    from starlette.testclient import TestClient
+
+    (tmp_path / "portfolio.json").write_text(
+        '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
+        '"total_fees_paid": 0}',
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    today_doc = {
+        "scan_time": "2026-12-21T08:19:11Z",
+        "crypto_leaders": [
+            {
+                "symbol": "ETH-USD",
+                "risk_note": "stop atr €100 (−5%) · tgt +20%",
+            }
+        ],
+        "stock_breakouts": [],
+        "recommendations": [],
+        "listed_funds": [
+            {
+                "symbol": "SPY",
+                "risk_note": "risk n/a (stop ≥ entry)",
+            }
+        ],
+    }
+    (arch / "opportunities_20261221_081911.json").write_text(
+        json.dumps(today_doc), encoding="utf-8"
+    )
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(today_doc), encoding="utf-8"
+    )
+    (arch / "opportunities_20261218_234910.txt").write_text(
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-18T23:49:10Z\n"
+        "Session: US closed · Xetra closed · crypto live\n"
+        "SUMMARY:\n",
+        encoding="utf-8",
+    )
+    (arch / "opportunities_20261218_234910.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-18T23:49:10Z",
+                "crypto_leaders": [
+                    {
+                        "symbol": "BTC-USD",
+                        "risk_note": "stop atr €200 (−6%) · tgt +20%",
+                    }
+                ],
+                "stock_breakouts": [],
+                "recommendations": [],
+                "listed_funds": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    import openbb_backend.main as backend
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    page = TestClient(backend.app).get("/desk/scan-log/2026-12-18")
+    assert page.status_code == 200
+    atr = page.text.split('id="scan-log-atr-h"', 1)[1].split("</section>", 1)[0]
+    body = atr.split("atr-display-glance-body", 1)[1].split("</span>", 1)[0]
+    assert "1/1 with vol" in body
+    assert "1/2 with vol" not in body
+    assert "this day's scan" in page.text
+    live = TestClient(backend.app).get("/desk")
+    assert live.status_code == 200
+    assert "1/2 with vol" in live.text
+    assert "1/1 with vol" not in live.text

@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Scan-log ATR vol coverage no longer inherits today's live scan notes. A Friday archive viewed two days later speaks that day's `6/15 with vol · 9 soft n/a` instead of today's `6/16 with vol · 10 soft n/a`. Today's UTC scan-log keeps the live glance. A missing clock speaks `ATR clock missing`; an unstamped older twin speaks `ATR stamp missing`. Overview ATR stays live.
 - Scan-log Universe discovery no longer inherits today's live Yahoo cache age. A Friday archive viewed two days later speaks `universe stamp missing` instead of `cache 55m ago · fresh`. Today's UTC scan-log keeps the live cache. A missing clock speaks `universe clock missing`. Overview Universe stays live.
 - Scan-log cash print ages follow live now. A Friday archive no longer says `US closed · 2h ago · fresh` two days later. Session labels still follow that day's clock, so the log does not inherit today's New York weekend pause. Overview cash ages stay live.
 - Scan-log Hours follow that day's scan clock. A Friday archive no longer inherits today's live US/Xetra cash hours. A missing clock speaks `hours clock missing` instead of inventing today's open or closed session. Overview Hours stay live.

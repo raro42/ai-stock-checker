@@ -38,6 +38,7 @@ from openbb_backend.desk import (
     build_breadth_day_meta,
     build_breadth_glance,
     _coerce_scan_interval_min_to_sec,
+    build_scan_log_atr_display_glance,
     build_scan_log_equity_hours_glance,
     build_scan_log_freshness,
     build_scan_log_session_glance,
@@ -1263,6 +1264,13 @@ def desk_scan_log(request: Request, day: str):
         # Live Yahoo cache age must not stamp a Friday archive as 55m ago · fresh.
         "universe_discovery_glance": build_scan_log_universe_discovery_glance(
             DATA_DIR, scan_time=scan_clock, body=body
+        ),
+        # Live ATR vol coverage must not stamp a Friday archive as today's 6/16.
+        "atr_display_glance": build_scan_log_atr_display_glance(
+            json_doc if isinstance(json_doc, dict) else None,
+            scan_time=scan_clock,
+            body=body,
+            live_glance=snap.get("atr_display_glance"),
         ),
     }
     canon = f"/desk/scan-log/{day}"
