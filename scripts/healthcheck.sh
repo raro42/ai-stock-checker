@@ -77,6 +77,41 @@ else
   bad "ollama ${ollama_bit} — ollama serve / amvara8 tunnel"
 fi
 
+laya_advisory="$(
+  if [[ -n "${LAYA_ADVISORY:-}" ]]; then
+    printf '%s' "$LAYA_ADVISORY"
+  elif [[ -f .env ]]; then
+    grep -E '^LAYA_ADVISORY=' .env | tail -1 | cut -d= -f2- | tr -d "\"'"
+  fi
+)"
+laya_url="$(
+  if [[ -n "${LAYA_BASE_URL:-}" ]]; then
+    printf '%s' "$LAYA_BASE_URL"
+  elif [[ -f .env ]]; then
+    grep -E '^LAYA_BASE_URL=' .env | tail -1 | cut -d= -f2- | tr -d "\"'"
+  fi
+)"
+case "${laya_advisory}" in
+  1|true|TRUE|yes|YES|on|ON)
+    laya_probe=""
+    for cand in "http://172.17.0.1:11435/" "http://127.0.0.1:11435/"; do
+      code="$(curl -sS -m 3 -o /dev/null -w "%{http_code}" "$cand" 2>/dev/null || true)"
+      if [[ "${code}" == "200" ]]; then
+        laya_probe="$cand"
+        break
+      fi
+    done
+    if [[ -n "${laya_probe}" ]]; then
+      ok "laya ${laya_probe} (advisory on · not a gate)"
+    else
+      echo "WARN laya unreachable (advisory fail-open · not a gate) url=${laya_url:-unset}"
+    fi
+    ;;
+  *)
+    echo "OK  laya advisory off (compose default)"
+    ;;
+esac
+
 if pgrep -f 'run_ollama_autoresearch_loop.sh' >/dev/null 2>&1; then
   if [[ "$(python3 -m stock_checker.autoresearch_schedule in_window 2>/dev/null || echo 0)" == "1" ]]; then
     ok "ollama autoresearch loop (night window active)"

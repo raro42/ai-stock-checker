@@ -99,13 +99,15 @@ On startup you may see `High fee burn: …`. That means the old paper book churn
 
 ## LAYA / JEV — are we using it?
 
-**Not on the shared desk by default.** The stack can call an optional LAYA/JEV System-1
+**Compose default is off.** The stack can call an optional LAYA/JEV System-1
 advisory (typed `pass` / `hold` / `reject`) when someone sets `LAYA_BASE_URL` +
 `LAYA_ADVISORY=1` in `.env` and runs a remote/local endpoint. It is **fail-open** and
 **not a buy gate** — paper entries still follow rules + soft gates + exits.
 
-To try it on your own host: [docs/LAYA.md](docs/LAYA.md). Live veto stays deferred until
-promote A/B honesty + a calm paper sample.
+House amvara3 can use ollaya already running on amvara8 through an SSH tunnel
+([GitHub #7](https://github.com/raro42/ai-stock-checker/issues/7) ·
+[docs/LAYA.md](docs/LAYA.md)). Friends self-host stay off unless they opt in.
+Live veto stays deferred until promote A/B honesty + a calm paper sample.
 
 ## Metaculus — should we use it?
 

@@ -2572,3 +2572,27 @@ def test_laya_glance_in_snapshot(tmp_path: Path, monkeypatch) -> None:
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     assert "laya_glance" in snap
     assert snap["laya_glance"]["ready"] is True
+
+
+def test_compose_laya_defaults_stay_off() -> None:
+    text = (Path(__file__).resolve().parents[1] / "docker-compose.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "LAYA_ADVISORY=${LAYA_ADVISORY:-0}" in text
+    assert "LAYA_BASE_URL=${LAYA_BASE_URL:-}" in text
+    assert "LAYA_MODEL=${LAYA_MODEL:-systemone}" in text
+
+
+def test_laya_amvara8_tunnel_script_binds_docker_bridge() -> None:
+    root = Path(__file__).resolve().parents[1]
+    script = (root / "scripts" / "install_laya_tunnel_amvara8.sh").read_text(
+        encoding="utf-8"
+    )
+    assert "11435" in script
+    assert "docker0" in script
+    assert "0.0.0.0" in script
+    assert "laya:en" in script
+    docs = (root / "docs" / "LAYA.md").read_text(encoding="utf-8")
+    assert "GitHub #7" in docs
+    assert "amvara8" in docs
+    assert "not a buy gate" in docs.lower() or "not** a buy gate" in docs

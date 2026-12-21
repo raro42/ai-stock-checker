@@ -7,6 +7,10 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ## [Unreleased]
 
+### Added
+
+- House amvara3 can tunnel amvara8 ollaya (`scripts/install_laya_tunnel_amvara8.sh`) and opt in to LAYA advisory with `LAYA_MODEL=laya:en`. Compose default stays off. Advisory is fail-open and not a buy gate ([GitHub #7](https://github.com/raro42/ai-stock-checker/issues/7)).
+
 ### Changed
 
 - Scan-log rebuy cooldown follows that day's scan clock. A 16 Dec archive no longer says `clear · ≥24h rebuy lock` beside a day that stopped ETH-USD at 15:04 and still had that name inside the 24h lock at the 23:46 scan. Today's UTC scan-log keeps the live glance. A missing clock speaks `rebuy clock missing` instead of inventing today's clear. Overview rebuy stays live.
