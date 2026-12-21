@@ -30710,6 +30710,86 @@ def build_scan_log_stuck_capital_glance(
     return build_stuck_capital_glance(stuck, line_n=line_n)
 
 
+def _scan_log_crypto_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log crypto strip — missing day or clock, not today's slot."""
+    glance = dict(build_crypto_policy_glance([]))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["line"] = _clip_crypto_policy_line(line, line_n)
+    glance["count"] = 0
+    glance["slot_open"] = False
+    glance["symbols"] = []
+    glance["ref_eur"] = None
+    glance["take_profit_eur"] = None
+    glance["stop_loss_eur"] = None
+    glance["defensive_exits_live"] = False
+    return glance
+
+
+def build_scan_log_crypto_policy_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    now: Optional[datetime] = None,
+    max_crypto: int | None = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Crypto-slot glance for a scan-log UTC day — that scan book, not today's.
+
+    A Friday log viewed later must not inherit today's ``slot full · ETH-USD``
+    when that Friday still held ``BTC-USD`` after the same-day buy. Today's
+    UTC scan-log keeps the live glance. Older days omit live next-buy euros
+    so today's sizer cannot stamp a reconstructed book. A missing day or
+    clock speaks missing; it does not invent today's slot. Display only;
+    not a gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import open_holdings_as_of, utc_day_key
+    from stock_checker.technical_indicators import _finite_signed
+
+    if isinstance(day, bool):
+        return _scan_log_crypto_quiet_glance(
+            "crypto day missing", line_n=line_n
+        )
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_crypto_quiet_glance(
+            "crypto day missing", line_n=line_n
+        )
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping) and live_glance.get("ready"):
+            return dict(live_glance)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_crypto_quiet_glance(
+            "crypto clock missing", line_n=line_n
+        )
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    cap = None
+    if max_crypto is not None and _finite_signed(max_crypto):
+        cap = int(max_crypto)  # type: ignore[arg-type]
+    elif isinstance(live_glance, Mapping) and live_glance.get("ready"):
+        live_cap = live_glance.get("cap")
+        if _finite_signed(live_cap):
+            cap = int(live_cap)  # type: ignore[arg-type]
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    lots = open_holdings_as_of(ledger, when.timestamp())
+    return build_crypto_policy_glance(
+        lots, max_crypto=cap, ref_eur=None, line_n=line_n
+    )
+
+
 def scan_log_archive_scan_stamp(
     *,
     scan_time: object = None,

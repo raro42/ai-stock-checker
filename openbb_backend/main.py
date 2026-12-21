@@ -45,6 +45,7 @@ from openbb_backend.desk import (
     build_scan_log_postmortem_glance,
     build_scan_log_min_hold_lock_glance,
     build_scan_log_stuck_capital_glance,
+    build_scan_log_crypto_policy_glance,
     build_scan_log_rebuy_cooldown_glance,
     build_scan_log_equity_hours_glance,
     build_scan_log_freshness,
@@ -1333,6 +1334,15 @@ def desk_scan_log(request: Request, day: str):
             body=body,
             account=account_id,
             live_glance=snap.get("stuck_capital_glance"),
+        ),
+        # Live ETH slot-full must not stamp a Friday archive that still held BTC.
+        "crypto_policy_glance": build_scan_log_crypto_policy_glance(
+            DATA_DIR,
+            day,
+            scan_time=scan_clock,
+            body=body,
+            account=account_id,
+            live_glance=snap.get("crypto_policy_glance"),
         ),
     }
     # Live latest scan must not keep debate / LAYA / improve / soft-allow
