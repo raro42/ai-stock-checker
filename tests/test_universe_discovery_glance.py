@@ -13,6 +13,7 @@ from openbb_backend.desk import (
     _clip_universe_discovery_line,
     _coerce_universe_discovery_fail_line_chars,
     _coerce_universe_discovery_line_chars,
+    build_scan_log_universe_discovery_glance,
     build_universe_discovery_glance,
     load_desk_snapshot,
 )
@@ -2474,3 +2475,100 @@ def test_universe_discovery_glance_empty_preserve_defensive(tmp_path) -> None:
     assert never["age_label"] == "never"
     assert never["defensive_exits_live"] is False
     assert "TP/SL live" not in never["line"]
+
+
+def test_scan_log_universe_glance_hides_later_yahoo_cache(tmp_path) -> None:
+    """A Friday archive must not inherit Monday's fresh Yahoo cache age."""
+    now = datetime(2026, 12, 21, 7, 20, tzinfo=timezone.utc)
+    last = (now - timedelta(minutes=55)).replace(tzinfo=None).isoformat()
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps({"meta": {"last_yahoo_discovery": last}}),
+        encoding="utf-8",
+    )
+    live = build_universe_discovery_glance(tmp_path, now=now)
+    assert "cache 55m ago" in live["line"]
+    assert "fresh" in live["line"]
+    friday = build_scan_log_universe_discovery_glance(
+        tmp_path,
+        scan_time="2026-12-18T23:49:10Z",
+        now=now,
+    )
+    assert friday["line"] == "universe stamp missing"
+    assert "cache" not in friday["line"]
+    assert "fresh" not in friday["line"]
+    today = build_scan_log_universe_discovery_glance(
+        tmp_path,
+        scan_time="2026-12-21T07:13:30Z",
+        now=now,
+    )
+    assert "cache 55m ago" in today["line"]
+    body_only = build_scan_log_universe_discovery_glance(
+        tmp_path,
+        body="Generated: 2026-12-18T23:49:10Z\n",
+        now=now,
+    )
+    assert body_only["line"] == "universe stamp missing"
+    missing = build_scan_log_universe_discovery_glance(
+        tmp_path, scan_time=True, body="no clock", now=now
+    )
+    assert missing["line"] == "universe clock missing"
+    assert "fresh" not in missing["line"]
+
+
+def test_scan_log_page_universe_hides_live_yahoo_cache(tmp_path, monkeypatch) -> None:
+    """Live Yahoo cache age must not sit beside a Friday archive."""
+    from starlette.testclient import TestClient
+
+    (tmp_path / "portfolio.json").write_text(
+        '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
+        '"total_fees_paid": 0}',
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    now = datetime.now(timezone.utc)
+    last = (now - timedelta(minutes=12)).replace(tzinfo=None).isoformat()
+    (tmp_path / "stock_universe.json").write_text(
+        json.dumps({"meta": {"last_yahoo_discovery": last}}),
+        encoding="utf-8",
+    )
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / "opportunities_20261218_234910.txt").write_text(
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-18T23:49:10Z\n"
+        "Session: US closed · Xetra closed · crypto live\n"
+        "SUMMARY:\n",
+        encoding="utf-8",
+    )
+    (arch / "opportunities_20261218_234910.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-18T23:49:10Z",
+                "crypto_leaders": [{"symbol": "BTC-USD"}],
+                "stock_breakouts": [],
+                "recommendations": [],
+                "listed_funds": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    import openbb_backend.main as backend
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    page = TestClient(backend.app).get("/desk/scan-log/2026-12-18")
+    assert page.status_code == 200
+    universe = page.text.split('id="scan-log-universe-h"', 1)[1].split(
+        "</section>", 1
+    )[0]
+    body = universe.split("universe-discovery-glance-body", 1)[1].split(
+        "</span>", 1
+    )[0]
+    assert "universe stamp missing" in body
+    assert "cache" not in body
+    assert "fresh" not in body
+    assert "Yahoo cache for this UTC day" in page.text
+    live = TestClient(backend.app).get("/desk")
+    assert live.status_code == 200
+    assert "discovery-only" in live.text
+    assert "universe stamp missing" not in live.text

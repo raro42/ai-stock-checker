@@ -30056,6 +30056,62 @@ def build_scan_log_equity_hours_glance(
     return build_equity_hours_glance(now=when, line_n=line_n)
 
 
+def _scan_log_universe_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log Universe strip — missing clock or unstamped archive."""
+    clipped = _clip_universe_discovery_line(line, line_n)
+    return {
+        "ready": True,
+        "tone": "unknown",
+        "line": clipped,
+        "line_core": clipped,
+        "discovery_only": True,
+        "auto_buy": False,
+        "defensive_exits_live": False,
+        "age_label": "",
+        "seed_freshness": "",
+    }
+
+
+def build_scan_log_universe_discovery_glance(
+    data_dir: Path | None = None,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    now: Optional[datetime] = None,
+    line_n: object = None,
+    fail_line_n: object = None,
+) -> dict[str, Any]:
+    """Universe glance for a scan-log day — not today's live Yahoo cache.
+
+    Opportunity archives do not stamp ``last_yahoo_discovery``. A Friday
+    log viewed two days later must not inherit today's
+    ``cache 55m ago · fresh``. Today's UTC scan-log keeps the live cache.
+    Missing clock speaks missing; it does not invent live freshness.
+    Display only.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_universe_quiet_glance(
+            "universe clock missing", line_n=line_n
+        )
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if when.astimezone(timezone.utc).date() != clock.astimezone(timezone.utc).date():
+        return _scan_log_universe_quiet_glance(
+            "universe stamp missing", line_n=line_n
+        )
+    return build_universe_discovery_glance(
+        data_dir, now=clock, line_n=line_n, fail_line_n=fail_line_n
+    )
+
+
 _HOURS_INACTIVE_QUIET_NAME_CAP = 4
 
 
