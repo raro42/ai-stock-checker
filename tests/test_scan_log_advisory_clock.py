@@ -21,19 +21,25 @@ LIVE_SCAN = "2026-12-21T10:26:00Z"
 
 
 def _seed_debate(root: Path) -> None:
+    events = [
+        {
+            "at": "2026-12-21T10:28:00Z",
+            "symbol": f"T{i:02d}",
+            "action": "BUY" if i % 2 == 0 else "HOLD",
+            "parse_mode": "json",
+        }
+        for i in range(22)
+    ]
+    events.append(
+        {
+            "at": "2026-12-21T10:28:00Z",
+            "symbol": "ETH-USD",
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+        }
+    )
     (root / "ai_validate_memory.json").write_text(
-        json.dumps(
-            {
-                "events": [
-                    {
-                        "at": "2026-12-21T10:28:00Z",
-                        "symbol": "ETH-USD",
-                        "action": "HOLD",
-                        "parse_mode": "json",
-                    }
-                ]
-            }
-        ),
+        json.dumps({"events": events}),
         encoding="utf-8",
     )
 
@@ -148,19 +154,25 @@ def test_scan_log_page_debate_clash_follows_day_clock(
     )
     (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    events = [
+        {
+            "at": now,
+            "symbol": f"T{i:02d}",
+            "action": "BUY" if i % 2 == 0 else "HOLD",
+            "parse_mode": "json",
+        }
+        for i in range(22)
+    ]
+    events.append(
+        {
+            "at": now,
+            "symbol": "ETH-USD",
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+        }
+    )
     (tmp_path / "ai_validate_memory.json").write_text(
-        json.dumps(
-            {
-                "events": [
-                    {
-                        "at": now,
-                        "symbol": "ETH-USD",
-                        "action": "HOLD",
-                        "parse_mode": "json",
-                    }
-                ]
-            }
-        ),
+        json.dumps({"events": events}),
         encoding="utf-8",
     )
     (tmp_path / "opportunities_latest.json").write_text(

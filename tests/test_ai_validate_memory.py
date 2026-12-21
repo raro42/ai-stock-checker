@@ -9,6 +9,7 @@ from pathlib import Path
 from openbb_backend.desk import (
     AI_DEBATE_LINE_CHARS,
     _clip_ai_debate_line,
+    _clip_ai_debate_preserving_scan_clash,
     _coerce_ai_debate_line_chars,
     build_ai_debate_glance,
     load_desk_snapshot,
@@ -864,6 +865,58 @@ def test_build_ai_debate_glance_scan_clash_escalates_tone(tmp_path: Path) -> Non
     )
     assert calm["scan_vs_debate_clash"] == ""
     assert calm["tone"] == "buy"
+
+
+def test_crowded_debate_line_keeps_scan_clash(tmp_path: Path) -> None:
+    """128-char clip must not drop scan clash after a crowded ring fills counts."""
+    events = []
+    now = datetime(2026, 12, 21, 10, 30, tzinfo=timezone.utc)
+    fresh_at = (now - timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    stale_scan = "2026-12-18T23:49:10Z"
+    for i in range(22):
+        events.append(
+            {
+                "at": fresh_at,
+                "symbol": f"T{i:02d}",
+                "action": "BUY" if i % 2 == 0 else "HOLD",
+                "confidence": "HIGH",
+                "parse_mode": "json",
+                "kept": True,
+            }
+        )
+    events.append(
+        {
+            "at": fresh_at,
+            "symbol": "DEAD",
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+        }
+    )
+    (tmp_path / "ai_validate_memory.json").write_text(
+        json.dumps({"updated_at": fresh_at, "events": events}) + "\n",
+        encoding="utf-8",
+    )
+    g = build_ai_debate_glance(
+        tmp_path, now=now, scan_interval_sec=900, scan_time=stale_scan
+    )
+    assert g["scan_vs_debate_clash"] == (
+        "clash · scan stale · debate-only · scan-only"
+    )
+    assert "scan stale" in g["line"]
+    assert len(g["line"]) <= AI_DEBATE_LINE_CHARS
+    thin = _clip_ai_debate_preserving_scan_clash(
+        "TP/SL live · " + ("x" * 200),
+        clash=g["scan_vs_debate_clash"],
+        line_n=12,
+        live=True,
+    )
+    assert len(thin) == 12
+    assert thin.endswith("…")
+    same = build_ai_debate_glance(
+        tmp_path, now=now, scan_interval_sec=900, scan_time=fresh_at
+    )
+    assert same["scan_vs_debate_clash"] == ""
+    assert "scan stale" not in same["line"]
 
 
 def test_build_ai_debate_glance_cash_clash_when_debate_matches_scan(

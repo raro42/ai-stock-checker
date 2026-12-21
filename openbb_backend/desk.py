@@ -36676,6 +36676,39 @@ def _clip_ai_debate_preserving_exits(
     return _clip_ai_debate_line(s, line_n)
 
 
+def _clip_ai_debate_preserving_scan_clash(
+    line: str,
+    *,
+    clash: object,
+    line_n: object,
+    live: bool,
+) -> str:
+    """Keep scan clash on the Debate strip when the 128-char clip would drop it.
+
+    A crowded ring already fills the line with counts and unavailable lean,
+    so ``clash · scan stale`` never reached a Friday scan-log even after the
+    archive clock rebind. Thin ceilings that cannot fit the clash keep the
+    existing clip; the field still holds the bit. Display only.
+    """
+    clipped = _clip_ai_debate_preserving_exits(line, line_n, live)
+    bit = str(clash or "").strip()
+    if not bit or bit in clipped:
+        return clipped
+    ceiling = _coerce_ai_debate_line_chars(
+        AI_DEBATE_LINE_CHARS if line_n is None else line_n
+    )
+    suffix = f" · {bit}"
+    if ceiling < len(suffix) + 2:
+        return clipped
+    core = _clip_ai_debate_preserving_exits(line, ceiling - len(suffix), live)
+    if bit in core:
+        return clipped
+    out = f"{core}{suffix}"
+    if len(out) <= ceiling:
+        return out
+    return clipped
+
+
 def _debate_glance_cascade(
     line: str,
     *,
@@ -37696,8 +37729,13 @@ def build_ai_debate_glance(
     # True→1 must not invent a one-char Debate strip via line[:True]
     # (LAYA / AI-mode peers — truncate was still bare [:95]+…).
     # Reserve the preserve-defensive bit so thin clips keep it.
-    line = _clip_ai_debate_preserving_exits(
-        line, line_n, defensive_exits_live
+    # A crowded ring still drops ``clash · scan stale`` unless the clip
+    # reserves that bit — Friday scan-log honesty after the clock rebind.
+    line = _clip_ai_debate_preserving_scan_clash(
+        line,
+        clash=clash,
+        line_n=line_n,
+        live=defensive_exits_live,
     )
     # Short Δ/lead stay on the strip; host size/sides/severity go in the fold
     # (fee-burn realized cascade peer — FinRobot / xang1234 claim honesty).
