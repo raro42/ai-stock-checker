@@ -46,6 +46,9 @@ from openbb_backend.desk import (
     build_scan_log_min_hold_lock_glance,
     build_scan_log_stuck_capital_glance,
     build_scan_log_crypto_policy_glance,
+    build_scan_log_concentration_glance,
+    build_scan_log_book_posture_glance,
+    build_scan_log_next_buy_glance,
     build_scan_log_rebuy_cooldown_glance,
     build_scan_log_equity_hours_glance,
     build_scan_log_freshness,
@@ -1343,6 +1346,39 @@ def desk_scan_log(request: Request, day: str):
             body=body,
             account=account_id,
             live_glance=snap.get("crypto_policy_glance"),
+        ),
+        # Live ETH concentration must not stamp a Friday archive that still held BTC.
+        "concentration_glance": build_scan_log_concentration_glance(
+            DATA_DIR,
+            day,
+            json_doc=json_doc if isinstance(json_doc, dict) else None,
+            scan_time=scan_clock,
+            body=body,
+            account=account_id,
+            live_glance=snap.get("concentration_glance"),
+        ),
+        # Live open slots must not stamp a Friday archive that was still at_cap.
+        "book_posture_glance": build_scan_log_book_posture_glance(
+            DATA_DIR,
+            day,
+            scan_time=scan_clock,
+            body=body,
+            account=account_id,
+            live_glance=snap.get("book_posture_glance"),
+        ),
+        # Live next-buy € must not stamp a Friday archive that was still book-full.
+        "next_buy_glance": build_scan_log_next_buy_glance(
+            DATA_DIR,
+            day,
+            scan_time=scan_clock,
+            body=body,
+            account=account_id,
+            live_glance=snap.get("next_buy_glance"),
+            max_positions=(
+                (snap.get("book_posture_glance") or {}).get("max_positions")
+                if isinstance(snap.get("book_posture_glance"), dict)
+                else None
+            ),
         ),
     }
     # Live latest scan must not keep debate / LAYA / improve / soft-allow

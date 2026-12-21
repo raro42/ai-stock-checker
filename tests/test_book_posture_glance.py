@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
 from openbb_backend.charts import load_chart_payload
 from openbb_backend.desk import (
     BOOK_POSTURE_LINE_CHARS,
     _clip_book_posture_line,
     _coerce_book_posture_line_chars,
     build_book_posture_glance,
+    build_scan_log_book_posture_glance,
     load_desk_snapshot,
 )
+
+NOW = datetime(2026, 12, 21, 15, 0, tzinfo=timezone.utc)
 
 
 def test_coerce_book_posture_line_chars_refuses_bool() -> None:
@@ -266,3 +273,133 @@ def test_book_posture_glance_in_chart_payload(tmp_path) -> None:
     assert g["ready"] is True
     assert g["posture"] == "open"
     assert "live open" in g["line"]
+
+
+def _write_dec16_posture_book(root: Path) -> None:
+    """16 Dec 23:46 book was at_cap 5/5; later sells opened slots."""
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-11-30 14:34:21",
+            "symbol": "VWCE.DE",
+            "quantity": 54.57,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-07 14:34:21",
+            "symbol": "SPY",
+            "quantity": 11.48,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-10 16:29:46",
+            "symbol": "4GLD.DE",
+            "quantity": 60.5,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-12 10:00:00",
+            "symbol": "SXR8.DE",
+            "quantity": 20.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 12:00:00",
+            "symbol": "SXR8.DE",
+            "quantity": 20.0,
+        },
+    ]
+    (root / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_scan_log_posture_uses_that_scan_book_not_live_open(tmp_path) -> None:
+    """A 16 Dec archive must not inherit today's open slots after later sells."""
+    _write_dec16_posture_book(tmp_path)
+    live = build_book_posture_glance(
+        [
+            {"symbol": "VWCE.DE", "held_seconds": 2_000_000},
+            {"symbol": "SPY", "held_seconds": 1_000_000},
+            {"symbol": "4GLD.DE", "held_seconds": 900_000},
+        ],
+        max_positions=5,
+        suggest_trim=False,
+    )
+    day = build_scan_log_book_posture_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+        max_positions=5,
+    )
+    assert live["posture"] == "open"
+    assert "adds OK" in str(live.get("line") or "")
+    assert day["ready"] is True
+    assert day["posture"] == "at_cap"
+    assert day["open_positions"] == 5
+    assert "at_cap" in str(day.get("line") or "")
+    assert "adds OK" not in str(day.get("line") or "")
+
+
+def test_scan_log_posture_keeps_live_glance_on_today(tmp_path) -> None:
+    live = {
+        "ready": True,
+        "tone": "open",
+        "line": "live open 3/5 · adds OK",
+        "posture": "open",
+        "open_positions": 3,
+        "max_positions": 5,
+    }
+    got = build_scan_log_book_posture_glance(
+        tmp_path,
+        "2026-12-21",
+        scan_time="2026-12-21T15:45:51Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["line"] == live["line"]
+    assert got["posture"] == "open"
+
+
+def test_scan_log_posture_missing_clock_does_not_invent_live_open(
+    tmp_path,
+) -> None:
+    live = build_book_posture_glance(
+        [{"symbol": "VWCE.DE", "held_seconds": 2_000_000}],
+        max_positions=5,
+        suggest_trim=False,
+    )
+    got = build_scan_log_book_posture_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="no generated stamp",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["ready"] is True
+    assert "missing" in str(got.get("line") or "")
+    assert "adds OK" not in str(got.get("line") or "")
+    missing_day = build_scan_log_book_posture_glance(
+        tmp_path,
+        True,
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert "missing" in str(missing_day.get("line") or "")

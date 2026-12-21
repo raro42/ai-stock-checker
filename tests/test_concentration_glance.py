@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
 from openbb_backend.desk import (
     CONCENTRATION_LINE_CHARS,
     _clip_concentration_line,
     _coerce_concentration_line_chars,
     build_concentration_glance,
+    build_scan_log_concentration_glance,
     load_desk_snapshot,
 )
+
+NOW = datetime(2026, 12, 21, 15, 0, tzinfo=timezone.utc)
 
 
 def test_concentration_glance_empty_input() -> None:
@@ -356,3 +363,142 @@ def test_concentration_glance_in_chart_payload(tmp_path) -> None:
     assert g["ready"] is True
     assert g["cap_eur"] == 30_000.0
     assert "entry cap €30,000 · 30%" in g["line"]
+
+
+def _write_dec16_conc_book(root: Path) -> None:
+    """16 Dec 23:46 book still held BTC; later rotated into ETH."""
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-11-30 14:34:21",
+            "symbol": "VWCE.DE",
+            "quantity": 54.57,
+            "price": 167.46,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-07 14:34:21",
+            "symbol": "SPY",
+            "quantity": 11.48,
+            "price": 723.6,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-10 16:29:46",
+            "symbol": "4GLD.DE",
+            "quantity": 60.5,
+            "price": 111.79,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-12 10:00:00",
+            "symbol": "SXR8.DE",
+            "quantity": 20.0,
+            "price": 500.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 44028.73,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 45000.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-19 01:15:20",
+            "symbol": "ETH-USD",
+            "quantity": 4.39,
+            "price": 1546.25,
+        },
+    ]
+    (root / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_scan_log_conc_uses_that_scan_book_not_live_eth(tmp_path) -> None:
+    """A 16 Dec archive must not inherit today's ETH-USD concentration WARN."""
+    _write_dec16_conc_book(tmp_path)
+    live = build_concentration_glance(
+        {
+            "largest_symbol": "ETH-USD",
+            "largest_pct": 35.0,
+            "largest_eur": 7000.0,
+            "book_eur": 20000.0,
+            "open_positions": 5,
+            "concentration_warn": True,
+        }
+    )
+    day = build_scan_log_concentration_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert "ETH-USD" in str(live.get("line") or "")
+    assert day["ready"] is True
+    assert day.get("symbol") != "ETH-USD"
+    assert "ETH-USD" not in str(day.get("line") or "")
+    assert day.get("symbol") in {"VWCE.DE", "SPY", "4GLD.DE", "SXR8.DE", "BTC-USD"}
+
+
+def test_scan_log_conc_keeps_live_glance_on_today(tmp_path) -> None:
+    live = {
+        "ready": True,
+        "tone": "warn",
+        "line": "WARN · ETH-USD €7,000 · 35% ≥ €6,000 · 30% entry cap · TP/SL live",
+        "symbol": "ETH-USD",
+        "warn": True,
+    }
+    got = build_scan_log_concentration_glance(
+        tmp_path,
+        "2026-12-21",
+        scan_time="2026-12-21T15:45:51Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["line"] == live["line"]
+    assert got["symbol"] == "ETH-USD"
+
+
+def test_scan_log_conc_missing_clock_does_not_invent_live_warn(
+    tmp_path,
+) -> None:
+    live = build_concentration_glance(
+        {
+            "largest_symbol": "ETH-USD",
+            "largest_pct": 35.0,
+            "largest_eur": 7000.0,
+            "open_positions": 5,
+            "concentration_warn": True,
+        }
+    )
+    got = build_scan_log_concentration_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="no generated stamp",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["ready"] is True
+    assert "missing" in str(got.get("line") or "")
+    assert "ETH-USD" not in str(got.get("line") or "")
+    missing_day = build_scan_log_concentration_glance(
+        tmp_path,
+        True,
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert "missing" in str(missing_day.get("line") or "")
+    assert "ETH-USD" not in str(missing_day.get("line") or "")

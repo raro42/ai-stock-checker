@@ -30790,6 +30790,315 @@ def build_scan_log_crypto_policy_glance(
     )
 
 
+def _scan_log_concentration_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log Conc strip — missing day or clock, not today's largest."""
+    glance = dict(build_concentration_glance(None))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["line"] = _clip_concentration_line(line, line_n)
+    glance["symbol"] = ""
+    glance["largest_eur"] = None
+    glance["largest_pct"] = None
+    glance["book_eur"] = None
+    glance["cap_eur"] = None
+    glance["headroom_eur"] = None
+    glance["headroom_pp"] = None
+    glance["warn"] = False
+    glance["defensive_exits_live"] = False
+    return glance
+
+
+def build_scan_log_concentration_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    json_doc: object = None,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    now: Optional[datetime] = None,
+    max_name_pct: float | None = None,
+    max_positions: int | None = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Concentration glance for a scan-log UTC day — that scan book, not today's.
+
+    A Friday log viewed later must not inherit today's ``WARN · ETH-USD`` when
+    that Friday still held ``BTC-USD`` after the same-day buy. Today's UTC
+    scan-log keeps the live glance. Older days mark open lots from that day's
+    archive prices or fill cost — never invent today's live last. A missing
+    day or clock speaks missing. Display only; not a gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import (
+        DEFAULT_MAX_NAME_PCT,
+        book_risk_report,
+        open_holdings_as_of,
+        utc_day_key,
+    )
+    from stock_checker.technical_indicators import _finite_signed
+
+    if isinstance(day, bool):
+        return _scan_log_concentration_quiet_glance(
+            "conc day missing", line_n=line_n
+        )
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_concentration_quiet_glance(
+            "conc day missing", line_n=line_n
+        )
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping) and live_glance.get("ready"):
+            return dict(live_glance)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_concentration_quiet_glance(
+            "conc clock missing", line_n=line_n
+        )
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    cap = float(DEFAULT_MAX_NAME_PCT)
+    if max_name_pct is not None and _finite_signed(max_name_pct):
+        cap = float(max_name_pct)  # type: ignore[arg-type]
+    elif isinstance(live_glance, Mapping) and live_glance.get("ready"):
+        live_cap = live_glance.get("cap_pct")
+        if _finite_signed(live_cap):
+            cap = float(live_cap)  # type: ignore[arg-type]
+    slots = 5
+    if max_positions is not None and _finite_signed(max_positions):
+        slots = max(1, int(max_positions))  # type: ignore[arg-type]
+    marks = _scan_log_archive_marks(json_doc)
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    lots = open_holdings_as_of(ledger, when.timestamp())
+    rows: list[dict[str, Any]] = []
+    book = 0.0
+    for lot in lots:
+        if not isinstance(lot, Mapping):
+            continue
+        sym = str(lot.get("symbol") or "").strip().upper()
+        qty = lot.get("quantity")
+        if not sym or not _finite_signed(qty) or float(qty) <= 0.0:  # type: ignore[arg-type]
+            continue
+        px = marks.get(sym)
+        if px is None:
+            avg = lot.get("avg_buy")
+            if _finite_signed(avg) and float(avg) > 0.0:  # type: ignore[arg-type]
+                px = float(avg)  # type: ignore[arg-type]
+        if px is None or px <= 0.0:
+            continue
+        mv = float(qty) * px  # type: ignore[arg-type]
+        book += mv
+        rows.append({"symbol": sym, "market_value": mv})
+    if lots and not rows:
+        return _scan_log_concentration_quiet_glance(
+            "conc marks missing", line_n=line_n
+        )
+    # Book-only denom — do not invent today's cash into an older archive.
+    risk = book_risk_report(
+        cash=0.0 if rows else None,  # type: ignore[arg-type]
+        equity=book if rows else None,  # type: ignore[arg-type]
+        holdings=rows,
+        max_positions=slots,
+        max_name_pct=cap,
+    )
+    return build_concentration_glance(risk, max_name_pct=cap, line_n=line_n)
+
+
+def _scan_log_book_posture_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log Posture strip — missing day or clock, not today's slots."""
+    glance = dict(build_book_posture_glance([]))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["line"] = _clip_book_posture_line(line, line_n)
+    glance["posture"] = ""
+    glance["open_positions"] = 0
+    glance["max_positions"] = 0
+    glance["trim_symbol"] = ""
+    glance["defensive_exits_live"] = False
+    return glance
+
+
+def build_scan_log_book_posture_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    now: Optional[datetime] = None,
+    max_positions: int | None = None,
+    min_hold_hours: float | None = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Book posture for a scan-log UTC day — that scan book, not today's slots.
+
+    A Friday log viewed later must not inherit today's ``live open 3/5`` when
+    that Friday was still ``at_cap 5/5`` before later sells. Today's UTC
+    scan-log keeps the live glance. Older days omit live trim euros so today's
+    marks cannot stamp a reconstructed book. A missing day or clock speaks
+    missing. Display only; not a gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import open_holdings_as_of, utc_day_key
+    from stock_checker.technical_indicators import _finite_signed
+
+    if isinstance(day, bool):
+        return _scan_log_book_posture_quiet_glance(
+            "posture day missing", line_n=line_n
+        )
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_book_posture_quiet_glance(
+            "posture day missing", line_n=line_n
+        )
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping) and live_glance.get("ready"):
+            return dict(live_glance)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_book_posture_quiet_glance(
+            "posture clock missing", line_n=line_n
+        )
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    slots = 5
+    if max_positions is not None and _finite_signed(max_positions):
+        slots = max(1, int(max_positions))  # type: ignore[arg-type]
+    elif isinstance(live_glance, Mapping) and live_glance.get("ready"):
+        live_slots = live_glance.get("max_positions")
+        if _finite_signed(live_slots):
+            slots = max(1, int(live_slots))  # type: ignore[arg-type]
+    hold_h = 24.0
+    if min_hold_hours is not None and _finite_signed(min_hold_hours):
+        hold_h = float(min_hold_hours)  # type: ignore[arg-type]
+    elif isinstance(live_glance, Mapping) and live_glance.get("ready"):
+        hours = live_glance.get("min_hold_hours")
+        if _finite_signed(hours):
+            hold_h = float(hours)  # type: ignore[arg-type]
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    lots = open_holdings_as_of(ledger, when.timestamp())
+    rows = [
+        {
+            "symbol": lot.get("symbol"),
+            "held_seconds": lot.get("held_seconds", 0.0),
+        }
+        for lot in lots
+        if isinstance(lot, Mapping) and str(lot.get("symbol") or "").strip()
+    ]
+    return build_book_posture_glance(
+        rows,
+        max_positions=slots,
+        min_hold_hours=hold_h,
+        suggest_trim=False,
+        line_n=line_n,
+    )
+
+
+def _scan_log_next_buy_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log next-buy strip — missing day/clock/cash, not today's €."""
+    glance = dict(build_next_buy_glance(None))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["line"] = _clip_next_buy_line(line, line_n)
+    glance["eur"] = 0.0
+    glance["would_eur"] = 0.0
+    glance["slots_open"] = 0
+    glance["capped_by"] = ""
+    glance["defensive_exits_live"] = False
+    return glance
+
+
+def build_scan_log_next_buy_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    now: Optional[datetime] = None,
+    max_positions: int | None = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Next-buy glance for a scan-log UTC day — that scan book, not today's €.
+
+    A Friday log viewed later must not inherit today's ``Next buy ~€N`` when
+    that Friday was still book-full before later sells. Today's UTC scan-log
+    keeps the live glance. Older days speak slot pressure from reconstructed
+    open lots and omit live sizer euros (no cash-as-of ledger). A missing day
+    or clock speaks missing; open slots without cash speak cash missing.
+    Display only; not a gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import open_holdings_as_of, utc_day_key
+    from stock_checker.technical_indicators import _finite_signed
+
+    if isinstance(day, bool):
+        return _scan_log_next_buy_quiet_glance(
+            "next-buy day missing", line_n=line_n
+        )
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_next_buy_quiet_glance(
+            "next-buy day missing", line_n=line_n
+        )
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping) and live_glance.get("ready"):
+            return dict(live_glance)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_next_buy_quiet_glance(
+            "next-buy clock missing", line_n=line_n
+        )
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    slots = 5
+    if max_positions is not None and _finite_signed(max_positions):
+        slots = max(1, int(max_positions))  # type: ignore[arg-type]
+    elif isinstance(live_glance, Mapping) and live_glance.get("ready"):
+        live_max = live_glance.get("max_positions")
+        if _finite_signed(live_max):
+            slots = max(1, int(live_max))  # type: ignore[arg-type]
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    lots = open_holdings_as_of(ledger, when.timestamp())
+    open_n = len(lots)
+    if open_n >= slots:
+        return build_next_buy_glance(
+            {
+                "eur": 0.0,
+                "would_eur": 0.0,
+                "cash_frac": 0.10,
+                "slots_open": 0,
+                "capped_by": "book_full",
+                "note": f"book full ({open_n}/{slots})",
+            },
+            line_n=line_n,
+        )
+    return _scan_log_next_buy_quiet_glance(
+        "next-buy cash missing", line_n=line_n
+    )
+
+
 def scan_log_archive_scan_stamp(
     *,
     scan_time: object = None,

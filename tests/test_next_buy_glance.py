@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
 from openbb_backend.desk import (
     NEXT_BUY_LINE_CHARS,
     _clip_next_buy_line,
     _coerce_next_buy_line_chars,
     build_next_buy_glance,
+    build_scan_log_next_buy_glance,
 )
+
+NOW = datetime(2026, 12, 21, 15, 0, tzinfo=timezone.utc)
 
 
 def test_next_buy_glance_empty() -> None:
@@ -284,3 +291,139 @@ def test_next_buy_glance_refuses_bool_cash_frac() -> None:
     assert g["max_name_pct"] is None
     assert g["line"] == "Next buy ~€1,000 · 1 slot open"
     assert "%" not in g["line"]
+
+
+def _write_dec16_next_buy_book(root: Path) -> None:
+    """16 Dec 23:46 book was full 5/5; later sells opened next-buy room."""
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-11-30 14:34:21",
+            "symbol": "VWCE.DE",
+            "quantity": 54.57,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-07 14:34:21",
+            "symbol": "SPY",
+            "quantity": 11.48,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-10 16:29:46",
+            "symbol": "4GLD.DE",
+            "quantity": 60.5,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-12 10:00:00",
+            "symbol": "SXR8.DE",
+            "quantity": 20.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 12:00:00",
+            "symbol": "SXR8.DE",
+            "quantity": 20.0,
+        },
+    ]
+    (root / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_scan_log_next_buy_uses_that_scan_book_not_live_euros(
+    tmp_path,
+) -> None:
+    """A 16 Dec archive must not inherit today's next-buy € after later sells."""
+    _write_dec16_next_buy_book(tmp_path)
+    live = build_next_buy_glance(
+        {
+            "eur": 8000.0,
+            "cash_frac": 0.10,
+            "max_name_pct": 30.0,
+            "slots_open": 2,
+            "capped_by": "cash_frac",
+            "note": "~10% of cash (2 slots open)",
+        }
+    )
+    day = build_scan_log_next_buy_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+        max_positions=5,
+    )
+    assert "Next buy ~€8,000" in str(live.get("line") or "")
+    assert day["ready"] is True
+    assert day["capped_by"] == "book_full"
+    assert "book full" in str(day.get("line") or "")
+    assert "€8,000" not in str(day.get("line") or "")
+    assert day.get("would_eur") == 0.0
+    assert "~€" not in str(day.get("line") or "")
+
+
+def test_scan_log_next_buy_keeps_live_glance_on_today(tmp_path) -> None:
+    live = {
+        "ready": True,
+        "tone": "open",
+        "line": "Next buy ~€8,000 · 10% cash · 2 slots open",
+        "eur": 8000.0,
+        "slots_open": 2,
+    }
+    got = build_scan_log_next_buy_glance(
+        tmp_path,
+        "2026-12-21",
+        scan_time="2026-12-21T15:45:51Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["line"] == live["line"]
+    assert got["eur"] == 8000.0
+
+
+def test_scan_log_next_buy_missing_clock_does_not_invent_live_euros(
+    tmp_path,
+) -> None:
+    live = build_next_buy_glance(
+        {
+            "eur": 8000.0,
+            "cash_frac": 0.10,
+            "slots_open": 2,
+            "capped_by": "cash_frac",
+            "note": "open",
+        }
+    )
+    got = build_scan_log_next_buy_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="no generated stamp",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["ready"] is True
+    assert "missing" in str(got.get("line") or "")
+    assert "€8,000" not in str(got.get("line") or "")
+    missing_day = build_scan_log_next_buy_glance(
+        tmp_path,
+        True,
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert "missing" in str(missing_day.get("line") or "")
