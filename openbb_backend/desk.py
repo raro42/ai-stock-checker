@@ -46483,17 +46483,23 @@ def _parse_breadth_day(raw: object) -> date | None:
 def breadth_session_adjacent(
     earlier: date | None, later: date | None
 ) -> bool:
-    """True when ``later`` is the next weekday session after ``earlier``.
+    """True when ``later`` is the next stored scan day after ``earlier``.
 
-    Skips Sat/Sun so Fri→Mon is adjacent; Mon→Wed (skipped Tue) is a gap.
+    Consecutive UTC days are adjacent, including Sat/Sun — the paper scan
+    still writes a daily pulse on weekends (crypto live). Skipping those
+    days treated Fri→Sat / Sat→Sun as history gaps while Recent days
+    already listed the weekend rows. When weekend rows are absent,
+    Fri→Mon stays adjacent. Mon→Wed (skipped Tue) is a gap.
     xang1234 theme-history gaps / carry-predecessor: stored-row neighbors
-    are not session-adjacent when a capture day is missing. Display only.
+    are not adjacent when a capture day is missing. Display only.
     """
     # Refuse bool/non-date — ``True`` must not compare as a calendar day.
     if type(earlier) is not date or type(later) is not date:
         return False
     if later <= earlier:
         return False
+    if (later - earlier).days == 1:
+        return True
     cursor = earlier
     while True:
         cursor = cursor + timedelta(days=1)
@@ -46516,8 +46522,9 @@ def breadth_rows_session_adjacent(
 
 
 def breadth_history_gap_count(rows: list[dict[str, Any]]) -> int:
-    """Count consecutive stored pairs that skip a weekday session.
+    """Count consecutive stored pairs that skip a scan day.
 
+    Weekend UTC rows are scan days. A stored Fri→Sat pair is not a gap.
     xang1234 #901 persist theme-history gaps: pruning / missed captures must
     not look like continuous tape history. Unparseable ``day`` also counts as
     a gap (never invent adjacency). Display only — not a gate.
@@ -48477,7 +48484,7 @@ def build_breadth_tape_summary(
         risk_off_max_pct=risk_off_max_pct,
     )
     # xang1234 carry-predecessor / history gaps: only claim a live flip when
-    # the shown prior row is the next weekday session (not a catch-up neighbor).
+    # the shown prior row is the next stored scan day (not a catch-up neighbor).
     usable_for_now = [r for r in rows if isinstance(r, dict)]
     adjacent_now = (
         len(usable_for_now) >= 2

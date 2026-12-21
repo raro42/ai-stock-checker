@@ -346,12 +346,29 @@ def test_is_tape_flip():
 
 
 def test_breadth_session_adjacent_and_history_gaps():
-    """xang1234 #901/#902: Fri→Mon adjacent; Mon→Wed is a history gap."""
+    """xang1234 #901/#902: stored weekend days are adjacent; Mon→Wed is a gap."""
     assert breadth_session_adjacent(date(2026, 9, 4), date(2026, 9, 7)) is True  # Fri→Mon
+    assert breadth_session_adjacent(date(2026, 9, 4), date(2026, 9, 5)) is True  # Fri→Sat
+    assert breadth_session_adjacent(date(2026, 9, 5), date(2026, 9, 6)) is True  # Sat→Sun
+    assert breadth_session_adjacent(date(2026, 9, 6), date(2026, 9, 7)) is True  # Sun→Mon
     assert breadth_session_adjacent(date(2026, 9, 1), date(2026, 9, 2)) is True
     assert breadth_session_adjacent(date(2026, 9, 1), date(2026, 9, 3)) is False
     assert breadth_session_adjacent(None, date(2026, 9, 2)) is False
     assert breadth_session_adjacent(date(2026, 9, 1), True) is False  # bool refuse
+    weekend = [
+        {"day": "2026-09-04", "tape_label": "mixed"},  # Fri
+        {"day": "2026-09-05", "tape_label": "split"},  # Sat
+        {"day": "2026-09-06", "tape_label": "risk-off"},  # Sun
+        {"day": "2026-09-07", "tape_label": "risk-on"},  # Mon
+    ]
+    assert breadth_history_gap_count(weekend) == 0
+    weekend_sum = build_breadth_tape_summary(weekend)
+    assert weekend_sum["history_gaps"] == 0
+    assert weekend_sum["neighbor_n"] == 3
+    assert weekend_sum["pair_n"] == 3
+    assert weekend_sum["flip_n"] == 3
+    assert weekend_sum["gap_ready"] is False
+    assert weekend_sum["gap_line"] == ""
     gapped = [
         {"day": "2026-09-01", "tape_label": "risk-on"},  # Tue
         {"day": "2026-09-03", "tape_label": "risk-off"},  # Thu — skipped Wed
@@ -4796,4 +4813,6 @@ def test_scan_log_day_glance_density_uses_window_ending_that_day(tmp_path: Path)
     assert hist[-1]["day"] == "2026-12-17"
     glance = build_breadth_glance(rows[16], history=hist)
     assert "density 0% (0/14)" in glance["line"]
-    assert "0/13" not in glance["line"]
+    assert "density 0% (0/13)" not in glance["line"]
+    assert "conf dens 0% (0/13)" not in glance["line"]
+    assert "alone dens 0% (0/13)" not in glance["line"]
