@@ -367,3 +367,47 @@ def test_closed_rounds_refuses_bool_strip_ceiling() -> None:
     assert len(closed_rounds(trades, limit=False)) == 4
     assert len(closed_rounds(trades, limit=2)) == 2
     assert len(closed_rounds(trades, limit=0)) == 4
+
+
+def test_closed_rounds_as_of_drops_later_exits() -> None:
+    """A later sell must not rewrite an older scan clock's last round."""
+    trades = [
+        {
+            "type": "BUY",
+            "symbol": "ETH-USD",
+            "quantity": 1,
+            "price": 100,
+            "timestamp": "2026-12-10T12:00:00+00:00",
+        },
+        {
+            "type": "SELL",
+            "symbol": "ETH-USD",
+            "quantity": 1,
+            "price": 90,
+            "timestamp": "2026-12-16T15:04:54+00:00",
+            "exit_reason": "sl",
+        },
+        {
+            "type": "BUY",
+            "symbol": "BTC-USD",
+            "quantity": 1,
+            "price": 100,
+            "timestamp": "2026-12-17T12:00:00+00:00",
+        },
+        {
+            "type": "SELL",
+            "symbol": "BTC-USD",
+            "quantity": 1,
+            "price": 105,
+            "timestamp": "2026-12-19T01:08:18+00:00",
+            "exit_reason": "rotation",
+        },
+    ]
+    live = closed_rounds(trades)
+    assert live[0]["symbol"] == "BTC-USD"
+    as_of = closed_rounds(trades, as_of="2026-12-16T23:46:39Z")
+    assert len(as_of) == 1
+    assert as_of[0]["symbol"] == "ETH-USD"
+    assert as_of[0]["exit_reason"] == "sl"
+    assert closed_rounds(trades, as_of=True) == []
+    assert closed_rounds(trades, as_of="not-a-clock") == []

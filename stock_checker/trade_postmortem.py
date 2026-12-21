@@ -124,19 +124,38 @@ def _coerce_postmortem_limit(
     return n
 
 
+def _as_of_datetime(raw: object) -> Optional[datetime]:
+    """UTC cutoff for closed-round as-of, or None when bool/gap/unparseable."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, datetime):
+        if raw.tzinfo is None:
+            return raw.replace(tzinfo=timezone.utc)
+        return raw.astimezone(timezone.utc)
+    return _parse_ts(raw)
+
+
 def closed_rounds(
     trades: list[Mapping[str, Any]] | None,
     *,
     limit: object = DEFAULT_LIMIT,
     reason_n: object = EXIT_REASON_MAX,
+    as_of: object = None,
 ) -> list[dict[str, Any]]:
     """
     FIFO-match BUY lots to SELL fills. Newest closed rounds first.
 
     Each round: thesis (buy note/strategy) → exit_reason → hold → mark P&L.
+    When ``as_of`` is set, later fills must not rewrite an older scan clock.
+    Bool/gap as-of stamps return empty — ``True→1970`` must not invent a round.
     """
     if not trades:
         return []
+    cutoff: Optional[datetime] = None
+    if as_of is not None:
+        cutoff = _as_of_datetime(as_of)
+        if cutoff is None:
+            return []
     strip = _coerce_postmortem_limit(limit)
     reason_ceil = _coerce_exit_reason_chars(reason_n)
 
@@ -146,6 +165,10 @@ def closed_rounds(
     for raw in trades:
         if not isinstance(raw, Mapping):
             continue
+        if cutoff is not None:
+            ts = _parse_ts(raw.get("timestamp"))
+            if ts is None or ts > cutoff:
+                continue
         side = str(raw.get("type") or "").upper()
         sym = str(raw.get("symbol") or "").strip().upper()
         if not sym:

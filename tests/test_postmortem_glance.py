@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
+
 from stock_checker.trade_context import EXIT_REASON_MAX
 
 from openbb_backend.desk import (
@@ -9,6 +12,7 @@ from openbb_backend.desk import (
     _clip_postmortem_line,
     _coerce_postmortem_line_chars,
     build_postmortem_glance,
+    build_scan_log_postmortem_glance,
     postmortem_skip_reason_lead,
     postmortem_skip_reason_lead_size,
     postmortem_skip_reason_lean,
@@ -1050,3 +1054,123 @@ def test_postmortem_unmatched_lean_meta() -> None:
     )
     assert "tied" in tied
     assert "clash" in tied
+
+
+NOW = datetime(2026, 12, 21, 16, 50, tzinfo=timezone.utc)
+
+
+def _write_eth_then_btc_rounds(root) -> None:
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-10 12:00:00",
+            "symbol": "ETH-USD",
+            "quantity": 1,
+            "price": 100,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-16 15:04:54",
+            "symbol": "ETH-USD",
+            "quantity": 1,
+            "price": 90,
+            "exit_reason": "sl",
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-17 12:00:00",
+            "symbol": "BTC-USD",
+            "quantity": 1,
+            "price": 100,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "quantity": 1,
+            "price": 105,
+            "exit_reason": "rotation",
+        },
+    ]
+    (root / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_scan_log_postmortem_uses_that_scan_clock_not_live_last_exit(tmp_path) -> None:
+    """A 16 Dec archive must not inherit a later 19 Dec BTC rotation."""
+    _write_eth_then_btc_rounds(tmp_path)
+    live = build_postmortem_glance(
+        [
+            {
+                "symbol": "BTC-USD",
+                "exit_reason": "rotation",
+                "held": "2.1d",
+                "profit_loss_pct": 5.0,
+            }
+        ]
+    )
+    day = build_scan_log_postmortem_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert "BTC-USD" in str(live.get("line") or "")
+    assert day["ready"] is True
+    assert "ETH-USD" in str(day.get("line") or "")
+    assert "BTC-USD" not in str(day.get("line") or "")
+    assert "sl" in str(day.get("line") or "")
+
+
+def test_scan_log_postmortem_keeps_live_glance_on_today(tmp_path) -> None:
+    live = {
+        "ready": True,
+        "tone": "up",
+        "line": "Last exit · BTC-USD · rotation · 2.1d · +5.0% · 12 closed",
+        "symbol": "BTC-USD",
+    }
+    got = build_scan_log_postmortem_glance(
+        tmp_path,
+        "2026-12-21",
+        scan_time="2026-12-21T15:45:51Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["line"] == live["line"]
+    assert got["tone"] == "up"
+
+
+def test_scan_log_postmortem_missing_clock_does_not_invent_live_exit(tmp_path) -> None:
+    live = build_postmortem_glance(
+        [
+            {
+                "symbol": "BTC-USD",
+                "exit_reason": "rotation",
+                "held": "2.1d",
+                "profit_loss_pct": 5.0,
+            }
+        ]
+    )
+    got = build_scan_log_postmortem_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="no generated stamp",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["ready"] is True
+    assert "missing" in str(got.get("line") or "")
+    assert "BTC-USD" not in str(got.get("line") or "")
+    missing_day = build_scan_log_postmortem_glance(
+        tmp_path,
+        True,
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert "missing" in str(missing_day.get("line") or "")
+    assert "BTC-USD" not in str(missing_day.get("line") or "")

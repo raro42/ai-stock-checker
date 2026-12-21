@@ -30425,6 +30425,71 @@ def build_scan_log_post_sl_cooldown_glance(
     )
 
 
+def _scan_log_postmortem_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log last-exit strip — missing day or clock, not today's round."""
+    glance = dict(build_postmortem_glance([]))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["line"] = _clip_postmortem_line(line, line_n)
+    glance["symbol"] = ""
+    glance["lean"] = ""
+    glance["lean_warn"] = False
+    glance["lean_meta"] = "quiet"
+    return glance
+
+
+def build_scan_log_postmortem_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    now: Optional[datetime] = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Last closed round for a scan-log UTC day — that scan clock, not today's.
+
+    A Friday log viewed later must not inherit today's ``Last exit · BTC-USD``
+    when a later rotation closed after that Friday's scan. Today's UTC
+    scan-log keeps the live glance. A missing day or clock speaks missing;
+    it does not invent today's last exit. Display only; not a gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import utc_day_key
+
+    if isinstance(day, bool):
+        return _scan_log_postmortem_quiet_glance(
+            "postmortem day missing", line_n=line_n
+        )
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_postmortem_quiet_glance(
+            "postmortem day missing", line_n=line_n
+        )
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping) and live_glance.get("ready"):
+            return dict(live_glance)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_postmortem_quiet_glance(
+            "postmortem clock missing", line_n=line_n
+        )
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    trades = _load_jsonl(ledger / "trades.jsonl")
+    rounds = closed_rounds(trades, limit=POSTMORTEM_LIMIT, as_of=when)
+    return build_postmortem_glance(rounds, line_n=line_n)
+
+
 def scan_log_archive_scan_stamp(
     *,
     scan_time: object = None,
