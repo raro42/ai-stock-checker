@@ -117,16 +117,16 @@ def test_scan_report_session_is_not_always_premarket():
     berlin = pytz.timezone("Europe/Berlin")
     xetra_morning = berlin.localize(datetime(2026, 7, 20, 10, 0))
     assert scan_report_session_line(now=xetra_morning) == (
-        "Session: US closed · Xetra cash"
+        "Session: US closed · Xetra open · crypto live"
     )
     et = pytz.timezone("US/Eastern")
     us_afternoon = et.localize(datetime(2026, 7, 22, 15, 0))
     assert scan_report_session_line(now=us_afternoon) == (
-        "Session: US cash · Xetra closed"
+        "Session: US open · Xetra closed · crypto live"
     )
     both_open = et.localize(datetime(2026, 7, 22, 11, 0))
     assert scan_report_session_line(now=both_open) == (
-        "Session: US cash · Xetra cash"
+        "Session: US open · Xetra open · crypto live"
     )
     overnight = et.localize(datetime(2026, 7, 22, 21, 0))
     assert scan_report_session_line(now=overnight) == (
@@ -161,6 +161,22 @@ def test_honest_scan_report_rewrites_premarket_heading():
     assert "Session: weekend · stocks paused · crypto live" in got
     already = honest_scan_report_body(got)
     assert already.count("Session: weekend · stocks paused · crypto live") == 1
+    # ``Xetra cash`` hid whether the venue was open; display rewrites from the clock.
+    stale = (
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-21T13:34:56Z\n"
+        "Session: US closed · Xetra cash\n"
+        "SUMMARY:\n"
+    )
+    rewritten = honest_scan_report_body(stale)
+    assert "Session: US closed · Xetra open · crypto live" in rewritten
+    assert "Xetra cash" not in rewritten
+    missing = honest_scan_report_body(
+        "PAPER SCAN OPPORTUNITY LIST\nSession: US closed · Xetra cash\n",
+        scan_time=True,
+    )
+    assert "Session: US closed · Xetra cash" in missing
+    assert "session clock missing" not in missing
 
 
 def test_scanner_report_heading_follows_scan_clock() -> None:

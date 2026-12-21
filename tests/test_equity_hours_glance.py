@@ -421,7 +421,7 @@ def test_scan_log_page_hours_follow_day_clock(tmp_path, monkeypatch) -> None:
     (arch / "opportunities_20261218_160538.txt").write_text(
         "PAPER SCAN OPPORTUNITY LIST\n"
         "Generated: 2026-12-18T16:05:38Z\n"
-        "Session: US cash · Xetra cash\n"
+        "Session: US open · Xetra open · crypto live\n"
         "SUMMARY:\n",
         encoding="utf-8",
     )

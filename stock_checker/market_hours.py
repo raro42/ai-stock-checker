@@ -167,20 +167,20 @@ def resolve_scan_report_clock(
 
 
 def scan_report_session_line(*, now: Optional[datetime] = None) -> str:
-    """Speak US/Xetra/weekend beside a scan list. A Sunday noon pass is not pre-market."""
+    """Speak US/Xetra/weekend beside a scan list. A Sunday noon pass is not pre-market.
+
+    ``cash`` alone hid whether a venue was open. Hours already say
+    ``US closed`` / ``Xetra open``; the heading uses the same words.
+    """
     if now is None:
         return "Session: session clock missing"
     if is_us_weekend(now=now):
         return "Session: weekend · stocks paused · crypto live"
-    us_open = not is_us_cash_session_closed(now=now)
-    xetra_open = not is_xetra_session_closed(now=now)
-    if us_open and xetra_open:
-        return "Session: US cash · Xetra cash"
-    if xetra_open:
-        return "Session: US closed · Xetra cash"
-    if us_open:
-        return "Session: US cash · Xetra closed"
-    return "Session: US closed · Xetra closed · crypto live"
+    us = "US open" if not is_us_cash_session_closed(now=now) else "US closed"
+    xetra = (
+        "Xetra open" if not is_xetra_session_closed(now=now) else "Xetra closed"
+    )
+    return f"Session: {us} · {xetra} · crypto live"
 
 
 def honest_scan_report_body(body: object, *, scan_time: object = None) -> str:
@@ -188,6 +188,9 @@ def honest_scan_report_body(body: object, *, scan_time: object = None) -> str:
 
     Older archives keep the stale title on disk. Display uses the report
     clock so a weekend scan log does not keep calling itself pre-market.
+    A stored ``Xetra cash`` line is rewritten from that same clock so the
+    heading does not hide whether Xetra was open. A missing clock does not
+    invent today's session over an existing stamp.
     """
     if isinstance(body, bool) or body is None:
         return ""
@@ -197,9 +200,22 @@ def honest_scan_report_body(body: object, *, scan_time: object = None) -> str:
     if PREMARKET_SCAN_REPORT_HEADING in text:
         text = text.replace(PREMARKET_SCAN_REPORT_HEADING, heading, 1)
     session = scan_report_session_line(now=when)
+    lines = text.splitlines()
+    session_idx = next(
+        (idx for idx, raw_line in enumerate(lines) if raw_line.startswith("Session:")),
+        None,
+    )
+    if session_idx is not None:
+        # Keep a stamped line when the clock is missing; rewrite when we know it.
+        if when is None or lines[session_idx] == session:
+            return text
+        lines[session_idx] = session
+        rebuilt = "\n".join(lines)
+        if text.endswith("\n"):
+            rebuilt += "\n"
+        return rebuilt
     if session in text:
         return text
-    lines = text.splitlines()
     insert_at = None
     for idx, raw_line in enumerate(lines):
         if raw_line.startswith("Generated:"):
