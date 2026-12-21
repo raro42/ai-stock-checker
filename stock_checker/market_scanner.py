@@ -751,9 +751,9 @@ class MarketScanner:
             True if it's Saturday or Sunday, False otherwise
         """
         try:
-            et_tz = pytz.timezone('US/Eastern')
-            now_et = datetime.now(et_tz)
-            return now_et.weekday() >= 5  # Saturday = 5, Sunday = 6
+            from .market_hours import is_us_weekend
+
+            return is_us_weekend()
         except Exception as e:
             print(f"⚠️  Weekend detection failed: {safe_exc_text(e)}, assuming not weekend")
             return False

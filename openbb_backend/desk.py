@@ -639,6 +639,7 @@ def _scan_last_published_provenance(
     """
     from stock_checker.market_hours import (
         is_us_cash_session_closed,
+        is_us_weekend,
         is_xetra_session_closed,
         last_us_cash_session_close,
         last_xetra_session_close,
@@ -661,7 +662,6 @@ def _scan_last_published_provenance(
         label = _format_age_short(float(age_sec))
         return f"{label} · {band}", band, age_sec
 
-    utc = clock.astimezone(timezone.utc)
     us_bit, us_band, us_age = _print_bits(last_us_cash_session_close(now=clock))
     xetra_bit, xetra_band, xetra_age = _print_bits(
         last_xetra_session_close(now=clock)
@@ -670,7 +670,7 @@ def _scan_last_published_provenance(
     extra["cash_print_us_freshness"] = us_band
     extra["cash_print_xetra_age_sec"] = xetra_age
     extra["cash_print_xetra_freshness"] = xetra_band
-    if utc.weekday() >= 5:
+    if is_us_weekend(now=clock):
         extra["cash_print_us_last_published"] = True
         extra["cash_print_xetra_last_published"] = True
         return (
@@ -29864,20 +29864,21 @@ def build_session_glance(
     now: datetime | None = None,
     line_n: object = None,
 ) -> dict[str, Any]:
-    """UTC session mode honesty (xang1234 screener session UX; display only).
+    """US-session weekend honesty (xang1234 screener session UX; display only).
 
-    Weekday: stocks + crypto. Weekend: crypto-only (US equities paused).
-    When stocks are paused, also speak ``TP/SL live`` so weekend buy pause
-    cannot hide that defensive exits still fire on open lots (tradermonty
-    preserve-defensive-when-capping; min-hold / rebuy / daily-loss peer).
-    Weekday stays calm (no cap-speak). Not a new gate — mirrors existing
-    weekend trading rule.
+    Weekday: stocks + crypto. Weekend: crypto-only (stocks paused).
+    Weekend follows America/New_York, same as the scanner and scan report.
+    UTC Sat/Sun would call Monday 02:00 CEST a weekday while New York is
+    still Sunday evening. When stocks are paused, also speak ``TP/SL live``
+    so weekend buy pause cannot hide that defensive exits still fire on
+    open lots (tradermonty preserve-defensive-when-capping; min-hold /
+    rebuy / daily-loss peer). Weekday stays calm (no cap-speak). Not a
+    new gate — mirrors existing weekend trading rule.
     """
     if weekend is None:
-        ts = now if now is not None else datetime.now(timezone.utc)
-        if ts.tzinfo is None:
-            ts = ts.replace(tzinfo=timezone.utc)
-        weekend = ts.astimezone(timezone.utc).weekday() >= 5
+        from stock_checker.market_hours import is_us_weekend
+
+        weekend = is_us_weekend(now=now)
     defensive_exits_live = False
     if weekend:
         # Equity buy pause ≠ freeze: speak TP/SL live so "stocks paused"
@@ -51199,7 +51200,9 @@ def load_desk_snapshot(
         if history_ok and isinstance(scan_history, dict)
         else None
     )
-    weekend = datetime.now(timezone.utc).weekday() >= 5
+    from stock_checker.market_hours import is_us_weekend
+
+    weekend = is_us_weekend()
 
     gh_watch = _load_json(data_dir / "github_watch" / "latest.json", {})
     # True→1 must not invent a one-bullet Ideas strip via idea_bullets[:True].

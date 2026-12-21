@@ -3086,7 +3086,7 @@
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "UTC session beside charts — weekend is crypto-only. Display only.";
+      "US session beside charts — weekend is crypto-only. Display only.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

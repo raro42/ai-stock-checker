@@ -1,4 +1,4 @@
-"""UTC session / weekend policy glance (display only)."""
+"""US session / weekend policy glance (display only)."""
 
 from __future__ import annotations
 
@@ -97,6 +97,19 @@ def test_session_glance_from_utc_wednesday() -> None:
     g = build_session_glance(now=wed)
     assert g["weekend_mode"] is False
     assert g["tone"] == "weekday"
+
+
+def test_session_glance_monday_utc_still_sunday_in_new_york() -> None:
+    """UTC Monday 02:00 is Sunday evening in New York — stocks stay paused."""
+    monday_utc = datetime(2026, 12, 21, 2, 0, tzinfo=timezone.utc)
+    g = build_session_glance(now=monday_utc)
+    assert g["weekend_mode"] is True
+    assert g["tone"] == "weekend"
+    assert "stocks paused" in g["line"]
+    friday_evening_utc = datetime(2026, 12, 19, 2, 0, tzinfo=timezone.utc)
+    friday = build_session_glance(now=friday_evening_utc)
+    assert friday["weekend_mode"] is False
+    assert friday["tone"] == "weekday"
 
 
 def test_session_glance_in_snapshot(tmp_path) -> None:

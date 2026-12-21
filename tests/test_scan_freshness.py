@@ -581,6 +581,26 @@ def test_scan_freshness_cash_pause_preserve_defensive() -> None:
     assert open_g["provenance_bit"] == ""
 
 
+def test_scan_freshness_monday_utc_still_sunday_stocks_paused() -> None:
+    """UTC Monday 02:00 is still the US weekend — speak stocks paused."""
+    now = datetime(2026, 12, 21, 2, 0, tzinfo=timezone.utc)
+    g = build_scan_freshness(
+        "2026-12-21T01:21:00+00:00",
+        now=now,
+        scan_interval_sec=900,
+    )
+    assert g["provenance"] == "last_published"
+    assert "stocks paused" in g["provenance_bit"]
+    assert "crypto live" in g["provenance_bit"]
+    friday_evening = datetime(2026, 12, 19, 2, 0, tzinfo=timezone.utc)
+    closed = build_scan_freshness(
+        "2026-12-19T01:50:00+00:00",
+        now=friday_evening,
+        scan_interval_sec=900,
+    )
+    assert "stocks paused" not in closed["provenance_bit"]
+
+
 def test_scan_freshness_weekend_stocks_paused() -> None:
     now = pytz.timezone("US/Eastern").localize(datetime(2026, 9, 12, 12, 0))
     g = build_scan_freshness(

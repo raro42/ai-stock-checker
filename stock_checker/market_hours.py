@@ -93,6 +93,16 @@ def us_session_date(*, now: Optional[datetime] = None):
     return _to_local(US_TZ, now).date()
 
 
+def is_us_weekend(*, now: Optional[datetime] = None) -> bool:
+    """True on Saturday/Sunday in America/New_York.
+
+    Paper stock buys pause on the US weekend, matching the scanner.
+    UTC Sat/Sun is the wrong clock while New York is still on the prior
+    evening. Display and scan-report honesty — not a gate.
+    """
+    return _to_local(US_TZ, now).weekday() >= 5
+
+
 def last_xetra_session_close(*, now: Optional[datetime] = None) -> datetime:
     return last_session_close_at(tz_name=XETRA_TZ, close_t=XETRA_CLOSE, now=now)
 
@@ -145,8 +155,7 @@ def scan_report_session_line(*, now: Optional[datetime] = None) -> str:
     """Speak US/Xetra/weekend beside a scan list. A Sunday noon pass is not pre-market."""
     if now is None:
         return "Session: session clock missing"
-    local_us = _to_local(US_TZ, now)
-    if local_us.weekday() >= 5:
+    if is_us_weekend(now=now):
         return "Session: weekend · stocks paused · crypto live"
     us_open = not is_us_cash_session_closed(now=now)
     xetra_open = not is_xetra_session_closed(now=now)

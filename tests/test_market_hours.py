@@ -13,6 +13,7 @@ from stock_checker.market_hours import (
     is_equity_session_closed,
     is_german_equity,
     is_us_cash_session_closed,
+    is_us_weekend,
     is_xetra_session_closed,
     last_us_cash_session_close,
     last_xetra_session_close,
@@ -35,6 +36,16 @@ def test_us_session_date_stays_on_new_york_calendar():
     """02:00 UTC is still the prior US session date. Host/UTC midnight is not."""
     now = datetime(2026, 9, 19, 2, 0, tzinfo=timezone.utc)
     assert us_session_date(now=now) == date(2026, 9, 18)
+
+
+def test_us_weekend_follows_new_york_not_utc():
+    """Monday 02:00 UTC is still Sunday evening in New York."""
+    monday_utc = datetime(2026, 12, 21, 2, 0, tzinfo=timezone.utc)
+    assert is_us_weekend(now=monday_utc) is True
+    friday_evening = datetime(2026, 12, 19, 2, 0, tzinfo=timezone.utc)
+    assert is_us_weekend(now=friday_evening) is False
+    saturday_noon = datetime(2026, 12, 19, 17, 0, tzinfo=timezone.utc)
+    assert is_us_weekend(now=saturday_noon) is True
 
 
 def test_xetra_open_while_us_premarket():
