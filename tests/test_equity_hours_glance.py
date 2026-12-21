@@ -15,6 +15,7 @@ from openbb_backend.desk import (
     _coerce_hours_inactive_name_cap,
     _hours_inactive_venue_chip,
     build_equity_hours_glance,
+    build_scan_log_equity_hours_glance,
     equity_hours_inactive_meta,
     load_desk_snapshot,
 )
@@ -361,3 +362,94 @@ def test_equity_hours_glance_in_chart_payload(tmp_path) -> None:
     assert "venue_chips" in g
     assert "venue_chips_line" in g
     assert g["venue_chips_line"].startswith("cash · ")
+
+
+def test_scan_log_equity_hours_uses_archive_clock() -> None:
+    """A Friday archive must not inherit today's live cash hours."""
+    friday_rth = datetime(2026, 12, 18, 16, 5, 38, tzinfo=pytz.UTC)
+    live_closed = datetime(2026, 12, 21, 5, 7, tzinfo=pytz.UTC)
+    archive = build_scan_log_equity_hours_glance(
+        scan_time="2026-12-18T16:05:38Z",
+        body="Generated: 2026-12-21T05:03:06Z\n",
+    )
+    expected = build_equity_hours_glance(now=friday_rth)
+    live = build_equity_hours_glance(now=live_closed)
+    assert archive["us_open"] is True
+    assert archive["xetra_open"] is True
+    assert archive["cash_open"] is True
+    assert archive["line"] == expected["line"]
+    assert live["us_open"] is False
+    assert live["xetra_open"] is False
+    assert "all cash" in live["line"]
+    after_hours = build_scan_log_equity_hours_glance(
+        scan_time="2026-12-18T23:49:10Z"
+    )
+    assert after_hours["us_open"] is False
+    assert after_hours["xetra_open"] is False
+    assert "all cash" in after_hours["line"]
+    xetra_only = build_scan_log_equity_hours_glance(
+        scan_time="2026-12-18T10:36:58Z"
+    )
+    assert xetra_only["us_open"] is False
+    assert xetra_only["xetra_open"] is True
+    assert xetra_only["attention_half_cash"] is True
+    body_only = build_scan_log_equity_hours_glance(
+        body="Generated: 2026-12-18T16:05:38Z\n"
+    )
+    assert body_only["cash_open"] is True
+    missing = build_scan_log_equity_hours_glance(scan_time=True, body="no clock")
+    assert missing["line"] == "hours clock missing"
+    assert missing["us_open"] is False
+    assert "all cash" not in missing["line"]
+    assert "US open" not in missing["line"]
+
+
+def test_scan_log_page_hours_follow_day_clock(tmp_path, monkeypatch) -> None:
+    """Live cash hours must not sit beside a Friday RTH archive."""
+    import json
+
+    from starlette.testclient import TestClient
+
+    (tmp_path / "portfolio.json").write_text(
+        '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
+        '"total_fees_paid": 0}',
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / "opportunities_20261218_160538.txt").write_text(
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-18T16:05:38Z\n"
+        "Session: US cash · Xetra cash\n"
+        "SUMMARY:\n",
+        encoding="utf-8",
+    )
+    (arch / "opportunities_20261218_160538.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-18T16:05:38Z",
+                "crypto_leaders": [{"symbol": "BTC-USD"}],
+                "stock_breakouts": [],
+                "recommendations": [],
+                "listed_funds": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    import openbb_backend.main as backend
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    page = TestClient(backend.app).get("/desk/scan-log/2026-12-18")
+    assert page.status_code == 200
+    hours = page.text.split('id="scan-log-equity-hours-h"', 1)[1].split(
+        "</section>", 1
+    )[0]
+    assert "US open" in hours
+    assert "Xetra open" in hours
+    assert "cash open" in hours
+    assert "hours clock missing" not in hours
+    assert "scan clock for this day" in page.text
+    live = TestClient(backend.app).get("/desk")
+    assert live.status_code == 200

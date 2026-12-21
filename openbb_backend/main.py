@@ -38,6 +38,7 @@ from openbb_backend.desk import (
     build_breadth_day_meta,
     build_breadth_glance,
     _coerce_scan_interval_min_to_sec,
+    build_scan_log_equity_hours_glance,
     build_scan_log_freshness,
     build_scan_log_session_glance,
     build_ledger_health,
@@ -1253,6 +1254,10 @@ def desk_scan_log(request: Request, day: str):
                 if isinstance(snap.get("runtime"), dict)
                 else None
             ),
+        ),
+        # Live cash hours must not rewrite a Friday archive as today's session.
+        "equity_hours_glance": build_scan_log_equity_hours_glance(
+            scan_time=scan_clock, body=body
         ),
     }
     canon = f"/desk/scan-log/{day}"

@@ -29998,6 +29998,53 @@ def build_scan_log_freshness(
     )
 
 
+def build_scan_log_equity_hours_glance(
+    *,
+    scan_time: object = None,
+    body: object = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Hours glance for a scan-log day — that archive clock, not live now.
+
+    A Friday after-hours report must not inherit today's US/Xetra cash
+    hours. Missing clock speaks missing; it does not invent live hours.
+    Display only.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        line = _clip_equity_hours_line("hours clock missing", line_n)
+        return {
+            "ready": True,
+            "tone": "flat",
+            "line": line,
+            "attention_line": "",
+            "attention_all_cash": False,
+            "attention_half_cash": False,
+            "attention_cash_share_pct": None,
+            "attention_cash_share_severity": "",
+            "attention_open_count": None,
+            "attention_open_share_pct": None,
+            "attention_open_share_severity": "",
+            "attention_vs_open": "",
+            "attention_vs_open_warn": False,
+            "cash_open": False,
+            "inactive_line": "",
+            "inactive_meta": "",
+            "inactive_warn": False,
+            "inactive_count": 0,
+            "active_markets": [],
+            "inactive_markets": [],
+            "venue_chips": [],
+            "venue_chips_line": "",
+            "us_open": False,
+            "xetra_open": False,
+            "defensive_exits_live": False,
+        }
+    return build_equity_hours_glance(now=when, line_n=line_n)
+
+
 _HOURS_INACTIVE_QUIET_NAME_CAP = 4
 
 
