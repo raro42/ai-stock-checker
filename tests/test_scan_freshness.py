@@ -875,6 +875,14 @@ def test_scan_log_freshness_uses_archive_clock() -> None:
     assert g["snapshot_bit"] == "snapshot"
     assert "stocks paused" not in (g["provenance_bit"] or "")
     assert "US closed" in (g["provenance_bit"] or "")
+    # Session stays Friday; print age is vs Monday, not Friday's 2h close.
+    assert "2d ago" in (g["provenance_bit"] or "")
+    assert "fresh" not in (g["provenance_bit"] or "")
+    assert "2h ago" not in (g["provenance_bit"] or "")
+    assert "7h ago" not in (g["provenance_bit"] or "")
+    assert "cash fresh" not in (g["scan_vs_cash_clash"] or "")
+    assert g["cash_print_us_freshness"] == "stale"
+    assert g["cash_print_xetra_freshness"] == "stale"
     live = build_scan_freshness(
         "2026-12-21T03:55:57Z", now=live_now, scan_interval_sec=900
     )

@@ -623,6 +623,8 @@ def cash_print_freshness(age_sec: object) -> str:
 
 def _scan_last_published_provenance(
     clock: datetime,
+    *,
+    age_now: datetime | None = None,
 ) -> tuple[str, str, dict[str, Any]]:
     """xang1234 last-published / market-pointer honesty (display only).
 
@@ -633,9 +635,11 @@ def _scan_last_published_provenance(
     is 24/7, so a pinned cash compile still has a live crypto sleeve — name
     it when cash is not fully open. Closed sleeves also speak hours since
     that venue's last cash close plus a freshness band (pinned print age ≠
-    scan archive age; hours alone hid weekend vs same-evening). Both cash
-    sleeves open stays silent. Not an entry gate; we do not store separate
-    per-market scan files.
+    scan archive age; hours alone hid weekend vs same-evening). Session
+    labels follow ``clock``; cash ages follow ``age_now`` so a Friday log
+    can keep that day's US/Xetra close without calling a two-day-old print
+    ``fresh``. Both cash sleeves open stays silent. Not an entry gate; we
+    do not store separate per-market scan files.
     """
     from stock_checker.market_hours import (
         is_us_cash_session_closed,
@@ -654,8 +658,12 @@ def _scan_last_published_provenance(
         "cash_print_xetra_last_published": False,
     }
 
+    age_clock = age_now if age_now is not None else clock
+    if age_clock.tzinfo is None:
+        age_clock = age_clock.replace(tzinfo=timezone.utc)
+
     def _print_bits(close_at: datetime) -> tuple[str, str, int]:
-        utc_now = clock.astimezone(timezone.utc)
+        utc_now = age_clock.astimezone(timezone.utc)
         closed = close_at.astimezone(timezone.utc)
         age_sec = max(0, int((utc_now - closed).total_seconds()))
         band = cash_print_freshness(float(age_sec))
@@ -2366,13 +2374,15 @@ def build_scan_freshness(
     else:
         tone = "stale"
     age_label = _format_age_short(age_sec)
-    # Archive age is vs live now. Last-published cash clocks follow the
+    # Archive age is vs live now. Last-published session labels follow the
     # scan itself so a Friday log does not inherit today's weekend pause.
+    # Cash print ages still follow live now so that Friday log does not
+    # call a two-day-old close ``fresh``.
     prov_clock = provenance_now if provenance_now is not None else clock
     if prov_clock.tzinfo is None:
         prov_clock = prov_clock.replace(tzinfo=timezone.utc)
     provenance, provenance_bit, print_meta = _scan_last_published_provenance(
-        prov_clock
+        prov_clock, age_now=clock
     )
     # Cash pause ≠ freeze: last-published / mixed buy skip must not hide TP/SL.
     defensive_exits_live = provenance in {"last_published", "mixed"}
@@ -29945,10 +29955,11 @@ def build_scan_log_freshness(
     """Scan-log freshness for that archive — not today's live latest scan.
 
     Age is vs live now so a Friday report is not ``7m ago · live``. Cash
-    provenance uses the archive clock so that Friday log does not inherit
-    today's New York weekend ``stocks paused``. Missing clock speaks
-    missing and does not invent today's scan. Live pin bits stay on
-    Overview. Display only.
+    session labels use the archive clock so that Friday log does not
+    inherit today's New York weekend ``stocks paused``. Cash print ages
+    still follow live now so a two-day-old Friday close is not ``fresh``.
+    Missing clock speaks missing and does not invent today's scan. Live
+    pin bits stay on Overview. Display only.
     """
     from stock_checker.market_hours import resolve_scan_report_clock
 

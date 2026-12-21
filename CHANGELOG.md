@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Scan-log cash print ages follow live now. A Friday archive no longer says `US closed · 2h ago · fresh` two days later. Session labels still follow that day's clock, so the log does not inherit today's New York weekend pause. Overview cash ages stay live.
 - Scan-log Hours follow that day's scan clock. A Friday archive no longer inherits today's live US/Xetra cash hours. A missing clock speaks `hours clock missing` instead of inventing today's open or closed session. Overview Hours stay live.
 - Scan-log freshness follows that day's scan clock. A Friday archive no longer says `fresh · live · 7m ago` with today's latest stamp and New York weekend `stocks paused`. Age is vs now on the archive clock; cash provenance uses that scan. A missing clock speaks `scan clock missing` instead of inventing today's scan.
 - Scan-log session glance follows that day's scan clock. A Friday archive viewed on a New York weekend no longer says `weekend · crypto-only · stocks paused` beside a report that already says `Session: US closed · Xetra closed · crypto live`. A missing clock speaks `session clock missing` instead of inventing today's pause.
