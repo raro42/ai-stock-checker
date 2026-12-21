@@ -115,6 +115,38 @@ def latest_stop_loss_sell(
     return best
 
 
+def exit_times_as_of(
+    data_dir: Path | str,
+    as_of_epoch: object,
+) -> dict[str, float]:
+    """Last SELL epoch per symbol at or before ``as_of_epoch``.
+
+    Scan-log rebuy rebuilds cooling from the ledger as of that archive
+    clock. Later exits must not rewrite an older day as today's clear.
+    Bool/gap as-of stamps return empty — ``True→1970`` must not invent
+    a cooling roster. Display only.
+    """
+    from stock_checker.technical_indicators import _finite_signed
+
+    if not _finite_signed(as_of_epoch):
+        return {}
+    cutoff = float(as_of_epoch)  # type: ignore[arg-type]
+    out: dict[str, float] = {}
+    for row in iter_trades(data_dir):
+        if str(row.get("type") or "").upper() != "SELL":
+            continue
+        epoch = _parse_trade_epoch(str(row.get("timestamp") or ""))
+        if epoch is None or epoch > cutoff:
+            continue
+        sym = str(row.get("symbol") or "").strip().upper()
+        if not sym:
+            continue
+        prev = out.get(sym)
+        if prev is None or epoch >= prev:
+            out[sym] = epoch
+    return out
+
+
 def post_sl_buy_block_until(
     data_dir: Path | str,
     *,

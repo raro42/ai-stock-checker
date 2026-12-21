@@ -41,6 +41,7 @@ from openbb_backend.desk import (
     apply_scan_log_advisory_scan_clock,
     build_scan_log_atr_display_glance,
     build_scan_log_daily_loss_glance,
+    build_scan_log_rebuy_cooldown_glance,
     build_scan_log_equity_hours_glance,
     build_scan_log_freshness,
     build_scan_log_session_glance,
@@ -1282,6 +1283,15 @@ def desk_scan_log(request: Request, day: str):
             initial=snap.get("initial"),
             account=account_id,
             live_glance=snap.get("daily_loss_glance"),
+        ),
+        # Live rebuy clear must not stamp a Friday archive after that day's stop.
+        "rebuy_cooldown_glance": build_scan_log_rebuy_cooldown_glance(
+            DATA_DIR,
+            day,
+            scan_time=scan_clock,
+            body=body,
+            account=account_id,
+            live_glance=snap.get("rebuy_cooldown_glance"),
         ),
     }
     # Live latest scan must not keep debate / LAYA / improve / soft-allow

@@ -5,6 +5,7 @@ from pathlib import Path
 from stock_checker.risk_halts import (
     concentration_allows,
     daily_loss_halt,
+    exit_times_as_of,
     realized_pnl_for_utc_day,
     utc_day_key,
 )
@@ -3798,3 +3799,42 @@ def test_book_risk_report_overweight() -> None:
     )
     assert out["posture"] == "overweight"
     assert out["slots"] == "6/5"
+
+
+def test_exit_times_as_of_keeps_last_sell_before_clock(tmp_path: Path) -> None:
+    """Later sells must not rewrite an older scan clock's last exit."""
+    import json
+    from datetime import datetime, timezone
+
+    rows = [
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-16 15:04:54",
+            "symbol": "ETH-USD",
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-16 23:50:00",
+            "symbol": "SPY",
+        },
+    ]
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+    clock = datetime(2026, 12, 16, 23, 46, 39, tzinfo=timezone.utc).timestamp()
+    got = exit_times_as_of(tmp_path, clock)
+    assert set(got) == {"ETH-USD"}
+    assert abs(got["ETH-USD"] - datetime(2026, 12, 16, 15, 4, 54, tzinfo=timezone.utc).timestamp()) < 1
+    assert exit_times_as_of(tmp_path, True) == {}  # type: ignore[arg-type]
+    assert exit_times_as_of(tmp_path, False) == {}  # type: ignore[arg-type]

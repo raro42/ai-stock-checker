@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 
 from openbb_backend.charts import load_chart_payload
+from datetime import datetime, timezone
+
 from openbb_backend.desk import (
     REBUY_COOLDOWN_GLANCE_BIT_CAP,
     REBUY_COOLDOWN_GLANCE_SYMBOLS_CAP,
@@ -13,6 +15,7 @@ from openbb_backend.desk import (
     _coerce_rebuy_cooldown_line_chars,
     _coerce_rebuy_cooldown_name_cap,
     build_rebuy_cooldown_glance,
+    build_scan_log_rebuy_cooldown_glance,
 )
 
 
@@ -248,3 +251,93 @@ def test_rebuy_cooldown_glance_in_chart_payload(tmp_path) -> None:
     g = payload["rebuy_cooldown_glance"]
     assert g["ready"] is True
     assert "rebuy" in g["line"].lower() or "cooling" in g["line"] or "clear" in g["line"]
+
+
+NOW = datetime(2026, 12, 21, 16, 50, tzinfo=timezone.utc)
+
+
+def _write_eth_stop(root, extra_sell: str | None = None) -> None:
+    rows = [
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-16 15:04:54",
+            "symbol": "ETH-USD",
+            "exit_reason": "sl",
+        }
+    ]
+    if extra_sell:
+        rows.append(
+            {
+                "type": "SELL",
+                "timestamp": extra_sell,
+                "symbol": "BTC-USD",
+                "exit_reason": "rotation",
+            }
+        )
+    (root / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_scan_log_rebuy_uses_that_scan_clock_not_live_clear(tmp_path) -> None:
+    """A Friday archive must not inherit today's clear after the lock expired."""
+    _write_eth_stop(tmp_path, extra_sell="2026-12-19 01:08:18")
+    live = build_rebuy_cooldown_glance({}, cooldown_seconds=86400.0, now=NOW.timestamp())
+    day = build_scan_log_rebuy_cooldown_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+        cooldown_seconds=86400.0,
+    )
+    assert "clear" in str(live.get("line") or "")
+    assert day["ready"] is True
+    assert day["cooling"] == 1
+    assert "ETH-USD" in str(day.get("line") or "")
+    assert "clear" not in str(day.get("line") or "")
+    assert "BTC-USD" not in str(day.get("line") or "")
+
+
+def test_scan_log_rebuy_keeps_live_glance_on_today(tmp_path) -> None:
+    live = {
+        "ready": True,
+        "tone": "clear",
+        "line": "clear · ≥24h rebuy lock",
+        "cooling": 0,
+        "cooldown_hours": 24.0,
+    }
+    got = build_scan_log_rebuy_cooldown_glance(
+        tmp_path,
+        "2026-12-21",
+        scan_time="2026-12-21T15:45:51Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["line"] == live["line"]
+    assert got["tone"] == "clear"
+
+
+def test_scan_log_rebuy_missing_clock_does_not_invent_live_clear(tmp_path) -> None:
+    live = build_rebuy_cooldown_glance({}, cooldown_seconds=86400.0, now=NOW.timestamp())
+    got = build_scan_log_rebuy_cooldown_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="no generated stamp",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["ready"] is True
+    assert "missing" in str(got.get("line") or "")
+    assert "clear" not in str(got.get("line") or "")
+    missing_day = build_scan_log_rebuy_cooldown_glance(
+        tmp_path,
+        True,
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert "missing" in str(missing_day.get("line") or "")
+    assert "clear" not in str(missing_day.get("line") or "")

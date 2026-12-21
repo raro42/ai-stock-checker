@@ -134,7 +134,7 @@
 {% set policy_warn = snap.policy_honesty_warn|default(false) %}
 <details class="policy-honesty{% if policy_warn %} warn{% endif %}" id="policy-honesty"{% if policy_warn %} open{% endif %}>
   <summary>Policy honesty <span class="meta">{{ policy_meta }}</span></summary>
-    <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, ATR, and day loss follow this day's strips, not today's live chip. Debate, LAYA, improve, and soft-allow clash follow this day's scan clock.</p>
+    <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, ATR, day loss, and rebuy follow this day's strips, not today's live chip. Debate, LAYA, improve, and soft-allow clash follow this day's scan clock.</p>
 
 {{ crypto_policy_glance(
   snap,
@@ -309,7 +309,7 @@
   "scan-log-rebuy-h",
   "/desk/ops#ops-min-hold",
   "Ops hold →",
-  "Same-symbol rebuy lock beside the day archive — SCHW flip-flop honesty. Not a gate."
+  "Same-symbol rebuy lock as of this day's scan — older logs do not inherit today's clear. Not a gate."
 ) }}
 
 {{ daily_loss_glance(
