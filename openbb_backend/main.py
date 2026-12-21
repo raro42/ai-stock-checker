@@ -41,6 +41,7 @@ from openbb_backend.desk import (
     apply_scan_log_advisory_scan_clock,
     build_scan_log_atr_display_glance,
     build_scan_log_daily_loss_glance,
+    build_scan_log_post_sl_cooldown_glance,
     build_scan_log_rebuy_cooldown_glance,
     build_scan_log_equity_hours_glance,
     build_scan_log_freshness,
@@ -1292,6 +1293,15 @@ def desk_scan_log(request: Request, day: str):
             body=body,
             account=account_id,
             live_glance=snap.get("rebuy_cooldown_glance"),
+        ),
+        # Live last-SL age must not stamp a Friday archive as today's 123h clear.
+        "post_sl_cooldown_glance": build_scan_log_post_sl_cooldown_glance(
+            DATA_DIR,
+            day,
+            scan_time=scan_clock,
+            body=body,
+            account=account_id,
+            live_glance=snap.get("post_sl_cooldown_glance"),
         ),
     }
     # Live latest scan must not keep debate / LAYA / improve / soft-allow

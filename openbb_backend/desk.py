@@ -30344,6 +30344,87 @@ def build_scan_log_rebuy_cooldown_glance(
     )
 
 
+def _scan_log_post_sl_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log post-SL strip — missing day or clock, not today's clear."""
+    clipped = _clip_post_sl_cooldown_line(line, line_n)
+    return {
+        "ready": True,
+        "tone": "unknown",
+        "line": clipped,
+        "symbol": "",
+        "active": False,
+        "seconds_left": 0.0,
+        "cooldown_hours": 0.0,
+        "expiring_soon": False,
+        "defensive_exits_live": False,
+    }
+
+
+def build_scan_log_post_sl_cooldown_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    now: Optional[datetime] = None,
+    cooldown_seconds: float | None = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Post-SL glance for a scan-log UTC day — that scan clock, not today's age.
+
+    A Friday log viewed later must not inherit today's ``clear · last SL
+    ETH-USD 123h ago`` when that Friday still had a later last-stop age,
+    or when a later stop rewrote today's last SL. Today's UTC scan-log
+    keeps the live glance. A missing day or clock speaks missing; it does
+    not invent today's clear. Display only; not a gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import (
+        DEFAULT_POST_SL_COOLDOWN_SEC,
+        latest_stop_loss_sell,
+        utc_day_key,
+    )
+    from stock_checker.technical_indicators import _finite_signed
+
+    if isinstance(day, bool):
+        return _scan_log_post_sl_quiet_glance("post-SL day missing", line_n=line_n)
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_post_sl_quiet_glance("post-SL day missing", line_n=line_n)
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping) and live_glance.get("ready"):
+            return dict(live_glance)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_post_sl_quiet_glance("post-SL clock missing", line_n=line_n)
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    cd = float(DEFAULT_POST_SL_COOLDOWN_SEC)
+    if cooldown_seconds is not None and _finite_signed(cooldown_seconds):
+        cd = float(cooldown_seconds)  # type: ignore[arg-type]
+    elif isinstance(live_glance, Mapping) and live_glance.get("ready"):
+        hours = live_glance.get("cooldown_hours")
+        if _finite_signed(hours):
+            cd = float(hours) * 3600.0  # type: ignore[arg-type]
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    hit = latest_stop_loss_sell(ledger, as_of_epoch=when.timestamp())
+    return build_post_sl_cooldown_glance(
+        hit[0] if hit else None,
+        hit[1] if hit else None,
+        cooldown_seconds=cd,
+        now=when.timestamp(),
+        line_n=line_n,
+    )
+
+
 def scan_log_archive_scan_stamp(
     *,
     scan_time: object = None,

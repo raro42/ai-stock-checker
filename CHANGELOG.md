@@ -13,6 +13,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Scan-log post-SL cooldown follows that day's scan clock. A 16 Dec archive no longer says `clear · last SL ETH-USD 123h ago` beside a day whose 23:46 scan was only about 9h after that stop. A later stop must not rewrite an older day's last SL. Today's UTC scan-log keeps the live glance. A missing clock speaks `post-SL clock missing` instead of inventing today's clear. Overview post-SL stays live.
 - Scan-log rebuy cooldown follows that day's scan clock. A 16 Dec archive no longer says `clear · ≥24h rebuy lock` beside a day that stopped ETH-USD at 15:04 and still had that name inside the 24h lock at the 23:46 scan. Today's UTC scan-log keeps the live glance. A missing clock speaks `rebuy clock missing` instead of inventing today's clear. Overview rebuy stays live.
 - Scan-log day loss follows that UTC day's sells. A 16 Dec archive no longer says `UTC day €0.00 · clear` beside a day that realized `€-778.24`. Today's UTC scan-log keeps the live glance. A missing day speaks `day loss day missing` instead of inventing today's P&L. Overview day loss stays live.
 - Scan report headings speak US and Xetra open or closed. A live Monday heading no longer says `Xetra cash` beside Hours that already say `Xetra open`. Display rewrites a stored `cash` line from that day's clock and does not invent today's session when the clock is missing.

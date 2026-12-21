@@ -97,8 +97,22 @@ def _parse_trade_epoch(timestamp: str) -> Optional[float]:
 
 def latest_stop_loss_sell(
     data_dir: Path | str,
+    *,
+    as_of_epoch: object = None,
 ) -> Optional[Tuple[str, float]]:
-    """Most recent SELL with exit_reason ``sl`` → (symbol, epoch)."""
+    """Most recent SELL with exit_reason ``sl`` → (symbol, epoch).
+
+    When ``as_of_epoch`` is set, later stops must not rewrite an older
+    scan clock. Bool/gap as-of stamps return None — ``True→1970`` must
+    not invent a stop. Display only.
+    """
+    from stock_checker.technical_indicators import _finite_signed
+
+    cutoff: float | None = None
+    if as_of_epoch is not None:
+        if not _finite_signed(as_of_epoch):
+            return None
+        cutoff = float(as_of_epoch)  # type: ignore[arg-type]
     best: Optional[Tuple[str, float]] = None
     for row in iter_trades(data_dir):
         if str(row.get("type") or "").upper() != "SELL":
@@ -108,6 +122,8 @@ def latest_stop_loss_sell(
             continue
         epoch = _parse_trade_epoch(str(row.get("timestamp") or ""))
         if epoch is None:
+            continue
+        if cutoff is not None and epoch > cutoff:
             continue
         sym = str(row.get("symbol") or "").strip().upper()
         if best is None or epoch > best[1]:

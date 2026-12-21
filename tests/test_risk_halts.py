@@ -3838,3 +3838,39 @@ def test_exit_times_as_of_keeps_last_sell_before_clock(tmp_path: Path) -> None:
     assert abs(got["ETH-USD"] - datetime(2026, 12, 16, 15, 4, 54, tzinfo=timezone.utc).timestamp()) < 1
     assert exit_times_as_of(tmp_path, True) == {}  # type: ignore[arg-type]
     assert exit_times_as_of(tmp_path, False) == {}  # type: ignore[arg-type]
+
+
+def test_latest_stop_loss_sell_as_of_ignores_later_stop(tmp_path: Path) -> None:
+    """Later stops must not rewrite an older scan clock's last SL."""
+    import json
+    from datetime import datetime, timezone
+
+    from stock_checker.risk_halts import latest_stop_loss_sell
+
+    rows = [
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-16 15:04:54",
+            "symbol": "ETH-USD",
+            "exit_reason": "sl",
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "exit_reason": "sl",
+        },
+    ]
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+    clock = datetime(2026, 12, 16, 23, 46, 39, tzinfo=timezone.utc).timestamp()
+    hit = latest_stop_loss_sell(tmp_path, as_of_epoch=clock)
+    assert hit is not None
+    assert hit[0] == "ETH-USD"
+    live = latest_stop_loss_sell(tmp_path)
+    assert live is not None
+    assert live[0] == "BTC-USD"
+    assert latest_stop_loss_sell(tmp_path, as_of_epoch=True) is None  # type: ignore[arg-type]
+    assert latest_stop_loss_sell(tmp_path, as_of_epoch=False) is None  # type: ignore[arg-type]

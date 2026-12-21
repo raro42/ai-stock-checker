@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 
 from openbb_backend.charts import load_chart_payload
@@ -10,6 +11,7 @@ from openbb_backend.desk import (
     _clip_post_sl_cooldown_line,
     _coerce_post_sl_cooldown_line_chars,
     build_post_sl_cooldown_glance,
+    build_scan_log_post_sl_cooldown_glance,
     load_desk_snapshot,
 )
 from stock_checker.risk_halts import (
@@ -181,6 +183,125 @@ def test_post_sl_glance_in_chart_payload(tmp_path) -> None:
     g = payload["post_sl_cooldown_glance"]
     assert g["ready"] is True
     assert g["tone"] == "clear"
+
+
+NOW = datetime(2026, 12, 21, 16, 50, tzinfo=timezone.utc)
+
+
+def _write_eth_stop(root, extra_sl: str | None = None) -> None:
+    rows = [
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-16 15:04:54",
+            "symbol": "ETH-USD",
+            "exit_reason": "sl",
+        }
+    ]
+    if extra_sl:
+        rows.append(
+            {
+                "type": "SELL",
+                "timestamp": extra_sl,
+                "symbol": "BTC-USD",
+                "exit_reason": "sl",
+            }
+        )
+    (root / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_scan_log_post_sl_uses_that_scan_clock_not_live_age(tmp_path) -> None:
+    """A Friday archive must not inherit today's last-SL age or a later stop."""
+    _write_eth_stop(tmp_path, extra_sl="2026-12-19 01:08:18")
+    live_hit_epoch = datetime(2026, 12, 19, 1, 8, 18, tzinfo=timezone.utc).timestamp()
+    live = build_post_sl_cooldown_glance(
+        "BTC-USD", live_hit_epoch, now=NOW.timestamp()
+    )
+    day = build_scan_log_post_sl_cooldown_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert "BTC-USD" in str(live.get("line") or "")
+    assert day["ready"] is True
+    assert day["symbol"] == "ETH-USD"
+    assert "ETH-USD" in str(day.get("line") or "")
+    assert "BTC-USD" not in str(day.get("line") or "")
+    assert "8.7h" in str(day.get("line") or "")
+    assert day["active"] is False
+
+
+def test_scan_log_post_sl_keeps_active_inside_that_scan_window(tmp_path) -> None:
+    _write_eth_stop(tmp_path, extra_sl="2026-12-19 01:08:18")
+    live = build_post_sl_cooldown_glance(
+        "BTC-USD",
+        datetime(2026, 12, 19, 1, 8, 18, tzinfo=timezone.utc).timestamp(),
+        now=NOW.timestamp(),
+    )
+    day = build_scan_log_post_sl_cooldown_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T16:00:00Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert live["active"] is False
+    assert day["active"] is True
+    assert day["tone"] == "active"
+    assert "ETH-USD" in str(day.get("line") or "")
+    assert "TP/SL live" in str(day.get("line") or "")
+
+
+def test_scan_log_post_sl_keeps_live_glance_on_today(tmp_path) -> None:
+    live = {
+        "ready": True,
+        "tone": "clear",
+        "line": "clear · last SL ETH-USD 123h ago · ≥4h block",
+        "symbol": "ETH-USD",
+        "active": False,
+        "cooldown_hours": 4.0,
+    }
+    got = build_scan_log_post_sl_cooldown_glance(
+        tmp_path,
+        "2026-12-21",
+        scan_time="2026-12-21T15:45:51Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["line"] == live["line"]
+    assert got["tone"] == "clear"
+
+
+def test_scan_log_post_sl_missing_clock_does_not_invent_live_clear(tmp_path) -> None:
+    live = build_post_sl_cooldown_glance(
+        "ETH-USD",
+        datetime(2026, 12, 16, 15, 4, 54, tzinfo=timezone.utc).timestamp(),
+        now=NOW.timestamp(),
+    )
+    got = build_scan_log_post_sl_cooldown_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="no generated stamp",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["ready"] is True
+    assert "missing" in str(got.get("line") or "")
+    assert "clear" not in str(got.get("line") or "")
+    missing_day = build_scan_log_post_sl_cooldown_glance(
+        tmp_path,
+        True,
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert "missing" in str(missing_day.get("line") or "")
+    assert "clear" not in str(missing_day.get("line") or "")
 
 
 def test_clip_post_sl_cooldown_line_refuses_bool_ceiling() -> None:
