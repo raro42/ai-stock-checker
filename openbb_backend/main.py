@@ -38,6 +38,7 @@ from openbb_backend.desk import (
     build_breadth_day_meta,
     build_breadth_glance,
     _coerce_scan_interval_min_to_sec,
+    apply_scan_log_advisory_scan_clock,
     build_scan_log_atr_display_glance,
     build_scan_log_equity_hours_glance,
     build_scan_log_freshness,
@@ -1274,6 +1275,11 @@ def desk_scan_log(request: Request, day: str):
             live_glance=snap.get("atr_display_glance"),
         ),
     }
+    # Live latest scan must not keep debate / LAYA / improve / soft-allow
+    # clash silent beside a Friday archive that is already 2d stale.
+    apply_scan_log_advisory_scan_clock(
+        snap, DATA_DIR, scan_time=scan_clock, body=body
+    )
     # Live Policy honesty must not keep Hours quiet beside a Friday
     # all-cash warn, or name today's ATR coverage on an older archive.
     ph_meta, ph_warn = policy_honesty_fold_meta(snap)

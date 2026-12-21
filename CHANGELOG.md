@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Scan-log debate, LAYA, improve-tick, and soft-allow scan clash follow that day's scan clock. A Friday archive whose header is already `stale · 2d ago` no longer keeps those clashes silent because today's live scan is fresh. A missing clock drops the scan clash instead of inventing today's scan. Overview advisory glances stay live.
 - Scan-log Policy honesty recomputes after that day's Session, Hours, Universe, and ATR strips. A Friday archive whose Hours strip says `all cash` no longer keeps today's live chip that lists Hours as quiet. Overview Policy honesty stays live.
 - Scan-log ATR vol coverage no longer inherits today's live scan notes. A Friday archive viewed two days later speaks that day's `6/15 with vol · 9 soft n/a` instead of today's `6/16 with vol · 10 soft n/a`. Today's UTC scan-log keeps the live glance. A missing clock speaks `ATR clock missing`; an unstamped older twin speaks `ATR stamp missing`. Overview ATR stays live.
 - Scan-log Universe discovery no longer inherits today's live Yahoo cache age. A Friday archive viewed two days later speaks `universe stamp missing` instead of `cache 55m ago · fresh`. Today's UTC scan-log keeps the live cache. A missing clock speaks `universe clock missing`. Overview Universe stays live.

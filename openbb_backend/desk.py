@@ -30194,6 +30194,79 @@ def build_scan_log_atr_display_glance(
     return build_atr_display_glance(rows, line_n=line_n)
 
 
+def scan_log_archive_scan_stamp(
+    *,
+    scan_time: object = None,
+    body: object = None,
+) -> str:
+    """UTC stamp for a scan-log day, or empty when the clock is missing."""
+    from stock_checker.market_hours import resolve_scan_report_clock
+
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return ""
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def apply_scan_log_advisory_scan_clock(
+    snap: dict[str, Any],
+    data_dir: Path | str,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    now: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """Rebind scan-clash glances to this archive clock, not today's live scan.
+
+    A Friday log whose header is ``stale · 2d ago`` must not keep debate /
+    LAYA / improve / soft-allow clash silent because today's scan is fresh.
+    Missing clock drops the scan clash; it does not invent today's scan.
+    Live advisory memory and improve age stay live. Display only.
+    """
+    if not isinstance(snap, dict):
+        return snap
+    root = Path(data_dir)
+    runtime = snap.get("runtime") if isinstance(snap.get("runtime"), dict) else {}
+    interval = _coerce_scan_interval_min_to_sec(runtime.get("scan_interval_min"))
+    stamp = scan_log_archive_scan_stamp(scan_time=scan_time, body=body)
+    clock_arg: str | None = stamp or None
+    laya_tone, debate_tone = memory_advisory_clock_tones(
+        root, now=now, scan_interval_sec=interval
+    )
+    soft_rows = snap.get("soft_allows")
+    snap["soft_allow_glance"] = build_soft_allow_glance(
+        soft_rows if isinstance(soft_rows, list) else None,
+        now=now,
+        scan_time=clock_arg,
+        scan_interval_sec=interval,
+        laya_freshness=laya_tone,
+        debate_freshness=debate_tone,
+        runtime=runtime,
+    )
+    snap["laya_glance"] = build_laya_glance(
+        root,
+        now=now,
+        scan_interval_sec=interval,
+        scan_time=clock_arg,
+    )
+    snap["ai_debate_glance"] = build_ai_debate_glance(
+        root,
+        now=now,
+        scan_interval_sec=interval,
+        scan_time=clock_arg,
+        runtime=runtime,
+    )
+    snap["improve_tick_glance"] = build_improve_tick_glance(
+        root,
+        now=now,
+        scan_time=clock_arg,
+        scan_interval_sec=interval,
+    )
+    return snap
+
+
 _HOURS_INACTIVE_QUIET_NAME_CAP = 4
 
 
