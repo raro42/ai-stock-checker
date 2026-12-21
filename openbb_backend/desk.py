@@ -29901,6 +29901,32 @@ def build_session_glance(
     }
 
 
+def build_scan_log_session_glance(
+    *,
+    scan_time: object = None,
+    body: object = None,
+) -> dict[str, Any]:
+    """Session glance for a scan-log day — that archive clock, not live now.
+
+    A Friday report viewed on a New York weekend must not inherit today's
+    ``stocks paused``. Missing clock speaks missing; it does not invent live.
+    Display only.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        line = _clip_session_line("session clock missing")
+        return {
+            "ready": True,
+            "tone": "flat",
+            "line": line,
+            "weekend_mode": False,
+            "defensive_exits_live": False,
+        }
+    return build_session_glance(now=when)
+
+
 _HOURS_INACTIVE_QUIET_NAME_CAP = 4
 
 

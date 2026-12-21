@@ -9,6 +9,7 @@ from openbb_backend.desk import (
     SESSION_LINE_CHARS,
     _clip_session_line,
     _coerce_session_line_chars,
+    build_scan_log_session_glance,
     build_session_glance,
     load_desk_snapshot,
 )
@@ -110,6 +111,80 @@ def test_session_glance_monday_utc_still_sunday_in_new_york() -> None:
     friday = build_session_glance(now=friday_evening_utc)
     assert friday["weekend_mode"] is False
     assert friday["tone"] == "weekday"
+
+
+def test_scan_log_session_glance_uses_archive_clock() -> None:
+    """A Friday archive must not inherit a live New York weekend pause."""
+    friday = build_scan_log_session_glance(
+        scan_time="2026-12-18T23:49:10Z",
+        body="Generated: 2026-12-21T02:47:28Z\n",
+    )
+    assert friday["weekend_mode"] is False
+    assert friday["tone"] == "weekday"
+    assert "stocks + crypto" in friday["line"]
+    sunday_utc_monday = build_scan_log_session_glance(
+        scan_time="2026-12-21T02:47:28Z"
+    )
+    assert sunday_utc_monday["weekend_mode"] is True
+    assert "stocks paused" in sunday_utc_monday["line"]
+    body_only = build_scan_log_session_glance(
+        body="Generated: 2026-12-18T23:49:10Z\n"
+    )
+    assert body_only["tone"] == "weekday"
+    missing = build_scan_log_session_glance(scan_time=True, body="no clock")
+    assert missing["line"] == "session clock missing"
+    assert missing["weekend_mode"] is False
+    assert "stocks paused" not in missing["line"]
+
+
+def test_scan_log_page_session_follows_day_clock(tmp_path, monkeypatch) -> None:
+    """Live weekend session must not sit beside a Friday weekday report."""
+    import json
+
+    from starlette.testclient import TestClient
+
+    (tmp_path / "portfolio.json").write_text(
+        '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
+        '"total_fees_paid": 0}',
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / "opportunities_20261218_234910.txt").write_text(
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-18T23:49:10Z\n"
+        "Session: US closed · Xetra closed · crypto live\n"
+        "SUMMARY:\n",
+        encoding="utf-8",
+    )
+    (arch / "opportunities_20261218_234910.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-18T23:49:10Z",
+                "crypto_leaders": [{"symbol": "BTC-USD"}],
+                "stock_breakouts": [],
+                "recommendations": [],
+                "listed_funds": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    import openbb_backend.main as backend
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    page = TestClient(backend.app).get("/desk/scan-log/2026-12-18")
+    assert page.status_code == 200
+    session = page.text.split('id="scan-log-session-h"', 1)[1].split(
+        "</section>", 1
+    )[0]
+    assert "weekday · stocks + crypto" in session
+    assert "stocks paused" not in session
+    assert "scan clock for this day" in page.text
+    live = TestClient(backend.app).get("/desk")
+    # Overview stays on the live clock; only the archive glance is day-scoped.
+    assert live.status_code == 200
 
 
 def test_session_glance_in_snapshot(tmp_path) -> None:

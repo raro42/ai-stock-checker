@@ -18,6 +18,7 @@ from stock_checker.market_hours import (
     last_us_cash_session_close,
     last_xetra_session_close,
     parse_scan_report_time,
+    resolve_scan_report_clock,
     scan_report_session_line,
     us_session_date,
 )
@@ -134,6 +135,18 @@ def test_scan_report_session_is_not_always_premarket():
     assert scan_report_session_line(now=None) == "Session: session clock missing"
     assert parse_scan_report_time(True) is None
     assert parse_scan_report_time("") is None
+    json_clock = resolve_scan_report_clock(
+        "2026-12-18T23:49:10Z",
+        "Generated: 2026-12-21T02:47:28Z\n",
+    )
+    assert json_clock is not None
+    assert json_clock.isoformat().startswith("2026-12-18T23:49:10")
+    body_clock = resolve_scan_report_clock(
+        None, "Generated: 2026-12-18T23:49:10Z\n"
+    )
+    assert body_clock is not None
+    assert body_clock.isoformat().startswith("2026-12-18T23:49:10")
+    assert resolve_scan_report_clock(True, "no clock") is None
 
 
 def test_honest_scan_report_rewrites_premarket_heading():

@@ -151,6 +151,21 @@ def parse_scan_report_time(raw: object) -> Optional[datetime]:
         return None
 
 
+def resolve_scan_report_clock(
+    scan_time: object = None, body: object = None
+) -> Optional[datetime]:
+    """JSON ``scan_time`` wins; else the report ``Generated:`` line. Missing stays missing."""
+    when = parse_scan_report_time(scan_time)
+    if when is not None:
+        return when
+    if isinstance(body, bool) or body is None:
+        return None
+    for raw_line in str(body).splitlines():
+        if raw_line.startswith("Generated:"):
+            return parse_scan_report_time(raw_line.split(":", 1)[1])
+    return None
+
+
 def scan_report_session_line(*, now: Optional[datetime] = None) -> str:
     """Speak US/Xetra/weekend beside a scan list. A Sunday noon pass is not pre-market."""
     if now is None:
@@ -177,12 +192,7 @@ def honest_scan_report_body(body: object, *, scan_time: object = None) -> str:
     if isinstance(body, bool) or body is None:
         return ""
     text = str(body)
-    when = parse_scan_report_time(scan_time)
-    if when is None:
-        for raw_line in text.splitlines():
-            if raw_line.startswith("Generated:"):
-                when = parse_scan_report_time(raw_line.split(":", 1)[1])
-                break
+    when = resolve_scan_report_clock(scan_time, text)
     heading = PAPER_SCAN_REPORT_HEADING
     if PREMARKET_SCAN_REPORT_HEADING in text:
         text = text.replace(PREMARKET_SCAN_REPORT_HEADING, heading, 1)
