@@ -449,6 +449,38 @@ def test_scan_log_conc_uses_that_scan_book_not_live_eth(tmp_path) -> None:
     assert day.get("symbol") != "ETH-USD"
     assert "ETH-USD" not in str(day.get("line") or "")
     assert day.get("symbol") in {"VWCE.DE", "SPY", "4GLD.DE", "SXR8.DE", "BTC-USD"}
+    # Fixture fills omit cash_remaining — do not invent a book-only percent.
+    assert day.get("largest_pct") is None
+    assert "pct unreadable" in str(day.get("line") or "")
+
+
+def test_scan_log_conc_uses_cash_plus_marks_not_book_only_pct(tmp_path) -> None:
+    """A 16 Dec archive must not speak marked-book % as if cash were zero."""
+    _write_dec16_conc_book(tmp_path)
+    rows = []
+    for raw in (tmp_path / "trades.jsonl").read_text(encoding="utf-8").splitlines():
+        row = json.loads(raw)
+        stamp = str(row.get("timestamp") or "")
+        row["cash_remaining"] = (
+            60_803.73 if stamp.startswith("2026-12-16") else 70_000.0
+        )
+        rows.append(row)
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+    day = build_scan_log_concentration_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        now=NOW,
+    )
+    assert day["ready"] is True
+    assert day.get("largest_pct") is not None
+    assert float(day["largest_pct"]) < 20.0
+    assert "pct unreadable" not in str(day.get("line") or "")
+    assert day.get("book_eur") is not None
+    assert float(day["book_eur"]) > 60_803.73
 
 
 def test_scan_log_conc_keeps_live_glance_on_today(tmp_path) -> None:

@@ -68,7 +68,7 @@
   "scan-log-size-h",
   "/desk",
   "Overview size →",
-  "Suggested next-buy € beside the day archive — display only; not a gate."
+  "Suggested next-buy € as of this day's last fill and open book — older logs do not inherit today's sizer. Display only; not a gate."
 ) }}
 
 {{ soft_allow_glance(
@@ -116,7 +116,7 @@
   "scan-log-book-risk-h",
   "/desk/book",
   "Full book →",
-  "Slots and posture from that day's open book — at_cap/overweight speak TP/SL live (no buys ≠ exits off). Cash stays unreadable on older days."
+  "Slots, posture, and cash from that day's open book and last fill — at_cap/overweight speak TP/SL live (no buys ≠ exits off). A missing cash stamp still speaks cash n/a."
 ) }}
 
 {{ mark_coverage_glance(
@@ -331,7 +331,7 @@
   "scan-log-conc-h",
   "/desk/book",
   "Book →",
-  "Largest name vs 30% entry cap beside the day archive — headroom before size blocks."
+  "Largest name vs 30% of that day's cash-plus-marks equity — older logs do not use a book-only percent. Headroom before size blocks."
 ) }}
 
 {{ listed_fund_overlap_glance(

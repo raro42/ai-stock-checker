@@ -1397,6 +1397,7 @@ def desk_scan_log(request: Request, day: str):
         "next_buy_glance": build_scan_log_next_buy_glance(
             DATA_DIR,
             day,
+            json_doc=json_doc if isinstance(json_doc, dict) else None,
             scan_time=scan_clock,
             body=body,
             account=account_id,
@@ -1429,6 +1430,7 @@ def desk_scan_log(request: Request, day: str):
             initial=snap.get("initial"),
         ),
         # Live open slots / cash % must not stamp a Friday archive that was still at_cap.
+        # Older days rebuild cash from that clock's last-fill cash_remaining.
         "book_risk_glance": build_scan_log_book_risk_glance(
             DATA_DIR,
             day,

@@ -247,6 +247,51 @@ def test_scan_log_book_risk_uses_that_scan_book_not_live_open(
     # Do not invent today's idle cash % onto a reconstructed Friday book.
     assert "40%" not in str(day.get("line") or "")
     assert "€40,000" not in str(day.get("line") or "")
+    # Fixture fills omit cash_remaining — cash stays n/a, never today's wallet.
+    assert "cash n/a" in str(day.get("line") or "")
+
+
+def test_scan_log_book_risk_uses_that_fill_cash_not_live_wallet(
+    tmp_path: Path,
+) -> None:
+    """A 16 Dec archive speaks that day's last-fill cash, not today's wallet."""
+    _write_dec16_book_risk_book(tmp_path)
+    rows = []
+    for raw in (tmp_path / "trades.jsonl").read_text(encoding="utf-8").splitlines():
+        row = json.loads(raw)
+        stamp = str(row.get("timestamp") or "")
+        if stamp.startswith("2026-12-16"):
+            row["cash_remaining"] = 60_803.73
+        elif stamp.startswith("2026-12-19"):
+            row["cash_remaining"] = 61_078.71
+        else:
+            row["cash_remaining"] = 70_000.0
+        rows.append(row)
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+    live = build_book_risk_glance(
+        {
+            "slots": "5/5",
+            "posture": "at_cap",
+            "note": "5/5 slots · at_cap · cash €61,079 · 61%",
+            "concentration_warn": False,
+        }
+    )
+    day = build_scan_log_book_risk_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+        max_positions=5,
+    )
+    line = str(day.get("line") or "")
+    assert day["ready"] is True
+    assert "€60,804" in line or "€60,803" in line
+    assert "€61,079" not in line
+    assert "cash n/a" not in line
 
 
 def test_scan_log_book_risk_keeps_live_glance_on_today(tmp_path: Path) -> None:

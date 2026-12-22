@@ -377,6 +377,72 @@ def test_scan_log_next_buy_uses_that_scan_book_not_live_euros(
     assert "~€" not in str(day.get("line") or "")
 
 
+def test_scan_log_next_buy_sizes_from_that_fill_cash(tmp_path) -> None:
+    """Open slots on an older day size from that clock's cash, not today's €."""
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 10:00:00",
+            "symbol": "VWCE.DE",
+            "quantity": 10.0,
+            "price": 100.0,
+            "cash_remaining": 50_000.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-19 01:15:20",
+            "symbol": "ETH-USD",
+            "quantity": 4.0,
+            "price": 1500.0,
+            "cash_remaining": 10_000.0,
+        },
+    ]
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+    live = build_next_buy_glance(
+        {
+            "eur": 8000.0,
+            "cash_frac": 0.10,
+            "max_name_pct": 30.0,
+            "slots_open": 2,
+            "capped_by": "cash_frac",
+            "note": "~10% of cash (2 slots open)",
+        }
+    )
+    day = build_scan_log_next_buy_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+        max_positions=5,
+    )
+    line = str(day.get("line") or "")
+    assert day["ready"] is True
+    assert "cash missing" not in line
+    assert "€8,000" not in line
+    assert day.get("eur") == 5_000.0
+    # Same book without a readable cash stamp stays cash missing.
+    bare = [
+        {k: v for k, v in row.items() if k != "cash_remaining"} for row in rows
+    ]
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in bare) + "\n",
+        encoding="utf-8",
+    )
+    gap = build_scan_log_next_buy_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+        max_positions=5,
+    )
+    assert "cash missing" in str(gap.get("line") or "")
+
+
 def test_scan_log_next_buy_keeps_live_glance_on_today(tmp_path) -> None:
     live = {
         "ready": True,

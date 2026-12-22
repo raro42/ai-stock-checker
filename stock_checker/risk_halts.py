@@ -238,6 +238,73 @@ def open_holdings_as_of(
     return out
 
 
+def _portfolio_initial_cash(data_dir: Path | str) -> float | None:
+    """Start cash from ``portfolio.json``. Bool/gap stay unreadable."""
+    from stock_checker.technical_indicators import _finite_signed
+
+    path = Path(data_dir) / "portfolio.json"
+    if not path.is_file():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    val = raw.get("initial_cash")
+    if not _finite_signed(val) or float(val) < 0.0:  # type: ignore[arg-type]
+        return None
+    return float(val)  # type: ignore[arg-type]
+
+
+def cash_as_of(
+    data_dir: Path | str,
+    as_of_epoch: object,
+) -> float | None:
+    """Cash after the last fill at or before ``as_of_epoch``.
+
+    Scan-log Book risk / Conc / next-buy rebuild cash from that fill's
+    ``cash_remaining``. Later fills must not rewrite an older day as
+    today's idle euros. Bool/gap as-of stamps return None —
+    ``True→1970`` must not invent cash. A last fill with bool/NaN/
+    negative/missing ``cash_remaining`` stays unreadable (never reuse
+    an earlier stamp or invent €0). No fills → ``initial_cash`` when
+    readable. Honest ``cash_remaining=0`` still returns 0. Display only.
+    """
+    from stock_checker.technical_indicators import _finite_signed
+
+    if not _finite_signed(as_of_epoch):
+        return None
+    cutoff = float(as_of_epoch)  # type: ignore[arg-type]
+    saw_fill = False
+    last_cash: float | None = None
+    last_unreadable = False
+    for row in iter_trades(data_dir):
+        kind = str(row.get("type") or "").upper()
+        if kind not in {"BUY", "SELL"}:
+            continue
+        epoch = _parse_trade_epoch(str(row.get("timestamp") or ""))
+        if epoch is None or epoch > cutoff:
+            continue
+        saw_fill = True
+        raw = row.get("cash_remaining")
+        if (
+            raw is None
+            or not _finite_signed(raw)
+            or float(raw) < 0.0  # type: ignore[arg-type]
+        ):
+            last_unreadable = True
+            last_cash = None
+            continue
+        last_unreadable = False
+        last_cash = float(raw)  # type: ignore[arg-type]
+    if not saw_fill:
+        return _portfolio_initial_cash(data_dir)
+    if last_unreadable:
+        return None
+    return last_cash
+
+
 def post_sl_buy_block_until(
     data_dir: Path | str,
     *,

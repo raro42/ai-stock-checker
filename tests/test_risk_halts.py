@@ -6,6 +6,7 @@ from stock_checker.risk_halts import (
     concentration_allows,
     daily_loss_halt,
     exit_times_as_of,
+    cash_as_of,
     fee_allowance_used_as_of,
     fees_paid_as_of,
     open_holdings_as_of,
@@ -3983,6 +3984,75 @@ def test_open_holdings_as_of_ignores_later_fills(tmp_path: Path) -> None:
     assert "avg_buy" not in lots["4GLD.DE"]
     assert open_holdings_as_of(tmp_path, True) == []  # type: ignore[arg-type]
     assert open_holdings_as_of(tmp_path, False) == []  # type: ignore[arg-type]
+
+
+def test_cash_as_of_uses_last_fill_not_later_wallet(tmp_path: Path) -> None:
+    """Later fills must not rewrite an older scan clock's cash."""
+    import json
+    from datetime import datetime, timezone
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps({"initial_cash": 100_000.0, "cash": 61_078.71}),
+        encoding="utf-8",
+    )
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 44000.0,
+            "cash_remaining": 60_803.73,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 45000.0,
+            "cash_remaining": 67_884.09,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-19 01:15:20",
+            "symbol": "ETH-USD",
+            "quantity": 4.0,
+            "price": 1500.0,
+            "cash_remaining": 61_078.71,
+        },
+    ]
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+    clock = datetime(2026, 12, 16, 23, 46, 39, tzinfo=timezone.utc).timestamp()
+    assert cash_as_of(tmp_path, clock) == 60_803.73
+    later = datetime(2026, 12, 19, 2, 0, 0, tzinfo=timezone.utc).timestamp()
+    assert cash_as_of(tmp_path, later) == 61_078.71
+    assert cash_as_of(tmp_path, True) is None  # type: ignore[arg-type]
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    (empty / "portfolio.json").write_text(
+        json.dumps({"initial_cash": 100_000.0}), encoding="utf-8"
+    )
+    (empty / "trades.jsonl").write_text("", encoding="utf-8")
+    assert cash_as_of(empty, clock) == 100_000.0
+    (empty / "portfolio.json").write_text(
+        json.dumps({"initial_cash": True}), encoding="utf-8"
+    )
+    assert cash_as_of(empty, clock) is None
+    bad = dict(rows[0])
+    bad["cash_remaining"] = True
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(bad) + "\n", encoding="utf-8"
+    )
+    assert cash_as_of(tmp_path, clock) is None
+    zero = dict(rows[0])
+    zero["cash_remaining"] = 0.0
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(zero) + "\n", encoding="utf-8"
+    )
+    assert cash_as_of(tmp_path, clock) == 0.0
 
 
 def test_fees_paid_as_of_ignores_later_fills(tmp_path: Path) -> None:

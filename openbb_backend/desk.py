@@ -30758,6 +30758,60 @@ def _scan_log_stuck_quiet_glance(
     return glance
 
 
+def _scan_log_marked_book(
+    ledger: Path | str,
+    when: datetime,
+    json_doc: object,
+) -> dict[str, Any]:
+    """Open lots + cash/equity as of one scan clock.
+
+    Marks come from that day's archive sleeve prices or fill cost.
+    Cash comes from the last fill's ``cash_remaining`` at or before
+    that clock — never today's live wallet. Equity is cash plus marked
+    lots only when every open lot has a price; a gap keeps equity
+    unreadable so Conc cannot invent a book-only percent.
+    """
+    from stock_checker.risk_halts import cash_as_of, open_holdings_as_of
+    from stock_checker.technical_indicators import _finite_signed
+
+    lots = open_holdings_as_of(ledger, when.timestamp())
+    marks = _scan_log_archive_marks(json_doc)
+    cash = cash_as_of(ledger, when.timestamp())
+    rows: list[dict[str, Any]] = []
+    book = 0.0
+    complete = True
+    for lot in lots:
+        if not isinstance(lot, Mapping):
+            continue
+        sym = str(lot.get("symbol") or "").strip().upper()
+        qty = lot.get("quantity")
+        if not sym or not _finite_signed(qty) or float(qty) <= 0.0:  # type: ignore[arg-type]
+            continue
+        row: dict[str, Any] = {"symbol": sym}
+        px = marks.get(sym)
+        if px is None:
+            avg = lot.get("avg_buy")
+            if _finite_signed(avg) and float(avg) > 0.0:  # type: ignore[arg-type]
+                px = float(avg)  # type: ignore[arg-type]
+        if px is not None and px > 0.0:
+            mv = float(qty) * px  # type: ignore[arg-type]
+            row["market_value"] = mv
+            book += mv
+        else:
+            complete = False
+        rows.append(row)
+    equity: float | None = None
+    if cash is not None and complete:
+        equity = float(cash) + book
+    return {
+        "rows": rows,
+        "lots": lots,
+        "cash": cash,
+        "equity": equity,
+        "open_n": len(rows),
+    }
+
+
 def _scan_log_archive_marks(json_doc: object) -> dict[str, float]:
     """Sleeve prices stamped on one day's JSON twin. Bool/gap stay out."""
     from stock_checker.listed_funds import clean_opportunity_sleeves
@@ -30999,15 +31053,16 @@ def build_scan_log_concentration_glance(
     A Friday log viewed later must not inherit today's ``WARN · ETH-USD`` when
     that Friday still held ``BTC-USD`` after the same-day buy. Today's UTC
     scan-log keeps the live glance. Older days mark open lots from that day's
-    archive prices or fill cost — never invent today's live last. A missing
-    day or clock speaks missing. Display only; not a gate.
+    archive prices or fill cost — never invent today's live last. Cash and
+    equity use that clock's last-fill ``cash_remaining`` so a book-only
+    percent cannot stand in for the live equity denom. A missing day or
+    clock speaks missing. Display only; not a gate.
     """
     from stock_checker.market_hours import resolve_scan_report_clock
     from stock_checker.paper_accounts import ledger_dir, normalize_account_id
     from stock_checker.risk_halts import (
         DEFAULT_MAX_NAME_PCT,
         book_risk_report,
-        open_holdings_as_of,
         utc_day_key,
     )
     from stock_checker.technical_indicators import _finite_signed
@@ -31044,36 +31099,22 @@ def build_scan_log_concentration_glance(
     slots = 5
     if max_positions is not None and _finite_signed(max_positions):
         slots = max(1, int(max_positions))  # type: ignore[arg-type]
-    marks = _scan_log_archive_marks(json_doc)
     ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
-    lots = open_holdings_as_of(ledger, when.timestamp())
-    rows: list[dict[str, Any]] = []
-    book = 0.0
-    for lot in lots:
-        if not isinstance(lot, Mapping):
-            continue
-        sym = str(lot.get("symbol") or "").strip().upper()
-        qty = lot.get("quantity")
-        if not sym or not _finite_signed(qty) or float(qty) <= 0.0:  # type: ignore[arg-type]
-            continue
-        px = marks.get(sym)
-        if px is None:
-            avg = lot.get("avg_buy")
-            if _finite_signed(avg) and float(avg) > 0.0:  # type: ignore[arg-type]
-                px = float(avg)  # type: ignore[arg-type]
-        if px is None or px <= 0.0:
-            continue
-        mv = float(qty) * px  # type: ignore[arg-type]
-        book += mv
-        rows.append({"symbol": sym, "market_value": mv})
-    if lots and not rows:
+    book = _scan_log_marked_book(ledger, when, json_doc)
+    rows = book["rows"]
+    lots = book["lots"]
+    if lots and not any(
+        isinstance(row, Mapping) and row.get("market_value") is not None
+        for row in rows
+    ):
         return _scan_log_concentration_quiet_glance(
             "conc marks missing", line_n=line_n
         )
-    # Book-only denom — do not invent today's cash into an older archive.
+    # Cash-as-of + marked lots — do not invent today's wallet or a
+    # book-only denom that drops idle cash from the live equity meter.
     risk = book_risk_report(
-        cash=0.0 if rows else None,  # type: ignore[arg-type]
-        equity=book if rows else None,  # type: ignore[arg-type]
+        cash=book["cash"],  # type: ignore[arg-type]
+        equity=book["equity"],  # type: ignore[arg-type]
         holdings=rows,
         max_positions=slots,
         max_name_pct=cap,
@@ -31205,6 +31246,7 @@ def build_scan_log_next_buy_glance(
     data_dir: Path | str,
     day: object,
     *,
+    json_doc: object = None,
     scan_time: object = None,
     body: object = None,
     account: str | None = None,
@@ -31218,13 +31260,14 @@ def build_scan_log_next_buy_glance(
     A Friday log viewed later must not inherit today's ``Next buy ~€N`` when
     that Friday was still book-full before later sells. Today's UTC scan-log
     keeps the live glance. Older days speak slot pressure from reconstructed
-    open lots and omit live sizer euros (no cash-as-of ledger). A missing day
-    or clock speaks missing; open slots without cash speak cash missing.
+    open lots. Open slots size from that clock's last-fill cash and marked
+    equity — never today's live sizer euros. A missing day or clock speaks
+    missing; open slots without cash-as-of speak cash missing.
     Display only; not a gate.
     """
     from stock_checker.market_hours import resolve_scan_report_clock
     from stock_checker.paper_accounts import ledger_dir, normalize_account_id
-    from stock_checker.risk_halts import open_holdings_as_of, utc_day_key
+    from stock_checker.risk_halts import suggest_entry_notional, utc_day_key
     from stock_checker.technical_indicators import _finite_signed
 
     if isinstance(day, bool):
@@ -31257,8 +31300,8 @@ def build_scan_log_next_buy_glance(
         if _finite_signed(live_max):
             slots = max(1, int(live_max))  # type: ignore[arg-type]
     ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
-    lots = open_holdings_as_of(ledger, when.timestamp())
-    open_n = len(lots)
+    book = _scan_log_marked_book(ledger, when, json_doc)
+    open_n = int(book["open_n"])
     if open_n >= slots:
         return build_next_buy_glance(
             {
@@ -31271,8 +31314,20 @@ def build_scan_log_next_buy_glance(
             },
             line_n=line_n,
         )
-    return _scan_log_next_buy_quiet_glance(
-        "next-buy cash missing", line_n=line_n
+    cash = book["cash"]
+    equity = book["equity"]
+    if cash is None or equity is None:
+        return _scan_log_next_buy_quiet_glance(
+            "next-buy cash missing", line_n=line_n
+        )
+    return build_next_buy_glance(
+        suggest_entry_notional(
+            cash=float(cash),
+            equity=float(equity),
+            open_positions=open_n,
+            max_positions=slots,
+        ),
+        line_n=line_n,
     )
 
 
@@ -31487,16 +31542,16 @@ def build_scan_log_book_risk_glance(
     cash 40%`` when that Friday was still ``5/5 · at_cap`` before later sells.
     Today's UTC scan-log keeps the live glance. Older days rebuild open lots
     from ``trades.jsonl`` at or before that archive clock; marks from that
-    day's archive prices or fill cost. Cash stays unreadable (no cash-as-of
-    ledger) so today's idle euros cannot stamp a reconstructed book. A missing
-    day or clock speaks missing. Display only; not a gate.
+    day's archive prices or fill cost. Cash is that clock's last-fill
+    ``cash_remaining`` so today's idle euros cannot stamp a reconstructed
+    book, and a missing stamp still speaks cash n/a. A missing day or
+    clock speaks missing. Display only; not a gate.
     """
     from stock_checker.market_hours import resolve_scan_report_clock
     from stock_checker.paper_accounts import ledger_dir, normalize_account_id
     from stock_checker.risk_halts import (
         DEFAULT_MAX_NAME_PCT,
         book_risk_report,
-        open_holdings_as_of,
         utc_day_key,
     )
     from stock_checker.technical_indicators import _finite_signed
@@ -31536,31 +31591,13 @@ def build_scan_log_book_risk_glance(
     cap = float(DEFAULT_MAX_NAME_PCT)
     if max_name_pct is not None and _finite_signed(max_name_pct):
         cap = float(max_name_pct)  # type: ignore[arg-type]
-    marks = _scan_log_archive_marks(json_doc)
     ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
-    lots = open_holdings_as_of(ledger, when.timestamp())
-    rows: list[dict[str, Any]] = []
-    for lot in lots:
-        if not isinstance(lot, Mapping):
-            continue
-        sym = str(lot.get("symbol") or "").strip().upper()
-        qty = lot.get("quantity")
-        if not sym or not _finite_signed(qty) or float(qty) <= 0.0:  # type: ignore[arg-type]
-            continue
-        row: dict[str, Any] = {"symbol": sym}
-        px = marks.get(sym)
-        if px is None:
-            avg = lot.get("avg_buy")
-            if _finite_signed(avg) and float(avg) > 0.0:  # type: ignore[arg-type]
-                px = float(avg)  # type: ignore[arg-type]
-        if px is not None and px > 0.0:
-            row["market_value"] = float(qty) * px  # type: ignore[arg-type]
-        rows.append(row)
-    # Cash/equity stay None — do not invent today's idle cash into an older day.
+    book = _scan_log_marked_book(ledger, when, json_doc)
+    # Last-fill cash as of that clock — never today's live wallet.
     risk = book_risk_report(
-        cash=None,  # type: ignore[arg-type]
-        equity=None,  # type: ignore[arg-type]
-        holdings=rows,
+        cash=book["cash"],  # type: ignore[arg-type]
+        equity=book["equity"],  # type: ignore[arg-type]
+        holdings=book["rows"],
         max_positions=slots,
         max_name_pct=cap,
     )
