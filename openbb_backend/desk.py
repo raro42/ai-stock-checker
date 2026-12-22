@@ -31661,6 +31661,217 @@ def build_scan_log_ledger_health(
     }
 
 
+def _scan_log_promote_ab_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log A/B strip — missing day or clock, not today's sample."""
+    glance = dict(build_promote_ab_glance(None))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    clipped = _clip_promote_ab_line(line, line_n)
+    glance["line"] = clipped
+    glance["summary_line"] = clipped
+    glance["window"] = ""
+    glance["trading_days"] = 0
+    glance["sample_fills"] = 0
+    glance["sample_sells"] = 0
+    glance["window_stats"] = None
+    glance["window_stats_bit"] = ""
+    return glance
+
+
+def _scan_log_calm_streak_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log calm strip — missing day or clock, not today's A sample."""
+    glance = dict(
+        build_calm_streak_glance(
+            {"calm_streak_days": 0, "calm_required_days": 30}
+        )
+    )
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["line"] = _clip_calm_streak_line(line, line_n)
+    glance["window_a_days"] = None
+    glance["window_a_fills"] = None
+    glance["window_a_sells"] = None
+    return glance
+
+
+def _scan_log_window_a_as_of(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    now: Optional[datetime] = None,
+    runtime: object = None,
+) -> tuple[str, datetime | None, date | None, dict[str, Any] | None, int | None]:
+    """Shared scan-log Window A clock: keep-live, missing, or as-of sample.
+
+    Returns ``(mode, when, as_of, stats, open_n)``. ``mode`` is
+    ``today`` / ``older`` / ``missing_day`` / ``missing_clock``.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock, us_session_date
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.promote_ab import (
+        active_window_start_utc,
+        load_trades_jsonl,
+        summarize_window_trades,
+    )
+    from stock_checker.risk_halts import open_holdings_as_of, utc_day_key
+    from stock_checker.technical_indicators import _finite_signed
+
+    if isinstance(day, bool):
+        return "missing_day", None, None, None, None
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return "missing_day", None, None, None, None
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        return "today", None, None, None, None
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return "missing_clock", None, None, None, None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    promote_on = False
+    if isinstance(runtime, Mapping):
+        promote_on = bool(runtime.get("promote_experiment_strategy"))
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    trades = load_trades_jsonl(ledger / "trades.jsonl")
+    start = active_window_start_utc(promote_on=promote_on)
+    stats = summarize_window_trades(trades, start=start, end=when)
+    lots = open_holdings_as_of(ledger, when.timestamp())
+    open_n = 0
+    for lot in lots:
+        if not isinstance(lot, Mapping):
+            continue
+        qty = lot.get("quantity")
+        if _finite_signed(qty) and float(qty) > 0.0:  # type: ignore[arg-type]
+            open_n += 1
+    return "older", when, us_session_date(now=when), stats, open_n
+
+
+def build_scan_log_promote_ab_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    runtime: object = None,
+    now: Optional[datetime] = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Promote A/B glance for a scan-log UTC day — that scan's Window A sample.
+
+    A Friday log viewed later must not inherit today's ``67/10 fills`` or
+    ``A span · …→2026-12-18`` after later rotation fills. Today's UTC
+    scan-log keeps the live glance. Older days rebuild Window A fills /
+    sells / fees / span from ``trades.jsonl`` at or before that archive
+    clock, and day count / last-sell age from that clock's New York date.
+    A missing day or clock speaks missing. Live Ops knobs stay live for
+    B blockers. Display only; not a gate.
+    """
+    mode, _when, as_of, stats, open_n = _scan_log_window_a_as_of(
+        data_dir,
+        day,
+        scan_time=scan_time,
+        body=body,
+        account=account,
+        now=now,
+        runtime=runtime,
+    )
+    if mode == "today":
+        if isinstance(live_glance, Mapping):
+            return dict(live_glance)
+        runtime_map = dict(runtime) if isinstance(runtime, Mapping) else None
+        return build_promote_ab_glance(
+            runtime_map, data_dir=data_dir, line_n=line_n
+        )
+    if mode == "missing_day":
+        return _scan_log_promote_ab_quiet_glance(
+            "promote-ab day missing", line_n=line_n
+        )
+    if mode == "missing_clock":
+        return _scan_log_promote_ab_quiet_glance(
+            "promote-ab clock missing", line_n=line_n
+        )
+    runtime_map = dict(runtime) if isinstance(runtime, Mapping) else {}
+    if open_n is not None:
+        runtime_map["open_positions"] = open_n
+    return build_promote_ab_glance(
+        runtime_map or None,
+        as_of=as_of,
+        data_dir=None,
+        window_stats=stats if isinstance(stats, dict) else {},
+        open_positions=open_n,
+        line_n=line_n,
+    )
+
+
+def build_scan_log_calm_streak_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    runtime: object = None,
+    now: Optional[datetime] = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Calm glance for a scan-log UTC day — that scan's Window A sample.
+
+    Calm days stay the live paused streak (``paper_calm.json`` has no
+    as-of meter). Window A bits on that strip must still follow that day's
+    fills, not today's ``A 95/10``. Today's UTC scan-log keeps the live
+    glance. A missing day or clock speaks missing. Display only.
+    """
+    mode, _when, as_of, stats, _open_n = _scan_log_window_a_as_of(
+        data_dir,
+        day,
+        scan_time=scan_time,
+        body=body,
+        account=account,
+        now=now,
+        runtime=runtime,
+    )
+    if mode == "today":
+        if isinstance(live_glance, Mapping):
+            return dict(live_glance)
+        runtime_map = dict(runtime) if isinstance(runtime, Mapping) else None
+        return build_calm_streak_glance(
+            runtime_map, data_dir=data_dir, line_n=line_n
+        )
+    if mode == "missing_day":
+        return _scan_log_calm_streak_quiet_glance(
+            "calm day missing", line_n=line_n
+        )
+    if mode == "missing_clock":
+        return _scan_log_calm_streak_quiet_glance(
+            "calm clock missing", line_n=line_n
+        )
+    runtime_map = dict(runtime) if isinstance(runtime, Mapping) else {
+        "calm_streak_days": 0,
+        "calm_required_days": 30,
+        "promote_experiment_strategy": False,
+    }
+    return build_calm_streak_glance(
+        runtime_map,
+        as_of=as_of,
+        data_dir=None,
+        window_stats=stats if isinstance(stats, dict) else {},
+        line_n=line_n,
+    )
+
+
 def scan_log_archive_scan_stamp(
     *,
     scan_time: object = None,

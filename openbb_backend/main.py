@@ -49,6 +49,8 @@ from openbb_backend.desk import (
     build_scan_log_crypto_policy_glance,
     build_scan_log_concentration_glance,
     build_scan_log_listed_fund_overlap_glance,
+    build_scan_log_promote_ab_glance,
+    build_scan_log_calm_streak_glance,
     attach_concentration_funds_lean,
     build_scan_log_book_posture_glance,
     build_scan_log_book_risk_glance,
@@ -1460,6 +1462,25 @@ def desk_scan_log(request: Request, day: str):
         snap.get("listed_fund_overlap_glance")
         if isinstance(snap.get("listed_fund_overlap_glance"), dict)
         else None,
+    )
+    # Live Window A sample must not stamp a Friday archive after later fills.
+    snap["promote_ab_glance"] = build_scan_log_promote_ab_glance(
+        DATA_DIR,
+        day,
+        scan_time=scan_clock,
+        body=body,
+        account=account_id,
+        live_glance=snap.get("promote_ab_glance"),
+        runtime=snap.get("runtime"),
+    )
+    snap["calm_streak_glance"] = build_scan_log_calm_streak_glance(
+        DATA_DIR,
+        day,
+        scan_time=scan_clock,
+        body=body,
+        account=account_id,
+        live_glance=snap.get("calm_streak_glance"),
+        runtime=snap.get("runtime"),
     )
     # Live latest scan must not keep debate / LAYA / improve / soft-allow
     # clash silent beside a Friday archive that is already 2d stale.

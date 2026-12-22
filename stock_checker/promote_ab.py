@@ -10358,8 +10358,13 @@ def window_stats_from_data_dir(
     data_dir: Path | str | None,
     *,
     promote_on: bool = False,
+    end: datetime | None = None,
 ) -> dict[str, Any] | None:
-    """Summarize active window fills from ``data/trades.jsonl``, or None."""
+    """Summarize active window fills from ``data/trades.jsonl``, or None.
+
+    ``end`` keeps fills at or before that clock so a scan-log day cannot
+    inherit later Window A sample. Live callers omit ``end``.
+    """
     if data_dir is None:
         return None
     root = Path(data_dir)
@@ -10367,7 +10372,7 @@ def window_stats_from_data_dir(
     if not trades:
         return None
     start = active_window_start_utc(promote_on=promote_on)
-    return summarize_window_trades(trades, start=start)
+    return summarize_window_trades(trades, start=start, end=end)
 
 
 def format_window_stats_bit(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -12,7 +13,10 @@ from openbb_backend.desk import (
     _clip_promote_ab_line,
     _coerce_honesty_name_cap,
     _coerce_promote_ab_line_chars,
+    build_calm_streak_glance,
     build_promote_ab_glance,
+    build_scan_log_calm_streak_glance,
+    build_scan_log_promote_ab_glance,
     cap_honesty_fold_names,
     promote_honesty_fold_meta,
 )
@@ -28,6 +32,7 @@ from stock_checker.promote_ab import (
     window_a_sleeve_mix,
     window_b_readiness,
     window_session_as_of,
+    window_stats_from_data_dir,
 )
 
 
@@ -15930,3 +15935,221 @@ def test_window_a_exit_euro_size_speaks_fat_thin() -> None:
     assert "A exits € size clash net" not in glance_cancel["honesty_line"]
     assert "A exits € size clash keep" not in glance_cancel["summary_line"]
     assert "ready for B" in glance_cancel["summary_line"]
+
+
+_SCAN_LOG_NOW = datetime(2026, 12, 22, 1, 0, 0, tzinfo=timezone.utc)
+_SCAN_LOG_RUNTIME = {
+    "promote_experiment_strategy": False,
+    "max_positions": 5,
+    "min_hold_hours": 24.0,
+    "fee_preset": "revolut_standard",
+    "regime_gate": True,
+    "rs_gate": True,
+    "breadth_gate": True,
+    "ai_mode": "off",
+    "ai_multi_role": True,
+    "scan_interval_min": 15,
+    "trade_interval_min": 5,
+    "calm_streak_days": 0,
+    "calm_required_days": 30,
+    "calm_ready": False,
+    "calm_detail": "promote filter off — streak paused",
+}
+
+
+def _write_dec16_window_a_book(root: Path) -> None:
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-08-13 06:24:32",
+            "symbol": "AAPL",
+            "quantity": 10,
+            "price": 100.0,
+            "commission": 1.0,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-09-01 15:00:00",
+            "symbol": "AAPL",
+            "quantity": 10,
+            "price": 110.0,
+            "commission": 1.0,
+            "profit_loss": 98.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 44028.73,
+            "commission": 16.89,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 45000.0,
+            "commission": 17.75,
+            "profit_loss": 129.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-19 01:15:20",
+            "symbol": "ETH-USD",
+            "quantity": 4.39,
+            "price": 1546.25,
+            "commission": 16.97,
+        },
+    ]
+    (root / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_window_stats_from_data_dir_end_excludes_later_fills(
+    tmp_path: Path,
+) -> None:
+    _write_dec16_window_a_book(tmp_path)
+    live = window_stats_from_data_dir(tmp_path)
+    asof = window_stats_from_data_dir(
+        tmp_path, end=datetime(2026, 12, 16, 23, 46, 39, tzinfo=timezone.utc)
+    )
+    assert live is not None and asof is not None
+    assert live["trades"] == 5
+    assert asof["trades"] == 3
+    assert live["sells"] == 2
+    assert asof["sells"] == 1
+    assert str(asof.get("last_sell") or "").startswith("2026-09-01")
+    assert str(live.get("last_sell") or "").startswith("2026-12-19")
+
+
+def test_scan_log_promote_ab_uses_that_scan_sample_not_live(
+    tmp_path: Path,
+) -> None:
+    """A 16 Dec archive must not inherit later Window A fills or span."""
+    _write_dec16_window_a_book(tmp_path)
+    live_stats = window_stats_from_data_dir(tmp_path)
+    live = build_promote_ab_glance(
+        _SCAN_LOG_RUNTIME,
+        data_dir=tmp_path,
+        window_stats=live_stats,
+        open_positions=1,
+        as_of=date(2026, 12, 22),
+    )
+    day = build_scan_log_promote_ab_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        runtime=_SCAN_LOG_RUNTIME,
+        now=_SCAN_LOG_NOW,
+    )
+    assert live["sample_fills"] == 5
+    assert live["sample_sells"] == 2
+    assert live["trading_days"] == promote_ab_snapshot(
+        False, as_of=date(2026, 12, 22)
+    )["trading_days"]
+    assert day["sample_fills"] == 3
+    assert day["sample_sells"] == 1
+    assert day["trading_days"] == promote_ab_snapshot(
+        False, as_of=date(2026, 12, 16)
+    )["trading_days"]
+    assert day["trading_days"] < live["trading_days"]
+    blob = f"{day.get('summary_line') or ''} {day.get('line') or ''}"
+    assert "5/10 fills" not in blob
+    assert "3/10 fills" in blob or day["sample_fills"] == 3
+    live_blob = f"{live.get('summary_line') or ''} {live.get('line') or ''}"
+    assert "2026-12-18" in live_blob or "2026-12-19" in live_blob
+    assert "2026-12-18" not in blob
+    assert "2026-12-19" not in blob
+
+
+def test_scan_log_promote_ab_keeps_live_glance_on_today(tmp_path: Path) -> None:
+    live = {
+        "ready": True,
+        "tone": "ok",
+        "line": "Window A · promote off · 95/10 days · 67/10 fills",
+        "summary_line": "Window A · promote off · 95/10 days · 67/10 fills",
+        "sample_fills": 67,
+        "trading_days": 95,
+    }
+    got = build_scan_log_promote_ab_glance(
+        tmp_path,
+        "2026-12-22",
+        scan_time="2026-12-22T03:28:31Z",
+        live_glance=live,
+        runtime=_SCAN_LOG_RUNTIME,
+        now=_SCAN_LOG_NOW,
+    )
+    assert got["sample_fills"] == 67
+    assert got["line"] == live["line"]
+
+
+def test_scan_log_promote_ab_missing_clock_does_not_invent_live(
+    tmp_path: Path,
+) -> None:
+    _write_dec16_window_a_book(tmp_path)
+    live = build_promote_ab_glance(
+        _SCAN_LOG_RUNTIME, data_dir=tmp_path, open_positions=1
+    )
+    got = build_scan_log_promote_ab_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="no generated stamp",
+        live_glance=live,
+        runtime=_SCAN_LOG_RUNTIME,
+        now=_SCAN_LOG_NOW,
+    )
+    assert got["ready"] is True
+    assert "promote-ab clock missing" in str(got.get("line") or "")
+    assert "67/10" not in str(got.get("line") or "")
+    assert live["sample_fills"] == 5
+    missing_day = build_scan_log_promote_ab_glance(
+        tmp_path,
+        True,
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        runtime=_SCAN_LOG_RUNTIME,
+        now=_SCAN_LOG_NOW,
+    )
+    assert "promote-ab day missing" in str(missing_day.get("line") or "")
+
+
+def test_scan_log_calm_uses_that_scan_window_a_not_live(tmp_path: Path) -> None:
+    """Calm strip Window A bits follow that day's fills, not today's sample."""
+    _write_dec16_window_a_book(tmp_path)
+    live_stats = window_stats_from_data_dir(tmp_path)
+    live = build_calm_streak_glance(
+        _SCAN_LOG_RUNTIME,
+        data_dir=tmp_path,
+        window_stats=live_stats,
+        as_of=date(2026, 12, 22),
+    )
+    day = build_scan_log_calm_streak_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        runtime=_SCAN_LOG_RUNTIME,
+        now=_SCAN_LOG_NOW,
+    )
+    assert live["window_a_fills"] == 5
+    assert day["window_a_fills"] == 3
+    assert day["window_a_days"] == promote_ab_snapshot(
+        False, as_of=date(2026, 12, 16)
+    )["trading_days"]
+    assert "5/10" not in str(day.get("line") or "")
+    missing = build_scan_log_calm_streak_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="",
+        live_glance=live,
+        runtime=_SCAN_LOG_RUNTIME,
+        now=_SCAN_LOG_NOW,
+    )
+    assert "calm clock missing" in str(missing.get("line") or "")
+    assert "A " not in str(missing.get("line") or "")
