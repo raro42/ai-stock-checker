@@ -98,7 +98,7 @@ Paper state lives in `./data/` (gitignored). Friends’ short path: [`FRIENDS.md
 | Scan / trade | 15m / 5m |
 | Min hold | **24h** (Ops; floor still ≥4h — we are not day-trading for sport) |
 | Max positions | **5** (Ops; less book = less fee theater) |
-| Book marks | Trader summary, 30% name cap, and rebalance sizer use the latest scan sleeve prices (fill cost only when that scan has no print; cost stays named beside scan equity) |
+| Book marks | Trader summary, 30% name cap, and rebalance sizer use the latest scan sleeve prices (fill cost only when that scan has no print; cost stays named beside scan equity). The positions table stays on live Yahoo/Binance marks and labels that total; the summary names scan marks and speaks the live total when the two clocks disagree |
 | Regime / RS gates | **on** by default — toggle on Ops if you enjoy buying weakness |
 | AI mode | `off` by default (rules-only). Set `AI_MODE=validate` + Ollama (`gemma4:latest` house instruct default; or `qwen3.5:9b`) / cloud — see [MODELS.md](MODELS.md). Never default to coder models for trade decisions. |
 

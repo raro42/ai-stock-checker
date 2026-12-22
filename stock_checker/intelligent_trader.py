@@ -279,6 +279,30 @@ def scan_mark_prices(results: object) -> Dict[str, float]:
     return prices
 
 
+def scan_equity_summary_line(
+    *,
+    marked: bool,
+    portfolio_value: float,
+    cost_equity: float,
+    live_equity: object = None,
+) -> str:
+    """Name scan vs live clocks so one cycle cannot print two unlabeled totals."""
+    if marked:
+        line = (
+            f"   Total Value (scan marks): €{float(portfolio_value):,.2f} · "
+            f"cost €{float(cost_equity):,.2f}"
+        )
+    else:
+        line = f"   Total Value: €{float(portfolio_value):,.2f}"
+    if (
+        _finite_signed(live_equity)
+        and float(live_equity) >= 0.0
+        and abs(float(live_equity) - float(portfolio_value)) >= 0.01
+    ):
+        line += f" · live €{float(live_equity):,.2f}"
+    return line
+
+
 class IntelligentTrader:
     """
     Autonomous trading system with continuous market analysis.
@@ -366,6 +390,7 @@ class IntelligentTrader:
         self._breadth_enabled = breadth_gate_enabled()
         self._scan_pulse: dict = {}
         self._last_scan_results: dict = {}
+        self._last_live_book_equity: float | None = None
         self._spy_closes: List[float] = []
         self._btc_closes: List[float] = []
         self.promote_experiment_strategy = False
@@ -1244,10 +1269,13 @@ class IntelligentTrader:
         total_position_value = 0.0
         current_time = time.time()
         api_urls = []  # Collect URLs for reference section
+        expected_n = 0
+        printed_n = 0
 
         # Usable qty·avg only — bool/gap junk must not invent console rows
         # or waste mark fetches (book-cap / exit-path peer).
         for symbol in self.portfolio.usable_open_symbols():
+            expected_n += 1
             try:
                 quantity = self.portfolio.holdings[symbol]
                 avg_buy = self.portfolio.avg_buy_price[symbol]
@@ -1290,14 +1318,19 @@ class IntelligentTrader:
                 emoji = "🟢" if profit_pct >= 0 else "🔴"
                 print(f"{emoji} {symbol:<10} {quantity:<10.2f} €{avg_buy:<11.2f} €{current_price:<11.2f} "
                       f"€{profit_loss:>8.2f} {profit_pct:>7.2f}% {hold_time:<15} €{position_value:>10.2f}")
+                printed_n += 1
 
             except Exception as e:
                 print(f"⚠️  {symbol:<10} Error: {safe_exc_text(e, limit=40)}")
 
+        live_total = float(total_position_value) + float(self.portfolio.cash)
+        # Incomplete live tape must not look like a quieter full book.
+        self._last_live_book_equity = live_total if printed_n == expected_n else None
+
         print(f"{'-'*90}")
         print(f"{'TOTAL POSITIONS VALUE:':<75} €{total_position_value:>12,.2f}")
         print(f"{'CASH:':<75} €{self.portfolio.cash:>12,.2f}")
-        print(f"{'PORTFOLIO TOTAL:':<75} €{total_position_value + self.portfolio.cash:>12,.2f}")
+        print(f"{'PORTFOLIO TOTAL (live marks):':<75} €{live_total:>12,.2f}")
         print(f"{'='*90}")
 
         # API Reference section
@@ -2184,13 +2217,14 @@ class IntelligentTrader:
             print(f"   Version: {__version__}")
             print(f"   Cash: €{self.portfolio.cash:,.2f}")
             print(f"   Holdings: {open_n} positions")
-            if marked:
-                print(
-                    f"   Total Value: €{portfolio_value:,.2f} · "
-                    f"cost €{cost_equity:,.2f}"
+            print(
+                scan_equity_summary_line(
+                    marked=marked,
+                    portfolio_value=portfolio_value,
+                    cost_equity=cost_equity,
+                    live_equity=getattr(self, "_last_live_book_equity", None),
                 )
-            else:
-                print(f"   Total Value: €{portfolio_value:,.2f}")
+            )
             print(f"   Return: {total_return:+.2f}%")
             print(f"   Total Fees Paid: €{self.portfolio.total_fees_paid:,.2f}")
             print(f"   Total Trades: {len(self.portfolio.transactions)}")

@@ -5,7 +5,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from stock_checker.intelligent_trader import IntelligentTrader, scan_mark_prices
+from stock_checker.intelligent_trader import (
+    IntelligentTrader,
+    scan_equity_summary_line,
+    scan_mark_prices,
+)
 from stock_checker.portfolio import Portfolio
 
 
@@ -96,3 +100,38 @@ def test_concentration_uses_scan_mark_equity_not_cost() -> None:
     t._last_scan_results = {}
     ok_cost, _ = t._concentration_ok(notional=2_900.0)
     assert ok_cost is True
+
+
+def test_scan_equity_summary_names_live_clock_when_totals_differ() -> None:
+    """xang1234 speak-both-sides: live tape ≠ scan last must not share one unlabeled total."""
+    line = scan_equity_summary_line(
+        marked=True,
+        portfolio_value=100_454.39,
+        cost_equity=100_298.20,
+        live_equity=100_412.73,
+    )
+    assert "Total Value (scan marks): €100,454.39" in line
+    assert "cost €100,298.20" in line
+    assert "live €100,412.73" in line
+
+
+def test_scan_equity_summary_hides_live_when_clocks_agree() -> None:
+    line = scan_equity_summary_line(
+        marked=True,
+        portfolio_value=100_454.39,
+        cost_equity=100_298.20,
+        live_equity=100_454.39,
+    )
+    assert "scan marks" in line
+    assert "live €" not in line
+
+
+def test_scan_equity_summary_refuses_bool_live_equity() -> None:
+    line = scan_equity_summary_line(
+        marked=True,
+        portfolio_value=9_500.0,
+        cost_equity=10_000.0,
+        live_equity=True,
+    )
+    assert "live €" not in line
+    assert "€1.00" not in line
