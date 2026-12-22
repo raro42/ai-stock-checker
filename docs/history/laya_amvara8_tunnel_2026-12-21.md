@@ -4,8 +4,9 @@ GitHub [#7](https://github.com/raro42/ai-stock-checker/issues/7).
 
 ## Why LAYA was off
 
-The live paper desk runs on **amvara3** (`stock.zeitfenster.de`). There is no
-`amvara2` host in this setup.
+The live paper desk runs on **amvara3** (`stock.zeitfenster.de`). **amvara2**
+is a separate house host; the 2026-12-22 follow-up is
+[laya_amvara2_tunnel_2026-12-22.md](laya_amvara2_tunnel_2026-12-22.md).
 
 LAYA stayed off because:
 

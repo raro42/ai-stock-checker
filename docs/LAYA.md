@@ -6,8 +6,10 @@ and open-source [Laya](https://github.com/NandhaKishorM/laya) / [jev-trader](htt
 
 ## Why was LAYA off on the house desk? (GitHub #7)
 
-The live desk is **amvara3**, not amvara2. LAYA was off because `.env` had no
-`LAYA_BASE_URL` and `LAYA_ADVISORY` defaults off — same as GitHub #3.
+The live paper desk is **amvara3** (`stock.zeitfenster.de`). **amvara2**
+(`amvara2.amvara.de`) is a separate house host. LAYA was off on the live desk
+because `.env` had no `LAYA_BASE_URL` and `LAYA_ADVISORY` defaults off — same
+as GitHub #3.
 
 **Yes, we can use remote LAYA on amvara8.** That host already runs ollaya on
 `127.0.0.1:11435` with `POST /v1/systemone`. Tunnel it like Ollama
@@ -17,6 +19,13 @@ The live desk is **amvara3**, not amvara2. LAYA was off because `.env` had no
 only — not harm-intent or catalog fine-tunes. Advisory stays fail-open and is
 **not** a buy gate. See
 [docs/history/laya_amvara8_tunnel_2026-12-21.md](history/laya_amvara8_tunnel_2026-12-21.md).
+
+**Yes, amvara2 can use the same tunnel.** Any Linux Docker desk that can SSH
+to amvara8 runs the same installer. Do not open amvara8 `:11435` on the public
+NIC. amvara3 cannot flip LAYA on amvara2 from here: amvara2 SSH is `:60022`,
+and this host has no login. Run the installer on amvara2 after that host has a
+root `Host amvara8` that can curl `127.0.0.1:11435`. See
+[docs/history/laya_amvara2_tunnel_2026-12-22.md](history/laya_amvara2_tunnel_2026-12-22.md).
 
 **Yes, we already use Ollama from amvara8** via the existing docker0 `:11434`
 tunnel ([MODELS.md](../MODELS.md)).
@@ -82,7 +91,7 @@ LAYA_ADVISORY=1
 # LAYA_MODEL=systemone
 ```
 
-House amvara3 → amvara8 ollaya (after the SSH tunnel):
+House amvara3 or amvara2 → amvara8 ollaya (after the SSH tunnel on that host):
 
 ```bash
 LAYA_BASE_URL=http://host.docker.internal:11435

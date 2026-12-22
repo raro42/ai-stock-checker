@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Install a durable SSH tunnel: amvara8 Ollama → local docker0 :11434
 # (e.g. 172.17.0.1:11434) so containers reach host.docker.internal.
-# For hosts without local Ollama (e.g. amvara3 paper desk).
+# For Linux Docker desks without local Ollama (amvara3 paper desk, or amvara2).
 # Requires: ssh Host "amvara8" that can reach the Ollama box (root SSH config is fine).
+# Do not bind 0.0.0.0 on the desk host.
 # Host healthcheck/watchdog probe docker0 via stock_checker.ollama_endpoint.
 set -euo pipefail
 
@@ -25,7 +26,7 @@ else
 fi
 
 if [[ "$(uname -s)" != "Linux" ]]; then
-  echo "This tunnel installer is for the Linux desk host (amvara3)."
+  echo "This tunnel installer is for a Linux Docker desk host (amvara3 or amvara2)."
   exit 1
 fi
 if [[ "$(id -u)" -ne 0 ]]; then

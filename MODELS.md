@@ -63,6 +63,7 @@ OLLAMA_AUTOSEARCH_MODEL=gemma4:latest
 
 amvara3 has no GPU Ollama. amvara8 does. Public `:11434` is firewalled.
 On amvara3, tunnel it over SSH (binds **docker0** `172.17.0.1:11434`, not loopback).
+amvara2 uses the same installer if a desk runs there.
 Compose keeps `OLLAMA_HOST=http://host.docker.internal:11434`. Host
 healthcheck/watchdog/autoresearch resolve via `python3 -m stock_checker.ollama_endpoint`
 (loopback → docker0). On fail they speak FinRobot classes
@@ -77,7 +78,7 @@ curl -sS -m 5 http://172.17.0.1:11434/api/tags | head -c 120
 See [docs/history/ollama_amvara8_tunnel_2026-11-18.md](docs/history/ollama_amvara8_tunnel_2026-11-18.md).
 
 Optional LAYA advisory uses the same host: amvara8 ollaya on loopback `:11435`,
-tunneled to docker0. See [docs/LAYA.md](docs/LAYA.md).
+tunneled to docker0 on amvara3 or amvara2. See [docs/LAYA.md](docs/LAYA.md).
 
 ### Picks (Ollama)
 

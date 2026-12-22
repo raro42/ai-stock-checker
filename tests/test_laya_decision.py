@@ -2592,7 +2592,20 @@ def test_laya_amvara8_tunnel_script_binds_docker_bridge() -> None:
     assert "docker0" in script
     assert "0.0.0.0" in script
     assert "laya:en" in script
+    assert "amvara2" in script
+    assert "Linux desk host (amvara3)" not in script
+    ollama = (root / "scripts" / "install_ollama_tunnel_amvara8.sh").read_text(
+        encoding="utf-8"
+    )
+    assert "amvara2" in ollama
+    assert "Linux desk host (amvara3)" not in ollama
     docs = (root / "docs" / "LAYA.md").read_text(encoding="utf-8")
     assert "GitHub #7" in docs
     assert "amvara8" in docs
+    assert "amvara2" in docs
     assert "not a buy gate" in docs.lower() or "not** a buy gate" in docs
+    note = (root / "docs" / "history" / "laya_amvara2_tunnel_2026-12-22.md").read_text(
+        encoding="utf-8"
+    )
+    assert "60022" in note
+    assert "install_laya_tunnel_amvara8.sh" in note

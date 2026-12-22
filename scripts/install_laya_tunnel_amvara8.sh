@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Install a durable SSH tunnel: amvara8 ollaya → local docker0 :11435
 # (e.g. 172.17.0.1:11435) so containers reach host.docker.internal.
-# For the Linux paper desk (amvara3). Public ollaya stays loopback on amvara8.
+# For any Linux Docker desk that can SSH to amvara8 (amvara3 live desk, or amvara2).
+# Public ollaya stays loopback on amvara8. Do not bind 0.0.0.0 on the desk host.
 # Requires: ssh Host "amvara8" that can curl 127.0.0.1:11435 there.
 set -euo pipefail
 
@@ -25,7 +26,7 @@ else
 fi
 
 if [[ "$(uname -s)" != "Linux" ]]; then
-  echo "This tunnel installer is for the Linux desk host (amvara3)."
+  echo "This tunnel installer is for a Linux Docker desk host (amvara3 or amvara2)."
   exit 1
 fi
 if [[ "$(id -u)" -ne 0 ]]; then
