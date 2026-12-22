@@ -3185,6 +3185,27 @@ def test_desk_overview_soft_allow_glance(tmp_path: Path, monkeypatch):
     from stock_checker.gate_audit import record_soft_allow
 
     record_soft_allow(tmp_path, "regime", "unknown — no SPY bars")
+    (tmp_path / "gate_soft_allows.json").write_text(
+        json.dumps(
+            {
+                "events": [
+                    {
+                        "at": "2026-09-08T11:00:00Z",
+                        "gate": "rs",
+                        "reason": "WBS RS unknown — allow",
+                    },
+                    {
+                        "at": datetime.now(timezone.utc).strftime(
+                            "%Y-%m-%dT%H:%M:%SZ"
+                        ),
+                        "gate": "regime",
+                        "reason": "unknown — no SPY bars",
+                    },
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
     monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
     monkeypatch.setenv("DESK_LIVE_MARKS", "0")
     from starlette.testclient import TestClient
@@ -3217,12 +3238,14 @@ def test_desk_overview_soft_allow_glance(tmp_path: Path, monkeypatch):
     arch = tmp_path / "archive"
     arch.mkdir(parents=True, exist_ok=True)
     (arch / f"opportunities_{day.replace('-', '')}_120000.txt").write_text(
-        "TOP NAMES\nBTC-USD\n", encoding="utf-8"
+        "Generated: 2026-09-08T12:00:00Z\nTOP NAMES\nBTC-USD\n", encoding="utf-8"
     )
     log_page = client.get(f"/desk/scan-log/{day}")
     assert log_page.status_code == 200
     assert "soft-allow-glance" in log_page.text
-    assert "no SPY bars" in log_page.text
+    assert "WBS RS unknown" in log_page.text
+    # Today's fail-open is after this 2026-09-08 archive clock.
+    assert "no SPY bars" not in log_page.text
     assert "pretrade-glance" in log_page.text
     assert "scan-log-pretrade-h" in log_page.text
     assert "book-risk-glance" in log_page.text

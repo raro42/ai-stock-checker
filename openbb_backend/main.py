@@ -51,6 +51,7 @@ from openbb_backend.desk import (
     build_scan_log_listed_fund_overlap_glance,
     build_scan_log_promote_ab_glance,
     build_scan_log_calm_streak_glance,
+    build_scan_log_soft_allow_glance,
     attach_concentration_funds_lean,
     build_scan_log_book_posture_glance,
     build_scan_log_book_risk_glance,
@@ -1501,6 +1502,17 @@ def desk_scan_log(request: Request, day: str):
     # clash silent beside a Friday archive that is already 2d stale.
     apply_scan_log_advisory_scan_clock(
         snap, DATA_DIR, scan_time=scan_clock, body=body
+    )
+    # Live cool/expired ring must not stamp a Friday archive that was
+    # still hours after that day's fail-open. Advisory rebind ages the
+    # live ring against live now; older logs rebuild that day's prefix.
+    snap["soft_allow_glance"] = build_scan_log_soft_allow_glance(
+        DATA_DIR,
+        day,
+        scan_time=scan_clock,
+        body=body,
+        live_glance=snap.get("soft_allow_glance"),
+        runtime=snap.get("runtime"),
     )
     # Live Policy honesty must not keep Hours quiet beside a Friday
     # all-cash warn, or name today's ATR coverage on an older archive.

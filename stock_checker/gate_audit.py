@@ -4423,6 +4423,29 @@ def load_soft_allows(data_dir: Path | str) -> list[dict[str, Any]]:
     return [e for e in events if isinstance(e, dict)]
 
 
+def soft_allows_as_of(
+    events: list[dict[str, Any]] | None,
+    when: datetime,
+) -> list[dict[str, Any]]:
+    """Oldest-first fail-opens at or before ``when``. Unstamped rows drop.
+
+    A later ANT/WBS fail-open must not stamp an older scan-log as that
+    day's ring. Missing ``at`` cannot be placed on the clock, so it
+    stays out of the as-of prefix. Display only.
+    """
+    clock = when if when.tzinfo is not None else when.replace(tzinfo=timezone.utc)
+    clock = clock.astimezone(timezone.utc)
+    out: list[dict[str, Any]] = []
+    for row in events or []:
+        if not isinstance(row, dict):
+            continue
+        stamp = parse_soft_allow_at(row.get("at"))
+        if stamp is None or stamp > clock:
+            continue
+        out.append(row)
+    return out
+
+
 def recent_soft_allows(
     data_dir: Path | str, *, limit: int = _DEFAULT_RECENT_SOFT_ALLOW_LIMIT
 ) -> list[dict[str, Any]]:

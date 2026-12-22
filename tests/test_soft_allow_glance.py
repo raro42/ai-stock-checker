@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from openbb_backend.desk import build_soft_allow_glance, soft_allow_lean_meta
+from openbb_backend.desk import (
+    build_scan_log_soft_allow_glance,
+    build_soft_allow_glance,
+    soft_allow_lean_meta,
+)
 from stock_checker.gate_audit import (
     soft_allow_last_lead_vs_config,
     soft_allow_last_lead_vs_config_freshness,
@@ -13,6 +18,7 @@ from stock_checker.gate_audit import (
     soft_allow_last_vs_lead_freshness,
     soft_allow_lead_vs_config,
     soft_allow_lead_vs_config_freshness,
+    soft_allows_as_of,
 )
 
 
@@ -4611,3 +4617,146 @@ def test_soft_allow_lean_fold_in_templates_css_charts() -> None:
     assert "soft_lean" in charts
     assert "soft-allow-lean" in charts
     assert "line_core" in charts
+
+
+def _write_soft_allow_ring(root: Path, events: list[dict]) -> None:
+    (root / "gate_soft_allows.json").write_text(
+        json.dumps({"events": events}),
+        encoding="utf-8",
+    )
+
+
+def test_soft_allows_as_of_drops_later_and_unstamped() -> None:
+    when = datetime(2026, 12, 16, 23, 46, 39, tzinfo=timezone.utc)
+    rows = soft_allows_as_of(
+        [
+            {"at": "2026-12-16T20:41:49Z", "gate": "rs", "reason": "ANT"},
+            {"at": "2026-12-19T01:15:20Z", "gate": "earnings", "reason": "later"},
+            {"gate": "rs", "reason": "no stamp"},
+        ],
+        when,
+    )
+    assert [r["reason"] for r in rows] == ["ANT"]
+
+
+def test_scan_log_soft_allow_uses_that_scan_clock_not_live_cool(
+    tmp_path: Path,
+) -> None:
+    """A 16 Dec archive must not inherit today's cool expired ring."""
+    _write_soft_allow_ring(
+        tmp_path,
+        [
+            {
+                "at": "2026-12-16T20:41:49Z",
+                "gate": "rs",
+                "reason": "ANT RS unknown — short history — allow",
+            },
+            {
+                "at": "2026-12-16T20:41:49Z",
+                "gate": "earnings",
+                "reason": "ANT: malformed Yahoo earnings · fail-open",
+            },
+        ],
+    )
+    live_now = datetime(2026, 12, 22, 9, 0, tzinfo=timezone.utc)
+    live = build_soft_allow_glance(
+        [
+            {
+                "at": "2026-12-16T20:41:49Z",
+                "gate": "rs",
+                "reason": "ANT RS unknown — short history — allow",
+            }
+        ],
+        now=live_now,
+    )
+    assert live["ready"] is True
+    assert live["severity"] == "cool"
+    assert "expired" in str(live.get("line") or "")
+    day = build_scan_log_soft_allow_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=live_now,
+    )
+    assert day["ready"] is True
+    assert day["severity"] == "hot"
+    assert "fresh" in str(day.get("line") or "")
+    assert "cool" not in str(day.get("line") or "")
+    assert "expired" not in str(day.get("line") or "")
+
+
+def test_scan_log_soft_allow_today_keeps_live(tmp_path: Path) -> None:
+    live = {
+        "ready": True,
+        "tone": "flat",
+        "line": "cool · rs leads · expired",
+        "severity": "cool",
+    }
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    got = build_scan_log_soft_allow_glance(
+        tmp_path,
+        today,
+        scan_time=f"{today}T12:00:00Z",
+        live_glance=live,
+    )
+    assert got == live
+
+
+def test_scan_log_soft_allow_missing_clock_does_not_invent_live(
+    tmp_path: Path,
+) -> None:
+    live = build_soft_allow_glance(
+        [
+            {
+                "at": "2026-12-16T20:41:49Z",
+                "gate": "rs",
+                "reason": "ANT RS unknown — short history — allow",
+            }
+        ],
+        now=datetime(2026, 12, 22, 9, 0, tzinfo=timezone.utc),
+    )
+    got = build_scan_log_soft_allow_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="no generated stamp",
+        live_glance=live,
+        now=datetime(2026, 12, 22, 9, 0, tzinfo=timezone.utc),
+    )
+    assert got["ready"] is True
+    assert "soft-allow clock missing" in str(got.get("line") or "")
+    assert "cool" not in str(got.get("line") or "")
+    missing_day = build_scan_log_soft_allow_glance(
+        tmp_path,
+        True,  # type: ignore[arg-type]
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=datetime(2026, 12, 22, 9, 0, tzinfo=timezone.utc),
+    )
+    assert "soft-allow day missing" in str(missing_day.get("line") or "")
+
+
+def test_scan_log_soft_allow_rolled_ring_does_not_invent_empty(
+    tmp_path: Path,
+) -> None:
+    """A full ring that starts after the scan cannot claim a quiet empty day."""
+    events = [
+        {
+            "at": f"2026-12-20T12:{minute:02d}:00Z",
+            "gate": "rs",
+            "reason": "later",
+        }
+        for minute in range(40)
+    ]
+    _write_soft_allow_ring(tmp_path, events)
+    live = build_soft_allow_glance(events[-1:], now=datetime(2026, 12, 22, tzinfo=timezone.utc))
+    got = build_scan_log_soft_allow_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=datetime(2026, 12, 22, 9, 0, tzinfo=timezone.utc),
+    )
+    assert "soft-allow ring missing" in str(got.get("line") or "")
+    assert "cool" not in str(got.get("line") or "")

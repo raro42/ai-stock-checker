@@ -71,7 +71,13 @@
   "Suggested next-buy € beside the day archive — display only; not a gate."
 ) }}
 
-{{ soft_allow_glance(snap) }}
+{{ soft_allow_glance(
+  snap,
+  "scan-log-soft-allow-h",
+  "/desk/ops#soft-h",
+  "Ops memory →",
+  "Fail-open memory as of this day's scan — older logs do not inherit today's cool expired ring. Not a gate."
+) }}
 
 {{ entry_gates_glance(
   snap,

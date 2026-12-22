@@ -31964,6 +31964,129 @@ def build_scan_log_calm_streak_glance(
     )
 
 
+def _scan_log_soft_allow_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log soft-allow strip — missing day/clock/ring, not today's cool."""
+    glance = dict(build_soft_allow_glance(None))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["line"] = line
+    glance["line_core"] = line
+    glance["soft_lean"] = ""
+    glance["soft_lean_warn"] = False
+    glance["count"] = 0
+    glance["fresh_count"] = 0
+    glance["aging_count"] = 0
+    glance["expired_count"] = 0
+    glance["severity"] = ""
+    return glance
+
+
+def build_scan_log_soft_allow_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    live_glance: object = None,
+    runtime: object = None,
+    now: Optional[datetime] = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Soft-allow glance for a scan-log UTC day — that scan's ring, not today's.
+
+    A Friday log viewed later must not inherit today's ``cool · expired``
+    when that Friday's 23:46 scan was only hours after a fail-open.
+    Today's UTC scan-log keeps the live glance. Older days rebuild the
+    newest-12 ring from ``gate_soft_allows.json`` events at or before
+    that archive clock, and age those rows against that clock. A missing
+    day or clock speaks missing. A full ring whose oldest stamp is after
+    the scan speaks ``soft-allow ring missing`` instead of inventing
+    today's cool strip. Display only; not a gate.
+    """
+    from stock_checker.gate_audit import (
+        SOFT_ALLOW_CAP,
+        load_soft_allows,
+        parse_soft_allow_at,
+        soft_allow_path,
+        soft_allows_as_of,
+    )
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.risk_halts import utc_day_key
+
+    if isinstance(day, bool):
+        return _scan_log_soft_allow_quiet_glance(
+            "soft-allow day missing", line_n=line_n
+        )
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_soft_allow_quiet_glance(
+            "soft-allow day missing", line_n=line_n
+        )
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping):
+            return dict(live_glance)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_soft_allow_quiet_glance(
+            "soft-allow clock missing", line_n=line_n
+        )
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    root = Path(data_dir)
+    path = soft_allow_path(root)
+    if not path.is_file():
+        return _scan_log_soft_allow_quiet_glance(
+            "soft-allow ring missing", line_n=line_n
+        )
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return _scan_log_soft_allow_quiet_glance(
+            "soft-allow ring missing", line_n=line_n
+        )
+    events_raw = raw.get("events") if isinstance(raw, dict) else None
+    if not isinstance(events_raw, list):
+        return _scan_log_soft_allow_quiet_glance(
+            "soft-allow ring missing", line_n=line_n
+        )
+    events = load_soft_allows(root)
+    as_of = soft_allows_as_of(events, when)
+    if not as_of and len(events) >= SOFT_ALLOW_CAP:
+        oldest = None
+        for row in events:
+            stamp = parse_soft_allow_at(row.get("at"))
+            if stamp is None:
+                continue
+            oldest = stamp if oldest is None else min(oldest, stamp)
+        if oldest is not None and oldest > when:
+            return _scan_log_soft_allow_quiet_glance(
+                "soft-allow ring missing", line_n=line_n
+            )
+    runtime_map = dict(runtime) if isinstance(runtime, Mapping) else {}
+    interval = _coerce_scan_interval_min_to_sec(
+        runtime_map.get("scan_interval_min")
+    )
+    laya_tone, debate_tone = memory_advisory_clock_tones(
+        root, now=clock, scan_interval_sec=interval
+    )
+    newest = list(reversed(as_of[-12:])) if as_of else []
+    stamp = scan_log_archive_scan_stamp(scan_time=scan_time, body=body)
+    return build_soft_allow_glance(
+        newest or None,
+        now=when,
+        scan_time=stamp or None,
+        scan_interval_sec=interval,
+        laya_freshness=laya_tone,
+        debate_freshness=debate_tone,
+        runtime=runtime_map or None,
+    )
+
+
 def scan_log_archive_scan_stamp(
     *,
     scan_time: object = None,
