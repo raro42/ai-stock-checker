@@ -570,6 +570,62 @@ def test_chart_book_risk_readable_cash_still_speaks_pct(tmp_path: Path):
     assert risk.get("mix_bit") == "eq €1,000 · 100% / cr €0 · 0%"
 
 
+def test_chart_book_risk_uses_scan_mark_not_avg_cost(tmp_path: Path):
+    """Charts Book risk / Conc must follow scan MTM, not a quieter cost basis."""
+    from openbb_backend.charts import (
+        _book_risk_report_from_portfolio,
+        _concentration_glance_from_portfolio,
+        _next_buy_glance_from_portfolio,
+    )
+
+    portfolio = {
+        "cash": 10_000.0,
+        "holdings": {"AAPL": 10},
+        "avg_buy_price": {"AAPL": 100.0},
+    }
+    (tmp_path / "trader_config.json").write_text(json.dumps({"max_positions": 5}))
+    (tmp_path / "archive").mkdir()
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "recommendations": [
+                    {"symbol": "AAPL", "price": 150.0, "score": 40}
+                ]
+            }
+        )
+    )
+    risk = _book_risk_report_from_portfolio(tmp_path, portfolio)
+    assert risk.get("largest_symbol") == "AAPL"
+    assert risk.get("largest_eur") == 1500.0
+    assert risk.get("equity_eur") == 1500.0
+    assert risk.get("book_eur") == 11500.0
+    conc = _concentration_glance_from_portfolio(tmp_path, portfolio)
+    assert conc.get("largest_eur") == 1500.0
+    next_buy = _next_buy_glance_from_portfolio(tmp_path, portfolio)
+    # 10% of €10,000 cash; marked equity must not fall back to €11,000 cost.
+    assert float(next_buy.get("eur") or 0) == 1000.0
+
+
+def test_chart_book_risk_refuses_bool_scan_mark(tmp_path: Path):
+    """Bool scan price must not invent True→€1 into Charts Book risk."""
+    from openbb_backend.charts import _book_risk_report_from_portfolio
+
+    portfolio = {
+        "cash": 10_000.0,
+        "holdings": {"AAPL": 10},
+        "avg_buy_price": {"AAPL": 100.0},
+    }
+    (tmp_path / "trader_config.json").write_text(json.dumps({"max_positions": 5}))
+    (tmp_path / "archive").mkdir()
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps({"recommendations": [{"symbol": "AAPL", "price": True}]})
+    )
+    risk = _book_risk_report_from_portfolio(tmp_path, portfolio)
+    assert risk.get("largest_eur") == 1000.0
+    assert risk.get("equity_eur") == 1000.0
+    assert risk.get("book_eur") == 11000.0
+
+
 def test_chart_next_buy_refuses_bool_avg_as_open_slot(tmp_path: Path):
     """Readable cash + bool avg must not invent an open slot / €0 cost lot."""
     from openbb_backend.charts import _next_buy_glance_from_portfolio

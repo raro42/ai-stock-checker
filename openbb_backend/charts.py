@@ -3947,8 +3947,27 @@ def _scan_breadth_history_rows(data_dir: Path) -> list[dict[str, Any]]:
         data_dir, clip_breadth_glance_history(kept)
     )
 
+def _chart_scan_marks(data_dir: Path) -> dict[str, float]:
+    """Latest scan sleeve prices for Charts book glances (no live Yahoo)."""
+    from openbb_backend.desk import _prices_from_scan
+
+    opp, _pin = _load_opportunities(data_dir)
+    return _prices_from_scan(opp if isinstance(opp, dict) else {})
+
+
+def _chart_lot_mark(sym: object, avg_px: float, marks: dict[str, float]) -> float:
+    """Scan mark when readable; otherwise fill cost. Bool/gap scan ≠ €1."""
+    from openbb_backend.desk import _coerce_desk_mark
+
+    key = str(sym)
+    mark = _coerce_desk_mark(marks.get(key) if isinstance(marks, dict) else None)
+    if mark is None and isinstance(marks, dict):
+        mark = _coerce_desk_mark(marks.get(key.upper()))
+    return float(mark) if mark is not None else float(avg_px)
+
+
 def _book_risk_glance_from_portfolio(data_dir: Path, portfolio: dict[str, Any]) -> dict[str, Any]:
-    """Slots/posture glance from cost marks (display only; Book has full strip)."""
+    """Slots/posture glance from scan marks (display only; Book has full strip)."""
     from openbb_backend.desk import build_book_risk_glance
 
     return build_book_risk_glance(_book_risk_report_from_portfolio(data_dir, portfolio))
@@ -3984,7 +4003,7 @@ def _ledger_health_from_data(data_dir: Path) -> dict[str, Any]:
 def _concentration_glance_from_portfolio(
     data_dir: Path, portfolio: dict[str, Any]
 ) -> dict[str, Any]:
-    """Largest-name vs 30% entry cap from cost marks (display only)."""
+    """Largest-name vs 30% entry cap from scan marks (display only)."""
     from openbb_backend.desk import build_concentration_glance
 
     return build_concentration_glance(
@@ -4043,7 +4062,11 @@ def _listed_fund_overlap_glance_from_portfolio(
 def _book_risk_report_from_portfolio(
     data_dir: Path, portfolio: dict[str, Any]
 ) -> dict[str, Any]:
-    """Shared book_risk_report from cost marks (display only)."""
+    """Shared book_risk_report from scan marks, cost fallback (display only).
+
+    Allocation already speaks snapshot MTM. Cost-only Book risk / Conc
+    invented a quieter largest € beside that pie (xang1234 claim honesty).
+    """
     from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
     from stock_checker.risk_halts import book_risk_report
     from stock_checker.trader_config import load_trader_config
@@ -4054,8 +4077,9 @@ def _book_risk_report_from_portfolio(
     cash = _curve_cash(portfolio.get("cash"))
     holdings_raw = portfolio.get("holdings") or {}
     avg = portfolio.get("avg_buy_price") or {}
+    marks = _chart_scan_marks(data_dir)
     rows: list[dict[str, Any]] = []
-    cost = 0.0
+    marked = 0.0
     if isinstance(holdings_raw, dict):
         for sym, qty in holdings_raw.items():
             if not long_only_quantity_ok(qty):
@@ -4064,9 +4088,9 @@ def _book_risk_report_from_portfolio(
             if not fill_price_ok(px_raw):
                 continue
             q = float(qty)
-            px = float(px_raw)  # type: ignore[arg-type]
+            px = _chart_lot_mark(sym, float(px_raw), marks)  # type: ignore[arg-type]
             mv = q * px
-            cost += mv
+            marked += mv
             rows.append({"symbol": str(sym), "market_value": mv})
     cfg = load_trader_config(data_dir)
     # Pass slots via refuse helper — int(True)→1 must not invent a 1-slot book.
@@ -4077,7 +4101,7 @@ def _book_risk_report_from_portfolio(
             holdings=rows,
             max_positions=_chart_slots(cfg.get("max_positions")),
         )
-    equity = cash + cost
+    equity = cash + marked
     return book_risk_report(
         cash=cash,
         equity=equity,
@@ -4088,31 +4112,30 @@ def _book_risk_report_from_portfolio(
 
 
 def _next_buy_glance_from_portfolio(data_dir: Path, portfolio: dict[str, Any]) -> dict[str, Any]:
-    """Suggested next-buy € from cost marks (display only; Overview has full block)."""
+    """Suggested next-buy € from scan-mark equity (display only)."""
     from openbb_backend.desk import build_next_buy_glance
-    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
     from stock_checker.risk_halts import suggest_entry_notional
     from stock_checker.trader_config import load_trader_config
 
-    # xang1234 refuse-shadow + tradermonty #655/#916: bool/gap cash must not
-    # invent calm €0 → "no cash" (unreadable ≠ empty wallet). Equity-curve
-    # missing-start peer. Junk qty·avg must not invent open slots / €0 cost.
+    # Same marked book as Charts Book risk / Conc — cost equity must not
+    # shrink the 30% cap beside a scan-marked allocation pie.
+    risk = _book_risk_report_from_portfolio(data_dir, portfolio)
     cash = _curve_cash(portfolio.get("cash"))
-    holdings_raw = portfolio.get("holdings") or {}
-    avg = portfolio.get("avg_buy_price") or {}
-    cost = 0.0
-    open_n = 0
-    if isinstance(holdings_raw, dict):
-        for _sym, qty in holdings_raw.items():
-            if not long_only_quantity_ok(qty):
-                continue
-            buy_raw = avg.get(_sym) if isinstance(avg, dict) else None
-            if not fill_price_ok(buy_raw):
-                continue
-            open_n += 1
-            cost += float(qty) * float(buy_raw)
-    # Unreadable cash → suggest_entry unreadable (never invent €0 equity path).
-    equity: float | None = None if cash is None else cash + cost
+    open_n = risk.get("open_positions")
+    if isinstance(open_n, bool) or not isinstance(open_n, int):
+        open_n = 0
+    # book_eur is cash + marked lots; equity_eur is holdings MV only.
+    equity_raw = risk.get("book_eur")
+    equity: float | None
+    if cash is None:
+        equity = None
+    elif isinstance(equity_raw, bool) or equity_raw is None:
+        equity = cash
+    else:
+        try:
+            equity = float(equity_raw)
+        except (TypeError, ValueError):
+            equity = cash
     cfg = load_trader_config(data_dir)
     return build_next_buy_glance(
         suggest_entry_notional(
