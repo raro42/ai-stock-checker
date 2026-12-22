@@ -251,6 +251,34 @@ def _coerce_trader_cash(value: object, default: float = _DEFAULT_INITIAL_CASH) -
     return cash
 
 
+_SCAN_MARK_SLEEVES = (
+    "crypto_leaders",
+    "stock_breakouts",
+    "recommendations",
+    "listed_funds",
+)
+
+
+def scan_mark_prices(results: object) -> Dict[str, float]:
+    """Scan sleeve lasts for book MTM. Bool/gap prints stay out (``True→€1``)."""
+    prices: Dict[str, float] = {}
+    if not isinstance(results, dict):
+        return prices
+    for key in _SCAN_MARK_SLEEVES:
+        rows = results.get(key)
+        if not isinstance(rows, (list, tuple)):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            sym = row.get("symbol")
+            px = row.get("price")
+            if not sym or not mark_price_ok(px):
+                continue
+            prices.setdefault(str(sym), float(px))
+    return prices
+
+
 class IntelligentTrader:
     """
     Autonomous trading system with continuous market analysis.
@@ -512,13 +540,45 @@ class IntelligentTrader:
             return True
         return False
 
+    def _scan_mark_prices(self) -> Dict[str, float]:
+        """Latest scan sleeve lasts (memory, else shared archive)."""
+        prices = scan_mark_prices(getattr(self, "_last_scan_results", None))
+        if prices:
+            return prices
+        shared = getattr(self, "shared_dir", None)
+        if not shared:
+            return {}
+        from .trader_personalities import load_shared_scan_results
+
+        return scan_mark_prices(load_shared_scan_results(shared))
+
+    def _marked_book_equity(self) -> Tuple[float, float, bool]:
+        """Scan-marked equity, cost equity, and whether any open lot marked.
+
+        Desk Overview / OpenBB already mark the same book at the scan last.
+        Missing prints stay at fill cost. A bool scan price does not invent €1.
+        """
+        cost = float(self.portfolio.get_total_value())
+        prices = self._scan_mark_prices()
+        if not prices:
+            return cost, cost, False
+        marked_any = False
+        for symbol in self.portfolio.usable_open_symbols():
+            if mark_price_ok(prices.get(symbol)):
+                marked_any = True
+                break
+        if not marked_any:
+            return cost, cost, False
+        return float(self.portfolio.get_total_value(prices)), cost, True
+
     def _concentration_ok(self, *, notional: float) -> Tuple[bool, str]:
         from .risk_halts import concentration_allows
 
         from .technical_indicators import _finite_signed
 
         try:
-            equity = float(self.portfolio.get_total_value())
+            equity, _cost, _marked = self._marked_book_equity()
+            equity = float(equity)
         except Exception:  # noqa: BLE001
             raw_cash = getattr(self.portfolio, "initial_cash", None)
             # tradermonty #700/#655: never True→€1 fallback equity.
@@ -1668,7 +1728,7 @@ class IntelligentTrader:
         still_interesting = opportunity_symbol_set(self.current_opportunities)
 
         # Check if we have capital to add new positions
-        portfolio_value = self.portfolio.get_total_value()
+        portfolio_value, _cost_equity, _marked = self._marked_book_equity()
         available_pct = self.portfolio.cash / portfolio_value
 
         # Identify symbols we should hold but don't
@@ -1872,7 +1932,9 @@ class IntelligentTrader:
 
                     if recommendation["action"] == "BUY":
                         # Calculate position size
-                        portfolio_value = self.portfolio.get_total_value()
+                        portfolio_value, _cost_equity, _marked = (
+                            self._marked_book_equity()
+                        )
                         max_investment = (
                             portfolio_value * self._position_size_frac() * size_mult
                         )
@@ -1914,7 +1976,9 @@ class IntelligentTrader:
                                 rebalanced = True
 
                                 # Update available cash
-                                portfolio_value = self.portfolio.get_total_value()
+                                portfolio_value, _cost_equity, _marked = (
+                                    self._marked_book_equity()
+                                )
                                 available_pct = self.portfolio.cash / portfolio_value
 
                                 if available_pct < self._position_size_frac():
@@ -2113,14 +2177,20 @@ class IntelligentTrader:
                 print(f"\n✅ Portfolio rebalance phase ran")
 
             # Show portfolio status summary
-            portfolio_value = self.portfolio.get_total_value()
+            portfolio_value, cost_equity, marked = self._marked_book_equity()
             total_return = ((portfolio_value - self.portfolio.initial_cash) / self.portfolio.initial_cash) * 100
 
             print(f"\n💰 Portfolio Summary:")
             print(f"   Version: {__version__}")
             print(f"   Cash: €{self.portfolio.cash:,.2f}")
             print(f"   Holdings: {open_n} positions")
-            print(f"   Total Value: €{portfolio_value:,.2f}")
+            if marked:
+                print(
+                    f"   Total Value: €{portfolio_value:,.2f} · "
+                    f"cost €{cost_equity:,.2f}"
+                )
+            else:
+                print(f"   Total Value: €{portfolio_value:,.2f}")
             print(f"   Return: {total_return:+.2f}%")
             print(f"   Total Fees Paid: €{self.portfolio.total_fees_paid:,.2f}")
             print(f"   Total Trades: {len(self.portfolio.transactions)}")

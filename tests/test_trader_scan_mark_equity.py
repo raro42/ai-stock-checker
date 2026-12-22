@@ -1,0 +1,98 @@
+"""Live trader book equity must follow scan marks, not a quieter fill cost."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from stock_checker.intelligent_trader import IntelligentTrader, scan_mark_prices
+from stock_checker.portfolio import Portfolio
+
+
+def _book() -> Portfolio:
+    p = Portfolio(
+        initial_cash=10_000.0,
+        commission_rate=0.0,
+        commission_min_eur=0.0,
+        fee_preset="binance_like",
+        enable_risk_management=False,
+    )
+    p.buy("AAPL", price=100.0, quantity=10, timestamp="t1")
+    return p
+
+
+def _trader(portfolio: Portfolio | None = None) -> IntelligentTrader:
+    t = IntelligentTrader.__new__(IntelligentTrader)
+    t.portfolio = portfolio or _book()
+    t._last_scan_results = {}
+    t.shared_dir = ""
+    return t
+
+
+def test_scan_mark_prices_reads_sleeves_and_refuses_bool() -> None:
+    """xang1234 refuse-shadow: True→€1 must not invent a scan last."""
+    prices = scan_mark_prices(
+        {
+            "listed_funds": [{"symbol": "VWCE.DE", "price": 169.22}],
+            "recommendations": [
+                {"symbol": "AAPL", "price": True},
+                {"symbol": "MSFT", "price": 410.5},
+            ],
+            "crypto_leaders": [{"symbol": "ETH-USD", "price": 1546.25}],
+            "stock_breakouts": "nope",
+        }
+    )
+    assert prices["VWCE.DE"] == 169.22
+    assert prices["MSFT"] == 410.5
+    assert prices["ETH-USD"] == 1546.25
+    assert "AAPL" not in prices
+
+
+def test_marked_book_equity_uses_scan_last_not_cost() -> None:
+    t = _trader()
+    t._last_scan_results = {
+        "recommendations": [{"symbol": "AAPL", "price": 50.0}]
+    }
+    marked, cost, used = t._marked_book_equity()
+    # cash 9,000 + 10×50 = 9,500; cost book stays 10,000.
+    assert used is True
+    assert abs(marked - 9_500.0) < 1e-6
+    assert abs(cost - 10_000.0) < 1e-6
+
+
+def test_marked_book_equity_keeps_cost_when_scan_missing() -> None:
+    t = _trader()
+    marked, cost, used = t._marked_book_equity()
+    assert used is False
+    assert abs(marked - cost) < 1e-6
+    assert abs(cost - 10_000.0) < 1e-6
+
+
+def test_marked_book_equity_archive_fallback(tmp_path: Path) -> None:
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    (archive / "opportunities_latest.json").write_text(
+        json.dumps(
+            {"listed_funds": [{"symbol": "AAPL", "price": 110.0}]}
+        ),
+        encoding="utf-8",
+    )
+    t = _trader()
+    t.shared_dir = str(tmp_path)
+    marked, cost, used = t._marked_book_equity()
+    assert used is True
+    assert abs(marked - 10_100.0) < 1e-6
+    assert abs(cost - 10_000.0) < 1e-6
+
+
+def test_concentration_uses_scan_mark_equity_not_cost() -> None:
+    """30% cap denom is marked equity — cost €10,000 would still allow €2,900."""
+    t = _trader()
+    t._last_scan_results = {
+        "recommendations": [{"symbol": "AAPL", "price": 50.0}]
+    }
+    ok_costish, _ = t._concentration_ok(notional=2_900.0)
+    assert ok_costish is False
+    t._last_scan_results = {}
+    ok_cost, _ = t._concentration_ok(notional=2_900.0)
+    assert ok_cost is True
