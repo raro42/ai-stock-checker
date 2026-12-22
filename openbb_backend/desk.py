@@ -31099,6 +31099,90 @@ def build_scan_log_next_buy_glance(
     )
 
 
+def _scan_log_fee_burn_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log fee-burn strip — missing day/clock, not today's drag."""
+    glance = dict(build_fee_burn_glance(None, None))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["line"] = _clip_fee_burn_line(line, line_n)
+    glance["fees"] = 0.0
+    glance["initial"] = 0.0
+    glance["ratio"] = 0.0
+    glance["high"] = False
+    glance["defensive_exits_live"] = False
+    glance["realized"] = None
+    glance["fees_gt_realized"] = False
+    return glance
+
+
+def build_scan_log_fee_burn_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    initial: object = None,
+    now: Optional[datetime] = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Fee-burn glance for a scan-log UTC day — that scan's fees, not today's.
+
+    A Friday log viewed later must not inherit today's cumulative
+    ``€N fees · high`` after later fills. Today's UTC scan-log keeps the
+    live glance. Older days rebuild commissions and closed P&L from
+    ``trades.jsonl`` at or before that archive clock. A missing day or
+    clock speaks missing. Display only; not a gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import (
+        fees_paid_as_of,
+        realized_pnl_as_of,
+        utc_day_key,
+    )
+
+    if isinstance(day, bool):
+        return _scan_log_fee_burn_quiet_glance(
+            "fee-burn day missing", line_n=line_n
+        )
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_fee_burn_quiet_glance(
+            "fee-burn day missing", line_n=line_n
+        )
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping) and live_glance.get("ready"):
+            return dict(live_glance)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_fee_burn_quiet_glance(
+            "fee-burn clock missing", line_n=line_n
+        )
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    fees = fees_paid_as_of(ledger, when.timestamp())
+    start = initial
+    if start is None and isinstance(live_glance, Mapping):
+        start = live_glance.get("initial")
+    realized, n_sells, n_readable = realized_pnl_as_of(ledger, when.timestamp())
+    return build_fee_burn_glance(
+        fees,
+        start,  # type: ignore[arg-type]
+        realized_pnl=realized if n_sells else None,
+        n_sells=n_sells,
+        n_readable=n_readable if n_sells else None,
+        line_n=line_n,
+    )
+
+
 def scan_log_archive_scan_stamp(
     *,
     scan_time: object = None,

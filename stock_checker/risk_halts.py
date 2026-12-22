@@ -285,6 +285,87 @@ def iter_trades(data_dir: Path | str) -> Iterable[dict[str, Any]]:
             yield row
 
 
+def fees_paid_as_of(
+    data_dir: Path | str,
+    as_of_epoch: object,
+) -> float | None:
+    """Sum BUY+SELL commissions at or before ``as_of_epoch``.
+
+    Scan-log fee-burn rebuilds drag from the ledger as of that archive
+    clock. Later fills must not rewrite an older day as today's burn.
+    Bool/gap as-of stamps return None — ``True→1970`` must not invent
+    fees. Absent commission on a fill counts as €0; present bool/NaN/
+    negative is unreadable. No fills → ``0.0``. Fills exist but every
+    commission unreadable → ``None`` (never invent calm €0 burn).
+    Display only.
+    """
+    from stock_checker.technical_indicators import _finite_signed
+
+    if not _finite_signed(as_of_epoch):
+        return None
+    cutoff = float(as_of_epoch)  # type: ignore[arg-type]
+    parts: list[float] = []
+    saw_fill = False
+    unread = False
+    for row in iter_trades(data_dir):
+        kind = str(row.get("type") or "").upper()
+        if kind not in {"BUY", "SELL"}:
+            continue
+        epoch = _parse_trade_epoch(str(row.get("timestamp") or ""))
+        if epoch is None or epoch > cutoff:
+            continue
+        saw_fill = True
+        if "commission" not in row or row.get("commission") is None:
+            parts.append(0.0)
+            continue
+        fee = row.get("commission")
+        if not _finite_signed(fee) or float(fee) < 0.0:  # type: ignore[arg-type]
+            unread = True
+            continue
+        parts.append(float(fee))  # type: ignore[arg-type]
+    if not saw_fill:
+        return 0.0
+    if parts:
+        return sum(parts)
+    return None if unread else 0.0
+
+
+def realized_pnl_as_of(
+    data_dir: Path | str,
+    as_of_epoch: object,
+) -> tuple[float | None, int, int]:
+    """SELL profit_loss sum at or before ``as_of_epoch`` → (pnl, sells, readable).
+
+    Scan-log fee-burn compares fees vs closed P&L as of that archive clock.
+    Later sells must not rewrite an older day. Bool/gap as-of →
+    ``(None, 0, 0)``. No sells → ``(0.0, 0, 0)``. Sells with every P&L
+    unreadable → ``(None, n, 0)``. Display only.
+    """
+    from stock_checker.technical_indicators import _finite_signed
+
+    if not _finite_signed(as_of_epoch):
+        return None, 0, 0
+    cutoff = float(as_of_epoch)  # type: ignore[arg-type]
+    parts: list[float] = []
+    sells = 0
+    for row in iter_trades(data_dir):
+        if str(row.get("type") or "").upper() != "SELL":
+            continue
+        epoch = _parse_trade_epoch(str(row.get("timestamp") or ""))
+        if epoch is None or epoch > cutoff:
+            continue
+        sells += 1
+        pl = row.get("profit_loss")
+        if not _finite_signed(pl):
+            continue
+        parts.append(float(pl))  # type: ignore[arg-type]
+    if sells <= 0:
+        return 0.0, 0, 0
+    if parts:
+        return sum(parts), sells, len(parts)
+    return None, sells, 0
+
+
 def realized_pnl_for_utc_day(
     data_dir: Path | str, day: Optional[str] = None
 ) -> float | None:

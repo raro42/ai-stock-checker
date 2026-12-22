@@ -6,7 +6,9 @@ from stock_checker.risk_halts import (
     concentration_allows,
     daily_loss_halt,
     exit_times_as_of,
+    fees_paid_as_of,
     open_holdings_as_of,
+    realized_pnl_as_of,
     realized_pnl_for_utc_day,
     utc_day_key,
 )
@@ -3920,6 +3922,110 @@ def test_open_holdings_as_of_ignores_later_fills(tmp_path: Path) -> None:
     assert "avg_buy" not in lots["4GLD.DE"]
     assert open_holdings_as_of(tmp_path, True) == []  # type: ignore[arg-type]
     assert open_holdings_as_of(tmp_path, False) == []  # type: ignore[arg-type]
+
+
+def test_fees_paid_as_of_ignores_later_fills(tmp_path: Path) -> None:
+    """Later commissions must not rewrite an older scan clock's fee burn."""
+    import json
+    from datetime import datetime, timezone
+
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 44000.0,
+            "commission": 16.5,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 45000.0,
+            "commission": 16.9,
+            "profit_loss": 100.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-19 01:15:20",
+            "symbol": "ETH-USD",
+            "quantity": 4.0,
+            "price": 1500.0,
+            "commission": 15.0,
+        },
+    ]
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+    clock = datetime(2026, 12, 16, 23, 46, 39, tzinfo=timezone.utc).timestamp()
+    assert fees_paid_as_of(tmp_path, clock) == 16.5
+    later = datetime(2026, 12, 19, 2, 0, 0, tzinfo=timezone.utc).timestamp()
+    assert fees_paid_as_of(tmp_path, later) == 48.4
+    assert fees_paid_as_of(tmp_path, True) is None  # type: ignore[arg-type]
+    assert fees_paid_as_of(tmp_path, False) is None  # type: ignore[arg-type]
+
+
+def test_fees_paid_as_of_unreadable_commission(tmp_path: Path) -> None:
+    """Present bool/NaN commission → None when no readable fees remain."""
+    import json
+    from datetime import datetime, timezone
+
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "commission": True,
+        },
+    ]
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+    clock = datetime(2026, 12, 16, 23, 46, 39, tzinfo=timezone.utc).timestamp()
+    assert fees_paid_as_of(tmp_path, clock) is None
+
+
+def test_realized_pnl_as_of_ignores_later_sells(tmp_path: Path) -> None:
+    """Later closes must not rewrite an older scan clock's realized P&L."""
+    import json
+    from datetime import datetime, timezone
+
+    rows = [
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-16 15:04:00",
+            "symbol": "ETH-USD",
+            "quantity": 1.0,
+            "profit_loss": -778.24,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "profit_loss": 340.0,
+        },
+    ]
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+    clock = datetime(2026, 12, 16, 23, 46, 39, tzinfo=timezone.utc).timestamp()
+    pnl, sells, readable = realized_pnl_as_of(tmp_path, clock)
+    assert pnl == -778.24
+    assert sells == 1
+    assert readable == 1
+    later = datetime(2026, 12, 19, 2, 0, 0, tzinfo=timezone.utc).timestamp()
+    pnl2, sells2, readable2 = realized_pnl_as_of(tmp_path, later)
+    assert pnl2 == -438.24
+    assert sells2 == 2
+    assert readable2 == 2
+    assert realized_pnl_as_of(tmp_path, True) == (None, 0, 0)  # type: ignore[arg-type]
 
 
 def test_open_holdings_as_of_rebuilds_avg_buy_from_priced_fills(tmp_path: Path) -> None:

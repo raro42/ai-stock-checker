@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 from openbb_backend.desk import (
@@ -9,6 +11,7 @@ from openbb_backend.desk import (
     _clip_fee_burn_line,
     _coerce_fee_burn_line_chars,
     build_fee_burn_glance,
+    build_scan_log_fee_burn_glance,
 )
 
 
@@ -409,3 +412,115 @@ def test_charts_fee_burn_renders_realized_cascade() -> None:
         encoding="utf-8"
     )
     assert "fee-burn-realized-lean" in macros
+
+
+def _write_dec16_fee_book(root: Path) -> None:
+    """16 Dec 23:46 had only the BTC buy fee; later rotation added more."""
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 44028.73,
+            "commission": 16.51,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 45000.0,
+            "commission": 16.88,
+            "profit_loss": 129.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-19 01:15:20",
+            "symbol": "ETH-USD",
+            "quantity": 4.39,
+            "price": 1546.25,
+            "commission": 16.96,
+        },
+    ]
+    (root / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_scan_log_fee_burn_uses_that_scan_fees_not_live(tmp_path: Path) -> None:
+    """A 16 Dec archive must not inherit later fills' cumulative fee burn."""
+    _write_dec16_fee_book(tmp_path)
+    live = build_fee_burn_glance(50.35, 100_000.0, realized_pnl=129.0)
+    assert live["ready"] is True
+    assert "€50.35" in live["line"]
+    day = build_scan_log_fee_burn_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        initial=100_000.0,
+        live_glance=live,
+        now=datetime(2026, 12, 22, 1, 0, 0, tzinfo=timezone.utc),
+    )
+    assert day["ready"] is True
+    assert day["fees"] == 16.51
+    assert "€16.51" in day["line"]
+    assert "€50.35" not in day["line"]
+    # No sells yet at that clock — do not invent the later rotation P&L.
+    assert day["realized"] is None
+    assert "P&L" not in day["line"]
+
+
+def test_scan_log_fee_burn_today_keeps_live(tmp_path: Path) -> None:
+    """Today's UTC scan-log keeps the live fee-burn glance."""
+    _write_dec16_fee_book(tmp_path)
+    live = build_fee_burn_glance(50.35, 100_000.0, realized_pnl=129.0)
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    got = build_scan_log_fee_burn_glance(
+        tmp_path,
+        today,
+        scan_time=f"{today}T12:00:00Z",
+        initial=100_000.0,
+        live_glance=live,
+    )
+    assert got == live
+
+
+def test_scan_log_fee_burn_missing_clock(tmp_path: Path) -> None:
+    """Missing archive clock speaks missing — does not invent today's burn."""
+    _write_dec16_fee_book(tmp_path)
+    live = build_fee_burn_glance(50.35, 100_000.0)
+    got = build_scan_log_fee_burn_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="",
+        initial=100_000.0,
+        live_glance=live,
+        now=datetime(2026, 12, 22, 1, 0, 0, tzinfo=timezone.utc),
+    )
+    assert got["ready"] is True
+    assert got["tone"] == "unknown"
+    assert "fee-burn clock missing" in got["line"]
+    assert "€50.35" not in got["line"]
+
+
+def test_scan_log_fee_burn_missing_day(tmp_path: Path) -> None:
+    live = build_fee_burn_glance(50.35, 100_000.0)
+    missing_day = build_scan_log_fee_burn_glance(
+        tmp_path,
+        True,  # type: ignore[arg-type]
+        scan_time="2026-12-16T23:46:39Z",
+        initial=100_000.0,
+        live_glance=live,
+    )
+    assert "fee-burn day missing" in missing_day["line"]
+    bad = build_scan_log_fee_burn_glance(
+        tmp_path,
+        "not-a-day",
+        scan_time="2026-12-16T23:46:39Z",
+        initial=100_000.0,
+        live_glance=live,
+    )
+    assert "fee-burn day missing" in bad["line"]
