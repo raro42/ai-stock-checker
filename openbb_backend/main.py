@@ -41,6 +41,7 @@ from openbb_backend.desk import (
     apply_scan_log_advisory_scan_clock,
     build_scan_log_atr_display_glance,
     build_scan_log_daily_loss_glance,
+    build_scan_log_pretrade_glance,
     build_scan_log_post_sl_cooldown_glance,
     build_scan_log_postmortem_glance,
     build_scan_log_min_hold_lock_glance,
@@ -1287,6 +1288,16 @@ def desk_scan_log(request: Request, day: str):
             scan_time=scan_clock,
             body=body,
             live_glance=snap.get("atr_display_glance"),
+        ),
+        # Live PASS must not stamp a Friday archive that already realized a loss.
+        "pretrade_glance": build_scan_log_pretrade_glance(
+            DATA_DIR,
+            day,
+            scan_time=scan_clock,
+            body=body,
+            initial=snap.get("initial"),
+            account=account_id,
+            live_glance=snap.get("pretrade_glance"),
         ),
         # Live UTC-day P&L must not stamp a Friday archive as today's €0 clear.
         "daily_loss_glance": build_scan_log_daily_loss_glance(

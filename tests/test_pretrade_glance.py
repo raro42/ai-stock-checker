@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
 from openbb_backend.desk import (
     PRETRADE_NOTES_CHARS,
     _clip_pretrade_notes,
     _coerce_pretrade_notes_chars,
     build_pretrade_glance,
+    build_scan_log_pretrade_glance,
 )
+
+NOW = datetime(2026, 12, 22, 3, 40, tzinfo=timezone.utc)
 
 
 def test_pretrade_glance_empty() -> None:
@@ -115,3 +122,107 @@ def test_pretrade_glance_refuses_bool_notes_ceiling() -> None:
     assert g_short["line"].startswith("FAIL · ")
     assert g_short["line"].endswith(" · TP/SL live")
     assert g_short["defensive_exits_live"] is True
+
+
+def _write_dec16_pretrade_book(root: Path) -> None:
+    """16 Dec realized a loss; later days were quiet so live PASS is today's."""
+    (root / "portfolio.json").write_text(
+        '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
+        '"total_fees_paid": 10}',
+        encoding="utf-8",
+    )
+    rows = [
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-16 15:04:54",
+            "symbol": "ETH-USD",
+            "quantity": 1,
+            "price": 10,
+            "commission": 1,
+            "profit_loss": -778.24,
+            "exit_reason": "sl",
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-19 01:15:20",
+            "symbol": "ETH-USD",
+            "quantity": 1,
+            "price": 11,
+            "commission": 2500,
+        },
+    ]
+    (root / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_scan_log_pretrade_uses_that_day_not_live_pass(tmp_path: Path) -> None:
+    """A 16 Dec archive must not inherit today's PASS · ok after a later quiet day."""
+    _write_dec16_pretrade_book(tmp_path)
+    live = build_pretrade_glance("PASS", ["ok"])
+    day = build_scan_log_pretrade_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        initial=100_000.0,
+        live_glance=live,
+        now=NOW,
+    )
+    assert live["level"] == "PASS"
+    assert day["ready"] is True
+    assert day["level"] == "WARN"
+    assert any("UTC day realized" in n for n in day["notes"])
+    assert "778.24" in day["line"]
+    assert "PASS" not in day["line"]
+    # Later €2,500 commission must not stamp that Friday as high fee burn.
+    assert not any("High fee burn" in n for n in day["notes"])
+
+
+def test_scan_log_pretrade_keeps_live_glance_on_today(tmp_path: Path) -> None:
+    live = {
+        "ready": True,
+        "tone": "pass",
+        "level": "PASS",
+        "line": "PASS · ok",
+        "notes": ["ok"],
+        "defensive_exits_live": False,
+    }
+    got = build_scan_log_pretrade_glance(
+        tmp_path,
+        "2026-12-22",
+        scan_time="2026-12-22T03:28:31Z",
+        initial=100_000.0,
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["line"] == live["line"]
+    assert got["level"] == "PASS"
+
+
+def test_scan_log_pretrade_missing_clock_does_not_invent_live_pass(
+    tmp_path: Path,
+) -> None:
+    live = build_pretrade_glance("PASS", ["ok"])
+    got = build_scan_log_pretrade_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="no generated stamp",
+        initial=100_000.0,
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["ready"] is True
+    assert "missing" in str(got.get("line") or "")
+    assert "PASS" not in str(got.get("line") or "")
+    missing_day = build_scan_log_pretrade_glance(
+        tmp_path,
+        True,
+        scan_time="2026-12-16T23:46:39Z",
+        initial=100_000.0,
+        live_glance=live,
+        now=NOW,
+    )
+    assert "missing" in str(missing_day.get("line") or "")
+    assert "PASS" not in str(missing_day.get("line") or "")

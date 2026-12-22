@@ -30227,6 +30227,77 @@ def _scan_log_daily_loss_quiet_glance(
     }
 
 
+def _scan_log_pretrade_quiet_glance(line: str) -> dict[str, Any]:
+    """Quiet scan-log Pre-trade strip — missing day or clock, not today's PASS."""
+    return {
+        "ready": True,
+        "tone": "unknown",
+        "level": "n/a",
+        "line": line,
+        "notes": [line],
+        "defensive_exits_live": False,
+    }
+
+
+def build_scan_log_pretrade_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    initial: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    now: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """Pre-trade glance for a scan-log UTC day — that day's checklist, not today's.
+
+    A Friday log viewed later must not inherit today's ``PASS · ok`` when that
+    Friday already realized a loss, burned fees, or sat inside post-SL cooldown.
+    Today's UTC scan-log keeps the live glance. Older days rebuild day P&L from
+    that UTC day's sells, fee burn from fills at or before that archive clock,
+    and post-SL from stops at or before that clock. A missing day or clock
+    speaks missing. Display only; not a gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import pretrade_status, utc_day_key
+    from stock_checker.technical_indicators import _finite_signed
+
+    if isinstance(day, bool):
+        return _scan_log_pretrade_quiet_glance("pretrade day missing")
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_pretrade_quiet_glance("pretrade day missing")
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping) and live_glance.get("ready"):
+            return dict(live_glance)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_pretrade_quiet_glance("pretrade clock missing")
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    start = 0.0
+    if initial is not None and _finite_signed(initial):
+        start = float(initial)  # type: ignore[arg-type]
+    elif isinstance(live_glance, Mapping) and _finite_signed(
+        live_glance.get("initial")
+    ):
+        start = float(live_glance.get("initial"))  # type: ignore[arg-type]
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    level, notes = pretrade_status(
+        ledger,
+        initial_cash=start,
+        day=want,
+        as_of_epoch=when.timestamp(),
+        now=when.timestamp(),
+    )
+    return build_pretrade_glance(level, notes)
+
+
 def build_scan_log_daily_loss_glance(
     data_dir: Path | str,
     day: object,

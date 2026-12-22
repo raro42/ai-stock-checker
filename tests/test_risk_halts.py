@@ -258,6 +258,66 @@ def test_pretrade_status_warn_on_cooldown(tmp_path: Path) -> None:
     assert any("cooldown" in n for n in notes)
 
 
+def test_pretrade_status_as_of_uses_that_day_not_later_quiet(
+    tmp_path: Path,
+) -> None:
+    """Older UTC day P&L / last stop must not inherit today's quiet PASS."""
+    import json
+    from datetime import datetime, timezone
+
+    from stock_checker.risk_halts import pretrade_status
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps({"initial_cash": 100_000, "total_fees_paid": 2500})
+    )
+    rows = [
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-16 15:04:54",
+            "symbol": "ETH-USD",
+            "profit_loss": -778.24,
+            "commission": 1,
+            "exit_reason": "sl",
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-19 01:15:20",
+            "symbol": "ETH-USD",
+            "commission": 2500,
+        },
+    ]
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n"
+    )
+    live_level, live_notes = pretrade_status(tmp_path, initial_cash=100_000.0)
+    assert live_level == "WARN"
+    assert any("High fee burn" in n for n in live_notes)
+
+    clock = datetime(2026, 12, 16, 23, 46, 39, tzinfo=timezone.utc).timestamp()
+    level, notes = pretrade_status(
+        tmp_path,
+        initial_cash=100_000.0,
+        day="2026-12-16",
+        as_of_epoch=clock,
+        now=clock,
+    )
+    assert level == "WARN"
+    assert any("UTC day realized" in n for n in notes)
+    assert not any("High fee burn" in n for n in notes)
+
+    # Scan 2h after that day's stop — later quiet must not clear the cooldown.
+    soon = datetime(2026, 12, 16, 17, 4, 54, tzinfo=timezone.utc).timestamp()
+    cool_level, cool_notes = pretrade_status(
+        tmp_path,
+        initial_cash=100_000.0,
+        day="2026-12-16",
+        as_of_epoch=soon,
+        now=soon,
+    )
+    assert cool_level == "WARN"
+    assert any("cooldown" in n for n in cool_notes)
+
+
 def test_suggest_entry_notional_cash_frac() -> None:
     from stock_checker.risk_halts import suggest_entry_notional
 

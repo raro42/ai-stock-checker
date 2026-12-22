@@ -242,11 +242,14 @@ def post_sl_buy_block_until(
     data_dir: Path | str,
     *,
     cooldown_seconds: float = DEFAULT_POST_SL_COOLDOWN_SEC,
+    as_of_epoch: object = None,
 ) -> float:
     """Epoch until which desk/pretrade should treat post-SL cooldown as active.
 
     Derived from the last stop-loss sell on disk (trader also keeps in-memory
     ``_buy_block_until``). Fail-open → 0 when no SL or unreadable logs.
+    When ``as_of_epoch`` is set, later stops must not rewrite an older scan
+    clock.
 
     tradermonty #700/#655 + xang1234/portfolio AI: refuse bool —
     ``True→1s`` must not invent a near-zero post-SL cooldown.
@@ -259,7 +262,7 @@ def post_sl_buy_block_until(
         cd = float(cooldown_seconds)  # type: ignore[arg-type]
     if cd <= 0:
         return 0.0
-    hit = latest_stop_loss_sell(data_dir)
+    hit = latest_stop_loss_sell(data_dir, as_of_epoch=as_of_epoch)
     if hit is None:
         return 0.0
     return float(hit[1]) + cd
@@ -5109,12 +5112,41 @@ def suggest_entry_notional(
     }
 
 
+def _fee_burn_warning_from_amounts(
+    fees: object,
+    initial: object,
+) -> Optional[str]:
+    """High-burn / unreadable warning from known fee + start amounts."""
+    from stock_checker.fee_burn import DEFAULT_FEE_BURN_PCT
+    from stock_checker.technical_indicators import _finite_signed
+
+    if fees is None:
+        return "fees unreadable"
+    if not _finite_signed(fees) or float(fees) < 0.0:  # type: ignore[arg-type]
+        return "fees unreadable"
+    paid = float(fees)  # type: ignore[arg-type]
+    if paid <= 0.0:
+        return None
+    if not _finite_signed(initial) or float(initial) <= 0.0:  # type: ignore[arg-type]
+        return "fee-burn start capital unreadable"
+    start = float(initial)  # type: ignore[arg-type]
+    ratio = paid / start
+    if ratio < float(DEFAULT_FEE_BURN_PCT):
+        return None
+    return (
+        f"High fee burn: €{paid:,.2f} fees on €{start:,.2f} capital "
+        f"({ratio * 100:.1f}%). Consider resetting paper book or raising min-hold-time."
+    )
+
+
 def pretrade_status(
     data_dir: Path | str,
     *,
     initial_cash: float,
     buy_block_until: float = 0.0,
     now: Optional[float] = None,
+    day: Optional[str] = None,
+    as_of_epoch: object = None,
 ) -> Tuple[str, list[str]]:
     """
     Lightweight desk checklist: PASS / WARN / FAIL.
@@ -5123,12 +5155,20 @@ def pretrade_status(
     UTC-day loss, or unreadable start capital / day P&L / fees (never invent
     calm PASS when halt-% · day clear · fee drag cannot be claimed — daily-loss
     / fee-burn fees·start n/a peers; xang1234/portfolio AI).
+
+    Scan-log older UTC days pass ``day`` + ``as_of_epoch`` so today's quiet
+    PASS cannot stamp a Friday that already realized a loss. Later fills
+    must not rewrite that day's fee burn or last stop.
     """
     import time as _time
 
+    from stock_checker.technical_indicators import _finite_signed
+
     notes: list[str] = []
     level = "PASS"
-    halt, why, pnl = daily_loss_halt(data_dir, initial_cash=initial_cash)
+    halt, why, pnl = daily_loss_halt(
+        data_dir, initial_cash=initial_cash, day=day
+    )
     if halt:
         return "FAIL", [why]
     # daily_loss_halt fail-opens with why + pnl=0; do not treat that as calm ok.
@@ -5142,22 +5182,38 @@ def pretrade_status(
         notes.append(f"UTC day realized €{pnl:,.2f}")
         level = "WARN"
 
-    try:
-        from stock_checker.fee_burn import fee_burn_warning
-
-        # High burn *or* unreadable fees/start (fee-burn glance n/a peers).
-        burn = fee_burn_warning(str(data_dir))
-        if burn:
-            notes.append(burn)
+    as_of = as_of_epoch is not None
+    if as_of:
+        if not _finite_signed(as_of_epoch):
+            notes.append("fees unreadable")
             level = "WARN"
-    except Exception:  # noqa: BLE001
-        pass
+        else:
+            burn = _fee_burn_warning_from_amounts(
+                fees_paid_as_of(data_dir, as_of_epoch),
+                initial_cash,
+            )
+            if burn:
+                notes.append(burn)
+                level = "WARN"
+    else:
+        try:
+            from stock_checker.fee_burn import fee_burn_warning
 
-    from stock_checker.technical_indicators import _finite_signed
+            # High burn *or* unreadable fees/start (fee-burn glance n/a peers).
+            burn = fee_burn_warning(str(data_dir))
+            if burn:
+                notes.append(burn)
+                level = "WARN"
+        except Exception:  # noqa: BLE001
+            pass
 
-    clock = now if now is not None else _time.time()
+    clock = now if now is not None else (
+        as_of_epoch if as_of and _finite_signed(as_of_epoch) else _time.time()
+    )
     ts = float(clock) if _finite_signed(clock) else float(_time.time())
-    derived = post_sl_buy_block_until(data_dir)
+    derived = post_sl_buy_block_until(
+        data_dir, as_of_epoch=as_of_epoch if as_of else None
+    )
     # tradermonty #700/#655: never True→1.0 invent a near-epoch cooldown.
     if _finite_signed(buy_block_until) and float(buy_block_until) > 0:  # type: ignore[arg-type]
         block_until = max(float(buy_block_until), derived)  # type: ignore[arg-type]
