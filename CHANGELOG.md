@@ -13,6 +13,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Scan-log Funds follows that day's open book. A later SXR8.DE sale must not silence a 16 Dec archive that still held `2 US equity · SPY · SXR8.DE`. Later fills must not rewrite an older day's theme doubles. Today's UTC scan-log keeps the live glance. A missing clock speaks `fund-overlap clock missing`. Overview Funds stays live.
 - Scan-log Pre-trade follows that day's sells, fees, and post-SL clock. A 16 Dec archive no longer says `PASS · ok` beside a day that already realized `€-778.24`. Later quiet days and today's live checklist must not rewrite an older day's WARN. Today's UTC scan-log keeps the live glance. A missing clock speaks `pretrade clock missing`. Overview pretrade stays live.
 - Scan-log Marks and Ledger follow that day's open book / fills. A 16 Dec archive no longer says `price coverage ok · 3/3` or `ledger thin · N bad lines` beside a day that still held five marked names before later sells and later JSONL damage. Today's UTC scan-log keeps the live strips. A missing clock speaks `marks|ledger clock missing`. Overview Marks / Ledger stay live.
 - Scan-log Book risk follows that day's scan book. A 16 Dec archive no longer says `3/5 slots · open · cash 40%` beside a day that was still `5/5 · at_cap` before later sells. Later fills and today's idle cash must not rewrite an older day's slots. Today's UTC scan-log keeps the live glance. A missing clock speaks `book-risk clock missing`. Overview Book risk stays live.

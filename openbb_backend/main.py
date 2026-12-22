@@ -48,6 +48,8 @@ from openbb_backend.desk import (
     build_scan_log_stuck_capital_glance,
     build_scan_log_crypto_policy_glance,
     build_scan_log_concentration_glance,
+    build_scan_log_listed_fund_overlap_glance,
+    attach_concentration_funds_lean,
     build_scan_log_book_posture_glance,
     build_scan_log_book_risk_glance,
     build_scan_log_mark_coverage,
@@ -1440,6 +1442,25 @@ def desk_scan_log(request: Request, day: str):
             live_health=snap.get("ledger_health"),
         ),
     }
+    # Live SPY/SXR8 theme doubles must not stamp a Friday archive that
+    # already sold one of those names, or hide a double that later left.
+    snap["listed_fund_overlap_glance"] = build_scan_log_listed_fund_overlap_glance(
+        DATA_DIR,
+        day,
+        scan_time=scan_clock,
+        body=body,
+        account=account_id,
+        live_glance=snap.get("listed_fund_overlap_glance"),
+        concentration_glance=snap.get("concentration_glance"),
+    )
+    snap["concentration_glance"] = attach_concentration_funds_lean(
+        snap.get("concentration_glance")
+        if isinstance(snap.get("concentration_glance"), dict)
+        else None,
+        snap.get("listed_fund_overlap_glance")
+        if isinstance(snap.get("listed_fund_overlap_glance"), dict)
+        else None,
+    )
     # Live latest scan must not keep debate / LAYA / improve / soft-allow
     # clash silent beside a Friday archive that is already 2d stale.
     apply_scan_log_advisory_scan_clock(

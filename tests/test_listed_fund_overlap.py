@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
 from stock_checker.listed_funds import (
     group_listed_fund_themes,
     listed_fund_theme,
@@ -15,6 +19,7 @@ from openbb_backend.desk import (
     _coerce_listed_fund_overlap_name_cap,
     attach_concentration_funds_lean,
     build_listed_fund_overlap_glance,
+    build_scan_log_listed_fund_overlap_glance,
     concentration_funds_lean_meta,
     listed_fund_overlap_lean_meta,
     listed_fund_overlap_vs_conc,
@@ -463,3 +468,131 @@ def test_listed_fund_overlap_in_chart_payload(tmp_path) -> None:
     assert g["vs_conc"] == "clash · funds hot · Conc clear"
     assert conc["lean"] == "clash · funds hot · Conc clear"
     assert conc["lean_warn"] is True
+
+
+NOW = datetime(2026, 12, 22, 5, 0, tzinfo=timezone.utc)
+
+
+def _write_dec16_fund_overlap_book(root: Path) -> None:
+    """16 Dec book still held SPY+SXR8.DE; later sold SXR8.DE."""
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-11-30 14:34:21",
+            "symbol": "VWCE.DE",
+            "quantity": 54.57,
+            "price": 167.46,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-11-30 14:34:21",
+            "symbol": "SXR8.DE",
+            "quantity": 11.32,
+            "price": 726.28,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-07 14:34:21",
+            "symbol": "SPY",
+            "quantity": 11.48,
+            "price": 723.6,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-10 16:29:46",
+            "symbol": "4GLD.DE",
+            "quantity": 60.5,
+            "price": 111.79,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 44028.73,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "SXR8.DE",
+            "quantity": 11.32,
+            "price": 730.0,
+        },
+    ]
+    (root / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_scan_log_fund_overlap_uses_that_scan_book_not_live(
+    tmp_path: Path,
+) -> None:
+    """A 16 Dec archive must not inherit today's silent Funds strip."""
+    _write_dec16_fund_overlap_book(tmp_path)
+    live = build_listed_fund_overlap_glance(
+        [{"symbol": "VWCE.DE"}, {"symbol": "SPY"}, {"symbol": "4GLD.DE"}]
+    )
+    day = build_scan_log_listed_fund_overlap_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert live["ready"] is False
+    assert day["ready"] is True
+    assert day["theme"] == "us_equity"
+    assert "SPY" in str(day.get("line") or "")
+    assert "SXR8.DE" in str(day.get("line") or "")
+    assert "US equity" in str(day.get("line") or "")
+
+
+def test_scan_log_fund_overlap_keeps_live_glance_on_today(
+    tmp_path: Path,
+) -> None:
+    live = {
+        "ready": True,
+        "tone": "warn",
+        "line": "2 US equity · SPY · SXR8.DE · 40%",
+        "theme": "us_equity",
+        "warn": True,
+    }
+    got = build_scan_log_listed_fund_overlap_glance(
+        tmp_path,
+        "2026-12-22",
+        scan_time="2026-12-22T03:28:31Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["line"] == live["line"]
+    assert got["theme"] == "us_equity"
+
+
+def test_scan_log_fund_overlap_missing_clock_does_not_invent_live(
+    tmp_path: Path,
+) -> None:
+    live = build_listed_fund_overlap_glance(
+        [{"symbol": "SPY"}, {"symbol": "SXR8.DE"}]
+    )
+    got = build_scan_log_listed_fund_overlap_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="no generated stamp",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["ready"] is True
+    assert "missing" in str(got.get("line") or "")
+    assert "SPY" not in str(got.get("line") or "")
+    missing_day = build_scan_log_listed_fund_overlap_glance(
+        tmp_path,
+        True,
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert "missing" in str(missing_day.get("line") or "")
+    assert "SXR8.DE" not in str(missing_day.get("line") or "")
+

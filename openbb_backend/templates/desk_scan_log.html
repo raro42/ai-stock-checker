@@ -134,7 +134,7 @@
 {% set policy_warn = snap.policy_honesty_warn|default(false) %}
 <details class="policy-honesty{% if policy_warn %} warn{% endif %}" id="policy-honesty"{% if policy_warn %} open{% endif %}>
   <summary>Policy honesty <span class="meta">{{ policy_meta }}</span></summary>
-    <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, ATR, day loss, rebuy, Hold lock, Stuck, Conc, Posture, Book risk, Marks, Ledger, Next buy, and fee burn follow this day's strips, not today's live chip. Debate, LAYA, improve, and soft-allow clash follow this day's scan clock.</p>
+    <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, ATR, day loss, rebuy, Hold lock, Stuck, Conc, Funds, Posture, Book risk, Marks, Ledger, Next buy, Pre-trade, and fee burn follow this day's strips, not today's live chip. Debate, LAYA, improve, and soft-allow clash follow this day's scan clock.</p>
 
 {{ crypto_policy_glance(
   snap,
@@ -333,7 +333,7 @@
   "scan-log-fund-overlap-h",
   "/desk/book",
   "Book →",
-  "Same-theme ETF/ETC doubles (gold · silver · US equity) — name overlap ≠ single-name cap. Display only."
+  "Same-theme ETF/ETC doubles as of this day's open book — older logs do not inherit today's SPY/SXR8 strip. Display only."
 ) }}
 
 {{ post_sl_cooldown_glance(

@@ -10571,6 +10571,105 @@ def build_listed_fund_overlap_glance(
     }
 
 
+def _scan_log_listed_fund_overlap_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log Funds strip — missing day or clock, not today's overlap."""
+    glance = dict(build_listed_fund_overlap_glance([]))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    clipped = _clip_listed_fund_overlap_line(line, line_n)
+    glance["bit"] = clipped
+    glance["bit_core"] = clipped
+    glance["line"] = clipped
+    glance["lean"] = ""
+    glance["lean_warn"] = False
+    glance["lean_meta"] = "quiet"
+    glance["warn"] = False
+    glance["theme"] = ""
+    glance["themes"] = []
+    glance["symbols"] = []
+    glance["count"] = 0
+    glance["n_book"] = 0
+    glance["n_overlap"] = 0
+    glance["share_pct"] = None
+    glance["vs_conc"] = ""
+    glance["vs_conc_warn"] = False
+    glance["concentration_warn"] = None
+    return glance
+
+
+def build_scan_log_listed_fund_overlap_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    concentration_glance: object = None,
+    now: Optional[datetime] = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Listed-fund overlap for a scan-log UTC day — that scan book, not today's.
+
+    A Friday log viewed later must not inherit today's ``2 US equity · SPY ·
+    SXR8.DE`` when that Friday already sold one of those names, or hide a
+    double that later left the live book. Today's UTC scan-log keeps the
+    live glance. Older days rebuild open lots from ``trades.jsonl`` fills
+    at or before that archive clock. A missing day or clock speaks missing
+    and does not invent today's overlap. Display only; not a gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import open_holdings_as_of, utc_day_key
+    from stock_checker.technical_indicators import _finite_signed
+
+    if isinstance(day, bool):
+        return _scan_log_listed_fund_overlap_quiet_glance(
+            "fund-overlap day missing", line_n=line_n
+        )
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_listed_fund_overlap_quiet_glance(
+            "fund-overlap day missing", line_n=line_n
+        )
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping) and live_glance.get("ready"):
+            return dict(live_glance)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_listed_fund_overlap_quiet_glance(
+            "fund-overlap clock missing", line_n=line_n
+        )
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    conc_warn: bool | None = None
+    if (
+        isinstance(concentration_glance, Mapping)
+        and concentration_glance.get("ready")
+        and str(concentration_glance.get("tone") or "") in {"clear", "warn"}
+    ):
+        conc_warn = bool(concentration_glance.get("warn"))
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    lots = open_holdings_as_of(ledger, when.timestamp())
+    rows: list[dict[str, Any]] = []
+    for lot in lots:
+        if not isinstance(lot, Mapping):
+            continue
+        sym = str(lot.get("symbol") or "").strip()
+        qty = lot.get("quantity")
+        if not sym or not _finite_signed(qty) or float(qty) <= 0.0:  # type: ignore[arg-type]
+            continue
+        rows.append({"symbol": sym})
+    return build_listed_fund_overlap_glance(
+        rows, concentration_warn=conc_warn, line_n=line_n
+    )
+
+
 def build_entry_gates_glance(
     runtime: dict[str, Any] | None,
 ) -> dict[str, Any]:
