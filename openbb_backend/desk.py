@@ -31183,6 +31183,121 @@ def build_scan_log_fee_burn_glance(
     )
 
 
+def _scan_log_book_risk_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log Book strip — missing day or clock, not today's slots."""
+    glance = dict(build_book_risk_glance(None))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["line"] = _clip_book_risk_line(line, line_n)
+    glance["posture"] = ""
+    glance["slots"] = ""
+    glance["concentration_warn"] = False
+    glance["defensive_exits_live"] = False
+    return glance
+
+
+def build_scan_log_book_risk_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    json_doc: object = None,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    now: Optional[datetime] = None,
+    max_positions: int | None = None,
+    max_name_pct: float | None = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Book-risk glance for a scan-log UTC day — that scan book, not today's.
+
+    A Friday log viewed later must not inherit today's ``3/5 slots · open ·
+    cash 40%`` when that Friday was still ``5/5 · at_cap`` before later sells.
+    Today's UTC scan-log keeps the live glance. Older days rebuild open lots
+    from ``trades.jsonl`` at or before that archive clock; marks from that
+    day's archive prices or fill cost. Cash stays unreadable (no cash-as-of
+    ledger) so today's idle euros cannot stamp a reconstructed book. A missing
+    day or clock speaks missing. Display only; not a gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import (
+        DEFAULT_MAX_NAME_PCT,
+        book_risk_report,
+        open_holdings_as_of,
+        utc_day_key,
+    )
+    from stock_checker.technical_indicators import _finite_signed
+
+    if isinstance(day, bool):
+        return _scan_log_book_risk_quiet_glance(
+            "book-risk day missing", line_n=line_n
+        )
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_book_risk_quiet_glance(
+            "book-risk day missing", line_n=line_n
+        )
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping) and live_glance.get("ready"):
+            return dict(live_glance)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_book_risk_quiet_glance(
+            "book-risk clock missing", line_n=line_n
+        )
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    slots = 5
+    if max_positions is not None and _finite_signed(max_positions):
+        slots = max(1, int(max_positions))  # type: ignore[arg-type]
+    elif isinstance(live_glance, Mapping) and live_glance.get("ready"):
+        live_slots = str(live_glance.get("slots") or "")
+        if "/" in live_slots:
+            try:
+                slots = max(1, int(live_slots.split("/", 1)[1]))
+            except ValueError:
+                pass
+    cap = float(DEFAULT_MAX_NAME_PCT)
+    if max_name_pct is not None and _finite_signed(max_name_pct):
+        cap = float(max_name_pct)  # type: ignore[arg-type]
+    marks = _scan_log_archive_marks(json_doc)
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    lots = open_holdings_as_of(ledger, when.timestamp())
+    rows: list[dict[str, Any]] = []
+    for lot in lots:
+        if not isinstance(lot, Mapping):
+            continue
+        sym = str(lot.get("symbol") or "").strip().upper()
+        qty = lot.get("quantity")
+        if not sym or not _finite_signed(qty) or float(qty) <= 0.0:  # type: ignore[arg-type]
+            continue
+        row: dict[str, Any] = {"symbol": sym}
+        px = marks.get(sym)
+        if px is None:
+            avg = lot.get("avg_buy")
+            if _finite_signed(avg) and float(avg) > 0.0:  # type: ignore[arg-type]
+                px = float(avg)  # type: ignore[arg-type]
+        if px is not None and px > 0.0:
+            row["market_value"] = float(qty) * px  # type: ignore[arg-type]
+        rows.append(row)
+    # Cash/equity stay None — do not invent today's idle cash into an older day.
+    risk = book_risk_report(
+        cash=None,  # type: ignore[arg-type]
+        equity=None,  # type: ignore[arg-type]
+        holdings=rows,
+        max_positions=slots,
+        max_name_pct=cap,
+    )
+    return build_book_risk_glance(risk, line_n=line_n)
+
+
 def scan_log_archive_scan_stamp(
     *,
     scan_time: object = None,

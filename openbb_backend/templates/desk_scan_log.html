@@ -110,7 +110,7 @@
   "scan-log-book-risk-h",
   "/desk/book",
   "Full book →",
-  "Slots and posture beside the day archive — at_cap/overweight speak TP/SL live (no buys ≠ exits off)."
+  "Slots and posture from that day's open book — at_cap/overweight speak TP/SL live (no buys ≠ exits off). Cash stays unreadable on older days."
 ) }}
 
 {{ mark_coverage_glance(
@@ -118,7 +118,7 @@
   "scan-log-marks-h",
   "/desk/book",
   "Book marks →",
-  "Live mark vs cost fallback beside the day archive. Incomplete coverage warns. Not a gate."
+  "Live mark vs cost fallback beside the day archive (still today's live strip). Incomplete coverage warns. Not a gate."
 ) }}
 
 {{ ledger_health_glance(
@@ -126,7 +126,7 @@
   "scan-log-ledger-h",
   "/desk/book",
   "Book ledger →",
-  "Ledger parse check beside the day archive. Bad lines are named. Good rows stay. Not a gate."
+  "Ledger parse check beside the day archive (still today's live strip). Bad lines are named. Good rows stay. Not a gate."
 ) }}
 
 {# MonsterDeveloper simplicity: keep first viewport short; policy lines stay available. #}
@@ -134,7 +134,7 @@
 {% set policy_warn = snap.policy_honesty_warn|default(false) %}
 <details class="policy-honesty{% if policy_warn %} warn{% endif %}" id="policy-honesty"{% if policy_warn %} open{% endif %}>
   <summary>Policy honesty <span class="meta">{{ policy_meta }}</span></summary>
-    <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, ATR, day loss, rebuy, Hold lock, Stuck, Conc, Posture, Next buy, and fee burn follow this day's strips, not today's live chip. Debate, LAYA, improve, and soft-allow clash follow this day's scan clock.</p>
+    <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, ATR, day loss, rebuy, Hold lock, Stuck, Conc, Posture, Book risk, Next buy, and fee burn follow this day's strips, not today's live chip. Debate, LAYA, improve, and soft-allow clash follow this day's scan clock. Marks and ledger health still use today's live strip.</p>
 
 {{ crypto_policy_glance(
   snap,

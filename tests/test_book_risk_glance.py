@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
 from openbb_backend.desk import (
     BOOK_RISK_LINE_CHARS,
     _clip_book_risk_line,
     _coerce_book_risk_line_chars,
     build_book_risk_glance,
+    build_scan_log_book_risk_glance,
 )
+
+NOW = datetime(2026, 12, 21, 15, 0, tzinfo=timezone.utc)
 
 
 def test_book_risk_glance_empty() -> None:
@@ -141,3 +148,156 @@ def test_book_risk_glance_refuses_bool_line_ceiling() -> None:
     assert g_short["line"] == long[:7] + "…"
     assert g_short["line"].endswith("…")
     assert len(g_short["line"]) == 8
+
+
+def _write_dec16_book_risk_book(root: Path) -> None:
+    """16 Dec 23:46 book was at_cap 5/5; later sells opened slots + ETH fill."""
+    rows = [
+        {
+            "type": "BUY",
+            "timestamp": "2026-11-30 14:34:21",
+            "symbol": "VWCE.DE",
+            "quantity": 54.57,
+            "price": 120.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-07 14:34:21",
+            "symbol": "SPY",
+            "quantity": 11.48,
+            "price": 723.6,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-10 16:29:46",
+            "symbol": "4GLD.DE",
+            "quantity": 60.5,
+            "price": 111.79,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-12 10:00:00",
+            "symbol": "SXR8.DE",
+            "quantity": 20.0,
+            "price": 500.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 44028.73,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 45000.0,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 12:00:00",
+            "symbol": "SXR8.DE",
+            "quantity": 20.0,
+            "price": 510.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-19 01:15:20",
+            "symbol": "ETH-USD",
+            "quantity": 4.39,
+            "price": 1546.25,
+        },
+    ]
+    (root / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_scan_log_book_risk_uses_that_scan_book_not_live_open(
+    tmp_path: Path,
+) -> None:
+    """A 16 Dec archive must not inherit today's open slots after later sells."""
+    _write_dec16_book_risk_book(tmp_path)
+    live = build_book_risk_glance(
+        {
+            "slots": "3/5",
+            "posture": "open",
+            "note": "3/5 slots · open · cash €40,000 · 40%",
+            "concentration_warn": False,
+        }
+    )
+    day = build_scan_log_book_risk_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+        max_positions=5,
+    )
+    assert live["posture"] == "open"
+    assert "cash" in str(live.get("line") or "").lower()
+    assert day["ready"] is True
+    assert day["posture"] == "at_cap"
+    assert day["slots"] == "5/5"
+    assert "at_cap" in str(day.get("line") or "")
+    assert "TP/SL live" in str(day.get("line") or "")
+    # Do not invent today's idle cash % onto a reconstructed Friday book.
+    assert "40%" not in str(day.get("line") or "")
+    assert "€40,000" not in str(day.get("line") or "")
+
+
+def test_scan_log_book_risk_keeps_live_glance_on_today(tmp_path: Path) -> None:
+    live = {
+        "ready": True,
+        "tone": "open",
+        "line": "3/5 slots · open · cash €40,000 · 40%",
+        "posture": "open",
+        "slots": "3/5",
+        "concentration_warn": False,
+        "defensive_exits_live": True,
+    }
+    got = build_scan_log_book_risk_glance(
+        tmp_path,
+        "2026-12-21",
+        scan_time="2026-12-21T15:45:51Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["line"] == live["line"]
+    assert got["posture"] == "open"
+
+
+def test_scan_log_book_risk_missing_clock_does_not_invent_live(
+    tmp_path: Path,
+) -> None:
+    live = build_book_risk_glance(
+        {
+            "slots": "3/5",
+            "posture": "open",
+            "note": "3/5 slots · open · cash 40%",
+        }
+    )
+    got = build_scan_log_book_risk_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="no generated stamp",
+        live_glance=live,
+        now=NOW,
+    )
+    assert got["ready"] is True
+    assert "missing" in str(got.get("line") or "")
+    assert "3/5" not in str(got.get("line") or "")
+    assert "40%" not in str(got.get("line") or "")
+    missing_day = build_scan_log_book_risk_glance(
+        tmp_path,
+        True,
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert "missing" in str(missing_day.get("line") or "")
+    assert "3/5" not in str(missing_day.get("line") or "")
