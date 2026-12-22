@@ -361,6 +361,30 @@ def _widget_scan_marks() -> dict[str, float]:
     return _prices_from_scan(opp if isinstance(opp, dict) else {})
 
 
+def _widget_holdings_markdown_line(
+    *,
+    marked_value: float,
+    cost: float,
+    n_marked: int,
+    n_unmarked: int,
+) -> str:
+    """Speak scan-marked holdings beside cost when any sleeve print exists.
+
+    tradermonty kanchi evaluation_coverage: a mixed book is not a complete
+    mark. Cost stays named so cash + scan MV cannot be read as fill basis.
+    """
+    if n_marked <= 0:
+        return f"- **Holdings (cost basis):** €{cost:,.2f}"
+    line = (
+        f"- **Holdings (scan marks):** €{marked_value:,.2f}"
+        f" · cost €{cost:,.2f}"
+    )
+    if n_unmarked > 0:
+        total = n_marked + n_unmarked
+        line += f" · {n_marked}/{total} marked · {n_unmarked} unmarked"
+    return line
+
+
 def _widget_ledger_file_status(account_id: str) -> str:
     """Widget ledger ``portfolio.json`` status: ``ok`` / ``missing`` / ``damaged``.
 
@@ -1829,7 +1853,9 @@ def portfolio_markdown(
     Approx equity marks open lots at the latest scan sleeve prices (fill
     cost only when that scan has no print) so Workspace cannot sit a
     cost-basis book beside desk Overview scan MTM. % vs start stays n/a
-    while every open lot is cost-only.
+    while every open lot is cost-only. Holdings speak that same scan MV
+    and keep fill cost named; a mixed book speaks marked/total so a
+    partial sleeve cannot look like a complete live print.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -1909,7 +1935,8 @@ def portfolio_markdown(
     marks = _widget_scan_marks()
     cost = 0.0
     marked_value = 0.0
-    any_marked = False
+    n_marked = 0
+    n_unmarked = 0
     n_pos = 0
     for s, q in holdings.items():
         if not long_only_quantity_ok(q):
@@ -1922,16 +1949,16 @@ def portfolio_markdown(
         basis = qty * buy
         cost += basis
         n_pos += 1
-        mark = marks.get(str(s))
-        if mark is None:
-            mark = marks.get(str(s).upper())
-        if mark is not None and mark > 0:
-            marked_value += qty * float(mark)
-            any_marked = True
+        last = _chart_scan_mark(s, marks)
+        if last is not None:
+            marked_value += qty * last
+            n_marked += 1
         else:
             # Cost still fills equity MV — last must not invent a live print
             # from avg (Overview cost-fallback peer).
             marked_value += basis
+            n_unmarked += 1
+    any_marked = n_marked > 0
     n_skipped = count_skipped_holdings(holdings, avg)
     positions_s = _widget_positions_label(n_pos, n_skipped)
     # Health thin-shards peer: sole-field thin on Trades/Positions hid dual
@@ -1976,11 +2003,17 @@ def portfolio_markdown(
     ai_md = f"- **AI:** {ai_line}\n" if ai_line else ""
     debate_line = _widget_debate_label() or ""
     debate_md = f"- **Debate:** {debate_line}\n" if debate_line else ""
+    holdings_line = _widget_holdings_markdown_line(
+        marked_value=marked_value,
+        cost=cost,
+        n_marked=n_marked,
+        n_unmarked=n_unmarked,
+    )
     md = f"""# Paper Portfolio
 
 {book_line}- **Initial capital:** {initial_s}
 - **Cash:** {cash_s}
-- **Holdings (cost basis):** €{cost:,.2f}
+{holdings_line}
 - **Approx equity:** {approx_line}
 - **Positions:** {positions_s}
 {shards_line}- **Fees paid:** {fees_s}
@@ -1988,7 +2021,7 @@ def portfolio_markdown(
 - **Trades logged:** {trades_logged_s}
 {ai_md}{debate_md}- **Updated:** {portfolio.get("last_updated", "n/a")}
 
-> Approx equity marks open lots at the latest scan sleeve prices (fill cost only when that scan has no print). % vs start is n/a while every open lot is cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory); Debate speaks shared Ideas ring (``/health`` / opportunities peer — dead-LLM unavailable ownership; empty ring quiet).
+> Approx equity and Holdings mark open lots at the latest scan sleeve prices (fill cost only when that scan has no print; cost stays named beside scan MV). A mixed book speaks marked/total so a partial sleeve cannot look complete. % vs start is n/a while every open lot is cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory); Debate speaks shared Ideas ring (``/health`` / opportunities peer — dead-LLM unavailable ownership; empty ring quiet).
 """
     return PlainTextResponse(md)
 

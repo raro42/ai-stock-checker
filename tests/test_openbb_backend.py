@@ -572,7 +572,8 @@ def test_portfolio_markdown_equity_uses_scan_marks_not_cost(
     md = backend.portfolio_markdown().body.decode()
     # cash 50k + 10 * 4900 = 99,000; cost book would still speak 100,000 n/a.
     assert "**Approx equity:** €99,000.00 (-1.00%)" in md
-    assert "**Holdings (cost basis):** €50,000.00" in md
+    assert "**Holdings (scan marks):** €49,000.00 · cost €50,000.00" in md
+    assert "**Holdings (cost basis):**" not in md
     assert "€100,000.00 (n/a)" not in md
     assert "scan sleeve prices" in md
 
@@ -606,6 +607,8 @@ def test_portfolio_markdown_scan_mark_refuses_bool_price(
     monkeypatch.setattr(backend, "DATA_DIR", data)
     md = backend.portfolio_markdown().body.decode()
     assert "**Approx equity:** €100,000.00 (n/a)" in md
+    assert "**Holdings (cost basis):** €50,000.00" in md
+    assert "Holdings (scan marks)" not in md
     assert "€50,010.00" not in md
 
 
@@ -646,10 +649,51 @@ def test_portfolio_markdown_mode_a_uses_shared_scan_marks(
     assert "**Book:** account anna" in md
     # Shared scan 105, not fill cost 100 → 90,000 + 1,050.
     assert "**Approx equity:** €91,050.00 (-8.95%)" in md
+    assert "**Holdings (scan marks):** €1,050.00 · cost €1,000.00" in md
     # Ledger-only archive miss would keep cost 91,000 n/a.
     (tmp_path / "archive" / "opportunities_latest.json").write_text("{}")
     cost_md = backend.portfolio_markdown(account="anna").body.decode()
     assert "**Approx equity:** €91,000.00 (n/a)" in cost_md
+    assert "**Holdings (cost basis):** €1,000.00" in cost_md
+
+
+def test_portfolio_markdown_mixed_marks_speak_coverage(
+    tmp_path: Path, monkeypatch
+):
+    """tradermonty kanchi coverage: a partial sleeve is not a complete mark."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    data = tmp_path / "mixed"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100_000,
+                "cash": 50_000,
+                "holdings": {"AAPL": 10, "MSFT": 10},
+                "avg_buy_price": {"AAPL": 100.0, "MSFT": 200.0},
+                "total_fees_paid": 0,
+                "last_updated": "2026-12-22T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "recommendations": [
+                    {"symbol": "AAPL", "price": 110.0, "score": 40}
+                ]
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    md = backend.portfolio_markdown().body.decode()
+    # AAPL 10*110 + MSFT cost 10*200 = 3,100; cash 50k → equity 53,100.
+    assert "**Holdings (scan marks):** €3,100.00 · cost €3,000.00" in md
+    assert "1/2 marked · 1 unmarked" in md
+    assert "**Approx equity:** €53,100.00 (-46.90%)" in md
+    assert "**Holdings (cost basis):**" not in md
 
 
 def test_portfolio_table_last_mv_uses_scan_marks_not_cost(
