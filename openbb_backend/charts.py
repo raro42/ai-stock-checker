@@ -4630,7 +4630,7 @@ def _min_hold_lock_glance_from_data(
     from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
     from stock_checker.trader_config import load_trader_config
 
-    # Mode A: ledger lots + shared Ops hold floor.
+    # Mode A: ledger lots + shared scan marks / Ops hold floor.
     shared = _chart_shared_dir(data_dir, shared_dir)
     portfolio = _load_json(data_dir / "portfolio.json", {})
     if not isinstance(portfolio, dict):
@@ -4647,6 +4647,7 @@ def _min_hold_lock_glance_from_data(
         return build_min_hold_lock_glance([], min_hold_hours=min_hold_h)
     holdings_raw = portfolio.get("holdings") or {}
     avg = portfolio.get("avg_buy_price") or {}
+    marks = _chart_scan_marks(shared)
     now = time.time()
     rows: list[dict[str, Any]] = []
     for sym in usable:
@@ -4654,14 +4655,15 @@ def _min_hold_lock_glance_from_data(
         # Missing/invalid stamp → held_seconds None (ghost / UNKNOWN hold age);
         # do not skip — bool True→1.0 must not invent ~1970 past-min-hold.
         held_s = max(0.0, now - entry_ts) if entry_ts else None
-        # Cost MV so locked/free/ghost € bits can speak (book-risk peer;
-        # Charts has no live marks — cost still beats count-only).
+        # Scan-mark MV so free € matches the allocation pie (book-risk peer).
+        # Fill cost only when that scan has no print; bool scan ≠ €1.
         mv = None
         if isinstance(holdings_raw, dict) and isinstance(avg, dict):
             qty = holdings_raw.get(sym)
             px = avg.get(sym)
             if long_only_quantity_ok(qty) and fill_price_ok(px):
-                mv = float(qty) * float(px)  # type: ignore[arg-type]
+                mark = _chart_lot_mark(sym, float(px), marks)  # type: ignore[arg-type]
+                mv = float(qty) * mark  # type: ignore[arg-type]
         rows.append(
             {
                 "symbol": sym,

@@ -606,6 +606,73 @@ def test_chart_book_risk_uses_scan_mark_not_avg_cost(tmp_path: Path):
     assert float(next_buy.get("eur") or 0) == 1000.0
 
 
+def test_chart_min_hold_lock_uses_scan_mark_not_avg_cost(
+    tmp_path: Path, monkeypatch
+):
+    """Charts Hold lock free € must follow scan MTM, not a quieter cost basis."""
+    import time
+
+    from openbb_backend.charts import _min_hold_lock_glance_from_data
+
+    now = 1_700_000_000.0
+    monkeypatch.setattr(time, "time", lambda: now)
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "cash": 10_000.0,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 100.0},
+            }
+        )
+    )
+    (tmp_path / "entry_times.json").write_text(json.dumps({"AAPL": now - 100_000}))
+    (tmp_path / "trader_config.json").write_text(json.dumps({"min_hold_hours": 24}))
+    (tmp_path / "archive").mkdir()
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "recommendations": [
+                    {"symbol": "AAPL", "price": 150.0, "score": 40}
+                ]
+            }
+        )
+    )
+    lock = _min_hold_lock_glance_from_data(tmp_path)
+    assert lock.get("ready") is True
+    assert lock.get("free_eur") == 1500.0
+    assert "€1,500" in (lock.get("line") or "")
+    assert "€1,000" not in (lock.get("line") or "")
+
+
+def test_chart_min_hold_lock_refuses_bool_scan_mark(tmp_path: Path, monkeypatch):
+    """Bool scan price must not invent True→€1 into Charts Hold lock."""
+    import time
+
+    from openbb_backend.charts import _min_hold_lock_glance_from_data
+
+    now = 1_700_000_000.0
+    monkeypatch.setattr(time, "time", lambda: now)
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "cash": 10_000.0,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 100.0},
+            }
+        )
+    )
+    (tmp_path / "entry_times.json").write_text(json.dumps({"AAPL": now - 100_000}))
+    (tmp_path / "trader_config.json").write_text(json.dumps({"min_hold_hours": 24}))
+    (tmp_path / "archive").mkdir()
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps({"recommendations": [{"symbol": "AAPL", "price": True}]})
+    )
+    lock = _min_hold_lock_glance_from_data(tmp_path)
+    assert lock.get("free_eur") == 1000.0
+    assert "€1,000" in (lock.get("line") or "")
+    assert "€10" not in (lock.get("line") or "")
+
+
 def test_chart_book_risk_refuses_bool_scan_mark(tmp_path: Path):
     """Bool scan price must not invent True→€1 into Charts Book risk."""
     from openbb_backend.charts import _book_risk_report_from_portfolio
