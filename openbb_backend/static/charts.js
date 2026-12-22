@@ -4629,7 +4629,7 @@
       section(
         "Unrealized P&L",
         "ch-unreal",
-        "Open-book mark minus cost basis over time (€ and % under the chart + tip). No forecast."
+        "Open-book mark minus cost basis over time (€ and % under the chart + tip). The now tip marks open lots at the latest scan last. No forecast."
       ),
       payload.unrealized || [],
       // Prefer server bit (never invent €0 / ±0% from bool rows in the browser).

@@ -753,6 +753,113 @@ def test_chart_min_hold_lock_refuses_bool_scan_mark(tmp_path: Path, monkeypatch)
     assert "€10" not in (lock.get("line") or "")
 
 
+def _seed_unrealized_scan_book(data: Path, *, price: object = 150.0) -> None:
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10_000.0,
+                "cash": 9_000.0,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 100.0},
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-07-20 10:00:00",
+                "type": "BUY",
+                "symbol": "AAPL",
+                "quantity": 10,
+                "price": 100,
+                "commission": 1,
+                "cash_remaining": 8999,
+            }
+        )
+        + "\n"
+    )
+    (data / "entry_times.json").write_text(json.dumps({"AAPL": 1721476800}))
+    (data / "archive").mkdir(parents=True, exist_ok=True)
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {"recommendations": [{"symbol": "AAPL", "price": price, "score": 40}]}
+        )
+    )
+    cache = data / "chart_bars"
+    cache.mkdir(exist_ok=True)
+    (cache / "AAPL.json").write_text(
+        json.dumps(
+            {
+                "symbol": "AAPL",
+                "fetched_at": 9e12,
+                "points": [
+                    {"t": "2026-07-20T00:00:00Z", "close": 100},
+                    {"t": "2026-07-22T00:00:00Z", "close": 110},
+                ],
+            }
+        )
+    )
+
+
+def test_unrealized_curve_now_uses_scan_mark_not_daily_close(
+    tmp_path: Path, monkeypatch
+):
+    """Charts Unrealized ``now`` must follow scan MTM, not a quieter daily close."""
+    from openbb_backend.charts import build_unrealized_curve, unrealized_now_bit
+
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    _seed_unrealized_scan_book(tmp_path, price=150.0)
+    pts = build_unrealized_curve(tmp_path, live=False)
+    now = next(p for p in pts if p.get("label") == "now")
+    assert now["unrealized"] == 500.0
+    assert abs(float(now["unrealized_pct"]) - 50.0) < 1e-6
+    assert pts[-1]["label"] == "now"
+    daily = [p for p in pts if p.get("label") != "now"]
+    assert daily[-1]["unrealized"] == 100.0
+    assert unrealized_now_bit(pts) == "€500 · +50.0%"
+
+
+def test_unrealized_curve_now_refuses_bool_scan_mark(tmp_path: Path, monkeypatch):
+    """Bool scan price must not invent True→€1 into the Unrealized ``now`` tip."""
+    from openbb_backend.charts import build_unrealized_curve
+
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    _seed_unrealized_scan_book(tmp_path, price=True)
+    pts = build_unrealized_curve(tmp_path, live=False)
+    assert all(p.get("label") != "now" for p in pts)
+    assert pts[-1]["unrealized"] == 100.0
+    assert pts[-1]["unrealized"] != -990.0
+
+
+def test_unrealized_curve_now_mode_a_uses_shared_scan_marks(
+    tmp_path: Path, monkeypatch
+):
+    """Mode A Unrealized ``now`` tip reads scan marks from the shared root."""
+    from openbb_backend.charts import build_unrealized_curve
+
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    ledger = tmp_path / "accounts" / "anna"
+    ledger.mkdir(parents=True)
+    _seed_unrealized_scan_book(ledger, price=150.0)
+    (ledger / "archive" / "opportunities_latest.json").write_text("{}")
+    (tmp_path / "archive").mkdir(exist_ok=True)
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {"recommendations": [{"symbol": "AAPL", "price": 150.0, "score": 40}]}
+        )
+    )
+    cache = tmp_path / "chart_bars"
+    cache.mkdir(exist_ok=True)
+    (cache / "AAPL.json").write_text((ledger / "chart_bars" / "AAPL.json").read_text())
+    pts = build_unrealized_curve(ledger, shared_dir=tmp_path, live=False)
+    now = next(p for p in pts if p.get("label") == "now")
+    assert now["unrealized"] == 500.0
+    # Ledger-only lookup has no archive — fall back to the daily close path.
+    cost_pts = build_unrealized_curve(ledger, live=False)
+    assert all(p.get("label") != "now" for p in cost_pts)
+    assert cost_pts[-1]["unrealized"] == 100.0
+
+
 def test_chart_book_risk_refuses_bool_scan_mark(tmp_path: Path):
     """Bool scan price must not invent True→€1 into Charts Book risk."""
     from openbb_backend.charts import _book_risk_report_from_portfolio

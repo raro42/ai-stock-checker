@@ -3698,7 +3698,12 @@ def build_unrealized_curve(
     days: object = 180,
     live: Optional[bool] = None,
 ) -> list[dict[str, Any]]:
-    """Open-book unrealized € / % vs cost (matches Overview). No forecast."""
+    """Open-book unrealized € / % vs cost. Daily closes stay the path.
+
+    The ``now`` tip follows the latest scan last so Charts Unrealized,
+    Overview spark, and the allocation pie speak the same open P&L.
+    No forecast.
+    """
     if live is None:
         live = os.getenv("DESK_CHART_LIVE", "1").strip() not in {
             "0",
@@ -3827,7 +3832,11 @@ def build_unrealized_curve(
     by_day: dict[str, dict[str, Any]] = {}
     for p in points:
         by_day[p["t"][:10]] = p
-    return [by_day[k] for k in sorted(by_day)]
+    return _attach_unrealized_scan_now(
+        [by_day[k] for k in sorted(by_day)],
+        lots,
+        shared_dir=shared,
+    )
 
 
 def _latest_scan_breadth_pulse(data_dir: Path) -> dict[str, Any] | None:
@@ -3976,6 +3985,79 @@ def _chart_lot_mark(sym: object, avg_px: float, marks: dict[str, float]) -> floa
     if mark is None and isinstance(marks, dict):
         mark = _coerce_desk_mark(marks.get(key.upper()))
     return float(mark) if mark is not None else float(avg_px)
+
+
+def _chart_scan_mark(sym: object, marks: dict[str, float]) -> float | None:
+    """Readable scan last only. Bool/gap scan ≠ €1 and ≠ fill-cost P&L."""
+    from openbb_backend.desk import _coerce_desk_mark
+
+    if not isinstance(marks, dict):
+        return None
+    key = str(sym)
+    mark = _coerce_desk_mark(marks.get(key))
+    if mark is None:
+        mark = _coerce_desk_mark(marks.get(key.upper()))
+    return float(mark) if mark is not None else None
+
+
+def _unrealized_scan_now_point(
+    lots: dict[str, dict[str, float]],
+    marks: dict[str, float],
+) -> dict[str, Any] | None:
+    """Scan-mark open P&L tip. Unmarked lots drop; never invent calm €0."""
+    if not lots:
+        return None
+    cost = 0.0
+    market_value = 0.0
+    marked_cost = 0.0
+    marked_unreal = 0.0
+    for sym, lot in lots.items():
+        qty = float(lot.get("qty") or 0.0)
+        basis = float(lot.get("cost") or 0.0)
+        if qty <= 0.0 or basis <= 0.0:
+            continue
+        cost += basis
+        px = _chart_scan_mark(sym, marks)
+        if px is None:
+            market_value += basis
+            continue
+        marked_cost += basis
+        marked_unreal += qty * px - basis
+        market_value += qty * px
+    if marked_cost <= 0.0:
+        return None
+    return {
+        "t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "unrealized": round(marked_unreal, 2),
+        "unrealized_pct": round((marked_unreal / marked_cost) * 100, 4),
+        "cost": round(cost, 2),
+        "market_value": round(market_value, 2),
+        "label": "now",
+    }
+
+
+def _attach_unrealized_scan_now(
+    rows: list[dict[str, Any]],
+    lots: dict[str, dict[str, float]],
+    *,
+    shared_dir: Path,
+) -> list[dict[str, Any]]:
+    """Right-edge Unrealized ``now`` follows scan last, not a later daily close."""
+    now_pt = _unrealized_scan_now_point(lots, _chart_scan_marks(shared_dir))
+    if now_pt is None:
+        return rows
+    now_dt = _parse_trade_ts(str(now_pt.get("t") or ""))
+    kept = rows
+    if now_dt is not None:
+        kept = []
+        for point in rows:
+            ts = _parse_trade_ts(str(point.get("t") or ""))
+            # Today's daily bar is stamped 23:59 — drop it so ``now`` is last.
+            if ts is not None and ts > now_dt:
+                continue
+            kept.append(point)
+    kept.append(now_pt)
+    return kept
 
 
 def _book_risk_glance_from_portfolio(data_dir: Path, portfolio: dict[str, Any]) -> dict[str, Any]:

@@ -13,6 +13,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Charts Unrealized `now` tip follows the latest scan sleeve prices. Daily closes stay the path. Overview already marked open P&L at scan last (`€-221`) while Charts Unrealized still spoke the last daily close (`€-293`). A missing scan print keeps the daily-close path. A bool scan price does not invent `€1`.
 - Charts equity `now` tip follows the latest scan sleeve prices. Fill points stay cash plus cost basis. Overview already marked the book at scan last (`€100,090`) while Charts still tipped `now` at fill cost (`€100,298`). A missing scan print still falls back to fill cost. A bool scan price does not invent `€1`.
 - Charts Hold lock follows the latest scan sleeve prices. Overview already marked the free book at scan last (`€38,929`) while Charts Hold lock still spoke fill cost (`€39,219`). A missing scan print still falls back to fill cost. A bool scan price does not invent `€1`. Overview Hold lock stays on the live desk marks.
 - Charts Book risk, Conc, and Next buy follow the latest scan sleeve prices. Allocation already marked VWCE at the scan last (`€9,251`) while Book risk still spoke fill cost (`€9,139`). A missing scan print still falls back to fill cost. A bool scan price does not invent `€1`. Overview Book risk / Conc / Next buy stay on the live desk marks.
