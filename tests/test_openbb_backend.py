@@ -491,7 +491,7 @@ def test_openbb_health_speaks_realized_thin_named_sides(
 def test_portfolio_markdown_refuses_cost_shadow_ret(tmp_path: Path, monkeypatch):
     """xang1234 refuse-shadow: cost-only open lots must not invent % vs start.
 
-    Workspace markdown has no live/scan marks — cash+cost ≈ start invents calm
+    Missing scan prints keep cash+cost and n/a — cash+cost ≈ start invents calm
     +0.00% beside an honest cost book (desk Overview ret_pct peer). Cash-only
     books still speak a real return.
     """
@@ -536,6 +536,120 @@ def test_portfolio_markdown_refuses_cost_shadow_ret(tmp_path: Path, monkeypatch)
     monkeypatch.setattr(backend, "DATA_DIR", cash_only)
     md_cash = backend.portfolio_markdown().body.decode()
     assert "**Approx equity:** €110,000.00 (+10.00%)" in md_cash
+
+
+def test_portfolio_markdown_equity_uses_scan_marks_not_cost(
+    tmp_path: Path, monkeypatch
+):
+    """Workspace Approx equity must follow scan MTM, not a quieter fill cost."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    data = tmp_path / "scan"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100_000,
+                "cash": 50_000,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 5000.0},
+                "total_fees_paid": 0,
+                "last_updated": "2026-12-22T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "recommendations": [
+                    {"symbol": "AAPL", "price": 4900.0, "score": 40}
+                ]
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    md = backend.portfolio_markdown().body.decode()
+    # cash 50k + 10 * 4900 = 99,000; cost book would still speak 100,000 n/a.
+    assert "**Approx equity:** €99,000.00 (-1.00%)" in md
+    assert "**Holdings (cost basis):** €50,000.00" in md
+    assert "€100,000.00 (n/a)" not in md
+    assert "scan sleeve prices" in md
+
+
+def test_portfolio_markdown_scan_mark_refuses_bool_price(
+    tmp_path: Path, monkeypatch
+):
+    """Bool scan price must not invent True→€1 into Workspace equity."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    data = tmp_path / "bool"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100_000,
+                "cash": 50_000,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 5000.0},
+                "total_fees_paid": 0,
+                "last_updated": "2026-12-22T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {"recommendations": [{"symbol": "AAPL", "price": True, "score": 40}]}
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    md = backend.portfolio_markdown().body.decode()
+    assert "**Approx equity:** €100,000.00 (n/a)" in md
+    assert "€50,010.00" not in md
+
+
+def test_portfolio_markdown_mode_a_uses_shared_scan_marks(
+    tmp_path: Path, monkeypatch
+):
+    """Mode A summary reads scan marks from the shared root, not the named ledger."""
+    from stock_checker.paper_accounts import ensure_account_ledger
+
+    monkeypatch.setattr(backend, "API_KEY", "")
+    ensure_account_ledger(tmp_path, "anna")
+    anna = tmp_path / "accounts" / "anna"
+    (anna / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100_000,
+                "cash": 90_000,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 100.0},
+                "total_fees_paid": 0,
+                "last_updated": "2026-12-22T00:00:00",
+            }
+        )
+    )
+    (anna / "trades.jsonl").write_text("")
+    (tmp_path / "archive").mkdir()
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "recommendations": [
+                    {"symbol": "AAPL", "price": 105.0, "score": 40}
+                ]
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    md = backend.portfolio_markdown(account="anna").body.decode()
+    assert "**Book:** account anna" in md
+    # Shared scan 105, not fill cost 100 → 90,000 + 1,050.
+    assert "**Approx equity:** €91,050.00 (-8.95%)" in md
+    # Ledger-only archive miss would keep cost 91,000 n/a.
+    (tmp_path / "archive" / "opportunities_latest.json").write_text("{}")
+    cost_md = backend.portfolio_markdown(account="anna").body.decode()
+    assert "**Approx equity:** €91,000.00 (n/a)" in cost_md
 
 
 def test_trades_table_refuses_invalid_invents(tmp_path: Path, monkeypatch):

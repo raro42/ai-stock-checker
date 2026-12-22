@@ -345,6 +345,21 @@ def _widget_ledger_dir(account: object = "") -> Path:
     return ledger_dir(DATA_DIR, _normalize_widget_account(account))
 
 
+def _widget_scan_marks() -> dict[str, float]:
+    """Shared scan sleeve prices for OpenBB portfolio widgets (no live Yahoo).
+
+    ``resolve_opportunities_archive`` is pin metadata — prices live in the
+    JSON at ``path`` (Charts / Overview peer). Mode A named books still read
+    the host scan archive. Bool/gap prints stay out so ``True`` cannot invent
+    ``€1`` equity.
+    """
+    from openbb_backend.charts import _load_opportunities
+    from openbb_backend.desk import _prices_from_scan
+
+    opp, _pin = _load_opportunities(DATA_DIR)
+    return _prices_from_scan(opp if isinstance(opp, dict) else {})
+
+
 def _widget_ledger_file_status(account_id: str) -> str:
     """Widget ledger ``portfolio.json`` status: ``ok`` / ``missing`` / ``damaged``.
 
@@ -1776,6 +1791,10 @@ def portfolio_markdown(
     opportunities peer) so a calm book summary cannot hide dead-LLM
     unavailable ownership that desk Ideas already named; empty ring quiet;
     Mode A does not fork AI memory.
+    Approx equity marks open lots at the latest scan sleeve prices (fill
+    cost only when that scan has no print) so Workspace cannot sit a
+    cost-basis book beside desk Overview scan MTM. % vs start stays n/a
+    while every open lot is cost-only.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -1852,7 +1871,10 @@ def portfolio_markdown(
     avg = portfolio.get("avg_buy_price") or {}
     if not isinstance(avg, dict):
         avg = {}
+    marks = _widget_scan_marks()
     cost = 0.0
+    marked_value = 0.0
+    any_marked = False
     n_pos = 0
     for s, q in holdings.items():
         if not long_only_quantity_ok(q):
@@ -1860,8 +1882,21 @@ def portfolio_markdown(
         buy_raw = avg.get(s)
         if not fill_price_ok(buy_raw):
             continue
-        cost += float(q) * float(buy_raw)
+        qty = float(q)
+        buy = float(buy_raw)
+        basis = qty * buy
+        cost += basis
         n_pos += 1
+        mark = marks.get(str(s))
+        if mark is None:
+            mark = marks.get(str(s).upper())
+        if mark is not None and mark > 0:
+            marked_value += qty * float(mark)
+            any_marked = True
+        else:
+            # Cost still fills equity MV — last must not invent a live print
+            # from avg (Overview cost-fallback peer).
+            marked_value += basis
     n_skipped = count_skipped_holdings(holdings, avg)
     positions_s = _widget_positions_label(n_pos, n_skipped)
     # Health thin-shards peer: sole-field thin on Trades/Positions hid dual
@@ -1875,14 +1910,16 @@ def portfolio_markdown(
     )
     if cash_readable:
         cash_s = f"€{cash:,.2f}"
-        approx_equity = float(cash) + cost
+        # Scan MTM when any lot has a sleeve print; otherwise cost.
+        # Desk Overview already marks the same book at the scan last.
+        holdings_value = marked_value if any_marked else cost
+        approx_equity = float(cash) + holdings_value
         if initial is not None and initial > 0.0:
             initial_s = f"€{initial:,.2f}"
-            # xang1234 refuse-shadow: this widget is cost-only — open lots have
-            # no live/scan marks here. cash+cost ≈ start invents calm +0.00%
-            # vs start beside an honest cost book (desk Overview ret_pct peer).
-            # Cash-only books still compute.
-            if n_pos > 0:
+            # xang1234 refuse-shadow: cost-only open lots must not invent
+            # calm +0.00% vs start (desk Overview ret_pct peer). Scan-marked
+            # books compute. Cash-only books still compute.
+            if n_pos > 0 and not any_marked:
                 ret_s = "n/a"
             else:
                 ret_s = f"{((approx_equity / initial) - 1) * 100:+.2f}%"
@@ -1916,7 +1953,7 @@ def portfolio_markdown(
 - **Trades logged:** {trades_logged_s}
 {ai_md}{debate_md}- **Updated:** {portfolio.get("last_updated", "n/a")}
 
-> Equity uses average cost when live marks are unavailable; % vs start is n/a while open lots are cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory); Debate speaks shared Ideas ring (``/health`` / opportunities peer — dead-LLM unavailable ownership; empty ring quiet).
+> Approx equity marks open lots at the latest scan sleeve prices (fill cost only when that scan has no print). % vs start is n/a while every open lot is cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory); Debate speaks shared Ideas ring (``/health`` / opportunities peer — dead-LLM unavailable ownership; empty ring quiet).
 """
     return PlainTextResponse(md)
 

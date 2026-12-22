@@ -133,7 +133,7 @@ Ops checkboxes for regime + RS if you want to turn “boring” back into “int
 
 - **Intelligent trader** — scan → rank → paper trade with persistence
 - **Entry gates** — regime + relative strength + earnings + junk filters (see above)
-- **OpenBB widgets** — same `:7779` backend for Pro workspace ([OPENBB.md](OPENBB.md))
+- **OpenBB widgets** — same `:7779` backend for Pro workspace ([OPENBB.md](OPENBB.md)). `/portfolio_markdown` Approx equity uses the latest scan sleeve prices (fill cost only when that scan has no print), so Workspace cannot sit a cost-basis `€100,298` beside Overview scan MTM
 - **Autoresearch** — overnight strategy search with walk-forward promote gate
 - **Overnight loops** — keep-alive restarts shell loops every 15m + at boot/login (`./scripts/install_overnight_keepalive.sh`; Linux systemd or macOS LaunchAgent — [AUTOPILOT.md](AUTOPILOT.md))
 - **GitHub research watch** — adapt one transferable pattern at a time ([GITHUB_WATCH.md](GITHUB_WATCH.md))

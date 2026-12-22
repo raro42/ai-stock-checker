@@ -59,7 +59,7 @@ Widgets:
 
 | Widget | Endpoint | Mode A `account` |
 |--------|----------|------------------|
-| Paper Portfolio Summary | `/portfolio_markdown` | optional text param (empty = legacy root) |
+| Paper Portfolio Summary | `/portfolio_markdown` | optional text param (empty = legacy root). Approx equity marks open lots at the latest scan sleeve prices (fill cost only when that scan has no print); `% vs start` is `n/a` only while every open lot is cost-only |
 | Paper Holdings | `/portfolio_table` | optional text param (empty = legacy root) |
 | Recent Paper Trades | `/trades_table` | optional text param (+ `limit`) |
 | Latest Opportunities | `/opportunities_markdown` | none — shared host scan archive |
