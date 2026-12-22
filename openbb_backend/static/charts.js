@@ -4653,7 +4653,7 @@
       section(
         "Relative prices (~3 months, window start = 100)",
         "ch-px",
-        "Holdings first, then the full scan breakout / crypto / listed funds sleeves. Same calendar window (not your fill). Dates on the axis + range below."
+        "Holdings first, then the full scan breakout / crypto / listed funds sleeves. Daily closes stay the path. The now tip marks the latest scan last. Same calendar window (not your fill). Dates on the axis + range below."
       ),
       payload.prices
     );

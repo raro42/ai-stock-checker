@@ -2794,6 +2794,101 @@ def test_price_panels_speak_stale_last_bar(tmp_path: Path, monkeypatch):
     assert panels[0]["last_bar"] == "2026-10-02"
     assert panels[0]["bar_freshness"] == "stale"
     assert panels[0]["bar_age_label"]
+    # Missing scan print keeps the daily-close last.
+    assert panels[0]["last"] == 105
+
+
+def _seed_price_panel_scan_book(data: Path, *, price: object) -> None:
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 90000,
+                "holdings": {"AAPL": 5},
+                "avg_buy_price": {"AAPL": 100},
+            }
+        )
+    )
+    (data / "archive").mkdir(parents=True, exist_ok=True)
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {"recommendations": [{"symbol": "AAPL", "price": price, "score": 40}]}
+        )
+    )
+    cache = data / "chart_bars"
+    cache.mkdir(exist_ok=True)
+    (cache / "AAPL.json").write_text(
+        json.dumps(
+            {
+                "symbol": "AAPL",
+                "interval": "1d",
+                "fetched_at": 9e12,
+                "points": [
+                    {"t": "2026-10-01T00:00:00Z", "close": 100},
+                    {"t": "2026-10-02T00:00:00Z", "close": 105},
+                ],
+            }
+        )
+    )
+
+
+def test_price_panels_now_uses_scan_mark_not_daily_close(
+    tmp_path: Path, monkeypatch
+):
+    """Relative last must follow scan MTM, not a quieter daily close."""
+    from openbb_backend.charts import build_price_panels
+
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    _seed_price_panel_scan_book(tmp_path, price=150.0)
+    panels = build_price_panels(tmp_path, live=False)
+    assert len(panels) == 1
+    panel = panels[0]
+    assert panel["last"] == 150.0
+    assert panel["change_pct"] == 50.0
+    assert panel["points"][-1]["close"] == 150.0
+    assert panel["points"][-2]["close"] == 105
+    # Scan tip must not silence last daily-bar aging.
+    assert panel["last_bar"] == "2026-10-02"
+    assert panel["bar_freshness"] == "stale"
+
+
+def test_price_panels_now_refuses_bool_scan_mark(tmp_path: Path, monkeypatch):
+    """Bool scan price must not invent True→€1 into the relative last."""
+    from openbb_backend.charts import build_price_panels
+
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    _seed_price_panel_scan_book(tmp_path, price=True)
+    panels = build_price_panels(tmp_path, live=False)
+    assert panels[0]["last"] == 105
+    assert panels[0]["last"] != 1
+    assert panels[0]["points"][-1]["close"] == 105
+
+
+def test_price_panels_now_mode_a_uses_shared_scan_marks(
+    tmp_path: Path, monkeypatch
+):
+    """Mode A relative now tip reads scan marks from the shared root."""
+    from openbb_backend.charts import build_price_panels
+
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    ledger = tmp_path / "accounts" / "anna"
+    ledger.mkdir(parents=True)
+    _seed_price_panel_scan_book(ledger, price=150.0)
+    (ledger / "archive" / "opportunities_latest.json").write_text("{}")
+    (tmp_path / "archive").mkdir(exist_ok=True)
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {"recommendations": [{"symbol": "AAPL", "price": 150.0, "score": 40}]}
+        )
+    )
+    cache = tmp_path / "chart_bars"
+    cache.mkdir(exist_ok=True)
+    (cache / "AAPL.json").write_text((ledger / "chart_bars" / "AAPL.json").read_text())
+    panels = build_price_panels(ledger, shared_dir=tmp_path, live=False)
+    assert panels[0]["last"] == 150.0
+    # Ledger-only lookup has no archive — fall back to the daily close path.
+    cost_panels = build_price_panels(ledger, live=False)
+    assert cost_panels[0]["last"] == 105
 
 
 def test_price_history_skips_nan(tmp_path: Path, monkeypatch):
@@ -4609,6 +4704,7 @@ def test_charts_js_from_buy_move_label_speaks_euro() -> None:
     assert "euroLabel(eur) + \" · \" + pct" in src
     assert "fromBuyMoveLabel(p)" in src
     assert "fromBuyMoveLabel(panel)" in src
+    assert "The now tip marks the latest scan last." in src
     # Must not leave legend / spark titles on bare pctLabel alone for from-buy.
     assert 'label.textContent = p.symbol + " " + pctLabel(p.change_pct)' not in src
     assert "pctLabel(panel.change_pct) +\n          \" vs avg cost (100)\"" not in src

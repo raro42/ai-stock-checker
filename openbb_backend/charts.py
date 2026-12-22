@@ -3366,6 +3366,8 @@ def build_price_panels(
     if sym_cap is not None:
         symbols = symbols[:sym_cap]
     names = resolve_symbol_names(symbols, shared, live=False)
+    # Mode A: scan marks stay on the shared root (from-buy / allocation peer).
+    marks = _chart_scan_marks(shared)
     panels = []
     for sym in symbols:
         pts = fetch_price_history(
@@ -3390,8 +3392,14 @@ def build_price_panels(
             )
         if len(indexed) < 2:
             continue
-        last = indexed[-1]
+        # Daily closes stay the path and the bars-aging clock. The right
+        # edge / legend last follow the scan print so relative prices
+        # cannot sit a quieter daily close beside from-buy / Overview.
         bar_meta = chart_last_bar_meta(indexed)
+        indexed = _attach_price_panel_scan_now(
+            indexed, _chart_scan_mark(sym, marks), base=base
+        )
+        last = indexed[-1]
         # xang1234 #847/#849: empty-live stamp on chart_bars → panel flag
         # for book-level keep-prior glance (breadth/regime peer).
         cache_path = _cache_path(shared, sym, interval="1d")
@@ -3410,6 +3418,29 @@ def build_price_panels(
             }
         )
     return panels
+
+
+def _attach_price_panel_scan_now(
+    indexed: list[dict[str, Any]],
+    mark: float | None,
+    *,
+    base: float,
+) -> list[dict[str, Any]]:
+    """Right-edge relative last follows scan last, not a later daily close."""
+    if mark is None or base <= 0.0 or not indexed:
+        return indexed
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    kept = [p for p in indexed if str(p.get("t") or "") < now_iso]
+    if not kept:
+        return indexed
+    kept.append(
+        {
+            "t": now_iso,
+            "close": float(mark),
+            "rebased": round(float(mark) / base * 100, 4),
+        }
+    )
+    return kept
 
 
 def from_buy_unrealized_eur(row: object) -> float | None:
