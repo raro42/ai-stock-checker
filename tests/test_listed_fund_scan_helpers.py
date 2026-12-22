@@ -510,13 +510,20 @@ def test_desk_scan_coverage_speaks_live_universe_not_cache(
         " · 0/7 funds priced · 0/2 crypto priced"
     )
     # Older txt omitted coverage; pulse backfill must not invent today's cycle
-    # onto a day report as if the archive had stamped it.
+    # onto a day report as if the archive had stamped it. Missing stamps speak.
     assert "this pass 1" in scan_log.text
     log_pre = scan_log.text.split('<pre class="scan-log"', 1)[1].split("</pre>", 1)[0]
-    assert "Coverage: this pass 1 · 0/7 funds priced · 0/2 crypto priced" in log_pre
+    assert (
+        "Coverage: live-scan stamp missing · cycle stamp missing · this pass 1"
+        " · 0/7 funds priced · 0/2 crypto priced"
+    ) in log_pre
     assert "cycle 1/2" not in log_pre
+    assert "5 live scan" not in log_pre
     md = backend.opportunities_markdown().body.decode()
-    assert "Coverage: this pass 1 · 0/7 funds priced · 0/2 crypto priced" in md
+    assert (
+        "Coverage: live-scan stamp missing · cycle stamp missing · this pass 1"
+        " · 0/7 funds priced · 0/2 crypto priced"
+    ) in md
     assert "cycle 1/2" not in md
     assert "Last full cycle" in ops.text
     assert "Scan cycle 2026-12-20T04:05:00" not in ops.text

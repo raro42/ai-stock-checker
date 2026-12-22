@@ -20,6 +20,7 @@ from stock_checker.stock_universe_manager import (
     scan_coverage_backfill_line,
     scan_sleeve_coverage_bits,
     sleeve_scan_coverage_bit,
+    speak_unstamped_scan_coverage,
 )
 
 
@@ -524,6 +525,51 @@ def test_scan_report_coverage_backfill_does_not_invent_cycle() -> None:
         inject_scan_coverage_into_report("# Twin body\nKEEPME\n", "this pass 1")
         == "# Twin body\nKEEPME\n"
     )
+
+
+def test_unstamped_scan_coverage_names_missing_live_and_cycle() -> None:
+    """A this-pass-only line must not read as a complete live-scan / cycle claim."""
+    assert speak_unstamped_scan_coverage(True) == ""
+    assert speak_unstamped_scan_coverage("") == ""
+    assert speak_unstamped_scan_coverage("scan coverage missing") == (
+        "scan coverage missing"
+    )
+    assert speak_unstamped_scan_coverage(
+        "scan coverage missing · funds 7 · crypto 2"
+    ) == "scan coverage missing · funds 7 · crypto 2"
+    assert (
+        speak_unstamped_scan_coverage("this pass 30 · funds 7 · crypto 2")
+        == "live-scan stamp missing · cycle stamp missing · this pass 30 · funds 7 · crypto 2"
+    )
+    assert (
+        speak_unstamped_scan_coverage(
+            "this pass 100 · 99/100 priced · funds 7 · crypto 2"
+        )
+        == (
+            "live-scan stamp missing · cycle stamp missing · this pass 100"
+            " · 99/100 priced · funds 7 · crypto 2"
+        )
+    )
+    full = (
+        "239 live scan · 1800 ever scanned · cycle 150/230 stocks · 80 unscanned"
+        " · this pass 30 · funds 7 · crypto 2"
+    )
+    assert speak_unstamped_scan_coverage(full) == full
+    assert speak_unstamped_scan_coverage(
+        "239 live scan · 1800 ever scanned · this pass 30"
+    ) == (
+        "cycle stamp missing · 239 live scan · 1800 ever scanned · this pass 30"
+    )
+    assert speak_unstamped_scan_coverage(
+        "cycle 150/230 stocks · this pass 30"
+    ) == "live-scan stamp missing · cycle 150/230 stocks · this pass 30"
+    assert speak_unstamped_scan_coverage("universe missing · cycle missing") == (
+        "universe missing · cycle missing"
+    )
+    already = (
+        "live-scan stamp missing · cycle stamp missing · this pass 30"
+    )
+    assert speak_unstamped_scan_coverage(already) == already
 
 
 def test_scan_coverage_speaks_fund_and_crypto_sleeves() -> None:

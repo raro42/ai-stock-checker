@@ -13,6 +13,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Scan-log coverage names missing live-scan / cycle stamps. A 16 Dec archive that only said `this pass 30` no longer reads as a complete scan. Older reports still do not invent today's universe or cycle; they speak `live-scan stamp missing` / `cycle stamp missing` beside that day's this-pass size. Today's stamped logs keep `live scan · cycle`. Overview coverage stays live.
 - Scan-log fee allowance follows that month's fills as of that day's scan. A 2 Dec archive no longer inherits later December fills' spent `0/1 free left`, and a January view of a December log no longer shows the new month's unused quota. Today's UTC scan-log keeps the live glance. A missing clock speaks `fee-allowance clock missing`. Overview fee allowance stays live.
 - Scan-log Window A / calm follows that day's fills and New York session date. A 16 Dec archive no longer says `67/10 fills · 32/3 sells` or `A span · …→2026-12-18` after later 19 Dec rotation fills. Today's UTC scan-log keeps the live glance. A missing clock speaks `promote-ab|calm clock missing`. Overview Window A stays live.
 - Scan-log Funds follows that day's open book. A later SXR8.DE sale must not silence a 16 Dec archive that still held `2 US equity · SPY · SXR8.DE`. Later fills must not rewrite an older day's theme doubles. Today's UTC scan-log keeps the live glance. A missing clock speaks `fund-overlap clock missing`. Overview Funds stays live.

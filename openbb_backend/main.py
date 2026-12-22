@@ -1226,6 +1226,7 @@ def desk_scan_log(request: Request, day: str):
         coverage_in_report,
         ensure_coverage_priced,
         scan_coverage_backfill_line,
+        speak_unstamped_scan_coverage,
         upgrade_scan_coverage_in_report,
     )
 
@@ -1251,6 +1252,8 @@ def desk_scan_log(request: Request, day: str):
     coverage_line = append_scan_sleeve_coverage(
         coverage_line, json_doc if isinstance(json_doc, dict) else {}
     )
+    # This-pass-only must not read as a complete live-scan / cycle claim.
+    coverage_line = speak_unstamped_scan_coverage(coverage_line)
     body = upgrade_scan_coverage_in_report(body, coverage_line)
     account_id = _desk_account_id(request)
     snap = load_desk_snapshot(DATA_DIR, account=account_id)
@@ -2216,6 +2219,7 @@ def _opportunities_markdown_body(
             coverage_in_report,
             ensure_coverage_priced,
             scan_coverage_backfill_line,
+            speak_unstamped_scan_coverage,
             upgrade_scan_coverage_in_report,
         )
         from stock_checker.market_hours import honest_scan_report_body
@@ -2225,7 +2229,8 @@ def _opportunities_markdown_body(
         pulse = data.get("stock_scan_pulse") if isinstance(data, dict) else None
         if not coverage_in_report(clipped):
             clipped = upgrade_scan_coverage_in_report(
-                clipped, scan_coverage_backfill_line(data)
+                clipped,
+                speak_unstamped_scan_coverage(scan_coverage_backfill_line(data)),
             )
         else:
             stamped = ""
@@ -2235,9 +2240,11 @@ def _opportunities_markdown_body(
                     break
             clipped = upgrade_scan_coverage_in_report(
                 clipped,
-                append_scan_sleeve_coverage(
-                    ensure_coverage_priced(stamped, pulse),
-                    data if isinstance(data, dict) else {},
+                speak_unstamped_scan_coverage(
+                    append_scan_sleeve_coverage(
+                        ensure_coverage_priced(stamped, pulse),
+                        data if isinstance(data, dict) else {},
+                    )
                 ),
             )
         clipped = clipped[:body_cap]
@@ -2261,7 +2268,10 @@ def _opportunities_markdown_body(
             parse_scan_report_time,
             scan_report_session_line,
         )
-        from stock_checker.stock_universe_manager import scan_coverage_backfill_line
+        from stock_checker.stock_universe_manager import (
+            scan_coverage_backfill_line,
+            speak_unstamped_scan_coverage,
+        )
 
         lines = [
             "# Latest opportunities",
@@ -2270,7 +2280,7 @@ def _opportunities_markdown_body(
             scan_report_session_line(
                 now=parse_scan_report_time(data.get("scan_time"))
             ),
-            f"Coverage: {scan_coverage_backfill_line(data)}",
+            f"Coverage: {speak_unstamped_scan_coverage(scan_coverage_backfill_line(data))}",
             "",
         ]
         shown = 0

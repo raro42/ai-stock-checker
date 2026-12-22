@@ -378,6 +378,45 @@ def coverage_in_report(text: object) -> bool:
     return "live scan" in blob or "this pass " in blob or "scan coverage missing" in blob
 
 
+def speak_unstamped_scan_coverage(line: object) -> str:
+    """Name missing live-scan / cycle stamps instead of a this-pass-only claim.
+
+    Older archives can honestly backfill ``this pass 30`` from that day's
+    pulse. A line that stops there reads as a complete scan. Do not invent
+    today's live universe or cycle onto the report; speak the missing stamps.
+    """
+    if isinstance(line, bool) or line is None:
+        return ""
+    text = str(line).strip()
+    if not text:
+        return ""
+    if text == "scan coverage missing" or text.startswith("scan coverage missing"):
+        return text
+    live_named = (
+        "live scan" in text
+        or "universe missing" in text
+        or "universe unreadable" in text
+        or "live-scan stamp missing" in text
+    )
+    cycle_named = (
+        "cycle stamp missing" in text
+        or "cycle missing" in text
+        or "cycle unreadable" in text
+        or any(
+            token.startswith("cycle ") and len(token) > 6 and token[6].isdigit()
+            for token in text.split(" · ")
+        )
+    )
+    bits: list[str] = []
+    if not live_named:
+        bits.append("live-scan stamp missing")
+    if not cycle_named:
+        bits.append("cycle stamp missing")
+    if not bits:
+        return text
+    return " · ".join([*bits, text])
+
+
 def pulse_coverage_backfill(pulse: object) -> str:
     """Speak this-pass / priced from a day's pulse without inventing cycle."""
     if not isinstance(pulse, dict):
