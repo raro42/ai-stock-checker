@@ -31298,6 +31298,199 @@ def build_scan_log_book_risk_glance(
     return build_book_risk_glance(risk, line_n=line_n)
 
 
+def _scan_log_mark_coverage_quiet(line: str) -> dict[str, Any]:
+    """Quiet scan-log Marks strip — missing day or clock, not today's coverage."""
+    glance = dict(build_mark_coverage(None))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["severity"] = "unknown"
+    glance["bit"] = line
+    glance["bit_core"] = line
+    glance["line"] = line
+    return glance
+
+
+def build_scan_log_mark_coverage(
+    data_dir: Path | str,
+    day: object,
+    *,
+    json_doc: object = None,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_coverage: object = None,
+    now: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """Mark-coverage for a scan-log UTC day — that scan book, not today's.
+
+    A Friday log viewed later must not inherit today's ``price coverage ok ·
+    3/3`` when that Friday still held five names (or fewer archive marks).
+    Today's UTC scan-log keeps the live strip. Older days rebuild open lots
+    from ``trades.jsonl`` at or before that archive clock; archive sleeve
+    prices mark lots, cost fallback is dormant, absent print is never-priced.
+    Empty reconstructed book stays silent. A missing day or clock speaks
+    missing. Display only; not a gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import open_holdings_as_of, utc_day_key
+    from stock_checker.technical_indicators import _finite_signed
+
+    if isinstance(day, bool):
+        return _scan_log_mark_coverage_quiet("marks day missing")
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_mark_coverage_quiet("marks day missing")
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_coverage, Mapping) and live_coverage.get("ready"):
+            return dict(live_coverage)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_mark_coverage_quiet("marks clock missing")
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    marks = _scan_log_archive_marks(json_doc)
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    lots = open_holdings_as_of(ledger, when.timestamp())
+    rows: list[dict[str, Any]] = []
+    for lot in lots:
+        if not isinstance(lot, Mapping):
+            continue
+        sym = str(lot.get("symbol") or "").strip().upper()
+        qty = lot.get("quantity")
+        if not sym or not _finite_signed(qty) or float(qty) <= 0.0:  # type: ignore[arg-type]
+            continue
+        px = marks.get(sym)
+        if px is not None and px > 0.0:
+            rows.append(
+                {
+                    "symbol": sym,
+                    "marked": True,
+                    "dormant": False,
+                    "never_priced": False,
+                }
+            )
+            continue
+        avg = lot.get("avg_buy")
+        has_cost = _finite_signed(avg) and float(avg) > 0.0  # type: ignore[arg-type]
+        rows.append(
+            {
+                "symbol": sym,
+                "marked": False,
+                "dormant": bool(has_cost),
+                "never_priced": not bool(has_cost),
+            }
+        )
+    return build_mark_coverage(rows)
+
+
+def _scan_log_ledger_health_quiet(line: str) -> dict[str, Any]:
+    """Quiet scan-log Ledger strip — missing day or clock, not today's shard."""
+    glance = dict(build_ledger_health(Path("/nonexistent-scan-log-ledger")))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["severity"] = "unknown"
+    glance["bit"] = line
+    glance["line"] = line
+    glance["lean"] = ""
+    glance["lean_warn"] = False
+    glance["lean_meta"] = "quiet"
+    glance["bad_lines"] = 0
+    glance["good_lines"] = 0
+    return glance
+
+
+def build_scan_log_ledger_health(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_health: object = None,
+    now: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """Ledger health for a scan-log UTC day — that scan's fills, not today's.
+
+    A Friday log viewed later must not inherit today's ``ledger thin · N bad
+    lines`` or ``short refuse`` after later appends or today's damaged
+    ``portfolio.json``. Today's UTC scan-log keeps the live strip. Older days
+    rebuild trades parse health from ``trades.jsonl`` lines at or before that
+    archive clock and do not invent today's short refuse / skipped holdings.
+    A missing day or clock speaks missing. Empty as-of ledger stays silent.
+    Display only; not a gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import trades_parse_health_as_of, utc_day_key
+
+    if isinstance(day, bool):
+        return _scan_log_ledger_health_quiet("ledger day missing")
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_ledger_health_quiet("ledger day missing")
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_health, Mapping) and live_health.get("ready"):
+            return dict(live_health)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_ledger_health_quiet("ledger clock missing")
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    health = trades_parse_health_as_of(ledger, when.timestamp())
+    state = str(health.get("state") or "missing")
+    if state == "missing":
+        return dict(build_ledger_health(Path("/nonexistent-scan-log-ledger")))
+    bad = int(health.get("bad") or 0)
+    good = int(health.get("good") or 0)
+    if state == "unreadable":
+        severity = "bad"
+        problems = ["trades unreadable"]
+    elif state == "malformed":
+        severity = "bad"
+        problems = ["trades malformed"]
+    elif state == "thin":
+        severity = "thin"
+        label = "1 bad line" if bad == 1 else f"{bad} bad lines"
+        problems = [label]
+    else:
+        severity = "ok"
+        problems = []
+    if severity == "ok":
+        line = "ledger ok"
+    else:
+        line = f"ledger {severity} · " + " · ".join(problems)
+    return {
+        "ready": True,
+        "tone": "ok" if severity == "ok" else "warn",
+        "severity": severity,
+        "bit": line,
+        "line": line,
+        "lean": "",
+        "lean_warn": False,
+        "lean_meta": "quiet",
+        "portfolio_state": "ok",
+        "trades_state": state,
+        "bad_lines": bad,
+        "good_lines": good,
+        "short_count": 0,
+        "short_symbols": [],
+        "holdings_skipped": 0,
+        "holdings_usable": 0,
+        "n_book": 0,
+        "n_long": 0,
+        "thin_shards": "",
+        "thin_shards_warn": False,
+    }
+
+
 def scan_log_archive_scan_stamp(
     *,
     scan_time: object = None,

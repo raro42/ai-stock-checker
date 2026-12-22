@@ -285,6 +285,99 @@ def iter_trades(data_dir: Path | str) -> Iterable[dict[str, Any]]:
             yield row
 
 
+def trades_parse_health_as_of(
+    data_dir: Path | str,
+    as_of_epoch: object,
+) -> dict[str, Any]:
+    """trades.jsonl parse health using lines at or before ``as_of_epoch``.
+
+    Scan-log ledger health must not inherit today's thin/bad strip after
+    later appends. Walk file order: good dict rows with a readable clock
+    ≤ cutoff count; bad lines count only before the first fill newer than
+    the cutoff (later corruption stays out). Untimestamped good dicts are
+    skipped (cannot attribute). Bool/gap as-of → missing. Display only.
+    """
+    from stock_checker.technical_indicators import _finite_signed
+
+    empty = {
+        "state": "missing",
+        "bad": 0,
+        "good": 0,
+        "unreadable": False,
+    }
+    if not _finite_signed(as_of_epoch):
+        return dict(empty)
+    cutoff = float(as_of_epoch)  # type: ignore[arg-type]
+    path = Path(data_dir) / "trades.jsonl"
+    if not path.exists():
+        return dict(empty)
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return {
+            "state": "unreadable",
+            "bad": 1,
+            "good": 0,
+            "unreadable": True,
+        }
+    except UnicodeDecodeError:
+        return {
+            "state": "unreadable",
+            "bad": 1,
+            "good": 0,
+            "unreadable": True,
+        }
+    # Append-only ledger: keep only the prefix through the last fill at or
+    # before cutoff. Bad lines after that prefix are later damage and must
+    # not stamp an older scan-log day as thin.
+    last_as_of_idx = -1
+    parsed: list[tuple[int, object]] = []
+    for idx, line in enumerate(lines):
+        if not line.strip():
+            continue
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            parsed.append((idx, None))
+            continue
+        if not isinstance(obj, dict):
+            parsed.append((idx, None))
+            continue
+        epoch = _parse_trade_epoch(str(obj.get("timestamp") or ""))
+        if epoch is None:
+            # Untimestamped good dict — cannot attribute to this day.
+            continue
+        if epoch > cutoff:
+            continue
+        last_as_of_idx = idx
+        parsed.append((idx, obj))
+    if last_as_of_idx < 0:
+        # No attributed fill at/before cutoff — do not invent from later
+        # bad lines alone (True→1970 / empty-as-of peer).
+        return dict(empty)
+    good = 0
+    bad = 0
+    for idx, obj in parsed:
+        if idx > last_as_of_idx:
+            continue
+        if obj is None:
+            bad += 1
+        else:
+            good += 1
+    if bad == 0:
+        state = "ok"
+    elif good > 0:
+        state = "thin"
+    else:
+        state = "malformed"
+    return {
+        "state": state,
+        "bad": bad,
+        "good": good,
+        "unreadable": False,
+    }
+
+
 def fees_paid_as_of(
     data_dir: Path | str,
     as_of_epoch: object,

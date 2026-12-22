@@ -49,6 +49,8 @@ from openbb_backend.desk import (
     build_scan_log_concentration_glance,
     build_scan_log_book_posture_glance,
     build_scan_log_book_risk_glance,
+    build_scan_log_mark_coverage,
+    build_scan_log_ledger_health,
     build_scan_log_next_buy_glance,
     build_scan_log_fee_burn_glance,
     build_scan_log_rebuy_cooldown_glance,
@@ -1406,6 +1408,25 @@ def desk_scan_log(request: Request, day: str):
                 if isinstance(snap.get("book_posture_glance"), dict)
                 else None
             ),
+        ),
+        # Live mark coverage must not stamp a Friday archive after later sells.
+        "mark_coverage": build_scan_log_mark_coverage(
+            DATA_DIR,
+            day,
+            json_doc=json_doc if isinstance(json_doc, dict) else None,
+            scan_time=scan_clock,
+            body=body,
+            account=account_id,
+            live_coverage=snap.get("mark_coverage"),
+        ),
+        # Live thin/bad ledger must not stamp a Friday archive after later appends.
+        "ledger_health": build_scan_log_ledger_health(
+            DATA_DIR,
+            day,
+            scan_time=scan_clock,
+            body=body,
+            account=account_id,
+            live_health=snap.get("ledger_health"),
         ),
     }
     # Live latest scan must not keep debate / LAYA / improve / soft-allow
