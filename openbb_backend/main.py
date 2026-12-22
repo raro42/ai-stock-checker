@@ -85,6 +85,7 @@ from openbb_backend.desk import (
     realized_unreadable_vs_readable_delta_lead_size,
     realized_unreadable_vs_readable_delta_lead_size_sides,
     realized_unreadable_vs_readable_lean,
+    holdings_market_value_sort_key,
     scan_breadth_pulse_for_day,
     scan_day_listed_funds,
     screener_zero_result_missing_share,
@@ -100,7 +101,7 @@ from openbb_backend.desk import (
 # ``txt[:12000]`` lied when bool (desk Opportunities strip peer).
 OPPORTUNITY_MARKDOWN_RECS_STRIP = 15
 OPPORTUNITY_MARKDOWN_BODY_CHARS = 12000
-from openbb_backend.charts import _curve_signed
+from openbb_backend.charts import _chart_scan_mark, _curve_signed
 from stock_checker.opportunity_archive import (
     opportunity_publish_usable,
     opportunity_results_have_content,
@@ -791,6 +792,9 @@ def _widget_portfolio_sentinel_row(symbol: str) -> Dict:
         "quantity": None,
         "avg_buy_price": None,
         "cost_basis": None,
+        "last": None,
+        "market_value": None,
+        "unrealized": None,
     }
 
 
@@ -1695,6 +1699,12 @@ def portfolio_table(
     unreadable (markdown Realized peer) so a calm holdings table cannot
     hide incomplete close evidence. Bool/gap lots still wipe as
     ``damaged ledger``.
+
+    xang1234/portfolio AI: ``last`` / ``market_value`` / ``unrealized`` follow
+    the latest scan sleeve prices (markdown Approx equity / Overview peer).
+    Fill cost fills MV only when that scan has no print; ``last`` stays
+    ``n/a`` so avg cannot look like a live print. A bool scan price does
+    not invent ``€1``. Mode A reads scan marks from the shared root.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -1716,6 +1726,7 @@ def portfolio_table(
     avg = portfolio.get("avg_buy_price") or {}
     if not isinstance(avg, dict):
         avg = {}
+    marks = _widget_scan_marks()
     rows = []
     for symbol, qty in holdings.items():
         if not long_only_quantity_ok(qty):
@@ -1725,15 +1736,39 @@ def portfolio_table(
             continue
         buy = float(buy_raw)
         q = float(qty)
-        rows.append(
-            {
-                "symbol": symbol,
-                "quantity": round(q, 6),
-                "avg_buy_price": round(buy, 4),
-                "cost_basis": round(q * buy, 2),
-            }
-        )
-    rows.sort(key=lambda r: r["cost_basis"], reverse=True)
+        basis = round(q * buy, 2)
+        last = _chart_scan_mark(symbol, marks)
+        if last is not None:
+            mv = round(q * last, 2)
+            rows.append(
+                {
+                    "symbol": symbol,
+                    "quantity": round(q, 6),
+                    "avg_buy_price": round(buy, 4),
+                    "cost_basis": basis,
+                    "last": round(last, 4),
+                    "market_value": mv,
+                    "unrealized": round(mv - basis, 2),
+                    "marked": True,
+                }
+            )
+        else:
+            # Cost still fills MV — last must not invent a live print from avg.
+            rows.append(
+                {
+                    "symbol": symbol,
+                    "quantity": round(q, 6),
+                    "avg_buy_price": round(buy, 4),
+                    "cost_basis": basis,
+                    "last": None,
+                    "market_value": basis,
+                    "unrealized": None,
+                    "marked": False,
+                }
+            )
+    rows.sort(key=holdings_market_value_sort_key)
+    for row in rows:
+        row.pop("marked", None)
     out = list(rows)
     skip_label = _widget_holdings_skipped_label(
         count_skipped_holdings(holdings, avg),

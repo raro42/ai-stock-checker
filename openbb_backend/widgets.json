@@ -19,7 +19,7 @@
   },
   "portfolio_table": {
     "name": "Paper Holdings",
-    "description": "Current paper holdings with average buy price (optional Mode A account)",
+    "description": "Current paper holdings with average buy price, scan last, and market value (optional Mode A account)",
     "category": "AI Stock Checker",
     "type": "table",
     "endpoint": "portfolio_table",

@@ -652,6 +652,131 @@ def test_portfolio_markdown_mode_a_uses_shared_scan_marks(
     assert "**Approx equity:** €91,000.00 (n/a)" in cost_md
 
 
+def test_portfolio_table_last_mv_uses_scan_marks_not_cost(
+    tmp_path: Path, monkeypatch
+):
+    """Workspace holdings last/MV must follow scan MTM, not a quieter fill cost."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    data = tmp_path / "scan"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100_000,
+                "cash": 50_000,
+                "holdings": {"AAPL": 10, "MSFT": 1},
+                "avg_buy_price": {"AAPL": 100.0, "MSFT": 5000.0},
+                "total_fees_paid": 0,
+                "last_updated": "2026-12-22T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "recommendations": [
+                    {"symbol": "AAPL", "price": 105.0, "score": 40}
+                ]
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    rows = backend.portfolio_table()
+    aapl = next(r for r in rows if r.get("symbol") == "AAPL")
+    msft = next(r for r in rows if r.get("symbol") == "MSFT")
+    assert aapl["last"] == 105.0
+    assert aapl["market_value"] == 1050.0
+    assert aapl["unrealized"] == 50.0
+    assert aapl["cost_basis"] == 1000.0
+    # Missing scan print: last stays n/a; MV fills from cost, not a fake last.
+    assert msft["last"] is None
+    assert msft["market_value"] == 5000.0
+    assert msft["unrealized"] is None
+    # Marked sleeve ranks ahead of a fatter unmarked cost shadow.
+    assert rows[0]["symbol"] == "AAPL"
+
+
+def test_portfolio_table_scan_mark_refuses_bool_price(
+    tmp_path: Path, monkeypatch
+):
+    """Bool scan price must not invent True→€1 into Workspace last/MV."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    data = tmp_path / "bool"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100_000,
+                "cash": 50_000,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 5000.0},
+                "total_fees_paid": 0,
+                "last_updated": "2026-12-22T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {"recommendations": [{"symbol": "AAPL", "price": True, "score": 40}]}
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    rows = backend.portfolio_table()
+    aapl = next(r for r in rows if r.get("symbol") == "AAPL")
+    assert aapl["last"] is None
+    assert aapl["market_value"] == 50_000.0
+    assert aapl["unrealized"] is None
+    assert aapl["cost_basis"] == 50_000.0
+
+
+def test_portfolio_table_mode_a_uses_shared_scan_marks(
+    tmp_path: Path, monkeypatch
+):
+    """Mode A holdings last/MV read scan marks from the shared root."""
+    from stock_checker.paper_accounts import ensure_account_ledger
+
+    monkeypatch.setattr(backend, "API_KEY", "")
+    ensure_account_ledger(tmp_path, "anna")
+    anna = tmp_path / "accounts" / "anna"
+    (anna / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100_000,
+                "cash": 90_000,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 100.0},
+                "total_fees_paid": 0,
+                "last_updated": "2026-12-22T00:00:00",
+            }
+        )
+    )
+    (anna / "trades.jsonl").write_text("")
+    (tmp_path / "archive").mkdir()
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "recommendations": [
+                    {"symbol": "AAPL", "price": 105.0, "score": 40}
+                ]
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    rows = backend.portfolio_table(account="anna")
+    aapl = next(r for r in rows if r.get("symbol") == "AAPL")
+    assert aapl["last"] == 105.0
+    assert aapl["market_value"] == 1050.0
+    (tmp_path / "archive" / "opportunities_latest.json").write_text("{}")
+    cost_rows = backend.portfolio_table(account="anna")
+    cost_aapl = next(r for r in cost_rows if r.get("symbol") == "AAPL")
+    assert cost_aapl["last"] is None
+    assert cost_aapl["market_value"] == 1000.0
+
+
 def test_trades_table_refuses_invalid_invents(tmp_path: Path, monkeypatch):
     """tradermonty #700/#655: OpenBB trades widget must not invent qty/€1 fills."""
     data = tmp_path
