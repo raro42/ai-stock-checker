@@ -4621,7 +4621,7 @@
       section(
         "Book equity path",
         "ch-eq",
-        "Hover the path to read equity at each fill (cash + invested cost basis)."
+        "Hover the path to read equity at each fill (cash + invested cost basis). The now tip marks open lots at the latest scan last."
       ),
       payload.equity
     );

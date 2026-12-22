@@ -242,8 +242,15 @@ def _usable_open_symbols(portfolio: dict[str, Any]) -> list[str]:
     )
 
 
-def build_equity_curve(data_dir: Path) -> list[dict[str, Any]]:
-    """Book equity after each fill (cash + cost basis of open lots)."""
+def build_equity_curve(
+    data_dir: Path, *, shared_dir: Path | None = None
+) -> list[dict[str, Any]]:
+    """Book equity after each fill (cash + cost basis of open lots).
+
+    The ``now`` tip marks open lots from the latest scan sleeve prices
+    so Charts cannot sit a cost-basis tip beside an allocation pie that
+    already speaks scan MTM. Fill points stay cash + cost.
+    """
     from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
     from stock_checker.technical_indicators import _valid_close
 
@@ -347,13 +354,18 @@ def build_equity_curve(data_dir: Path) -> list[dict[str, Any]]:
         cash_now = _curve_cash(portfolio.get("cash"))
         if cash_now is None:
             cash_now = cash
+        # Mode A: ledger lots + shared scan marks. Fill cost only when
+        # that scan has no print; bool scan ≠ €1.
+        marks = _chart_scan_marks(_chart_shared_dir(data_dir, shared_dir))
         invested_now = 0.0
         for s in usable:
             q = holdings.get(s) if isinstance(holdings, dict) else None
             cost = avg.get(s) if isinstance(avg, dict) else None
             if not long_only_quantity_ok(q) or not _valid_close(cost):
                 continue
-            invested_now += float(q) * float(cost)
+            invested_now += float(q) * _chart_lot_mark(
+                s, float(cost), marks  # type: ignore[arg-type]
+            )
         points.append(
             {
                 "t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -4766,7 +4778,7 @@ def load_chart_payload(
     payload = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "account": aid,
-        "equity": build_equity_curve(ledger),
+        "equity": build_equity_curve(ledger, shared_dir=root),
         "unrealized": unrealized_rows,
         # Path tip alone hid current open €·% vs Allocation pie center
         # (holdings / stuck / allocation open-book peers).

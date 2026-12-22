@@ -502,6 +502,86 @@ def test_equity_curve_now_refuses_bool_only_holdings(tmp_path: Path):
     assert now["equity"] == 10_000.0
 
 
+def test_equity_curve_now_uses_scan_mark_not_avg_cost(tmp_path: Path):
+    """Charts equity ``now`` tip must follow scan MTM, not a quieter cost basis."""
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10_000.0,
+                "cash": 9_000.0,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 100.0},
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text("")
+    (tmp_path / "archive").mkdir()
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {"recommendations": [{"symbol": "AAPL", "price": 150.0, "score": 40}]}
+        )
+    )
+    pts = build_equity_curve(tmp_path)
+    now = next(p for p in pts if p.get("label") == "now")
+    assert now["invested"] == 1500.0
+    assert now["equity"] == 10_500.0
+    assert now["invested"] != 1000.0
+
+
+def test_equity_curve_now_refuses_bool_scan_mark(tmp_path: Path):
+    """Bool scan price must not invent True→€1 into the equity ``now`` tip."""
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10_000.0,
+                "cash": 9_000.0,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 100.0},
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text("")
+    (tmp_path / "archive").mkdir()
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps({"recommendations": [{"symbol": "AAPL", "price": True}]})
+    )
+    pts = build_equity_curve(tmp_path)
+    now = next(p for p in pts if p.get("label") == "now")
+    assert now["invested"] == 1000.0
+    assert now["equity"] == 10_000.0
+    assert now["invested"] != 10.0
+
+
+def test_equity_curve_now_mode_a_uses_shared_scan_marks(tmp_path: Path):
+    """Mode A equity ``now`` tip reads scan marks from the shared root."""
+    ledger = tmp_path / "accounts" / "anna"
+    ledger.mkdir(parents=True)
+    (ledger / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10_000.0,
+                "cash": 9_000.0,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 100.0},
+            }
+        )
+    )
+    (ledger / "trades.jsonl").write_text("")
+    (tmp_path / "archive").mkdir()
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {"recommendations": [{"symbol": "AAPL", "price": 150.0, "score": 40}]}
+        )
+    )
+    pts = build_equity_curve(ledger, shared_dir=tmp_path)
+    now = next(p for p in pts if p.get("label") == "now")
+    assert now["invested"] == 1500.0
+    # Ledger-only lookup has no archive — fall back to fill cost.
+    cost_pts = build_equity_curve(ledger)
+    cost_now = next(p for p in cost_pts if p.get("label") == "now")
+    assert cost_now["invested"] == 1000.0
+
+
 def test_chart_from_buy_cap_skips_bool_lots(tmp_path: Path, monkeypatch):
     """Bool/gap lots must not consume from-buy symbol cap over real opens.
 
