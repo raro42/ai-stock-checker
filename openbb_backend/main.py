@@ -52,6 +52,8 @@ from openbb_backend.desk import (
     build_scan_log_promote_ab_glance,
     build_scan_log_calm_streak_glance,
     build_scan_log_soft_allow_glance,
+    build_scan_log_laya_glance,
+    build_scan_log_ai_debate_glance,
     attach_concentration_funds_lean,
     build_scan_log_book_posture_glance,
     build_scan_log_book_risk_glance,
@@ -1512,6 +1514,24 @@ def desk_scan_log(request: Request, day: str):
         scan_time=scan_clock,
         body=body,
         live_glance=snap.get("soft_allow_glance"),
+        runtime=snap.get("runtime"),
+    )
+    # Live LAYA / debate rings must not stamp a Friday archive as
+    # today's ``3m ago · fresh`` after those rings have rolled.
+    snap["laya_glance"] = build_scan_log_laya_glance(
+        DATA_DIR,
+        day,
+        scan_time=scan_clock,
+        body=body,
+        live_glance=snap.get("laya_glance"),
+        runtime=snap.get("runtime"),
+    )
+    snap["ai_debate_glance"] = build_scan_log_ai_debate_glance(
+        DATA_DIR,
+        day,
+        scan_time=scan_clock,
+        body=body,
+        live_glance=snap.get("ai_debate_glance"),
         runtime=snap.get("runtime"),
     )
     # Live Policy honesty must not keep Hours quiet beside a Friday

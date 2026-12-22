@@ -140,7 +140,7 @@
 {% set policy_warn = snap.policy_honesty_warn|default(false) %}
 <details class="policy-honesty{% if policy_warn %} warn{% endif %}" id="policy-honesty"{% if policy_warn %} open{% endif %}>
   <summary>Policy honesty <span class="meta">{{ policy_meta }}</span></summary>
-    <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, ATR, day loss, rebuy, Hold lock, Stuck, Conc, Funds, Posture, Book risk, Marks, Ledger, Next buy, Pre-trade, fee allowance, and fee burn follow this day's strips, not today's live chip. Debate, LAYA, improve, and soft-allow clash follow this day's scan clock.</p>
+    <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, ATR, day loss, rebuy, Hold lock, Stuck, Conc, Funds, Posture, Book risk, Marks, Ledger, Next buy, Pre-trade, fee allowance, and fee burn follow this day's strips, not today's live chip. Debate and LAYA follow this day's retained ring, or speak stamp missing when that ring has rolled. Improve and soft-allow clash follow this day's scan clock.</p>
 
 {{ crypto_policy_glance(
   snap,
@@ -187,7 +187,7 @@
   "scan-log-laya-h",
   "/desk/ops#ops-ai-mode",
   "Ops AI →",
-  "Beside the day archive — last advisory vs this day's scan clock; clash if they disagree. Advisory on speaks TP/SL live (reject/hold ≠ exits off). Fail-open; not a gate."
+  "Last advisory as of this day's scan — older logs do not inherit today's live ring. Clash if they disagree. Advisory on speaks TP/SL live (reject/hold ≠ exits off). Fail-open; not a gate."
 ) }}
 
 {{ ai_debate_glance(
@@ -195,7 +195,7 @@
   "scanlog-ai-debate-h",
   "/desk/ideas#debate-h",
   "Ideas debates →",
-  "Beside scan-log — recent validate memory vs this day's scan clock; display only."
+  "Validate memory as of this day's scan — older logs do not inherit today's live debate ring. Display only."
 ) }}
 
 {{ ai_validate_scope_glance(

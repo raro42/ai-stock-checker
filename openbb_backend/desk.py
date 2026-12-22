@@ -32110,6 +32110,255 @@ def scan_log_archive_scan_stamp(
     return when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _scan_log_advisory_quiet_glance(
+    kind: str, line: str
+) -> dict[str, Any]:
+    """Quiet scan-log LAYA/debate strip — missing clock or rolled ring."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        if kind == "laya":
+            glance = dict(build_laya_glance(tmp))
+        else:
+            glance = dict(build_ai_debate_glance(tmp))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["line"] = line
+    glance["debate_cascade"] = ""
+    glance["debate_cascade_warn"] = False
+    return glance
+
+
+def _scan_log_advisory_prefix(
+    events: list[dict[str, Any]],
+    when: datetime,
+) -> tuple[list[dict[str, Any]], bool]:
+    """Events at or before ``when``, and whether a rolled ring hid that day.
+
+    A later live reject must not stamp an older scan-log. When nothing
+    remains and a later stamp is still in the ring, the retained window
+    cannot prove that day was empty.
+    """
+    from stock_checker.gate_audit import parse_soft_allow_at, soft_allows_as_of
+
+    clock = when if when.tzinfo is not None else when.replace(tzinfo=timezone.utc)
+    clock = clock.astimezone(timezone.utc)
+    kept = soft_allows_as_of(events, clock)
+    if kept:
+        return kept, False
+    later = False
+    for row in events:
+        if not isinstance(row, dict):
+            continue
+        stamp = parse_soft_allow_at(row.get("at"))
+        if stamp is not None and stamp > clock:
+            later = True
+            break
+    return [], later
+
+
+def _scan_log_write_advisory_as_of(
+    root: Path,
+    dest: Path,
+    when: datetime,
+) -> tuple[bool, bool]:
+    """Write as-of LAYA, debate, and soft-allow rings. Return rolled flags."""
+    from stock_checker.ai_validate_memory import load_ai_validate_memory
+    from stock_checker.gate_audit import load_soft_allows, soft_allows_as_of
+    from stock_checker.laya_decision import load_laya_decisions
+
+    laya_kept, laya_rolled = _scan_log_advisory_prefix(
+        load_laya_decisions(root), when
+    )
+    debate_kept, debate_rolled = _scan_log_advisory_prefix(
+        load_ai_validate_memory(root), when
+    )
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / "laya_decisions.json").write_text(
+        json.dumps({"events": laya_kept}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    (dest / "ai_validate_memory.json").write_text(
+        json.dumps({"events": debate_kept}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    soft_kept = soft_allows_as_of(load_soft_allows(root), when)
+    (dest / "gate_soft_allows.json").write_text(
+        json.dumps({"events": soft_kept}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    cfg = root / "trader_config.json"
+    if cfg.is_file():
+        (dest / "trader_config.json").write_text(
+            cfg.read_text(encoding="utf-8"), encoding="utf-8"
+        )
+    return laya_rolled, debate_rolled
+
+
+def _scan_log_advisory_day_clock(
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    now: Optional[datetime] = None,
+) -> tuple[str, datetime | None, datetime]:
+    """``today`` / ``missing_day`` / ``missing_clock`` / ``as_of``."""
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.risk_halts import utc_day_key
+
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if isinstance(day, bool):
+        return "missing_day", None, clock
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return "missing_day", None, clock
+    if want == utc_day_key(clock):
+        return "today", None, clock
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return "missing_clock", None, clock
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return "as_of", when, clock
+
+
+def build_scan_log_laya_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    live_glance: object = None,
+    runtime: object = None,
+    now: Optional[datetime] = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """LAYA glance for a scan-log UTC day — that scan's ring, not today's.
+
+    A Friday log viewed later must not inherit today's ``3m ago · fresh``
+    when the advisory ring has already rolled past that scan. Today's UTC
+    scan-log keeps the live glance. Older days rebuild from
+    ``laya_decisions.json`` rows at or before that archive clock and age
+    them against that clock. A missing day or clock speaks missing. A
+    ring that only holds later rows speaks ``laya stamp missing``.
+    Display only; not a gate.
+    """
+    import tempfile
+
+    mode, when, clock = _scan_log_advisory_day_clock(
+        day, scan_time=scan_time, body=body, now=now
+    )
+    if mode == "today":
+        if isinstance(live_glance, Mapping):
+            return dict(live_glance)
+        runtime_map = runtime if isinstance(runtime, Mapping) else {}
+        interval = _coerce_scan_interval_min_to_sec(
+            runtime_map.get("scan_interval_min")
+        )
+        return build_laya_glance(
+            data_dir,
+            now=clock,
+            scan_interval_sec=interval,
+            scan_time=scan_time,
+            line_n=line_n,
+        )
+    if mode == "missing_day":
+        return _scan_log_advisory_quiet_glance("laya", "laya day missing")
+    if mode == "missing_clock" or when is None:
+        return _scan_log_advisory_quiet_glance("laya", "laya clock missing")
+    root = Path(data_dir)
+    runtime_map = runtime if isinstance(runtime, Mapping) else {}
+    interval = _coerce_scan_interval_min_to_sec(
+        runtime_map.get("scan_interval_min")
+    )
+    stamp = scan_log_archive_scan_stamp(scan_time=scan_time, body=body)
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp)
+        laya_rolled, _debate_rolled = _scan_log_write_advisory_as_of(
+            root, dest, when
+        )
+        if laya_rolled:
+            return _scan_log_advisory_quiet_glance("laya", "laya stamp missing")
+        return build_laya_glance(
+            dest,
+            now=when,
+            scan_interval_sec=interval,
+            scan_time=stamp or None,
+            line_n=line_n,
+        )
+
+
+def build_scan_log_ai_debate_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    live_glance: object = None,
+    runtime: object = None,
+    now: Optional[datetime] = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Debate glance for a scan-log UTC day — that scan's ring, not today's.
+
+    A Friday log viewed later must not inherit today's ``24 debates ·
+    3m ago · fresh`` when the validate ring has already rolled past that
+    scan. Today's UTC scan-log keeps the live glance. Older days rebuild
+    from ``ai_validate_memory.json`` rows at or before that archive clock
+    and age them against that clock. A missing day or clock speaks
+    missing. A ring that only holds later rows speaks
+    ``debate stamp missing``. Display only.
+    """
+    import tempfile
+
+    mode, when, clock = _scan_log_advisory_day_clock(
+        day, scan_time=scan_time, body=body, now=now
+    )
+    runtime_map = dict(runtime) if isinstance(runtime, Mapping) else None
+    if mode == "today":
+        if isinstance(live_glance, Mapping):
+            return dict(live_glance)
+        interval = _coerce_scan_interval_min_to_sec(
+            (runtime_map or {}).get("scan_interval_min")
+        )
+        return build_ai_debate_glance(
+            data_dir,
+            now=clock,
+            scan_interval_sec=interval,
+            scan_time=scan_time,
+            line_n=line_n,
+            runtime=runtime_map,
+        )
+    if mode == "missing_day":
+        return _scan_log_advisory_quiet_glance("debate", "debate day missing")
+    if mode == "missing_clock" or when is None:
+        return _scan_log_advisory_quiet_glance("debate", "debate clock missing")
+    root = Path(data_dir)
+    interval = _coerce_scan_interval_min_to_sec(
+        (runtime_map or {}).get("scan_interval_min")
+    )
+    stamp = scan_log_archive_scan_stamp(scan_time=scan_time, body=body)
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp)
+        _laya_rolled, debate_rolled = _scan_log_write_advisory_as_of(
+            root, dest, when
+        )
+        if debate_rolled:
+            return _scan_log_advisory_quiet_glance(
+                "debate", "debate stamp missing"
+            )
+        return build_ai_debate_glance(
+            dest,
+            now=when,
+            scan_interval_sec=interval,
+            scan_time=stamp or None,
+            line_n=line_n,
+            runtime=runtime_map,
+        )
+
+
 def apply_scan_log_advisory_scan_clock(
     snap: dict[str, Any],
     data_dir: Path | str,

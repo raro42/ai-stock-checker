@@ -201,5 +201,210 @@ def test_scan_log_page_debate_clash_follows_day_clock(
     debate = page.text.split('id="scanlog-ai-debate-h"', 1)[1].split(
         "</section>", 1
     )[0]
-    assert "scan stale" in debate
-    assert "this day's scan clock" in page.text
+    assert "debate stamp missing" in debate
+    assert "3m ago" not in debate
+    assert "live debate ring" in page.text
+
+
+def _write_debate_ring(root: Path, events: list[dict]) -> None:
+    (root / "ai_validate_memory.json").write_text(
+        json.dumps({"events": events}),
+        encoding="utf-8",
+    )
+
+
+def _write_laya_ring(root: Path, events: list[dict]) -> None:
+    (root / "laya_decisions.json").write_text(
+        json.dumps({"events": events}),
+        encoding="utf-8",
+    )
+
+
+def test_scan_log_debate_uses_that_scan_ring_not_live_fresh(
+    tmp_path: Path,
+) -> None:
+    from openbb_backend.desk import build_scan_log_ai_debate_glance
+
+    _write_debate_ring(
+        tmp_path,
+        [
+            {
+                "at": "2026-12-16T23:40:00Z",
+                "symbol": "BTC-USD",
+                "action": "HOLD",
+                "parse_mode": "json",
+            },
+            {
+                "at": "2026-12-22T10:07:00Z",
+                "symbol": "SPY",
+                "action": "BUY",
+                "parse_mode": "json",
+            },
+        ],
+    )
+    live_now = datetime(2026, 12, 22, 10, 10, tzinfo=timezone.utc)
+    live = build_ai_debate_glance(
+        tmp_path, now=live_now, scan_time=LIVE_SCAN, scan_interval_sec=900
+    )
+    assert "2 debates" in str(live.get("line") or "")
+    day = build_scan_log_ai_debate_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=live_now,
+    )
+    line = str(day.get("line") or "")
+    assert "1 debate" in line or "1 debates" in line
+    assert "2 debates" not in line
+    assert "SPY" not in line
+
+
+def test_scan_log_debate_rolled_ring_does_not_invent_live_fresh(
+    tmp_path: Path,
+) -> None:
+    from openbb_backend.desk import build_scan_log_ai_debate_glance
+
+    _write_debate_ring(
+        tmp_path,
+        [
+            {
+                "at": "2026-12-22T10:07:00Z",
+                "symbol": "SPY",
+                "action": "BUY",
+                "parse_mode": "json",
+            }
+        ],
+    )
+    live_now = datetime(2026, 12, 22, 10, 10, tzinfo=timezone.utc)
+    live = build_ai_debate_glance(
+        tmp_path, now=live_now, scan_time=LIVE_SCAN, scan_interval_sec=900
+    )
+    assert "fresh" in str(live.get("line") or "")
+    day = build_scan_log_ai_debate_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=live_now,
+    )
+    assert "debate stamp missing" in str(day.get("line") or "")
+    assert "fresh" not in str(day.get("line") or "")
+    assert "1 debate" not in str(day.get("line") or "")
+
+
+def test_scan_log_debate_today_keeps_live(tmp_path: Path) -> None:
+    from openbb_backend.desk import build_scan_log_ai_debate_glance
+
+    live = {
+        "ready": True,
+        "tone": "flat",
+        "line": "24 debates · 3m ago · fresh",
+    }
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    got = build_scan_log_ai_debate_glance(
+        tmp_path,
+        today,
+        scan_time=f"{today}T12:00:00Z",
+        live_glance=live,
+    )
+    assert got == live
+
+
+def test_scan_log_debate_missing_clock_does_not_invent_live(
+    tmp_path: Path,
+) -> None:
+    from openbb_backend.desk import build_scan_log_ai_debate_glance
+
+    live = {"ready": True, "line": "24 debates · 3m ago · fresh"}
+    got = build_scan_log_ai_debate_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="no generated stamp",
+        live_glance=live,
+        now=datetime(2026, 12, 22, 10, 10, tzinfo=timezone.utc),
+    )
+    assert "debate clock missing" in str(got.get("line") or "")
+    assert "fresh" not in str(got.get("line") or "")
+
+
+def test_scan_log_laya_rolled_ring_does_not_invent_live_fresh(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from openbb_backend.desk import build_laya_glance, build_scan_log_laya_glance
+
+    monkeypatch.setenv("LAYA_BASE_URL", "http://laya.test")
+    monkeypatch.setenv("LAYA_ADVISORY", "1")
+    _write_laya_ring(
+        tmp_path,
+        [
+            {
+                "at": "2026-12-22T10:07:00Z",
+                "symbol": "SPY",
+                "ok": True,
+                "fail_open": False,
+                "entry": "reject",
+            }
+        ],
+    )
+    live_now = datetime(2026, 12, 22, 10, 10, tzinfo=timezone.utc)
+    live = build_laya_glance(
+        tmp_path, now=live_now, scan_time=LIVE_SCAN, scan_interval_sec=900
+    )
+    assert "fresh" in str(live.get("line") or "")
+    day = build_scan_log_laya_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=live_now,
+    )
+    assert "laya stamp missing" in str(day.get("line") or "")
+    assert "fresh" not in str(day.get("line") or "")
+
+
+def test_scan_log_laya_uses_that_scan_ring_not_later_reject(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from openbb_backend.desk import build_laya_glance, build_scan_log_laya_glance
+
+    monkeypatch.setenv("LAYA_BASE_URL", "http://laya.test")
+    monkeypatch.setenv("LAYA_ADVISORY", "1")
+    _write_laya_ring(
+        tmp_path,
+        [
+            {
+                "at": "2026-12-16T23:40:00Z",
+                "symbol": "BTC-USD",
+                "ok": True,
+                "fail_open": False,
+                "entry": "pass",
+            },
+            {
+                "at": "2026-12-22T10:07:00Z",
+                "symbol": "SPY",
+                "ok": True,
+                "fail_open": False,
+                "entry": "reject",
+            },
+        ],
+    )
+    live_now = datetime(2026, 12, 22, 10, 10, tzinfo=timezone.utc)
+    live = build_laya_glance(
+        tmp_path, now=live_now, scan_time=LIVE_SCAN, scan_interval_sec=900
+    )
+    live_line = str(live.get("line") or "")
+    assert "fresh" in live_line
+    day = build_scan_log_laya_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=live_now,
+    )
+    line = str(day.get("line") or "")
+    assert "laya stamp missing" not in line
+    assert "SPY" not in line
+    assert line != live_line
+    assert "advisory on" in line
