@@ -426,6 +426,41 @@ def fees_paid_as_of(
     return None if unread else 0.0
 
 
+def fee_allowance_used_as_of(
+    data_dir: Path | str,
+    as_of_epoch: object,
+) -> int | None:
+    """BUY+SELL fills in the as-of UTC month at or before ``as_of_epoch``.
+
+    Scan-log fee allowance rebuilds Revolut-like monthly quota from the
+    ledger as of that archive clock. Later fills and a later calendar
+    month must not rewrite an older day as today's remaining legs.
+    Bool/gap as-of stamps return None — ``True→1970`` must not invent
+    used quota. Unreadable timestamps are skipped. No fills → 0.
+    Display only.
+    """
+    from stock_checker.technical_indicators import _finite_signed
+
+    if not _finite_signed(as_of_epoch):
+        return None
+    cutoff = float(as_of_epoch)  # type: ignore[arg-type]
+    month = datetime.fromtimestamp(cutoff, tz=timezone.utc).strftime("%Y-%m")
+    used = 0
+    for row in iter_trades(data_dir):
+        kind = str(row.get("type") or "").upper()
+        if kind not in {"BUY", "SELL"}:
+            continue
+        dt = _parse_trade_dt(str(row.get("timestamp") or ""))
+        if dt is None:
+            continue
+        if dt.timestamp() > cutoff:
+            continue
+        if dt.strftime("%Y-%m") != month:
+            continue
+        used += 1
+    return used
+
+
 def realized_pnl_as_of(
     data_dir: Path | str,
     as_of_epoch: object,

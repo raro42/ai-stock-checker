@@ -31287,6 +31287,98 @@ def _scan_log_fee_burn_quiet_glance(
     return glance
 
 
+def _scan_log_fee_allowance_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log free-legs strip — missing day/clock, not today's quota."""
+    glance = dict(build_fee_allowance_glance(None))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["line"] = _clip_fee_allowance_line(line, line_n)
+    glance["free_legs"] = 0
+    glance["remaining"] = 0
+    glance["used"] = 0
+    glance["month"] = ""
+    glance["defensive_exits_live"] = False
+    return glance
+
+
+def build_scan_log_fee_allowance_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    runtime: object = None,
+    now: Optional[datetime] = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Fee-allowance glance for a scan-log UTC day — that month's fills.
+
+    A Friday log viewed later must not inherit today's ``0/1 free left ·
+    2026-12`` after later fills, or next month's unused quota after the
+    calendar rolls. Today's UTC scan-log keeps the live glance. Older
+    days rebuild used legs from ``trades.jsonl`` fills in that scan
+    clock's UTC month at or before that clock. A missing day or clock
+    speaks missing. Display only; not a gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import fee_allowance_used_as_of, utc_day_key
+
+    if isinstance(day, bool):
+        return _scan_log_fee_allowance_quiet_glance(
+            "fee-allowance day missing", line_n=line_n
+        )
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_fee_allowance_quiet_glance(
+            "fee-allowance day missing", line_n=line_n
+        )
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping) and live_glance.get("ready"):
+            return dict(live_glance)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_fee_allowance_quiet_glance(
+            "fee-allowance clock missing", line_n=line_n
+        )
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    used = fee_allowance_used_as_of(ledger, when.timestamp())
+    if used is None:
+        return _scan_log_fee_allowance_quiet_glance(
+            "fee-allowance clock missing", line_n=line_n
+        )
+    runtime_map = dict(runtime) if isinstance(runtime, Mapping) else {}
+    if isinstance(live_glance, Mapping):
+        for key in (
+            "fee_preset",
+            "commission_rate",
+            "commission_min_eur",
+            "free_legs_per_month",
+        ):
+            if key not in runtime_map and live_glance.get(key) is not None:
+                runtime_map[key] = live_glance.get(key)
+        if "free_legs_per_month" not in runtime_map and live_glance.get(
+            "free_legs"
+        ) is not None:
+            runtime_map["free_legs_per_month"] = live_glance.get("free_legs")
+    free = _fee_allowance_int(runtime_map.get("free_legs_per_month"))
+    runtime_map["fee_allowance_used"] = used
+    runtime_map["fee_allowance_remaining"] = max(0, free - used)
+    runtime_map["fee_allowance_month"] = when.astimezone(timezone.utc).strftime(
+        "%Y-%m"
+    )
+    return build_fee_allowance_glance(runtime_map or None, line_n=line_n)
+
+
 def build_scan_log_fee_burn_glance(
     data_dir: Path | str,
     day: object,

@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
 from openbb_backend.charts import load_chart_payload
 from openbb_backend.desk import (
     FEE_ALLOWANCE_LINE_CHARS,
     _clip_fee_allowance_line,
     _coerce_fee_allowance_line_chars,
     build_fee_allowance_glance,
+    build_scan_log_fee_allowance_glance,
     load_desk_snapshot,
 )
 
@@ -304,3 +309,158 @@ def test_fee_allowance_glance_preserve_defensive() -> None:
     )
     assert open_g["defensive_exits_live"] is False
     assert "TP/SL" not in open_g["line"]
+
+
+_FEE_RUNTIME = {
+    "fee_preset": "revolut_standard",
+    "commission_rate": 0.0025,
+    "commission_min_eur": 1.0,
+    "free_legs_per_month": 1,
+    "fee_allowance_used": 1,
+    "fee_allowance_remaining": 0,
+    "fee_allowance_month": "2027-01",
+}
+
+
+def _write_dec_allowance_book(root: Path) -> None:
+    rows = [
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-03 11:10:52",
+            "symbol": "BTC-USD",
+            "quantity": 0.17,
+            "price": 52905.5,
+            "commission": 0.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 44000.0,
+            "commission": 16.5,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 45000.0,
+            "commission": 16.9,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2027-01-02 12:00:00",
+            "symbol": "ETH-USD",
+            "quantity": 1.0,
+            "price": 1500.0,
+            "commission": 0.0,
+        },
+    ]
+    (root / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_scan_log_fee_allowance_uses_that_month_fills_not_live(
+    tmp_path: Path,
+) -> None:
+    """A 2 Dec archive must not inherit later fills' spent quota or a later month."""
+    _write_dec_allowance_book(tmp_path)
+    live = build_fee_allowance_glance(
+        {
+            **_FEE_RUNTIME,
+            "fee_allowance_used": 0,
+            "fee_allowance_remaining": 1,
+            "fee_allowance_month": "2027-01",
+        }
+    )
+    assert live["ready"] is True
+    assert "1/1 free left" in live["line"]
+    assert "2027-01" in live["line"]
+    early = build_scan_log_fee_allowance_glance(
+        tmp_path,
+        "2026-12-02",
+        scan_time="2026-12-02T23:46:39Z",
+        live_glance=live,
+        runtime=_FEE_RUNTIME,
+        now=datetime(2027, 1, 3, 1, 0, 0, tzinfo=timezone.utc),
+    )
+    assert early["ready"] is True
+    assert early["month"] == "2026-12"
+    assert early["used"] == 0
+    assert early["remaining"] == 1
+    assert "1/1 free left" in early["line"]
+    assert "2026-12" in early["line"]
+    assert "2027-01" not in early["line"]
+    later = build_scan_log_fee_allowance_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        runtime=_FEE_RUNTIME,
+        now=datetime(2027, 1, 3, 1, 0, 0, tzinfo=timezone.utc),
+    )
+    assert later["month"] == "2026-12"
+    assert later["used"] == 2
+    assert later["remaining"] == 0
+    assert "0/1 free left" in later["line"]
+    assert "2026-12" in later["line"]
+    assert "2027-01" not in later["line"]
+    assert "1/1 free left" not in later["line"]
+
+
+def test_scan_log_fee_allowance_today_keeps_live(tmp_path: Path) -> None:
+    """Today's UTC scan-log keeps the live fee-allowance glance."""
+    _write_dec_allowance_book(tmp_path)
+    live = build_fee_allowance_glance(_FEE_RUNTIME)
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    got = build_scan_log_fee_allowance_glance(
+        tmp_path,
+        today,
+        scan_time=f"{today}T12:00:00Z",
+        live_glance=live,
+        runtime=_FEE_RUNTIME,
+    )
+    assert got == live
+
+
+def test_scan_log_fee_allowance_missing_clock(tmp_path: Path) -> None:
+    """Missing archive clock speaks missing — does not invent today's quota."""
+    _write_dec_allowance_book(tmp_path)
+    live = build_fee_allowance_glance(_FEE_RUNTIME)
+    got = build_scan_log_fee_allowance_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="",
+        live_glance=live,
+        runtime=_FEE_RUNTIME,
+        now=datetime(2026, 12, 22, 1, 0, 0, tzinfo=timezone.utc),
+    )
+    assert got["ready"] is True
+    assert got["tone"] == "unknown"
+    assert "fee-allowance clock missing" in got["line"]
+    assert "0/1 free left" not in got["line"]
+    assert "2027-01" not in got["line"]
+
+
+def test_scan_log_fee_allowance_missing_day(tmp_path: Path) -> None:
+    live = build_fee_allowance_glance(_FEE_RUNTIME)
+    missing_day = build_scan_log_fee_allowance_glance(
+        tmp_path,
+        True,  # type: ignore[arg-type]
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        runtime=_FEE_RUNTIME,
+    )
+    assert "fee-allowance day missing" in missing_day["line"]
+    bad = build_scan_log_fee_allowance_glance(
+        tmp_path,
+        "not-a-day",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        runtime=_FEE_RUNTIME,
+    )
+    assert "fee-allowance day missing" in bad["line"]

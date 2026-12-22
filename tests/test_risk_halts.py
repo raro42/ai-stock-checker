@@ -6,6 +6,7 @@ from stock_checker.risk_halts import (
     concentration_allows,
     daily_loss_halt,
     exit_times_as_of,
+    fee_allowance_used_as_of,
     fees_paid_as_of,
     open_holdings_as_of,
     realized_pnl_as_of,
@@ -4026,6 +4027,71 @@ def test_fees_paid_as_of_ignores_later_fills(tmp_path: Path) -> None:
     assert fees_paid_as_of(tmp_path, later) == 48.4
     assert fees_paid_as_of(tmp_path, True) is None  # type: ignore[arg-type]
     assert fees_paid_as_of(tmp_path, False) is None  # type: ignore[arg-type]
+
+
+def test_fee_allowance_used_as_of_ignores_later_fills_and_month(
+    tmp_path: Path,
+) -> None:
+    """Later fills / a later month must not rewrite an older scan's quota."""
+    import json
+    from datetime import datetime, timezone
+
+    rows = [
+        {
+            "type": "SELL",
+            "timestamp": "2026-11-30 14:34:21",
+            "symbol": "SPY",
+            "quantity": 1.0,
+            "price": 100.0,
+            "commission": 1.0,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-03 11:10:52",
+            "symbol": "BTC-USD",
+            "quantity": 0.17,
+            "price": 52905.5,
+            "commission": 0.0,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2026-12-16 21:37:09",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 44000.0,
+            "commission": 16.5,
+        },
+        {
+            "type": "SELL",
+            "timestamp": "2026-12-19 01:08:18",
+            "symbol": "BTC-USD",
+            "quantity": 0.15,
+            "price": 45000.0,
+            "commission": 16.9,
+        },
+        {
+            "type": "BUY",
+            "timestamp": "2027-01-02 12:00:00",
+            "symbol": "ETH-USD",
+            "quantity": 1.0,
+            "price": 1500.0,
+            "commission": 0.0,
+        },
+    ]
+    (tmp_path / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+    before_dec = datetime(2026, 12, 2, 23, 0, 0, tzinfo=timezone.utc).timestamp()
+    assert fee_allowance_used_as_of(tmp_path, before_dec) == 0
+    dec16 = datetime(2026, 12, 16, 23, 46, 39, tzinfo=timezone.utc).timestamp()
+    assert fee_allowance_used_as_of(tmp_path, dec16) == 2
+    later_dec = datetime(2026, 12, 19, 2, 0, 0, tzinfo=timezone.utc).timestamp()
+    assert fee_allowance_used_as_of(tmp_path, later_dec) == 3
+    jan = datetime(2027, 1, 3, 1, 0, 0, tzinfo=timezone.utc).timestamp()
+    assert fee_allowance_used_as_of(tmp_path, jan) == 1
+    assert fee_allowance_used_as_of(tmp_path, True) is None  # type: ignore[arg-type]
+    assert fee_allowance_used_as_of(tmp_path, False) is None  # type: ignore[arg-type]
 
 
 def test_fees_paid_as_of_unreadable_commission(tmp_path: Path) -> None:

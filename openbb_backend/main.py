@@ -57,6 +57,7 @@ from openbb_backend.desk import (
     build_scan_log_mark_coverage,
     build_scan_log_ledger_health,
     build_scan_log_next_buy_glance,
+    build_scan_log_fee_allowance_glance,
     build_scan_log_fee_burn_glance,
     build_scan_log_rebuy_cooldown_glance,
     build_scan_log_equity_hours_glance,
@@ -1398,6 +1399,17 @@ def desk_scan_log(request: Request, day: str):
                 if isinstance(snap.get("book_posture_glance"), dict)
                 else None
             ),
+        ),
+        # Live monthly quota must not stamp a Friday archive after later fills
+        # or after the calendar month rolls.
+        "fee_allowance_glance": build_scan_log_fee_allowance_glance(
+            DATA_DIR,
+            day,
+            scan_time=scan_clock,
+            body=body,
+            account=account_id,
+            live_glance=snap.get("fee_allowance_glance"),
+            runtime=snap.get("runtime"),
         ),
         # Live cumulative fees must not stamp a Friday archive after later fills.
         "fee_burn_glance": build_scan_log_fee_burn_glance(
