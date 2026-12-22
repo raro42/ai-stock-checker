@@ -352,8 +352,13 @@ def test_scan_log_posture_uses_that_scan_book_not_live_open(tmp_path) -> None:
     assert day["ready"] is True
     assert day["posture"] == "at_cap"
     assert day["open_positions"] == 5
-    assert "at_cap" in str(day.get("line") or "")
-    assert "adds OK" not in str(day.get("line") or "")
+    day_line = str(day.get("line") or "")
+    assert "at_cap 5/5" in day_line
+    assert day_line.startswith("at_cap")
+    assert "live at_cap" not in day_line
+    assert "adds OK" not in day_line
+    # Cap ≠ freeze still speaks defensive exits; that is not today's live book.
+    assert "TP/SL live" in day_line
 
 
 def test_scan_log_posture_keeps_live_glance_on_today(tmp_path) -> None:
@@ -374,6 +379,7 @@ def test_scan_log_posture_keeps_live_glance_on_today(tmp_path) -> None:
     )
     assert got["line"] == live["line"]
     assert got["posture"] == "open"
+    assert str(got.get("line") or "").startswith("live ")
 
 
 def test_scan_log_posture_missing_clock_does_not_invent_live_open(

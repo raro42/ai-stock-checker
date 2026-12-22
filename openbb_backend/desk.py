@@ -31115,8 +31115,10 @@ def build_scan_log_book_posture_glance(
     A Friday log viewed later must not inherit today's ``live open 3/5`` when
     that Friday was still ``at_cap 5/5`` before later sells. Today's UTC
     scan-log keeps the live glance. Older days omit live trim euros so today's
-    marks cannot stamp a reconstructed book. A missing day or clock speaks
-    missing. Display only; not a gate.
+    marks cannot stamp a reconstructed book, and they drop the ``live ``
+    prefix so an as-of ``at_cap 5/5`` is not read as today's live book.
+    ``TP/SL live`` stays — that names defensive exits, not today's slots.
+    A missing day or clock speaks missing. Display only; not a gate.
     """
     from stock_checker.market_hours import resolve_scan_report_clock
     from stock_checker.paper_accounts import ledger_dir, normalize_account_id
@@ -31169,13 +31171,18 @@ def build_scan_log_book_posture_glance(
         for lot in lots
         if isinstance(lot, Mapping) and str(lot.get("symbol") or "").strip()
     ]
-    return build_book_posture_glance(
+    glance = build_book_posture_glance(
         rows,
         max_positions=slots,
         min_hold_hours=hold_h,
         suggest_trim=False,
         line_n=line_n,
     )
+    line = str(glance.get("line") or "")
+    if line.startswith("live "):
+        glance = dict(glance)
+        glance["line"] = _clip_book_posture_line(line[5:], line_n)
+    return glance
 
 
 def _scan_log_next_buy_quiet_glance(
