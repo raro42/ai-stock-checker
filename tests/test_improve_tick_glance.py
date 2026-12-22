@@ -22,6 +22,7 @@ from openbb_backend.desk import (
     _resolve_improve_tick_bands,
     _tail_improve_log_lines,
     build_improve_tick_glance,
+    build_scan_log_improve_tick_glance,
     improve_tick_fresher_polarity_vs_scan_meter_bits,
     improve_tick_fresher_vs_source_bits,
     improve_tick_fresher_vs_status_age_bits,
@@ -1490,3 +1491,133 @@ def test_improve_tick_glance_in_chart_payload(tmp_path: Path) -> None:
     g = load_chart_payload(tmp_path)["improve_tick_glance"]
     assert g["ready"] is True
     assert "fresh" in g["line"] or "aging" in g["line"] or "stale" in g["line"]
+
+
+def test_scan_log_improve_uses_that_scan_tick_not_live_fresh(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "run_cursor_improve.log").write_text(
+        "2026-12-16T23:38Z cursor improve start model=auto\n"
+        "2026-12-16T23:40Z cursor improve end rc=0\n"
+        "2026-12-22T11:14Z cursor improve start model=auto\n",
+        encoding="utf-8",
+    )
+    live_now = datetime(2026, 12, 22, 11, 14, tzinfo=timezone.utc)
+    live = build_improve_tick_glance(
+        tmp_path,
+        now=live_now,
+        scan_time="2026-12-22T11:10:00Z",
+        scan_interval_sec=900,
+    )
+    assert "just now" in str(live.get("line") or "")
+    assert "start only" in str(live.get("line") or "")
+    day = build_scan_log_improve_tick_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=live_now,
+    )
+    line = str(day.get("line") or "")
+    assert day["source"] == "cursor end"
+    assert day["rc"] == 0
+    assert "7m ago" in line or "6m ago" in line
+    assert "fresh" in line
+    assert "ok" in line
+    assert "just now" not in line
+    assert "start only" not in line
+    assert line != str(live.get("line") or "")
+
+
+def test_scan_log_improve_start_only_when_end_is_after_scan(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "run_cursor_improve.log").write_text(
+        "2026-12-16T23:38Z cursor improve start model=auto\n"
+        "2026-12-16T23:50Z cursor improve end rc=0\n"
+        "2026-12-22T11:14Z cursor improve start model=auto\n",
+        encoding="utf-8",
+    )
+    live_now = datetime(2026, 12, 22, 11, 14, tzinfo=timezone.utc)
+    day = build_scan_log_improve_tick_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        now=live_now,
+    )
+    line = str(day.get("line") or "")
+    assert day["source"] == "cursor start"
+    assert "start only" in line
+    assert "8m ago" in line or "9m ago" in line
+    assert "just now" not in line
+
+
+def test_scan_log_improve_rolled_log_does_not_invent_live_fresh(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "run_cursor_improve.log").write_text(
+        "2026-12-22T11:14Z cursor improve start model=auto\n",
+        encoding="utf-8",
+    )
+    live_now = datetime(2026, 12, 22, 11, 14, tzinfo=timezone.utc)
+    live = build_improve_tick_glance(tmp_path, now=live_now)
+    day = build_scan_log_improve_tick_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=live_now,
+    )
+    assert "improve stamp missing" in str(day.get("line") or "")
+    assert "just now" not in str(day.get("line") or "")
+    assert "fresh" not in str(day.get("line") or "")
+
+
+def test_scan_log_improve_today_keeps_live_glance(tmp_path: Path) -> None:
+    (tmp_path / "run_cursor_improve.log").write_text(
+        "2026-12-22T11:14Z cursor improve start model=auto\n",
+        encoding="utf-8",
+    )
+    live_now = datetime(2026, 12, 22, 11, 16, tzinfo=timezone.utc)
+    live = build_improve_tick_glance(tmp_path, now=live_now)
+    day = build_scan_log_improve_tick_glance(
+        tmp_path,
+        "2026-12-22",
+        scan_time="2026-12-22T11:10:00Z",
+        live_glance=live,
+        now=live_now,
+    )
+    assert day["line"] == live["line"]
+    assert "start only" in str(day.get("line") or "")
+
+
+def test_scan_log_improve_missing_clock_does_not_invent_live(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "run_cursor_improve.log").write_text(
+        "2026-12-22T11:14Z cursor improve start model=auto\n",
+        encoding="utf-8",
+    )
+    live_now = datetime(2026, 12, 22, 11, 16, tzinfo=timezone.utc)
+    live = build_improve_tick_glance(tmp_path, now=live_now)
+    day = build_scan_log_improve_tick_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=True,
+        body="no clock",
+        live_glance=live,
+        now=live_now,
+    )
+    assert "improve clock missing" in str(day.get("line") or "")
+    assert "just now" not in str(day.get("line") or "")
+
+
+def test_scan_log_improve_refuses_bool_day(tmp_path: Path) -> None:
+    live_now = datetime(2026, 12, 22, 11, 16, tzinfo=timezone.utc)
+    day = build_scan_log_improve_tick_glance(
+        tmp_path,
+        True,
+        scan_time="2026-12-16T23:46:39Z",
+        now=live_now,
+    )
+    assert "improve day missing" in str(day.get("line") or "")

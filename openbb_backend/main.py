@@ -54,6 +54,7 @@ from openbb_backend.desk import (
     build_scan_log_soft_allow_glance,
     build_scan_log_laya_glance,
     build_scan_log_ai_debate_glance,
+    build_scan_log_improve_tick_glance,
     attach_concentration_funds_lean,
     build_scan_log_book_posture_glance,
     build_scan_log_book_risk_glance,
@@ -1532,6 +1533,16 @@ def desk_scan_log(request: Request, day: str):
         scan_time=scan_clock,
         body=body,
         live_glance=snap.get("ai_debate_glance"),
+        runtime=snap.get("runtime"),
+    )
+    # Live improve tick must not stamp a Friday archive as today's
+    # ``just now · fresh`` after later hourly ticks.
+    snap["improve_tick_glance"] = build_scan_log_improve_tick_glance(
+        DATA_DIR,
+        day,
+        scan_time=scan_clock,
+        body=body,
+        live_glance=snap.get("improve_tick_glance"),
         runtime=snap.get("runtime"),
     )
     # Live Policy honesty must not keep Hours quiet beside a Friday

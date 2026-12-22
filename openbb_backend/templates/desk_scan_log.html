@@ -140,7 +140,7 @@
 {% set policy_warn = snap.policy_honesty_warn|default(false) %}
 <details class="policy-honesty{% if policy_warn %} warn{% endif %}" id="policy-honesty"{% if policy_warn %} open{% endif %}>
   <summary>Policy honesty <span class="meta">{{ policy_meta }}</span></summary>
-    <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, ATR, day loss, rebuy, Hold lock, Stuck, Conc, Funds, Posture, Book risk, Marks, Ledger, Next buy, Pre-trade, fee allowance, and fee burn follow this day's strips, not today's live chip. Debate and LAYA follow this day's retained ring, or speak stamp missing when that ring has rolled. Improve and soft-allow clash follow this day's scan clock.</p>
+    <p class="sub">Display-only rules. Not new entry gates. Ops keeps the toggles. Hours, Universe, ATR, day loss, rebuy, Hold lock, Stuck, Conc, Funds, Posture, Book risk, Marks, Ledger, Next buy, Pre-trade, fee allowance, and fee burn follow this day's strips, not today's live chip. Debate and LAYA follow this day's retained ring, or speak stamp missing when that ring has rolled. Improve follows this day's last hourly tick, or speaks stamp missing when the log has rolled. Soft-allow clash follows this day's scan clock.</p>
 
 {{ crypto_policy_glance(
   snap,
@@ -363,7 +363,7 @@
   "scan_log-improve-tick-h",
   "/desk/ops#logs-h",
   "Ops logs →",
-  "Last Cursor improve tick vs hourly cadence and this day's scan clock — fresh ≤75m · aging ≤3h · else stale. Display only."
+  "Last Cursor improve tick as of this day's scan — older logs do not inherit today's live just-now strip. Fresh ≤75m · aging ≤3h · else stale. Display only."
 ) }}
 
 {{ fee_allowance_glance(

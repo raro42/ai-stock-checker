@@ -206,6 +206,66 @@ def test_scan_log_page_debate_clash_follows_day_clock(
     assert "live debate ring" in page.text
 
 
+def test_scan_log_page_improve_uses_that_day_tick(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from starlette.testclient import TestClient
+
+    (tmp_path / "portfolio.json").write_text(
+        '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
+        '"total_fees_paid": 0}',
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+    (tmp_path / "run_cursor_improve.log").write_text(
+        "2026-12-16T23:38Z cursor improve start model=auto\n"
+        "2026-12-16T23:40Z cursor improve end rc=0\n"
+        f"{now} cursor improve start model=auto\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": datetime.now(timezone.utc).strftime(
+                    "%Y-%m-%dT%H:%M:%SZ"
+                ),
+                "recommendations": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / "opportunities_20261216_234639.txt").write_text(
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-16T23:46:39Z\n"
+        "Session: US closed · Xetra closed · crypto live\n"
+        "SUMMARY:\n",
+        encoding="utf-8",
+    )
+    (arch / "opportunities_20261216_234639.json").write_text(
+        json.dumps(
+            {"scan_time": "2026-12-16T23:46:39Z", "recommendations": []}
+        ),
+        encoding="utf-8",
+    )
+    import openbb_backend.main as backend
+
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    page = TestClient(backend.app).get("/desk/scan-log/2026-12-16")
+    assert page.status_code == 200
+    improve = page.text.split('id="scan_log-improve-tick-h"', 1)[1].split(
+        "</section>", 1
+    )[0]
+    assert "ok" in improve
+    assert "just now" not in improve
+    assert "start only" not in improve
+    assert "older logs do not inherit today" in page.text
+    assert "just-now strip" in page.text
+
+
 def _write_debate_ring(root: Path, events: list[dict]) -> None:
     (root / "ai_validate_memory.json").write_text(
         json.dumps({"events": events}),

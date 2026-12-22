@@ -32359,6 +32359,150 @@ def build_scan_log_ai_debate_glance(
         )
 
 
+def _scan_log_improve_tick_quiet_glance(
+    line: str, *, line_n: object = None
+) -> dict[str, Any]:
+    """Quiet scan-log Improve strip — missing day/clock/stamp, not today's fresh."""
+    glance = dict(build_improve_tick_glance(None))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["line"] = _clip_improve_tick_line(line, line_n)
+    glance["lean"] = ""
+    glance["lean_warn"] = False
+    glance["lean_open"] = False
+    glance["lean_meta"] = "quiet"
+    return glance
+
+
+def _improve_tick_stamped_events(
+    path: Path, *, loop: bool = False
+) -> list[tuple[datetime, str]]:
+    """Parse start/end (or loop-tick) stamps from the full improve log."""
+    try:
+        if not path.is_file():
+            return []
+        raw = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    events: list[tuple[datetime, str]] = []
+    for line in raw.splitlines():
+        text = line.strip()
+        match = None
+        if loop:
+            match = _IMPROVE_TICK_AGENT_RE.match(text)
+        else:
+            match = _IMPROVE_TICK_END_RE.match(text) or _IMPROVE_TICK_START_RE.match(
+                text
+            )
+        if not match:
+            continue
+        stamp = _parse_improve_tick_ts(match.group("ts"))
+        if stamp is None:
+            continue
+        events.append((stamp, text))
+    return events
+
+
+def _last_improve_event_as_of(
+    events: list[tuple[datetime, str]], when: datetime
+) -> tuple[datetime, str] | None:
+    """Newest stamp at or before ``when``."""
+    clock = when if when.tzinfo is not None else when.replace(tzinfo=timezone.utc)
+    clock = clock.astimezone(timezone.utc)
+    best: tuple[datetime, str] | None = None
+    for stamp, line in events:
+        if stamp > clock:
+            continue
+        if best is None or stamp >= best[0]:
+            best = (stamp, line)
+    return best
+
+
+def build_scan_log_improve_tick_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    scan_time: object = None,
+    body: object = None,
+    live_glance: object = None,
+    runtime: object = None,
+    now: Optional[datetime] = None,
+    line_n: object = None,
+) -> dict[str, Any]:
+    """Improve glance for a scan-log UTC day — that scan's tick, not today's.
+
+    A Friday log viewed later must not inherit today's ``just now · fresh``
+    when that day's scan sat minutes after a finished hourly tick. Today's
+    UTC scan-log keeps the live glance. Older days rebuild the last
+    ``run_cursor_improve.log`` start/end at or before that archive clock
+    and age it against that clock. Today's lock PID is not consulted.
+    A missing day or clock speaks missing. A log whose stamps all sit
+    after the scan speaks ``improve stamp missing`` instead of inventing
+    today's live strip. Display only; not a gate.
+    """
+    import tempfile
+
+    mode, when, clock = _scan_log_advisory_day_clock(
+        day, scan_time=scan_time, body=body, now=now
+    )
+    if mode == "today":
+        if isinstance(live_glance, Mapping):
+            return dict(live_glance)
+        runtime_map = runtime if isinstance(runtime, Mapping) else {}
+        interval = _coerce_scan_interval_min_to_sec(
+            runtime_map.get("scan_interval_min")
+        )
+        return build_improve_tick_glance(
+            data_dir,
+            now=clock,
+            scan_time=scan_time,
+            scan_interval_sec=interval,
+            line_n=line_n,
+        )
+    if mode == "missing_day":
+        return _scan_log_improve_tick_quiet_glance(
+            "improve day missing", line_n=line_n
+        )
+    if mode == "missing_clock" or when is None:
+        return _scan_log_improve_tick_quiet_glance(
+            "improve clock missing", line_n=line_n
+        )
+    root = Path(data_dir)
+    runtime_map = runtime if isinstance(runtime, Mapping) else {}
+    interval = _coerce_scan_interval_min_to_sec(
+        runtime_map.get("scan_interval_min")
+    )
+    stamp = scan_log_archive_scan_stamp(scan_time=scan_time, body=body)
+    cursor_events = _improve_tick_stamped_events(root / IMPROVE_TICK_CURSOR_LOG)
+    cursor_best = _last_improve_event_as_of(cursor_events, when)
+    loop_name = IMPROVE_TICK_CURSOR_LOG
+    winning = cursor_best
+    if winning is None and cursor_events:
+        return _scan_log_improve_tick_quiet_glance(
+            "improve stamp missing", line_n=line_n
+        )
+    if winning is None:
+        loop_events = _improve_tick_stamped_events(
+            root / IMPROVE_TICK_LOOP_LOG, loop=True
+        )
+        winning = _last_improve_event_as_of(loop_events, when)
+        loop_name = IMPROVE_TICK_LOOP_LOG
+        if winning is None:
+            return _scan_log_improve_tick_quiet_glance(
+                "improve stamp missing", line_n=line_n
+            )
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp)
+        (dest / loop_name).write_text(winning[1] + "\n", encoding="utf-8")
+        return build_improve_tick_glance(
+            dest,
+            now=when,
+            scan_time=stamp or None,
+            scan_interval_sec=interval,
+            line_n=line_n,
+        )
+
+
 def apply_scan_log_advisory_scan_clock(
     snap: dict[str, Any],
     data_dir: Path | str,
@@ -32372,7 +32516,8 @@ def apply_scan_log_advisory_scan_clock(
     A Friday log whose header is ``stale · 2d ago`` must not keep debate /
     LAYA / improve / soft-allow clash silent because today's scan is fresh.
     Missing clock drops the scan clash; it does not invent today's scan.
-    Live advisory memory and improve age stay live. Display only.
+    Live advisory memory stays live until the as-of LAYA / debate /
+    improve builders replace older days. Display only.
     """
     if not isinstance(snap, dict):
         return snap
