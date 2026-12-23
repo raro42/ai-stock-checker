@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
 from openbb_backend.symbol_names import display_name, resolve_symbol_names
+from stock_checker.book_learn import build_book_learn_glance
 from stock_checker.trade_postmortem import DEFAULT_LIMIT as POSTMORTEM_LIMIT
 from stock_checker.trade_postmortem import closed_rounds
 from stock_checker.yahoo_universe_discovery import _quiet_inventory_chip
@@ -54897,6 +54898,9 @@ def load_desk_snapshot(
             rows, min_hold_hours=min_hold_h
         ),
         "postmortem_glance": build_postmortem_glance(postmortems),
+        "book_learn_glance": build_book_learn_glance(
+            trades, equity=equity, initial=initial
+        ),
         "realized": realized,
         "realized_of_start_eur": realized_of_start_eur,
         "realized_of_start_pct": realized_of_start_pct,

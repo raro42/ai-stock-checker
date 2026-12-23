@@ -56,7 +56,7 @@ Paper desk UI: shared [https://stock.zeitfenster.de/desk](https://stock.zeitfens
 ## 4. Useful commands
 
 ```bash
-# Portfolio / fee summary (host)
+# Portfolio / fee summary (host). Also prints Learn leftover after fees.
 python3 scripts/summarize_trades.py --trades data/trades.jsonl
 
 # Fresh start (€10k) — use when startup warns about fee burn

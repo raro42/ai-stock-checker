@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Added
 
+- Overview and Book speak a Learn strip from the paper ledger: vs-start, leftover after fees, Window A net, and tagged stop damage ([GitHub #8](https://github.com/raro42/ai-stock-checker/issues/8)). `scripts/summarize_trades.py` prints the same notes. Not a new buy gate.
 - House amvara3 can tunnel amvara8 ollaya (`scripts/install_laya_tunnel_amvara8.sh`) and opt in to LAYA advisory with `LAYA_MODEL=laya:en`. Compose default stays off. Advisory is fail-open and not a buy gate ([GitHub #7](https://github.com/raro42/ai-stock-checker/issues/7)).
 - amvara2 can use the same amvara8 LAYA/Ollama SSH tunnel. Run the installer on that host; do not open `:11435`. Live paper desk stays amvara3 ([GitHub #7](https://github.com/raro42/ai-stock-checker/issues/7)).
 

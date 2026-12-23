@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import argparse
+import json
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from stock_checker.book_learn import build_book_learn_summary
 from stock_checker.promote_ab import (
     WINDOW_A_START_UTC,
     load_trades_jsonl,
@@ -139,6 +141,44 @@ def main() -> None:
     print(
         f"  Closes: stock={s.get('stock_closes', 0)} crypto={s.get('crypto_closes', 0)}"
     )
+
+    # GitHub #8: full-ledger learn block — even when --since clips the summary.
+    equity = None
+    initial = None
+    portfolio_path = path.parent / "portfolio.json"
+    if portfolio_path.exists():
+        try:
+            raw = json.loads(portfolio_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            raw = None
+        if isinstance(raw, dict):
+            initial = raw.get("initial_cash")
+            cash = raw.get("cash")
+            # Cost-basis equity is honest when scan marks are absent; desk
+            # glance uses scan-marked equity. Bool cash stays unread.
+            if (
+                isinstance(cash, (int, float))
+                and not isinstance(cash, bool)
+                and isinstance(raw.get("holdings"), dict)
+            ):
+                equity = float(cash)
+                holdings = raw["holdings"]
+                avgs = raw.get("avg_buy_price") or {}
+                if isinstance(avgs, dict):
+                    for sym, qty in holdings.items():
+                        if isinstance(qty, bool) or isinstance(avgs.get(sym), bool):
+                            equity = None
+                            break
+                        try:
+                            equity += float(qty) * float(avgs.get(sym) or 0)
+                        except (TypeError, ValueError):
+                            equity = None
+                            break
+    learn = build_book_learn_summary(trades, equity=equity, initial=initial)
+    if learn["ready"]:
+        print("  Learn (full ledger, not a gate)")
+        print(f"    {learn['line']}")
+        print(f"    {learn['lessons']}")
 
 
 if __name__ == "__main__":

@@ -1827,6 +1827,7 @@ a:active {
 
 .fee-allowance-glance,
 .fee-burn-glance,
+.book-learn-glance,
 .loop-cadence-glance,
 .improve-tick-glance {
   margin: 0 0 2.25rem;
@@ -1836,6 +1837,7 @@ a:active {
 
 .fee-allowance-glance-line,
 .fee-burn-glance-line,
+.book-learn-glance-line,
 .loop-cadence-glance-line,
 .improve-tick-glance-line {
   margin: 0;
@@ -1846,6 +1848,7 @@ a:active {
 
 .fee-allowance-glance-tone,
 .fee-burn-glance-tone,
+.book-learn-glance-tone,
 .loop-cadence-glance-tone,
 .improve-tick-glance-tone {
   font-family: var(--font-data);
@@ -1856,6 +1859,7 @@ a:active {
 
 .fee-allowance-glance-tone.spent,
 .fee-burn-glance-tone.warn,
+.book-learn-glance-tone.warn,
 .loop-cadence-glance-tone.warn,
 .improve-tick-glance-tone.warn {
   color: var(--down);
@@ -1865,6 +1869,7 @@ a:active {
 .fee-allowance-glance-tone.none,
 .fee-allowance-glance-tone.flat,
 .fee-burn-glance-tone.quiet,
+.book-learn-glance-tone.quiet,
 .loop-cadence-glance-tone.ok,
 .loop-cadence-glance-tone.flat,
 .improve-tick-glance-tone.ok,
@@ -1872,6 +1877,7 @@ a:active {
   color: var(--muted);
 }
 
+.book-learn-glance-tone.flat,
 .fee-burn-glance-tone.flat {
   color: var(--muted);
 }
@@ -1882,6 +1888,7 @@ a:active {
 
 .fee-allowance-glance-body,
 .fee-burn-glance-body,
+.book-learn-glance-body,
 .loop-cadence-glance-body,
 .improve-tick-glance-body {
   font-family: var(--font-data);
@@ -1890,6 +1897,7 @@ a:active {
 
 .fee-allowance-glance-link,
 .fee-burn-glance-link,
+.book-learn-glance-link,
 .loop-cadence-glance-link,
 .improve-tick-glance-link {
   font-size: 0.85rem;
@@ -1897,6 +1905,7 @@ a:active {
 
 .fee-allowance-glance .sub,
 .fee-burn-glance .sub,
+.book-learn-glance .sub,
 .loop-cadence-glance .sub,
 .improve-tick-glance .sub {
   margin: 0.35rem 0 0;
@@ -1990,6 +1999,27 @@ a:active {
 .postmortem-glance-body {
   font-family: var(--font-data);
   color: var(--ink);
+}
+
+.book-learn-lessons {
+  margin: 0.35rem 0 0;
+}
+
+.book-learn-lessons > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.book-learn-lessons-body {
+  margin: 0.35rem 0 0;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.book-learn-lessons.warn > summary,
+.book-learn-lessons-body.warn {
+  color: var(--down);
 }
 
 .postmortem-glance-link {

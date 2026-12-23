@@ -1442,7 +1442,35 @@
 {% endif %}
 {%- endmacro %}
 
-
+{# GitHub #8: measured leftover after fees — not a new buy gate. #}
+{% macro book_learn_glance(
+  snap,
+  heading_id='book-learn-glance-h',
+  link_href='/desk/book#post-h',
+  link_label='Book rounds →',
+  sub='Measured leftover after fees, Window A net, and tagged stops. Older untagged closes cannot teach exit_policy. Not a gate.'
+) -%}
+{% set glance = snap.book_learn_glance if snap.book_learn_glance is mapping else {} %}
+{% if glance.ready %}
+<section class="book-learn-glance" aria-labelledby="{{ heading_id }}">
+  <h2 id="{{ heading_id }}" class="visually-hidden">Book learning</h2>
+  <p class="book-learn-glance-line">
+    <span class="book-learn-glance-tone {{ glance.tone }}">Learn</span>
+    <span class="pretrade-sep" aria-hidden="true">·</span>
+    <span class="book-learn-glance-body">{{ glance.line }}</span>
+    <span class="pretrade-sep" aria-hidden="true">·</span>
+    <a class="book-learn-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
+  </p>
+  {% if glance.lessons %}
+  <details class="book-learn-lessons{% if glance.tone == 'warn' %} warn{% endif %}"{% if glance.tone == 'warn' %} open{% endif %}>
+    <summary>learn notes</summary>
+    <p class="book-learn-lessons-body{% if glance.tone == 'warn' %} warn{% endif %}">{{ glance.lessons }}</p>
+  </details>
+  {% endif %}
+  <p class="sub">{{ sub }}</p>
+</section>
+{% endif %}
+{%- endmacro %}
 
 {# Display-only next-buy € (tradermonty sizer). Overview keeps the full size block. #}
 {% macro next_buy_glance(
