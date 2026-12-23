@@ -162,6 +162,56 @@ def test_policy_honesty_fold_meta_counts_static_fold_glances() -> None:
     assert meta == "quiet · 4 folds · exits · earnings · roles · stale-rot"
 
 
+def test_policy_honesty_laya_debate_use_freshness_not_clash_tone() -> None:
+    """Clash tone stale must not stamp a fresh LAYA/debate clock as stale."""
+    meta, warn = policy_honesty_fold_meta(
+        {
+            "laya_glance": {
+                "ready": True,
+                "tone": "stale",
+                "freshness": "fresh",
+            },
+            "ai_debate_glance": {
+                "ready": True,
+                "tone": "stale",
+                "freshness": "fresh",
+            },
+        }
+    )
+    assert warn is True
+    assert meta == "warn · 2 hot of 2 · LAYA · debate · quiet · 0 folds"
+    assert "LAYA stale" not in meta
+    assert "debate stale" not in meta
+    stale, stale_warn = policy_honesty_fold_meta(
+        {
+            "laya_glance": {
+                "ready": True,
+                "tone": "stale",
+                "freshness": "stale",
+            },
+            "ai_debate_glance": {
+                "ready": True,
+                "tone": "stale",
+                "freshness": "stale",
+            },
+        }
+    )
+    assert stale_warn is True
+    assert stale == (
+        "warn · 2 hot of 2 · LAYA stale · debate stale · quiet · 0 folds"
+    )
+    refused, _ = policy_honesty_fold_meta(
+        {
+            "laya_glance": {
+                "ready": True,
+                "tone": "stale",
+                "freshness": True,
+            }
+        }
+    )
+    assert "LAYA stale" in refused
+
+
 def test_policy_honesty_improve_uses_freshness_not_escalated_tone() -> None:
     """Start-only tone aging must not stamp a fresh improve clock as aging."""
     meta, warn = policy_honesty_fold_meta(

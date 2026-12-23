@@ -9643,6 +9643,12 @@ def book_matrix_fold_meta(
 # Empty snapshot keeps the category index; a calm ready set names those glances.
 _POLICY_HONESTY_QUIET = "crypto · exits · AI · gates · fees"
 _POLICY_HONESTY_ADVERSE = frozenset({"warn", "aging", "stale"})
+# Clock glances whose tone can escalate from clash / start-only. Name the
+# age band from ``freshness`` so a ``1m ago · fresh`` strip cannot be listed
+# as ``LAYA stale`` / ``debate stale`` / ``improve aging``.
+_POLICY_HONESTY_CLOCK_KEYS = frozenset(
+    {"improve_tick_glance", "laya_glance", "ai_debate_glance"}
+)
 _POLICY_HONESTY_FOLD_LABELS: tuple[tuple[str, str], ...] = (
     ("fee_burn_glance", "fees"),
     ("stuck_capital_glance", "stuck"),
@@ -9698,9 +9704,10 @@ def policy_honesty_fold_meta(
     (``warn · N hot of M · … · quiet · K folds · crypto · AI · …``).
     Stale-rotation's tone ``stale`` is the policy name, not a clock band, so
     it stays calm. An all-hot storm still speaks ``quiet · 0 folds``.
-    Aging/stale append the severity word. Improve names that clock from
-    ``freshness``, not the escalated start-only / clash tone, so a
-    ``2m ago · fresh`` strip cannot be listed as ``improve aging``.
+    Aging/stale append the severity word. Improve / LAYA / debate name
+    that clock from ``freshness``, not the escalated start-only / clash
+    tone, so a ``1m ago · fresh`` strip cannot be listed as
+    ``improve aging`` / ``LAYA stale`` / ``debate stale``.
     Display only; not a gate.
     """
     if not isinstance(snap, dict):
@@ -9723,7 +9730,7 @@ def policy_honesty_fold_meta(
             quiet_labels.append(label)
             continue
         clock = tone if tone in {"aging", "stale"} else ""
-        if key == "improve_tick_glance":
+        if key in _POLICY_HONESTY_CLOCK_KEYS:
             freshness = glance.get("freshness")
             if isinstance(freshness, str) and freshness.strip().lower() in {
                 "fresh",

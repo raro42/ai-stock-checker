@@ -14,6 +14,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Policy honesty names LAYA and debate from the last-row age band, not the escalated clash tone. A live `1m ago · fresh` LAYA strip and a `2m ago` debate no longer sit under a chip that says `LAYA stale · debate stale` just because Xetra cash is aging. A really stale last row still speaks `LAYA stale` / `debate stale`.
 - AI-mode glance / `/health` name a last-name validate timeout as `last timeout · N/M ok`, not `unreachable`. Live Overview said `unreachable · timeout` after SXR8.DE timed out even though BTC/PANW/DB1/VWCE in the same pass had already returned HOLD. A pass with no contentful success still speaks `unreachable`. Healthcheck warns `openbb AI last timeout` without calling the path down.
 - Overview / Book / Breadth mark lines name why live quotes were unused. A book the latest scan already covered said `live quotes skipped/unavailable` even though live marks were on and never fetched. Covered scan now speaks `live quotes not consulted`; a failed gap fill speaks `unavailable`; `DESK_LIVE_MARKS=off` speaks `desk live marks off`. Live-only books no longer claim `+ latest scan`.
 - Autoresearch discard undoes only the losing experiment commit. A tick that snapshotted an older keep SHA no longer `reset --soft`s past a product pull that landed during the tick. Last-keep strategy still restores; a later product commit still skips rewind.
