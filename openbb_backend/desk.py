@@ -46870,12 +46870,7 @@ def _trader_runtime_view(*, viewing: str | None = None) -> dict[str, Any]:
         (os.getenv(k) or "").strip()
         for k in ("OPENAI_API_KEY", "LLM_API_KEY", "GROQ_API_KEY")
     )
-    live_marks = os.getenv("DESK_LIVE_MARKS", "1").strip().lower() not in {
-        "0",
-        "false",
-        "no",
-        "off",
-    }
+    live_marks = desk_live_marks_enabled()
     regime_snap = _load_json(data_dir / "market_regime.json", {})
     if not isinstance(regime_snap, dict):
         regime_snap = {}
@@ -52994,6 +52989,40 @@ def _coerce_entry_ts(value: object) -> Optional[float]:
     return coerce_unix_ts(value)
 
 
+def desk_live_marks_enabled(raw: str | None = None) -> bool:
+    """DESK_LIVE_MARKS off/0/false/no → False. Missing env stays on."""
+    text = (os.getenv("DESK_LIVE_MARKS", "1") if raw is None else raw).strip().lower()
+    return text not in {"0", "false", "no", "off"}
+
+
+def desk_mark_base_note(
+    mark_source: str,
+    *,
+    live_marks: bool,
+    live_consulted: bool,
+) -> str:
+    """Name scan vs live mark source. Not-consulted ≠ unavailable."""
+    if mark_source == "live":
+        return "Marks from live quotes."
+    if mark_source == "live+scan":
+        return "Marks from live quotes + latest scan."
+    if mark_source == "scan":
+        if not live_marks:
+            why = "desk live marks off"
+        elif live_consulted:
+            why = "live quotes unavailable"
+        else:
+            why = "live quotes not consulted"
+        return f"Marks from latest scan prices ({why})."
+    if mark_source == "cost":
+        if not live_marks:
+            return "Showing cost basis — no fresh scan marks; desk live marks off."
+        if live_consulted:
+            return "Showing cost basis — no fresh scan marks; live quotes unavailable."
+        return "Showing cost basis — no fresh marks yet."
+    return ""
+
+
 def _prices_from_scan(opp: dict[str, Any]) -> dict[str, float]:
     prices: dict[str, float] = {}
     for key in (
@@ -53188,12 +53217,7 @@ def load_desk_snapshot(
     )
 
     if live_marks is None:
-        live_marks = os.getenv("DESK_LIVE_MARKS", "1").strip() not in {
-            "0",
-            "false",
-            "False",
-            "no",
-        }
+        live_marks = desk_live_marks_enabled()
 
     root = Path(data_dir)
     account_id = normalize_account_id(account)
@@ -53310,7 +53334,9 @@ def load_desk_snapshot(
     marks = dict(scan_prices)
     mark_source = "scan" if scan_prices else "cost"
     missing = [s for s in usable_holdings if s not in marks or marks[s] <= 0]
+    live_consulted = False
     if live_marks and missing:
+        live_consulted = True
         fetcher = price_fetcher or (
             lambda syms: _fetch_yfinance_prices(syms, timeout_s=4.0)
         )
@@ -54524,12 +54550,11 @@ def load_desk_snapshot(
     concentration_glance = attach_concentration_funds_lean(
         concentration_glance, listed_fund_overlap_glance
     )
-    mark_base = {
-        "live": "Marks from live quotes + latest scan.",
-        "live+scan": "Marks from live quotes + latest scan.",
-        "scan": "Marks from latest scan prices (live quotes skipped/unavailable).",
-        "cost": "Showing cost basis — no fresh marks yet.",
-    }.get(mark_source, "")
+    mark_base = desk_mark_base_note(
+        mark_source,
+        live_marks=bool(live_marks),
+        live_consulted=live_consulted,
+    )
     # MonsterDeveloper: mark note keeps coverage + outs + lead/size; lean/Δ
     # sit under the Marks glance fold (bit still joins both for tests).
     cov_bit = str(
