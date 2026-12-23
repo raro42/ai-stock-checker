@@ -181,7 +181,7 @@ We cut tagged releases when the desk or trader meaningfully changes — screensh
 | [AUTOPILOT.md](AUTOPILOT.md) | Continuous improvement |
 | [IMPROVEMENT.md](IMPROVEMENT.md) | Backlog |
 | [MODELS.md](MODELS.md) | Ollama **or** cheap cloud LLMs (Groq / OpenRouter / DeepSeek) |
-| [docs/LAYA.md](docs/LAYA.md) | LAYA/JEV: code shipped, **compose default off**; house amvara3 (and amvara2, same tunnel) can use amvara8 ollaya; opt-in advisory only (not a gate) — [GitHub #3](https://github.com/raro42/ai-stock-checker/issues/3) · [#7](https://github.com/raro42/ai-stock-checker/issues/7) |
+| [docs/LAYA.md](docs/LAYA.md) | LAYA/JEV: code shipped, **compose default off**; house amvara3 live desk already opts in via amvara8 ollaya (amvara2 can use the same tunnel); opt-in advisory only (not a gate) — [GitHub #3](https://github.com/raro42/ai-stock-checker/issues/3) · [#7](https://github.com/raro42/ai-stock-checker/issues/7) |
 | [docs/METACULUS.md](docs/METACULUS.md) | Metaculus: research curiosity **yes** · desk wiring **no** (forecast ban + no new gates) — [GitHub #6](https://github.com/raro42/ai-stock-checker/issues/6) |
 | [docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md) | Multi-account paper books **Mode A** (switcher + leaderboard) + **Mode B** personality race (`momentum` / `defensive` follow-scan) |
 | [GIT.md](GIT.md) | Commit / push ASAP |

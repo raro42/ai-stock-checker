@@ -30,6 +30,17 @@ root `Host amvara8` that can curl `127.0.0.1:11435`. See
 **Yes, we already use Ollama from amvara8** via the existing docker0 `:11434`
 tunnel ([MODELS.md](../MODELS.md)).
 
+**Live check 2026-12-23.** The paper desk that is running is **amvara3**
+(`stock.zeitfenster.de`). House `.env` already opts in. Containers reach
+Ollama at `host.docker.internal:11434` (`gemma4:latest`, `AI_MODE=validate`)
+and LAYA at `host.docker.internal:11435` (`LAYA_ADVISORY=1`, `laya:en`).
+Healthcheck reports both tunnels OK. Advisory stays fail-open and is
+**not** a buy gate. From this host, amvara2 `:7779` is closed; `:80`/`:443`
+serve the Amvara Consulting site, not the paper desk. SSH `:60022` is still
+publickey-denied, so this host cannot install the tunnel on amvara2. Do not
+invent a remote opt-in. See
+[docs/history/laya_house_live_2026-12-23.md](history/laya_house_live_2026-12-23.md).
+
 ## Are we using LAYA now? (GitHub #3)
 
 **Code yes · compose default no.** The client, Ops/Overview glance, and fail-open path shipped

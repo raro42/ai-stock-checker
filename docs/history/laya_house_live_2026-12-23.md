@@ -1,0 +1,53 @@
+# House LAYA + Ollama live check (2026-12-23)
+
+GitHub [#7](https://github.com/raro42/ai-stock-checker/issues/7) follow-up
+(14:20Z): use LAYA and Ollama wherever the checker is running. Do not invent.
+Fix the setup on amvara2 or amvara3.
+
+## What is running
+
+The live paper desk is **amvara3** (`stock.zeitfenster.de` → `157.90.66.148`).
+This improve host is that machine. `intelligent-trader` and `openbb-backend`
+are the only stock-checker containers here.
+
+## What is true on amvara3
+
+- `ai-stock-checker-ollama-amvara8.service` and
+  `ai-stock-checker-laya-amvara8.service` are active on docker0
+  (`172.17.0.1:11434` / `:11435`). Loopback `:11434`/`:11435` stay closed on
+  purpose.
+- Containers have `OLLAMA_HOST=http://host.docker.internal:11434`,
+  `AI_MODE=validate`, `AI_MODEL=gemma4:latest`,
+  `LAYA_BASE_URL=http://host.docker.internal:11435`, `LAYA_MODEL=laya:en`,
+  `LAYA_ADVISORY=1`.
+- From `intelligent-trader`, Ollama `/api/tags` lists `gemma4:latest` and
+  LAYA `/` returns `Ollaya is running`.
+- Validate is calling `gemma4:latest`. Recent LAYA rows are contentful
+  (`fail_open` false). Last recorded row at check time:
+  `2026-12-23T14:22:10Z` · `VWCE.DE` · `reject`.
+- `./scripts/healthcheck.sh` reports `ollama http://172.17.0.1:11434` and
+  `laya http://172.17.0.1:11435/ (advisory on · not a gate)`.
+- Overview / Ops speak `validate · gemma4:latest` and
+  `LAYA · advisory on · laya:en`.
+
+Ops `trader_config.json` still wins over env for book knobs. Live file has
+`ai_multi_role` off (saved 2026-11-29). That is a separate Ops toggle, not a
+missing Ollama tunnel. This check did not flip it.
+
+Advisory stays fail-open and is **not** a buy gate.
+
+## amvara2 from this host
+
+- SSH `:60022` is open and still publickey-denied for the keys on amvara3.
+- Paper port `:7779` is closed. Other checker-like ports probed this tick
+  (`3000`/`5000`/`8000`/`8080`/`8501`/`9090`) are closed.
+- `:80` redirects to `:443`, which serves the Amvara Consulting site.
+  `/desk` is that site's SPA fallback, not the paper desk.
+
+No remote install. Do not invent an amvara2 opt-in from amvara3.
+
+## Issue
+
+Leave [#7](https://github.com/raro42/ai-stock-checker/issues/7) open until a
+desk that is actually running on amvara2 can be logged into, or the human
+confirms amvara3 is the only running checker.

@@ -40,6 +40,14 @@ LAYA_TIMEOUT_SECONDS=20
 
 Ollama uses the same idea: `sudo ./scripts/install_ollama_tunnel_amvara8.sh`.
 
+## 2026-12-23 recheck
+
+The live paper desk is still amvara3, where LAYA and Ollama are already on
+([laya_house_live_2026-12-23.md](laya_house_live_2026-12-23.md)). From
+amvara3, amvara2 `:7779` is closed and `:443` serves the Amvara Consulting
+site, not the paper desk. SSH `:60022` is still publickey-denied. No remote
+install.
+
 ## Safety
 
 Fail-open if the tunnel is down. Keep LAYA off every public NIC. Do not
