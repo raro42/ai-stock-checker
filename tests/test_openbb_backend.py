@@ -1571,13 +1571,67 @@ def test_ranked_recs_speak_scan_last_from_sleeve(tmp_path: Path, monkeypatch):
     assert by_sym["BTC-USD"]["price"] is None
     assert by_sym["SXR8.DE"]["price"] == 741.02
     monkeypatch.setattr(backend, "API_KEY", "")
+    from starlette.testclient import TestClient
+
+    html = TestClient(backend.app).get("/desk").text
+    assert "€1,520.28" in html
+    assert "€47,157.69" in html
+    assert "4.715e+" not in html
     md = backend.opportunities_markdown().body.decode()
-    assert "- **ETH-USD** (crypto) score=18 · €1520.28 — omitted last" in md
+    assert "- **ETH-USD** (crypto) score=18 · €1,520.28 — omitted last" in md
     assert "- **BTC-USD** (crypto) score=19 · n/a — bool last" in md
     assert "- **SXR8.DE** (etf) score=28 · €741.02 — stamped last" in md
     # Sibling crypto leaders still name the scan last; the rec must not borrow it.
-    assert "€47157.7" in md
+    assert "€47,157.69" in md
     assert "score=19 · €1" not in md
+    assert "€47157.7" not in md
+
+
+def test_opportunities_markdown_rewrites_dollar_scan_lasts(
+    tmp_path: Path, monkeypatch
+):
+    """Workspace txt twin must stamp EUR lasts, not leftover Yahoo dollars."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    data = tmp_path
+    _seed_portfolio(data)
+    arch = data / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-23T11:02:18Z",
+                "recommendations": [
+                    {
+                        "rank": 1,
+                        "symbol": "BTC-USD",
+                        "asset_class": "crypto",
+                        "strategy": "momentum",
+                        "score": 18.6,
+                        "price": 47220.62,
+                        "reasoning": "momentum",
+                    }
+                ],
+                "crypto_leaders": [
+                    {"symbol": "BTC-USD", "price": 47220.62, "score": 18.6}
+                ],
+            }
+        )
+    )
+    (arch / "opportunities_latest.txt").write_text(
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-23T11:02:18Z\n"
+        "Session: US closed · Xetra open · crypto live\n"
+        "Coverage: 2 live scan\n"
+        "BTC-USD      $   47,220.62     3.47%\n"
+        "stop swing €189.24\n"
+        "min volume $25M stays a volume note\n"
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    md = backend.opportunities_markdown().body.decode()
+    assert "€   47,220.62" in md
+    assert "$   47,220.62" not in md
+    assert "€189.24" in md
+    assert "$25M" in md
 
 
 def test_prices_from_scan_skips_bool_and_nan():

@@ -202,7 +202,7 @@ def listed_funds_in_report(body: object) -> bool:
 def _report_price(value: object) -> str:
     if not _valid_close(value):
         return f"{'n/a':>10}"
-    return f"${float(value):>10.2f}"
+    return f"€{float(value):>10.2f}"
 
 
 def _report_pct(value: object) -> str:

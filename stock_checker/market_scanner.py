@@ -1431,7 +1431,7 @@ class MarketScanner:
                 sc = coerce_score(rec.get("score"))
                 score_bit = f"{sc:>8.1f}" if sc is not None else f"{'n/a':>8}"
                 px = coerce_scan_price(rec.get("price"))
-                price_bit = f"${px:>10,.2f}" if px is not None else f"{'n/a':>11}"
+                price_bit = f"€{px:>10,.2f}" if px is not None else f"{'n/a':>11}"
                 lines.append(
                     f"{rec['rank']:<6} {rec['symbol']:<12} {rec['asset_class']:<10} "
                     f"{rec['strategy']:<12} {score_bit}  {price_bit}  {rec['reasoning']}"
@@ -1449,9 +1449,19 @@ class MarketScanner:
             for crypto in results['crypto_leaders'][:10]:
                 sc = _crypto_readable_score(crypto)
                 score_bit = f"{sc:>8.1f}" if sc is not None else f"{'n/a':>8}"
+                px = coerce_scan_price(crypto.get("price"))
+                price_bit = f"€{px:>12,.2f}" if px is not None else f"{'n/a':>13}"
+                chg = coerce_signed_pct(crypto.get("change_24h"))
+                chg_bit = f"{chg:>8.2f}%" if chg is not None else f"{'n/a':>9}"
+                vol = crypto.get("volatility")
+                vol_bit = (
+                    f"{float(vol):>10.1f}%"
+                    if _finite_signed(vol)
+                    else f"{'n/a':>11}"
+                )
                 lines.append(
-                    f"{crypto['symbol']:<12} ${crypto['price']:>12,.2f} "
-                    f"{crypto['change_24h']:>8.2f}% {crypto['volatility']:>10.1f}% "
+                    f"{crypto['symbol']:<12} {price_bit} "
+                    f"{chg_bit} {vol_bit} "
                     f"{score_bit}"
                 )
             lines.append("")
@@ -1465,9 +1475,17 @@ class MarketScanner:
             lines.append(f"{'-'*80}")
             
             for stock in results['stock_breakouts']:
+                px = coerce_scan_price(stock.get("price"))
+                price_bit = f"€{px:>10.2f}" if px is not None else f"{'n/a':>11}"
+                from_high = stock.get("pct_from_high")
+                high_bit = (
+                    f"{float(from_high):>10.2f}%"
+                    if _finite_signed(from_high)
+                    else f"{'n/a':>11}"
+                )
                 lines.append(
                     f"{stock['symbol']:<10} {stock.get('sector', 'N/A'):<20} "
-                    f"${stock['price']:>10.2f} {stock['pct_from_high']:>10.2f}% "
+                    f"{price_bit} {high_bit} "
                     f"{stock['strength']}"
                 )
             lines.append("")

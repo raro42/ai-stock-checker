@@ -82,6 +82,34 @@ check "/desk/breadth" "this pass"
 # Older archives rewrite heading + session; Coverage must sit in the report body.
 scan_day="$(date -u +%F)"
 check "/desk/scan-log/${scan_day}" "Coverage:"
+# Paper scan lasts are EUR. Leftover `$ 47,220` / `€4.722e+04` hid the book unit.
+_scan_log_body="$(mktemp)"
+_scan_log_code="$(curl -sS -o "$_scan_log_body" -w "%{http_code}" --max-time 20 "${BASE}/desk/scan-log/${scan_day}" || echo "000")"
+if [[ "$_scan_log_code" == "200" ]] && grep -q '€' "$_scan_log_body" && ! grep -qE '\$[[:space:]]+[0-9]' "$_scan_log_body"; then
+  echo "OK   /desk/scan-log/${scan_day} EUR lasts"
+else
+  echo "FAIL /desk/scan-log/${scan_day} → leftover dollar scan lasts"
+  fail=1
+fi
+rm -f "$_scan_log_body"
+_opp_md="$(mktemp)"
+_opp_code="$(curl -sS -o "$_opp_md" -w "%{http_code}" --max-time 20 "${BASE}/opportunities_markdown" || echo "000")"
+if [[ "$_opp_code" == "200" ]] && grep -q '€' "$_opp_md" && ! grep -qE '\$[[:space:]]+[0-9]' "$_opp_md"; then
+  echo "OK   /opportunities_markdown EUR lasts"
+else
+  echo "FAIL /opportunities_markdown → leftover dollar scan lasts"
+  fail=1
+fi
+rm -f "$_opp_md"
+_desk_html="$(mktemp)"
+_desk_code="$(curl -sS -o "$_desk_html" -w "%{http_code}" --max-time 20 "${BASE}/desk" || echo "000")"
+if [[ "$_desk_code" == "200" ]] && ! grep -qE '€[0-9.]+e\+[0-9]+' "$_desk_html"; then
+  echo "OK   /desk euro lasts (no scientific)"
+else
+  echo "FAIL /desk → scientific euro scan last"
+  fail=1
+fi
+rm -f "$_desk_html"
 check "/desk/ops" "cycle "
 check "/desk/ops" "this pass"
 check "/desk/ops" "Last full cycle"

@@ -5,6 +5,7 @@ Crypto is 24/7 and is not gated here.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, time as dt_time, timedelta, timezone
 from typing import Optional
 
@@ -18,6 +19,9 @@ XETRA_TZ = "Europe/Berlin"
 US_OPEN = dt_time(9, 30)
 US_CLOSE = dt_time(16, 0)
 US_TZ = "US/Eastern"
+
+# Leftover Yahoo `$` on a EUR paper scan last. Keep `$25M` volume notes intact.
+_DOLLAR_SCAN_LAST = re.compile(r"\$(\s*-?[\d,]+(?:\.\d+)?)(?![0-9A-Za-z])")
 
 
 def is_crypto_symbol(symbol: str) -> bool:
@@ -183,6 +187,13 @@ def scan_report_session_line(*, now: Optional[datetime] = None) -> str:
     return f"Session: {us} · {xetra} · crypto live"
 
 
+def stamp_paper_scan_eur(body: object) -> str:
+    """Paper scan lasts are EUR. Older reports stamped leftover ``$``."""
+    if isinstance(body, bool) or body is None:
+        return ""
+    return _DOLLAR_SCAN_LAST.sub(r"€\1", str(body))
+
+
 def honest_scan_report_body(body: object, *, scan_time: object = None) -> str:
     """Rewrite a lying PRE-MARKET heading and stamp the session clock.
 
@@ -190,11 +201,13 @@ def honest_scan_report_body(body: object, *, scan_time: object = None) -> str:
     clock so a weekend scan log does not keep calling itself pre-market.
     A stored ``Xetra cash`` line is rewritten from that same clock so the
     heading does not hide whether Xetra was open. A missing clock does not
-    invent today's session over an existing stamp.
+    invent today's session over an existing stamp. Leftover ``$`` scan
+    lasts rewrite to ``€`` so Workspace/scan-log cannot dollar-stamp a
+    book the desk already marks in euros.
     """
     if isinstance(body, bool) or body is None:
         return ""
-    text = str(body)
+    text = stamp_paper_scan_eur(body)
     when = resolve_scan_report_clock(scan_time, text)
     heading = PAPER_SCAN_REPORT_HEADING
     if PREMARKET_SCAN_REPORT_HEADING in text:

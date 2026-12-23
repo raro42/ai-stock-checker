@@ -2351,7 +2351,7 @@ def _opportunity_markdown_row(
     score = _coerce_desk_score(row.get("score"))
     score_s = f"{score:g}" if score is not None else "n/a"
     px = _rec_display_price(row, sleeve_prices or {})
-    price_s = f"€{px:g}" if px is not None else "n/a"
+    price_s = f"€{_format_px(px)}" if px is not None else "n/a"
     return (
         f"- **{row.get('symbol')}** ({row.get('asset_class')}) "
         f"score={score_s} · {price_s} — {row.get('reasoning')}"

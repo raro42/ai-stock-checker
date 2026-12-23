@@ -10,6 +10,7 @@ from stock_checker.german_universe import GERMAN_XETRA_SEED
 from stock_checker.market_hours import (
     PAPER_SCAN_REPORT_HEADING,
     honest_scan_report_body,
+    stamp_paper_scan_eur,
     is_equity_session_closed,
     is_german_equity,
     is_us_cash_session_closed,
@@ -177,6 +178,20 @@ def test_honest_scan_report_rewrites_premarket_heading():
     )
     assert "Session: US closed · Xetra cash" in missing
     assert "session clock missing" not in missing
+    dollars = honest_scan_report_body(
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-23T11:02:18Z\n"
+        "BTC-USD      $   47,220.62\n"
+        "SXR8.DE      $    741.94\n"
+        "stop swing €189.24\n"
+        "min volume $25M\n"
+    )
+    assert "€   47,220.62" in dollars
+    assert "€    741.94" in dollars
+    assert "$   47,220.62" not in dollars
+    assert "€189.24" in dollars
+    assert "$25M" in dollars
+    assert stamp_paper_scan_eur(True) == ""
 
 
 def test_scanner_report_heading_follows_scan_clock() -> None:

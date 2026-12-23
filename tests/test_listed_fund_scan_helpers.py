@@ -911,6 +911,7 @@ def test_opportunities_report_lists_fund_sleeve() -> None:
                     "asset_class": "stock",
                     "strategy": "breakout",
                     "score": 38.5,
+                    "price": 196.73,
                     "reasoning": "breakout",
                 }
             ],
@@ -930,9 +931,13 @@ def test_opportunities_report_lists_fund_sleeve() -> None:
     assert "Total Listed Funds: 1" in report
     assert LISTED_FUNDS_REPORT_HEADING in report
     assert "SPY" in report
+    assert "€    196.73" in report
+    assert "$" not in report
     fund_block = report.split(LISTED_FUNDS_REPORT_HEADING, 1)[1]
     assert "n/a" in fund_block
     assert "True" not in fund_block
+    assert "€    510.00" in fund_block
+    assert "$" not in fund_block
 
     missing = scanner._format_opportunities_report(
         {
