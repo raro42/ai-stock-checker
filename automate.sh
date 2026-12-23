@@ -31,7 +31,7 @@ run_analysis() {
     local output_file="$2"
 
     echo "Running: $command"
-    docker run --rm --network host "$IMAGE_NAME" $command > "$OUTPUT_DIR/$output_file" 2>&1
+    docker run --rm --network host --add-host=host.docker.internal:host-gateway --env-file .env "$IMAGE_NAME" $command > "$OUTPUT_DIR/$output_file" 2>&1
     echo "Output saved to: $OUTPUT_DIR/$output_file"
     echo ""
 }

@@ -26,6 +26,15 @@ def test_intelligent_trader_ctor_defaults_match_ops() -> None:
     )
 
 
+def test_compose_cli_and_monitor_inject_docker_internal() -> None:
+    text = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert text.count("host.docker.internal:host-gateway") >= 4
+    checker = text.split("intelligent-trader:", 1)[0]
+    assert "host.docker.internal:host-gateway" in checker
+    monitor = text.split("monitor:", 1)[1]
+    assert "host.docker.internal:host-gateway" in monitor
+
+
 def test_compose_intelligent_trader_flags_match_ops() -> None:
     text = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     # Only the intelligent-trader service block

@@ -9,10 +9,12 @@ from stock_checker.ollama_endpoint import (
     candidate_base_urls,
     classify_ollama_error,
     coerce_ollama_unreachable_bit,
+    configured_ollama_base_url,
     format_ollama_unreachable_bit,
     healthcheck_ollama_down_line,
     resolve_base_url,
     resolve_base_url_status,
+    rewrite_unresolved_docker_internal,
 )
 
 
@@ -26,6 +28,50 @@ def test_candidate_base_urls_order_and_dedupe() -> None:
         "http://127.0.0.1:11434",
         "http://172.17.0.1:11434",
     ]
+
+
+def test_rewrite_unresolved_docker_internal_maps_to_docker0(monkeypatch) -> None:
+    def boom(*_a, **_k):
+        raise OSError("Name or service not known")
+
+    monkeypatch.setattr(socket, "getaddrinfo", boom)
+    assert (
+        rewrite_unresolved_docker_internal("http://host.docker.internal:11434/")
+        == "http://172.17.0.1:11434"
+    )
+    assert (
+        rewrite_unresolved_docker_internal("http://host.docker.internal:11435")
+        == "http://172.17.0.1:11435"
+    )
+    assert rewrite_unresolved_docker_internal(True) is None
+    assert rewrite_unresolved_docker_internal("http://127.0.0.1:11434") == (
+        "http://127.0.0.1:11434"
+    )
+
+
+def test_rewrite_keeps_host_when_docker_internal_resolves(monkeypatch) -> None:
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *_a, **_k: [(None, None, None, None, ("172.17.0.1", 11434))],
+    )
+    assert (
+        rewrite_unresolved_docker_internal("http://host.docker.internal:11434")
+        == "http://host.docker.internal:11434"
+    )
+
+
+def test_configured_ollama_base_url_honors_env(monkeypatch) -> None:
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *_a, **_k: [(None, None, None, None, ("172.17.0.1", 11434))],
+    )
+    monkeypatch.setenv("OLLAMA_HOST", "http://host.docker.internal:11434")
+    assert configured_ollama_base_url() == "http://host.docker.internal:11434"
+    monkeypatch.delenv("OLLAMA_HOST", raising=False)
+    assert configured_ollama_base_url() == "http://localhost:11434"
+    assert configured_ollama_base_url(True) == "http://localhost:11434"
 
 
 def test_candidate_base_urls_refuse_bool_invent() -> None:

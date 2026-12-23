@@ -72,6 +72,14 @@ def test_resolve_backend_explicit(monkeypatch):
     assert aa.resolve_llm_backend() == "ollama"
 
 
+def test_ollama_analyzer_honors_ollama_host(monkeypatch):
+    """CLI/monitor must call OLLAMA_HOST, not closed localhost on the house tunnel."""
+    monkeypatch.setenv("OLLAMA_HOST", "http://ollama.test:11434")
+    analyzer = aa.OllamaAnalyzer(model="gemma4:latest")
+    assert analyzer.base_url == "http://ollama.test:11434"
+    assert analyzer.generate_url.endswith("/api/generate")
+
+
 def test_make_analyzer_openai(monkeypatch):
     monkeypatch.setenv("LLM_BACKEND", "openai")
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")

@@ -12,6 +12,7 @@ from stock_checker.laya_decision import (
     build_paper_entry_state,
     evaluate_paper_entry,
     laya_advisory_enabled,
+    laya_base_url,
     laya_configured,
     maybe_advise_paper_entry,
     parse_system_one_answers,
@@ -163,6 +164,16 @@ def test_evaluate_fail_open_when_not_configured(monkeypatch) -> None:
     assert res["fail_open"] is True
     assert res["ok"] is False
     assert res["reason"] == "not_configured"
+
+
+def test_laya_base_url_rewrites_unresolved_docker_internal(monkeypatch) -> None:
+    monkeypatch.setenv("LAYA_BASE_URL", "http://host.docker.internal:11435")
+    monkeypatch.delenv("JEV_BASE_URL", raising=False)
+    monkeypatch.setattr(
+        "stock_checker.ollama_endpoint.socket.getaddrinfo",
+        lambda *_a, **_k: (_ for _ in ()).throw(OSError("nxdomain")),
+    )
+    assert laya_base_url() == "http://172.17.0.1:11435"
 
 
 def test_evaluate_advisory_off_when_url_set(monkeypatch) -> None:

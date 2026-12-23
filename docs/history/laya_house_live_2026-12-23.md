@@ -51,3 +51,12 @@ No remote install. Do not invent an amvara2 opt-in from amvara3.
 Leave [#7](https://github.com/raro42/ai-stock-checker/issues/7) open until a
 desk that is actually running on amvara2 can be logged into, or the human
 confirms amvara3 is the only running checker.
+
+## CLI path (same day, later tick)
+
+The live trader/desk already reached the tunnels. CLI `--analyze` still
+constructed `OllamaAnalyzer()` against `localhost:11434`, which the house
+tunnel leaves closed, and `stock-checker` host-network could not resolve
+`host.docker.internal`. Analyzer and LAYA now honor the env URLs; unresolved
+`host.docker.internal` rewrites to docker0. Compose injects host-gateway
+on `stock-checker` and `monitor`.

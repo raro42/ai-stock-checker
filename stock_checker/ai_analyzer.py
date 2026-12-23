@@ -9,7 +9,10 @@ import urllib.error
 import urllib.request
 from typing import Optional
 
-from stock_checker.ollama_endpoint import classify_ollama_error
+from stock_checker.ollama_endpoint import (
+    classify_ollama_error,
+    configured_ollama_base_url,
+)
 from stock_checker.secret_redact import redact_secrets, safe_exc_text
 from stock_checker.technical_indicators import coerce_pe, _valid_close
 
@@ -69,10 +72,12 @@ class OllamaAnalyzer:
     """Analyze stock data using Ollama AI models."""
 
     def __init__(
-        self, base_url: str = "http://localhost:11434", model: str = "gemma4:latest"
+        self, base_url: str | None = None, model: str = "gemma4:latest"
     ):
         self.backend = "ollama"
-        self.base_url = base_url.rstrip("/")
+        # CLI/monitor used to ignore OLLAMA_HOST and call localhost, which
+        # is closed on the house docker0 tunnel (GitHub #7).
+        self.base_url = configured_ollama_base_url(base_url)
         self.model = model
         self.generate_url = f"{self.base_url}/api/generate"
 
@@ -256,5 +261,4 @@ def make_analyzer(model: Optional[str] = None):
         return OpenAICompatibleAnalyzer(
             base_url=base, api_key=key, model=model_name
         )
-    host = os.getenv("OLLAMA_HOST", "http://localhost:11434")
-    return OllamaAnalyzer(base_url=host, model=model_name)
+    return OllamaAnalyzer(model=model_name)

@@ -138,11 +138,11 @@ Ops checkboxes for regime + RS if you want to turn “boring” back into “int
 - **Autoresearch** — overnight strategy search with walk-forward promote gate
 - **Overnight loops** — keep-alive restarts shell loops every 15m + at boot/login (`./scripts/install_overnight_keepalive.sh`; Linux systemd or macOS LaunchAgent — [AUTOPILOT.md](AUTOPILOT.md))
 - **GitHub research watch** — adapt one transferable pattern at a time ([GITHUB_WATCH.md](GITHUB_WATCH.md))
-- **CLI** — `info`, `history`, `bitcoin`, `movers`, `backtest`
+- **CLI** — `info`, `history`, `bitcoin`, `movers`, `backtest`. `--analyze` honors `OLLAMA_HOST` (house tunnel is docker0, not loopback)
 
 ```bash
 docker build -t ai-stock-checker .
-docker run --rm --network host ai-stock-checker python3 -m stock_checker.cli info AAPL --analyze
+docker run --rm --network host --add-host=host.docker.internal:host-gateway --env-file .env ai-stock-checker python3 -m stock_checker.cli info AAPL --analyze
 docker run --rm ai-stock-checker pytest -q
 ```
 

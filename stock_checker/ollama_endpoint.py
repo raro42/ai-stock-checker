@@ -18,9 +18,12 @@ import socket
 import urllib.error
 import urllib.request
 from typing import Iterable, Optional
+from urllib.parse import urlparse, urlunparse
 
 DEFAULT_LOOPBACK = "http://127.0.0.1:11434"
 DEFAULT_DOCKER0 = "http://172.17.0.1:11434"
+DOCKER_INTERNAL_HOST = "host.docker.internal"
+DOCKER0_IP = "172.17.0.1"
 
 # Stable vocabulary (FinRobot classify_provider_error peer).
 OLLAMA_PROBE_OK = "ok"
@@ -36,6 +39,39 @@ def _normalize_base(raw: object) -> Optional[str]:
     if not text or text in {"True", "False", "None"}:
         return None
     return text.rstrip("/")
+
+
+def rewrite_unresolved_docker_internal(raw: object) -> Optional[str]:
+    """Keep a reachable base; map unresolved host.docker.internal to docker0.
+
+    Compose trader/desk inject ``host.docker.internal``. Host-network CLI
+    containers and ``docker run --network host`` do not, so the house
+    ``OLLAMA_HOST`` / ``LAYA_BASE_URL`` names fail DNS while the docker0
+    tunnel is already up. Bool/gap junk stays ``None`` (never invent a
+    host). When the name resolves, leave the URL unchanged.
+    """
+    base = _normalize_base(raw)
+    if base is None:
+        return None
+    parsed = urlparse(base)
+    if parsed.hostname != DOCKER_INTERNAL_HOST:
+        return base
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        socket.getaddrinfo(DOCKER_INTERNAL_HOST, port)
+        return base
+    except OSError:
+        netloc = DOCKER0_IP if parsed.port is None else f"{DOCKER0_IP}:{parsed.port}"
+        return urlunparse(parsed._replace(netloc=netloc)).rstrip("/")
+
+
+def configured_ollama_base_url(explicit: object | None = None) -> str:
+    """OLLAMA_HOST (or explicit) after docker-internal rewrite; else localhost."""
+    raw = explicit if explicit not in (None, "") else os.getenv("OLLAMA_HOST")
+    rewritten = rewrite_unresolved_docker_internal(raw)
+    if rewritten:
+        return rewritten
+    return "http://localhost:11434"
 
 
 def candidate_base_urls(

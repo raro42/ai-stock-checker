@@ -15,6 +15,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- CLI `--analyze` and the monitor honor `OLLAMA_HOST` / `LAYA_BASE_URL`. Live paper desk already reached the amvara8 tunnels, while `docker compose run stock-checker … --analyze` still called closed `localhost:11434`. Host-network CLI rewrites unresolved `host.docker.internal` to docker0 `172.17.0.1`. Compose `stock-checker` and `monitor` inject `host.docker.internal:host-gateway` ([GitHub #7](https://github.com/raro42/ai-stock-checker/issues/7)).
 - Charts Unrealized `now` and the allocation pie center speak Overview hero cents. Live Charts said `€-23 · -0.1%` while Overview Unrealized and the Charts hover already spoke `€-23.29` / `-0.06%`. Holdings chips stay whole euros. A bool open P&L still stays silent.
 - `.env.example` names the amvara8 Ollama tunnel bind as docker0, not loopback. Live `curl 127.0.0.1:11434` is closed on purpose while containers reach `host.docker.internal:11434` ([GitHub #7](https://github.com/raro42/ai-stock-checker/issues/7)).
 - House docs record the 2026-12-23 live check: amvara3 already runs Ollama validate (`gemma4:latest`) and LAYA advisory (`laya:en`) through the amvara8 tunnels. amvara2 `:7779` is closed from here and `:443` is the consulting site, not the paper desk. SSH stays denied, so #7 stays open ([GitHub #7](https://github.com/raro42/ai-stock-checker/issues/7)).

@@ -66,10 +66,10 @@ python3 scripts/reset_paper_portfolio.py --capital 10000
 ./scripts/run_benchmark_buy_hold.sh
 
 # One-off check
-docker run --rm --network host ai-stock-checker python3 -m stock_checker.cli info AAPL
+docker run --rm --network host --add-host=host.docker.internal:host-gateway --env-file .env ai-stock-checker python3 -m stock_checker.cli info AAPL
 
 # Backtest
-docker run --rm --network host ai-stock-checker \
+docker run --rm --network host --add-host=host.docker.internal:host-gateway --env-file .env ai-stock-checker \
   python3 -m stock_checker.cli backtest AAPL -p 1y
 
 # Docs / health hygiene (healthcheck + overnight watchdog + Connections

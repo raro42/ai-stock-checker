@@ -41,6 +41,12 @@ publickey-denied, so this host cannot install the tunnel on amvara2. Do not
 invent a remote opt-in. See
 [docs/history/laya_house_live_2026-12-23.md](history/laya_house_live_2026-12-23.md).
 
+CLI `--analyze` and the monitor now honor `OLLAMA_HOST` / `LAYA_BASE_URL`.
+They used to call `localhost:11434`, which the house tunnel leaves closed.
+Host-network CLI also rewrites unresolved `host.docker.internal` to docker0
+`172.17.0.1`. Compose `stock-checker` / `monitor` inject
+`host.docker.internal:host-gateway`.
+
 ## Are we using LAYA now? (GitHub #3)
 
 **Code yes · compose default no.** The client, Ops/Overview glance, and fail-open path shipped

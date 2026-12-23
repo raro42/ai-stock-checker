@@ -120,10 +120,12 @@ def _env_truthy(name: str, default: bool = False) -> bool:
 
 def laya_base_url() -> str:
     """Prefer LAYA_BASE_URL; accept JEV_BASE_URL (QuantDinger / TypeSafe)."""
+    from stock_checker.ollama_endpoint import rewrite_unresolved_docker_internal
+
     for key in ("LAYA_BASE_URL", "JEV_BASE_URL"):
         raw = (os.getenv(key) or "").strip().rstrip("/")
         if raw:
-            return raw
+            return rewrite_unresolved_docker_internal(raw) or raw
     return ""
 
 
