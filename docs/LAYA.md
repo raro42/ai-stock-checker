@@ -50,7 +50,10 @@ worker resolve docker0 the same way healthcheck already did; they used to
 default to closed loopback `:11434`. Validate / CLI / monitor Ollama and
 the LAYA HTTP client now use the first reachable bind, so a leftover
 `127.0.0.1` URL cannot fail-open while docker0 is live. A remote JEV URL
-stays on that host.
+stays on that host. Healthcheck, overnight watchdog, and keep-alive now
+resolve that same bind via `python3 -m stock_checker.laya_decision`.
+Watchdog used to stay quiet while a dead docker0 `:11435` tunnel
+fail-opened advisory. Advisory stays fail-open and is not a buy gate.
 
 ## Are we using LAYA now? (GitHub #3)
 

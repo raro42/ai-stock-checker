@@ -49,6 +49,51 @@ ollama_up() {
   [[ -n "${ollama_base}" ]]
 }
 
+_env_or_dotenv() {
+  local key="$1"
+  if [[ -n "${!key:-}" ]]; then
+    printf '%s' "${!key}"
+    return
+  fi
+  if [[ -f "$ROOT/.env" ]]; then
+    grep -E "^${key}=" "$ROOT/.env" | tail -1 | cut -d= -f2- | tr -d "\"'"
+  fi
+}
+
+ensure_tunnel_unit() {
+  local unit="$1"
+  command -v systemctl >/dev/null 2>&1 || return 0
+  systemctl is-enabled --quiet "$unit" 2>/dev/null || return 0
+  if systemctl is-active --quiet "$unit" 2>/dev/null; then
+    echo "ok: $unit"
+    return 0
+  fi
+  echo "RESTART: $unit inactive"
+  systemctl start "$unit" >/dev/null 2>&1 || echo "WARN: failed to start $unit"
+}
+
+ensure_tunnel_unit ai-stock-checker-ollama-amvara8.service
+ensure_tunnel_unit ai-stock-checker-laya-amvara8.service
+
+_laya_advisory="$(_env_or_dotenv LAYA_ADVISORY)"
+export LAYA_ADVISORY="${_laya_advisory}"
+export LAYA_BASE_URL="$(_env_or_dotenv LAYA_BASE_URL)"
+export JEV_BASE_URL="${JEV_BASE_URL:-$(_env_or_dotenv JEV_BASE_URL)}"
+case "${_laya_advisory}" in
+  1|true|TRUE|yes|YES|on|ON)
+    _laya_base="$(python3 -m stock_checker.laya_decision 2>/dev/null || true)"
+    if [[ -n "${_laya_base}" ]]; then
+      echo "ok: laya ${_laya_base}"
+    else
+      echo "WARN: laya unreachable (advisory fail-open · not a gate)"
+    fi
+    ;;
+  *)
+    echo "ok: laya advisory off"
+    ;;
+esac
+unset _laya_advisory _laya_base
+
 for s in run_watchdog_loop run_github_watch_loop run_improve_loop run_ollama_autoresearch_loop run_morning_briefing_loop; do
   if pgrep -f "scripts/${s}.sh" >/dev/null 2>&1; then
     echo "ok: $s"

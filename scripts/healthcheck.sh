@@ -91,26 +91,23 @@ laya_url="$(
     grep -E '^LAYA_BASE_URL=' .env | tail -1 | cut -d= -f2- | tr -d "\"'"
   fi
 )"
+# Same first-reachable bind as the advisory client (loopback → docker0).
+# A leftover 127.0.0.1 URL used to make healthcheck curl miss while the
+# client already fell back; watchdog never probed LAYA at all.
+export LAYA_ADVISORY="${laya_advisory}"
+export LAYA_BASE_URL="${laya_url}"
+if [[ -z "${JEV_BASE_URL:-}" && -f .env ]]; then
+  _jev="$(grep -E '^JEV_BASE_URL=' .env | tail -1 | cut -d= -f2- | tr -d "\"'" || true)"
+  [[ -n "${_jev}" ]] && export JEV_BASE_URL="${_jev}"
+  unset _jev
+fi
 case "${laya_advisory}" in
   1|true|TRUE|yes|YES|on|ON)
-    laya_probe=""
-    laya_cands=()
-    if [[ -n "${laya_url}" ]]; then
-      laya_cands+=("${laya_url%/}/")
-      if [[ "${laya_url}" == *host.docker.internal* ]]; then
-        laya_cands+=("$(printf '%s' "${laya_url%/}/" | sed 's/host.docker.internal/172.17.0.1/')")
-      fi
-    fi
-    laya_cands+=("http://172.17.0.1:11435/" "http://127.0.0.1:11435/")
-    for cand in "${laya_cands[@]}"; do
-      code="$(curl -sS -m 3 -o /dev/null -w "%{http_code}" "$cand" 2>/dev/null || true)"
-      if [[ "${code}" == "200" ]]; then
-        laya_probe="$cand"
-        break
-      fi
-    done
-    if [[ -n "${laya_probe}" ]]; then
-      ok "laya ${laya_probe} (advisory on · not a gate)"
+    _laya_err="$(mktemp)"
+    laya_base="$(python3 -m stock_checker.laya_decision 2>"$_laya_err" || true)"
+    rm -f "$_laya_err"
+    if [[ -n "${laya_base}" ]]; then
+      ok "laya ${laya_base} (advisory on · not a gate)"
     else
       echo "WARN laya unreachable (advisory fail-open · not a gate) url=${laya_url:-unset}"
     fi

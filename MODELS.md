@@ -85,7 +85,9 @@ curl -sS -m 5 http://172.17.0.1:11434/api/tags | head -c 120
 See [docs/history/ollama_amvara8_tunnel_2026-11-18.md](docs/history/ollama_amvara8_tunnel_2026-11-18.md).
 
 Optional LAYA advisory uses the same host: amvara8 ollaya on loopback `:11435`,
-tunneled to docker0 on amvara3 or amvara2. See [docs/LAYA.md](docs/LAYA.md).
+tunneled to docker0 on amvara3 or amvara2. Healthcheck, watchdog, and
+overnight keep-alive resolve that bind via
+`python3 -m stock_checker.laya_decision`. See [docs/LAYA.md](docs/LAYA.md).
 
 ### Picks (Ollama)
 

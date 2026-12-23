@@ -15,6 +15,7 @@ from stock_checker.laya_decision import (
     laya_advisory_enabled,
     laya_base_url,
     laya_configured,
+    main as laya_main,
     usable_laya_base_url,
     maybe_advise_paper_entry,
     parse_system_one_answers,
@@ -232,6 +233,59 @@ def test_usable_laya_does_not_fallback_remote_url(monkeypatch) -> None:
     )
     assert candidate_laya_base_urls() == ["https://api.typesafe.ai"]
     assert usable_laya_base_url() == "https://api.typesafe.ai"
+
+
+def test_laya_cli_prints_docker0_when_loopback_closed(monkeypatch, capsys) -> None:
+    """Watchdog/healthcheck used to skip LAYA or curl a closed loopback."""
+    monkeypatch.setenv("LAYA_BASE_URL", "http://127.0.0.1:11435")
+    monkeypatch.setenv("LAYA_ADVISORY", "1")
+    monkeypatch.delenv("JEV_BASE_URL", raising=False)
+    monkeypatch.setattr(
+        "stock_checker.laya_decision.probe_laya_base_url",
+        lambda base, timeout=2.0: base.rstrip("/") == "http://172.17.0.1:11435",
+    )
+    assert laya_main() == 0
+    captured = capsys.readouterr()
+    assert captured.out.strip() == "http://172.17.0.1:11435"
+    assert captured.err == ""
+
+
+def test_laya_cli_silent_when_advisory_off(monkeypatch, capsys) -> None:
+    monkeypatch.setenv("LAYA_BASE_URL", "http://127.0.0.1:11435")
+    monkeypatch.setenv("LAYA_ADVISORY", "0")
+    monkeypatch.delenv("JEV_BASE_URL", raising=False)
+    assert laya_main() == 0
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == ""
+
+
+def test_laya_cli_remote_down_does_not_print_docker0(monkeypatch, capsys) -> None:
+    monkeypatch.setenv("LAYA_BASE_URL", "https://api.typesafe.ai")
+    monkeypatch.setenv("LAYA_ADVISORY", "1")
+    monkeypatch.delenv("JEV_BASE_URL", raising=False)
+    monkeypatch.setattr(
+        "stock_checker.laya_decision.probe_laya_base_url",
+        lambda *_a, **_k: False,
+    )
+    assert laya_main() == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "unreachable" in captured.err
+    assert "11435" not in captured.out
+
+
+def test_watchdog_healthcheck_resolve_laya_cli() -> None:
+    root = Path(__file__).resolve().parents[1]
+    health = (root / "scripts" / "healthcheck.sh").read_text(encoding="utf-8")
+    watch = (root / "scripts" / "watchdog.sh").read_text(encoding="utf-8")
+    keep = (root / "scripts" / "ensure_overnight_loops.sh").read_text(encoding="utf-8")
+    for text in (health, watch, keep):
+        assert "python3 -m stock_checker.laya_decision" in text
+        assert "11435" in text or "laya" in text.lower()
+    assert "check_laya" in watch
+    assert "ai-stock-checker-laya-amvara8.service" in watch
+    assert "ai-stock-checker-laya-amvara8.service" in keep
 
 
 def test_evaluate_advisory_off_when_url_set(monkeypatch) -> None:

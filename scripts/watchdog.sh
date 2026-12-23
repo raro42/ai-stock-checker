@@ -90,6 +90,58 @@ check_ollama() {
   mark_agent "ollama ${ollama_bit} — ollama serve / amvara8 tunnel"
 }
 
+_env_or_dotenv() {
+  local key="$1"
+  if [[ -n "${!key:-}" ]]; then
+    printf '%s' "${!key}"
+    return
+  fi
+  if [[ -f "$ROOT/.env" ]]; then
+    grep -E "^${key}=" "$ROOT/.env" | tail -1 | cut -d= -f2- | tr -d "\"'"
+  fi
+}
+
+ensure_tunnel_unit() {
+  # House tunnels Restart=always, but a stopped enabled unit stays down
+  # until someone starts it. Keep-alive/watchdog run as root on amvara3.
+  local unit="$1"
+  command -v systemctl >/dev/null 2>&1 || return 0
+  systemctl is-enabled --quiet "$unit" 2>/dev/null || return 0
+  if systemctl is-active --quiet "$unit" 2>/dev/null; then
+    return 0
+  fi
+  log "RESTART: $unit inactive"
+  systemctl start "$unit" >/dev/null 2>&1 || true
+}
+
+check_laya() {
+  # Advisory is fail-open and not a buy gate — WARN, do not mark_agent.
+  # Watchdog used to stay quiet while healthcheck already WARNed a dead
+  # docker0 :11435 bind (GitHub #7).
+  local advisory url base
+  advisory="$(_env_or_dotenv LAYA_ADVISORY)"
+  url="$(_env_or_dotenv LAYA_BASE_URL)"
+  export LAYA_ADVISORY="${advisory}"
+  export LAYA_BASE_URL="${url}"
+  if [[ -z "${JEV_BASE_URL:-}" ]]; then
+    export JEV_BASE_URL="$(_env_or_dotenv JEV_BASE_URL)"
+  fi
+  case "${advisory}" in
+    1|true|TRUE|yes|YES|on|ON) ;;
+    *)
+      log "OK: laya advisory off"
+      return
+      ;;
+  esac
+  ensure_tunnel_unit ai-stock-checker-laya-amvara8.service
+  base="$(python3 -m stock_checker.laya_decision 2>/dev/null || true)"
+  if [[ -n "${base}" ]]; then
+    log "OK: laya reachable (${base})"
+    return
+  fi
+  log "WARN: laya unreachable (advisory fail-open · not a gate) url=${url:-unset}"
+}
+
 check_openbb_http() {
   # FinRobot / portfolio AI / xang1234: HTTP 200 alone cannot hide /health
   # honesty (ledger damage, thin trades/holdings, last-known LLM, Debate
@@ -193,7 +245,9 @@ ensure_compose intelligent-trader
 ensure_compose openbb-backend
 check_openbb_http
 check_trader_tracebacks
+ensure_tunnel_unit ai-stock-checker-ollama-amvara8.service
 check_ollama
+check_laya
 ensure_ollama_loop
 
 ensure_shell_loop 'run_improve_loop.sh|AGENT_LOOP_TICK_improve' improve \

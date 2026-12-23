@@ -21,14 +21,6 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
 
-from stock_checker.technical_indicators import (
-    _finite_signed,
-    _valid_close,
-    coerce_pe,
-    _valid_volume,
-    coerce_score,
-    daily_pct_change,
-)
 
 DECISION_FILE = "laya_decisions.json"
 DECISION_CAP = 40
@@ -265,6 +257,13 @@ def build_paper_entry_state(stock_data: dict[str, Any]) -> str:
     volume = stock_data.get("volume")
     strategy = stock_data.get("strategy") or stock_data.get("signal") or ""
 
+    from stock_checker.technical_indicators import (
+        _valid_close,
+        _valid_volume,
+        coerce_pe,
+        daily_pct_change,
+    )
+
     # Missing/bool/gap → n/a (never invent flat +0.00 / True→€1 / True P/E).
     # Daily% already refused; raw Price/Prev/52w/PE/Volume lines were still open.
     # Paper lasts stamp euros, matching the desk and scan report.
@@ -325,6 +324,8 @@ def parse_system_one_answers(payload: dict[str, Any]) -> dict[str, Any]:
 
     # tradermonty #700/#655 + xang1234/portfolio AI: refuse bool/gap invent
     # (True→1.0 edge / 100% fee churn / True→1.0 probs).
+    from stock_checker.technical_indicators import _finite_signed, coerce_score
+
     edge_f = coerce_score(edge.get("score"))
 
     noul = fee.get("noul")
@@ -538,3 +539,26 @@ def maybe_advise_paper_entry(
             "entry": None,
             "symbol": str(stock_data.get("symbol") or ""),
         }
+
+
+def main() -> int:
+    """CLI: print the reachable LAYA bind (exit 0); classify miss on stderr.
+
+    Scripts capture stdout only — keep failure stdout empty so a down
+    advisory cannot invent a host. Advisory off stays silent exit 0.
+    A remote JEV URL stays on that host and does not fall back to docker0.
+    """
+    import sys
+
+    if not laya_advisory_enabled():
+        return 0
+    base = resolve_laya_base_url()
+    if not base:
+        print("unreachable", file=sys.stderr, flush=True)
+        return 1
+    print(base)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

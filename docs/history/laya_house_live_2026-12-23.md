@@ -79,3 +79,11 @@ LAYA HTTP client call that dead loopback. Those clients now use the first
 reachable bind. A remote JEV URL stays on that host. Live house `.env`
 still names `host.docker.internal`. amvara2 SSH `:60022` is still
 publickey-denied, so #7 stays open.
+
+## Watchdog / keep-alive LAYA probe (same day, later tick)
+
+Healthcheck already reached docker0 `:11435`. Overnight watchdog never
+probed LAYA, and keep-alive never started a stopped tunnel unit. Both
+now resolve the same first-reachable bind as the advisory client. A
+down advisory still WARNs and fail-opens. amvara2 SSH `:60022` is still
+publickey-denied, so #7 stays open.
