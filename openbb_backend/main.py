@@ -663,17 +663,30 @@ def _widget_laya_health(data_dir: Path) -> dict[str, Any]:
     scan_time = _widget_archive_scan_clock(data_dir)
     glance = build_laya_glance(data_dir, scan_time=scan_time or None)
     if not glance.get("ready"):
-        return {"laya": "", "laya_tone": ""}
+        return {"laya": "", "laya_tone": "", "laya_advisory": False}
     return {
         "laya": str(glance.get("line") or "").strip(),
         "laya_tone": str(glance.get("tone") or ""),
+        "laya_advisory": bool(glance.get("advisory")),
     }
 
 
-def _widget_laya_label(*, data_dir: Path | None = None) -> str | None:
-    """Desk LAYA glance line for OpenBB markdown widgets."""
+def _widget_laya_label(
+    *, warn_only: bool = False, data_dir: Path | None = None
+) -> str | None:
+    """Desk LAYA glance line for OpenBB markdown widgets.
+
+    Tables (`warn_only=True`) speak only when advisory is on so a friends
+    desk with LAYA off stays a calm holdings/fills table, while house
+    advisory-on cannot hide behind Debate-only AI. Markdown /health still
+    speak ``off · no LAYA/JEV URL``. Shared host glance — Mode A
+    ``?account=`` does not fork.
+    """
     root = data_dir if data_dir is not None else DATA_DIR
-    line = str(_widget_laya_health(root).get("laya") or "").strip()
+    health = _widget_laya_health(root)
+    if warn_only and not health.get("laya_advisory"):
+        return None
+    line = str(health.get("laya") or "").strip()
     return line or None
 
 
@@ -907,6 +920,26 @@ def _widget_trades_sentinel_row(symbol: str) -> Dict:
         "profit_loss": None,
         "fill_ok": False,
     }
+
+
+def _prepend_table_host_sentinels(out: List[Dict], *, row_fn) -> List[Dict]:
+    """Prepend last-known AI, unavailable Debate, and advisory-on LAYA.
+
+    Holdings/fills tables already named a dead Ollama and unavailable
+    Ideas; they must also name house LAYA advisory-on that Overview /
+    ``/health`` already speak. Off stays quiet on tables (markdown still
+    names no URL). Display only; not a gate.
+    """
+    ai_label = _widget_ai_unreachable_label()
+    if ai_label:
+        out = [row_fn(ai_label), *out]
+    debate_label = _widget_debate_label(warn_only=True)
+    if debate_label:
+        out = [row_fn(debate_label), *out]
+    laya_label = _widget_laya_label(warn_only=True)
+    if laya_label:
+        out = [row_fn(laya_label), *out]
+    return out
 
 
 def _load_trades(
@@ -1791,7 +1824,10 @@ def portfolio_table(
     ``unavailable`` (``/health`` / opportunities peer) so a calm holdings
     table cannot hide dead-LLM Ideas ownership; calm BUY/HOLD/SELL-only
     rings stay off the table (AI unreachable sentinel peer); Mode A does
-    not fork AI memory. tradermonty short-income + portfolio AI: also
+    not fork AI memory. Also prepend the desk LAYA glance when advisory
+    is on (``/health`` / markdown ``LAYA:`` peer) so a calm holdings
+    table cannot hide house advisory-on behind Debate-only AI; off stays
+    quiet on the table. tradermonty short-income + portfolio AI: also
     prepend ``realized · thin · K unreadable · …`` when some sell P&Ls are
     unreadable (markdown Realized peer) so a calm holdings table cannot
     hide incomplete close evidence. Bool/gap lots still wipe as
@@ -1808,13 +1844,9 @@ def portfolio_table(
     unusable = _widget_unusable_ledger_label(aid)
     if unusable:
         out = [_widget_portfolio_sentinel_row(unusable)]
-        ai_label = _widget_ai_unreachable_label()
-        if ai_label:
-            out = [_widget_portfolio_sentinel_row(ai_label), *out]
-        debate_label = _widget_debate_label(warn_only=True)
-        if debate_label:
-            out = [_widget_portfolio_sentinel_row(debate_label), *out]
-        return out
+        return _prepend_table_host_sentinels(
+            out, row_fn=_widget_portfolio_sentinel_row
+        )
     ledger = _widget_ledger_dir(aid)
     portfolio = _load_json(ledger / "portfolio.json", {})
     holdings = portfolio.get("holdings") or {}
@@ -1879,13 +1911,9 @@ def portfolio_table(
     realized_thin = _widget_realized_thin_label(aid)
     if realized_thin:
         out = [_widget_portfolio_sentinel_row(realized_thin), *out]
-    ai_label = _widget_ai_unreachable_label()
-    if ai_label:
-        out = [_widget_portfolio_sentinel_row(ai_label), *out]
-    debate_label = _widget_debate_label(warn_only=True)
-    if debate_label:
-        out = [_widget_portfolio_sentinel_row(debate_label), *out]
-    return out
+    return _prepend_table_host_sentinels(
+        out, row_fn=_widget_portfolio_sentinel_row
+    )
 
 
 @app.get("/portfolio_markdown")
@@ -2144,6 +2172,9 @@ def trades_table(
     ``unavailable`` (``/health`` / opportunities peer) so a calm fills
     table cannot hide dead-LLM Ideas ownership; calm BUY/HOLD/SELL-only
     rings stay off the table; Mode A does not fork AI memory.
+    Also prepend the desk LAYA glance when advisory is on (``/health``
+    / markdown ``LAYA:`` peer) so a calm fills table cannot hide house
+    advisory-on; off stays quiet on the table.
     tradermonty short-income + portfolio AI: also prepend
     ``realized · thin · K unreadable · …`` when some sell P&Ls are
     unreadable (markdown Realized / holdings-table peer) so a calm fills
@@ -2155,23 +2186,15 @@ def trades_table(
     unusable = _widget_unusable_ledger_label(aid)
     if unusable:
         out = [_widget_trades_sentinel_row(unusable)]
-        ai_label = _widget_ai_unreachable_label()
-        if ai_label:
-            out = [_widget_trades_sentinel_row(ai_label), *out]
-        debate_label = _widget_debate_label(warn_only=True)
-        if debate_label:
-            out = [_widget_trades_sentinel_row(debate_label), *out]
-        return out
+        return _prepend_table_host_sentinels(
+            out, row_fn=_widget_trades_sentinel_row
+        )
     trades_bad = _widget_unusable_trades_label(aid)
     if trades_bad:
         out = [_widget_trades_sentinel_row(trades_bad)]
-        ai_label = _widget_ai_unreachable_label()
-        if ai_label:
-            out = [_widget_trades_sentinel_row(ai_label), *out]
-        debate_label = _widget_debate_label(warn_only=True)
-        if debate_label:
-            out = [_widget_trades_sentinel_row(debate_label), *out]
-        return out
+        return _prepend_table_host_sentinels(
+            out, row_fn=_widget_trades_sentinel_row
+        )
     rows = []
     for t in reversed(_load_trades(limit, account=aid)):
         if not isinstance(t, dict):
@@ -2202,13 +2225,9 @@ def trades_table(
     realized_thin = _widget_realized_thin_label(aid)
     if realized_thin:
         out = [_widget_trades_sentinel_row(realized_thin), *out]
-    ai_label = _widget_ai_unreachable_label()
-    if ai_label:
-        out = [_widget_trades_sentinel_row(ai_label), *out]
-    debate_label = _widget_debate_label(warn_only=True)
-    if debate_label:
-        out = [_widget_trades_sentinel_row(debate_label), *out]
-    return out
+    return _prepend_table_host_sentinels(
+        out, row_fn=_widget_trades_sentinel_row
+    )
 
 
 # Screener Total sleeves for OpenBB JSON fallback (desk zero-result peer).

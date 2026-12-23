@@ -2666,6 +2666,14 @@ def test_openbb_health_speaks_laya_off(tmp_path: Path, monkeypatch):
     assert "**LAYA:**" in md
     opp = backend.opportunities_markdown().body.decode()
     assert "**LAYA:**" in opp
+    # Tables stay calm when advisory is off; markdown still names no URL.
+    hold = backend.portfolio_table()
+    fills = backend.trades_table()
+    assert all("LAYA" not in str(r.get("symbol") or "") for r in hold)
+    assert all("advisory on" not in str(r.get("symbol") or "") for r in hold)
+    assert all("no LAYA" not in str(r.get("symbol") or "") for r in hold)
+    assert all("advisory on" not in str(r.get("symbol") or "") for r in fills)
+    assert all("no LAYA" not in str(r.get("symbol") or "") for r in fills)
 
 
 def test_openbb_health_laya_uses_scan_clock(tmp_path: Path, monkeypatch):
@@ -2750,6 +2758,14 @@ def test_openbb_health_laya_uses_scan_clock(tmp_path: Path, monkeypatch):
         opp = backend.opportunities_markdown().body.decode()
         assert "**LAYA:**" in opp
         assert "cash" in opp
+        hold = backend.portfolio_table()
+        fills = backend.trades_table()
+        assert "advisory on" in str(hold[0].get("symbol") or "")
+        assert "cash" in str(hold[0].get("symbol") or "")
+        assert hold[0]["quantity"] is None
+        assert "advisory on" in str(fills[0].get("symbol") or "")
+        assert "cash" in str(fills[0].get("symbol") or "")
+        assert fills[0]["fill_ok"] is False
     (arch / "opportunities_latest.json").write_text(
         json.dumps(
             {
@@ -2767,6 +2783,39 @@ def test_openbb_health_laya_uses_scan_clock(tmp_path: Path, monkeypatch):
     assert bool_h["laya"] == bool_bare["line"]
     assert "cash aging" not in bool_h["laya"]
     assert "cash fresh" not in bool_h["laya"]
+    bool_hold = backend.portfolio_table()
+    assert "advisory on" in str(bool_hold[0].get("symbol") or "")
+    assert "cash aging" not in str(bool_hold[0].get("symbol") or "")
+    assert "cash fresh" not in str(bool_hold[0].get("symbol") or "")
+
+
+def test_openbb_table_widgets_speak_laya_when_advisory_on(
+    tmp_path: Path, monkeypatch
+):
+    """Holdings/fills must name house LAYA advisory-on, not hide it.
+
+    Health / markdown already spoke the desk LAYA glance. A calm
+    Workspace holdings or fills table that only prepends unavailable
+    Debate still looks like Ollama is the only advisory. Off stays
+    quiet on tables. Mode A named books share the host glance.
+    """
+    from stock_checker.paper_accounts import ensure_account_ledger
+
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("LAYA_BASE_URL", "http://laya.test")
+    monkeypatch.setenv("LAYA_ADVISORY", "1")
+    monkeypatch.setenv("LAYA_MODEL", "laya:en")
+    hold = backend.portfolio_table()
+    fills = backend.trades_table()
+    assert "advisory on" in str(hold[0].get("symbol") or "")
+    assert hold[0]["quantity"] is None
+    assert "advisory on" in str(fills[0].get("symbol") or "")
+    assert fills[0]["fill_ok"] is False
+    ensure_account_ledger(tmp_path, "anna")
+    named = backend.portfolio_table(account="anna")
+    assert "advisory on" in str(named[0].get("symbol") or "")
 
 
 def test_openbb_table_widgets_speak_last_known_llm_unreachable(

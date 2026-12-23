@@ -38,7 +38,8 @@ without a URL stay off. House amvara3 opts in through the amvara8 ollaya tunnel
 (GitHub #7). Ops glance reads `off · no LAYA/JEV URL` when no URL is set.
 OpenBB `/health`, `/portfolio_markdown`, and `/opportunities_markdown` speak
 the same desk LAYA glance so Workspace cannot hide house advisory-on behind
-Debate-only AI.
+Debate-only AI. `/portfolio_table` and `/trades_table` prepend that glance
+when advisory is on; off stays quiet on the tables.
 
 LAYA is **never** a buy gate today — `reject` does not block paper entries. Rules, soft gates,
 and `exit_policy` stay authoritative. When advisory is on, the desk glance also speaks
