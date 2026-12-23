@@ -2648,6 +2648,127 @@ def test_openbb_health_debate_uses_scan_clock(tmp_path: Path, monkeypatch):
     assert "cash fresh" not in bool_h["debate"]
 
 
+def test_openbb_health_speaks_laya_off(tmp_path: Path, monkeypatch):
+    """Workspace must name LAYA off, not hide it behind Debate-only AI."""
+    from openbb_backend.desk import build_laya_glance
+
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.delenv("LAYA_BASE_URL", raising=False)
+    monkeypatch.delenv("JEV_BASE_URL", raising=False)
+    monkeypatch.delenv("LAYA_ADVISORY", raising=False)
+    desk = build_laya_glance(tmp_path)
+    h = backend.health()
+    assert h["laya"] == desk["line"]
+    assert "no LAYA" in h["laya"] or "off" in h["laya"]
+    md = backend.portfolio_markdown().body.decode()
+    assert "**LAYA:**" in md
+    opp = backend.opportunities_markdown().body.decode()
+    assert "**LAYA:**" in opp
+
+
+def test_openbb_health_laya_uses_scan_clock(tmp_path: Path, monkeypatch):
+    """Workspace LAYA must use the same scan clock as desk Overview.
+
+    Health without ``scan_time`` leaves cash clash silent, so a clipped
+    LAYA line can name the next peer clash while Overview already says
+    ``clash · laya fresh · cash aging``. A bool scan clock must not
+    invent a cash clash.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    from openbb_backend.desk import build_laya_glance
+
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("LAYA_BASE_URL", "http://laya.test")
+    monkeypatch.setenv("LAYA_ADVISORY", "1")
+    monkeypatch.setenv("LAYA_MODEL", "laya:en")
+    now = datetime.now(timezone.utc)
+    fresh_at = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    stale_soft = (now - timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    (tmp_path / "laya_decisions.json").write_text(
+        json.dumps(
+            {
+                "events": [
+                    {
+                        "at": fresh_at,
+                        "symbol": "VWCE.DE",
+                        "ok": True,
+                        "fail_open": False,
+                        "reason": "ok",
+                        "entry": "hold",
+                    }
+                ]
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": fresh_at,
+                "recommendations": [],
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+                "listed_funds": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "gate_soft_allows.json").write_text(
+        json.dumps(
+            {
+                "events": [
+                    {
+                        "at": stale_soft,
+                        "gate": "rs",
+                        "reason": "ANT RS unknown — short history — allow",
+                    }
+                ]
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    desk = build_laya_glance(tmp_path, scan_time=fresh_at)
+    bare = build_laya_glance(tmp_path)
+    h = backend.health()
+    assert h["laya"] == desk["line"]
+    cash = str(desk.get("laya_vs_cash_clock_clash") or "")
+    if cash:
+        assert "cash" in h["laya"]
+        assert h["laya"] != bare["line"]
+        md = backend.portfolio_markdown().body.decode()
+        assert "**LAYA:**" in md
+        assert "cash" in md
+        opp = backend.opportunities_markdown().body.decode()
+        assert "**LAYA:**" in opp
+        assert "cash" in opp
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": True,
+                "recommendations": [],
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+                "listed_funds": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    bool_h = backend.health()
+    bool_bare = build_laya_glance(tmp_path)
+    assert bool_h["laya"] == bool_bare["line"]
+    assert "cash aging" not in bool_h["laya"]
+    assert "cash fresh" not in bool_h["laya"]
+
+
 def test_openbb_table_widgets_speak_last_known_llm_unreachable(
     tmp_path: Path, monkeypatch
 ):

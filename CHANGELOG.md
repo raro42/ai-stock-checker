@@ -14,6 +14,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- OpenBB `/health`, `/portfolio_markdown`, and `/opportunities_markdown` speak the desk LAYA glance. Live Workspace named Debate and hid house `advisory on` while Overview already showed the LAYA strip. Off still speaks `off · no LAYA/JEV URL`. LAYA uses the latest scan clock, same as Debate. A missing or bool scan clock does not invent a cash clash.
 - OpenBB `/health`, `/portfolio_markdown`, and `/opportunities_markdown` Debate follow the latest scan clock, same as desk Ideas. Live Workspace said `clash · soft stale` while Overview already said `clash · debate fresh · cash aging` because health built the glance without `scan_time`. A missing or bool scan clock does not invent a cash clash.
 - Charts ATR vol coverage counts a published recommendation with no `risk_note` as soft n/a. Live Charts said `9/18 with vol · 9 soft n/a` while Overview already said `9/19 · 10` because the BTC-USD rec omitted the note key. Older scan-log ATR uses the same census. A missing note is not a shorter denominator.
 - Policy honesty names LAYA and debate from the last-row age band, not the escalated clash tone. A live `1m ago · fresh` LAYA strip and a `2m ago` debate no longer sit under a chip that says `LAYA stale · debate stale` just because Xetra cash is aging. A really stale last row still speaks `LAYA stale` / `debate stale`.

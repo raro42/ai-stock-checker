@@ -34,6 +34,7 @@ from openbb_backend.desk import (
     _fill_signed,
     build_ai_debate_glance,
     build_ai_mode_glance,
+    build_laya_glance,
     breadth_glance_history_for_day,
     build_breadth_day_meta,
     build_breadth_glance,
@@ -645,6 +646,34 @@ def _widget_ai_unreachable_label() -> str | None:
     if not unreachable and not last_timeout:
         return None
     line = str(h.get("ai") or "").strip()
+    return line or None
+
+
+def _widget_laya_health(data_dir: Path) -> dict[str, Any]:
+    """Desk LAYA glance for ``/health`` / markdown (advisory peer).
+
+    Shared host ``DATA_DIR`` (not Mode A ``?account=``). Off still speaks
+    ``off · no LAYA/JEV URL`` so Workspace cannot look like Ollama Debate
+    is the only advisory while Overview already named LAYA. Pass the
+    archive scan clock so Workspace LAYA matches desk Overview. Without
+    ``scan_time``, cash clash stays silent. A missing or bool scan clock
+    does not invent a cash clash. Display only; not a gate / not a live
+    probe. Liveness ``ok`` is unchanged.
+    """
+    scan_time = _widget_archive_scan_clock(data_dir)
+    glance = build_laya_glance(data_dir, scan_time=scan_time or None)
+    if not glance.get("ready"):
+        return {"laya": "", "laya_tone": ""}
+    return {
+        "laya": str(glance.get("line") or "").strip(),
+        "laya_tone": str(glance.get("tone") or ""),
+    }
+
+
+def _widget_laya_label(*, data_dir: Path | None = None) -> str | None:
+    """Desk LAYA glance line for OpenBB markdown widgets."""
+    root = data_dir if data_dir is not None else DATA_DIR
+    line = str(_widget_laya_health(root).get("laya") or "").strip()
     return line or None
 
 
@@ -1894,6 +1923,10 @@ def portfolio_markdown(
     opportunities peer) so a calm book summary cannot hide dead-LLM
     unavailable ownership that desk Ideas already named; empty ring quiet;
     Mode A does not fork AI memory.
+    Also speaks shared desk LAYA glance as ``LAYA:`` (``/health`` peer)
+    so Workspace cannot hide house advisory-on while Overview already
+    named it. Off still speaks ``off · no LAYA/JEV URL``. LAYA uses the
+    latest scan clock, same as Debate.
     Approx equity marks open lots at the latest scan sleeve prices (fill
     cost only when that scan has no print) so Workspace cannot sit a
     cost-basis book beside desk Overview scan MTM. % vs start stays n/a
@@ -1925,12 +1958,14 @@ def portfolio_markdown(
             )
         ai_line = str(_widget_ai_health(DATA_DIR).get("ai") or "").strip()
         ai_md = f"- **AI:** {ai_line}\n" if ai_line else ""
+        laya_line = _widget_laya_label() or ""
+        laya_md = f"- **LAYA:** {laya_line}\n" if laya_line else ""
         debate_line = _widget_debate_label() or ""
         debate_md = f"- **Debate:** {debate_line}\n" if debate_line else ""
         md = f"""# Paper Portfolio
 
 - **Book:** {book_bit}
-{ai_md}{debate_md}
+{ai_md}{laya_md}{debate_md}
 > {hint}
 """
         return PlainTextResponse(md)
@@ -2047,6 +2082,8 @@ def portfolio_markdown(
     book_line = f"- **Book:** account {aid}\n" if aid else ""
     ai_line = str(_widget_ai_health(DATA_DIR).get("ai") or "").strip()
     ai_md = f"- **AI:** {ai_line}\n" if ai_line else ""
+    laya_line = _widget_laya_label() or ""
+    laya_md = f"- **LAYA:** {laya_line}\n" if laya_line else ""
     debate_line = _widget_debate_label() or ""
     debate_md = f"- **Debate:** {debate_line}\n" if debate_line else ""
     holdings_line = _widget_holdings_markdown_line(
@@ -2072,8 +2109,8 @@ def portfolio_markdown(
 {shards_line}- **Fees paid:** {fees_s}
 - **Realized P&L (sells):** {realized_s}
 - **Trades logged:** {trades_logged_s}
-{ai_md}{debate_md}{clocks_md}
-> Approx equity and Holdings mark open lots at the latest scan sleeve prices (fill cost only when that scan has no print; cost stays named beside scan MV). A mixed book speaks marked/total so a partial sleeve cannot look complete. Ledger is the last-fill stamp; Scan is the mark clock when any lot is scan-marked (missing clock speaks stamp missing — last fill must not look like today's marks). % vs start is n/a while every open lot is cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory); Debate speaks shared Ideas ring (``/health`` / opportunities peer — dead-LLM unavailable ownership; empty ring quiet).
+{ai_md}{laya_md}{debate_md}{clocks_md}
+> Approx equity and Holdings mark open lots at the latest scan sleeve prices (fill cost only when that scan has no print; cost stays named beside scan MV). A mixed book speaks marked/total so a partial sleeve cannot look complete. Ledger is the last-fill stamp; Scan is the mark clock when any lot is scan-marked (missing clock speaks stamp missing — last fill must not look like today's marks). % vs start is n/a while every open lot is cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory); LAYA speaks shared desk advisory glance (``/health`` peer — off still names no URL; scan clock matches Overview); Debate speaks shared Ideas ring (``/health`` / opportunities peer — dead-LLM unavailable ownership; empty ring quiet).
 """
     return PlainTextResponse(md)
 
@@ -2372,12 +2409,19 @@ def _opportunities_markdown_body(
     pin_prefix = f"_Archive pin: {pin_bit}_\n\n" if pin_bit else ""
     ai_line = str(_widget_ai_health(data_dir).get("ai") or "").strip()
     ai_prefix = f"- **AI:** {ai_line}\n\n" if ai_line else ""
+    laya_line = _widget_laya_label(data_dir=data_dir) or ""
+    laya_prefix = f"- **LAYA:** {laya_line}\n\n" if laya_line else ""
     debate_line = _widget_debate_label(data_dir=data_dir) or ""
     debate_prefix = f"- **Debate:** {debate_line}\n\n" if debate_line else ""
 
     def _finish(body: str, *, use_pin: bool = True) -> str:
         # Empty-archive path historically omitted the pin (no publish to age).
-        head = (pin_prefix if use_pin else "") + ai_prefix + debate_prefix
+        head = (
+            (pin_prefix if use_pin else "")
+            + ai_prefix
+            + laya_prefix
+            + debate_prefix
+        )
         return f"{head}{body}" if head else body
 
     json_path = path if path.suffix.lower() == ".json" else path.with_suffix(".json")
@@ -2531,9 +2575,11 @@ def opportunities_markdown(
     FinRobot last-known LLM class as ``AI:`` (``/health`` /
     ``/portfolio_markdown`` / Charts peer) so Workspace opportunities cannot
     hide a dead Ollama behind a calm archive pin; ``ai_mode=off`` stays
-    rules-only quiet on unreachable. Also speaks shared desk Debate glance
+    rules-only quiet on unreachable.     Also speaks shared desk Debate glance
     as ``Debate:`` (``/health`` ``debate`` peer) so Workspace cannot hide
     dead-LLM unavailable ownership that desk Ideas already named.
+    Also speaks shared desk LAYA glance as ``LAYA:`` (``/health`` peer)
+    so a calm opportunities pin cannot hide house advisory-on.
     """
     _check_key(x_api_key)
     return PlainTextResponse(_opportunities_markdown_body(DATA_DIR))
@@ -2741,6 +2787,11 @@ def health(account: str = Query(default="")):
     cannot hide dead-LLM unavailable ownership that desk Ideas already
     named (opportunities ``Debate:`` peer; empty ring quiet; Mode A does
     not fork AI memory; clipped line alone ≠ structured share/lean/Δ).
+    Also speaks shared desk LAYA glance (``laya`` / ``laya_tone``) so
+    ``ok: true`` cannot hide house advisory-on that Overview already
+    named. Off still speaks ``off · no LAYA/JEV URL``. LAYA uses the
+    latest scan clock; a missing or bool scan clock does not invent a
+    cash clash.
     Also speaks realized close-evidence status (``realized_status`` /
     ``realized`` + unreadable share cascade) so ``ok: true`` cannot hide
     incomplete sell P&Ls that Overview / markdown / table sentinels
@@ -2852,6 +2903,9 @@ def health(account: str = Query(default="")):
         ),
     }
     out.update(_widget_ai_health(DATA_DIR))
+    # Desk LAYA glance on /health so Workspace cannot hide house
+    # advisory-on while Overview already named it (markdown LAYA: peer).
+    out.update(_widget_laya_health(DATA_DIR))
     # FinRobot + portfolio AI: desk Debate glance on /health so Workspace
     # liveness cannot hide dead-LLM unavailable ownership (opportunities
     # Debate: peer; Mode A does not fork AI memory).
