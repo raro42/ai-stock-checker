@@ -2498,6 +2498,38 @@ def scan_list_rows(raw: Any) -> list[Mapping[str, Any]]:
     return [item for item in raw if isinstance(item, Mapping)]
 
 
+_SCAN_ATR_SLEEVES = (
+    "crypto_leaders",
+    "stock_breakouts",
+    "recommendations",
+    "listed_funds",
+)
+
+
+def scan_atr_census_rows(opp: object) -> list[dict[str, Any]]:
+    """Published scan-sleeve rows for the ATR vol census (display only).
+
+    Overview stamps an empty ``risk_note`` on every sleeve row. Charts and
+    older scan-log twins used the raw archive, so a BTC recommendation with
+    no note key vanished from the denominator (``9/18`` beside Overview
+    ``9/19``). A published row with no note is soft n/a, not omitted.
+    """
+    if not isinstance(opp, Mapping):
+        return []
+    from stock_checker.listed_funds import clean_opportunity_sleeves
+
+    cleaned = clean_opportunity_sleeves(dict(opp))
+    doc = cleaned if isinstance(cleaned, Mapping) else opp
+    rows: list[dict[str, Any]] = []
+    for key in _SCAN_ATR_SLEEVES:
+        for row in scan_list_rows(doc.get(key)):
+            item = dict(row)
+            if "risk_note" not in item and "summary" not in item:
+                item["risk_note"] = ""
+            rows.append(item)
+    return rows
+
+
 def scan_day_listed_funds(json_path: Path) -> dict[str, Any]:
     """Listed-fund sleeve from one day's JSON twin.
 
@@ -30230,12 +30262,7 @@ def build_scan_log_universe_discovery_glance(
     )
 
 
-_SCAN_LOG_ATR_SLEEVES = (
-    "crypto_leaders",
-    "stock_breakouts",
-    "recommendations",
-    "listed_funds",
-)
+_SCAN_LOG_ATR_SLEEVES = _SCAN_ATR_SLEEVES
 
 
 def _scan_log_atr_quiet_glance(
@@ -30269,10 +30296,7 @@ def _scan_log_atr_rows(json_doc: object) -> list[Mapping[str, Any]] | None:
     doc = cleaned if isinstance(cleaned, Mapping) else json_doc
     if not any(isinstance(doc.get(key), list) for key in _SCAN_LOG_ATR_SLEEVES):
         return None
-    rows: list[Mapping[str, Any]] = []
-    for key in _SCAN_LOG_ATR_SLEEVES:
-        rows.extend(scan_list_rows(doc.get(key)))
-    return rows
+    return scan_atr_census_rows(doc)
 
 
 def build_scan_log_atr_display_glance(
@@ -54777,10 +54801,7 @@ def load_desk_snapshot(
         "junk_filter_glance": build_junk_filter_glance(),
         "universe_discovery_glance": build_universe_discovery_glance(root),
         "atr_display_glance": build_atr_display_glance(
-            list(crypto_leaders)
-            + list(stock_breakouts)
-            + list(recs)
-            + list(listed_funds)
+            scan_atr_census_rows(opportunities)
         ),
         "entry_slots_glance": build_entry_slots_glance(),
         "promote_contract_glance": build_promote_contract_glance(runtime),

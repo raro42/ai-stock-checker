@@ -201,6 +201,61 @@ def test_atr_display_glance_in_chart_payload(tmp_path) -> None:
     assert "not ATR" in g["line"]
 
 
+def test_charts_atr_counts_recommendation_without_risk_note(tmp_path) -> None:
+    """A published rec with no note key is soft n/a, not a quieter Charts denom."""
+    (tmp_path / "portfolio.json").write_text(
+        '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
+        '"total_fees_paid": 0}',
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "crypto_leaders": [
+                    {
+                        "symbol": "BTC-USD",
+                        "risk_note": "stop atr €100 (−5%) · tgt +20%",
+                    },
+                ],
+                "stock_breakouts": [
+                    {
+                        "symbol": "AAPL",
+                        "risk_note": "stop atr €10 (−3%) · tgt +20%",
+                    },
+                ],
+                "recommendations": [
+                    {"symbol": "BTC-USD", "strategy": "momentum"},
+                    {
+                        "symbol": "AAPL",
+                        "risk_note": "stop atr €10 (−3%) · tgt +20%",
+                    },
+                ],
+                "listed_funds": [
+                    {
+                        "symbol": "SPY",
+                        "risk_note": "risk n/a (stop ≥ entry)",
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    chart = load_chart_payload(tmp_path)
+    desk_g = snap["atr_display_glance"]
+    chart_g = chart["atr_display_glance"]
+    assert desk_g["vol_total"] == 5
+    assert desk_g["vol_with"] == 3
+    assert desk_g["vol_missing"] == 2
+    assert "3/5 with vol" in desk_g["line"]
+    assert "2 soft n/a" in desk_g["line"]
+    assert chart_g["line"] == desk_g["line"]
+    assert "3/4 with vol" not in chart_g["line"]
+
+
 def test_scan_log_atr_glance_hides_later_live_coverage() -> None:
     """A Friday archive must not inherit Monday's live ATR vol coverage."""
     now = datetime(2026, 12, 21, 8, 20, tzinfo=timezone.utc)
@@ -270,6 +325,11 @@ def test_scan_log_atr_glance_hides_later_live_coverage() -> None:
                 "strategy": "fund",
                 "risk_note": "risk n/a (stop ≥ entry)",
             },
+            {
+                "symbol": "MSFT",
+                "strategy": "breakout",
+                "risk_note": "stop atr €60 (−2%) · tgt +20%",
+            },
         ],
         "listed_funds": [
             {"symbol": "SXR8.DE", "risk_note": "risk n/a (stop ≥ entry)"},
@@ -287,10 +347,10 @@ def test_scan_log_atr_glance_hides_later_live_coverage() -> None:
         now=now,
         live_glance=live,
     )
-    assert "6/15 with vol" in friday["line"]
-    assert "9 soft n/a" in friday["line"]
+    assert "7/17 with vol" in friday["line"]
+    assert "10 soft n/a" in friday["line"]
     assert "6/16 with vol" not in friday["line"]
-    assert "10 soft n/a" not in friday["line"]
+    assert friday["line"] != live["line"]
     today = build_scan_log_atr_display_glance(
         friday_doc,
         scan_time="2026-12-21T08:19:11Z",

@@ -4826,6 +4826,7 @@ def load_chart_payload(
         build_ai_debate_glance,
         build_universe_discovery_glance,
         build_atr_display_glance,
+        scan_atr_census_rows,
         build_entry_slots_glance,
         build_pretrade_glance,
         build_scan_freshness,
@@ -4833,7 +4834,6 @@ def load_chart_payload(
         build_session_glance,
         policy_honesty_fold_meta,
         memory_advisory_clock_tones,
-        scan_list_rows,
     )
     from stock_checker.paper_accounts import ledger_dir, normalize_account_id
     from stock_checker.risk_halts import pretrade_status
@@ -4972,10 +4972,7 @@ def load_chart_payload(
         "junk_filter_glance": build_junk_filter_glance(),
         "universe_discovery_glance": build_universe_discovery_glance(root),
         "atr_display_glance": build_atr_display_glance(
-            scan_list_rows(opp.get("crypto_leaders"))
-            + scan_list_rows(opp.get("stock_breakouts"))
-            + scan_list_rows(opp.get("recommendations"))
-            + scan_list_rows(opp.get("listed_funds"))
+            scan_atr_census_rows(opp)
         ),
         "entry_slots_glance": build_entry_slots_glance(),
         "promote_contract_glance": _promote_contract_glance_from_config(root),

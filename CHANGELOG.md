@@ -14,6 +14,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Charts ATR vol coverage counts a published recommendation with no `risk_note` as soft n/a. Live Charts said `9/18 with vol · 9 soft n/a` while Overview already said `9/19 · 10` because the BTC-USD rec omitted the note key. Older scan-log ATR uses the same census. A missing note is not a shorter denominator.
 - Policy honesty names LAYA and debate from the last-row age band, not the escalated clash tone. A live `1m ago · fresh` LAYA strip and a `2m ago` debate no longer sit under a chip that says `LAYA stale · debate stale` just because Xetra cash is aging. A really stale last row still speaks `LAYA stale` / `debate stale`.
 - AI-mode glance / `/health` name a last-name validate timeout as `last timeout · N/M ok`, not `unreachable`. Live Overview said `unreachable · timeout` after SXR8.DE timed out even though BTC/PANW/DB1/VWCE in the same pass had already returned HOLD. A pass with no contentful success still speaks `unreachable`. Healthcheck warns `openbb AI last timeout` without calling the path down.
 - Overview / Book / Breadth mark lines name why live quotes were unused. A book the latest scan already covered said `live quotes skipped/unavailable` even though live marks were on and never fetched. Covered scan now speaks `live quotes not consulted`; a failed gap fill speaks `unavailable`; `DESK_LIVE_MARKS=off` speaks `desk live marks off`. Live-only books no longer claim `+ latest scan`.
