@@ -2559,6 +2559,95 @@ def test_openbb_health_speaks_debate_unavailable(tmp_path: Path, monkeypatch):
     assert named["debate_unavailable_share_pct"] == 100.0
 
 
+def test_openbb_health_debate_uses_scan_clock(tmp_path: Path, monkeypatch):
+    """Workspace Debate must use the same scan clock as desk Ideas.
+
+    Live /health said ``clash · soft stale`` while Overview already said
+    ``clash · debate fresh · cash aging``. Health called the glance
+    without ``scan_time``, so cash clash stayed silent and the clip
+    named the next soft-allow clash. A bool scan clock must not invent
+    a cash clash.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    from openbb_backend.desk import build_ai_debate_glance
+    from stock_checker.ai_validate_memory import record_ai_validate
+
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    (tmp_path / "trader_config.json").write_text(
+        json.dumps({"ai_mode": "validate", "ai_model": "gemma4:latest"}),
+        encoding="utf-8",
+    )
+    now = datetime.now(timezone.utc)
+    fresh_at = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    stale_soft = (now - timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    record_ai_validate(
+        tmp_path,
+        {"action": "HOLD", "confidence": "MEDIUM", "score": 20, "reasons": ["tape"]},
+        symbol="VWCE.DE",
+        kept=True,
+    )
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": fresh_at,
+                "recommendations": [],
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+                "listed_funds": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "gate_soft_allows.json").write_text(
+        json.dumps(
+            {
+                "events": [
+                    {
+                        "at": stale_soft,
+                        "gate": "rs",
+                        "reason": "ANT RS unknown — short history — allow",
+                    }
+                ]
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    desk = build_ai_debate_glance(tmp_path, scan_time=fresh_at)
+    bare = build_ai_debate_glance(tmp_path)
+    h = backend.health()
+    assert h["debate"] == desk["line"]
+    cash = str(desk.get("debate_vs_cash_clock_clash") or "")
+    if cash:
+        assert "cash" in h["debate"]
+        assert h["debate"] != bare["line"]
+        md = backend.portfolio_markdown().body.decode()
+        assert "**Debate:**" in md
+        assert "cash" in md
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": True,
+                "recommendations": [],
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+                "listed_funds": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    bool_h = backend.health()
+    bool_bare = build_ai_debate_glance(tmp_path)
+    assert bool_h["debate"] == bool_bare["line"]
+    assert "cash aging" not in bool_h["debate"]
+    assert "cash fresh" not in bool_h["debate"]
+
+
 def test_openbb_table_widgets_speak_last_known_llm_unreachable(
     tmp_path: Path, monkeypatch
 ):

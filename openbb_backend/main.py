@@ -361,16 +361,15 @@ def _widget_scan_marks() -> dict[str, float]:
     return _prices_from_scan(opp if isinstance(opp, dict) else {})
 
 
-def _widget_scan_clock() -> str:
-    """Shared scan ``scan_time`` for OpenBB portfolio widgets.
+def _widget_archive_scan_clock(data_dir: Path) -> str:
+    """Shared scan ``scan_time`` from a data root.
 
-    Last-fill ``last_updated`` is a ledger stamp, not the mark clock.
     Bool/gap scan_time stays empty so ``True`` cannot invent a live print.
     Mode A named books still read the host scan archive.
     """
     from openbb_backend.charts import _load_opportunities
 
-    opp, _pin = _load_opportunities(DATA_DIR)
+    opp, _pin = _load_opportunities(data_dir)
     if not isinstance(opp, dict):
         return ""
     raw = opp.get("scan_time")
@@ -379,6 +378,16 @@ def _widget_scan_clock() -> str:
     if not isinstance(raw, str):
         return ""
     return raw.strip()
+
+
+def _widget_scan_clock() -> str:
+    """Shared scan ``scan_time`` for OpenBB portfolio widgets.
+
+    Last-fill ``last_updated`` is a ledger stamp, not the mark clock.
+    Bool/gap scan_time stays empty so ``True`` cannot invent a live print.
+    Mode A named books still read the host scan archive.
+    """
+    return _widget_archive_scan_clock(DATA_DIR)
 
 
 def _widget_ledger_clock(portfolio: object) -> str:
@@ -2613,9 +2622,17 @@ def _widget_debate_health(data_dir: Path) -> dict[str, Any]:
     computed (realized ``/health`` cascade peer + portfolio AI
     speak-both-sides + xang1234 claim honesty). Display only; not a
     gate / not a live probe.
+
+    Pass the archive scan clock so Workspace Debate matches desk Ideas.
+    Without ``scan_time``, cash clash stays silent and the 96-char clip
+    can name ``soft stale`` while Overview already speaks ``cash aging``.
+    A missing or bool scan clock does not invent a cash clash.
     """
     quiet = _widget_debate_health_quiet()
-    glance = build_ai_debate_glance(data_dir)
+    scan_time = _widget_archive_scan_clock(data_dir)
+    glance = build_ai_debate_glance(
+        data_dir, scan_time=scan_time or None
+    )
     if not glance.get("ready"):
         return quiet
     line = str(glance.get("line") or "").strip()

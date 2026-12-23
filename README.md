@@ -134,7 +134,7 @@ Ops checkboxes for regime + RS if you want to turn “boring” back into “int
 
 - **Intelligent trader** — scan → rank → paper trade with persistence
 - **Entry gates** — regime + relative strength + earnings + junk filters (see above)
-- **OpenBB widgets** — same `:7779` backend for Pro workspace ([OPENBB.md](OPENBB.md)). `/portfolio_markdown` Approx equity and Holdings, plus `/portfolio_table` last/MV, use the latest scan sleeve prices (fill cost only when that scan has no print; markdown keeps cost named beside scan MV), so Workspace cannot sit a cost-basis book beside Overview scan MTM. Markdown **Ledger** is the last-fill stamp and **Scan** is the mark clock, so a 19 Dec fill cannot look like today's scan-marked book
+- **OpenBB widgets** — same `:7779` backend for Pro workspace ([OPENBB.md](OPENBB.md)). `/portfolio_markdown` Approx equity and Holdings, plus `/portfolio_table` last/MV, use the latest scan sleeve prices (fill cost only when that scan has no print; markdown keeps cost named beside scan MV), so Workspace cannot sit a cost-basis book beside Overview scan MTM. Markdown **Ledger** is the last-fill stamp and **Scan** is the mark clock, so a 19 Dec fill cannot look like today's scan-marked book. Workspace Debate uses that scan clock, same as desk Ideas, so `/health` cannot name `soft stale` while Overview already names `cash aging`
 - **Autoresearch** — overnight strategy search with walk-forward promote gate
 - **Overnight loops** — keep-alive restarts shell loops every 15m + at boot/login (`./scripts/install_overnight_keepalive.sh`; Linux systemd or macOS LaunchAgent — [AUTOPILOT.md](AUTOPILOT.md))
 - **GitHub research watch** — adapt one transferable pattern at a time ([GITHUB_WATCH.md](GITHUB_WATCH.md))
