@@ -71,7 +71,9 @@ healthcheck/watchdog/autoresearch/sprint/clean-code resolve via
 `python3 -m stock_checker.ollama_endpoint` (loopback → docker0). CLI
 `--analyze` and monitor honor that same `OLLAMA_HOST` (they used to call
 closed `localhost:11434`). Host-network CLI and host `.env` probes rewrite
-unresolved `host.docker.internal` to docker0. On fail they speak FinRobot
+unresolved `host.docker.internal` to docker0. Validate / CLI / monitor
+then call the first reachable bind, so a leftover closed `127.0.0.1`
+cannot hide the docker0 tunnel. On fail they speak FinRobot
 classes (`unreachable · connect|timeout|…`) — not a bare “not reachable”.
 
 ```bash

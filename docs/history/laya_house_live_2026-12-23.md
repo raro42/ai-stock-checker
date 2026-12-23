@@ -70,3 +70,12 @@ once-script resolve. Clean-code did the same. Sprint, once, clean-code,
 and the worker now resolve docker0. House `.env`
 `host.docker.internal` rewrites on the host probe list. amvara2 SSH
 `:60022` is still publickey-denied, so #7 stays open.
+
+## Analyzer / LAYA client fallback (same day, later tick)
+
+Healthcheck already reached docker0. A closed `OLLAMA_HOST` or
+`LAYA_BASE_URL` of `127.0.0.1` still made validate / CLI Ollama and the
+LAYA HTTP client call that dead loopback. Those clients now use the first
+reachable bind. A remote JEV URL stays on that host. Live house `.env`
+still names `host.docker.internal`. amvara2 SSH `:60022` is still
+publickey-denied, so #7 stays open.

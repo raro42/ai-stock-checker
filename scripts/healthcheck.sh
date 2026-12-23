@@ -94,7 +94,15 @@ laya_url="$(
 case "${laya_advisory}" in
   1|true|TRUE|yes|YES|on|ON)
     laya_probe=""
-    for cand in "http://172.17.0.1:11435/" "http://127.0.0.1:11435/"; do
+    laya_cands=()
+    if [[ -n "${laya_url}" ]]; then
+      laya_cands+=("${laya_url%/}/")
+      if [[ "${laya_url}" == *host.docker.internal* ]]; then
+        laya_cands+=("$(printf '%s' "${laya_url%/}/" | sed 's/host.docker.internal/172.17.0.1/')")
+      fi
+    fi
+    laya_cands+=("http://172.17.0.1:11435/" "http://127.0.0.1:11435/")
+    for cand in "${laya_cands[@]}"; do
       code="$(curl -sS -m 3 -o /dev/null -w "%{http_code}" "$cand" 2>/dev/null || true)"
       if [[ "${code}" == "200" ]]; then
         laya_probe="$cand"

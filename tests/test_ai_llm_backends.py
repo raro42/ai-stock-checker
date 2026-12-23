@@ -75,9 +75,34 @@ def test_resolve_backend_explicit(monkeypatch):
 def test_ollama_analyzer_honors_ollama_host(monkeypatch):
     """CLI/monitor must call OLLAMA_HOST, not closed localhost on the house tunnel."""
     monkeypatch.setenv("OLLAMA_HOST", "http://ollama.test:11434")
+
+    def fake_status(base: str, *, timeout: float = 2.0):
+        if base.rstrip("/") == "http://ollama.test:11434":
+            return True, "ok"
+        return False, "connect"
+
+    monkeypatch.setattr(
+        "stock_checker.ollama_endpoint.probe_base_url_status", fake_status
+    )
     analyzer = aa.OllamaAnalyzer(model="gemma4:latest")
     assert analyzer.base_url == "http://ollama.test:11434"
     assert analyzer.generate_url.endswith("/api/generate")
+
+
+def test_ollama_analyzer_falls_back_from_closed_loopback(monkeypatch):
+    """Closed house loopback must not hide the live docker0 tunnel."""
+    monkeypatch.setenv("OLLAMA_HOST", "http://127.0.0.1:11434")
+
+    def fake_status(base: str, *, timeout: float = 2.0):
+        if base.endswith("172.17.0.1:11434"):
+            return True, "ok"
+        return False, "connect"
+
+    monkeypatch.setattr(
+        "stock_checker.ollama_endpoint.probe_base_url_status", fake_status
+    )
+    analyzer = aa.OllamaAnalyzer(model="gemma4:latest")
+    assert analyzer.base_url == "http://172.17.0.1:11434"
 
 
 def test_make_analyzer_openai(monkeypatch):

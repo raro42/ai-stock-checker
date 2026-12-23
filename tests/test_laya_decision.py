@@ -11,9 +11,11 @@ from stock_checker.laya_decision import (
     PAPER_ENTRY_QUESTIONS,
     build_paper_entry_state,
     evaluate_paper_entry,
+    candidate_laya_base_urls,
     laya_advisory_enabled,
     laya_base_url,
     laya_configured,
+    usable_laya_base_url,
     maybe_advise_paper_entry,
     parse_system_one_answers,
     record_laya_decision,
@@ -174,6 +176,62 @@ def test_laya_base_url_rewrites_unresolved_docker_internal(monkeypatch) -> None:
         lambda *_a, **_k: (_ for _ in ()).throw(OSError("nxdomain")),
     )
     assert laya_base_url() == "http://172.17.0.1:11435"
+
+
+def test_usable_laya_falls_back_from_closed_loopback(monkeypatch) -> None:
+    """Closed loopback must not hide docker0 ollaya while healthcheck is OK."""
+    monkeypatch.setenv("LAYA_BASE_URL", "http://127.0.0.1:11435")
+    monkeypatch.delenv("JEV_BASE_URL", raising=False)
+
+    def fake_probe(base: str, *, timeout: float = 2.0) -> bool:
+        return base.rstrip("/") == "http://172.17.0.1:11435"
+
+    monkeypatch.setattr(
+        "stock_checker.laya_decision.probe_laya_base_url", fake_probe
+    )
+    assert candidate_laya_base_urls()[0] == "http://127.0.0.1:11435"
+    assert usable_laya_base_url() == "http://172.17.0.1:11435"
+
+
+def test_evaluate_live_http_uses_docker0_when_loopback_closed(monkeypatch) -> None:
+    monkeypatch.setenv("LAYA_BASE_URL", "http://127.0.0.1:11435")
+    monkeypatch.setenv("LAYA_ADVISORY", "1")
+    monkeypatch.delenv("JEV_BASE_URL", raising=False)
+    monkeypatch.setattr(
+        "stock_checker.laya_decision.usable_laya_base_url",
+        lambda: "http://172.17.0.1:11435",
+    )
+    seen: list[str] = []
+
+    def fake_http(url, body, headers, timeout):
+        seen.append(url)
+        return {
+            "answers": {
+                "entry": {
+                    "choice": "hold",
+                    "probabilities": {"pass": 0.2, "hold": 0.7, "reject": 0.1},
+                },
+                "edge": {"score": 1.0},
+                "fee_churn": {"noul": 0.4},
+            }
+        }
+
+    monkeypatch.setattr("stock_checker.laya_decision._http_transport", fake_http)
+    res = evaluate_paper_entry({"symbol": "BTC-USD", "current_price": 1})
+    assert res["ok"] is True
+    assert seen == ["http://172.17.0.1:11435/v1/systemone"]
+
+
+def test_usable_laya_does_not_fallback_remote_url(monkeypatch) -> None:
+    """A down JEV/cloud URL must not silently switch to the house tunnel."""
+    monkeypatch.setenv("LAYA_BASE_URL", "https://api.typesafe.ai")
+    monkeypatch.delenv("JEV_BASE_URL", raising=False)
+    monkeypatch.setattr(
+        "stock_checker.laya_decision.probe_laya_base_url",
+        lambda *_a, **_k: False,
+    )
+    assert candidate_laya_base_urls() == ["https://api.typesafe.ai"]
+    assert usable_laya_base_url() == "https://api.typesafe.ai"
 
 
 def test_evaluate_advisory_off_when_url_set(monkeypatch) -> None:

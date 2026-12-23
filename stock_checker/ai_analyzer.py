@@ -12,6 +12,7 @@ from typing import Optional
 from stock_checker.ollama_endpoint import (
     classify_ollama_error,
     configured_ollama_base_url,
+    usable_ollama_base_url,
 )
 from stock_checker.secret_redact import redact_secrets, safe_exc_text
 from stock_checker.technical_indicators import coerce_pe, _valid_close
@@ -76,8 +77,13 @@ class OllamaAnalyzer:
     ):
         self.backend = "ollama"
         # CLI/monitor used to ignore OLLAMA_HOST and call localhost, which
-        # is closed on the house docker0 tunnel (GitHub #7).
-        self.base_url = configured_ollama_base_url(base_url)
+        # is closed on the house docker0 tunnel (GitHub #7). Honor an
+        # explicit ctor URL; otherwise use the first reachable bind so a
+        # closed 127.0.0.1 env cannot hide the live docker0 tunnel.
+        if base_url not in (None, ""):
+            self.base_url = configured_ollama_base_url(base_url)
+        else:
+            self.base_url = usable_ollama_base_url()
         self.model = model
         self.generate_url = f"{self.base_url}/api/generate"
 

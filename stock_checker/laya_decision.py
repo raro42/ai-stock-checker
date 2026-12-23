@@ -19,6 +19,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import urlparse
 
 from stock_checker.technical_indicators import (
     _finite_signed,
@@ -34,6 +35,11 @@ DECISION_CAP = 40
 _DEFAULT_REASON_CHARS = 120
 _DEFAULT_MODEL_CHARS = 80
 DEFAULT_LAYA_MODEL = "systemone"
+DEFAULT_LAYA_LOOPBACK = "http://127.0.0.1:11435"
+DEFAULT_LAYA_DOCKER0 = "http://172.17.0.1:11435"
+_LOCAL_LAYA_HOSTS = frozenset(
+    {"127.0.0.1", "localhost", "::1", "172.17.0.1", "host.docker.internal"}
+)
 # Env/JSON boolish cells that must not invent an advisory model tag.
 _BOOLISH_LAYA_MODEL = frozenset(
     {"true", "false", "yes", "no", "on", "off", "1", "0", ""}
@@ -127,6 +133,66 @@ def laya_base_url() -> str:
         if raw:
             return rewrite_unresolved_docker_internal(raw) or raw
     return ""
+
+
+def _laya_host_is_local(base: str) -> bool:
+    host = (urlparse(base).hostname or "").strip().lower()
+    return host in _LOCAL_LAYA_HOSTS
+
+
+def candidate_laya_base_urls() -> list[str]:
+    """Configured URL first; local house binds may fall back to docker0.
+
+    A remote/JEV URL stays alone so a down cloud advisory cannot silently
+    switch to the amvara8 tunnel.
+    """
+    configured = laya_base_url()
+    out: list[str] = []
+    seen: set[str] = set()
+
+    def _add(raw: str) -> None:
+        base = (raw or "").strip().rstrip("/")
+        if not base or base in seen:
+            return
+        seen.add(base)
+        out.append(base)
+
+    _add(configured)
+    if configured and _laya_host_is_local(configured):
+        _add(DEFAULT_LAYA_DOCKER0)
+        _add(DEFAULT_LAYA_LOOPBACK)
+    return out
+
+
+def probe_laya_base_url(base: str, *, timeout: float = 2.0) -> bool:
+    """True when ``GET {base}/`` answers (healthcheck peer)."""
+    url = f"{base.rstrip('/')}/"
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:  # noqa: S310
+            status = int(getattr(resp, "status", 200))
+            return 200 <= status < 300
+    except Exception:  # noqa: BLE001 — fail closed to the next candidate
+        return False
+
+
+def resolve_laya_base_url() -> str:
+    """First reachable LAYA bind, or empty when none answer."""
+    for base in candidate_laya_base_urls():
+        if probe_laya_base_url(base):
+            return base
+    return ""
+
+
+def usable_laya_base_url() -> str:
+    """Reachable local LAYA bind, else the rewritten configured URL.
+
+    Healthcheck already found docker0 ``:11435`` while a closed loopback
+    ``LAYA_BASE_URL`` still fail-opened the advisory client (GitHub #7).
+    """
+    resolved = resolve_laya_base_url()
+    if resolved:
+        return resolved
+    return laya_base_url()
 
 
 def laya_api_key() -> str:
@@ -309,6 +375,11 @@ def evaluate_paper_entry(
         out["reason"] = "advisory_off"
         return out
 
+    # Injected transport keeps the configured URL (offline tests). Live
+    # HTTP uses the first reachable local bind so closed loopback cannot
+    # fail-open while docker0 already serves ollaya.
+    if transport is None:
+        base = usable_laya_base_url() or base
     url = f"{base}/v1/systemone"
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     key = laya_api_key()

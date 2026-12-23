@@ -47,7 +47,10 @@ Host-network CLI also rewrites unresolved `host.docker.internal` to docker0
 `172.17.0.1`. Compose `stock-checker` / `monitor` inject
 `host.docker.internal:host-gateway`. Host sprint / clean-code / autoresearch
 worker resolve docker0 the same way healthcheck already did; they used to
-default to closed loopback `:11434`.
+default to closed loopback `:11434`. Validate / CLI / monitor Ollama and
+the LAYA HTTP client now use the first reachable bind, so a leftover
+`127.0.0.1` URL cannot fail-open while docker0 is live. A remote JEV URL
+stays on that host.
 
 ## Are we using LAYA now? (GitHub #3)
 
