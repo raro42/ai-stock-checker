@@ -5,7 +5,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from openbb_backend.desk import holdings_unrealized_move_bit, load_desk_snapshot
+from openbb_backend.desk import (
+    holdings_unrealized_move_bit,
+    load_desk_snapshot,
+    open_book_unrealized_move_bit,
+)
 
 
 def test_holdings_unrealized_move_bit_euro_beside_pct() -> None:
@@ -35,6 +39,21 @@ def test_holdings_unrealized_move_bit_fallbacks() -> None:
         )
         == "n/a"
     )
+
+
+def test_open_book_unrealized_move_bit_matches_overview_cents() -> None:
+    # Holdings chips stay whole euros; book-level Charts bits match Overview.
+    assert holdings_unrealized_move_bit(
+        {"unrealized": -23.29, "unrealized_pct": -0.0594}
+    ) == "€-23 · -0.1%"
+    assert (
+        open_book_unrealized_move_bit(
+            {"unrealized": -23.29, "unrealized_pct": -0.0594}
+        )
+        == "€-23.29 · -0.06%"
+    )
+    assert open_book_unrealized_move_bit({"unrealized": True}) == "n/a"
+    assert open_book_unrealized_move_bit("bad") == "n/a"
 
 
 def _write_book(tmp: Path, portfolio: dict, opportunities: dict | None = None) -> None:

@@ -552,11 +552,11 @@ def allocation_open_pnl_bit(
     € alone hid book depth after per-sleeve / unrealized-now €·%
     (portfolio AI count≠€ / speak-both-sides). Never invent calm ±€0 / ±0%.
     """
-    from openbb_backend.desk import holdings_unrealized_move_bit
+    from openbb_backend.desk import open_book_unrealized_move_bit
 
     if total is None and pct is None:
         return ""
-    bit = holdings_unrealized_move_bit(
+    bit = open_book_unrealized_move_bit(
         {"unrealized": total, "unrealized_pct": pct}
     )
     return "" if bit == "n/a" else bit
@@ -576,7 +576,7 @@ def unrealized_now_bit(
     from openbb_backend.desk import (
         _coerce_desk_signed_pct,
         _fill_signed,
-        holdings_unrealized_move_bit,
+        open_book_unrealized_move_bit,
     )
 
     if not isinstance(points, list) or not points:
@@ -588,7 +588,7 @@ def unrealized_now_bit(
         pct = _coerce_desk_signed_pct(row.get("unrealized_pct"))
         if eur is None and pct is None:
             continue
-        bit = holdings_unrealized_move_bit(
+        bit = open_book_unrealized_move_bit(
             {"unrealized": eur, "unrealized_pct": pct}
         )
         return "" if bit == "n/a" else bit

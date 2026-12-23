@@ -270,9 +270,9 @@ def test_allocation_open_pnl_eur_sums_and_refuses_bool() -> None:
     assert total == -300.0
     # −€300 / €21k cost → ≈ −1.4286%
     assert pct is not None and abs(pct - (-300.0 / 21_000.0 * 100)) < 1e-9
-    assert allocation_open_pnl_bit(total, pct) == "€-300 · -1.4%"
+    assert allocation_open_pnl_bit(total, pct) == "€-300.00 · -1.43%"
     # € alone still ok when cost missing (never invent ±0%).
-    assert allocation_open_pnl_bit(-90.0) == "€-90"
+    assert allocation_open_pnl_bit(-90.0) == "€-90.00"
     assert allocation_open_pnl_pct(
         [{"symbol": "X", "marked": True, "unrealized": -90.0}]
     ) is None
@@ -318,7 +318,7 @@ def test_allocation_open_pnl_from_build(tmp_path: Path, monkeypatch):
     assert eur == -300.0
     assert allocation_open_pnl_eur(rows) == -300.0
     assert pct is not None and abs(pct - (-300.0 / 21_000.0 * 100)) < 1e-9
-    assert allocation_open_pnl_bit(eur, pct) == "€-300 · -1.4%"
+    assert allocation_open_pnl_bit(eur, pct) == "€-300.00 · -1.43%"
     assert rows[0].get("cost_basis") is not None or any(
         r.get("symbol") == "AAPL" and r.get("cost_basis") == 1000.0 for r in rows
     )
@@ -349,10 +349,17 @@ def test_unrealized_now_bit_speaks_euro_beside_pct() -> None:
                 {"unrealized": None, "unrealized_pct": None},
             ]
         )
-        == "€-2,400 · -2.0%"
+        == "€-2,400.00 · -2.00%"
     )
-    assert unrealized_now_bit([{"unrealized": -90.0}]) == "€-90"
-    assert unrealized_now_bit([{"unrealized_pct": -3.2}]) == "-3.2%"
+    assert unrealized_now_bit([{"unrealized": -90.0}]) == "€-90.00"
+    assert unrealized_now_bit([{"unrealized_pct": -3.2}]) == "-3.20%"
+    # Live Overview hero cents, not the holdings whole-euro chip.
+    assert (
+        unrealized_now_bit(
+            [{"unrealized": -23.29, "unrealized_pct": -0.0594}]
+        )
+        == "€-23.29 · -0.06%"
+    )
 
 
 def test_chart_finite_refuses_bool_invent():
@@ -816,7 +823,7 @@ def test_unrealized_curve_now_uses_scan_mark_not_daily_close(
     assert pts[-1]["label"] == "now"
     daily = [p for p in pts if p.get("label") != "now"]
     assert daily[-1]["unrealized"] == 100.0
-    assert unrealized_now_bit(pts) == "€500 · +50.0%"
+    assert unrealized_now_bit(pts) == "€+500.00 · +50.00%"
 
 
 def test_unrealized_curve_now_refuses_bool_scan_mark(tmp_path: Path, monkeypatch):

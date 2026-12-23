@@ -15,6 +15,8 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Charts Unrealized `now` and the allocation pie center speak Overview hero cents. Live Charts said `€-23 · -0.1%` while Overview Unrealized and the Charts hover already spoke `€-23.29` / `-0.06%`. Holdings chips stay whole euros. A bool open P&L still stays silent.
+- `.env.example` names the amvara8 Ollama tunnel bind as docker0, not loopback. Live `curl 127.0.0.1:11434` is closed on purpose while containers reach `host.docker.internal:11434` ([GitHub #7](https://github.com/raro42/ai-stock-checker/issues/7)).
 - House docs record the 2026-12-23 live check: amvara3 already runs Ollama validate (`gemma4:latest`) and LAYA advisory (`laya:en`) through the amvara8 tunnels. amvara2 `:7779` is closed from here and `:443` is the consulting site, not the paper desk. SSH stays denied, so #7 stays open ([GitHub #7](https://github.com/raro42/ai-stock-checker/issues/7)).
 - Window A promote glance keeps last-sell age beside `B blocked`. Live Overview said `B blocked · regime off≠on` and hid `A fresh closes · last sell 3d` after the 19 Dec BTC rotation. Knob drift still waits Window B; stale closes still outrank the wait. A missing last sell stays silent.
 - Trader console scan lasts, AI/LAYA/multi-role prompts, and CLI marks stamp euros, same as the paper book. Live `docker logs` still printed `BTC-USD: $47,263.70` after the scan report already stamped `€47,263.70`. Validate prompts now say `€47,263.70` too. Yahoo market cap, CoinMarketCap mover prints, the `$25M` volume floor, and the `$1` crypto floor stay dollar prints. A bool last still speaks `n/a`.

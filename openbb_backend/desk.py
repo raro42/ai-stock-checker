@@ -43395,6 +43395,27 @@ def holdings_unrealized_move_bit(row: Mapping[str, Any] | object) -> str:
     return "n/a"
 
 
+def open_book_unrealized_move_bit(row: Mapping[str, Any] | object) -> str:
+    """Book-level open P&L — Overview hero cents, not holdings whole euros.
+
+    Charts Unrealized ``now`` / allocation pie used the holdings chip
+    (``€-23 · -0.1%``) while Overview Unrealized and the Charts hover
+    already spoke ``€-23.29`` / ``-0.06%``. Cost-shadow / bool/gap →
+    ``n/a`` (never invent ±€0 / ±0%). Display only; not a gate.
+    """
+    if not isinstance(row, Mapping):
+        return "n/a"
+    eur = _fill_signed(row.get("unrealized"))
+    pct = _coerce_desk_signed_pct(row.get("unrealized_pct"))
+    if eur is not None and pct is not None:
+        return f"€{eur:+,.2f} · {pct:+.2f}%"
+    if eur is not None:
+        return f"€{eur:+,.2f}"
+    if pct is not None:
+        return f"{pct:+.2f}%"
+    return "n/a"
+
+
 def ret_vs_start_bit(
     eur: float | None,
     pct: float | None = None,
