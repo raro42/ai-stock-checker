@@ -15,6 +15,8 @@ from typing import Any
 VALIDATE_MEMORY_FILE = "ai_validate_memory.json"
 VALIDATE_MEMORY_CAP = 24
 IDEAS_LIMIT = 8
+# Intra-pass validates sit ~15–60s apart; the next scan is ≥15m later.
+VALIDATE_PASS_GAP_SEC = 300
 
 
 def _default_data_dir() -> Path:
@@ -387,63 +389,182 @@ def _coerce_event_llm_unreachable(ai_result: dict[str, Any]) -> str:
     return _normalize_llm_unreachable_code(raw, blob=blob)
 
 
-def _empty_llm_unreachable_detail() -> dict[str, str]:
-    return {"code": "", "at": ""}
+def _empty_llm_unreachable_detail() -> dict[str, Any]:
+    return {
+        "code": "",
+        "at": "",
+        "partial_code": "",
+        "partial_at": "",
+        "partial_symbol": "",
+        "pass_ok": 0,
+        "pass_n": 0,
+    }
+
+
+def _parse_validate_event_at(raw: object | None) -> datetime | None:
+    """UTC stamp, or None when missing / bool / unreadable."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _unavailable_event_code(ev: dict[str, Any]) -> str:
+    raw = ev.get("llm_unreachable")
+    blob_parts: list[str] = []
+    reasons = ev.get("reasons")
+    if isinstance(reasons, list):
+        blob_parts.extend(str(x) for x in reasons if x is not None)
+    consensus = ev.get("consensus")
+    if consensus is not None and not isinstance(consensus, bool):
+        blob_parts.append(str(consensus))
+    blob = " ".join(blob_parts).strip()
+    if raw is None or isinstance(raw, bool) or not str(raw).strip():
+        return _normalize_llm_unreachable_code(None, blob=blob)
+    return _normalize_llm_unreachable_code(raw, blob=blob)
+
+
+def _event_at_text(ev: dict[str, Any]) -> str:
+    at_raw = ev.get("at")
+    if at_raw is None or isinstance(at_raw, bool):
+        return ""
+    return str(at_raw).strip()
+
+
+def _latest_validate_pass(
+    events: list[dict[str, Any]], newest_idx: int
+) -> list[dict[str, Any]]:
+    """Events in the same scan pass as ``newest_idx`` (gap ≤ 5m)."""
+    cluster = [events[newest_idx]]
+    prev_at = _parse_validate_event_at(events[newest_idx].get("at"))
+    for ev in reversed(events[:newest_idx]):
+        at = _parse_validate_event_at(ev.get("at"))
+        if prev_at is None or at is None:
+            break
+        gap = (prev_at - at).total_seconds()
+        if gap < 0 or gap > VALIDATE_PASS_GAP_SEC:
+            break
+        cluster.append(ev)
+        prev_at = at
+    return cluster
 
 
 def last_llm_unreachable_detail_from_memory(
     data_dir: Path | str,
-) -> dict[str, str]:
-    """Newest unavailable → ``{code, at}`` (FinRobot last-known honesty).
+) -> dict[str, Any]:
+    """Newest unavailable → path-down or last-name timeout (FinRobot honesty).
 
     Same walk as ``last_llm_unreachable_from_memory``, but keeps the event
     ``at`` stamp so Ops/AI-mode glance can speak age / fresh|aging|stale
-    and refuse to look like a live multi-candidate probe. Empty → both
-    fields ``\"\"``. Display/ops honesty only — not a trade gate.
+    and refuse to look like a live multi-candidate probe. A newest
+    unavailable after contentful successes in the same pass is a last-name
+    timeout (``partial_code``), not a dead endpoint (``code``). Empty →
+    blank fields. Display/ops honesty only — not a trade gate.
     """
-    for ev in reversed(load_ai_validate_memory(data_dir)):
-        if not isinstance(ev, dict):
-            continue
+    events = load_ai_validate_memory(data_dir)
+    newest_idx: int | None = None
+    newest: dict[str, Any] | None = None
+    for i in range(len(events) - 1, -1, -1):
+        ev = events[i]
         mode = str(ev.get("parse_mode") or "").strip().lower()
         if mode == "unavailable":
-            raw = ev.get("llm_unreachable")
-            blob_parts: list[str] = []
-            reasons = ev.get("reasons")
-            if isinstance(reasons, list):
-                blob_parts.extend(str(x) for x in reasons if x is not None)
-            consensus = ev.get("consensus")
-            if consensus is not None and not isinstance(consensus, bool):
-                blob_parts.append(str(consensus))
-            blob = " ".join(blob_parts).strip()
-            if raw is None or isinstance(raw, bool) or not str(raw).strip():
-                code = _normalize_llm_unreachable_code(None, blob=blob)
-            else:
-                code = _normalize_llm_unreachable_code(raw, blob=blob)
-            at_raw = ev.get("at")
-            at = (
-                ""
-                if at_raw is None or isinstance(at_raw, bool)
-                else str(at_raw).strip()
-            )
-            return {"code": code, "at": at}
+            newest_idx = i
+            newest = ev
+            break
         # Newer success / contentful debate → recovered (clear stale bit).
         if mode or str(ev.get("action") or "").strip():
             return _empty_llm_unreachable_detail()
-    return _empty_llm_unreachable_detail()
+    if newest_idx is None or newest is None:
+        return _empty_llm_unreachable_detail()
+
+    code = _unavailable_event_code(newest)
+    at = _event_at_text(newest)
+    cluster = _latest_validate_pass(events, newest_idx)
+    pass_n = len(cluster)
+    pass_ok = sum(1 for ev in cluster if _is_contentful_ai_validate_event(ev))
+    if pass_ok > 0:
+        sym_raw = newest.get("symbol")
+        symbol = (
+            ""
+            if sym_raw is None or isinstance(sym_raw, bool)
+            else str(sym_raw).strip().upper()
+        )
+        return {
+            "code": "",
+            "at": "",
+            "partial_code": code,
+            "partial_at": at,
+            "partial_symbol": symbol,
+            "pass_ok": pass_ok,
+            "pass_n": pass_n,
+        }
+    return {
+        "code": code,
+        "at": at,
+        "partial_code": "",
+        "partial_at": "",
+        "partial_symbol": "",
+        "pass_ok": 0,
+        "pass_n": pass_n,
+    }
+
+
+def ai_mode_llm_runtime_fields(
+    detail: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Map last-known detail onto AI-mode glance runtime keys."""
+    d = detail if isinstance(detail, dict) else {}
+
+    def _text(key: str) -> str:
+        raw = d.get(key)
+        if raw is None or isinstance(raw, bool):
+            return ""
+        return str(raw).strip()
+
+    def _count(key: str) -> int:
+        raw = d.get(key)
+        if raw is None or isinstance(raw, bool):
+            return 0
+        try:
+            n = int(raw)
+        except (TypeError, ValueError):
+            return 0
+        return n if n > 0 else 0
+
+    return {
+        "llm_unreachable": _text("code"),
+        "llm_unreachable_at": _text("at"),
+        "llm_last_timeout": _text("partial_code"),
+        "llm_last_timeout_at": _text("partial_at"),
+        "llm_last_timeout_symbol": _text("partial_symbol"),
+        "llm_pass_ok": _count("pass_ok"),
+        "llm_pass_n": _count("pass_n"),
+    }
 
 
 def last_llm_unreachable_from_memory(data_dir: Path | str) -> str:
-    """Newest AI-validate ring → FinRobot classify when still unreachable.
+    """Newest AI-validate ring → FinRobot classify when the path is down.
 
     Walks newest→oldest. First ``parse_mode=unavailable`` speaks its
-    ``llm_unreachable`` (or re-classifies reasons/consensus). A newer
-    contentful debate clears the bit so Ops cannot keep a stale
-    ``unreachable · connect`` after recovery. Empty memory → ``\"\"``.
-    Zero-latency Ops stamp — **not** a live multi-candidate probe.
-    Prefer ``last_llm_unreachable_detail_from_memory`` when age/at matter.
-    Display/ops honesty only — not a trade gate.
+    ``llm_unreachable`` (or re-classifies reasons/consensus) only when that
+    pass has no contentful success. A last-name timeout after successes
+    stays off this bit. A newer contentful debate clears the bit so Ops
+    cannot keep a stale ``unreachable · connect`` after recovery. Empty
+    memory → ``\"\"``. Zero-latency Ops stamp — **not** a live
+    multi-candidate probe. Prefer ``last_llm_unreachable_detail_from_memory``
+    when age/at/partial matter. Display/ops honesty only — not a trade gate.
     """
-    return last_llm_unreachable_detail_from_memory(data_dir)["code"]
+    return str(last_llm_unreachable_detail_from_memory(data_dir).get("code") or "")
 
 
 def record_ai_validate(

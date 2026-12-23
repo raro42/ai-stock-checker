@@ -83,6 +83,32 @@ def test_ai_mode_glance_unreachable_finrobot_class() -> None:
         }
     )
     assert "unreachable" not in g_bool["line"]
+    g_partial = build_ai_mode_glance(
+        {
+            "ai_mode": "validate",
+            "ai_model": "gemma4:latest",
+            "ai_multi_role": False,
+            "llm_last_timeout": "timeout",
+            "llm_last_timeout_at": at,
+            "llm_pass_ok": 4,
+            "llm_pass_n": 5,
+        }
+    )
+    assert g_partial["tone"] == "warn"
+    assert "last timeout · 4/5 ok" in g_partial["line"]
+    assert "unreachable" not in g_partial["line"]
+    assert g_partial["llm_unreachable"] == ""
+    assert g_partial["llm_last_timeout"] == "timeout"
+    g_partial_bool = build_ai_mode_glance(
+        {
+            "ai_mode": "validate",
+            "llm_last_timeout": True,
+            "llm_pass_ok": True,
+            "llm_pass_n": True,
+        }
+    )
+    assert "last timeout" not in g_partial_bool["line"]
+    assert "unreachable" not in g_partial_bool["line"]
     # off stays quiet even with a stale probe code
     g_off = build_ai_mode_glance(
         {"ai_mode": "off", "llm_unreachable": "connect"}
@@ -304,6 +330,56 @@ def test_ai_mode_glance_snapshot_last_known_unreachable(
     assert snap_off["runtime"]["llm_unreachable"] == ""
     assert snap_off["runtime"]["llm_unreachable_at"] == ""
     assert "unreachable" not in snap_off["ai_mode_glance"]["line"]
+
+
+def test_ai_mode_glance_snapshot_last_name_timeout_not_unreachable(
+    tmp_path, monkeypatch
+) -> None:
+    """Same-pass successes keep Ops from calling a last timeout unreachable."""
+    import json
+
+    from stock_checker.ai_validate_memory import record_ai_validate
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    (tmp_path / "portfolio.json").write_text(
+        '{"cash": 100000, "initial_cash": 100000, "holdings": {}, '
+        '"total_fees_paid": 0}',
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    (tmp_path / "trader_config.json").write_text(
+        json.dumps({"ai_mode": "validate", "ai_model": "gemma4:latest"}),
+        encoding="utf-8",
+    )
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "text",
+            "reasons": ["wait"],
+        },
+        symbol="BTC-USD",
+        kept=True,
+    )
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "llm_unreachable": "timeout",
+            "reasons": ["ollama_error:timeout"],
+        },
+        symbol="SXR8.DE",
+        kept=True,
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    assert snap["runtime"]["llm_unreachable"] == ""
+    assert snap["runtime"]["llm_last_timeout"] == "timeout"
+    assert snap["runtime"]["llm_pass_ok"] == 1
+    assert snap["runtime"]["llm_pass_n"] == 2
+    g = snap["ai_mode_glance"]
+    assert "last timeout · 1/2 ok" in g["line"]
+    assert "unreachable" not in g["line"]
 
 
 def test_ai_mode_glance_in_chart_payload(tmp_path) -> None:

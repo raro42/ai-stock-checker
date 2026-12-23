@@ -4480,6 +4480,7 @@ def _ai_mode_glance_from_config(data_dir: Path) -> dict[str, Any]:
     """
     from openbb_backend.desk import build_ai_mode_glance
     from stock_checker.ai_validate_memory import (
+        ai_mode_llm_runtime_fields,
         last_llm_unreachable_detail_from_memory,
     )
     from stock_checker.trader_config import load_trader_config
@@ -4496,8 +4497,7 @@ def _ai_mode_glance_from_config(data_dir: Path) -> dict[str, Any]:
             "ai_mode": ai_mode,
             "ai_model": cfg.get("ai_model"),
             "ai_multi_role": cfg.get("ai_multi_role", True),
-            "llm_unreachable": detail.get("code") or "",
-            "llm_unreachable_at": detail.get("at") or "",
+            **ai_mode_llm_runtime_fields(detail),
         }
     )
 

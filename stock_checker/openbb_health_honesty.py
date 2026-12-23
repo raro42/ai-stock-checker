@@ -710,6 +710,13 @@ def format_openbb_health_honesty(
         if fresh:
             bit += f" · {fresh}"
         out.append(("WARN", _clip(bit)))
+    last_timeout = str(h.get("llm_last_timeout") or "").strip()
+    if last_timeout and not unreachable and ai_mode != "off":
+        fresh = str(h.get("llm_last_timeout_freshness") or "").strip()
+        bit = f"openbb AI last {last_timeout}"
+        if fresh:
+            bit += f" · {fresh}"
+        out.append(("WARN", _clip(bit)))
 
     debate = str(h.get("debate") or "").strip()
     n_unavail = _nonneg_int(h.get("debate_unavailable"))

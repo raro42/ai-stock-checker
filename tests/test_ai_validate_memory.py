@@ -128,6 +128,113 @@ def test_record_unavailable_classifies_from_reasons(tmp_path: Path) -> None:
     assert last_llm_unreachable_from_memory(tmp_path) == "timeout"
 
 
+def test_last_name_timeout_after_pass_success_is_not_unreachable(
+    tmp_path: Path,
+) -> None:
+    """A last-name timeout after same-pass successes is not a dead endpoint."""
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "confidence": "MEDIUM",
+            "score": 20,
+            "parse_mode": "text",
+            "reasons": ["wait"],
+        },
+        symbol="BTC-USD",
+        kept=True,
+    )
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "llm_unreachable": "timeout",
+            "reasons": ["ollama_error:timeout"],
+        },
+        symbol="SXR8.DE",
+        kept=True,
+    )
+    assert last_llm_unreachable_from_memory(tmp_path) == ""
+    detail = last_llm_unreachable_detail_from_memory(tmp_path)
+    assert detail["code"] == ""
+    assert detail["partial_code"] == "timeout"
+    assert detail["partial_symbol"] == "SXR8.DE"
+    assert detail["pass_ok"] == 1
+    assert detail["pass_n"] == 2
+
+
+def test_all_fail_pass_stays_unreachable(tmp_path: Path) -> None:
+    """A pass with no contentful success still speaks path-down."""
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "llm_unreachable": "timeout",
+            "reasons": ["ollama_error:timeout"],
+        },
+        symbol="VWCE.DE",
+        kept=True,
+    )
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "parse_mode": "unavailable",
+            "llm_unreachable": "timeout",
+            "reasons": ["ollama_error:timeout"],
+        },
+        symbol="SXR8.DE",
+        kept=True,
+    )
+    assert last_llm_unreachable_from_memory(tmp_path) == "timeout"
+    detail = last_llm_unreachable_detail_from_memory(tmp_path)
+    assert detail["code"] == "timeout"
+    assert detail["partial_code"] == ""
+    assert detail["pass_ok"] == 0
+    assert detail["pass_n"] == 2
+
+
+def test_prior_pass_timeout_does_not_taint_later_success(
+    tmp_path: Path,
+) -> None:
+    """A later contentful row still clears, even if the prior pass timed out."""
+    now = datetime.now(timezone.utc)
+    older = (now - timedelta(minutes=16)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    newer = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    (tmp_path / "ai_validate_memory.json").write_text(
+        json.dumps(
+            {
+                "updated_at": newer,
+                "events": [
+                    {
+                        "at": older,
+                        "symbol": "CHA",
+                        "action": "HOLD",
+                        "parse_mode": "unavailable",
+                        "llm_unreachable": "timeout",
+                        "reasons": ["ollama_error:timeout"],
+                    },
+                    {
+                        "at": newer,
+                        "symbol": "VWCE.DE",
+                        "action": "HOLD",
+                        "parse_mode": "text",
+                        "llm_unreachable": "",
+                        "reasons": ["hold"],
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert last_llm_unreachable_from_memory(tmp_path) == ""
+    detail = last_llm_unreachable_detail_from_memory(tmp_path)
+    assert detail["code"] == ""
+    assert detail["partial_code"] == ""
+
+
 def test_unavailable_refused_as_contentful_debate_marks(tmp_path: Path) -> None:
     """FinRobot: dead-LLM rows must not invent HOLD marks / calm counts.
 

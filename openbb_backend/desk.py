@@ -36632,7 +36632,10 @@ def build_ai_mode_glance(
     ``ollama_probe_code`` is set (FinRobot llm_probe class — Ops stamps
     last-known from AI validate memory; live probe still deferred), append
     ``unreachable · connect|timeout|…`` so bare validate/full cannot hide a
-    dead local endpoint. Also speak ``last known [age] [fresh|aging|stale]``
+    dead local endpoint. A last-name timeout after contentful successes in
+    the same pass speaks ``last timeout · N/M ok`` instead — one failed
+    generate is not a down Ollama path (xang1234 / tradermonty omitted ≠
+    failed). Also speak ``last known [age] [fresh|aging|stale]``
     from ``llm_unreachable_at`` so a memory class cannot look like a live
     probe (portfolio AI / xang1234 claim honesty). When the LLM path is on,
     also speak ``TP/SL live`` so validate/full cannot hide that defensive
@@ -36652,6 +36655,10 @@ def build_ai_mode_glance(
         "llm_unreachable_at": "",
         "llm_unreachable_freshness": "",
         "llm_unreachable_age_label": "",
+        "llm_last_timeout": "",
+        "llm_last_timeout_at": "",
+        "llm_last_timeout_freshness": "",
+        "llm_last_timeout_age_label": "",
         "defensive_exits_live": False,
     }
     if not isinstance(runtime, dict):
@@ -36693,6 +36700,10 @@ def build_ai_mode_glance(
     unreachable_at = ""
     unreachable_freshness = ""
     unreachable_age_label = ""
+    last_timeout_code = ""
+    last_timeout_at = ""
+    last_timeout_freshness = ""
+    last_timeout_age_label = ""
     if mode != "off" and not isinstance(unreachable_raw, bool):
         unreachable_bit = format_ollama_unreachable_bit(unreachable_raw)
         if unreachable_bit:
@@ -36715,6 +36726,46 @@ def build_ai_mode_glance(
                     unreachable_freshness = "unknown"
                     last_known = f"{last_known} · unknown"
             line = f"{line} · {unreachable_bit} · {last_known}"
+            tone = "warn"
+
+    if mode != "off" and not unreachable_bit:
+        partial_raw = runtime.get("llm_last_timeout")
+        if partial_raw is not None and not isinstance(partial_raw, bool):
+            last_timeout_code = str(partial_raw).strip().lower()
+        if last_timeout_code:
+            pass_ok = runtime.get("llm_pass_ok")
+            pass_n = runtime.get("llm_pass_n")
+            ok_n = (
+                int(pass_ok)
+                if isinstance(pass_ok, int) and not isinstance(pass_ok, bool)
+                else 0
+            )
+            n = (
+                int(pass_n)
+                if isinstance(pass_n, int) and not isinstance(pass_n, bool)
+                else 0
+            )
+            bit = f"last {last_timeout_code}"
+            if n > 0:
+                bit = f"{bit} · {ok_n}/{n} ok"
+            at_raw = runtime.get("llm_last_timeout_at")
+            if at_raw is not None and not isinstance(at_raw, bool):
+                last_timeout_at = str(at_raw).strip()
+            last_known = "last known"
+            if last_timeout_at:
+                fresh = build_scan_freshness(last_timeout_at)
+                age_label = str(fresh.get("age_label") or "").strip()
+                fresh_tone = str(fresh.get("tone") or "").strip()
+                if age_label:
+                    last_timeout_age_label = age_label
+                    last_known = f"{last_known} {age_label}"
+                if fresh_tone and fresh_tone != "unknown":
+                    last_timeout_freshness = fresh_tone
+                    last_known = f"{last_known} · {fresh_tone}"
+                elif fresh_tone == "unknown":
+                    last_timeout_freshness = "unknown"
+                    last_known = f"{last_known} · unknown"
+            line = f"{line} · {bit} · {last_known}"
             tone = "warn"
 
     if defensive_exits_live:
@@ -36765,6 +36816,14 @@ def build_ai_mode_glance(
         ),
         "llm_unreachable_age_label": (
             unreachable_age_label if unreachable_bit else ""
+        ),
+        "llm_last_timeout": last_timeout_code if last_timeout_code else "",
+        "llm_last_timeout_at": last_timeout_at if last_timeout_code else "",
+        "llm_last_timeout_freshness": (
+            last_timeout_freshness if last_timeout_code else ""
+        ),
+        "llm_last_timeout_age_label": (
+            last_timeout_age_label if last_timeout_code else ""
         ),
     }
 
@@ -46954,7 +47013,9 @@ def _trader_runtime_view(*, viewing: str | None = None) -> dict[str, Any]:
     # FinRobot llm_probe: last-known classify from AI validate memory (no
     # live multi-candidate probe — that stays deferred for latency).
     # Newest unavailable → code + at; newer success clears stale unreachable.
+    # Last-name timeout after same-pass successes is not path-down.
     from stock_checker.ai_validate_memory import (
+        ai_mode_llm_runtime_fields,
         last_llm_unreachable_detail_from_memory,
     )
 
@@ -46963,8 +47024,9 @@ def _trader_runtime_view(*, viewing: str | None = None) -> dict[str, Any]:
         if ai_mode != "off"
         else {"code": "", "at": ""}
     )
-    llm_unreachable = str(llm_detail.get("code") or "")
-    llm_unreachable_at = str(llm_detail.get("at") or "")
+    llm_fields = ai_mode_llm_runtime_fields(llm_detail)
+    llm_unreachable = str(llm_fields.get("llm_unreachable") or "")
+    llm_unreachable_at = str(llm_fields.get("llm_unreachable_at") or "")
 
     return {
         "trader_version": __version__,
@@ -46978,6 +47040,13 @@ def _trader_runtime_view(*, viewing: str | None = None) -> dict[str, Any]:
         "llm_key_set": key_set,
         "llm_unreachable": llm_unreachable,
         "llm_unreachable_at": llm_unreachable_at,
+        "llm_last_timeout": str(llm_fields.get("llm_last_timeout") or ""),
+        "llm_last_timeout_at": str(llm_fields.get("llm_last_timeout_at") or ""),
+        "llm_last_timeout_symbol": str(
+            llm_fields.get("llm_last_timeout_symbol") or ""
+        ),
+        "llm_pass_ok": int(llm_fields.get("llm_pass_ok") or 0),
+        "llm_pass_n": int(llm_fields.get("llm_pass_n") or 0),
         "ai_multi_role": bool(cfg.get("ai_multi_role", True)),
         # Match docker-compose intelligent-trader defaults (not live-parsed argv).
         # Prefer Ops/file knobs over hard-coded compose display defaults.

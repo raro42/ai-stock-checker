@@ -461,6 +461,26 @@ def test_llm_unreachable_warns_unless_ai_off() -> None:
     assert quiet == []
 
 
+def test_last_timeout_warns_without_calling_path_unreachable() -> None:
+    warn = format_openbb_health_honesty(
+        {
+            "ai_mode": "validate",
+            "llm_unreachable": "",
+            "llm_last_timeout": "timeout",
+            "llm_last_timeout_freshness": "fresh",
+        }
+    )
+    assert warn == [("WARN", "openbb AI last timeout · fresh")]
+    quiet = format_openbb_health_honesty(
+        {
+            "ai_mode": "off",
+            "llm_last_timeout": "timeout",
+            "llm_last_timeout_freshness": "fresh",
+        }
+    )
+    assert quiet == []
+
+
 def test_debate_unavailable_warns_with_named_sides() -> None:
     lines = format_openbb_health_honesty(
         {

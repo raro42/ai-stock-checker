@@ -631,7 +631,9 @@ def _widget_ai_unreachable_label() -> str | None:
     fork; ``ai_mode=off`` quiet). Display only; not a gate / not a live probe.
     """
     h = _widget_ai_health(DATA_DIR)
-    if not str(h.get("llm_unreachable") or "").strip():
+    unreachable = str(h.get("llm_unreachable") or "").strip()
+    last_timeout = str(h.get("llm_last_timeout") or "").strip()
+    if not unreachable and not last_timeout:
         return None
     line = str(h.get("ai") or "").strip()
     return line or None
@@ -2536,6 +2538,7 @@ def _widget_ai_health(data_dir: Path) -> dict[str, Any]:
     not a down backend.
     """
     from stock_checker.ai_validate_memory import (
+        ai_mode_llm_runtime_fields,
         last_llm_unreachable_detail_from_memory,
     )
     from stock_checker.trader_config import load_trader_config
@@ -2552,8 +2555,7 @@ def _widget_ai_health(data_dir: Path) -> dict[str, Any]:
             "ai_mode": ai_mode,
             "ai_model": str(cfg.get("ai_model") or "gemma4:latest"),
             "ai_multi_role": bool(cfg.get("ai_multi_role", True)),
-            "llm_unreachable": detail.get("code") or "",
-            "llm_unreachable_at": detail.get("at") or "",
+            **ai_mode_llm_runtime_fields(detail),
         }
     )
     return {
@@ -2561,6 +2563,10 @@ def _widget_ai_health(data_dir: Path) -> dict[str, Any]:
         "llm_unreachable": str(glance.get("llm_unreachable") or ""),
         "llm_unreachable_freshness": str(
             glance.get("llm_unreachable_freshness") or ""
+        ),
+        "llm_last_timeout": str(glance.get("llm_last_timeout") or ""),
+        "llm_last_timeout_freshness": str(
+            glance.get("llm_last_timeout_freshness") or ""
         ),
         "ai": str(glance.get("line") or ""),
     }
