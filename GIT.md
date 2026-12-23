@@ -58,7 +58,7 @@ If unsure whether a file is secret → **do not commit**; add to `.gitignore`.
 | `autoresearch/<tag>` | Overnight keep/revert experiments (e.g. `autoresearch/jul25`) |
 
 - Product improvements: commit on current working branch; merge/PR to `main` when stable
-- Autoresearch: commit every experiment attempt; losers revert only `experiment_strategy.py` to last keep (no `reset --hard` — product WIP shares this tree; see `autoresearch/program.md`)
+- Autoresearch: commit every experiment attempt; losers revert only `experiment_strategy.py` to last keep and rewind only the experiment commit (no `reset --hard`, and no rewind past a product pull that landed during the tick — see `autoresearch/program.md`)
 - Never rewrite published `main` history (`push --force` to `main`/`master` is forbidden)
 
 ## When to push

@@ -51,6 +51,10 @@ def revert_losing_experiment(
     Returns ``reverted`` when HEAD was the experiment commit, or
     ``skipped_head_moved`` when a later commit must stay. Never uses
     ``reset --hard``.
+
+    ``keep_commit`` is the tick-start snapshot. If a product pull/commit
+    landed before the experiment commit, rewind only to the experiment
+    parent — not to that stale keep SHA.
     """
     keep = _full_hash(root, keep_commit)
     exp = _full_hash(root, experiment_commit)
@@ -58,6 +62,9 @@ def revert_losing_experiment(
     if head != exp:
         _git(root, "checkout", keep, "--", STRATEGY_REL)
         return "skipped_head_moved"
-    _git(root, "reset", "--soft", keep)
+    exp_parent = _full_hash(root, f"{exp}^")
+    _git(root, "reset", "--soft", exp_parent)
     _git(root, "checkout", keep, "--", STRATEGY_REL)
+    if exp_parent != keep:
+        return "reverted_kept_product"
     return "reverted"

@@ -203,10 +203,11 @@ def commit_strategy(message: str) -> str:
     return commit_strategy_only(ROOT, message)
 
 
-def revert_experiment(keep_commit: str, experiment_commit: str) -> None:
+def revert_experiment(keep_commit: str, experiment_commit: str) -> str:
     status = revert_losing_experiment(ROOT, keep_commit, experiment_commit)
     if status != "reverted":
         print(f"revert: {status}; kept product HEAD")
+    return git_short_head()
 
 
 def run_experiment() -> Tuple[int, str]:
@@ -322,8 +323,8 @@ def one_iteration(
         print("crash: experiment failed")
         print(log[-1500:] if log else "(empty log)")
         append_result(new_commit, -999.0, "crash", idea)
-        revert_experiment(keep_commit, new_commit)
-        print(f"reverted: {keep_commit}")
+        reverted_to = revert_experiment(keep_commit, new_commit)
+        print(f"reverted: {reverted_to}")
         return 1
 
     print(f"val_score: {score:.6f} (best keep was {best_score})")
@@ -336,10 +337,10 @@ def one_iteration(
                 "discard",
                 f"fails SPY WF gate | {idea}"[:120],
             )
-            revert_experiment(keep_commit, new_commit)
+            reverted_to = revert_experiment(keep_commit, new_commit)
             print(
                 f"status: discard; beats_buy_hold_spy_walkforward=false "
-                f"(reverted to {keep_commit})"
+                f"(reverted to {reverted_to})"
             )
             return 0
         append_result(new_commit, score, "keep", idea)
@@ -350,8 +351,8 @@ def one_iteration(
         return 0
 
     append_result(new_commit, score, "discard", idea)
-    revert_experiment(keep_commit, new_commit)
-    print(f"status: discard; reverted to {keep_commit}")
+    reverted_to = revert_experiment(keep_commit, new_commit)
+    print(f"status: discard; reverted to {reverted_to}")
     return 0
 
 

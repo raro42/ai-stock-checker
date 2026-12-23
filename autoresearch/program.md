@@ -64,9 +64,10 @@ commit	val_score	status	description
 
 8. If `val_score` **strictly improved** vs current best keep → status `keep` (leave commit).
 9. If equal/worse/crash → status `discard` or `crash`, then revert **only**
-   `stock_checker/experiment_strategy.py` to the keep commit (`reset --soft` +
-   checkout that file). Do **not** `git reset --hard` — the product improve
-   loop shares this working tree, and a hard reset wiped uncommitted desk work.
+   `stock_checker/experiment_strategy.py` to the keep snapshot (`reset --soft`
+   to the **experiment parent**, then checkout that file from keep). Do **not**
+   `git reset --hard`, and do **not** rewind to a tick-start keep SHA after a
+   product pull/commit landed — the improve loop shares this working tree.
 10. Immediately start the next idea. Do not wait for the human.
 
 ## What you MAY change

@@ -14,6 +14,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Autoresearch discard undoes only the losing experiment commit. A tick that snapshotted an older keep SHA no longer `reset --soft`s past a product pull that landed during the tick. Last-keep strategy still restores; a later product commit still skips rewind.
 - OpenBB `/portfolio_markdown` names **Ledger** as the last-fill stamp and **Scan** as the mark clock when any lot is scan-marked. Workspace had spoken `Updated: 2026-12-19` beside scan-marked equity from `2026-12-23T00:06:48Z`. A missing or bool scan clock speaks `stamp missing` and does not reuse the last fill. Ops System names `Ledger last fill` so the same stamp cannot look like a portfolio refresh. Cost-only books keep the ledger stamp and do not invent a scan clock.
 - Live trader Portfolio Summary names scan marks and, when the same cycle's live Yahoo/Binance tape disagrees, also names that live total. The positions table now labels `PORTFOLIO TOTAL (live marks)` so a live `€100,413` cannot sit unlabeled beside a scan-marked summary `€100,454`.
 - Live trader Portfolio Summary, 30% name cap, and rebalance sizer follow the latest scan sleeve prices. Fill cost stays named beside scan equity. Cost-basis `get_total_value()` had logged `€100,298` · `+0.30%` while Overview already marked the same book at the scan last (`€100,388`). A missing scan print keeps cost basis. A bool scan price does not invent `€1`.

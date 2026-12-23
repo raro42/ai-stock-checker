@@ -83,3 +83,29 @@ def test_revert_skips_rewind_when_head_moved(tmp_path: Path) -> None:
     assert _git(root, "rev-parse", "--short", "HEAD") == product
     assert (root / "desk.py").read_text(encoding="utf-8") == "product-commit\n"
     assert (root / STRATEGY_REL).read_text(encoding="utf-8") == "keep-strategy\n"
+
+
+def test_revert_does_not_rewind_past_product_commit_under_experiment(
+    tmp_path: Path,
+) -> None:
+    """A product pull/commit during the tick must survive discard.
+
+    Live 2026-12-23: tick snapped keep at e5b36833, improve fast-forwarded
+    to 0c5d700a, then discard ``reset --soft`` to the stale keep and left
+    local ``main`` behind origin.
+    """
+    root = _init_repo(tmp_path)
+    keep = _git(root, "rev-parse", "--short", "HEAD")
+    (root / "desk.py").write_text("product-commit\n", encoding="utf-8")
+    _git(root, "add", "--", "desk.py")
+    _git(root, "commit", "-m", "product ship")
+    product = _git(root, "rev-parse", "--short", "HEAD")
+    (root / STRATEGY_REL).write_text("losing-strategy\n", encoding="utf-8")
+    exp = commit_strategy_only(root, "exp: lose")
+
+    status = revert_losing_experiment(root, keep, exp)
+
+    assert status == "reverted_kept_product"
+    assert _git(root, "rev-parse", "--short", "HEAD") == product
+    assert (root / "desk.py").read_text(encoding="utf-8") == "product-commit\n"
+    assert (root / STRATEGY_REL).read_text(encoding="utf-8") == "keep-strategy\n"

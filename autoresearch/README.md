@@ -24,7 +24,7 @@ One idea is **one tick**, not an 8-hour job. The night window runs **many** tick
 | **2h sprint** | `./scripts/run_ollama_autoresearch_sprint.sh` | denser (45s net, FORCE=1) |
 | **100× volume** | `./scripts/run_param_autoresearch_loop.sh` | ~500–1000 / 2h (no LLM; param grid) |
 
-Never run Ollama + param loops together (git race on `experiment_strategy.py`). Product improve shares this tree overnight; discard reverts only the strategy file (no `reset --hard`).
+Never run Ollama + param loops together (git race on `experiment_strategy.py`). Product improve shares this tree overnight; discard reverts only the strategy file and undoes only the experiment commit (no `reset --hard`, no rewind past a product pull).
 
 Host score (skip Docker cold path): `AUTOSEARCH_HOST_SCORE=1` (param loop default on). The Ollama loop scores in Docker. If the `ai-stock-checker` tag is missing, `scripts/run_autoresearch_once.sh` builds it. Do not score the Ollama loop on the host. Host Python has no numpy.
 
