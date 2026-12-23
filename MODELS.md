@@ -67,12 +67,12 @@ amvara2 uses the same installer if a desk runs there.
 Live amvara3 already has that tunnel up (2026-12-23); see
 [docs/history/laya_house_live_2026-12-23.md](docs/history/laya_house_live_2026-12-23.md).
 Compose keeps `OLLAMA_HOST=http://host.docker.internal:11434`. Host
-healthcheck/watchdog/autoresearch resolve via `python3 -m stock_checker.ollama_endpoint`
-(loopback → docker0). CLI `--analyze` and monitor honor that same
-`OLLAMA_HOST` (they used to call closed `localhost:11434`). Host-network
-CLI rewrites unresolved `host.docker.internal` to docker0. On fail they
-speak FinRobot classes (`unreachable · connect|timeout|…`) — not a bare
-“not reachable”.
+healthcheck/watchdog/autoresearch/sprint/clean-code resolve via
+`python3 -m stock_checker.ollama_endpoint` (loopback → docker0). CLI
+`--analyze` and monitor honor that same `OLLAMA_HOST` (they used to call
+closed `localhost:11434`). Host-network CLI and host `.env` probes rewrite
+unresolved `host.docker.internal` to docker0. On fail they speak FinRobot
+classes (`unreachable · connect|timeout|…`) — not a bare “not reachable”.
 
 ```bash
 sudo ./scripts/install_ollama_tunnel_amvara8.sh

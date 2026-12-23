@@ -60,3 +60,13 @@ tunnel leaves closed, and `stock-checker` host-network could not resolve
 `host.docker.internal`. Analyzer and LAYA now honor the env URLs; unresolved
 `host.docker.internal` rewrites to docker0. Compose injects host-gateway
 on `stock-checker` and `monitor`.
+
+## Host sprint / clean-code (same day, later tick)
+
+Healthcheck already reached docker0 `172.17.0.1:11434`. Host
+`./scripts/run_ollama_autoresearch_sprint.sh` still defaulted
+`OLLAMA_HOST` to closed `127.0.0.1:11434`, and that preset skipped the
+once-script resolve. Clean-code did the same. Sprint, once, clean-code,
+and the worker now resolve docker0. House `.env`
+`host.docker.internal` rewrites on the host probe list. amvara2 SSH
+`:60022` is still publickey-denied, so #7 stays open.

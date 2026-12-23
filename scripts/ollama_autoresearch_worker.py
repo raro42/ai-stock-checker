@@ -33,6 +33,7 @@ from stock_checker.ollama_autoresearch import (  # noqa: E402
     parse_val_score,
     validate_strategy_source,
 )
+from stock_checker.ollama_endpoint import usable_ollama_base_url  # noqa: E402
 
 STRATEGY_PATH = ROOT / "stock_checker" / "experiment_strategy.py"
 RESULTS_PATH = ROOT / "autoresearch" / "results.tsv"
@@ -40,7 +41,6 @@ RUN_LOG = ROOT / "autoresearch" / "run.log"
 EXPERIMENT_SH = ROOT / "scripts" / "run_autoresearch_once.sh"
 
 DEFAULT_MODEL = os.getenv("OLLAMA_AUTOSEARCH_MODEL", "gemma4:latest")
-OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
 
 
 def _run(cmd: List[str], *, check: bool = True) -> subprocess.CompletedProcess:
@@ -104,7 +104,7 @@ def recent_rows(limit: int = 8) -> str:
 
 
 def query_ollama(prompt: str, model: str, timeout: int = 300) -> str:
-    url = f"{OLLAMA_HOST}/api/generate"
+    url = f"{usable_ollama_base_url()}/api/generate"
     payload = {
         "model": model,
         "prompt": prompt,

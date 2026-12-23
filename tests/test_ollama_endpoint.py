@@ -15,6 +15,7 @@ from stock_checker.ollama_endpoint import (
     resolve_base_url,
     resolve_base_url_status,
     rewrite_unresolved_docker_internal,
+    usable_ollama_base_url,
 )
 
 
@@ -72,6 +73,41 @@ def test_configured_ollama_base_url_honors_env(monkeypatch) -> None:
     monkeypatch.delenv("OLLAMA_HOST", raising=False)
     assert configured_ollama_base_url() == "http://localhost:11434"
     assert configured_ollama_base_url(True) == "http://localhost:11434"
+
+
+def test_candidate_base_urls_rewrite_unresolved_docker_internal(monkeypatch) -> None:
+    """Host .env names host.docker.internal; probe docker0, not a DNS miss."""
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *_a, **_k: (_ for _ in ()).throw(OSError("Name or service not known")),
+    )
+    urls = candidate_base_urls(
+        env_host="http://host.docker.internal:11434",
+        loopback="http://127.0.0.1:11434",
+        docker0="http://172.17.0.1:11434",
+    )
+    assert urls == [
+        "http://172.17.0.1:11434",
+        "http://127.0.0.1:11434",
+    ]
+
+
+def test_usable_ollama_base_url_prefers_docker0_over_closed_loopback(
+    monkeypatch,
+) -> None:
+    """Sprint/clean-code used to keep closed 127.0.0.1 while docker0 was live."""
+    monkeypatch.setenv("OLLAMA_HOST", "http://127.0.0.1:11434")
+
+    def fake_status(base: str, *, timeout: float = 2.0):
+        if base.endswith("172.17.0.1:11434"):
+            return True, "ok"
+        return False, "connect"
+
+    monkeypatch.setattr(
+        "stock_checker.ollama_endpoint.probe_base_url_status", fake_status
+    )
+    assert usable_ollama_base_url() == "http://172.17.0.1:11434"
 
 
 def test_candidate_base_urls_refuse_bool_invent() -> None:

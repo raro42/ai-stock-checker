@@ -95,7 +95,11 @@ def candidate_base_urls(
         seen.add(base)
         out.append(base)
 
-    _add(env_host if env_host is not None else os.getenv("OLLAMA_HOST"))
+    raw_env = env_host if env_host is not None else os.getenv("OLLAMA_HOST")
+    # House .env names host.docker.internal; the host cannot resolve that
+    # name, while docker0 already serves the amvara8 tunnel (GitHub #7).
+    rewritten = rewrite_unresolved_docker_internal(raw_env)
+    _add(rewritten if rewritten is not None else raw_env)
     _add(loopback)
     _add(docker0)
     return out
@@ -272,6 +276,20 @@ def probe_base_url(base: str, *, timeout: float = 2.0) -> bool:
     """True when ``GET {base}/api/tags`` succeeds."""
     ok, _code = probe_base_url_status(base, timeout=timeout)
     return ok
+
+
+def usable_ollama_base_url() -> str:
+    """Reachable host Ollama base, else rewritten env / localhost.
+
+    Sprint, clean-code, and the autoresearch worker used to default to
+    closed ``127.0.0.1`` while healthcheck already reached docker0.
+    Resolve first; a down tunnel still speaks the rewritten env URL so
+    the caller can fail with a real host, not invent a quieter one.
+    """
+    resolved = resolve_base_url()
+    if resolved:
+        return resolved.rstrip("/")
+    return configured_ollama_base_url()
 
 
 def resolve_base_url(

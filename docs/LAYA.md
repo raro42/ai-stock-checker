@@ -45,7 +45,9 @@ CLI `--analyze` and the monitor now honor `OLLAMA_HOST` / `LAYA_BASE_URL`.
 They used to call `localhost:11434`, which the house tunnel leaves closed.
 Host-network CLI also rewrites unresolved `host.docker.internal` to docker0
 `172.17.0.1`. Compose `stock-checker` / `monitor` inject
-`host.docker.internal:host-gateway`.
+`host.docker.internal:host-gateway`. Host sprint / clean-code / autoresearch
+worker resolve docker0 the same way healthcheck already did; they used to
+default to closed loopback `:11434`.
 
 ## Are we using LAYA now? (GitHub #3)
 

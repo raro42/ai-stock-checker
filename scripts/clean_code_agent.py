@@ -22,8 +22,12 @@ from pathlib import Path
 from typing import List, Optional
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from stock_checker.ollama_endpoint import usable_ollama_base_url  # noqa: E402
+
 REPORT_DIR = ROOT / "docs" / "history"
-OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
 MODEL = os.getenv("OLLAMA_CLEAN_MODEL", os.getenv("AI_MODEL", "gemma4:latest"))
 
 # Root-level one-off scripts that duplicate tests/ or manual demos
@@ -195,7 +199,7 @@ def ollama_review_snippet(paths: List[Path], report: Report) -> Optional[str]:
     }
     try:
         req = urllib.request.Request(
-            f"{OLLAMA_HOST}/api/generate",
+            f"{usable_ollama_base_url()}/api/generate",
             data=json.dumps(payload).encode(),
             headers={"Content-Type": "application/json"},
             method="POST",

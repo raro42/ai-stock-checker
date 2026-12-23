@@ -4,11 +4,14 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-# Prefer an already-exported host; else resolve loopback / docker0 tunnel.
-if [[ -z "${OLLAMA_HOST:-}" ]]; then
-  OLLAMA_HOST="$(python3 -m stock_checker.ollama_endpoint 2>/dev/null || true)"
+# Prefer a reachable host (loopback or docker0). A preset 127.0.0.1 from
+# sprint used to skip resolve and call the closed house loopback port.
+_resolved="$(python3 -m stock_checker.ollama_endpoint 2>/dev/null || true)"
+if [[ -n "${_resolved}" ]]; then
+  export OLLAMA_HOST="${_resolved}"
+elif [[ -z "${OLLAMA_HOST:-}" ]]; then
+  export OLLAMA_HOST="http://127.0.0.1:11434"
 fi
-export OLLAMA_HOST="${OLLAMA_HOST:-http://127.0.0.1:11434}"
 export OLLAMA_AUTOSEARCH_MODEL="${OLLAMA_AUTOSEARCH_MODEL:-gemma4:latest}"
 # Push keeps automatically when set (optional)
 export OLLAMA_AUTOSEARCH_PUSH="${OLLAMA_AUTOSEARCH_PUSH:-0}"
