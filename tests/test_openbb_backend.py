@@ -696,6 +696,92 @@ def test_portfolio_markdown_mixed_marks_speak_coverage(
     assert "**Holdings (cost basis):**" not in md
 
 
+def test_portfolio_markdown_names_ledger_vs_scan_clocks(
+    tmp_path: Path, monkeypatch
+):
+    """Last-fill stamp must not look like today's scan-marked book.
+
+    tradermonty #1252: a quieter older value is not the live clock.
+    Live Workspace spoke Updated 2026-12-19 beside scan marks from
+    2026-12-23T00:06:48Z.
+    """
+    monkeypatch.setattr(backend, "API_KEY", "")
+    data = tmp_path / "clocks"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100_000,
+                "cash": 50_000,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 5000.0},
+                "total_fees_paid": 0,
+                "last_updated": "2026-12-19T01:15:20.758299",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-23T00:06:48Z",
+                "recommendations": [
+                    {"symbol": "AAPL", "price": 4900.0, "score": 40}
+                ],
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    md = backend.portfolio_markdown().body.decode()
+    assert "**Ledger:** 2026-12-19T01:15:20.758299" in md
+    assert "**Scan:** 2026-12-23T00:06:48Z" in md
+    assert "**Updated:**" not in md
+    assert "**Holdings (scan marks):**" in md
+    # Missing scan_time must not reuse the last-fill stamp as the mark clock.
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "recommendations": [
+                    {"symbol": "AAPL", "price": 4900.0, "score": 40}
+                ]
+            }
+        )
+    )
+    missing = backend.portfolio_markdown().body.decode()
+    assert "**Ledger:** 2026-12-19T01:15:20.758299" in missing
+    assert "**Scan:** stamp missing" in missing
+    assert "**Scan:** 2026-12-19T01:15:20.758299" not in missing
+    # Bool scan_time cannot invent True as a live clock.
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": True,
+                "recommendations": [
+                    {"symbol": "AAPL", "price": 4900.0, "score": 40}
+                ],
+            }
+        )
+    )
+    bool_md = backend.portfolio_markdown().body.decode()
+    assert "**Scan:** stamp missing" in bool_md
+    assert "**Scan:** True" not in bool_md
+    # Cost-only book names the ledger stamp and does not invent a scan clock.
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    cost_md = backend.portfolio_markdown().body.decode()
+    assert "**Holdings (cost basis):**" in cost_md
+    assert "**Ledger:** 2026-12-19T01:15:20.758299" in cost_md
+    assert "**Scan:**" not in cost_md
+    assert "**Updated:**" not in cost_md
+    # Bool last_updated stays n/a.
+    doc = json.loads((data / "portfolio.json").read_text())
+    doc["last_updated"] = True
+    (data / "portfolio.json").write_text(json.dumps(doc))
+    bool_ledger = backend.portfolio_markdown().body.decode()
+    assert "**Ledger:** n/a" in bool_ledger
+    assert "**Ledger:** True" not in bool_ledger
+
+
 def test_portfolio_table_last_mv_uses_scan_marks_not_cost(
     tmp_path: Path, monkeypatch
 ):
@@ -1974,6 +2060,8 @@ def test_desk_ops_has_config_form(tmp_path: Path, monkeypatch):
     assert "not a calibrated market-top probability" in resp.text
     assert "ops shared" in resp.text
     assert "ops-ownership" in resp.text
+    assert "Ledger last fill" in resp.text
+    assert "Portfolio updated" not in resp.text
     cfg = client.get("/desk/api/config")
     assert cfg.status_code == 200
     assert cfg.json().get("ops_shared_ownership_bit") == "ops shared"

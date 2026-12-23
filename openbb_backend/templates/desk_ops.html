@@ -602,7 +602,7 @@
 
 <section class="block system" aria-labelledby="sys-h">
   <h2 id="sys-h">System</h2>
-  <p class="sysline">Portfolio updated {{ snap.portfolio_updated or "—" }} · commission {{ "%.2f"|format(snap.commission_rate_pct) }}%/side · min €{{ "%.2f"|format(snap.commission_min_eur) }} ({{ snap.fee_preset }})</p>
+  <p class="sysline">Ledger last fill {{ snap.portfolio_updated or "—" }} · commission {{ "%.2f"|format(snap.commission_rate_pct) }}%/side · min €{{ "%.2f"|format(snap.commission_min_eur) }} ({{ snap.fee_preset }})</p>
   <p class="sysline">Last full cycle {{ snap.last_full_cycle or "—" }} · {{ snap.scan_cycle_line }}</p>
   <p class="sysline">{{ snap.scan_coverage_line }} · {{ snap.scan_freshness.line if snap.scan_freshness and snap.scan_freshness.ready else ("latest scan " ~ (snap.scan_time or "—")) }}</p>
   {% if snap.watchdog %}

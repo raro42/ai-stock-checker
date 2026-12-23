@@ -361,6 +361,39 @@ def _widget_scan_marks() -> dict[str, float]:
     return _prices_from_scan(opp if isinstance(opp, dict) else {})
 
 
+def _widget_scan_clock() -> str:
+    """Shared scan ``scan_time`` for OpenBB portfolio widgets.
+
+    Last-fill ``last_updated`` is a ledger stamp, not the mark clock.
+    Bool/gap scan_time stays empty so ``True`` cannot invent a live print.
+    Mode A named books still read the host scan archive.
+    """
+    from openbb_backend.charts import _load_opportunities
+
+    opp, _pin = _load_opportunities(DATA_DIR)
+    if not isinstance(opp, dict):
+        return ""
+    raw = opp.get("scan_time")
+    if isinstance(raw, bool) or raw is None:
+        return ""
+    if not isinstance(raw, str):
+        return ""
+    return raw.strip()
+
+
+def _widget_ledger_clock(portfolio: object) -> str:
+    """Ledger last-fill stamp. Bool/gap stays ``n/a`` — never invent now."""
+    if not isinstance(portfolio, dict):
+        return "n/a"
+    raw = portfolio.get("last_updated")
+    if isinstance(raw, bool) or raw is None:
+        return "n/a"
+    if not isinstance(raw, str):
+        return "n/a"
+    text = raw.strip()
+    return text or "n/a"
+
+
 def _widget_holdings_markdown_line(
     *,
     marked_value: float,
@@ -1856,6 +1889,8 @@ def portfolio_markdown(
     while every open lot is cost-only. Holdings speak that same scan MV
     and keep fill cost named; a mixed book speaks marked/total so a
     partial sleeve cannot look like a complete live print.
+    Ledger speaks the last-fill stamp; Scan speaks the mark clock so a
+    19 Dec fill cannot look like today's scan-marked book.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -2009,6 +2044,13 @@ def portfolio_markdown(
         n_marked=n_marked,
         n_unmarked=n_unmarked,
     )
+    ledger_clock = _widget_ledger_clock(portfolio)
+    clocks_md = f"- **Ledger:** {ledger_clock}\n"
+    if any_marked:
+        scan_clock = _widget_scan_clock()
+        clocks_md += (
+            f"- **Scan:** {scan_clock}\n" if scan_clock else "- **Scan:** stamp missing\n"
+        )
     md = f"""# Paper Portfolio
 
 {book_line}- **Initial capital:** {initial_s}
@@ -2019,9 +2061,8 @@ def portfolio_markdown(
 {shards_line}- **Fees paid:** {fees_s}
 - **Realized P&L (sells):** {realized_s}
 - **Trades logged:** {trades_logged_s}
-{ai_md}{debate_md}- **Updated:** {portfolio.get("last_updated", "n/a")}
-
-> Approx equity and Holdings mark open lots at the latest scan sleeve prices (fill cost only when that scan has no print; cost stays named beside scan MV). A mixed book speaks marked/total so a partial sleeve cannot look complete. % vs start is n/a while every open lot is cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory); Debate speaks shared Ideas ring (``/health`` / opportunities peer — dead-LLM unavailable ownership; empty ring quiet).
+{ai_md}{debate_md}{clocks_md}
+> Approx equity and Holdings mark open lots at the latest scan sleeve prices (fill cost only when that scan has no print; cost stays named beside scan MV). A mixed book speaks marked/total so a partial sleeve cannot look complete. Ledger is the last-fill stamp; Scan is the mark clock when any lot is scan-marked (missing clock speaks stamp missing — last fill must not look like today's marks). % vs start is n/a while every open lot is cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory); Debate speaks shared Ideas ring (``/health`` / opportunities peer — dead-LLM unavailable ownership; empty ring quiet).
 """
     return PlainTextResponse(md)
 
