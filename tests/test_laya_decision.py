@@ -299,6 +299,9 @@ def test_watchdog_healthcheck_resolve_laya_cli() -> None:
     assert "check_laya" in watch
     assert "ai-stock-checker-laya-amvara8.service" in watch
     assert "ai-stock-checker-laya-amvara8.service" in keep
+    # Live amvara3 docker logs tail flag hung after Ollama/LAYA already OK.
+    assert "docker logs --tail 12" not in health
+    assert "docker logs --since 30m intelligent-trader" in health
 
 
 def test_laya_cli_reads_dotenv_when_shell_unset(

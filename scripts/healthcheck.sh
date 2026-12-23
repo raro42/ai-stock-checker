@@ -211,7 +211,9 @@ if [[ -f data/watchdog/status.txt ]]; then
 fi
 
 echo "--- intelligent-trader (last 12 lines) ---"
-docker logs --tail 12 intelligent-trader 2>&1 || true
+# The docker logs tail flag can hang on the json-file driver after Ollama/LAYA
+# already probed OK (GitHub #7). Watchdog already reads `--since`.
+docker logs --since 30m intelligent-trader 2>&1 | tail -n 12 || true
 
 if [[ "$fail" -ne 0 ]]; then
   echo "=== HEALTH FAIL ==="
