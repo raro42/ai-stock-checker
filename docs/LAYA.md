@@ -53,7 +53,9 @@ the LAYA HTTP client now use the first reachable bind, so a leftover
 stays on that host. Healthcheck, overnight watchdog, and keep-alive now
 resolve that same bind via `python3 -m stock_checker.laya_decision`.
 Watchdog used to stay quiet while a dead docker0 `:11435` tunnel
-fail-opened advisory. Advisory stays fail-open and is not a buy gate.
+fail-opened advisory. Those host probes fill missing `OLLAMA_HOST` /
+`LAYA_*` keys from repo `.env` so a custom URL is not skipped for
+loopback/docker0 defaults. Advisory stays fail-open and is not a buy gate.
 
 ## Are we using LAYA now? (GitHub #3)
 

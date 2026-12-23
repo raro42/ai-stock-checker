@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+import os
 import socket
 import urllib.error
 
+from pathlib import Path
+
 from stock_checker.ollama_endpoint import (
+    apply_missing_repo_dotenv,
     candidate_base_urls,
     classify_ollama_error,
     coerce_ollama_unreachable_bit,
     configured_ollama_base_url,
     format_ollama_unreachable_bit,
     healthcheck_ollama_down_line,
+    main as ollama_main,
     resolve_base_url,
     resolve_base_url_status,
     rewrite_unresolved_docker_internal,
@@ -222,3 +227,70 @@ def test_healthcheck_ollama_down_line() -> None:
         healthcheck_ollama_down_line(True)
         == "ollama unreachable · unknown — ollama serve / amvara8 tunnel"
     )
+
+
+def test_apply_missing_repo_dotenv_fills_blank_not_override(
+    tmp_path: Path, monkeypatch
+) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        'OLLAMA_HOST="http://ollama.example:11434"\n'
+        "FINNHUB_API_KEY=should-not-load\n",
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("OLLAMA_HOST", raising=False)
+    monkeypatch.delenv("FINNHUB_API_KEY", raising=False)
+    try:
+        apply_missing_repo_dotenv(("OLLAMA_HOST",), path=env_file)
+        assert os.environ["OLLAMA_HOST"] == "http://ollama.example:11434"
+        assert "FINNHUB_API_KEY" not in os.environ
+        monkeypatch.setenv("OLLAMA_HOST", "http://already-set:11434")
+        apply_missing_repo_dotenv(("OLLAMA_HOST",), path=env_file)
+        assert os.environ["OLLAMA_HOST"] == "http://already-set:11434"
+    finally:
+        os.environ.pop("OLLAMA_HOST", None)
+
+
+def test_ollama_cli_reads_custom_dotenv_host(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    """Host probes must honor a custom .env OLLAMA_HOST, not only docker0."""
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "OLLAMA_HOST=http://ollama.example:11434\n", encoding="utf-8"
+    )
+    monkeypatch.delenv("OLLAMA_HOST", raising=False)
+    monkeypatch.setattr(
+        "stock_checker.ollama_endpoint.repo_dotenv_path", lambda: env_file
+    )
+    seen: list[str] = []
+
+    def fake_status(base: str, *, timeout: float = 2.0):
+        seen.append(base)
+        if base.rstrip("/") == "http://ollama.example:11434":
+            return True, "ok"
+        return False, "connect"
+
+    monkeypatch.setattr(
+        "stock_checker.ollama_endpoint.probe_base_url_status", fake_status
+    )
+    try:
+        assert ollama_main() == 0
+        captured = capsys.readouterr()
+        assert captured.out.strip() == "http://ollama.example:11434"
+        assert seen[0] == "http://ollama.example:11434"
+    finally:
+        os.environ.pop("OLLAMA_HOST", None)
+
+
+def test_host_scripts_resolve_ollama_cli() -> None:
+    root = Path(__file__).resolve().parents[1]
+    for name in (
+        "healthcheck.sh",
+        "watchdog.sh",
+        "ensure_overnight_loops.sh",
+        "run_ollama_autoresearch_once.sh",
+        "run_clean_code_agent.sh",
+    ):
+        text = (root / "scripts" / name).read_text(encoding="utf-8")
+        assert "python3 -m stock_checker.ollama_endpoint" in text

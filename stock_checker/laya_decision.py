@@ -550,6 +550,11 @@ def main() -> int:
     """
     import sys
 
+    from stock_checker.ollama_endpoint import apply_missing_repo_dotenv
+
+    apply_missing_repo_dotenv(
+        ("LAYA_BASE_URL", "JEV_BASE_URL", "LAYA_ADVISORY", "LAYA_MODEL")
+    )
     if not laya_advisory_enabled():
         return 0
     base = resolve_laya_base_url()

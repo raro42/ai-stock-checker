@@ -68,7 +68,9 @@ Live amvara3 already has that tunnel up (2026-12-23); see
 [docs/history/laya_house_live_2026-12-23.md](docs/history/laya_house_live_2026-12-23.md).
 Compose keeps `OLLAMA_HOST=http://host.docker.internal:11434`. Host
 healthcheck/watchdog/autoresearch/sprint/clean-code resolve via
-`python3 -m stock_checker.ollama_endpoint` (loopback → docker0). CLI
+`python3 -m stock_checker.ollama_endpoint` (loopback → docker0). The
+probe fills a missing `OLLAMA_HOST` from repo `.env` so a custom URL is
+not skipped. CLI
 `--analyze` and monitor honor that same `OLLAMA_HOST` (they used to call
 closed `localhost:11434`). Host-network CLI and host `.env` probes rewrite
 unresolved `host.docker.internal` to docker0. Validate / CLI / monitor

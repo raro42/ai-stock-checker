@@ -17,6 +17,7 @@ import os
 import socket
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Iterable, Optional
 from urllib.parse import urlparse, urlunparse
 
@@ -30,6 +31,47 @@ OLLAMA_PROBE_OK = "ok"
 OLLAMA_PROBE_CODES = frozenset(
     {"ok", "connect", "timeout", "http", "auth", "not_found", "unknown"}
 )
+
+
+def repo_dotenv_path() -> Path:
+    """Repo ``.env`` beside ``stock_checker/`` — never a host-global file."""
+    return Path(__file__).resolve().parents[1] / ".env"
+
+
+def apply_missing_repo_dotenv(
+    keys: Iterable[str],
+    *,
+    path: Path | None = None,
+) -> None:
+    """Fill missing env keys from repo ``.env`` without overriding a set value.
+
+    Host healthcheck/watchdog used to probe loopback/docker0 while compose
+    already honored a custom ``OLLAMA_HOST`` from ``.env`` (GitHub #7).
+    Empty/whitespace env counts as missing. Only the named keys are read.
+    """
+    wanted = {str(key).strip() for key in keys if str(key).strip()}
+    if not wanted:
+        return
+    env_path = path if path is not None else repo_dotenv_path()
+    try:
+        text = env_path.read_text(encoding="utf-8")
+    except OSError:
+        return
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        if key not in wanted:
+            continue
+        if (os.getenv(key) or "").strip():
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+            value = value[1:-1].strip()
+        if value:
+            os.environ[key] = value
 
 
 def _normalize_base(raw: object) -> Optional[str]:
@@ -356,6 +398,7 @@ def main() -> int:
     """
     import sys
 
+    apply_missing_repo_dotenv(("OLLAMA_HOST",))
     base, code = resolve_base_url_status()
     if not base:
         bit = format_ollama_unreachable_bit(code) or "unreachable · unknown"

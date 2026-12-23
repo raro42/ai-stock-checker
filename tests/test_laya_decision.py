@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -237,6 +238,10 @@ def test_usable_laya_does_not_fallback_remote_url(monkeypatch) -> None:
 
 def test_laya_cli_prints_docker0_when_loopback_closed(monkeypatch, capsys) -> None:
     """Watchdog/healthcheck used to skip LAYA or curl a closed loopback."""
+    monkeypatch.setattr(
+        "stock_checker.ollama_endpoint.repo_dotenv_path",
+        lambda: Path("/no/such/.env"),
+    )
     monkeypatch.setenv("LAYA_BASE_URL", "http://127.0.0.1:11435")
     monkeypatch.setenv("LAYA_ADVISORY", "1")
     monkeypatch.delenv("JEV_BASE_URL", raising=False)
@@ -251,6 +256,10 @@ def test_laya_cli_prints_docker0_when_loopback_closed(monkeypatch, capsys) -> No
 
 
 def test_laya_cli_silent_when_advisory_off(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(
+        "stock_checker.ollama_endpoint.repo_dotenv_path",
+        lambda: Path("/no/such/.env"),
+    )
     monkeypatch.setenv("LAYA_BASE_URL", "http://127.0.0.1:11435")
     monkeypatch.setenv("LAYA_ADVISORY", "0")
     monkeypatch.delenv("JEV_BASE_URL", raising=False)
@@ -261,6 +270,10 @@ def test_laya_cli_silent_when_advisory_off(monkeypatch, capsys) -> None:
 
 
 def test_laya_cli_remote_down_does_not_print_docker0(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(
+        "stock_checker.ollama_endpoint.repo_dotenv_path",
+        lambda: Path("/no/such/.env"),
+    )
     monkeypatch.setenv("LAYA_BASE_URL", "https://api.typesafe.ai")
     monkeypatch.setenv("LAYA_ADVISORY", "1")
     monkeypatch.delenv("JEV_BASE_URL", raising=False)
@@ -286,6 +299,35 @@ def test_watchdog_healthcheck_resolve_laya_cli() -> None:
     assert "check_laya" in watch
     assert "ai-stock-checker-laya-amvara8.service" in watch
     assert "ai-stock-checker-laya-amvara8.service" in keep
+
+
+def test_laya_cli_reads_dotenv_when_shell_unset(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    """Bare host CLI used to stay silent while compose already opted in."""
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "LAYA_BASE_URL=http://127.0.0.1:11435\nLAYA_ADVISORY=1\n",
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("LAYA_BASE_URL", raising=False)
+    monkeypatch.delenv("JEV_BASE_URL", raising=False)
+    monkeypatch.delenv("LAYA_ADVISORY", raising=False)
+    monkeypatch.setattr(
+        "stock_checker.ollama_endpoint.repo_dotenv_path", lambda: env_file
+    )
+    monkeypatch.setattr(
+        "stock_checker.laya_decision.probe_laya_base_url",
+        lambda base, timeout=2.0: base.rstrip("/") == "http://172.17.0.1:11435",
+    )
+    try:
+        assert laya_main() == 0
+        captured = capsys.readouterr()
+        assert captured.out.strip() == "http://172.17.0.1:11435"
+        assert captured.err == ""
+    finally:
+        for key in ("LAYA_BASE_URL", "LAYA_ADVISORY", "LAYA_MODEL", "JEV_BASE_URL"):
+            os.environ.pop(key, None)
 
 
 def test_evaluate_advisory_off_when_url_set(monkeypatch) -> None:
