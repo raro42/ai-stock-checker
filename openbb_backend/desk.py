@@ -25820,7 +25820,9 @@ def build_promote_ab_glance(
     (``A fresh closes · last sell Nd``) and aging
     (``WINDOW_A_AGING_SELL_DAYS``) speak on the glance; stale
     (``WINDOW_A_MAX_SELL_STALE_DAYS``) blocks ready (staskh
-    confirm-against-latest-closed). When closed rounds exist and in-window
+    confirm-against-latest-closed). Knob drift ``B blocked`` still names
+    last-sell age so a protocol wait cannot hide a fresh or aging close.
+    When closed rounds exist and in-window
     fees exceed realized sell P&L, ``A fee drag {mild|heavy|severe|total} ·
     net −€N · fees N×`` warns (portfolio AI fee-burn + xang1234 severity
     bands; prefers fee-adjusted net € + fees÷realized multiple when known) —
@@ -28048,8 +28050,12 @@ def build_promote_ab_glance(
             tone = "warn"
             status = f"{a_stale_closes_bit} · keep Window A"
         elif window == "A" and b_block_bit:
+            # Knob drift waits B; last-sell age is a separate sample clock.
             tone = "warn"
-            status = b_block_bit
+            close_age = a_aging_closes_bit or a_fresh_closes_bit
+            status = (
+                f"{close_age} · {b_block_bit}" if close_age else b_block_bit
+            )
         elif window == "A" and a_aging_closes_bit and sample_known:
             # Aging warns but does not block ready for B (stale alone blocks).
             tone = "warn"

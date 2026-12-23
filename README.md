@@ -154,7 +154,7 @@ We do **not** claim live edge without evidence.
 
 **What actually trades:** the live paper book is **scanner + `exit_policy`** (anti-churn exits, Revolut-like fees). The overnight champion (`experiment_strategy.py`) is an optional **entry filter** when Ops promote is on — it does **not** own exits. Offline walk-forward `val_score` ≠ live expectancy.
 
-Promote: beat SPY on the **live-shaped** walk-forward blend before enabling the Ops promote filter; then measure fee-adjusted **promote-on vs promote-off** paper windows ([docs/PROMOTE_AB.md](docs/PROMOTE_AB.md)). Calm days unlock a process gate, not proof of edge. Window A meters and overnight `val_score` are **raw paper** — not Deflated Sharpe. Window A day count, last-sell age, close span, and sell-session days use the America/New_York date, not the host clock or UTC. Compose default-on waits for both.
+Promote: beat SPY on the **live-shaped** walk-forward blend before enabling the Ops promote filter; then measure fee-adjusted **promote-on vs promote-off** paper windows ([docs/PROMOTE_AB.md](docs/PROMOTE_AB.md)). Calm days unlock a process gate, not proof of edge. Window A meters and overnight `val_score` are **raw paper** — not Deflated Sharpe. Window A day count, last-sell age, close span, and sell-session days use the America/New_York date, not the host clock or UTC. A `B blocked` knob wait still names `A fresh closes · last sell Nd` / `A aging closes · last sell Nd`. Compose default-on waits for both.
 
 Paper fees model Revolut-style **monthly free order legs** (Standard 1 · Plus 3 · Ultra 10), then **0.25%/side · €1 min** (or Ops Ultra / spot-like). Crypto-specific fee schedules are **not** modeled.
 

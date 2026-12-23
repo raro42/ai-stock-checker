@@ -6652,6 +6652,50 @@ def test_promote_ab_glance_b_blocked_on_multi_role_drift() -> None:
     assert "ready for B" not in g["line"]
 
 
+def test_promote_ab_glance_b_blocked_still_speaks_close_freshness() -> None:
+    """Knob drift must not hide last-sell age (fresh/aging stay on the line)."""
+    runtime = {
+        "promote_experiment_strategy": False,
+        "max_positions": 5,
+        "min_hold_hours": 24,
+        "fee_preset": "revolut_standard",
+        "regime_gate": True,
+        "rs_gate": True,
+        "breadth_gate": True,
+        "ai_mode": "validate",
+        "ai_multi_role": False,
+        "scan_interval_min": 15,
+        "trade_interval_min": 5,
+    }
+    stats = {
+        "trades": 12,
+        "buys": 8,
+        "sells": 4,
+        "fees": 40.0,
+        "realized_pnl": 200.0,
+        "net_after_all_fees": 160.0,
+        "last_sell": "2026-09-11T15:00:00+00:00",
+    }
+    fresh = build_promote_ab_glance(
+        runtime, as_of=date(2026, 9, 14), open_positions=2, window_stats=stats
+    )
+    assert fresh["b_ready"] is False
+    assert "B blocked" in fresh["line"]
+    assert "multi-role off≠on" in fresh["line"]
+    assert "A fresh closes" in fresh["line"]
+    assert "last sell 1d" in fresh["line"]
+    assert "ready for B" not in fresh["line"]
+    # Friday sell → Thursday as-of is 4 weekday days (aging, not stale).
+    aging = build_promote_ab_glance(
+        runtime, as_of=date(2026, 9, 17), open_positions=2, window_stats=stats
+    )
+    assert aging["b_ready"] is False
+    assert "B blocked" in aging["line"]
+    assert "A aging closes" in aging["line"]
+    assert "last sell 4d" in aging["line"]
+    assert "ready for B" not in aging["line"]
+
+
 def test_promote_ab_glance_b_blocked_on_cadence_drift() -> None:
     g = build_promote_ab_glance(
         {
