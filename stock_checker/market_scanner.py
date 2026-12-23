@@ -411,6 +411,23 @@ def coerce_scan_price(value: object) -> Optional[float]:
     return float(value)
 
 
+def format_paper_scan_last(
+    value: object,
+    *,
+    width: int | None = None,
+    decimals: int = 2,
+) -> str:
+    """Paper scan last in euros. Bool/gap stays ``n/a`` — never ``True→€1``."""
+    px = coerce_scan_price(value)
+    if px is None:
+        if width is None:
+            return "n/a"
+        return f"{'n/a':>{int(width)}}"
+    if width is None:
+        return f"€{px:,.{int(decimals)}f}"
+    return f"€{px:>{int(width)},.{int(decimals)}f}"
+
+
 def coerce_signed_pct(value: object) -> Optional[float]:
     """Finite signed % (may be ≤0); never invent flat ``0.0`` / ``True→1.0``.
 
@@ -933,8 +950,7 @@ class MarketScanner:
             else:
                 emoji = "🚀" if ch > 10 else "🟢" if ch > 0 else "🔴"
                 ch_display = f"{ch:>8.2f}"
-            px = coerce_scan_price(crypto.get("price"))
-            px_display = f"${px:>12,.2f}" if px is not None else f"${'n/a':>12}"
+            px_display = format_paper_scan_last(crypto.get("price"), width=12)
             brk = crypto.get("breakout_score")
             brk_ok = _finite_signed(brk)
             breakout_emoji = (
@@ -1026,7 +1042,10 @@ class MarketScanner:
                 "tradeable": True,
             }
             out.append(row)
-            print(f"   {row['symbol']}: ${price:,.2f}  24h {chg:+.2f}%  score {score:.1f}")
+            print(
+                f"   {row['symbol']}: {format_paper_scan_last(price)}  "
+                f"24h {chg:+.2f}%  score {score:.1f}"
+            )
         self.persistence.track_scanned_symbols_batch(
             [r["symbol"] for r in out], "crypto"
         )
@@ -1317,8 +1336,11 @@ class MarketScanner:
             print(f"{'-'*70}")
             for b in breakouts:
                 emoji = '🔥' if b['strength'] == 'STRONG' else '⚡'
-                print(f"{emoji} {b['symbol']:<10} {b['sector']:<15} ${b['price']:>10.2f} "
-                      f"{b['pct_from_high']:>9.2f}% {b['strength']}")
+                print(
+                    f"{emoji} {b['symbol']:<10} {b['sector']:<15} "
+                    f"{format_paper_scan_last(b.get('price'), width=10)} "
+                    f"{b['pct_from_high']:>9.2f}% {b['strength']}"
+                )
         else:
             print("No breakouts detected in current scan")
 

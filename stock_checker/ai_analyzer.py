@@ -22,8 +22,9 @@ def _generic_stock_prompt(stock_data: dict) -> str:
     """Friend CLI / cloud analyzer prompt — refuse bool money bits.
 
     tradermonty #700/#655 + xang1234/portfolio AI: raw ``$True`` / ``True`` P/E
-    must not invent $1 marks after stock AI / LAYA / multi-role money bits already
-    refuse; this generic dump was still open.
+    must not invent €1 marks after stock AI / LAYA / multi-role money bits already
+    refuse; this generic dump was still open. Paper lasts stamp euros; Yahoo
+    market cap stays a dollar print.
     """
     symbol = stock_data.get("symbol", "Unknown")
     name = stock_data.get("name", "Unknown")
@@ -35,13 +36,18 @@ def _generic_stock_prompt(stock_data: dict) -> str:
     def _money_bit(raw: object) -> str:
         if not _valid_close(raw):
             return "n/a"
+        return f"€{float(raw):,.2f}"
+
+    def _cap_bit(raw: object) -> str:
+        if not _valid_close(raw):
+            return "n/a"
         return f"${float(raw):,.2f}"
 
     # Non-positive PE must not invent cheap valuation (parity with recommender).
     pe = coerce_pe(pe_ratio)
     pe_bit = f"{pe:.2f}" if pe is not None else "n/a"
     # Market cap is dollars (positive); bool/gap → n/a (never $True / $1).
-    cap_bit = _money_bit(market_cap)
+    cap_bit = _cap_bit(market_cap)
 
     return f"""Analyze the following stock information and provide insights:
 

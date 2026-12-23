@@ -12,6 +12,7 @@ from stock_checker.market_scanner import (
     breakout_from_high,
     coerce_scan_price,
     coerce_signed_pct,
+    format_paper_scan_last,
     crypto_macd_hist_display,
     crypto_rsi_display,
     day_range_pct,
@@ -32,6 +33,15 @@ def test_coerce_scan_price_refuses_invalid():
     assert coerce_scan_price(math.nan) is None
     assert coerce_scan_price(None) is None
     assert coerce_scan_price("12.5") is None
+
+
+def test_format_paper_scan_last_stamps_euros_not_dollars():
+    """Console lasts match the paper book. Bool/gap stays n/a, never €1."""
+    assert format_paper_scan_last(47263.70) == "€47,263.70"
+    assert format_paper_scan_last(1521.75, width=12) == "€    1,521.75"
+    assert format_paper_scan_last(True) == "n/a"
+    assert format_paper_scan_last(None, width=12) == "         n/a"
+    assert "$" not in format_paper_scan_last(47263.70)
 
 
 def test_coerce_signed_pct_refuses_invalid_and_keeps_signed():

@@ -19,8 +19,8 @@ def test_generic_stock_prompt_money_healthy():
             "pe_ratio": 25.5,
         }
     )
-    assert "Current Price: $110.50" in text
-    assert "Previous Close: $100.00" in text
+    assert "Current Price: €110.50" in text
+    assert "Previous Close: €100.00" in text
     assert "Market Cap: $2,500,000,000,000.00" in text
     assert "P/E Ratio: 25.50" in text
 
@@ -45,6 +45,7 @@ def test_generic_stock_prompt_money_refuse_bool():
     assert "P/E Ratio: True" not in text
     assert "P/E Ratio: 1.00" not in text
     assert "Current Price: $1" not in text
+    assert "Current Price: €1" not in text
 
 
 def test_generic_stock_prompt_pe_refuse_non_positive():

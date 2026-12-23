@@ -162,9 +162,9 @@ def test_multi_role_prompt_daily_pct_healthy():
         }
     )
     assert "Daily%: +10.00" in text
-    assert "Price: 110.00" in text
-    assert "PrevClose: 100.00" in text
-    assert "52w High/Low: 120.00 / 90.00" in text
+    assert "Price: €110.00" in text
+    assert "PrevClose: €100.00" in text
+    assert "52w High/Low: €120.00 / €90.00" in text
     assert "P/E: 25.50" in text
     assert "Volume: 1,500,000" in text
 

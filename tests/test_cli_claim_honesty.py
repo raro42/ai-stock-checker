@@ -22,7 +22,7 @@ def test_cli_fmt_helpers_refuse_none_bool():
     assert _fmt_signed_pct(-2.0) == "-2.00%"
     assert _fmt_signed_money(None) == "n/a"
     assert _fmt_signed_money(False) == "n/a"
-    assert _fmt_signed_money(-3.2) == "$-3.20"
+    assert _fmt_signed_money(-3.2) == "€-3.20"
     assert _fmt_volume(None) == "n/a"
     assert _fmt_volume(True) == "n/a"
     assert _fmt_volume(0) == "0"
@@ -98,6 +98,16 @@ def test_format_stock_info_pe_refuse_non_positive():
         }
     )
     assert "P/E Ratio:        18.5" in ok
+    priced = format_stock_info(
+        {
+            "name": "X",
+            "symbol": "X",
+            "current_price": 10.0,
+            "market_cap": 1_000_000_000,
+        }
+    )
+    assert "Current Price:    €10.00" in priced
+    assert "Market Cap:       $1,000,000,000" in priced
 
 
 def test_format_stock_info_dividend_refuse_negative_and_absurd():
@@ -182,7 +192,7 @@ def test_historical_summary_keeps_real_flat_zero(monkeypatch):
     assert summary["price_change_pct"] == 0.0
     text = format_historical_summary(out)
     assert "Avg Volume:       0" in text
-    assert "Price Change:     $+0.00" in text
+    assert "Price Change:     €+0.00" in text
     assert "Change %:         0.00%" in text
 
 

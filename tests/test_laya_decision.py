@@ -43,8 +43,8 @@ def test_build_state_includes_symbol() -> None:
     )
     assert "AAPL" in text
     assert "breakout" in text
-    assert "Price: 200.00" in text
-    assert "PrevClose: 198.00" in text
+    assert "Price: €200.00" in text
+    assert "PrevClose: €198.00" in text
     assert "Daily%: +1.01" in text
     assert "anti-churn" in text or "min hold" in text.lower() or "24h" in text
 
@@ -93,9 +93,9 @@ def test_build_state_money_pe_volume_refuse_bool() -> None:
             "volume": 2_500_000,
         }
     )
-    assert "Price: 150.00" in ok
-    assert "PrevClose: 148.00" in ok
-    assert "52w High/Low: 200.00 / 100.00" in ok
+    assert "Price: €150.00" in ok
+    assert "PrevClose: €148.00" in ok
+    assert "52w High/Low: €200.00 / €100.00" in ok
     assert "P/E: 22.50" in ok
     assert "Volume: 2,500,000" in ok
 

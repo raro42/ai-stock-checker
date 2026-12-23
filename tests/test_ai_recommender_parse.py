@@ -51,7 +51,7 @@ def test_trading_prompt_daily_change_refuses_missing_or_bool():
     )
     assert "Daily Change: n/a" in missing
     assert "52-Week Position: n/a" in missing
-    assert "Current Price: $100.00" in missing
+    assert "Current Price: €100.00" in missing
     assert "Previous Close: n/a" in missing
 
     bool_marks = rec._build_trading_prompt(
@@ -92,10 +92,10 @@ def test_trading_prompt_daily_change_refuses_missing_or_bool():
             "52_week_low": 80.0,
         }
     )
-    assert "Current Price: $110.00" in ok
-    assert "Previous Close: $100.00" in ok
-    assert "52-Week High: $120.00" in ok
-    assert "52-Week Low: $80.00" in ok
+    assert "Current Price: €110.00" in ok
+    assert "Previous Close: €100.00" in ok
+    assert "52-Week High: €120.00" in ok
+    assert "52-Week Low: €80.00" in ok
     assert "Daily Change: +10.00%" in ok
     assert "52-Week Position: 75.0% of range" in ok
 
@@ -112,8 +112,8 @@ def test_trading_prompt_heals_stale_52w_range_position():
             "52_week_low": 80.0,
         }
     )
-    assert "52-Week High: $130.00" in above
-    assert "52-Week Low: $80.00" in above
+    assert "52-Week High: €130.00" in above
+    assert "52-Week Low: €80.00" in above
     assert "52-Week Position: 100.0% of range" in above
     assert "125." not in above  # no invented >100%
 
@@ -126,8 +126,8 @@ def test_trading_prompt_heals_stale_52w_range_position():
             "52_week_low": 80.0,
         }
     )
-    assert "52-Week High: $120.00" in below
-    assert "52-Week Low: $70.00" in below
+    assert "52-Week High: €120.00" in below
+    assert "52-Week Low: €70.00" in below
     assert "52-Week Position: 0.0% of range" in below
 
 
@@ -207,6 +207,7 @@ def test_bitcoin_prompt_refuses_missing_or_bool():
     assert "52-Week Position: n/a" in bool_marks
     assert "+0.00" not in bool_marks
     assert "$1.00" not in bool_marks
+    assert "€1.00" not in bool_marks
 
     ok = rec._build_bitcoin_prompt(
         {
@@ -219,13 +220,13 @@ def test_bitcoin_prompt_refuses_missing_or_bool():
             "52_week_low": 40_000.0,
         }
     )
-    assert "Current Price: $50,000.00" in ok
+    assert "Current Price: €50,000.00" in ok
     assert "1-Day Change: +1.50%" in ok
     assert "7-Day Change: -2.00%" in ok
     assert "30-Day Change: +4.25%" in ok
     assert "30-Day Volatility: 3.50%" in ok
-    assert "52-Week High: $60,000.00" in ok
-    assert "52-Week Low: $40,000.00" in ok
+    assert "52-Week High: €60,000.00" in ok
+    assert "52-Week Low: €40,000.00" in ok
     assert "52-Week Position: 50.0% of range" in ok
 
     above = rec._build_bitcoin_prompt(
@@ -235,7 +236,7 @@ def test_bitcoin_prompt_refuses_missing_or_bool():
             "52_week_low": 40_000.0,
         }
     )
-    assert "52-Week High: $65,000.00" in above
+    assert "52-Week High: €65,000.00" in above
     assert "52-Week Position: 100.0% of range" in above
 
 

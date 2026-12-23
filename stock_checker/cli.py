@@ -26,10 +26,10 @@ def _fmt_signed_pct(raw: object) -> str:
 
 
 def _fmt_signed_money(raw: object) -> str:
-    """Finite signed $ delta or n/a — never invent $0.00 from None/bool."""
+    """Finite signed € delta or n/a — never invent €0.00 from None/bool."""
     if not _finite_signed(raw):
         return "n/a"
-    return f"${float(raw):+.2f}"
+    return f"€{float(raw):+.2f}"
 
 
 def _fmt_volume(raw: object) -> str:
@@ -40,10 +40,10 @@ def _fmt_volume(raw: object) -> str:
 
 
 def _fmt_price(raw: object) -> str:
-    """Positive mark or n/a — never invent $1 from True."""
+    """Positive paper mark or n/a — never invent €1 from True."""
     if not _valid_close(raw):
         return "n/a"
-    return f"${float(raw):,.2f}"
+    return f"€{float(raw):,.2f}"
 
 
 def _fmt_market_cap(raw: object) -> str:

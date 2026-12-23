@@ -169,12 +169,12 @@ class AIRecommender:
         pe_ratio = stock_data.get("pe_ratio")
         volume = stock_data.get("volume")
 
-        # Missing/bool/gap marks → n/a (never invent flat +0.00 / True→$1).
-        # Stock lines used to print raw `$True`; BTC prompt already used money bits.
+        # Missing/bool/gap marks → n/a (never invent flat +0.00 / True→€1).
+        # Paper lasts stamp euros, matching the desk and scan report.
         def _money_bit(raw: object) -> str:
             if not _valid_close(raw):
                 return "n/a"
-            return f"${float(raw):,.2f}"
+            return f"€{float(raw):,.2f}"
 
         daily = daily_pct_change(current_price, prev_close)
         daily_bit = f"{daily:+.2f}%" if daily is not None else "n/a"
@@ -187,8 +187,8 @@ class AIRecommender:
         healed = week_range_position(current_price, week_52_high, week_52_low)
         if healed is not None:
             _px, hi, lo, pct = healed
-            high_bit = f"${hi:,.2f}"
-            low_bit = f"${lo:,.2f}"
+            high_bit = f"€{hi:,.2f}"
+            low_bit = f"€{lo:,.2f}"
             range_bit = f"{pct:.1f}% of range"
 
         # Build prompt with conditional fields
@@ -428,7 +428,7 @@ class AIRecommender:
         week_52_high = btc_data.get("52_week_high")
         week_52_low = btc_data.get("52_week_low")
 
-        # Missing/bool/gap → n/a (never invent flat +0.00 / True→$1 / 0% vol).
+        # Missing/bool/gap → n/a (never invent flat +0.00 / True→€1 / 0% vol).
         def _pct_bit(raw: object) -> str:
             if not _finite_signed(raw):
                 return "n/a"
@@ -437,7 +437,7 @@ class AIRecommender:
         def _money_bit(raw: object) -> str:
             if not _valid_close(raw):
                 return "n/a"
-            return f"${float(raw):,.2f}"
+            return f"€{float(raw):,.2f}"
 
         def _vol_bit(raw: object) -> str:
             # Negative vol is unreadable — never prompt a calm −N% print.
@@ -452,8 +452,8 @@ class AIRecommender:
         healed = week_range_position(current_price, week_52_high, week_52_low)
         if healed is not None:
             _px, hi, lo, pct = healed
-            high_bit = f"${hi:,.2f}"
-            low_bit = f"${lo:,.2f}"
+            high_bit = f"€{hi:,.2f}"
+            low_bit = f"€{lo:,.2f}"
             range_bit = f"{pct:.1f}% of range"
 
         prompt = f"""You are a cryptocurrency trading advisor. Analyze Bitcoin and provide a recommendation.

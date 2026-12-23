@@ -197,12 +197,13 @@ def build_paper_entry_state(stock_data: dict[str, Any]) -> str:
     volume = stock_data.get("volume")
     strategy = stock_data.get("strategy") or stock_data.get("signal") or ""
 
-    # Missing/bool/gap → n/a (never invent flat +0.00 / True→$1 / True P/E).
+    # Missing/bool/gap → n/a (never invent flat +0.00 / True→€1 / True P/E).
     # Daily% already refused; raw Price/Prev/52w/PE/Volume lines were still open.
+    # Paper lasts stamp euros, matching the desk and scan report.
     def _money_bit(raw: object) -> str:
         if not _valid_close(raw):
             return "n/a"
-        return f"{float(raw):,.2f}"
+        return f"€{float(raw):,.2f}"
 
     daily = daily_pct_change(price, prev)
     daily_bit = f"{daily:+.2f}" if daily is not None else "n/a"

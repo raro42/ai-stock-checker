@@ -92,7 +92,7 @@ class ContinuousMonitor:
         print(f"\n{'='*80}")
         print(f"[{timestamp}] {action_display} {symbol} | Confidence: {confidence} | Score: {int(score):+d}")
         print(f"{'='*80}")
-        print(f"Price: ${price}")
+        print(f"Price: €{price}")
         print(f"\nReasons:")
         for reason in reasons:
             print(f"  • {reason}")
@@ -195,7 +195,7 @@ class ContinuousMonitor:
                     else:
                         direction = "🔴"
 
-                    print(f"{i}. {direction} {symbol:<8} ${price:<10.2f} {change_pct:+.2f}%")
+                    print(f"{i}. {direction} {symbol:<8} €{price:<10.2f} {change_pct:+.2f}%")
 
                 print(f"{'='*80}\n")
                 sys.stdout.flush()
