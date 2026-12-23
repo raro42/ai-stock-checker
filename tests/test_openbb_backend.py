@@ -1085,6 +1085,7 @@ def test_opportunities_markdown_refuses_invalid_score(tmp_path: Path, monkeypatc
     assert "score=n/a" in md
     assert "score=True" not in md
     assert "score=1" not in md  # True must not invent 1
+    assert "€1" not in md
 
 
 def test_opportunities_markdown_zero_result_quiet_incomplete_and_other_sleeves(
@@ -1503,8 +1504,80 @@ def test_desk_snapshot_refuses_invalid_opportunity_price_score(
     msft = next(s for s in snap["stock_breakouts"] if s["symbol"] == "MSFT")
     assert aapl["price"] is None
     assert msft["price"] == 400.0
+    assert eth_rec["price"] == 3000.0
+    assert aapl_rec["price"] is None
     # Book scan Score map reuses `_coerce_desk_score` (bool ETH rec / BTC False
     # cannot invent True→1.0); strip stays on book_risk, not snapshot top-level.
+
+
+def test_ranked_recs_speak_scan_last_from_sleeve(tmp_path: Path, monkeypatch):
+    """Ranked recs must name the scan last the sleeves already printed.
+
+    Live Overview / Screener / Ideas rec rows omitted price while crypto
+    leaders already showed BTC/ETH lasts. An omitted rec price backfills
+    from the same scan's sleeve. A bool rec price stays n/a and does not
+    invent €1 or borrow a quieter sibling last.
+    """
+    data = tmp_path
+    _seed_portfolio(data)
+    arch = data / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-23T09:54:04Z",
+                "recommendations": [
+                    {
+                        "rank": 1,
+                        "symbol": "ETH-USD",
+                        "asset_class": "crypto",
+                        "strategy": "momentum",
+                        "score": 18.0,
+                        "reasoning": "omitted last",
+                    },
+                    {
+                        "rank": 2,
+                        "symbol": "BTC-USD",
+                        "asset_class": "crypto",
+                        "strategy": "momentum",
+                        "score": 19.0,
+                        "price": True,
+                        "reasoning": "bool last",
+                    },
+                    {
+                        "rank": 3,
+                        "symbol": "SXR8.DE",
+                        "asset_class": "etf",
+                        "strategy": "fund",
+                        "score": 28.0,
+                        "price": 741.02,
+                        "reasoning": "stamped last",
+                    },
+                ],
+                "crypto_leaders": [
+                    {"symbol": "ETH-USD", "price": 1520.28, "score": 18},
+                    {"symbol": "BTC-USD", "price": 47157.69, "score": 19},
+                ],
+                "listed_funds": [
+                    {"symbol": "SXR8.DE", "price": 700.0, "score": 28},
+                ],
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    snap = load_desk_snapshot(data, live_marks=False, price_fetcher=lambda _s: {})
+    by_sym = {r["symbol"]: r for r in snap["recommendations"]}
+    assert by_sym["ETH-USD"]["price"] == 1520.28
+    assert by_sym["BTC-USD"]["price"] is None
+    assert by_sym["SXR8.DE"]["price"] == 741.02
+    monkeypatch.setattr(backend, "API_KEY", "")
+    md = backend.opportunities_markdown().body.decode()
+    assert "- **ETH-USD** (crypto) score=18 · €1520.28 — omitted last" in md
+    assert "- **BTC-USD** (crypto) score=19 · n/a — bool last" in md
+    assert "- **SXR8.DE** (etf) score=28 · €741.02 — stamped last" in md
+    # Sibling crypto leaders still name the scan last; the rec must not borrow it.
+    assert "€47157.7" in md
+    assert "score=19 · €1" not in md
 
 
 def test_prices_from_scan_skips_bool_and_nan():

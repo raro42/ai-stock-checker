@@ -501,6 +501,7 @@
       <span class="rank">#{{ r.rank }}</span>
       {{ ticker(r.symbol, r.name) }}
       <span class="meta">{{ r.asset_class }} · {% if r.score is none %}n/a score{% else %}score {{ "%.1f"|format(r.score) }}{% endif %}</span>
+      <span class="amt">{% if r.price is none %}n/a{% else %}€{{ "{:,.4g}".format(r.price) }}{% endif %}</span>
       <span class="why">{{ r.reasoning }}</span>
     </li>
     {% endfor %}

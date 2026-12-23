@@ -1420,16 +1420,21 @@ class MarketScanner:
             lines.append(f"{'='*80}")
             lines.append("TOP RECOMMENDATIONS (Ranked by Opportunity Score)")
             lines.append(f"{'='*80}")
-            lines.append(f"{'Rank':<6} {'Symbol':<12} {'Type':<10} {'Strategy':<12} {'Score':<10} {'Reasoning'}")
+            lines.append(
+                f"{'Rank':<6} {'Symbol':<12} {'Type':<10} {'Strategy':<12} "
+                f"{'Score':<10} {'Price':<12} {'Reasoning'}"
+            )
             lines.append(f"{'-'*80}")
             
             for rec in results['recommendations']:
                 # tradermonty #700/#655: never invent flat 0 for missing score.
                 sc = coerce_score(rec.get("score"))
                 score_bit = f"{sc:>8.1f}" if sc is not None else f"{'n/a':>8}"
+                px = coerce_scan_price(rec.get("price"))
+                price_bit = f"${px:>10,.2f}" if px is not None else f"{'n/a':>11}"
                 lines.append(
                     f"{rec['rank']:<6} {rec['symbol']:<12} {rec['asset_class']:<10} "
-                    f"{rec['strategy']:<12} {score_bit}  {rec['reasoning']}"
+                    f"{rec['strategy']:<12} {score_bit}  {price_bit}  {rec['reasoning']}"
                 )
             lines.append("")
         
@@ -1785,6 +1790,7 @@ class MarketScanner:
                 'asset_class': 'crypto',
                 'strategy': 'momentum',
                 'score': _crypto_readable_score(crypto),
+                'price': coerce_scan_price(crypto.get('price')),
                 'change_24h': crypto.get('change_24h'),
                 'reasoning': f"+{crypto['change_24h']:.2f}% 24h momentum, {crypto['volatility']:.1f}% volatility"
             })
@@ -1809,6 +1815,7 @@ class MarketScanner:
                 'strategy': 'breakout',
                 # Map [-5, 0] near-high into ~[35, 40] so sort slots aren't crypto-only.
                 'score': STOCK_BREAKOUT_SCORE_BASE + pct,
+                'price': coerce_scan_price(stock.get('price')),
                 'pct_from_high': pct,
                 'change_24h': stock.get('daily_change_pct'),
                 'reasoning': reasoning,
@@ -1828,6 +1835,7 @@ class MarketScanner:
                 "asset_class": fund.get("asset_class") or "fund",
                 "strategy": "fund",
                 "score": fund.get("score"),
+                "price": coerce_scan_price(fund.get("price")),
                 "pct_from_high": fund.get("pct_from_high"),
                 "change_24h": fund.get("daily_change_pct"),
                 "reasoning": fund.get("reasoning") or "listed fund",

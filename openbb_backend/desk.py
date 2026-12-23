@@ -53056,6 +53056,54 @@ def _coerce_desk_mark(value: object) -> Optional[float]:
     return float(value)  # type: ignore[arg-type]
 
 
+def _scan_sleeve_price_map(*sleeves: object) -> dict[str, float]:
+    """Readable scan lasts from sibling sleeves, keyed by upper symbol.
+
+    Ranked rec rows historically omitted ``price`` while crypto / breakout /
+    fund sleeves already stamped the same scan print. First readable last
+    wins so a later duplicate cannot overwrite.
+    """
+    out: dict[str, float] = {}
+    for rows in sleeves:
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            sym = str(row.get("symbol") or "").strip().upper()
+            px = _coerce_desk_mark(row.get("price"))
+            if not sym or px is None or sym in out:
+                continue
+            out[sym] = px
+    return out
+
+
+def _rec_display_price(
+    row: Mapping[str, Any], sleeve_prices: Mapping[str, float]
+) -> Optional[float]:
+    """Scan last for a ranked rec: stamped price, else sibling sleeve print.
+
+    A bool rec price stays ``n/a`` (``True→€1`` refuse) and does not borrow
+    a quieter sleeve last over a damaged stamp. An omitted rec price may
+    reuse the same scan's sleeve last so ranked recs cannot hide a print
+    the leaders / breakouts / funds lists already named.
+    """
+    if "price" in row:
+        raw = row.get("price")
+        if isinstance(raw, bool):
+            return None
+        px = _coerce_desk_mark(raw)
+        if px is not None:
+            return px
+        # Stamped junk / zero stays n/a — do not borrow a sibling last.
+        if raw is not None and raw != "":
+            return None
+    sym = str(row.get("symbol") or "").strip().upper()
+    if not sym:
+        return None
+    return _coerce_desk_mark(sleeve_prices.get(sym))
+
+
 def _coerce_desk_cash(value: object) -> Optional[float]:
     """Cash / initial / fees: finite ≥0, never bool (``True→€1`` invent)."""
     from stock_checker.technical_indicators import _finite_signed
@@ -53930,6 +53978,9 @@ def load_desk_snapshot(
         for r in postmortems_raw
     ]
 
+    sleeve_prices = _scan_sleeve_price_map(
+        crypto_raw_all, stock_raw_all, fund_raw_all
+    )
     recs = []
     for r in recs_raw:
         sym = r.get("symbol")
@@ -53941,6 +53992,7 @@ def load_desk_snapshot(
                 "asset_class": r.get("asset_class"),
                 "strategy": r.get("strategy"),
                 "score": _coerce_desk_score(r.get("score")),
+                "price": _rec_display_price(r, sleeve_prices),
                 "reasoning": r.get("reasoning") or "",
                 "risk_note": r.get("risk_note") or "",
                 "risk_rr": r.get("risk_rr"),

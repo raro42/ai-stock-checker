@@ -14,6 +14,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Overview / Screener / Ideas ranked recommendations speak the scan last. Live rec rows omitted price while crypto leaders, breakouts, and listed funds already printed the same scan marks. Older archives backfill from that scan's sibling sleeve. A bool rec price stays `n/a` and does not invent `€1`.
 - OpenBB `/portfolio_table` and `/trades_table` prepend the desk LAYA glance when advisory is on. Live Workspace holdings and fills named Debate only when unavailable and hid house `advisory on` while `/health` and markdown already spoke the LAYA strip. Off stays quiet on the tables; markdown still names no URL. LAYA uses the latest scan clock. A bool scan clock does not invent a cash clash.
 - OpenBB `/health`, `/portfolio_markdown`, and `/opportunities_markdown` speak the desk LAYA glance. Live Workspace named Debate and hid house `advisory on` while Overview already showed the LAYA strip. Off still speaks `off · no LAYA/JEV URL`. LAYA uses the latest scan clock, same as Debate. A missing or bool scan clock does not invent a cash clash.
 - OpenBB `/health`, `/portfolio_markdown`, and `/opportunities_markdown` Debate follow the latest scan clock, same as desk Ideas. Live Workspace said `clash · soft stale` while Overview already said `clash · debate fresh · cash aging` because health built the glance without `scan_time`. A missing or bool scan clock does not invent a cash clash.

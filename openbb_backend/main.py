@@ -29,6 +29,8 @@ from openbb_backend.charts import load_chart_payload
 from openbb_backend.desk import (
     _coerce_desk_cash,
     _coerce_desk_score,
+    _rec_display_price,
+    _scan_sleeve_price_map,
     _coerce_opportunity_strip_limit,
     _fill_commission,
     _fill_signed,
@@ -2340,15 +2342,19 @@ def _opportunity_markdown_zero_result(data: object) -> str:
     return bit
 
 
-def _opportunity_markdown_row(row: object) -> str | None:
+def _opportunity_markdown_row(
+    row: object, sleeve_prices: dict[str, float] | None = None
+) -> str | None:
     """One markdown bullet; bool/gap score → ``n/a`` (never ``True→1``)."""
     if not isinstance(row, dict):
         return None
     score = _coerce_desk_score(row.get("score"))
     score_s = f"{score:g}" if score is not None else "n/a"
+    px = _rec_display_price(row, sleeve_prices or {})
+    price_s = f"€{px:g}" if px is not None else "n/a"
     return (
         f"- **{row.get('symbol')}** ({row.get('asset_class')}) "
-        f"score={score_s} — {row.get('reasoning')}"
+        f"score={score_s} · {price_s} — {row.get('reasoning')}"
     )
 
 
@@ -2549,6 +2555,11 @@ def _opportunities_markdown_body(
             "",
         ]
         shown = 0
+        sleeve_prices = _scan_sleeve_price_map(
+            data.get("crypto_leaders"),
+            data.get("stock_breakouts"),
+            data.get("listed_funds"),
+        )
         for key, _label in _OPPORTUNITY_MARKDOWN_SLEEVES:
             rows = data.get(key)
             if not isinstance(rows, list):
@@ -2556,7 +2567,7 @@ def _opportunities_markdown_body(
             for row in rows:
                 if shown >= recs_cap:
                     break
-                bullet = _opportunity_markdown_row(row)
+                bullet = _opportunity_markdown_row(row, sleeve_prices)
                 if bullet is None:
                     continue
                 lines.append(bullet)
