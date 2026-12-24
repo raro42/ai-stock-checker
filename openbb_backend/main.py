@@ -274,6 +274,19 @@ def _format_px(value: Any) -> str:
 templates.env.filters["px"] = _format_px
 
 
+def _format_signed_pct(value: Any) -> str:
+    """Desk 24h percent — extra digits when one decimal would print ``0.0``."""
+    from stock_checker.risk_halts import format_ascii_signed_pct
+    from stock_checker.technical_indicators import _finite_signed
+
+    if value is None or isinstance(value, bool) or not _finite_signed(value):
+        return "n/a"
+    return format_ascii_signed_pct(float(value))
+
+
+templates.env.filters["signed_pct"] = _format_signed_pct
+
+
 def _desk_href(path: str, account_id: str = "") -> str:
     """Jinja: keep Mode A ?account= on footer/glance desk links."""
     from stock_checker.paper_accounts import desk_account_href

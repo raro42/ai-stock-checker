@@ -531,7 +531,7 @@
       <span class="meta">n/a 24h · {% if c.score is none %}n/a score{% else %}score {{ "%.0f"|format(c.score) }}{% endif %}</span>
       {% else %}
       <span class="meta {% if c.change_24h >= 0 %}up{% else %}down{% endif %}">
-        {{ "%+.1f"|format(c.change_24h) }}% 24h · {% if c.score is none %}n/a score{% else %}score {{ "%.0f"|format(c.score) }}{% endif %}
+        {{ c.change_24h|signed_pct }} 24h · {% if c.score is none %}n/a score{% else %}score {{ "%.0f"|format(c.score) }}{% endif %}
       </span>
       {% endif %}
       <span class="amt">{% if c.price is none %}n/a{% else %}€{{ c.price|px }}{% endif %}</span>

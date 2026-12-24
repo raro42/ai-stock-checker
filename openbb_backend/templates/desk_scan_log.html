@@ -436,7 +436,7 @@
     {% for f in listed_funds %}
     <li>
       {{ ticker(f.symbol, f.name) }}
-      <span class="meta">{% if f.theme_label %}{{ f.theme_label }}{% elif f.asset_class %}{{ f.asset_class }}{% else %}fund{% endif %} · {% if f.pct_from_high is none %}n/a from high{% else %}{{ "%.1f"|format(f.pct_from_high) }}% from high{% endif %}{% if f.daily_change_pct is not none %} · <span class="{% if f.daily_change_pct >= 0 %}up{% else %}down{% endif %}">{{ "%+.1f"|format(f.daily_change_pct) }}% 24h</span>{% endif %}</span>
+      <span class="meta">{% if f.theme_label %}{{ f.theme_label }}{% elif f.asset_class %}{{ f.asset_class }}{% else %}fund{% endif %} · {% if f.pct_from_high is none %}n/a from high{% else %}{{ "%.1f"|format(f.pct_from_high) }}% from high{% endif %}{% if f.daily_change_pct is not none %} · <span class="{% if f.daily_change_pct >= 0 %}up{% else %}down{% endif %}">{{ f.daily_change_pct|signed_pct }} 24h</span>{% endif %}</span>
       <span class="amt">{% if f.price is none %}n/a{% else %}€{{ "{:,.2f}".format(f.price) }}{% endif %}</span>
     </li>
     {% endfor %}

@@ -1431,6 +1431,66 @@ def test_coerce_desk_signed_pct_refuses_invalid():
     assert _coerce_desk_signed_pct("1.2") is None
 
 
+def test_desk_signed_pct_filter_keeps_tiny_nonzero():
+    """Live 4GLD ``-0.037%`` must not print as a flat ``-0.0%`` 24h."""
+    fmt = backend.templates.env.filters["signed_pct"]
+    assert fmt(-0.036985668053635) == "-0.04%"
+    assert fmt(0.006) == "+0.01%"
+    assert fmt(0.0) == "+0.0%"
+    assert fmt(2.5) == "+2.5%"
+    assert fmt(True) == "n/a"
+    assert fmt(None) == "n/a"
+
+
+def test_desk_fund_and_crypto_24h_keep_tiny_nonzero(
+    tmp_path: Path, monkeypatch
+):
+    """Scan report already named 4GLD ``-0.04%`` while Ideas printed ``-0.0%``."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-24T22:46:40Z",
+                "crypto_leaders": [
+                    {
+                        "symbol": "BTC-USD",
+                        "price": 48898.27,
+                        "change_24h": 0.037,
+                        "score": 17,
+                    }
+                ],
+                "listed_funds": [
+                    {
+                        "symbol": "4GLD.DE",
+                        "price": 108.11,
+                        "daily_change_pct": -0.036985668053635,
+                        "pct_from_high": -27.5,
+                        "theme": "gold",
+                    }
+                ],
+                "recommendations": [],
+                "stock_breakouts": [],
+            }
+        )
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        assert "+0.04% 24h" in html
+        assert "+0.0% 24h" not in html
+    for path in ("/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        assert "-0.04% 24h" in html
+        assert "-0.0% 24h" not in html
+
+
 def test_desk_opportunities_signed_pct_refuse_invalid(
     tmp_path: Path, monkeypatch
 ):

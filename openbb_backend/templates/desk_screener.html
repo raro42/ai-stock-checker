@@ -448,7 +448,7 @@
         <span class="meta">n/a 24h · {% if c.score is none %}n/a score{% else %}score {{ "%.0f"|format(c.score) }}{% endif %}</span>
         {% else %}
         <span class="meta {% if c.change_24h >= 0 %}up{% else %}down{% endif %}">
-          {{ "%+.1f"|format(c.change_24h) }}% 24h · {% if c.score is none %}n/a score{% else %}score {{ "%.0f"|format(c.score) }}{% endif %}
+          {{ c.change_24h|signed_pct }} 24h · {% if c.score is none %}n/a score{% else %}score {{ "%.0f"|format(c.score) }}{% endif %}
         </span>
         {% endif %}
         {% if c.risk_note %}<span class="meta risk">{{ c.risk_note }}</span>{% endif %}
@@ -494,7 +494,7 @@
     {% for f in snap.listed_funds %}
     <li>
       {{ ticker(f.symbol, f.name) }}
-      <span class="meta">{% if f.theme_label %}{{ f.theme_label }}{% elif f.asset_class %}{{ f.asset_class }}{% else %}fund{% endif %} · {% if f.pct_from_high is none %}n/a from high{% else %}{{ "%.1f"|format(f.pct_from_high) }}% from high{% endif %}{% if f.daily_change_pct is not none %} · <span class="{% if f.daily_change_pct >= 0 %}up{% else %}down{% endif %}">{{ "%+.1f"|format(f.daily_change_pct) }}% 24h</span>{% endif %}</span>
+      <span class="meta">{% if f.theme_label %}{{ f.theme_label }}{% elif f.asset_class %}{{ f.asset_class }}{% else %}fund{% endif %} · {% if f.pct_from_high is none %}n/a from high{% else %}{{ "%.1f"|format(f.pct_from_high) }}% from high{% endif %}{% if f.daily_change_pct is not none %} · <span class="{% if f.daily_change_pct >= 0 %}up{% else %}down{% endif %}">{{ f.daily_change_pct|signed_pct }} 24h</span>{% endif %}</span>
       {% if f.risk_note %}<span class="meta risk">{{ f.risk_note }}</span>{% endif %}
       <span class="amt">{% if f.price is none %}n/a{% else %}€{{ "{:,.2f}".format(f.price) }}{% endif %}</span>
     </li>
