@@ -13,6 +13,8 @@ from openbb_backend.desk import (
     _coerce_postmortem_line_chars,
     build_postmortem_glance,
     build_scan_log_postmortem_glance,
+    load_desk_snapshot,
+    postmortem_sell_session_ny,
     postmortem_skip_reason_lead,
     postmortem_skip_reason_lead_size,
     postmortem_skip_reason_lean,
@@ -92,6 +94,89 @@ def test_postmortem_glance_names_ny_session_when_utc_rolled() -> None:
     assert "12 closed" in g["line"]
     assert len(g["line"]) <= POSTMORTEM_LINE_CHARS
     assert "…" not in g["line"]
+
+
+def test_postmortem_sell_session_ny_names_utc_roll() -> None:
+    """A 01:08 UTC Saturday-looking fill is still Friday evening in New York."""
+    assert postmortem_sell_session_ny("2026-12-19 01:08:18") == "2026-12-18"
+    assert postmortem_sell_session_ny("2026-07-21 12:00:00") == ""
+    assert postmortem_sell_session_ny(True) == ""
+    assert postmortem_sell_session_ny(None) == ""
+
+
+def test_book_closed_round_names_ny_session_when_utc_rolled(tmp_path) -> None:
+    """Book when-quiet kept Saturday UTC after last-exit named NY Friday."""
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 50000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 2,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-19T01:08:18",
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-12-16 21:37:09",
+                "type": "BUY",
+                "symbol": "BTC-USD",
+                "quantity": 0.1,
+                "price": 45000,
+                "commission": 1,
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "timestamp": "2026-12-19 01:08:18",
+                "type": "SELL",
+                "symbol": "BTC-USD",
+                "quantity": 0.1,
+                "price": 47250,
+                "commission": 1,
+                "profit_loss": 223.0,
+                "profit_loss_pct": 5.0,
+                "exit_reason": "rotation",
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "timestamp": "2026-07-21 12:00:00",
+                "type": "BUY",
+                "symbol": "AAPL",
+                "quantity": 1,
+                "price": 100,
+                "commission": 1,
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "timestamp": "2026-07-22 12:00:00",
+                "type": "SELL",
+                "symbol": "AAPL",
+                "quantity": 1,
+                "price": 108,
+                "commission": 1,
+                "profit_loss": 7.0,
+                "profit_loss_pct": 7.0,
+                "exit_reason": "tp",
+            }
+        )
+        + "\n"
+    )
+    snap = load_desk_snapshot(
+        tmp_path, live_marks=False, price_fetcher=lambda _s: {}
+    )
+    by_sym = {r["symbol"]: r for r in snap["postmortems"]}
+    assert by_sym["BTC-USD"]["sell_session_ny"] == "2026-12-18"
+    assert by_sym["AAPL"]["sell_session_ny"] == ""
 
 
 def test_postmortem_glance_loser_with_count() -> None:

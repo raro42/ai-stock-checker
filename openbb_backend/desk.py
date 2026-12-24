@@ -46554,7 +46554,7 @@ def _postmortem_sold_day(raw: object) -> str:
     """Ledger sell date ``YYYY-MM-DD``, or empty when bool/gap/unparseable.
 
     xang1234 name the basis: True must not invent ``sold True``. The stamp is
-    the Book ``when-quiet`` UTC date, not Window A NY weekday last-sell age.
+    the Book ledger UTC date, not Window A NY weekday last-sell age.
     """
     if isinstance(raw, bool) or raw is None:
         return ""
@@ -46591,6 +46591,21 @@ def _postmortem_session_day(raw: object) -> str:
     if dt is None:
         return ""
     return us_session_date(now=dt).isoformat()
+
+
+def postmortem_sell_session_ny(sell_at: object) -> str:
+    """NY session date when it disagrees with the ledger UTC sell date.
+
+    Book ``when-quiet`` keeps the UTC stamp. When that stamp is still the
+    prior America/New_York evening, name ``NY 2026-12-18`` so last-exit and
+    Window A span cannot look like a different close. Same-day US fills stay
+    quiet. True must not invent ``NY True``.
+    """
+    sold_day = _postmortem_sold_day(sell_at)
+    session_day = _postmortem_session_day(sell_at)
+    if sold_day and session_day and session_day != sold_day:
+        return session_day
+    return ""
 
 
 def build_postmortem_glance(
@@ -54207,6 +54222,7 @@ def load_desk_snapshot(
         {
             **r,
             "name": display_name(str(r.get("symbol") or ""), names),
+            "sell_session_ny": postmortem_sell_session_ny(r.get("sell_at")),
         }
         for r in postmortems_raw
     ]

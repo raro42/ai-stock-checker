@@ -744,7 +744,7 @@
       <p class="post-exit why">
         <span class="label">Out</span>
         {{ r.exit_note or r.exit_reason or '—' }}
-        <span class="when-quiet">{% if r.buy_at %}{{ r.buy_at }} → {% endif %}{{ r.sell_at }}</span>
+        <span class="when-quiet">{% if r.buy_at %}{{ r.buy_at }} → {% endif %}{{ r.sell_at }}{% if r.sell_session_ny %} · NY {{ r.sell_session_ny }}{% endif %}</span>
       </p>
     </li>
     {% endfor %}
