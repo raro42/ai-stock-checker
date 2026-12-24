@@ -287,9 +287,10 @@ def build_book_learn_summary(
             "this paper window."
         )
     lessons.append(
-        "Five slots at about 10% cash cannot match a fully invested "
-        "listed-fund sleeve. Adding to a held name still hits the 30% cap "
-        "and pays fees."
+        "Five slots at 10% of remaining cash leave about 59% idle. A 30% "
+        "cap on one name cannot park that cash; held listed funds together "
+        "can still have room. Parking cash today pays a buy fee and does "
+        "not reprint past fund gains."
     )
     if cash_pct is not None:
         lessons.append(
@@ -417,7 +418,8 @@ def build_laya_ledger_lesson(summary: Mapping[str, Any] | None) -> str:
     text = (
         "Ledger lesson (paper, not a gate): "
         + " · ".join(bits)
-        + ". YTD fund ≠ paper start. Prefer HOLD on weak chase after fees."
+        + ". YTD ≠ paper start. 10% cash sizer. "
+        "Prefer HOLD on weak chase after fees."
     )
     return _clip(text, LAYA_LESSON_CHARS)
 

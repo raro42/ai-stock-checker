@@ -1681,7 +1681,7 @@ class IntelligentTrader:
                         f"(tight implied stop)"
                     )
 
-                # Calculate investment amount (position_size % of portfolio)
+                # Live new-trade sizer: position_size % of remaining cash.
                 investment_amount = (
                     self.portfolio.cash * self._position_size_frac() * size_mult
                 )

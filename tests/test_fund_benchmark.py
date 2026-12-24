@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 from stock_checker.fees import calc_commission
-from stock_checker.fund_benchmark import fee_aware_buy_hold_mark
+from stock_checker.fund_benchmark import (
+    fee_aware_buy_hold_mark,
+    held_fund_cap_room,
+    park_idle_cash_in_held_funds,
+    sequential_cash_sizer,
+)
 
 
 def test_fee_aware_buy_hold_marks_open_lot() -> None:
@@ -30,3 +35,38 @@ def test_fee_aware_buy_hold_flat_loses_the_buy_fee() -> None:
     assert row is not None
     assert row["mark"] < 100_000.0
     assert row["ret_pct"] < 0
+
+
+def test_five_cash_sizer_slots_leave_most_cash_idle() -> None:
+    row = sequential_cash_sizer(100_000.0)
+    assert row is not None
+    assert row["slots"] == 5
+    assert row["cash_pct"] > 58.0
+    assert row["cash_pct"] < 60.0
+    assert sequential_cash_sizer(True) is None
+    assert sequential_cash_sizer(100_000.0, slots=True) is None
+    assert sequential_cash_sizer(100_000.0, frac=True) is None
+
+
+def test_held_funds_together_can_park_idle_cash() -> None:
+    marks = {
+        "VWCE.DE": 9_297.19,
+        "SXR8.DE": 8_408.66,
+        "SPY": 8_430.14,
+        "4GLD.DE": 6_541.03,
+        "ETH-USD": 6_727.08,
+    }
+    room = held_fund_cap_room(marks, 100_482.81)
+    assert room is not None
+    assert room["fund_n"] == 4
+    assert "ETH-USD" not in room["funds"]
+    assert room["max_one_room"] < 61_078.71
+    assert room["room"] > 61_078.71
+    parked = park_idle_cash_in_held_funds(marks, 61_078.71, 100_482.81)
+    assert parked is not None
+    assert parked["one_name_fits"] is False
+    assert parked["held_funds_fit"] is True
+    assert parked["buy_fees"] > 0
+    assert parked["cash_left"] < 1.0
+    assert park_idle_cash_in_held_funds(marks, True, 100_482.81) is None
+    assert held_fund_cap_room(marks, True) is None

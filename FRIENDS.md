@@ -58,6 +58,8 @@ Paper desk UI: shared [https://stock.zeitfenster.de/desk](https://stock.zeitfens
 ```bash
 # Portfolio / fee summary (host). Also prints Learn leftover after fees, cash idle, and win/loss closes.
 python3 scripts/summarize_trades.py --trades data/trades.jsonl
+# Listed-fund paper-start vs YTD, plus leftover cash after the 10% sizer.
+python3 scripts/benchmark_listed_funds.py
 
 # Fresh start (€10k) — use when startup warns about fee burn
 python3 scripts/reset_paper_portfolio.py --capital 10000

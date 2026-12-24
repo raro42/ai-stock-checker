@@ -70,7 +70,8 @@ is not a buy gate.
 **Ledger lesson (GitHub #9).** Advisory state now includes a compact
 paper-ledger lesson: win/loss closes, crypto vs stock close P&L, tagged
 stop damage, cash share, and the worst close. The lesson also says a
-listed-fund YTD print is not the paper-start window. That is prompt
+listed-fund YTD print is not the paper-start window, and that the live
+10% remaining-cash sizer leaves most of a full book idle. That is prompt
 context from measured fills, not a model-weight fine-tune and not a buy
 gate. Harm-intent / catalog fine-tunes stay unused.
 
