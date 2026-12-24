@@ -46601,8 +46601,9 @@ def postmortem_sell_session_ny(sell_at: object) -> str:
 
     Book ``when-quiet`` and Recent fills keep the UTC stamp. When that stamp
     is still the prior America/New_York evening, name ``NY 2026-12-18`` so
-    last-exit and Window A span cannot look like a different close. Same-day
-    US fills stay quiet. True must not invent ``NY True``.
+    last-exit, closed-round buy clocks, and Window A span cannot look like a
+    different session. Same-day US fills stay quiet. True must not invent
+    ``NY True``. Empty unmatched buy stamps stay silent.
     """
     sold_day = _postmortem_sold_day(sell_at)
     session_day = _postmortem_session_day(sell_at)
@@ -54225,6 +54226,7 @@ def load_desk_snapshot(
         {
             **r,
             "name": display_name(str(r.get("symbol") or ""), names),
+            "buy_session_ny": postmortem_sell_session_ny(r.get("buy_at")),
             "sell_session_ny": postmortem_sell_session_ny(r.get("sell_at")),
         }
         for r in postmortems_raw

@@ -190,6 +190,91 @@ def test_book_closed_round_names_ny_session_when_utc_rolled(tmp_path) -> None:
     assert btc_sell["timestamp"] == "2026-12-19 01:08:18"
     assert btc_sell["session_ny"] == "2026-12-18"
     assert aapl_buy["session_ny"] == ""
+    assert by_sym["BTC-USD"]["buy_session_ny"] == ""
+    assert by_sym["AAPL"]["buy_session_ny"] == ""
+
+
+def test_book_closed_round_names_ny_buy_session_when_utc_rolled(tmp_path) -> None:
+    """Book fill already named NY on a rolled buy; the round kept UTC only."""
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 50000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 2,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-16 15:04:54",
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-12-10 02:19:20",
+                "type": "BUY",
+                "symbol": "SPY",
+                "quantity": 1,
+                "price": 100,
+                "commission": 1,
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "timestamp": "2026-12-16 15:04:54",
+                "type": "SELL",
+                "symbol": "SPY",
+                "quantity": 1,
+                "price": 108,
+                "commission": 1,
+                "profit_loss": 7.0,
+                "profit_loss_pct": 7.0,
+                "exit_reason": "tp",
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "timestamp": "2026-07-21 12:00:00",
+                "type": "BUY",
+                "symbol": "AAPL",
+                "quantity": 1,
+                "price": 100,
+                "commission": 1,
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "timestamp": "2026-07-22 12:00:00",
+                "type": "SELL",
+                "symbol": "AAPL",
+                "quantity": 1,
+                "price": 108,
+                "commission": 1,
+                "profit_loss": 7.0,
+                "profit_loss_pct": 7.0,
+                "exit_reason": "tp",
+            }
+        )
+        + "\n"
+    )
+    snap = load_desk_snapshot(
+        tmp_path, live_marks=False, price_fetcher=lambda _s: {}
+    )
+    by_sym = {r["symbol"]: r for r in snap["postmortems"]}
+    assert by_sym["SPY"]["buy_at"] == "2026-12-10 02:19:20"
+    assert by_sym["SPY"]["buy_session_ny"] == "2026-12-09"
+    assert by_sym["SPY"]["sell_session_ny"] == ""
+    assert by_sym["AAPL"]["buy_session_ny"] == ""
+    spy_buy = next(
+        r
+        for r in snap["recent_trades"]
+        if r["symbol"] == "SPY" and r["type"] == "BUY"
+    )
+    assert spy_buy["session_ny"] == "2026-12-09"
 
 
 def test_postmortem_glance_loser_with_count() -> None:
