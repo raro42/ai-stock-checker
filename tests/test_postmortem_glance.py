@@ -63,6 +63,8 @@ def test_postmortem_glance_winner() -> None:
     assert "sold 2026-07-21" in g["line"]
     assert "NY " not in g["line"]
     assert "+8.1%" in g["line"]
+    assert "€" not in g["line"]
+    assert g["profit_loss"] is None
     assert g["lean"] == ""
     assert g["lean_meta"] == "quiet"
 
@@ -94,7 +96,9 @@ def test_postmortem_glance_dollar_sign_beats_rounded_zero_pct() -> None:
     )
     assert g["ready"] is True
     assert g["tone"] == "down"
+    assert "€-0.20" in g["line"]
     assert "+0.0%" in g["line"]
+    assert g["profit_loss"] == -0.2
     flat = build_postmortem_glance(
         [
             {
@@ -108,7 +112,24 @@ def test_postmortem_glance_dollar_sign_beats_rounded_zero_pct() -> None:
         ]
     )
     assert flat["tone"] == "flat"
+    assert "€+0.00" in flat["line"]
     assert "+0.0%" in flat["line"]
+    invent = build_postmortem_glance(
+        [
+            {
+                "symbol": "SPY",
+                "exit_reason": "trim",
+                "held": "2.0d",
+                "sell_at": "2026-07-21 12:00:00",
+                "profit_loss": True,
+                "profit_loss_pct": 8.1,
+            }
+        ]
+    )
+    assert invent["tone"] == "up"
+    assert "€+1.00" not in invent["line"]
+    assert "+8.1%" in invent["line"]
+    assert invent["profit_loss"] is None
 
 
 def test_postmortem_glance_names_ny_session_when_utc_rolled() -> None:
@@ -120,6 +141,7 @@ def test_postmortem_glance_names_ny_session_when_utc_rolled() -> None:
                 "exit_reason": "rotation",
                 "held": "2.1d",
                 "sell_at": "2026-12-19 01:08:18",
+                "profit_loss": 340.2520130872145,
                 "profit_loss_pct": 5.0,
             }
         ]
@@ -137,6 +159,8 @@ def test_postmortem_glance_names_ny_session_when_utc_rolled() -> None:
     assert g["ready"] is True
     assert "sold 2026-12-19" in g["line"]
     assert "NY 2026-12-18" in g["line"]
+    assert "€+340.25" in g["line"]
+    assert "+5.0%" in g["line"]
     assert "12 closed" in g["line"]
     assert len(g["line"]) <= POSTMORTEM_LINE_CHARS
     assert "…" not in g["line"]

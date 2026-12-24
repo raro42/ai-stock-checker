@@ -19,6 +19,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Last-exit glance names euro P&L beside percent when dollars are readable. Live Overview said `+5.0%` while Book already named `€+340.25` on the BTC rotation. A small loss whose percent rounded to `+0.0%` now prints `€-0.20` beside that percent. A bool P&L stays unread and does not invent `€+1.00`. Percent stays the fallback when dollars are missing. Not a buy gate.
 - Last-exit tone follows euro P&L: only a close above zero is a win. A small loss whose percent rounded to `+0.0%` is down, and a breakeven close is flat. Book closed rounds and Recent fills use the same rule. Percent is the fallback when dollars are missing. Not a buy gate.
 - Ops `Ledger last fill` and OpenBB `/portfolio_markdown` `Ledger:` name the America/New_York session date when it differs from the last-fill UTC stamp. Live Book last-exit and Recent fills already said `NY 2026-12-18` while Ops still printed `2026-12-19T01:15:20`. A same-day US fill stays quiet. A bool stamp stays `n/a` and does not invent `NY True`. Not a buy gate.
 - Book closed-round buy clocks name the America/New_York session date when it differs from the ledger UTC buy stamp. Live Recent fills already said `2026-12-10 02:19:20 · NY 2026-12-09` while the closed round still printed `2026-12-10 02:19:20`. A same-day US fill stays quiet. A bool or empty buy stamp stays silent and does not invent `NY True`. Not a buy gate.

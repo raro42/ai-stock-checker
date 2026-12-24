@@ -167,6 +167,7 @@ def test_portfolio_endpoints_direct(tmp_path: Path, monkeypatch):
     assert "Paper Portfolio" in md
     assert "**Last exit:**" in md
     assert "Last exit · AAPL" in md
+    assert "€+10.00" in md
     assert "sold 2026-07-28" in md
     assert "**Learn:**" in md
     assert "leftover" in md
@@ -184,6 +185,7 @@ def test_portfolio_endpoints_direct(tmp_path: Path, monkeypatch):
     assert "leftover" in h0["learn"]
     assert h0["last_exit_ready"] is True
     assert "Last exit · AAPL" in h0["last_exit"]
+    assert "€+10.00" in h0["last_exit"]
     assert "sold 2026-07-28" in h0["last_exit"]
     from starlette.testclient import TestClient
 

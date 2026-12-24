@@ -46518,8 +46518,9 @@ def postmortem_unmatched_lean_meta(lean: str, *, warn: bool = False) -> str:
 
 
 # Postmortem glance line ceiling — bare ``line[:95]+…`` lied when bool
-# (next-buy / min-hold-lock clip peers).
-POSTMORTEM_LINE_CHARS = 96
+# (next-buy / min-hold-lock clip peers). 112 keeps Book euro P&L beside
+# percent on the live BTC last-exit without clipping ``12 closed``.
+POSTMORTEM_LINE_CHARS = 112
 
 
 def _coerce_postmortem_line_chars(
@@ -46661,13 +46662,15 @@ def build_postmortem_glance(
     speaks ``held 2.1d`` so a Book ``held`` print cannot look like Window A
     last-sell age. The glance also names the ledger sell date (``sold
     2026-12-19``) so hold duration cannot look like recency beside Window A
-    ``last sell 4d``.     When that UTC ledger date is still the prior
+    ``last sell 4d``. When that UTC ledger date is still the prior
     America/New_York session, the glance also names ``NY 2026-12-18`` so
     Window A span ``→2026-12-18`` cannot look like a different close. A bool
     hold or sell stamp stays silent. Tone follows euro P&L: only a close
     above zero is a win. A rounded ``+0.0%`` is not a win when dollars are
-    down or flat. Percent is the fallback when dollars are missing. Not a
-    gate.
+    down or flat. The line names euros beside percent when dollars are
+    readable, matching Book closed rounds. Percent is the fallback when
+    dollars are missing. A bool P&L stays unread and does not invent
+    ``€+1.00``. Not a gate.
     No MAE/MFE without a price path. Orphan SELLs (no open BUY lot) speak
     ``N unmatched · skipped`` without inventing P&L — tradermonty #689
     historical-only legacy-short postmortems. When unmatched already spoke,
@@ -46780,6 +46783,7 @@ def build_postmortem_glance(
         "vs_matched_delta_lead_size_quieter_pct": None,
         "symbol": "",
         "exit_reason": "",
+        "profit_loss": None,
         "profit_loss_pct": None,
         "accounting": "",
     }
@@ -47086,6 +47090,10 @@ def build_postmortem_glance(
             bits.append(f"sold {sold_day}")
         if ny_bit:
             bits.append(ny_bit)
+        # Book closed rounds already name euros. A rounded +0.0% beside a
+        # euro loss is not the sibling print. Bool dollars stay unread.
+        if pnl_f is not None:
+            bits.append(f"€{pnl_f:+,.2f}")
         if pnl_pct_f is not None:
             bits.append(f"{pnl_pct_f:+.1f}%")
         # tradermonty #1279: only positive P&L is a win. Dollars own the
@@ -47187,6 +47195,7 @@ def build_postmortem_glance(
         ),
         "symbol": sym,
         "exit_reason": exit_reason,
+        "profit_loss": pnl_f,
         "profit_loss_pct": pnl_pct_f,
         "accounting": "skipped" if latest_unmatched else "",
     }
