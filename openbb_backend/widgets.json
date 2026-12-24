@@ -19,7 +19,7 @@
   },
   "portfolio_table": {
     "name": "Paper Holdings",
-    "description": "Current paper holdings with average buy price, scan last, and market value (optional Mode A account). LAYA advisory-on speaks as a sentinel row.",
+    "description": "Current paper holdings with average buy price, scan last, and market value (optional Mode A account). LAYA advisory-on and leftover-after-fees Learn speak as sentinel rows.",
     "category": "AI Stock Checker",
     "type": "table",
     "endpoint": "portfolio_table",
@@ -37,7 +37,7 @@
   },
   "trades_table": {
     "name": "Recent Paper Trades",
-    "description": "Latest paper trades including fees and realized P&L (optional Mode A account). LAYA advisory-on speaks as a sentinel row.",
+    "description": "Latest paper trades including fees and realized P&L (optional Mode A account). LAYA advisory-on and leftover-after-fees Learn speak as sentinel rows.",
     "category": "AI Stock Checker",
     "type": "table",
     "endpoint": "trades_table",

@@ -674,24 +674,30 @@ def _widget_laya_health(data_dir: Path) -> dict[str, Any]:
     }
 
 
-def _widget_learn_line(
+def _widget_learn_glance(
     *, account: object = "", data_dir: Path | None = None
-) -> str:
-    """Desk Learn glance line for OpenBB markdown.
+) -> dict[str, Any]:
+    """Desk Learn glance for OpenBB markdown, tables, and ``/health``.
 
-    Overview / Charts already name leftover after fees. A calm
-    ``/portfolio_markdown`` or ``/opportunities_markdown`` must not hide
-    that lesson. Mode A uses the named ledger on portfolio markdown;
-    opportunities stay on the shared host book. Scan marks stay on the
-    shared archive. Display only.
+    Overview / Charts already name leftover after fees. Mode A uses the
+    named ledger on portfolio widgets; opportunities stay on the shared
+    host book. Scan marks stay on the shared archive. Missing or damaged
+    ledgers stay quiet. Display only.
     """
     from stock_checker.book_learn import build_book_learn_from_open_book
     from stock_checker.paper_accounts import ledger_dir
     from openbb_backend.charts import _load_opportunities
     from openbb_backend.desk import _prices_from_scan
 
+    quiet = {
+        "ready": False,
+        "line": "",
+        "tone": "",
+    }
     root = data_dir if data_dir is not None else DATA_DIR
     aid = _normalize_widget_account(account)
+    if root == DATA_DIR and _widget_unusable_ledger_label(aid):
+        return quiet
     ledger = ledger_dir(root, aid)
     portfolio = _load_json(ledger / "portfolio.json", {})
     if not isinstance(portfolio, dict):
@@ -709,8 +715,57 @@ def _widget_learn_line(
         marks=_prices_from_scan(opp if isinstance(opp, dict) else {}),
     )
     if not glance.get("ready"):
+        return quiet
+    return glance
+
+
+def _widget_learn_line(
+    *, account: object = "", data_dir: Path | None = None
+) -> str:
+    """Desk Learn glance line for OpenBB markdown, tables, and ``/health``."""
+    glance = _widget_learn_glance(account=account, data_dir=data_dir)
+    if not glance.get("ready"):
         return ""
     return str(glance.get("line") or "").strip()
+
+
+def _widget_learn_health(account: object = "") -> dict[str, Any]:
+    """Desk Learn glance for ``/health`` (markdown / table peer).
+
+    ``ok: true`` must not hide leftover after fees that Overview already
+    named. Empty books stay quiet. Mode A uses that ledger. Display only.
+    """
+    glance = _widget_learn_glance(account=account)
+    if not glance.get("ready"):
+        return {"learn": "", "learn_tone": "", "learn_ready": False}
+    return {
+        "learn": str(glance.get("line") or "").strip(),
+        "learn_tone": str(glance.get("tone") or ""),
+        "learn_ready": True,
+    }
+
+
+def _widget_learn_sentinel_label(account: object = "") -> str | None:
+    """Holdings/fills Learn sentinel. Empty books stay quiet."""
+    line = _widget_learn_line(account=account)
+    if not line:
+        return None
+    return f"Learn · {line}"
+
+
+def _with_table_learn_row(
+    out: List[Dict], *, row_fn, account: object = ""
+) -> List[Dict]:
+    """Speak leftover after fees on a holdings/fills table.
+
+    Markdown already names ``Learn:``. A calm Workspace table must not
+    hide that lesson. Honesty sentinels (thin shards, skipped lots, LAYA)
+    still prepend after this row so they stay first. Display only.
+    """
+    label = _widget_learn_sentinel_label(account)
+    if not label:
+        return out
+    return [row_fn(label), *out]
 
 
 def _widget_laya_label(
@@ -1880,7 +1935,11 @@ def portfolio_table(
     not fork AI memory. Also prepend the desk LAYA glance when advisory
     is on (``/health`` / markdown ``LAYA:`` peer) so a calm holdings
     table cannot hide house advisory-on behind Debate-only AI; off stays
-    quiet on the table. tradermonty short-income + portfolio AI: also
+    quiet on the table. Also speak leftover after fees as a ``Learn ·``
+    sentinel (``/portfolio_markdown`` / Overview peer) so a calm holdings
+    table cannot hide the lesson markdown already named. Empty books stay
+    quiet. Honesty sentinels still sit above Learn. tradermonty
+    short-income + portfolio AI: also
     prepend ``realized · thin · K unreadable · …`` when some sell P&Ls are
     unreadable (markdown Realized peer) so a calm holdings table cannot
     hide incomplete close evidence. Bool/gap lots still wipe as
@@ -1952,6 +2011,9 @@ def portfolio_table(
     for row in rows:
         row.pop("marked", None)
     out = list(rows)
+    out = _with_table_learn_row(
+        out, row_fn=_widget_portfolio_sentinel_row, account=aid
+    )
     skip_label = _widget_holdings_skipped_label(
         count_skipped_holdings(holdings, avg),
         len(rows),
@@ -2233,6 +2295,10 @@ def trades_table(
     Also prepend the desk LAYA glance when advisory is on (``/health``
     / markdown ``LAYA:`` peer) so a calm fills table cannot hide house
     advisory-on; off stays quiet on the table.
+    Also speak leftover after fees as a ``Learn ·`` sentinel
+    (``/portfolio_markdown`` peer) so a calm fills table cannot hide
+    the lesson markdown already named. Empty books stay quiet.
+    Honesty sentinels still sit above Learn.
     tradermonty short-income + portfolio AI: also prepend
     ``realized · thin · K unreadable · …`` when some sell P&Ls are
     unreadable (markdown Realized / holdings-table peer) so a calm fills
@@ -2274,6 +2340,9 @@ def trades_table(
             }
         )
     out = list(rows)
+    out = _with_table_learn_row(
+        out, row_fn=_widget_trades_sentinel_row, account=aid
+    )
     thin_label = _widget_trades_thin_label(aid)
     if thin_label:
         out = [_widget_trades_sentinel_row(thin_label), *out]
@@ -2888,6 +2957,9 @@ def health(account: str = Query(default="")):
     named. Off still speaks ``off · no LAYA/JEV URL``. LAYA uses the
     latest scan clock; a missing or bool scan clock does not invent a
     cash clash.
+    Also speaks leftover after fees (``learn`` / ``learn_tone``) so
+    ``ok: true`` cannot hide the Overview lesson markdown already named.
+    Empty books stay quiet. Mode A uses that ledger.
     Also speaks realized close-evidence status (``realized_status`` /
     ``realized`` + unreadable share cascade) so ``ok: true`` cannot hide
     incomplete sell P&Ls that Overview / markdown / table sentinels
@@ -3010,6 +3082,9 @@ def health(account: str = Query(default="")):
     # Workspace liveness cannot hide incomplete close evidence after
     # markdown / table sentinels already spoke (Mode A ledger-aware).
     out.update(_widget_realized_health(aid))
+    # Portfolio AI: leftover after fees on /health so Workspace liveness
+    # cannot hide the Overview lesson markdown already named.
+    out.update(_widget_learn_health(aid))
     if aid:
         out["account"] = aid
     return out
