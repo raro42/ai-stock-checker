@@ -46550,6 +46550,25 @@ def _clip_postmortem_line(text: object, n: object = None) -> str:
     return s[: ceiling - 1] + "…"
 
 
+def _postmortem_sold_day(raw: object) -> str:
+    """Ledger sell date ``YYYY-MM-DD``, or empty when bool/gap/unparseable.
+
+    xang1234 name the basis: True must not invent ``sold True``. The stamp is
+    the Book ``when-quiet`` UTC date, not Window A NY weekday last-sell age.
+    """
+    if isinstance(raw, bool) or raw is None:
+        return ""
+    if isinstance(raw, datetime):
+        dt = raw if raw.tzinfo is not None else raw.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc).strftime("%Y-%m-%d")
+    if isinstance(raw, date):
+        return raw.isoformat()
+    parsed = _parse_book_ts(raw)
+    if parsed is None:
+        return ""
+    return parsed.strftime("%Y-%m-%d")
+
+
 def build_postmortem_glance(
     postmortems: list[dict[str, Any]] | None,
     *,
@@ -46561,7 +46580,9 @@ def build_postmortem_glance(
     Book keeps the full FIFO postmortem list. Other screens get the newest exit
     so friends see recent paper memory before chasing scan adds. Hold duration
     speaks ``held 2.1d`` so a Book ``held`` print cannot look like Window A
-    last-sell age. A bool hold stays silent. Not a gate.
+    last-sell age. The glance also names the ledger sell date (``sold
+    2026-12-19``) so hold duration cannot look like recency beside Window A
+    ``last sell 4d``. A bool hold or sell stamp stays silent. Not a gate.
     No MAE/MFE without a price path. Orphan SELLs (no open BUY lot) speak
     ``N unmatched · skipped`` without inventing P&L — tradermonty #689
     historical-only legacy-short postmortems. When unmatched already spoke,
@@ -46943,6 +46964,7 @@ def build_postmortem_glance(
         held = ""
     else:
         held = str(held_raw).strip()
+    sold_day = _postmortem_sold_day(latest.get("sell_at"))
     latest_unmatched = is_unmatched_postmortem(latest)
     latest_unobserved = is_unobserved_postmortem(latest)
     # tradermonty #700/#655 + xang1234: refuse bool — True→+1% invents last-exit.
@@ -46952,6 +46974,8 @@ def build_postmortem_glance(
         # tradermonty #714 unobserved prices ≠ orphan unmatched sells.
         lead = "Unobserved" if latest_unobserved else "Unmatched"
         bits = [f"{lead} · {sym}", "skipped"]
+        if sold_day:
+            bits.append(f"sold {sold_day}")
         tone = "warn"
     else:
         bits = [f"Last exit · {sym}"]
@@ -46961,6 +46985,8 @@ def build_postmortem_glance(
             bits.append(
                 held if held.lower().startswith("held ") else f"held {held}"
             )
+        if sold_day:
+            bits.append(f"sold {sold_day}")
         if pnl_pct_f is not None:
             bits.append(f"{pnl_pct_f:+.1f}%")
         if pnl_pct_f is None:

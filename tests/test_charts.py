@@ -1793,6 +1793,7 @@ def test_chart_payload_postmortem_glance(tmp_path: Path, monkeypatch):
     assert "Last exit · AAPL" in glance["line"]
     assert "take_profit" in glance["line"]
     assert "held " in glance["line"]
+    assert "sold 2026-07-21" in glance["line"]
     assert "+8.0%" in glance["line"]
 
 

@@ -44,6 +44,7 @@ def test_postmortem_glance_winner() -> None:
                 "symbol": "AAPL",
                 "exit_reason": "take_profit",
                 "held": "1.2d",
+                "sell_at": "2026-07-21 12:00:00",
                 "profit_loss_pct": 8.1,
             }
         ]
@@ -55,6 +56,7 @@ def test_postmortem_glance_winner() -> None:
     assert "Last exit · AAPL" in g["line"]
     assert "take_profit" in g["line"]
     assert "held 1.2d" in g["line"]
+    assert "sold 2026-07-21" in g["line"]
     assert "+8.1%" in g["line"]
     assert g["lean"] == ""
     assert g["lean_meta"] == "quiet"
@@ -98,6 +100,25 @@ def test_postmortem_glance_bool_held_does_not_invent_hold() -> None:
     assert "True" not in g["line"]
     assert "held" not in g["line"]
     assert "+8.1%" in g["line"]
+
+
+def test_postmortem_glance_bool_sell_at_does_not_invent_sold() -> None:
+    """True must not stamp sold True beside Book sell date / Window A age."""
+    g = build_postmortem_glance(
+        [
+            {
+                "symbol": "AAPL",
+                "exit_reason": "take_profit",
+                "held": "1.2d",
+                "sell_at": True,
+                "profit_loss_pct": 8.1,
+            }
+        ]
+    )
+    assert g["ready"] is True
+    assert "sold" not in g["line"]
+    assert "True" not in g["line"]
+    assert "held 1.2d" in g["line"]
 
 
 def test_postmortem_glance_line_cap() -> None:
@@ -1142,13 +1163,15 @@ def test_scan_log_postmortem_uses_that_scan_clock_not_live_last_exit(tmp_path) -
     assert "ETH-USD" in str(day.get("line") or "")
     assert "BTC-USD" not in str(day.get("line") or "")
     assert "sl" in str(day.get("line") or "")
+    assert "sold 2026-12-16" in str(day.get("line") or "")
+    assert "sold 2026-12-19" not in str(day.get("line") or "")
 
 
 def test_scan_log_postmortem_keeps_live_glance_on_today(tmp_path) -> None:
     live = {
         "ready": True,
         "tone": "up",
-        "line": "Last exit · BTC-USD · rotation · 2.1d · +5.0% · 12 closed",
+        "line": "Last exit · BTC-USD · rotation · held 2.1d · sold 2026-12-19 · +5.0% · 12 closed",
         "symbol": "BTC-USD",
     }
     got = build_scan_log_postmortem_glance(
