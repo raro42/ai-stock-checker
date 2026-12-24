@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+from openbb_backend.desk import build_scan_log_book_learn_glance
 from stock_checker.book_learn import build_book_learn_glance, build_book_learn_summary
 
 
@@ -143,3 +148,200 @@ def test_book_learn_bool_cash_does_not_invent_idle() -> None:
     assert s["cash_pct"] is None
     assert "cash " not in s["line"]
     assert "Idle cash" not in s["lessons"]
+
+
+def _write_dec16_learn_book(root: Path) -> None:
+    rows = [
+        {
+            "timestamp": "2026-12-16 15:04:54",
+            "type": "BUY",
+            "symbol": "SPY",
+            "quantity": 1.0,
+            "price": 100.0,
+            "commission": 10.0,
+            "cash_remaining": 9890.0,
+        },
+        {
+            "timestamp": "2026-12-19 01:08:18",
+            "type": "SELL",
+            "symbol": "SPY",
+            "quantity": 1.0,
+            "price": 150.0,
+            "commission": 10.0,
+            "profit_loss": 40.0,
+            "cash_remaining": 10030.0,
+        },
+    ]
+    (root / "trades.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+    (root / "portfolio.json").write_text(
+        json.dumps({"initial_cash": 10000.0, "cash": 10030.0, "holdings": {}}),
+        encoding="utf-8",
+    )
+
+
+def test_scan_log_learn_uses_that_scan_fills_not_live(tmp_path: Path) -> None:
+    """A 16 Dec archive must not inherit a later sell's leftover."""
+    _write_dec16_learn_book(tmp_path)
+    live = build_book_learn_glance(
+        [
+            {
+                "timestamp": "2026-12-16 15:04:54",
+                "type": "BUY",
+                "symbol": "SPY",
+                "quantity": 1.0,
+                "price": 100.0,
+                "commission": 10.0,
+            },
+            {
+                "timestamp": "2026-12-19 01:08:18",
+                "type": "SELL",
+                "symbol": "SPY",
+                "quantity": 1.0,
+                "price": 150.0,
+                "commission": 10.0,
+                "profit_loss": 40.0,
+            },
+        ],
+        equity=10030.0,
+        initial=10000.0,
+        cash=10030.0,
+    )
+    assert live["ready"] is True
+    assert live["leftover"] == 20.0
+    day = build_scan_log_book_learn_glance(
+        tmp_path,
+        "2026-12-16",
+        json_doc={"listed_funds": [{"symbol": "SPY", "price": 110.0}]},
+        scan_time="2026-12-16T23:46:39Z",
+        initial=10000.0,
+        live_glance=live,
+        now=datetime(2026, 12, 22, 1, 0, 0, tzinfo=timezone.utc),
+    )
+    assert day["ready"] is True
+    assert day["leftover"] == -10.0
+    assert "leftover −€10.00" in day["line"]
+    assert "leftover +€20.00" not in day["line"]
+    assert day["wins_n"] == 0
+    assert "cash " in day["line"]
+
+
+def test_scan_log_learn_today_keeps_live(tmp_path: Path) -> None:
+    """Today's UTC scan-log keeps the live Learn glance."""
+    _write_dec16_learn_book(tmp_path)
+    live = build_book_learn_glance(
+        [
+            {
+                "timestamp": "2026-12-16 15:04:54",
+                "type": "BUY",
+                "symbol": "SPY",
+                "commission": 10.0,
+            }
+        ],
+        equity=10030.0,
+        initial=10000.0,
+        cash=10030.0,
+    )
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    got = build_scan_log_book_learn_glance(
+        tmp_path,
+        today,
+        scan_time=f"{today}T12:00:00Z",
+        initial=10000.0,
+        live_glance=live,
+    )
+    assert got == live
+
+
+def test_scan_log_learn_missing_clock(tmp_path: Path) -> None:
+    """Missing archive clock speaks missing — does not invent today's leftover."""
+    _write_dec16_learn_book(tmp_path)
+    live = build_book_learn_glance(
+        [
+            {
+                "timestamp": "2026-12-19 01:08:18",
+                "type": "SELL",
+                "symbol": "SPY",
+                "commission": 10.0,
+                "profit_loss": 40.0,
+            }
+        ],
+        equity=10030.0,
+        initial=10000.0,
+    )
+    got = build_scan_log_book_learn_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time=None,
+        body="",
+        initial=10000.0,
+        live_glance=live,
+        now=datetime(2026, 12, 22, 1, 0, 0, tzinfo=timezone.utc),
+    )
+    assert got["ready"] is True
+    assert got["tone"] == "unknown"
+    assert "learn clock missing" in got["line"]
+    assert "leftover" not in got["line"]
+
+
+def test_scan_log_learn_missing_day(tmp_path: Path) -> None:
+    live = build_book_learn_glance(
+        [
+            {
+                "timestamp": "2026-12-16 15:04:54",
+                "type": "BUY",
+                "symbol": "SPY",
+                "commission": 10.0,
+            }
+        ],
+        equity=10000.0,
+        initial=10000.0,
+    )
+    missing_day = build_scan_log_book_learn_glance(
+        tmp_path,
+        True,  # type: ignore[arg-type]
+        scan_time="2026-12-16T23:46:39Z",
+        initial=10000.0,
+        live_glance=live,
+    )
+    assert "learn day missing" in missing_day["line"]
+    bad = build_scan_log_book_learn_glance(
+        tmp_path,
+        "not-a-day",
+        scan_time="2026-12-16T23:46:39Z",
+        initial=10000.0,
+        live_glance=live,
+    )
+    assert "learn day missing" in bad["line"]
+
+
+def test_scan_log_learn_bool_cash_does_not_invent_idle(tmp_path: Path) -> None:
+    """A last fill with bool cash_remaining stays cash-silent."""
+    rows = [
+        {
+            "timestamp": "2026-12-16 15:04:54",
+            "type": "BUY",
+            "symbol": "SPY",
+            "quantity": 1.0,
+            "price": 100.0,
+            "commission": 10.0,
+            "cash_remaining": True,
+        }
+    ]
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(rows[0]) + "\n", encoding="utf-8"
+    )
+    got = build_scan_log_book_learn_glance(
+        tmp_path,
+        "2026-12-16",
+        json_doc={"listed_funds": [{"symbol": "SPY", "price": 110.0}]},
+        scan_time="2026-12-16T23:46:39Z",
+        initial=10000.0,
+        now=datetime(2026, 12, 22, 1, 0, 0, tzinfo=timezone.utc),
+    )
+    assert got["ready"] is True
+    assert got["cash_pct"] is None
+    assert "cash " not in got["line"]
+    assert got["leftover"] == -10.0

@@ -66,6 +66,7 @@ from openbb_backend.desk import (
     build_scan_log_next_buy_glance,
     build_scan_log_fee_allowance_glance,
     build_scan_log_fee_burn_glance,
+    build_scan_log_book_learn_glance,
     build_scan_log_rebuy_cooldown_glance,
     build_scan_log_equity_hours_glance,
     build_scan_log_freshness,
@@ -1578,6 +1579,17 @@ def desk_scan_log(request: Request, day: str):
             body=body,
             account=account_id,
             live_glance=snap.get("fee_burn_glance"),
+            initial=snap.get("initial"),
+        ),
+        # Live leftover after fees must not stamp a Friday archive after later fills.
+        "book_learn_glance": build_scan_log_book_learn_glance(
+            DATA_DIR,
+            day,
+            json_doc=json_doc if isinstance(json_doc, dict) else None,
+            scan_time=scan_clock,
+            body=body,
+            account=account_id,
+            live_glance=snap.get("book_learn_glance"),
             initial=snap.get("initial"),
         ),
         # Live open slots / cash % must not stamp a Friday archive that was still at_cap.

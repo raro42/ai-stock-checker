@@ -31545,6 +31545,137 @@ def build_scan_log_fee_burn_glance(
     )
 
 
+def _scan_log_book_learn_quiet_glance(line: str) -> dict[str, Any]:
+    """Quiet scan-log Learn strip — missing day or clock, not today's leftover."""
+    glance = dict(build_book_learn_glance([]))
+    glance["ready"] = True
+    glance["tone"] = "unknown"
+    glance["line"] = line
+    glance["lessons"] = ""
+    glance["leftover"] = None
+    glance["window_a_net"] = None
+    glance["ret_pct"] = None
+    glance["fees"] = None
+    glance["untagged_n"] = 0
+    glance["sl_n"] = 0
+    glance["cash_pct"] = None
+    glance["wins_n"] = 0
+    glance["losses_n"] = 0
+    return glance
+
+
+def _scan_log_trades_as_of(ledger: Path, when: datetime) -> list[dict[str, Any]]:
+    """Fills at or before one scan clock. Unreadable stamps stay out."""
+    from stock_checker.promote_ab import load_trades_jsonl, parse_trade_timestamp
+
+    out: list[dict[str, Any]] = []
+    cutoff = when if when.tzinfo is not None else when.replace(tzinfo=timezone.utc)
+    for row in load_trades_jsonl(ledger / "trades.jsonl"):
+        ts = parse_trade_timestamp(row.get("timestamp"))
+        if ts is None or ts > cutoff:
+            continue
+        out.append(row)
+    return out
+
+
+def _scan_log_learn_holdings(book: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Open lots with mark-vs-cost unrealized when both prints are readable."""
+    from stock_checker.technical_indicators import _finite_signed
+
+    lots = book.get("lots") if isinstance(book.get("lots"), list) else []
+    rows = book.get("rows") if isinstance(book.get("rows"), list) else []
+    marks: dict[str, float] = {}
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        sym = str(row.get("symbol") or "").strip().upper()
+        mv = row.get("market_value")
+        if not sym or not _finite_signed(mv):
+            continue
+        qty = None
+        for lot in lots:
+            if isinstance(lot, Mapping) and str(lot.get("symbol") or "").upper() == sym:
+                qty = lot.get("quantity")
+                break
+        if not _finite_signed(qty) or float(qty) <= 0.0:  # type: ignore[arg-type]
+            continue
+        marks[sym] = float(mv) / float(qty)  # type: ignore[arg-type]
+    out: list[dict[str, Any]] = []
+    for lot in lots:
+        if not isinstance(lot, Mapping):
+            continue
+        sym = str(lot.get("symbol") or "").strip()
+        qty = lot.get("quantity")
+        if not sym or not _finite_signed(qty) or float(qty) <= 0.0:  # type: ignore[arg-type]
+            continue
+        hold: dict[str, Any] = {"symbol": sym, "unrealized": None}
+        avg = lot.get("avg_buy")
+        px = marks.get(sym.upper())
+        if (
+            px is not None
+            and _finite_signed(avg)
+            and float(avg) > 0.0  # type: ignore[arg-type]
+        ):
+            hold["unrealized"] = float(qty) * (px - float(avg))  # type: ignore[arg-type]
+        out.append(hold)
+    return out
+
+
+def build_scan_log_book_learn_glance(
+    data_dir: Path | str,
+    day: object,
+    *,
+    json_doc: object = None,
+    scan_time: object = None,
+    body: object = None,
+    account: str | None = None,
+    live_glance: object = None,
+    initial: object = None,
+    now: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """Learn glance for a scan-log UTC day — that scan's leftover, not today's.
+
+    Overview and Book already name leftover after fees. A Friday log viewed
+    later must not hide that strip, and must not inherit today's leftover
+    after later fills. Today's UTC scan-log keeps the live glance. Older
+    days rebuild fills at or before that archive clock, last-fill cash, and
+    archive sleeve marks. A missing day or clock speaks missing. Display
+    only; not a gate.
+    """
+    from stock_checker.market_hours import resolve_scan_report_clock
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+    from stock_checker.risk_halts import utc_day_key
+
+    if isinstance(day, bool):
+        return _scan_log_book_learn_quiet_glance("learn day missing")
+    want = str(day or "").strip()
+    if len(want) != 10 or want[4] != "-" or want[7] != "-":
+        return _scan_log_book_learn_quiet_glance("learn day missing")
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    if want == utc_day_key(clock):
+        if isinstance(live_glance, Mapping) and live_glance.get("ready"):
+            return dict(live_glance)
+    when = resolve_scan_report_clock(scan_time, body)
+    if when is None:
+        return _scan_log_book_learn_quiet_glance("learn clock missing")
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    ledger = ledger_dir(data_dir, normalize_account_id(account or ""))
+    book = _scan_log_marked_book(ledger, when, json_doc)
+    start = initial
+    if start is None and isinstance(live_glance, Mapping):
+        start = live_glance.get("initial")
+    return build_book_learn_glance(
+        _scan_log_trades_as_of(ledger, when),
+        equity=book.get("equity"),
+        initial=start,
+        cash=book.get("cash"),
+        holdings=_scan_log_learn_holdings(book),
+    )
+
+
 def _scan_log_book_risk_quiet_glance(
     line: str, *, line_n: object = None
 ) -> dict[str, Any]:

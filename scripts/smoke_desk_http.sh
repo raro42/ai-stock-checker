@@ -82,6 +82,8 @@ check "/desk/breadth" "this pass"
 # Older archives rewrite heading + session; Coverage must sit in the report body.
 scan_day="$(date -u +%F)"
 check "/desk/scan-log/${scan_day}" "Coverage:"
+check "/desk/scan-log/${scan_day}" "Book learning"
+check "/desk" "Book learning"
 # Paper scan lasts are EUR. Leftover `$ 47,220` / `€4.722e+04` hid the book unit.
 _scan_log_body="$(mktemp)"
 _scan_log_code="$(curl -sS -o "$_scan_log_body" -w "%{http_code}" --max-time 20 "${BASE}/desk/scan-log/${scan_day}" || echo "000")"
