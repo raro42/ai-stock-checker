@@ -57,7 +57,12 @@ fail-opened advisory. Those host probes fill missing `OLLAMA_HOST` /
 `LAYA_*` keys from repo `.env` so a custom URL is not skipped for
 loopback/docker0 defaults. Healthcheck tails recent trader logs with
 `docker logs --since` so a hung `docker logs --tail` cannot hide those
-Ollama/LAYA OK lines. Advisory stays fail-open and is not a buy gate.
+Ollama/LAYA OK lines. A validate timeout still keeps the scanner name and
+now still asks LAYA. Live amvara3 used to skip advisory on that fail-open
+keep even though docker0 `:11435` was up and sibling names in the same pass
+already recorded pass/reject. The console also speaks `timeout — fail-open`
+instead of `backend down` when the miss is a last-name timeout. Advisory
+stays fail-open and is not a buy gate.
 
 ## Are we using LAYA now? (GitHub #3)
 

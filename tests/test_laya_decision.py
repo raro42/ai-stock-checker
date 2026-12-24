@@ -21,6 +21,7 @@ from stock_checker.laya_decision import (
     maybe_advise_paper_entry,
     parse_system_one_answers,
     record_laya_decision,
+    stamp_kept_opportunity_laya,
     summarize_laya_decisions,
 )
 
@@ -407,6 +408,53 @@ def test_record_and_summarize(tmp_path: Path, monkeypatch) -> None:
     assert stats["count"] == 1
     assert stats["pass"] == 1
     assert stats["newest"]["symbol"] == "BTC-USD"
+
+
+def test_stamp_kept_opportunity_laya_records_timeout_keep(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """Ollama timeout keep must still record LAYA (GitHub #7)."""
+    monkeypatch.setenv("LAYA_BASE_URL", "http://laya.test")
+    monkeypatch.setenv("LAYA_ADVISORY", "1")
+    monkeypatch.delenv("JEV_BASE_URL", raising=False)
+
+    def ok_transport(*_a, **_k):
+        return {
+            "answers": {
+                "entry": {"choice": "reject", "probabilities": {"reject": 0.8}},
+                "edge": {"score": 0.4},
+                "fee_churn": {"noul": 0.7},
+            }
+        }
+
+    opp: dict = {"symbol": "SXR8.DE"}
+    res = stamp_kept_opportunity_laya(
+        opp,
+        {"symbol": "SXR8.DE", "current_price": 741.94},
+        tmp_path,
+        strategy="momentum",
+        transport=ok_transport,
+    )
+    assert res is not None
+    assert res["entry"] == "reject"
+    assert opp["laya_entry"] == "reject"
+    assert opp["laya_fail_open"] is False
+    stats = summarize_laya_decisions(tmp_path)
+    assert stats["count"] == 1
+    assert stats["newest"]["symbol"] == "SXR8.DE"
+
+
+def test_trader_advises_laya_on_ai_unavailable_keep() -> None:
+    """Validate timeout used to continue before LAYA (GitHub #7)."""
+    src = (
+        Path(__file__).resolve().parents[1]
+        / "stock_checker"
+        / "intelligent_trader.py"
+    ).read_text(encoding="utf-8")
+    unavailable = src.split('parse_mode") or "") == "unavailable"', 1)[1]
+    keep = unavailable.split("validated_opportunities.append(opp)", 1)[0]
+    assert "_advise_kept_laya" in keep
+    assert src.count("_advise_kept_laya") >= 4
 
 
 def test_laya_glance_off(monkeypatch, tmp_path: Path) -> None:

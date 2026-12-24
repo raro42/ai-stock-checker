@@ -56,6 +56,19 @@ def ai_backend_unreachable_reason(response: str | None) -> str:
     return "AI backend unreachable — fail-open (scanner rules keep)"
 
 
+def ai_unavailable_console_tail(code: object | None) -> str:
+    """Console tail for a validate miss. A timeout is not a down backend.
+
+    Live amvara3 last-name timeouts printed ``backend down`` while sibling
+    names in the same pass already returned HOLD and healthcheck said
+    Ollama OK (GitHub #7). Connect / unknown still speak backend down.
+    """
+    raw = str(code or "").strip().casefold()
+    if raw == "timeout":
+        return "timeout — fail-open"
+    return "backend down — fail-open"
+
+
 class AIRecommender:
     """AI-driven recommendation engine (Ollama or OpenAI-compatible cloud)."""
 
@@ -117,7 +130,7 @@ class AIRecommender:
                     why = f" · {bit}" if bit else ""
                     print(
                         f"🤖 AI {symbol}: unavailable{why} "
-                        f"(backend down — fail-open)",
+                        f"({ai_unavailable_console_tail(code)})",
                         flush=True,
                     )
                 return out

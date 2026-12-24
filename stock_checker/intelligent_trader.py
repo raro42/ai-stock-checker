@@ -947,6 +947,39 @@ class IntelligentTrader:
             breadth_enabled=self._breadth_enabled,
         )
 
+    def _advise_kept_laya(
+        self,
+        opp: Dict,
+        stock_data: Dict,
+        strategy: object,
+        symbol: str,
+    ) -> None:
+        """Optional LAYA/JEV advisory on a kept candidate (fail-open; not a gate)."""
+        try:
+            from stock_checker.laya_decision import stamp_kept_opportunity_laya
+
+            laya_res = stamp_kept_opportunity_laya(
+                opp,
+                stock_data,
+                self.persistence.data_dir,
+                strategy=strategy,
+            )
+            if laya_res is None:
+                return
+            if laya_res.get("ok"):
+                print(
+                    f"   LAYA advisory: {symbol} → {laya_res.get('entry')}"
+                )
+            else:
+                print(
+                    f"   LAYA fail-open: {symbol} · {laya_res.get('reason')}"
+                )
+            import sys
+
+            sys.stdout.flush()
+        except Exception:
+            pass
+
     def _ai_validate_opportunities(self, opportunities: List[Dict]) -> List[Dict]:
         """
         Use AI to validate trading opportunities.
@@ -995,6 +1028,7 @@ class IntelligentTrader:
             print(f"\n   [{i}/{len(opportunities_to_check)}] Analyzing {symbol} ({strategy})...")
             sys.stdout.flush()
 
+            stock_data = None
             try:
                 # Fetch detailed data for AI analysis
                 is_crypto = "-USD" in symbol
@@ -1082,6 +1116,9 @@ class IntelligentTrader:
                         symbol=symbol,
                         kept=True,
                     )
+                    # LAYA is independent of Ollama. A validate timeout
+                    # used to continue here and skip advisory (GitHub #7).
+                    self._advise_kept_laya(opp, stock_data, strategy, symbol)
                     validated_opportunities.append(opp)
                     continue
 
@@ -1144,31 +1181,7 @@ class IntelligentTrader:
                         symbol=symbol,
                         kept=True,
                     )
-                    # Optional LAYA/JEV System-1 advisory (fail-open; not a gate).
-                    try:
-                        from stock_checker.laya_decision import maybe_advise_paper_entry
-
-                        laya_stock = dict(stock_data)
-                        laya_stock["strategy"] = strategy
-                        laya_res = maybe_advise_paper_entry(
-                            laya_stock, self.persistence.data_dir
-                        )
-                        if laya_res is not None:
-                            opp["laya_entry"] = laya_res.get("entry")
-                            opp["laya_fail_open"] = bool(laya_res.get("fail_open"))
-                            if laya_res.get("ok"):
-                                print(
-                                    f"   LAYA advisory: {symbol} → "
-                                    f"{laya_res.get('entry')}"
-                                )
-                            else:
-                                print(
-                                    f"   LAYA fail-open: {symbol} · "
-                                    f"{laya_res.get('reason')}"
-                                )
-                            sys.stdout.flush()
-                    except Exception:
-                        pass
+                    self._advise_kept_laya(opp, stock_data, strategy, symbol)
 
                 elif self.ai_mode == "full":
                     # Full mode: use AI score heavily — refuse bool/gap/None invent
@@ -1220,6 +1233,7 @@ class IntelligentTrader:
                         symbol=symbol,
                         kept=True,
                     )
+                    self._advise_kept_laya(opp, stock_data, strategy, symbol)
 
                 validated_opportunities.append(opp)
 
@@ -1230,6 +1244,8 @@ class IntelligentTrader:
                     traceback.print_exc()
                     sys.stdout.flush()
                 # Keep opportunity if AI fails
+                if stock_data:
+                    self._advise_kept_laya(opp, stock_data, strategy, symbol)
                 validated_opportunities.append(opp)
 
         # Add remaining opportunities without AI validation

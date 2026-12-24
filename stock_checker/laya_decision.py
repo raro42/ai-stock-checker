@@ -541,6 +541,33 @@ def maybe_advise_paper_entry(
         }
 
 
+def stamp_kept_opportunity_laya(
+    opp: dict[str, Any],
+    stock_data: dict[str, Any],
+    data_dir: Path | str,
+    *,
+    strategy: object | None = None,
+    transport: Transport | None = None,
+) -> dict[str, Any] | None:
+    """Advise a kept paper candidate. Ollama timeout must not skip LAYA.
+
+    Live amvara3 skipped advisory on validate timeouts even though docker0
+    `:11435` was up and sibling names in the same pass already recorded
+    pass/reject (GitHub #7). Advisory stays fail-open and is not a buy gate.
+    """
+    laya_stock = dict(stock_data)
+    if strategy not in (None, ""):
+        laya_stock["strategy"] = strategy
+    result = maybe_advise_paper_entry(
+        laya_stock, data_dir, transport=transport
+    )
+    if result is None:
+        return None
+    opp["laya_entry"] = result.get("entry")
+    opp["laya_fail_open"] = bool(result.get("fail_open"))
+    return result
+
+
 def main() -> int:
     """CLI: print the reachable LAYA bind (exit 0); classify miss on stderr.
 

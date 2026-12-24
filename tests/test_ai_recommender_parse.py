@@ -7,6 +7,7 @@ from stock_checker.ai_recommender import (
     AIRecommender,
     ai_backend_unavailable,
     ai_backend_unreachable_reason,
+    ai_unavailable_console_tail,
 )
 
 
@@ -41,6 +42,9 @@ def test_ai_backend_unreachable_reason_finrobot_class():
     assert "unreachable · connect" in ai_backend_unreachable_reason(refused)
     timed = "llm_error:timeout\nError connecting to cloud LLM"
     assert "unreachable · timeout" in ai_backend_unreachable_reason(timed)
+    assert ai_unavailable_console_tail("timeout") == "timeout — fail-open"
+    assert ai_unavailable_console_tail("connect") == "backend down — fail-open"
+    assert ai_unavailable_console_tail(True) == "backend down — fail-open"
 
 
 def test_trading_prompt_daily_change_refuses_missing_or_bool():
