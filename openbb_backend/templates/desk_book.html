@@ -726,7 +726,7 @@
           {% if r.held %} · held {{ r.held }}{% endif %}
           {% if r.exit_reason %} · <span class="strat">{{ r.exit_reason }}</span>{% endif %}
         </span>
-        <span class="amt {% if r.profit_loss is none %}flat{% elif r.profit_loss|float >= 0 %}up{% else %}down{% endif %}">
+        <span class="amt {% if r.profit_loss is none %}flat{% elif r.profit_loss|float > 0 %}up{% elif r.profit_loss|float < 0 %}down{% else %}flat{% endif %}">
           {% if r.profit_loss is not none %}
           €{{ "{:+,.2f}".format(r.profit_loss|float) }}{% if r.profit_loss_pct is not none %}<small>{{ "%+.1f"|format(r.profit_loss_pct|float) }}%</small>{% endif %}
           {% else %}—{% endif %}

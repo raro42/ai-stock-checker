@@ -46540,6 +46540,21 @@ def _coerce_postmortem_line_chars(
     return n
 
 
+def postmortem_close_tone(profit_loss: object, profit_loss_pct: object) -> str:
+    """Win only when realized P&L is above zero.
+
+    Euro dollars own the sign: a rounded percent can store a small gain or
+    loss as 0.00. Percent is the fallback when dollars are missing.
+    Breakeven is flat, not a win. Bools stay unread.
+    """
+    sign = _fill_signed(profit_loss)
+    if sign is None:
+        sign = _fill_signed(profit_loss_pct)
+    if sign is None or sign == 0:
+        return "flat"
+    return "up" if sign > 0 else "down"
+
+
 def _clip_postmortem_line(text: object, n: object = None) -> str:
     """Ellipsis-truncate postmortem glance line to a safe ceiling."""
     ceiling = _coerce_postmortem_line_chars(
@@ -46646,10 +46661,13 @@ def build_postmortem_glance(
     speaks ``held 2.1d`` so a Book ``held`` print cannot look like Window A
     last-sell age. The glance also names the ledger sell date (``sold
     2026-12-19``) so hold duration cannot look like recency beside Window A
-    ``last sell 4d``. When that UTC ledger date is still the prior
+    ``last sell 4d``.     When that UTC ledger date is still the prior
     America/New_York session, the glance also names ``NY 2026-12-18`` so
     Window A span ``→2026-12-18`` cannot look like a different close. A bool
-    hold or sell stamp stays silent. Not a gate.
+    hold or sell stamp stays silent. Tone follows euro P&L: only a close
+    above zero is a win. A rounded ``+0.0%`` is not a win when dollars are
+    down or flat. Percent is the fallback when dollars are missing. Not a
+    gate.
     No MAE/MFE without a price path. Orphan SELLs (no open BUY lot) speak
     ``N unmatched · skipped`` without inventing P&L — tradermonty #689
     historical-only legacy-short postmortems. When unmatched already spoke,
@@ -47043,8 +47061,10 @@ def build_postmortem_glance(
     latest_unmatched = is_unmatched_postmortem(latest)
     latest_unobserved = is_unobserved_postmortem(latest)
     # tradermonty #700/#655 + xang1234: refuse bool — True→+1% invents last-exit.
+    pnl_f = _fill_signed(latest.get("profit_loss"))
     pnl_pct_f = _fill_signed(latest.get("profit_loss_pct"))
     if latest_unmatched:
+        pnl_f = None
         pnl_pct_f = None
         # tradermonty #714 unobserved prices ≠ orphan unmatched sells.
         lead = "Unobserved" if latest_unobserved else "Unmatched"
@@ -47068,12 +47088,9 @@ def build_postmortem_glance(
             bits.append(ny_bit)
         if pnl_pct_f is not None:
             bits.append(f"{pnl_pct_f:+.1f}%")
-        if pnl_pct_f is None:
-            tone = "flat"
-        elif pnl_pct_f >= 0:
-            tone = "up"
-        else:
-            tone = "down"
+        # tradermonty #1279: only positive P&L is a win. Dollars own the
+        # sign when a rounded percent printed +0.0%.
+        tone = postmortem_close_tone(pnl_f, pnl_pct_f)
         # Hot unmatched peers escalate a green/flat last-exit strip.
         if unmatched_share_severity == "hot":
             tone = "warn"

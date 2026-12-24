@@ -1506,7 +1506,7 @@
   {% else %}
   <span class="meta">{{ "%.4f"|format(t.quantity) }} @ €{{ t.price|px }} · fee €{{ "%.2f"|format(t.commission) }}</span>
   {% endif %}
-  <span class="amt{% if t.profit_loss is not none %} {% if t.profit_loss|float >= 0 %}up{% else %}down{% endif %}{% endif %}">
+  <span class="amt{% if t.profit_loss is not none %} {% if t.profit_loss|float > 0 %}up{% elif t.profit_loss|float < 0 %}down{% else %}flat{% endif %}{% endif %}">
     {% if t.profit_loss is not none %}
     €{{ "{:+,.2f}".format(t.profit_loss|float) }}{% if t.profit_loss_pct is not none %}<small>{{ "%+.1f"|format(t.profit_loss_pct|float) }}%</small>{% endif %}
     {% else %}—{% endif %}

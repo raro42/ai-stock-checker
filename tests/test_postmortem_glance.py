@@ -15,6 +15,7 @@ from openbb_backend.desk import (
     build_scan_log_postmortem_glance,
     ledger_last_fill_stamp,
     load_desk_snapshot,
+    postmortem_close_tone,
     postmortem_sell_session_ny,
     postmortem_skip_reason_lead,
     postmortem_skip_reason_lead_size,
@@ -64,6 +65,50 @@ def test_postmortem_glance_winner() -> None:
     assert "+8.1%" in g["line"]
     assert g["lean"] == ""
     assert g["lean_meta"] == "quiet"
+
+
+def test_postmortem_close_tone_counts_only_positive_pnl() -> None:
+    """tradermonty #1279: breakeven is not a win; dollars own a rounded 0%."""
+    assert postmortem_close_tone(12.5, 0.0) == "up"
+    assert postmortem_close_tone(-0.2, 0.0) == "down"
+    assert postmortem_close_tone(0.0, 0.0) == "flat"
+    assert postmortem_close_tone(None, 8.1) == "up"
+    assert postmortem_close_tone(None, 0.0) == "flat"
+    assert postmortem_close_tone(True, 8.1) == "up"
+    assert postmortem_close_tone(True, True) == "flat"
+
+
+def test_postmortem_glance_dollar_sign_beats_rounded_zero_pct() -> None:
+    """A small loss whose percent rounded to 0.00 is not a last-exit win."""
+    g = build_postmortem_glance(
+        [
+            {
+                "symbol": "SPY",
+                "exit_reason": "trim",
+                "held": "2.0d",
+                "sell_at": "2026-07-21 12:00:00",
+                "profit_loss": -0.2,
+                "profit_loss_pct": 0.0,
+            }
+        ]
+    )
+    assert g["ready"] is True
+    assert g["tone"] == "down"
+    assert "+0.0%" in g["line"]
+    flat = build_postmortem_glance(
+        [
+            {
+                "symbol": "SPY",
+                "exit_reason": "trim",
+                "held": "2.0d",
+                "sell_at": "2026-07-21 12:00:00",
+                "profit_loss": 0.0,
+                "profit_loss_pct": 0.0,
+            }
+        ]
+    )
+    assert flat["tone"] == "flat"
+    assert "+0.0%" in flat["line"]
 
 
 def test_postmortem_glance_names_ny_session_when_utc_rolled() -> None:
