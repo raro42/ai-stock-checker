@@ -158,16 +158,22 @@ def test_portfolio_endpoints_direct(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(backend, "API_KEY", "")
 
     rows = backend.portfolio_table()
-    assert str(rows[0]["symbol"]).startswith("Learn ·")
-    assert "leftover" in str(rows[0]["symbol"])
+    assert str(rows[0]["symbol"]).startswith("Last exit ·")
+    assert "sold 2026-07-28" in str(rows[0]["symbol"])
+    assert str(rows[1]["symbol"]).startswith("Learn ·")
+    assert "leftover" in str(rows[1]["symbol"])
     assert any(r.get("symbol") in {"AAPL", "BTC-USD"} for r in rows)
     md = backend.portfolio_markdown().body.decode()
     assert "Paper Portfolio" in md
+    assert "**Last exit:**" in md
+    assert "Last exit · AAPL" in md
+    assert "sold 2026-07-28" in md
     assert "**Learn:**" in md
     assert "leftover" in md
     trades = backend.trades_table(limit=10)
-    assert str(trades[0]["symbol"]).startswith("Learn ·")
-    assert "leftover" in str(trades[0]["symbol"])
+    assert str(trades[0]["symbol"]).startswith("Last exit ·")
+    assert str(trades[1]["symbol"]).startswith("Learn ·")
+    assert "leftover" in str(trades[1]["symbol"])
     assert any(r.get("symbol") == "AAPL" for r in trades)
     h0 = backend.health()
     assert h0["ok"] is True
@@ -176,6 +182,9 @@ def test_portfolio_endpoints_direct(tmp_path: Path, monkeypatch):
     assert "ai" in h0
     assert h0["learn_ready"] is True
     assert "leftover" in h0["learn"]
+    assert h0["last_exit_ready"] is True
+    assert "Last exit · AAPL" in h0["last_exit"]
+    assert "sold 2026-07-28" in h0["last_exit"]
     from starlette.testclient import TestClient
 
     home = TestClient(backend.app).get("/", follow_redirects=False)
@@ -586,6 +595,7 @@ def test_portfolio_markdown_equity_uses_scan_marks_not_cost(
     assert "scan sleeve prices" in md
     # Empty fills stay Learn-quiet; leftover needs a ledger.
     assert "**Learn:**" not in md
+    assert "**Last exit:**" not in md
 
 
 def test_portfolio_markdown_speaks_learn_leftover(
@@ -636,22 +646,85 @@ def test_portfolio_markdown_speaks_learn_leftover(
     (data / "archive" / "opportunities_latest.json").write_text("{}")
     monkeypatch.setattr(backend, "DATA_DIR", data)
     md = backend.portfolio_markdown().body.decode()
+    assert "**Last exit:**" in md
+    assert "Last exit · SPY" in md
+    assert "sold 2026-07-28" in md
     assert "**Learn:**" in md
     assert "leftover −€10.00" in md
     opp = backend.opportunities_markdown().body.decode()
+    assert "**Last exit:**" in opp
+    assert "Last exit · SPY" in opp
     assert "**Learn:**" in opp
     assert "leftover −€10.00" in opp
     hold = backend.portfolio_table()
     fills = backend.trades_table()
-    assert str(hold[0]["symbol"]).startswith("Learn ·")
-    assert "leftover −€10.00" in str(hold[0]["symbol"])
-    assert hold[0]["quantity"] is None
-    assert str(fills[0]["symbol"]).startswith("Learn ·")
-    assert "leftover −€10.00" in str(fills[0]["symbol"])
-    assert fills[0]["fill_ok"] is False
+    assert str(hold[0]["symbol"]).startswith("Last exit ·")
+    assert "sold 2026-07-28" in str(hold[0]["symbol"])
+    assert str(hold[1]["symbol"]).startswith("Learn ·")
+    assert "leftover −€10.00" in str(hold[1]["symbol"])
+    assert hold[1]["quantity"] is None
+    assert str(fills[0]["symbol"]).startswith("Last exit ·")
+    assert str(fills[1]["symbol"]).startswith("Learn ·")
+    assert "leftover −€10.00" in str(fills[1]["symbol"])
+    assert fills[1]["fill_ok"] is False
     h = backend.health()
     assert h["learn_ready"] is True
     assert "leftover −€10.00" in h["learn"]
+    assert h["last_exit_ready"] is True
+    assert "Last exit · SPY" in h["last_exit"]
+
+
+def test_openbb_last_exit_refuses_bool_sell_stamp(
+    tmp_path: Path, monkeypatch
+):
+    """Bool sell stamp must not invent sold True on Workspace last-exit."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    data = tmp_path / "bool-exit"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10_000,
+                "cash": 10_030,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 20,
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-07-26 10:00:00",
+                "type": "BUY",
+                "symbol": "SPY",
+                "quantity": 1.0,
+                "price": 100.0,
+                "commission": 10.0,
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "timestamp": True,
+                "type": "SELL",
+                "symbol": "SPY",
+                "quantity": 1.0,
+                "price": 110.0,
+                "commission": 10.0,
+                "profit_loss": 10.0,
+                "exit_reason": "tp",
+            }
+        )
+        + "\n"
+    )
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    md = backend.portfolio_markdown().body.decode()
+    assert "sold True" not in md
+    h = backend.health()
+    assert "sold True" not in str(h.get("last_exit") or "")
 
 
 def test_portfolio_markdown_scan_mark_refuses_bool_price(
@@ -3187,8 +3260,12 @@ def test_openbb_widgets_mode_a_account_ledger_dual_path(
     assert root_h["ok"] is True
     assert "account" not in root_h
     assert root_h["portfolio_exists"] is True
+    assert root_h["last_exit_ready"] is False
+    assert "**Last exit:**" not in root_md
+    assert "**Last exit:**" not in anna_md
     anna_h = client.get("/health?account=anna").json()
     assert anna_h["ok"] is True
+    assert anna_h["last_exit_ready"] is False
     assert anna_h["account"] == "anna"
     assert anna_h["portfolio_exists"] is True
     assert anna_h["ledger_status"] == "ok"
@@ -3701,20 +3778,22 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     assert "**Trades logged:** 2 · thin · 1 bad line" in thin_md
     assert "**Realized P&L (sells):** €9.00" in thin_md
     thin_trades = client.get("/trades_table").json()
-    # Thin-shards + thin-trades warn + Learn + usable fills (refuse quiet-clean table).
-    assert len(thin_trades) == 5
+    # Thin-shards + thin-trades warn + last-exit + Learn + usable fills.
+    assert len(thin_trades) == 6
     assert thin_trades[0]["symbol"] == sole_trades_thin
     assert thin_trades[0]["fill_ok"] is False
     assert thin_trades[1]["symbol"] == "thin trades · 1 bad line"
     assert thin_trades[1]["fill_ok"] is False
-    assert str(thin_trades[2]["symbol"]).startswith("Learn ·")
-    assert {r["symbol"] for r in thin_trades[3:]} == {"AAPL", "MSFT"}
+    assert str(thin_trades[2]["symbol"]).startswith("Unmatched ·")
+    assert str(thin_trades[3]["symbol"]).startswith("Learn ·")
+    assert {r["symbol"] for r in thin_trades[4:]} == {"AAPL", "MSFT"}
     # Holdings table must not look calm when only trades are thin.
     thin_hold = client.get("/portfolio_table").json()
     assert thin_hold[0]["symbol"] == sole_trades_thin
     assert thin_hold[0]["quantity"] is None
-    assert str(thin_hold[1]["symbol"]).startswith("Learn ·")
-    assert thin_hold[2]["symbol"] == "AAPL"
+    assert str(thin_hold[1]["symbol"]).startswith("Unmatched ·")
+    assert str(thin_hold[2]["symbol"]).startswith("Learn ·")
+    assert thin_hold[3]["symbol"] == "AAPL"
     thin_h = client.get("/health").json()
     assert thin_h["ledger_status"] == "ok"
     assert thin_h["trades_status"] == "thin"
@@ -3749,8 +3828,9 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     assert anna_trades[0]["symbol"] == sole_trades_thin
     assert anna_trades[1]["symbol"] == "thin trades · 1 bad line"
     assert anna_trades[1]["fill_ok"] is False
-    assert str(anna_trades[2]["symbol"]).startswith("Learn ·")
-    assert len(anna_trades) == 5
+    assert str(anna_trades[2]["symbol"]).startswith("Unmatched ·")
+    assert str(anna_trades[3]["symbol"]).startswith("Learn ·")
+    assert len(anna_trades) == 6
     anna_h = client.get("/health?account=anna").json()
     assert anna_h["account"] == "anna"
     assert anna_h["trades_status"] == "thin"
@@ -3806,12 +3886,14 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     both_hold = client.get("/portfolio_table").json()
     assert both_hold[0]["symbol"] == both_thin
     assert both_hold[1]["symbol"].startswith("skipped holdings ·")
-    assert str(both_hold[2]["symbol"]).startswith("Learn ·")
-    assert both_hold[3]["symbol"] == "AAPL"
+    assert str(both_hold[2]["symbol"]).startswith("Unmatched ·")
+    assert str(both_hold[3]["symbol"]).startswith("Learn ·")
+    assert both_hold[4]["symbol"] == "AAPL"
     both_trades = client.get("/trades_table").json()
     assert both_trades[0]["symbol"] == both_thin
     assert both_trades[1]["symbol"] == "thin trades · 1 bad line"
-    assert str(both_trades[2]["symbol"]).startswith("Learn ·")
+    assert str(both_trades[2]["symbol"]).startswith("Unmatched ·")
+    assert str(both_trades[3]["symbol"]).startswith("Learn ·")
 
 
 def test_desk_scan_log_mode_a_account_preserve(tmp_path: Path, monkeypatch):

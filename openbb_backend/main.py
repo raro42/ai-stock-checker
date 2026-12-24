@@ -768,6 +768,92 @@ def _with_table_learn_row(
     return [row_fn(label), *out]
 
 
+def _widget_postmortem_glance(
+    *, account: object = "", data_dir: Path | None = None
+) -> dict[str, Any]:
+    """Desk last-exit glance for OpenBB markdown, tables, and ``/health``.
+
+    Overview / Book / Charts already name the newest closed round. Mode A
+    uses the named ledger on portfolio widgets; opportunities stay on the
+    shared host book. Missing or damaged ledgers stay quiet. A bool sell
+    stamp stays silent. Display only.
+    """
+    from stock_checker.paper_accounts import ledger_dir
+    from stock_checker.trade_postmortem import DEFAULT_LIMIT as POSTMORTEM_LIMIT
+    from stock_checker.trade_postmortem import closed_rounds
+    from openbb_backend.desk import build_postmortem_glance
+
+    quiet = {
+        "ready": False,
+        "line": "",
+        "tone": "",
+    }
+    root = data_dir if data_dir is not None else DATA_DIR
+    aid = _normalize_widget_account(account)
+    if root == DATA_DIR and _widget_unusable_ledger_label(aid):
+        return quiet
+    ledger = ledger_dir(root, aid)
+    trades, _meta = load_jsonl_checked(ledger / "trades.jsonl")
+    glance = build_postmortem_glance(closed_rounds(trades, limit=POSTMORTEM_LIMIT))
+    if not glance.get("ready"):
+        return quiet
+    return glance
+
+
+def _widget_postmortem_line(
+    *, account: object = "", data_dir: Path | None = None
+) -> str:
+    """Desk last-exit glance line for OpenBB markdown, tables, and ``/health``."""
+    glance = _widget_postmortem_glance(account=account, data_dir=data_dir)
+    if not glance.get("ready"):
+        return ""
+    return str(glance.get("line") or "").strip()
+
+
+def _widget_postmortem_health(account: object = "") -> dict[str, Any]:
+    """Desk last-exit glance for ``/health`` (markdown / table peer).
+
+    ``ok: true`` must not hide the newest closed round that Overview already
+    named. Buy-only books stay quiet. Mode A uses that ledger. Display only.
+    """
+    glance = _widget_postmortem_glance(account=account)
+    if not glance.get("ready"):
+        return {
+            "last_exit": "",
+            "last_exit_tone": "",
+            "last_exit_ready": False,
+        }
+    return {
+        "last_exit": str(glance.get("line") or "").strip(),
+        "last_exit_tone": str(glance.get("tone") or ""),
+        "last_exit_ready": True,
+    }
+
+
+def _widget_postmortem_sentinel_label(account: object = "") -> str | None:
+    """Holdings/fills last-exit sentinel. Buy-only books stay quiet."""
+    line = _widget_postmortem_line(account=account)
+    if not line:
+        return None
+    return line
+
+
+def _with_table_postmortem_row(
+    out: List[Dict], *, row_fn, account: object = ""
+) -> List[Dict]:
+    """Speak the newest closed round on a holdings/fills table.
+
+    Markdown already names ``Last exit:``. A calm Workspace table must not
+    hide that round. Call after the Learn row so last-exit sits above
+    leftover, matching Overview. Honesty sentinels still prepend after
+    this row so they stay first. Display only.
+    """
+    label = _widget_postmortem_sentinel_label(account)
+    if not label:
+        return out
+    return [row_fn(label), *out]
+
+
 def _widget_laya_label(
     *, warn_only: bool = False, data_dir: Path | None = None
 ) -> str | None:
@@ -1935,10 +2021,12 @@ def portfolio_table(
     not fork AI memory. Also prepend the desk LAYA glance when advisory
     is on (``/health`` / markdown ``LAYA:`` peer) so a calm holdings
     table cannot hide house advisory-on behind Debate-only AI; off stays
-    quiet on the table. Also speak leftover after fees as a ``Learn ·``
+    quiet on the table.     Also speak leftover after fees as a ``Learn ·``
     sentinel (``/portfolio_markdown`` / Overview peer) so a calm holdings
     table cannot hide the lesson markdown already named. Empty books stay
-    quiet. Honesty sentinels still sit above Learn. tradermonty
+    quiet. Also speak the Overview last-exit line so a calm holdings
+    table cannot hide the newest closed round. Buy-only books stay quiet.
+    Honesty sentinels still sit above last-exit / Learn. tradermonty
     short-income + portfolio AI: also
     prepend ``realized · thin · K unreadable · …`` when some sell P&Ls are
     unreadable (markdown Realized peer) so a calm holdings table cannot
@@ -2014,6 +2102,9 @@ def portfolio_table(
     out = _with_table_learn_row(
         out, row_fn=_widget_portfolio_sentinel_row, account=aid
     )
+    out = _with_table_postmortem_row(
+        out, row_fn=_widget_portfolio_sentinel_row, account=aid
+    )
     skip_label = _widget_holdings_skipped_label(
         count_skipped_holdings(holdings, avg),
         len(rows),
@@ -2073,6 +2164,8 @@ def portfolio_markdown(
     Also speaks the desk Learn line as ``Learn:`` so Workspace cannot
     hide leftover after fees while Overview / Charts already named it.
     Empty books stay quiet. Mode A uses the named ledger.
+    Also speaks the Overview last-exit line as ``Last exit:`` so Workspace
+    cannot hide the newest closed round. Buy-only books stay quiet.
     Approx equity marks open lots at the latest scan sleeve prices (fill
     cost only when that scan has no print) so Workspace cannot sit a
     cost-basis book beside desk Overview scan MTM. % vs start stays n/a
@@ -2234,6 +2327,8 @@ def portfolio_markdown(
     debate_md = f"- **Debate:** {debate_line}\n" if debate_line else ""
     learn_line = _widget_learn_line(account=aid)
     learn_md = f"- **Learn:** {learn_line}\n" if learn_line else ""
+    last_exit_line = _widget_postmortem_line(account=aid)
+    last_exit_md = f"- **Last exit:** {last_exit_line}\n" if last_exit_line else ""
     holdings_line = _widget_holdings_markdown_line(
         marked_value=marked_value,
         cost=cost,
@@ -2257,8 +2352,8 @@ def portfolio_markdown(
 {shards_line}- **Fees paid:** {fees_s}
 - **Realized P&L (sells):** {realized_s}
 - **Trades logged:** {trades_logged_s}
-{ai_md}{laya_md}{debate_md}{learn_md}{clocks_md}
-> Approx equity and Holdings mark open lots at the latest scan sleeve prices (fill cost only when that scan has no print; cost stays named beside scan MV). A mixed book speaks marked/total so a partial sleeve cannot look complete. Ledger is the last-fill stamp; Scan is the mark clock when any lot is scan-marked (missing clock speaks stamp missing — last fill must not look like today's marks). % vs start is n/a while every open lot is cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory); LAYA speaks shared desk advisory glance (``/health`` peer — off still names no URL; scan clock matches Overview); Debate speaks shared Ideas ring (``/health`` / opportunities peer — dead-LLM unavailable ownership; empty ring quiet); Learn speaks leftover after fees (Overview / Charts peer — empty books stay quiet; Mode A uses the named ledger).
+{ai_md}{laya_md}{debate_md}{last_exit_md}{learn_md}{clocks_md}
+> Approx equity and Holdings mark open lots at the latest scan sleeve prices (fill cost only when that scan has no print; cost stays named beside scan MV). A mixed book speaks marked/total so a partial sleeve cannot look complete. Ledger is the last-fill stamp; Scan is the mark clock when any lot is scan-marked (missing clock speaks stamp missing — last fill must not look like today's marks). % vs start is n/a while every open lot is cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory); LAYA speaks shared desk advisory glance (``/health`` peer — off still names no URL; scan clock matches Overview); Debate speaks shared Ideas ring (``/health`` / opportunities peer — dead-LLM unavailable ownership; empty ring quiet); Last exit speaks the newest closed round (Overview / Book / Charts peer — buy-only books stay quiet; Mode A uses the named ledger); Learn speaks leftover after fees (Overview / Charts peer — empty books stay quiet; Mode A uses the named ledger).
 """
     return PlainTextResponse(md)
 
@@ -2298,7 +2393,9 @@ def trades_table(
     Also speak leftover after fees as a ``Learn ·`` sentinel
     (``/portfolio_markdown`` peer) so a calm fills table cannot hide
     the lesson markdown already named. Empty books stay quiet.
-    Honesty sentinels still sit above Learn.
+    Also speak the Overview last-exit line so a calm fills table
+    cannot hide the newest closed round. Buy-only books stay quiet.
+    Honesty sentinels still sit above last-exit / Learn.
     tradermonty short-income + portfolio AI: also prepend
     ``realized · thin · K unreadable · …`` when some sell P&Ls are
     unreadable (markdown Realized / holdings-table peer) so a calm fills
@@ -2341,6 +2438,9 @@ def trades_table(
         )
     out = list(rows)
     out = _with_table_learn_row(
+        out, row_fn=_widget_trades_sentinel_row, account=aid
+    )
+    out = _with_table_postmortem_row(
         out, row_fn=_widget_trades_sentinel_row, account=aid
     )
     thin_label = _widget_trades_thin_label(aid)
@@ -2546,7 +2646,9 @@ def _opportunities_markdown_body(
     Portfolio AI: also speak leftover after fees as ``Learn:``
     (``/portfolio_markdown`` / Overview peer) so a calm opportunities
     pin cannot hide the lesson desk Ideas already named. Empty books
-    stay quiet.
+    stay quiet. Also speak the Overview last-exit line so a calm
+    opportunities pin cannot hide the newest closed round. Buy-only
+    books stay quiet.
     """
     # True→1 must not invent a one-name / one-char OpenBB strip.
     recs_cap = _coerce_opportunity_strip_limit(
@@ -2570,6 +2672,10 @@ def _opportunities_markdown_body(
     debate_prefix = f"- **Debate:** {debate_line}\n\n" if debate_line else ""
     learn_line = _widget_learn_line(data_dir=data_dir)
     learn_prefix = f"- **Learn:** {learn_line}\n\n" if learn_line else ""
+    last_exit_line = _widget_postmortem_line(data_dir=data_dir)
+    last_exit_prefix = (
+        f"- **Last exit:** {last_exit_line}\n\n" if last_exit_line else ""
+    )
 
     def _finish(body: str, *, use_pin: bool = True) -> str:
         # Empty-archive path historically omitted the pin (no publish to age).
@@ -2578,6 +2684,7 @@ def _opportunities_markdown_body(
             + ai_prefix
             + laya_prefix
             + debate_prefix
+            + last_exit_prefix
             + learn_prefix
         )
         return f"{head}{body}" if head else body
@@ -3085,6 +3192,9 @@ def health(account: str = Query(default="")):
     # Portfolio AI: leftover after fees on /health so Workspace liveness
     # cannot hide the Overview lesson markdown already named.
     out.update(_widget_learn_health(aid))
+    # Portfolio AI: newest closed round on /health so Workspace liveness
+    # cannot hide the Overview last-exit markdown already named.
+    out.update(_widget_postmortem_health(aid))
     if aid:
         out["account"] = aid
     return out

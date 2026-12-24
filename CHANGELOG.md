@@ -19,6 +19,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- OpenBB `/portfolio_markdown`, `/opportunities_markdown`, `/health`, `/portfolio_table`, and `/trades_table` speak the Overview last-exit. Live Overview already named `Last exit · BTC-USD · rotation · held 2.1d · sold 2026-12-19` while Workspace hid that newest closed round. Buy-only books stay quiet. A bool sell stamp stays silent and does not invent `sold True`. Honesty sentinels still sit above the last-exit row. Not a buy gate.
 - Last-exit glance names the ledger sell date (`sold 2026-12-19`) beside hold duration. Live Overview said `Last exit · BTC-USD · rotation · held 2.1d` while Book already named `2026-12-19 01:08:18` and Window A said `last sell 4d`. Scan-log 23 Dec still sat beside `A fresh closes · last sell 3d` with no sell stamp. A bool sell stamp stays silent and does not invent `sold True`. Not a buy gate.
 - Last-exit glance names hold duration (`held 2.1d`). Live Overview said `Last exit · BTC-USD · rotation · 2.1d` while Book rounds already said `held 2.1d` and Window A said `last sell 4d`. A bool hold stays silent and does not invent `held True`. Not a buy gate.
 - OpenBB `/portfolio_table`, `/trades_table`, and `/health` speak the Overview Learn line. Live markdown already named leftover after fees while holdings, fills, and Workspace liveness hid the lesson. Empty books stay quiet. Honesty sentinels still sit above the Learn row. Not a buy gate.
