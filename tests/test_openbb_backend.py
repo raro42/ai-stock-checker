@@ -632,6 +632,9 @@ def test_portfolio_markdown_speaks_learn_leftover(
     md = backend.portfolio_markdown().body.decode()
     assert "**Learn:**" in md
     assert "leftover −€10.00" in md
+    opp = backend.opportunities_markdown().body.decode()
+    assert "**Learn:**" in opp
+    assert "leftover −€10.00" in opp
 
 
 def test_portfolio_markdown_scan_mark_refuses_bool_price(
@@ -4098,6 +4101,11 @@ def test_desk_html_screens(tmp_path: Path, monkeypatch):
         r = client.get(path)
         assert r.status_code == 200, path
         assert "AI Stock Checker" in r.text
+
+    for path in ("/desk/", "/desk/book", "/desk/screener", "/desk/breadth", "/desk/ideas", "/desk/ops"):
+        html = client.get(path).text
+        assert "Book learning" in html, path
+        assert "leftover" in html, path
 
     assert "Apple" in client.get("/desk/screener").text
     screener = client.get("/desk/screener")

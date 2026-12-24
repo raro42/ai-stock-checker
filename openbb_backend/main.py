@@ -674,30 +674,39 @@ def _widget_laya_health(data_dir: Path) -> dict[str, Any]:
     }
 
 
-def _widget_learn_line(*, account: object = "") -> str:
+def _widget_learn_line(
+    *, account: object = "", data_dir: Path | None = None
+) -> str:
     """Desk Learn glance line for OpenBB markdown.
 
     Overview / Charts already name leftover after fees. A calm
-    ``/portfolio_markdown`` must not hide that lesson. Mode A uses the
-    named ledger; scan marks stay on the shared archive. Display only.
+    ``/portfolio_markdown`` or ``/opportunities_markdown`` must not hide
+    that lesson. Mode A uses the named ledger on portfolio markdown;
+    opportunities stay on the shared host book. Scan marks stay on the
+    shared archive. Display only.
     """
     from stock_checker.book_learn import build_book_learn_from_open_book
+    from stock_checker.paper_accounts import ledger_dir
+    from openbb_backend.charts import _load_opportunities
+    from openbb_backend.desk import _prices_from_scan
 
+    root = data_dir if data_dir is not None else DATA_DIR
     aid = _normalize_widget_account(account)
-    ledger = _widget_ledger_dir(aid)
+    ledger = ledger_dir(root, aid)
     portfolio = _load_json(ledger / "portfolio.json", {})
     if not isinstance(portfolio, dict):
         portfolio = {}
     trades, _meta = load_jsonl_checked(ledger / "trades.jsonl")
     holdings = portfolio.get("holdings") or {}
     avg = portfolio.get("avg_buy_price") or {}
+    opp, _pin = _load_opportunities(root)
     glance = build_book_learn_from_open_book(
         trades,
         cash=_coerce_desk_cash(portfolio.get("cash")),
         initial=_coerce_desk_cash(portfolio.get("initial_cash")),
         holdings=holdings if isinstance(holdings, dict) else {},
         avg_buy=avg if isinstance(avg, dict) else {},
-        marks=_widget_scan_marks(),
+        marks=_prices_from_scan(opp if isinstance(opp, dict) else {}),
     )
     if not glance.get("ready"):
         return ""
@@ -2464,6 +2473,11 @@ def _opportunities_markdown_body(
     spoke, ``Debate:`` also appends lean / Δ / lead / size / sides from
     structured cascade meta so a clipped 96-char glance alone cannot hide
     ownership host ``openbb_health_honesty`` already speaks.
+
+    Portfolio AI: also speak leftover after fees as ``Learn:``
+    (``/portfolio_markdown`` / Overview peer) so a calm opportunities
+    pin cannot hide the lesson desk Ideas already named. Empty books
+    stay quiet.
     """
     # True→1 must not invent a one-name / one-char OpenBB strip.
     recs_cap = _coerce_opportunity_strip_limit(
@@ -2485,6 +2499,8 @@ def _opportunities_markdown_body(
     laya_prefix = f"- **LAYA:** {laya_line}\n\n" if laya_line else ""
     debate_line = _widget_debate_label(data_dir=data_dir) or ""
     debate_prefix = f"- **Debate:** {debate_line}\n\n" if debate_line else ""
+    learn_line = _widget_learn_line(data_dir=data_dir)
+    learn_prefix = f"- **Learn:** {learn_line}\n\n" if learn_line else ""
 
     def _finish(body: str, *, use_pin: bool = True) -> str:
         # Empty-archive path historically omitted the pin (no publish to age).
@@ -2493,6 +2509,7 @@ def _opportunities_markdown_body(
             + ai_prefix
             + laya_prefix
             + debate_prefix
+            + learn_prefix
         )
         return f"{head}{body}" if head else body
 
@@ -2657,6 +2674,8 @@ def opportunities_markdown(
     dead-LLM unavailable ownership that desk Ideas already named.
     Also speaks shared desk LAYA glance as ``LAYA:`` (``/health`` peer)
     so a calm opportunities pin cannot hide house advisory-on.
+    Also speaks leftover after fees as ``Learn:`` (``/portfolio_markdown``
+    peer) so Workspace opportunities cannot hide the Overview lesson.
     """
     _check_key(x_api_key)
     return PlainTextResponse(_opportunities_markdown_body(DATA_DIR))
