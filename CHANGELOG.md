@@ -19,6 +19,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Ops `Ledger last fill` and OpenBB `/portfolio_markdown` `Ledger:` name the America/New_York session date when it differs from the last-fill UTC stamp. Live Book last-exit and Recent fills already said `NY 2026-12-18` while Ops still printed `2026-12-19T01:15:20`. A same-day US fill stays quiet. A bool stamp stays `n/a` and does not invent `NY True`. Not a buy gate.
 - Book closed-round buy clocks name the America/New_York session date when it differs from the ledger UTC buy stamp. Live Recent fills already said `2026-12-10 02:19:20 · NY 2026-12-09` while the closed round still printed `2026-12-10 02:19:20`. A same-day US fill stays quiet. A bool or empty buy stamp stays silent and does not invent `NY True`. Not a buy gate.
 - Book Recent fills and OpenBB `/trades_table` name the America/New_York session date when it differs from the ledger UTC stamp. Live Book last-exit and the BTC closed round already said `NY 2026-12-18` while Recent fills still printed `2026-12-19 01:08:18`. A same-day US fill stays quiet. A bool stamp stays silent and does not invent `NY True`. Not a buy gate.
 - Book closed-round clocks name the America/New_York session date when it differs from the ledger UTC sell stamp. Live Book last-exit already said `sold 2026-12-19 · NY 2026-12-18` while the BTC round still printed `2026-12-19 01:08:18`. A same-day US fill stays quiet. A bool sell stamp stays silent and does not invent `NY True`. Not a buy gate.

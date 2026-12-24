@@ -46601,15 +46601,36 @@ def postmortem_sell_session_ny(sell_at: object) -> str:
 
     Book ``when-quiet`` and Recent fills keep the UTC stamp. When that stamp
     is still the prior America/New_York evening, name ``NY 2026-12-18`` so
-    last-exit, closed-round buy clocks, and Window A span cannot look like a
-    different session. Same-day US fills stay quiet. True must not invent
-    ``NY True``. Empty unmatched buy stamps stay silent.
+    last-exit, closed-round buy clocks, Ops last-fill, and Window A span
+    cannot look like a different session. Same-day US fills stay quiet. True
+    must not invent ``NY True``. Empty unmatched buy stamps stay silent.
     """
     sold_day = _postmortem_sold_day(sell_at)
     session_day = _postmortem_session_day(sell_at)
     if sold_day and session_day and session_day != sold_day:
         return session_day
     return ""
+
+
+def ledger_last_fill_stamp(raw: object, *, missing: str = "n/a") -> str:
+    """Keep the ledger UTC last-fill stamp; name NY when those clocks differ.
+
+    xang1234 #912: stamp freshness from the clock that actually landed, not
+    a quieter sibling. Book last-exit / fills already name ``NY 2026-12-18``
+    while Ops / Workspace still printed a Saturday-looking UTC last fill.
+    Same-day US fills stay quiet. True must not invent ``NY True``.
+    """
+    if isinstance(raw, bool) or raw is None:
+        return missing
+    if not isinstance(raw, str):
+        return missing
+    text = raw.strip()
+    if not text:
+        return missing
+    session_ny = postmortem_sell_session_ny(text)
+    if session_ny:
+        return f"{text} · NY {session_ny}"
+    return text
 
 
 def build_postmortem_glance(
@@ -55007,7 +55028,13 @@ def load_desk_snapshot(
             leaderboard_missing.get("lean_warn")
         ),
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-        "portfolio_updated": portfolio.get("last_updated") or "",
+        "portfolio_updated": (
+            "n/a"
+            if isinstance(portfolio.get("last_updated"), bool)
+            else ledger_last_fill_stamp(
+                portfolio.get("last_updated"), missing=""
+            )
+        ),
         "initial": initial,
         "cash": cash,
         # Strip still €0 when unreadable; templates speak cash n/a (Overview

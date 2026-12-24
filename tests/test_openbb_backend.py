@@ -883,7 +883,7 @@ def test_portfolio_markdown_names_ledger_vs_scan_clocks(
     )
     monkeypatch.setattr(backend, "DATA_DIR", data)
     md = backend.portfolio_markdown().body.decode()
-    assert "**Ledger:** 2026-12-19T01:15:20.758299" in md
+    assert "**Ledger:** 2026-12-19T01:15:20.758299 · NY 2026-12-18" in md
     assert "**Scan:** 2026-12-23T00:06:48Z" in md
     assert "**Updated:**" not in md
     assert "**Holdings (scan marks):**" in md
@@ -898,7 +898,7 @@ def test_portfolio_markdown_names_ledger_vs_scan_clocks(
         )
     )
     missing = backend.portfolio_markdown().body.decode()
-    assert "**Ledger:** 2026-12-19T01:15:20.758299" in missing
+    assert "**Ledger:** 2026-12-19T01:15:20.758299 · NY 2026-12-18" in missing
     assert "**Scan:** stamp missing" in missing
     assert "**Scan:** 2026-12-19T01:15:20.758299" not in missing
     # Bool scan_time cannot invent True as a live clock.
@@ -919,16 +919,23 @@ def test_portfolio_markdown_names_ledger_vs_scan_clocks(
     (data / "archive" / "opportunities_latest.json").write_text("{}")
     cost_md = backend.portfolio_markdown().body.decode()
     assert "**Holdings (cost basis):**" in cost_md
-    assert "**Ledger:** 2026-12-19T01:15:20.758299" in cost_md
+    assert "**Ledger:** 2026-12-19T01:15:20.758299 · NY 2026-12-18" in cost_md
     assert "**Scan:**" not in cost_md
     assert "**Updated:**" not in cost_md
-    # Bool last_updated stays n/a.
+    # Same-day US last fill stays quiet.
     doc = json.loads((data / "portfolio.json").read_text())
+    doc["last_updated"] = "2026-12-22T16:00:00"
+    (data / "portfolio.json").write_text(json.dumps(doc))
+    same_day = backend.portfolio_markdown().body.decode()
+    assert "**Ledger:** 2026-12-22T16:00:00" in same_day
+    assert "NY 2026-12-22" not in same_day
+    # Bool last_updated stays n/a.
     doc["last_updated"] = True
     (data / "portfolio.json").write_text(json.dumps(doc))
     bool_ledger = backend.portfolio_markdown().body.decode()
     assert "**Ledger:** n/a" in bool_ledger
     assert "**Ledger:** True" not in bool_ledger
+    assert "NY True" not in bool_ledger
 
 
 def test_portfolio_table_last_mv_uses_scan_marks_not_cost(
@@ -2391,6 +2398,35 @@ def test_desk_ops_has_config_form(tmp_path: Path, monkeypatch):
     assert "ops-ownership" in resp.text
     assert "Ledger last fill" in resp.text
     assert "Portfolio updated" not in resp.text
+
+
+def test_desk_ops_ledger_last_fill_names_ny_session_when_utc_rolled(
+    tmp_path: Path, monkeypatch
+):
+    """Ops last-fill UTC Saturday must name the Friday NY session Book already spoke."""
+    _seed_portfolio(tmp_path)
+    doc = json.loads((tmp_path / "portfolio.json").read_text())
+    doc["last_updated"] = "2026-12-19T01:15:20.758299"
+    (tmp_path / "portfolio.json").write_text(json.dumps(doc))
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    resp = client.get("/desk/ops")
+    assert resp.status_code == 200
+    assert "Ledger last fill 2026-12-19T01:15:20.758299 · NY 2026-12-18" in resp.text
+    doc["last_updated"] = "2026-12-22T16:00:00"
+    (tmp_path / "portfolio.json").write_text(json.dumps(doc))
+    same_day = client.get("/desk/ops")
+    assert "Ledger last fill 2026-12-22T16:00:00" in same_day.text
+    assert "NY 2026-12-22" not in same_day.text
+    doc["last_updated"] = True
+    (tmp_path / "portfolio.json").write_text(json.dumps(doc))
+    bool_fill = client.get("/desk/ops")
+    assert "Ledger last fill n/a" in bool_fill.text
+    assert "Ledger last fill True" not in bool_fill.text
+    assert "NY True" not in bool_fill.text
     cfg = client.get("/desk/api/config")
     assert cfg.status_code == 200
     assert cfg.json().get("ops_shared_ownership_bit") == "ops shared"

@@ -13,6 +13,7 @@ from openbb_backend.desk import (
     _coerce_postmortem_line_chars,
     build_postmortem_glance,
     build_scan_log_postmortem_glance,
+    ledger_last_fill_stamp,
     load_desk_snapshot,
     postmortem_sell_session_ny,
     postmortem_skip_reason_lead,
@@ -102,6 +103,19 @@ def test_postmortem_sell_session_ny_names_utc_roll() -> None:
     assert postmortem_sell_session_ny("2026-07-21 12:00:00") == ""
     assert postmortem_sell_session_ny(True) == ""
     assert postmortem_sell_session_ny(None) == ""
+
+
+def test_ledger_last_fill_stamp_names_ny_session_when_utc_rolled() -> None:
+    """Ops / Workspace last-fill must name the NY session Book already spoke."""
+    assert (
+        ledger_last_fill_stamp("2026-12-19T01:15:20.758299")
+        == "2026-12-19T01:15:20.758299 · NY 2026-12-18"
+    )
+    assert ledger_last_fill_stamp("2026-07-21 12:00:00") == "2026-07-21 12:00:00"
+    assert ledger_last_fill_stamp(True) == "n/a"
+    assert ledger_last_fill_stamp(True, missing="") == ""
+    assert ledger_last_fill_stamp(None) == "n/a"
+    assert "NY True" not in ledger_last_fill_stamp(True)
 
 
 def test_book_closed_round_names_ny_session_when_utc_rolled(tmp_path) -> None:

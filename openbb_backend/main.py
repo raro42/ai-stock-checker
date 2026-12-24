@@ -77,6 +77,7 @@ from openbb_backend.desk import (
     explain_screener_zero_result,
     scan_log_replay_coalesce,
     load_desk_snapshot,
+    ledger_last_fill_stamp,
     postmortem_sell_session_ny,
     policy_honesty_fold_meta,
     load_json_checked,
@@ -396,16 +397,15 @@ def _widget_scan_clock() -> str:
 
 
 def _widget_ledger_clock(portfolio: object) -> str:
-    """Ledger last-fill stamp. Bool/gap stays ``n/a`` — never invent now."""
+    """Ledger last-fill stamp. Bool/gap stays ``n/a`` — never invent now.
+
+    When that UTC stamp is still the prior America/New_York session, name
+    ``NY 2026-12-18`` so Book last-exit / fills cannot look like a later
+    Saturday close. Same-day US fills stay quiet.
+    """
     if not isinstance(portfolio, dict):
         return "n/a"
-    raw = portfolio.get("last_updated")
-    if isinstance(raw, bool) or raw is None:
-        return "n/a"
-    if not isinstance(raw, str):
-        return "n/a"
-    text = raw.strip()
-    return text or "n/a"
+    return ledger_last_fill_stamp(portfolio.get("last_updated"))
 
 
 def _widget_holdings_markdown_line(
