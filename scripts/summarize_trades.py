@@ -145,6 +145,7 @@ def main() -> None:
     # GitHub #8: full-ledger learn block — even when --since clips the summary.
     equity = None
     initial = None
+    cash = None
     portfolio_path = path.parent / "portfolio.json"
     if portfolio_path.exists():
         try:
@@ -174,7 +175,11 @@ def main() -> None:
                         except (TypeError, ValueError):
                             equity = None
                             break
-    learn = build_book_learn_summary(trades, equity=equity, initial=initial)
+            else:
+                cash = None
+    learn = build_book_learn_summary(
+        trades, equity=equity, initial=initial, cash=cash
+    )
     if learn["ready"]:
         print("  Learn (full ledger, not a gate)")
         print(f"    {learn['line']}")

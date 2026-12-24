@@ -88,4 +88,49 @@ def test_book_learn_fees_and_window_a_warn() -> None:
     g = build_book_learn_glance(trades, equity=10_020.0, initial=10_000.0)
     assert g["ready"] is True
     assert g["tone"] == "warn"
-    assert len(g["line"]) <= 96
+    assert len(g["line"]) <= 120
+    assert "1W/1L" in g["line"]
+    assert "Closed rounds 1 wins" in s["lessons"]
+    assert "Best close BTC-USD" in s["lessons"]
+    assert "worst ETH-USD" in s["lessons"]
+    assert "Ledger lesson" in s["laya_lesson"]
+    assert "not a gate" in s["laya_lesson"]
+
+
+def test_book_learn_cash_idle_and_open_funds() -> None:
+    trades = [
+        _buy("2026-07-26 10:00:00", "SPY", 100.0),
+        _sell("2026-07-28 10:00:00", "SPY", 110.0, 10.0, reason="tp"),
+    ]
+    s = build_book_learn_summary(
+        trades,
+        equity=10_000.0,
+        initial=10_000.0,
+        cash=6_100.0,
+        holdings=[
+            {"symbol": "VWCE.DE", "unrealized": 158.26},
+            {"symbol": "ETH-USD", "unrealized": -47.15},
+            {"symbol": "SXR8.DE", "unrealized": True},
+        ],
+    )
+    assert s["cash_pct"] == 61.0
+    assert "cash 61%" in s["line"]
+    assert s["tone"] == "warn"
+    assert "Idle cash does not track" in s["lessons"]
+    assert s["fund_n"] == 1
+    assert s["fund_pnl"] == 158.26
+    assert "Open listed funds 1" in s["lessons"]
+    assert "cash 61%" in s["laya_lesson"]
+
+
+def test_book_learn_bool_cash_does_not_invent_idle() -> None:
+    trades = [
+        _buy("2026-07-26 10:00:00", "SPY", 100.0),
+        _sell("2026-07-28 10:00:00", "SPY", 110.0, 10.0, reason="tp"),
+    ]
+    s = build_book_learn_summary(
+        trades, equity=10_020.0, initial=10_000.0, cash=True
+    )
+    assert s["cash_pct"] is None
+    assert "cash " not in s["line"]
+    assert "Idle cash" not in s["lessons"]

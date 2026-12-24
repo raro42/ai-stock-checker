@@ -54,6 +54,17 @@ def test_build_state_includes_symbol() -> None:
     assert "PrevClose: €198.00" in text
     assert "Daily%: +1.01" in text
     assert "anti-churn" in text or "min hold" in text.lower() or "24h" in text
+    taught = build_paper_entry_state(
+        {"symbol": "AAPL", "current_price": 200, "previous_close": 198},
+        lesson="Ledger lesson (paper, not a gate): 31W/20L · SL −€4,162.13.",
+    )
+    assert "Ledger lesson" in taught
+    assert "31W/20L" in taught
+    bare = build_paper_entry_state(
+        {"symbol": "AAPL", "current_price": 200, "previous_close": 198},
+        lesson="",
+    )
+    assert "Ledger lesson" not in bare
 
 
 def test_build_state_daily_pct_unavailable_on_bool_or_missing() -> None:
@@ -400,11 +411,32 @@ def test_record_and_summarize(tmp_path: Path, monkeypatch) -> None:
             }
         }
 
+    seen: dict[str, str] = {}
+
+    def capture_transport(url, body, headers, timeout):
+        seen["state"] = str(body.get("state") or "")
+        return ok_transport(url, body, headers, timeout)
+
+    (tmp_path / "trades.jsonl").write_text(
+        '{"timestamp":"2026-07-26 10:00:00","type":"BUY","symbol":"SPY",'
+        '"quantity":1,"price":100,"commission":10}\n'
+        '{"timestamp":"2026-07-28 10:00:00","type":"SELL","symbol":"SPY",'
+        '"quantity":1,"price":110,"commission":10,"profit_loss":10,'
+        '"buy_price":100,"exit_reason":"tp"}\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "portfolio.json").write_text(
+        '{"initial_cash":10000,"cash":6100,'
+        '"holdings":{"VWCE.DE":23.0},"avg_buy_price":{"VWCE.DE":169.565217}}\n',
+        encoding="utf-8",
+    )
     res = maybe_advise_paper_entry(
-        {"symbol": "BTC-USD"}, tmp_path, transport=ok_transport
+        {"symbol": "BTC-USD"}, tmp_path, transport=capture_transport
     )
     assert res is not None
     assert res["entry"] == "pass"
+    assert "Ledger lesson" in seen["state"]
+    assert "cash 61%" in seen["state"]
     stats = summarize_laya_decisions(tmp_path)
     assert stats["count"] == 1
     assert stats["pass"] == 1

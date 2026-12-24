@@ -245,7 +245,11 @@ def decision_path(data_dir: Path | str) -> Path:
     return Path(data_dir) / DECISION_FILE
 
 
-def build_paper_entry_state(stock_data: dict[str, Any]) -> str:
+def build_paper_entry_state(
+    stock_data: dict[str, Any],
+    *,
+    lesson: object = None,
+) -> str:
     """Compact state text for System-1 (no secrets)."""
     symbol = str(stock_data.get("symbol") or "Unknown")
     name = str(stock_data.get("name") or symbol)
@@ -288,6 +292,9 @@ def build_paper_entry_state(stock_data: dict[str, Any]) -> str:
         lines.append(f"Volume: {float(volume):,.0f}")
     if strategy:
         lines.append(f"Scanner strategy: {strategy}")
+    lesson_text = str(lesson or "").strip()
+    if lesson_text:
+        lines.append(lesson_text)
     return "\n".join(lines)
 
 
@@ -348,6 +355,7 @@ def evaluate_paper_entry(
     *,
     transport: Transport | None = None,
     questions: dict[str, Any] | None = None,
+    lesson: object = None,
 ) -> dict[str, Any]:
     """Call System-1 for one paper candidate. Always fail-open on error.
 
@@ -388,7 +396,7 @@ def evaluate_paper_entry(
         headers["Authorization"] = f"Bearer {key}"
 
     body = {
-        "state": build_paper_entry_state(stock_data),
+        "state": build_paper_entry_state(stock_data, lesson=lesson),
         "questions": questions or PAPER_ENTRY_QUESTIONS,
         "model": laya_model(),
     }
@@ -528,7 +536,13 @@ def maybe_advise_paper_entry(
     if not laya_advisory_enabled():
         return None
     try:
-        result = evaluate_paper_entry(stock_data, transport=transport)
+        from stock_checker.book_learn import laya_lesson_from_data_dir
+
+        result = evaluate_paper_entry(
+            stock_data,
+            transport=transport,
+            lesson=laya_lesson_from_data_dir(data_dir),
+        )
         record_laya_decision(data_dir, result, symbol=str(stock_data.get("symbol") or ""))
         return result
     except Exception:

@@ -67,6 +67,12 @@ ask LAYA from the scan sleeve. Live amvara3 published `VWCE.DE` as rank 6
 and skipped advisory on that remaining keep. Advisory stays fail-open and
 is not a buy gate.
 
+**Ledger lesson (GitHub #9).** Advisory state now includes a compact
+paper-ledger lesson: win/loss closes, crypto vs stock close P&L, tagged
+stop damage, cash share, and the worst close. That is prompt context from
+measured fills, not a model-weight fine-tune and not a buy gate. Harm-intent
+/ catalog fine-tunes stay unused.
+
 ## Are we using LAYA now? (GitHub #3)
 
 **Code yes · compose default no.** The client, Ops/Overview glance, and fail-open path shipped

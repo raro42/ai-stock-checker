@@ -54920,7 +54920,11 @@ def load_desk_snapshot(
         ),
         "postmortem_glance": build_postmortem_glance(postmortems),
         "book_learn_glance": build_book_learn_glance(
-            trades, equity=equity, initial=initial
+            trades,
+            equity=equity,
+            initial=initial,
+            cash=cash if cash_readable else None,
+            holdings=rows,
         ),
         "realized": realized,
         "realized_of_start_eur": realized_of_start_eur,
