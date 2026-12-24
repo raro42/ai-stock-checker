@@ -43514,18 +43514,22 @@ def holdings_unrealized_move_bit(row: Mapping[str, Any] | object) -> str:
 
     MV + %-only small hid fat mild sleeves vs tiny deep % (portfolio AI
     count≠€ / speak-both-sides; stuck + Charts from-buy €·% peer). Cost-shadow
-    / bool/gap → ``n/a`` (never invent ±€0 / ±0%). Display only; not a gate.
+    / bool/gap → ``n/a`` (never invent ±€0 / ±0%). A nonzero mark that would
+    round to ``±0.0%`` keeps extra digits so a live ``€-3`` ETH lot cannot
+    look flat. Display only; not a gate.
     """
     if not isinstance(row, Mapping):
         return "n/a"
     eur = _fill_signed(row.get("unrealized"))
     pct = _coerce_desk_signed_pct(row.get("unrealized_pct"))
+    from stock_checker.risk_halts import format_ascii_signed_pct
+
     if eur is not None and pct is not None:
-        return f"€{eur:,.0f} · {pct:+.1f}%"
+        return f"€{eur:,.0f} · {format_ascii_signed_pct(pct)}"
     if eur is not None:
         return f"€{eur:,.0f}"
     if pct is not None:
-        return f"{pct:+.1f}%"
+        return format_ascii_signed_pct(pct)
     return "n/a"
 
 
@@ -44063,18 +44067,22 @@ def _stuck_capital_bit(row: Mapping[str, Any]) -> str:
 
     Sort authority is €; speaking % alone hid fat mild traps (count≠€).
     € alone hid sleeve depth on Overview/glance (Charts from-buy €·% peer).
-    Refuse bool/gap invent of calm ±€0 / ±0.0%.
+    Refuse bool/gap invent of calm ±€0 / ±0.0%. A nonzero mark that would
+    round to ``±0.0%`` keeps extra digits so a live ``€-3`` ETH lot cannot
+    look flat.
     """
     sym = str(row.get("symbol") or "").strip()
     eur = _fill_signed(row.get("unrealized"))
     pct = _coerce_desk_signed_pct(row.get("unrealized_pct"))
+    from stock_checker.risk_halts import format_ascii_signed_pct
+
     if eur is not None and pct is not None:
-        return f"{sym} €{eur:,.0f} · {pct:+.1f}%"
+        return f"{sym} €{eur:,.0f} · {format_ascii_signed_pct(pct)}"
     if eur is not None:
         return f"{sym} €{eur:,.0f}"
     if pct is None:
         return f"{sym} n/a"
-    return f"{sym} {pct:+.1f}%"
+    return f"{sym} {format_ascii_signed_pct(pct)}"
 
 
 def _stuck_capital_list_chip(row: Mapping[str, Any]) -> str:

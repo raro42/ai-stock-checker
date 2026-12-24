@@ -19,6 +19,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Holdings chips, stuck-capital names, and Book sleeve/tenure marks keep extra percent decimals when a nonzero mark would otherwise print `±0.0%`. Live Overview said `ETH-USD €-3 · -0.0%` while last-exit already treated a rounded zero percent as not a win. Exact zero stays `+0.0%`. A bool mark stays unread. Not a buy gate.
 - Last-exit glance names euro P&L beside percent when dollars are readable. Live Overview said `+5.0%` while Book already named `€+340.25` on the BTC rotation. A small loss whose percent rounded to `+0.0%` now prints `€-0.20` beside that percent. A bool P&L stays unread and does not invent `€+1.00`. Percent stays the fallback when dollars are missing. Not a buy gate.
 - Last-exit tone follows euro P&L: only a close above zero is a win. A small loss whose percent rounded to `+0.0%` is down, and a breakeven close is flat. Book closed rounds and Recent fills use the same rule. Percent is the fallback when dollars are missing. Not a buy gate.
 - Ops `Ledger last fill` and OpenBB `/portfolio_markdown` `Ledger:` name the America/New_York session date when it differs from the last-fill UTC stamp. Live Book last-exit and Recent fills already said `NY 2026-12-18` while Ops still printed `2026-12-19T01:15:20`. A same-day US fill stays quiet. A bool stamp stays `n/a` and does not invent `NY True`. Not a buy gate.

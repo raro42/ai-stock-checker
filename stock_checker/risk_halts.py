@@ -668,6 +668,36 @@ def concentration_allows(
     return True, f"concentration {pct:.1f}% ok"
 
 
+# Holdings / sleeve marks print one decimal unless a nonzero move would
+# collapse to 0.0. Live ETH ``€-3`` then reads as a flat ``-0.0%``.
+MARK_PCT_MIN_DECIMALS = 1
+MARK_PCT_MAX_DECIMALS = 4
+
+
+def mark_pct_decimals(pct: float) -> int:
+    """Decimals so a nonzero mark percent cannot print as ``0.0``."""
+    mag = abs(float(pct))
+    if mag == 0.0:
+        return MARK_PCT_MIN_DECIMALS
+    digits = MARK_PCT_MIN_DECIMALS
+    while digits < MARK_PCT_MAX_DECIMALS and round(mag, digits) == 0.0:
+        digits += 1
+    return digits
+
+
+def format_ascii_signed_pct(pct: float) -> str:
+    """Holdings / stuck chip percent — ASCII sign, extra digits when needed."""
+    digits = mark_pct_decimals(pct)
+    return f"{pct:+.{digits}f}%"
+
+
+def format_sleeve_signed_pct(pct: float) -> str:
+    """Book sleeve / tenure mark percent — unicode minus, extra digits when needed."""
+    digits = mark_pct_decimals(pct)
+    sign = "+" if pct >= 0 else "−"
+    return f"{sign}{abs(pct):.{digits}f}%"
+
+
 def _format_mark_pct(
     pct: float | None,
     *,
@@ -679,14 +709,15 @@ def _format_mark_pct(
 
     ``cluster_n`` is names that feed the shown figure: marked count when a %
     is shown, else lots in the bucket for —. xang1234 cluster size adapted.
+    A nonzero sleeve that rounds to ``0.0%`` keeps extra digits so a live
+    ``€-3`` ETH lot cannot look flat on Book Marks.
     """
     if not has_lots:
         return ""
     n_bit = f"×{cluster_n}" if cluster_n > 0 else ""
     if not any_marked or pct is None:
         return f"—{n_bit}" if n_bit else "—"
-    sign = "+" if pct >= 0 else "−"
-    return f"{sign}{abs(pct):.1f}%{n_bit}"
+    return f"{format_sleeve_signed_pct(pct)}{n_bit}"
 
 
 def _holding_money(value: object) -> float | None:

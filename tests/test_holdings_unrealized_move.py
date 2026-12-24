@@ -27,6 +27,25 @@ def test_holdings_unrealized_move_bit_euro_beside_pct() -> None:
     )
 
 
+def test_holdings_unrealized_move_bit_keeps_tiny_nonzero_pct() -> None:
+    """A live ETH ``€-3`` mark must not print as a flat ``-0.0%``."""
+    assert (
+        holdings_unrealized_move_bit(
+            {"unrealized": -3.21, "unrealized_pct": -0.0472}
+        )
+        == "€-3 · -0.05%"
+    )
+    assert (
+        holdings_unrealized_move_bit(
+            {"unrealized": 0.4, "unrealized_pct": 0.006}
+        )
+        == "€0 · +0.01%"
+    )
+    assert holdings_unrealized_move_bit(
+        {"unrealized": 0.0, "unrealized_pct": 0.0}
+    ) == "€0 · +0.0%"
+
+
 def test_holdings_unrealized_move_bit_fallbacks() -> None:
     assert holdings_unrealized_move_bit({"unrealized": -90.0}) == "€-90"
     assert holdings_unrealized_move_bit({"unrealized_pct": -3.2}) == "-3.2%"

@@ -533,6 +533,26 @@ def test_book_risk_report_sleeve_marks_weighted() -> None:
     assert out["tenure_unknown_lots"] == 3
 
 
+def test_sleeve_mark_label_keeps_tiny_nonzero_pct() -> None:
+    """Book Marks ``cr −0.0%×1`` hid the same live ETH ``€-3`` lot."""
+    from stock_checker.risk_halts import sleeve_mark_returns
+
+    marks = sleeve_mark_returns(
+        [
+            {
+                "symbol": "ETH-USD",
+                "kind": "crypto",
+                "cost_basis": 6_788.41,
+                "market_value": 6_785.20,
+                "unrealized_pct": -0.0472,
+                "marked": True,
+            }
+        ]
+    )
+    assert marks["crypto_mark_label"] == "−0.05%×1"
+    assert "+0.0%" not in marks["crypto_mark_label"]
+
+
 def test_book_risk_report_refuses_bool_mv_and_mark_pct() -> None:
     """tradermonty #700/#655 + xang1234: True→€1 / ±1% must not invent conc/sleeve."""
     import math

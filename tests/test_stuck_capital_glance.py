@@ -52,6 +52,20 @@ def test_stuck_capital_glance_one() -> None:
     assert "EXPE €-420 · -3.2%" in g["line"]
 
 
+def test_stuck_capital_bit_keeps_tiny_nonzero_pct() -> None:
+    """Overview stuck ETH ``€-3 · -0.0%`` hid a real mark behind one decimal."""
+    assert (
+        _stuck_capital_bit(
+            {
+                "symbol": "ETH-USD",
+                "unrealized": -3.21,
+                "unrealized_pct": -0.0472,
+            }
+        )
+        == "ETH-USD €-3 · -0.05%"
+    )
+
+
 def test_stuck_capital_glance_speaks_tpsl_live() -> None:
     """Capital trap ≠ freeze — speak TP/SL live (tradermonty / min-hold peer)."""
     stuck = build_stuck_capital_glance(
