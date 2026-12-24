@@ -22,6 +22,7 @@ from stock_checker.laya_decision import (
     parse_system_one_answers,
     record_laya_decision,
     stamp_kept_opportunity_laya,
+    stock_data_from_kept_opportunity,
     summarize_laya_decisions,
 )
 
@@ -444,6 +445,20 @@ def test_stamp_kept_opportunity_laya_records_timeout_keep(
     assert stats["newest"]["symbol"] == "SXR8.DE"
 
 
+def test_stock_data_from_kept_opportunity_uses_scan_price() -> None:
+    payload = stock_data_from_kept_opportunity(
+        {"symbol": "VWCE.DE", "name": "Vanguard FTSE All-World", "price": 170.36, "strategy": "fund"}
+    )
+    assert payload["symbol"] == "VWCE.DE"
+    assert payload["current_price"] == 170.36
+    assert payload["strategy"] == "fund"
+    bool_px = stock_data_from_kept_opportunity({"symbol": "VWCE.DE", "price": True})
+    assert bool_px["current_price"] is True
+    state = build_paper_entry_state(bool_px)
+    assert "Price: n/a" in state
+    assert "Price: €1" not in state
+
+
 def test_trader_advises_laya_on_ai_unavailable_keep() -> None:
     """Validate timeout used to continue before LAYA (GitHub #7)."""
     src = (
@@ -454,7 +469,14 @@ def test_trader_advises_laya_on_ai_unavailable_keep() -> None:
     unavailable = src.split('parse_mode") or "") == "unavailable"', 1)[1]
     keep = unavailable.split("validated_opportunities.append(opp)", 1)[0]
     assert "_advise_kept_laya" in keep
-    assert src.count("_advise_kept_laya") >= 4
+    remaining = src.split("Remaining names skip Ollama", 1)[1]
+    remaining_block = remaining.split("Re-sort by score", 1)[0]
+    assert "_advise_kept_laya" in remaining_block
+    fetch_skips = src.split("skipping AI validation")
+    assert len(fetch_skips) == 4
+    for chunk in fetch_skips[1:]:
+        assert "_advise_kept_laya" in chunk.split("continue", 1)[0]
+    assert src.count("_advise_kept_laya") >= 8
 
 
 def test_laya_glance_off(monkeypatch, tmp_path: Path) -> None:

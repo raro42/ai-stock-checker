@@ -541,6 +541,30 @@ def maybe_advise_paper_entry(
         }
 
 
+def stock_data_from_kept_opportunity(
+    opp: dict[str, Any],
+    *,
+    symbol: object | None = None,
+    strategy: object | None = None,
+) -> dict[str, Any]:
+    """Scan-sleeve fields for a kept name that skipped the quote fetch."""
+    name = str(symbol or opp.get("symbol") or "")
+    out: dict[str, Any] = {
+        "symbol": name,
+        "name": opp.get("name") or name,
+        "current_price": opp.get("price"),
+        "previous_close": None,
+        "52_week_high": None,
+        "52_week_low": None,
+        "pe_ratio": None,
+        "volume": None,
+    }
+    strat = strategy if strategy not in (None, "") else opp.get("strategy")
+    if strat not in (None, ""):
+        out["strategy"] = strat
+    return out
+
+
 def stamp_kept_opportunity_laya(
     opp: dict[str, Any],
     stock_data: dict[str, Any],
@@ -553,7 +577,8 @@ def stamp_kept_opportunity_laya(
 
     Live amvara3 skipped advisory on validate timeouts even though docker0
     `:11435` was up and sibling names in the same pass already recorded
-    pass/reject (GitHub #7). Advisory stays fail-open and is not a buy gate.
+    pass/reject (GitHub #7). Remaining scanner-only keeps and quote-fetch
+    misses used the same skip. Advisory stays fail-open and is not a buy gate.
     """
     laya_stock = dict(stock_data)
     if strategy not in (None, ""):

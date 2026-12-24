@@ -61,8 +61,11 @@ Ollama/LAYA OK lines. A validate timeout still keeps the scanner name and
 now still asks LAYA. Live amvara3 used to skip advisory on that fail-open
 keep even though docker0 `:11435` was up and sibling names in the same pass
 already recorded pass/reject. The console also speaks `timeout — fail-open`
-instead of `backend down` when the miss is a last-name timeout. Advisory
-stays fail-open and is not a buy gate.
+instead of `backend down` when the miss is a last-name timeout. Names kept
+past the Ollama top-N (`AI_VALIDATE_TOP_N`) and quote-fetch misses still
+ask LAYA from the scan sleeve. Live amvara3 published `VWCE.DE` as rank 6
+and skipped advisory on that remaining keep. Advisory stays fail-open and
+is not a buy gate.
 
 ## Are we using LAYA now? (GitHub #3)
 

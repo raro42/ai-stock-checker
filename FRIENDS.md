@@ -108,7 +108,7 @@ House amvara3 can use ollaya already running on amvara8 through an SSH tunnel.
 amvara2 uses the same tunnel if a desk runs there
 ([GitHub #7](https://github.com/raro42/ai-stock-checker/issues/7) ·
 [docs/LAYA.md](docs/LAYA.md)). Friends self-host stay off unless they opt in.
-A validate timeout still asks LAYA on that kept name.
+A validate timeout still asks LAYA on that kept name. Remaining scanner-only recs past the Ollama top-N still ask LAYA too.
 Live veto stays deferred until promote A/B honesty + a calm paper sample.
 
 ## Metaculus — should we use it?

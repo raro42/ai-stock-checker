@@ -950,17 +950,25 @@ class IntelligentTrader:
     def _advise_kept_laya(
         self,
         opp: Dict,
-        stock_data: Dict,
+        stock_data: Dict | None,
         strategy: object,
         symbol: str,
     ) -> None:
         """Optional LAYA/JEV advisory on a kept candidate (fail-open; not a gate)."""
         try:
-            from stock_checker.laya_decision import stamp_kept_opportunity_laya
+            from stock_checker.laya_decision import (
+                stamp_kept_opportunity_laya,
+                stock_data_from_kept_opportunity,
+            )
 
+            payload = stock_data
+            if not isinstance(payload, dict) or not payload.get("symbol"):
+                payload = stock_data_from_kept_opportunity(
+                    opp, symbol=symbol, strategy=strategy
+                )
             laya_res = stamp_kept_opportunity_laya(
                 opp,
-                stock_data,
+                payload,
                 self.persistence.data_dir,
                 strategy=strategy,
             )
@@ -1039,6 +1047,8 @@ class IntelligentTrader:
                     if not crypto_data:
                         print(f"   ⚠️  Could not fetch data for {symbol}, skipping AI validation")
                         sys.stdout.flush()
+                        # LAYA is independent of the quote fetch (GitHub #7).
+                        self._advise_kept_laya(opp, None, strategy, symbol)
                         validated_opportunities.append(opp)
                         continue
 
@@ -1048,6 +1058,8 @@ class IntelligentTrader:
                     if not mark_price_ok(px):
                         print(f"   ⚠️  Could not fetch data for {symbol}, skipping AI validation")
                         sys.stdout.flush()
+                        # LAYA is independent of the quote fetch (GitHub #7).
+                        self._advise_kept_laya(opp, None, strategy, symbol)
                         validated_opportunities.append(opp)
                         continue
                     stock_data = {
@@ -1065,6 +1077,8 @@ class IntelligentTrader:
                     if not stock_info or not stock_info.get("current_price"):
                         print(f"   ⚠️  Could not fetch data for {symbol}, skipping AI validation")
                         sys.stdout.flush()
+                        # LAYA is independent of the quote fetch (GitHub #7).
+                        self._advise_kept_laya(opp, None, strategy, symbol)
                         validated_opportunities.append(opp)
                         continue
 
@@ -1243,17 +1257,21 @@ class IntelligentTrader:
                 if not is_transient_network_error(e):
                     traceback.print_exc()
                     sys.stdout.flush()
-                # Keep opportunity if AI fails
-                if stock_data:
-                    self._advise_kept_laya(opp, stock_data, strategy, symbol)
+                # Keep opportunity if AI fails. LAYA still uses the scan
+                # sleeve when the quote fetch never built stock_data.
+                self._advise_kept_laya(opp, stock_data, strategy, symbol)
                 validated_opportunities.append(opp)
 
-        # Add remaining opportunities without AI validation
+        # Remaining names skip Ollama (top-N) but still get LAYA (GitHub #7).
         remaining = opportunities[max_to_validate:]
         if remaining:
             print(f"\n   Keeping {len(remaining)} remaining opportunities without AI validation")
             sys.stdout.flush()
-            validated_opportunities.extend(remaining)
+            for opp in remaining:
+                symbol = str(opp.get("symbol") or "")
+                strategy = opp.get("strategy", "unknown")
+                self._advise_kept_laya(opp, None, strategy, symbol)
+                validated_opportunities.append(opp)
 
         # Re-sort by score after AI adjustments — reuse entry_slots key so
         # bool/gap/None cannot invent flat 0 / True→1 ahead of real scores.
