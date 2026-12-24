@@ -54,7 +54,7 @@ def test_postmortem_glance_winner() -> None:
     assert g["symbol"] == "AAPL"
     assert "Last exit · AAPL" in g["line"]
     assert "take_profit" in g["line"]
-    assert "1.2d" in g["line"]
+    assert "held 1.2d" in g["line"]
     assert "+8.1%" in g["line"]
     assert g["lean"] == ""
     assert g["lean_meta"] == "quiet"
@@ -76,9 +76,28 @@ def test_postmortem_glance_loser_with_count() -> None:
     assert g["tone"] == "down"
     assert g["count"] == 2
     assert "EXPE" in g["line"]
+    assert "held 6h" in g["line"]
     assert "2 closed" in g["line"]
     assert "NTRA" not in g["line"]
     assert g["lean"] == ""
+
+
+def test_postmortem_glance_bool_held_does_not_invent_hold() -> None:
+    """True must not stamp held True beside Window A last-sell age."""
+    g = build_postmortem_glance(
+        [
+            {
+                "symbol": "AAPL",
+                "exit_reason": "take_profit",
+                "held": True,
+                "profit_loss_pct": 8.1,
+            }
+        ]
+    )
+    assert g["ready"] is True
+    assert "True" not in g["line"]
+    assert "held" not in g["line"]
+    assert "+8.1%" in g["line"]
 
 
 def test_postmortem_glance_line_cap() -> None:

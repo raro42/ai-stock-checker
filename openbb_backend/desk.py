@@ -46559,7 +46559,9 @@ def build_postmortem_glance(
     """Compact last closed-round line (tradermonty / portfolio AI; display only).
 
     Book keeps the full FIFO postmortem list. Other screens get the newest exit
-    so friends see recent paper memory before chasing scan adds. Not a gate.
+    so friends see recent paper memory before chasing scan adds. Hold duration
+    speaks ``held 2.1d`` so a Book ``held`` print cannot look like Window A
+    last-sell age. A bool hold stays silent. Not a gate.
     No MAE/MFE without a price path. Orphan SELLs (no open BUY lot) speak
     ``N unmatched · skipped`` without inventing P&L — tradermonty #689
     historical-only legacy-short postmortems. When unmatched already spoke,
@@ -46935,7 +46937,12 @@ def build_postmortem_glance(
         reason_ceil,
         default=EXIT_REASON_MAX,
     )
-    held = str(latest.get("held") or "").strip()
+    held_raw = latest.get("held")
+    # xang1234 name the basis: True must not invent ``held True``.
+    if isinstance(held_raw, bool) or held_raw is None:
+        held = ""
+    else:
+        held = str(held_raw).strip()
     latest_unmatched = is_unmatched_postmortem(latest)
     latest_unobserved = is_unobserved_postmortem(latest)
     # tradermonty #700/#655 + xang1234: refuse bool — True→+1% invents last-exit.
@@ -46951,7 +46958,9 @@ def build_postmortem_glance(
         if exit_reason:
             bits.append(exit_reason)
         if held:
-            bits.append(held)
+            bits.append(
+                held if held.lower().startswith("held ") else f"held {held}"
+            )
         if pnl_pct_f is not None:
             bits.append(f"{pnl_pct_f:+.1f}%")
         if pnl_pct_f is None:

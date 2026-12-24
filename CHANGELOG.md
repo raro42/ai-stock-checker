@@ -19,6 +19,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Last-exit glance names hold duration (`held 2.1d`). Live Overview said `Last exit · BTC-USD · rotation · 2.1d` while Book rounds already said `held 2.1d` and Window A said `last sell 4d`. A bool hold stays silent and does not invent `held True`. Not a buy gate.
 - OpenBB `/portfolio_table`, `/trades_table`, and `/health` speak the Overview Learn line. Live markdown already named leftover after fees while holdings, fills, and Workspace liveness hid the lesson. Empty books stay quiet. Honesty sentinels still sit above the Learn row. Not a buy gate.
 - Ideas, Screener, Breadth, Ops, and OpenBB `/opportunities_markdown` speak the Overview Learn strip. Live Overview already named leftover `+€298.20` while those candidate and Workspace screens hid the lesson. Empty books stay quiet. Not a buy gate.
 - Charts and OpenBB `/portfolio_markdown` speak the Overview Learn strip. Live Overview already named leftover `+€298.20` while Charts and Workspace hid the lesson. Vs-start uses scan marks; a cost-only open book stays `vs start n/a`. A bool scan last does not invent `+0.0%`. A bool cash stays cash-silent and does not invent idle `€1`. Empty books stay quiet. Not a buy gate.
