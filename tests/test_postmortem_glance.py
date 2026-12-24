@@ -177,6 +177,19 @@ def test_book_closed_round_names_ny_session_when_utc_rolled(tmp_path) -> None:
     by_sym = {r["symbol"]: r for r in snap["postmortems"]}
     assert by_sym["BTC-USD"]["sell_session_ny"] == "2026-12-18"
     assert by_sym["AAPL"]["sell_session_ny"] == ""
+    btc_sell = next(
+        r
+        for r in snap["recent_trades"]
+        if r["symbol"] == "BTC-USD" and r["type"] == "SELL"
+    )
+    aapl_buy = next(
+        r
+        for r in snap["recent_trades"]
+        if r["symbol"] == "AAPL" and r["type"] == "BUY"
+    )
+    assert btc_sell["timestamp"] == "2026-12-19 01:08:18"
+    assert btc_sell["session_ny"] == "2026-12-18"
+    assert aapl_buy["session_ny"] == ""
 
 
 def test_postmortem_glance_loser_with_count() -> None:

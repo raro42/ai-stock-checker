@@ -1498,7 +1498,7 @@
 
 {% macro fill_row(t) -%}
 <li>
-  <span class="when">{{ t.timestamp }}</span>
+  <span class="when">{{ t.timestamp }}{% if t.session_ny %} · NY {{ t.session_ny }}{% endif %}</span>
   <span class="side {{ t.type|lower }}">{{ t.type }}</span>
   {{ ticker(t.symbol, t.name) }}
   {% if t.fill_ok is defined and not t.fill_ok %}

@@ -19,6 +19,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Book Recent fills and OpenBB `/trades_table` name the America/New_York session date when it differs from the ledger UTC stamp. Live Book last-exit and the BTC closed round already said `NY 2026-12-18` while Recent fills still printed `2026-12-19 01:08:18`. A same-day US fill stays quiet. A bool stamp stays silent and does not invent `NY True`. Not a buy gate.
 - Book closed-round clocks name the America/New_York session date when it differs from the ledger UTC sell stamp. Live Book last-exit already said `sold 2026-12-19 · NY 2026-12-18` while the BTC round still printed `2026-12-19 01:08:18`. A same-day US fill stays quiet. A bool sell stamp stays silent and does not invent `NY True`. Not a buy gate.
 - Last-exit glance names the America/New_York session date when it differs from the ledger UTC sell date. Live Overview said `sold 2026-12-19` after the `01:08` BTC rotation while Window A span already ended `2026-12-18`. A same-day US fill stays quiet. A bool sell stamp stays silent and does not invent `NY True`. Not a buy gate.
 - OpenBB `/portfolio_markdown`, `/opportunities_markdown`, `/health`, `/portfolio_table`, and `/trades_table` speak the Overview last-exit. Live Overview already named `Last exit · BTC-USD · rotation · held 2.1d · sold 2026-12-19` while Workspace hid that newest closed round. Buy-only books stay quiet. A bool sell stamp stays silent and does not invent `sold True`. Honesty sentinels still sit above the last-exit row. Not a buy gate.

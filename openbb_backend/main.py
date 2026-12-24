@@ -77,6 +77,7 @@ from openbb_backend.desk import (
     explain_screener_zero_result,
     scan_log_replay_coalesce,
     load_desk_snapshot,
+    postmortem_sell_session_ny,
     policy_honesty_fold_meta,
     load_json_checked,
     load_jsonl_checked,
@@ -1095,6 +1096,7 @@ def _widget_trades_sentinel_row(symbol: str) -> Dict:
     """Single unusable/warn row for OpenBB trades table widgets."""
     return {
         "timestamp": None,
+        "session_ny": None,
         "type": "—",
         "symbol": symbol,
         "quantity": None,
@@ -2395,6 +2397,8 @@ def trades_table(
     the lesson markdown already named. Empty books stay quiet.
     Also speak the Overview last-exit line so a calm fills table
     cannot hide the newest closed round. Buy-only books stay quiet.
+    Fill rows keep the ledger UTC stamp and name ``session_ny`` when
+    that stamp is still the prior America/New_York session.
     Honesty sentinels still sit above last-exit / Learn.
     tradermonty short-income + portfolio AI: also prepend
     ``realized · thin · K unreadable · …`` when some sell P&Ls are
@@ -2427,6 +2431,7 @@ def trades_table(
         rows.append(
             {
                 "timestamp": t.get("timestamp"),
+                "session_ny": postmortem_sell_session_ny(t.get("timestamp")) or None,
                 "type": t.get("type"),
                 "symbol": t.get("symbol"),
                 "quantity": float(t["quantity"]) if qty_ok else None,

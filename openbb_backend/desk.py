@@ -481,6 +481,8 @@ def _serialize_trade_row(t: dict, names: dict[str, str]) -> dict[str, Any]:
 
     Bool/gap/0 qty·price or bad commission must not invent 1-share / €1 / €0 fee.
     Damaged rows stay visible as ``fill_ok=False`` with n/a meta (not silent skip).
+    When the UTC stamp is still the prior America/New_York session, ``session_ny``
+    names that date so a Saturday-looking fill cannot hide the Friday close.
     """
     from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
 
@@ -491,6 +493,7 @@ def _serialize_trade_row(t: dict, names: dict[str, str]) -> dict[str, Any]:
     fill_ok = bool(qty_ok and px_ok and commission is not None)
     return {
         "timestamp": t.get("timestamp") or "—",
+        "session_ny": postmortem_sell_session_ny(t.get("timestamp")),
         "type": t.get("type") or "—",
         "symbol": sym,
         "name": display_name(str(sym), names),
@@ -46594,12 +46597,12 @@ def _postmortem_session_day(raw: object) -> str:
 
 
 def postmortem_sell_session_ny(sell_at: object) -> str:
-    """NY session date when it disagrees with the ledger UTC sell date.
+    """NY session date when it disagrees with the ledger UTC stamp.
 
-    Book ``when-quiet`` keeps the UTC stamp. When that stamp is still the
-    prior America/New_York evening, name ``NY 2026-12-18`` so last-exit and
-    Window A span cannot look like a different close. Same-day US fills stay
-    quiet. True must not invent ``NY True``.
+    Book ``when-quiet`` and Recent fills keep the UTC stamp. When that stamp
+    is still the prior America/New_York evening, name ``NY 2026-12-18`` so
+    last-exit and Window A span cannot look like a different close. Same-day
+    US fills stay quiet. True must not invent ``NY True``.
     """
     sold_day = _postmortem_sold_day(sell_at)
     session_day = _postmortem_session_day(sell_at)

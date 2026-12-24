@@ -1147,6 +1147,59 @@ def test_trades_table_refuses_invalid_invents(tmp_path: Path, monkeypatch):
     assert by_sym["OKSELL"]["profit_loss"] == -2.5
 
 
+def test_trades_table_names_ny_session_when_utc_rolled(tmp_path: Path, monkeypatch):
+    """Book fills already named NY Friday; Workspace must not keep Saturday UTC alone."""
+    data = tmp_path
+    (data / "portfolio.json").write_text(json.dumps({"cash": 1000, "holdings": {}}))
+    (data / "trades.jsonl").write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "timestamp": "2026-12-19 01:08:18",
+                        "type": "SELL",
+                        "symbol": "BTC-USD",
+                        "quantity": 0.1,
+                        "price": 47250,
+                        "commission": 1,
+                        "profit_loss": 223.0,
+                    }
+                ),
+                json.dumps(
+                    {
+                        "timestamp": "2026-07-21 12:00:00",
+                        "type": "BUY",
+                        "symbol": "AAPL",
+                        "quantity": 1,
+                        "price": 100,
+                        "commission": 1,
+                    }
+                ),
+                json.dumps(
+                    {
+                        "timestamp": True,
+                        "type": "BUY",
+                        "symbol": "BOOLTS",
+                        "quantity": 1,
+                        "price": 100,
+                        "commission": 1,
+                    }
+                ),
+            ]
+        )
+        + "\n"
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    monkeypatch.setattr(backend, "API_KEY", "")
+
+    rows = backend.trades_table(limit=20)
+    by_sym = {r["symbol"]: r for r in rows if r.get("fill_ok") is True}
+    assert by_sym["BTC-USD"]["timestamp"] == "2026-12-19 01:08:18"
+    assert by_sym["BTC-USD"]["session_ny"] == "2026-12-18"
+    assert by_sym["AAPL"]["session_ny"] is None
+    assert by_sym["BOOLTS"]["session_ny"] is None
+
+
 def test_opportunities_markdown_undecodable_txt_twin_is_damaged(
     tmp_path: Path, monkeypatch
 ):

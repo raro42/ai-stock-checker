@@ -37,7 +37,7 @@
   },
   "trades_table": {
     "name": "Recent Paper Trades",
-    "description": "Latest paper trades including fees and realized P&L (optional Mode A account). LAYA advisory-on and leftover-after-fees Learn speak as sentinel rows.",
+    "description": "Latest paper trades including fees and realized P&L (optional Mode A account). Fill rows keep the ledger UTC stamp and name session_ny when that stamp is still the prior America/New_York session. LAYA advisory-on and leftover-after-fees Learn speak as sentinel rows.",
     "category": "AI Stock Checker",
     "type": "table",
     "endpoint": "trades_table",

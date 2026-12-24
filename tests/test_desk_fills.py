@@ -34,6 +34,50 @@ def test_serialize_trade_row_includes_exit_reason() -> None:
     assert row["price"] == 100.0
     assert row["commission"] == 1.0
     assert row["profit_loss"] == -6.1
+    assert row["session_ny"] == ""
+
+
+def test_serialize_trade_row_names_ny_session_when_utc_rolled() -> None:
+    """A 01:08 UTC Saturday-looking fill is still Friday evening in New York."""
+    rolled = _serialize_trade_row(
+        {
+            "timestamp": "2026-12-19 01:08:18",
+            "type": "SELL",
+            "symbol": "BTC-USD",
+            "quantity": 0.1,
+            "price": 47250,
+            "commission": 1,
+        },
+        {},
+    )
+    assert rolled["timestamp"] == "2026-12-19 01:08:18"
+    assert rolled["session_ny"] == "2026-12-18"
+
+    same_day = _serialize_trade_row(
+        {
+            "timestamp": "2026-07-21 12:00:00",
+            "type": "BUY",
+            "symbol": "AAPL",
+            "quantity": 1,
+            "price": 100,
+            "commission": 1,
+        },
+        {},
+    )
+    assert same_day["session_ny"] == ""
+
+    bool_stamp = _serialize_trade_row(
+        {
+            "timestamp": True,
+            "type": "BUY",
+            "symbol": "BOOLTS",
+            "quantity": 1,
+            "price": 100,
+            "commission": 1,
+        },
+        {},
+    )
+    assert bool_stamp["session_ny"] == ""
 
 
 def test_serialize_trade_row_refuses_invalid_fills() -> None:
