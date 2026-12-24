@@ -3,12 +3,15 @@
 YTD fund prints are not the paper-start window. This helper marks an
 all-in buy after Revolut-like fees. It also names leftover cash after
 the live 10%-of-remaining-cash sizer and room under the 30% name cap.
-It does not change the live buy path and does not claim an edge.
+A ledger replay can park idle cash into held listed funds after 24h
+when the book is full. It does not change the live buy path and does
+not claim an edge.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import Any
 
 from stock_checker.fees import calc_commission, rates_for_preset
@@ -289,4 +292,426 @@ def park_idle_cash_in_held_funds(
         "max_one_room": float(room["max_one_room"]),
         "one_name_fits": float(room["max_one_room"]) + 1e-9 >= cash_v,
         "held_funds_fit": float(room["room"]) + 1e-9 >= cash_v,
+    }
+
+
+def _parse_trade_ts(value: object) -> datetime | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(text[:19] if "T" in fmt else text[:19], fmt)
+        except ValueError:
+            continue
+    try:
+        return datetime.fromisoformat(text.replace("Z", ""))
+    except ValueError:
+        return None
+
+
+def _finite_hours(value: object) -> float | None:
+    if value is None or isinstance(value, bool) or not _finite_signed(value):
+        return None
+    hours = float(value)  # type: ignore[arg-type]
+    if hours < 0:
+        return None
+    return hours
+
+
+def _close_series(closes: object) -> dict[str, list[tuple[str, float]]] | None:
+    if not isinstance(closes, Mapping):
+        return None
+    out: dict[str, list[tuple[str, float]]] = {}
+    for raw_sym, raw_rows in closes.items():
+        symbol = str(raw_sym or "").strip()
+        if not symbol or not isinstance(raw_rows, Sequence) or isinstance(raw_rows, (str, bytes)):
+            continue
+        rows: list[tuple[str, float]] = []
+        for item in raw_rows:
+            if not isinstance(item, Sequence) or isinstance(item, (str, bytes)) or len(item) < 2:
+                continue
+            day = str(item[0] or "").strip()[:10]
+            px = _finite_pos(item[1])
+            if len(day) != 10 or px is None:
+                continue
+            rows.append((day, px))
+        rows.sort(key=lambda row: row[0])
+        if rows:
+            out[symbol] = rows
+    return out
+
+
+def close_on_or_before(
+    series: object, day: object
+) -> float | None:
+    """Last finite close on or before ``day``. Missing series stays silent."""
+    stamp = str(day or "").strip()[:10]
+    if len(stamp) != 10 or not isinstance(series, Sequence) or isinstance(series, (str, bytes)):
+        return None
+    last = None
+    for item in series:
+        if not isinstance(item, Sequence) or isinstance(item, (str, bytes)) or len(item) < 2:
+            continue
+        row_day = str(item[0] or "").strip()[:10]
+        px = _finite_pos(item[1])
+        if len(row_day) != 10 or px is None:
+            continue
+        if row_day <= stamp:
+            last = px
+        else:
+            break
+    return last
+
+
+def last_close(series: object) -> tuple[str, float] | None:
+    if not isinstance(series, Sequence) or isinstance(series, (str, bytes)):
+        return None
+    last: tuple[str, float] | None = None
+    for item in series:
+        if not isinstance(item, Sequence) or isinstance(item, (str, bytes)) or len(item) < 2:
+            continue
+        day = str(item[0] or "").strip()[:10]
+        px = _finite_pos(item[1])
+        if len(day) != 10 or px is None:
+            continue
+        last = (day, px)
+    return last
+
+
+def _trade_rows(trades: object) -> list[dict[str, Any]] | None:
+    if not isinstance(trades, Sequence) or isinstance(trades, (str, bytes)):
+        return None
+    rows: list[dict[str, Any]] = []
+    for item in trades:
+        if not isinstance(item, Mapping):
+            continue
+        ts = _parse_trade_ts(item.get("timestamp"))
+        side = str(item.get("type") or "").strip().upper()
+        symbol = str(item.get("symbol") or "").strip()
+        qty = _finite_pos(item.get("quantity"))
+        if ts is None or side not in {"BUY", "SELL"} or not symbol or qty is None:
+            continue
+        rows.append(dict(item))
+    rows.sort(key=lambda row: str(row.get("timestamp") or ""))
+    return rows
+
+
+def _infer_start_cash(trades: list[dict[str, Any]], fallback: float) -> float:
+    if not trades:
+        return fallback
+    first = trades[0]
+    remaining = first.get("cash_remaining")
+    if remaining is None or isinstance(remaining, bool) or not _finite_signed(remaining):
+        return fallback
+    cash_after = float(remaining)  # type: ignore[arg-type]
+    side = str(first.get("type") or "").strip().upper()
+    if side == "BUY":
+        spent = first.get("total_cost")
+        if spent is None or isinstance(spent, bool) or not _finite_signed(spent):
+            return fallback
+        return cash_after + float(spent)  # type: ignore[arg-type]
+    proceeds = first.get("net_proceeds")
+    if proceeds is None or isinstance(proceeds, bool) or not _finite_signed(proceeds):
+        return fallback
+    return cash_after - float(proceeds)  # type: ignore[arg-type]
+
+
+def _apply_live_fill(
+    cash: float, holdings: dict[str, float], trade: Mapping[str, Any]
+) -> float | None:
+    side = str(trade.get("type") or "").strip().upper()
+    symbol = str(trade.get("symbol") or "").strip()
+    qty = _finite_pos(trade.get("quantity"))
+    if qty is None or not symbol:
+        return None
+    if side == "BUY":
+        spent = trade.get("total_cost")
+        if spent is None or isinstance(spent, bool) or not _finite_signed(spent):
+            return None
+        cash -= float(spent)  # type: ignore[arg-type]
+        holdings[symbol] = holdings.get(symbol, 0.0) + qty
+        return cash
+    if side == "SELL":
+        proceeds = trade.get("net_proceeds")
+        if proceeds is None or isinstance(proceeds, bool) or not _finite_signed(proceeds):
+            return None
+        cash += float(proceeds)  # type: ignore[arg-type]
+        left = holdings.get(symbol, 0.0) - qty
+        if left <= 1e-12:
+            holdings.pop(symbol, None)
+        else:
+            holdings[symbol] = left
+        return cash
+    return None
+
+
+def _marks_on_day(
+    holdings: Mapping[str, float],
+    closes: Mapping[str, list[tuple[str, float]]],
+    day: str,
+) -> dict[str, float] | None:
+    marks: dict[str, float] = {}
+    for symbol, qty in holdings.items():
+        if qty <= 1e-12:
+            continue
+        px = close_on_or_before(closes.get(symbol), day)
+        if px is None:
+            return None
+        marks[symbol] = qty * px
+    return marks
+
+
+def _terminal_marks(
+    holdings: Mapping[str, float],
+    closes: Mapping[str, list[tuple[str, float]]],
+) -> tuple[dict[str, float], dict[str, str]] | None:
+    marks: dict[str, float] = {}
+    days: dict[str, str] = {}
+    for symbol, qty in holdings.items():
+        if qty <= 1e-12:
+            continue
+        last = last_close(closes.get(symbol))
+        if last is None:
+            return None
+        days[symbol] = last[0]
+        marks[symbol] = qty * last[1]
+    return marks, days
+
+
+def replay_idle_cash_fund_adds(
+    trades: object,
+    closes: object,
+    *,
+    initial_cash: object = 100_000.0,
+    max_positions: object = 5,
+    hold_hours: object = 24.0,
+    cash_buffer_frac: object = 0.15,
+    cap_pct: object = None,
+    rate: object = None,
+    min_eur: object = None,
+    preset: str = "revolut_standard",
+) -> dict[str, Any] | None:
+    """Replay ledger fills, then park idle cash into held listed funds.
+
+    Adds wait ``hold_hours`` after the book first fills, keep a cash buffer
+    for the next live fill, stay under the name cap, and pay buy/sell fees.
+    Daily closes mark the what-if. This is not a live buy rule.
+    """
+    rows = _trade_rows(trades)
+    series = _close_series(closes)
+    start_fallback = _finite_pos(initial_cash)
+    slots = _finite_slot_count(max_positions)
+    hold = _finite_hours(hold_hours)
+    buffer = _finite_pos(cash_buffer_frac)
+    fees = _fee_pair(rate, min_eur, preset)
+    if (
+        rows is None
+        or series is None
+        or start_fallback is None
+        or slots is None
+        or hold is None
+        or buffer is None
+        or fees is None
+        or buffer >= 1
+    ):
+        return None
+    rate_f, min_f = fees
+    start_cash = _infer_start_cash(rows, start_fallback)
+    live_cash = start_cash
+    what_cash = start_cash
+    live_hold: dict[str, float] = {}
+    extra: dict[str, float] = {}
+    extra_lots: list[dict[str, Any]] = []
+    cap_since: datetime | None = None
+    last_add: datetime | None = None
+    add_n = 0
+    unpark_n = 0
+    extra_buy_fees = 0.0
+    extra_sell_fees = 0.0
+    add_stamps: list[str] = []
+    add_notionals: list[float] = []
+    blocked = False
+
+    days = sorted({day for rows_s in series.values() for day, _px in rows_s})
+    events: list[tuple[datetime, int, str, object]] = []
+    for trade in rows:
+        ts = _parse_trade_ts(trade.get("timestamp"))
+        if ts is not None:
+            events.append((ts, 0, "trade", trade))
+    for day in days:
+        events.append((datetime.strptime(day + " 23:59:59", "%Y-%m-%d %H:%M:%S"), 1, "day", day))
+    events.sort(key=lambda item: (item[0], item[1]))
+
+    def _held_with_extra() -> dict[str, float]:
+        out = dict(live_hold)
+        for symbol, qty in extra.items():
+            if qty > 1e-12:
+                out[symbol] = out.get(symbol, 0.0) + qty
+        return out
+
+    def _try_unpark(need: float, when: datetime, day: str) -> None:
+        nonlocal what_cash, extra_sell_fees, unpark_n, blocked
+        if what_cash + 1e-9 >= need:
+            return
+        # Sell oldest extra lots that already cleared min-hold.
+        extra_lots.sort(key=lambda lot: lot["ts"])
+        for lot in extra_lots:
+            if what_cash + 1e-9 >= need:
+                break
+            if (when - lot["ts"]).total_seconds() + 1e-9 < hold * 3600.0:
+                continue
+            qty_avail = float(lot["qty"])
+            if qty_avail <= 1e-12:
+                continue
+            px = close_on_or_before(series.get(lot["symbol"]), day)
+            if px is None:
+                continue
+            short = need - what_cash
+            # Gross proceeds must cover short + sell fee.
+            sell_qty = min(qty_avail, (short + min_f) / px)
+            if sell_qty <= 1e-12:
+                continue
+            notional = sell_qty * px
+            fee = calc_commission(notional, rate=rate_f, min_eur=min_f)
+            if notional <= fee:
+                continue
+            lot["qty"] = qty_avail - sell_qty
+            extra[lot["symbol"]] = extra.get(lot["symbol"], 0.0) - sell_qty
+            if extra[lot["symbol"]] <= 1e-12:
+                extra.pop(lot["symbol"], None)
+            what_cash += notional - fee
+            extra_sell_fees += fee
+            unpark_n += 1
+        extra_lots[:] = [lot for lot in extra_lots if float(lot["qty"]) > 1e-12]
+        if what_cash + 1e-9 < need:
+            blocked = True
+
+    def _try_add(when: datetime, day: str) -> None:
+        nonlocal what_cash, last_add, add_n, extra_buy_fees, cap_since
+        held = _held_with_extra()
+        if len(live_hold) >= slots:
+            if cap_since is None:
+                cap_since = when
+        else:
+            cap_since = None
+            return
+        if cap_since is None:
+            return
+        if (when - cap_since).total_seconds() + 1e-9 < hold * 3600.0:
+            return
+        if last_add is not None and (when - last_add).total_seconds() + 1e-9 < hold * 3600.0:
+            return
+        marks = _marks_on_day(held, series, day)
+        if marks is None:
+            return
+        equity = what_cash + sum(marks.values())
+        if equity <= 0:
+            return
+        buffer_cash = equity * buffer
+        excess = what_cash - buffer_cash
+        # Skip crumb leftovers so a 24h clock does not ticket another park.
+        if excess <= max(min_f, equity * 0.02):
+            return
+        room = held_fund_cap_room(marks, equity, cap_pct=cap_pct)
+        if room is None or int(room["fund_n"]) <= 0:
+            return
+        parked = park_idle_cash_in_held_funds(
+            marks,
+            excess,
+            equity,
+            cap_pct=cap_pct,
+            rate=rate_f,
+            min_eur=min_f,
+            preset=preset,
+        )
+        if parked is None or float(parked["parked_notional"]) <= 0:
+            return
+        progressed = False
+        parked_now = 0.0
+        for symbol, notional in parked["adds"].items():
+            add_notional = float(notional)
+            if add_notional <= 0:
+                continue
+            px = close_on_or_before(series.get(symbol), day)
+            if px is None:
+                continue
+            fee = calc_commission(add_notional, rate=rate_f, min_eur=min_f)
+            spend = add_notional + fee
+            if spend > what_cash - buffer_cash + 1e-6:
+                continue
+            qty = add_notional / px
+            extra[symbol] = extra.get(symbol, 0.0) + qty
+            extra_lots.append({"symbol": symbol, "qty": qty, "ts": when, "px": px})
+            what_cash -= spend
+            extra_buy_fees += fee
+            parked_now += add_notional
+            progressed = True
+        if progressed:
+            last_add = when
+            add_n += 1
+            add_stamps.append(when.strftime("%Y-%m-%d %H:%M:%S"))
+            add_notionals.append(parked_now)
+
+    for when, _order, kind, payload in events:
+        day = when.strftime("%Y-%m-%d")
+        if kind == "trade":
+            trade = payload  # type: ignore[assignment]
+            side = str(trade.get("type") or "").strip().upper()
+            if side == "BUY":
+                spent = trade.get("total_cost")
+                if spent is None or isinstance(spent, bool) or not _finite_signed(spent):
+                    return None
+                _try_unpark(float(spent), when, day)  # type: ignore[arg-type]
+            live_next = _apply_live_fill(live_cash, live_hold, trade)
+            if live_next is None:
+                return None
+            live_cash = live_next
+            if side == "BUY":
+                what_cash -= float(trade["total_cost"])
+            else:
+                what_cash += float(trade["net_proceeds"])
+            if what_cash < -1e-6:
+                blocked = True
+            if len(live_hold) >= slots:
+                if cap_since is None:
+                    cap_since = when
+            else:
+                cap_since = None
+            _try_add(when, day)
+        else:
+            _try_add(when, day)
+
+    live_term = _terminal_marks(live_hold, series)
+    what_hold = _held_with_extra()
+    what_term = _terminal_marks(what_hold, series)
+    if live_term is None or what_term is None:
+        return None
+    live_marks, live_days = live_term
+    what_marks, what_days = what_term
+    live_equity = live_cash + sum(live_marks.values())
+    what_equity = what_cash + sum(what_marks.values())
+    extra_qty = {sym: qty for sym, qty in extra.items() if qty > 1e-12}
+    return {
+        "start_cash": start_cash,
+        "hold_hours": hold,
+        "cash_buffer_frac": buffer,
+        "max_positions": slots,
+        "live_cash": live_cash,
+        "what_cash": what_cash,
+        "live_equity": live_equity,
+        "what_equity": what_equity,
+        "delta": what_equity - live_equity,
+        "delta_pct": (what_equity - live_equity) / start_fallback * 100.0,
+        "add_n": add_n,
+        "add_stamps": add_stamps,
+        "add_notionals": add_notionals,
+        "unpark_n": unpark_n,
+        "extra_buy_fees": extra_buy_fees,
+        "extra_sell_fees": extra_sell_fees,
+        "extra_qty": extra_qty,
+        "blocked": blocked,
+        "live_mark_days": live_days,
+        "what_mark_days": what_days,
+        "cap_since": None if cap_since is None else cap_since.strftime("%Y-%m-%d %H:%M:%S"),
     }

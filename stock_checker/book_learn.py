@@ -290,7 +290,8 @@ def build_book_learn_summary(
         "Five slots at 10% of remaining cash leave about 59% idle. A 30% "
         "cap on one name cannot park that cash; held listed funds together "
         "can still have room. Parking cash today pays a buy fee and does "
-        "not reprint past fund gains."
+        "not reprint past fund gains. A 24h-hold idle-cash replay is not "
+        "a live buy rule."
     )
     if cash_pct is not None:
         lessons.append(

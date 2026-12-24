@@ -15,11 +15,9 @@ listed funds together still have combined room under that cap. Crypto stays
 out of this what-if.
 
 Parking that cash **today** at the same marks pays a buy fee and does not
-reprint a YTD or paper-start fund run that already happened. Any later
-gain is unmeasured until a longer fee-aware replay respects 24h hold and
-anti-churn.
+reprint a YTD or paper-start fund run that already happened.
 
-Reproduce the leftover and cap room with
+The later 24h-hold replay is in
+[idle_cash_replay_2026-12-24.md](idle_cash_replay_2026-12-24.md).
+Reproduce leftover, cap room, and the replay with
 `python3 scripts/benchmark_listed_funds.py`. Live add-to-held stays off.
-
-Issue #9 stays open until that live-path question is decided.

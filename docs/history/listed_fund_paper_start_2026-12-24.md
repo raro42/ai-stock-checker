@@ -37,8 +37,6 @@ a few points, not the YTD teens.
 
 A one-shot add into already-held listed funds after 19 Dec can look better
 on a five-day mark. That is not a 151-day sample and is **not** a live buy
-rule. Do not change the buy path until a longer fee-aware replay respects
-the 30% cap, 24h hold, and anti-churn.
-
-Issue #9 stays open until that live-path question is decided. Advisory
-stays fail-open and is not a buy gate.
+rule. The 24h-hold replay from the first full fund book is in
+[idle_cash_replay_2026-12-24.md](idle_cash_replay_2026-12-24.md).
+Live add-to-held stays off. Advisory stays fail-open and is not a buy gate.

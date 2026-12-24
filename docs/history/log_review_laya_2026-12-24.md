@@ -23,8 +23,9 @@ fees ate earlier realized gains. LAYA now sees a compact lesson from that
 ledger. Advisory stays fail-open and is **not** a buy gate. Catalog /
 weight fine-tunes stay unused.
 
-Do not add to held funds on the live path until a fee-aware backtest
-exists. Issue #9 stays open.
+The 24h-hold idle-cash replay is in
+[idle_cash_replay_2026-12-24.md](idle_cash_replay_2026-12-24.md).
+Live add-to-held stays off.
 
 Paper-start vs YTD listed-fund marks are in
 [listed_fund_paper_start_2026-12-24.md](listed_fund_paper_start_2026-12-24.md).

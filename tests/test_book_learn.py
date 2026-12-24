@@ -125,6 +125,7 @@ def test_book_learn_cash_idle_and_open_funds() -> None:
     assert "YTD print is not this paper window" in s["lessons"]
     assert "10% of remaining cash" in s["lessons"]
     assert "30%" in s["lessons"]
+    assert "24h-hold idle-cash replay" in s["lessons"]
     assert s["fund_n"] == 1
     assert s["fund_pnl"] == 158.26
     assert "Open listed funds 1" in s["lessons"]

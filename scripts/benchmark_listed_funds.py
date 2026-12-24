@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Print fee-aware listed-fund buy-hold vs a paper start (GitHub #9).
 
-Also prints leftover cash after five 10%-of-remaining-cash fills and
-whether held listed funds have 30% room for that idle cash.
+Also prints leftover cash after five 10%-of-remaining-cash fills,
+whether held listed funds have 30% room for that idle cash, and a
+24h-hold fee-aware replay that parks idle cash into held listed funds.
 
 Network: Yahoo daily closes. Offline pytest does not call this.
 Does not change the live buy path.
@@ -24,8 +25,10 @@ from stock_checker.fund_benchmark import (  # noqa: E402
     fee_aware_buy_hold_mark,
     held_fund_cap_room,
     park_idle_cash_in_held_funds,
+    replay_idle_cash_fund_adds,
     sequential_cash_sizer,
 )
+from stock_checker.promote_ab import load_trades_jsonl  # noqa: E402
 
 DEFAULT_SYMBOLS = ("VWCE.DE", "SXR8.DE", "SPY", "4GLD.DE")
 
@@ -64,6 +67,11 @@ def main() -> int:
         "--portfolio",
         default=str(_ROOT / "data" / "portfolio.json"),
         help="Paper book for cost-mark cap room (offline)",
+    )
+    parser.add_argument(
+        "--trades",
+        default=str(_ROOT / "data" / "trades.jsonl"),
+        help="Paper ledger for the idle-cash add replay",
     )
     args = parser.parse_args()
 
@@ -151,6 +159,54 @@ def main() -> int:
                 f"gross {gross:+.2f}% · fee-aware mark {marked['ret_pct']:+.2f}% "
                 f"· €{marked['mark']:,.2f}"
             )
+
+    trades = load_trades_jsonl(args.trades)
+    held = []
+    port_path = Path(args.portfolio)
+    if port_path.is_file():
+        try:
+            raw = json.loads(port_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raw = None
+        if isinstance(raw, dict) and isinstance(raw.get("holdings"), dict):
+            held = [str(sym) for sym in raw["holdings"]]
+    traded = [str(row.get("symbol") or "") for row in trades]
+    replay_syms = sorted({sym for sym in list(args.symbols) + held + traded if sym})
+    closes: dict[str, list[tuple[str, float]]] = {}
+    for symbol in replay_syms:
+        closes[symbol] = _finite_closes(symbol, "2026-07-24", args.end)
+    print(
+        "Idle-cash add replay (24h hold, 15% cash buffer, 30% cap; "
+        "daily closes; not a live buy rule)"
+    )
+    replay = replay_idle_cash_fund_adds(trades, closes, initial_cash=args.capital)
+    if replay is None:
+        print("  replay refused")
+    else:
+        blocked = "yes" if replay["blocked"] else "no"
+        print(
+            f"  live €{replay['live_equity']:,.2f} · what-if €{replay['what_equity']:,.2f} "
+            f"· Δ €{replay['delta']:,.2f} ({replay['delta_pct']:+.2f}%)"
+        )
+        print(
+            f"  adds {replay['add_n']} · unparks {replay['unpark_n']} · "
+            f"extra buy fees €{replay['extra_buy_fees']:,.2f} · "
+            f"extra sell fees €{replay['extra_sell_fees']:,.2f} · blocked {blocked}"
+        )
+        stamps = replay.get("add_stamps") or []
+        notionals = replay.get("add_notionals") or []
+        if stamps:
+            bits = []
+            for i, stamp in enumerate(stamps):
+                extra = ""
+                if i < len(notionals):
+                    extra = f" €{float(notionals[i]):,.0f}"
+                bits.append(f"{stamp}{extra}")
+            print("  add clocks " + " · ".join(bits))
+        print(
+            "  Daily-close marks are not the scan last. A short full-book "
+            "fund window is not the 151-day paper start."
+        )
     return 0
 
 
