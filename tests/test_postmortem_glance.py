@@ -57,9 +57,41 @@ def test_postmortem_glance_winner() -> None:
     assert "take_profit" in g["line"]
     assert "held 1.2d" in g["line"]
     assert "sold 2026-07-21" in g["line"]
+    assert "NY " not in g["line"]
     assert "+8.1%" in g["line"]
     assert g["lean"] == ""
     assert g["lean_meta"] == "quiet"
+
+
+def test_postmortem_glance_names_ny_session_when_utc_rolled() -> None:
+    """A 01:08 UTC Saturday-looking fill is still Friday evening in New York."""
+    g = build_postmortem_glance(
+        [
+            {
+                "symbol": "BTC-USD",
+                "exit_reason": "rotation",
+                "held": "2.1d",
+                "sell_at": "2026-12-19 01:08:18",
+                "profit_loss_pct": 5.0,
+            }
+        ]
+        + [
+            {
+                "symbol": f"N{i}",
+                "exit_reason": "sl",
+                "held": "1d",
+                "sell_at": "2026-12-10 12:00:00",
+                "profit_loss_pct": -1.0,
+            }
+            for i in range(11)
+        ]
+    )
+    assert g["ready"] is True
+    assert "sold 2026-12-19" in g["line"]
+    assert "NY 2026-12-18" in g["line"]
+    assert "12 closed" in g["line"]
+    assert len(g["line"]) <= POSTMORTEM_LINE_CHARS
+    assert "…" not in g["line"]
 
 
 def test_postmortem_glance_loser_with_count() -> None:
@@ -117,6 +149,7 @@ def test_postmortem_glance_bool_sell_at_does_not_invent_sold() -> None:
     )
     assert g["ready"] is True
     assert "sold" not in g["line"]
+    assert "NY " not in g["line"]
     assert "True" not in g["line"]
     assert "held 1.2d" in g["line"]
 
@@ -1165,6 +1198,16 @@ def test_scan_log_postmortem_uses_that_scan_clock_not_live_last_exit(tmp_path) -
     assert "sl" in str(day.get("line") or "")
     assert "sold 2026-12-16" in str(day.get("line") or "")
     assert "sold 2026-12-19" not in str(day.get("line") or "")
+    later = build_scan_log_postmortem_glance(
+        tmp_path,
+        "2026-12-19",
+        scan_time="2026-12-19T23:43:35Z",
+        live_glance=live,
+        now=datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc),
+    )
+    assert "BTC-USD" in str(later.get("line") or "")
+    assert "sold 2026-12-19" in str(later.get("line") or "")
+    assert "NY 2026-12-18" in str(later.get("line") or "")
 
 
 def test_scan_log_postmortem_keeps_live_glance_on_today(tmp_path) -> None:

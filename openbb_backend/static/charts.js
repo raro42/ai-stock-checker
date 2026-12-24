@@ -4489,7 +4489,7 @@
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "Newest FIFO exit beside charts — thesis on Book. Clipped unmatched vs matched lean sits under exit lean. No MAE/MFE. Not a gate.";
+      "Newest FIFO exit beside charts — thesis on Book. Ledger sold date is UTC; NY names the Window A session when those clocks differ. Clipped unmatched vs matched lean sits under exit lean. No MAE/MFE. Not a gate.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

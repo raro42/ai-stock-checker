@@ -46569,6 +46569,30 @@ def _postmortem_sold_day(raw: object) -> str:
     return parsed.strftime("%Y-%m-%d")
 
 
+def _postmortem_session_day(raw: object) -> str:
+    """America/New_York sell date, or empty when bool/gap/unparseable.
+
+    Window A span and last-sell age use this clock. Naive ledger stamps are
+    UTC, same as Book. A Friday 20:08 New York close is still Friday even
+    when UTC has rolled to Saturday. True must not invent ``NY True``.
+    """
+    if isinstance(raw, bool) or raw is None:
+        return ""
+    from stock_checker.market_hours import us_session_date
+
+    dt: datetime | None
+    if isinstance(raw, datetime):
+        dt = raw if raw.tzinfo is not None else raw.replace(tzinfo=timezone.utc)
+        dt = dt.astimezone(timezone.utc)
+    elif isinstance(raw, date):
+        dt = datetime(raw.year, raw.month, raw.day, tzinfo=timezone.utc)
+    else:
+        dt = _parse_book_ts(raw)
+    if dt is None:
+        return ""
+    return us_session_date(now=dt).isoformat()
+
+
 def build_postmortem_glance(
     postmortems: list[dict[str, Any]] | None,
     *,
@@ -46582,7 +46606,10 @@ def build_postmortem_glance(
     speaks ``held 2.1d`` so a Book ``held`` print cannot look like Window A
     last-sell age. The glance also names the ledger sell date (``sold
     2026-12-19``) so hold duration cannot look like recency beside Window A
-    ``last sell 4d``. A bool hold or sell stamp stays silent. Not a gate.
+    ``last sell 4d``. When that UTC ledger date is still the prior
+    America/New_York session, the glance also names ``NY 2026-12-18`` so
+    Window A span ``→2026-12-18`` cannot look like a different close. A bool
+    hold or sell stamp stays silent. Not a gate.
     No MAE/MFE without a price path. Orphan SELLs (no open BUY lot) speak
     ``N unmatched · skipped`` without inventing P&L — tradermonty #689
     historical-only legacy-short postmortems. When unmatched already spoke,
@@ -46965,6 +46992,14 @@ def build_postmortem_glance(
     else:
         held = str(held_raw).strip()
     sold_day = _postmortem_sold_day(latest.get("sell_at"))
+    session_day = _postmortem_session_day(latest.get("sell_at"))
+    # Name NY only when it disagrees with the Book UTC date Window A already
+    # uses for span / last-sell age. Same-day fills stay quiet.
+    ny_bit = (
+        f"NY {session_day}"
+        if sold_day and session_day and session_day != sold_day
+        else ""
+    )
     latest_unmatched = is_unmatched_postmortem(latest)
     latest_unobserved = is_unobserved_postmortem(latest)
     # tradermonty #700/#655 + xang1234: refuse bool — True→+1% invents last-exit.
@@ -46976,6 +47011,8 @@ def build_postmortem_glance(
         bits = [f"{lead} · {sym}", "skipped"]
         if sold_day:
             bits.append(f"sold {sold_day}")
+        if ny_bit:
+            bits.append(ny_bit)
         tone = "warn"
     else:
         bits = [f"Last exit · {sym}"]
@@ -46987,6 +47024,8 @@ def build_postmortem_glance(
             )
         if sold_day:
             bits.append(f"sold {sold_day}")
+        if ny_bit:
+            bits.append(ny_bit)
         if pnl_pct_f is not None:
             bits.append(f"{pnl_pct_f:+.1f}%")
         if pnl_pct_f is None:
