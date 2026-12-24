@@ -1418,6 +1418,9 @@ def test_chart_payload_offline(tmp_path: Path, monkeypatch):
     assert "P&L" not in payload["fee_burn_glance"]["line"]
     assert "postmortem_glance" in payload
     assert payload["postmortem_glance"]["ready"] is False
+    assert "book_learn_glance" in payload
+    assert payload["book_learn_glance"]["ready"] is True
+    assert "leftover" in payload["book_learn_glance"]["line"]
     assert any(a["symbol"] == "CASH" for a in payload["allocation"])
     assert any(a["symbol"] == "AAPL" for a in payload["allocation"])
     # Charts used to omit the chip and fall back to the static category index.
@@ -1494,6 +1497,51 @@ def test_chart_payload_promote_ab_glance(tmp_path: Path, monkeypatch):
     assert glance["tone"] == "warn"
     assert "Window A" in glance["line"]
     assert "promote on" in glance["line"]
+
+
+def test_chart_payload_learn_uses_scan_marks(tmp_path: Path, monkeypatch):
+    """Charts Learn vs-start must follow scan MTM, not a quieter fill cost."""
+    _seed(tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-07-26T10:00:00Z",
+                "recommendations": [
+                    {"symbol": "AAPL", "price": 120.0, "rank": 1}
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    payload = load_chart_payload(tmp_path)
+    glance = payload["book_learn_glance"]
+    assert glance["ready"] is True
+    # cash 80000 + 10*120 = 81200 vs start 100000 → -18.8%
+    assert glance["ret_pct"] is not None
+    assert glance["ret_pct"] < -18.0
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        "{}", encoding="utf-8"
+    )
+    quiet = load_chart_payload(tmp_path)["book_learn_glance"]
+    assert quiet["ret_pct"] is None
+    assert "vs start n/a" in quiet["line"]
+    bool_book = tmp_path / "boolpx"
+    bool_book.mkdir()
+    _seed(bool_book)
+    (bool_book / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-07-26T10:00:00Z",
+                "recommendations": [{"symbol": "AAPL", "price": True, "rank": 1}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    refused = load_chart_payload(bool_book)["book_learn_glance"]
+    assert refused["ret_pct"] is None
+    assert "+0.0%" not in refused["line"]
 
 
 def test_chart_payload_fee_burn_glance(tmp_path: Path, monkeypatch):

@@ -161,6 +161,8 @@ def test_portfolio_endpoints_direct(tmp_path: Path, monkeypatch):
     assert rows[0]["symbol"] in {"AAPL", "BTC-USD"}
     md = backend.portfolio_markdown().body.decode()
     assert "Paper Portfolio" in md
+    assert "**Learn:**" in md
+    assert "leftover" in md
     trades = backend.trades_table(limit=10)
     assert trades[0]["symbol"] == "AAPL"
     h0 = backend.health()
@@ -576,6 +578,60 @@ def test_portfolio_markdown_equity_uses_scan_marks_not_cost(
     assert "**Holdings (cost basis):**" not in md
     assert "€100,000.00 (n/a)" not in md
     assert "scan sleeve prices" in md
+    # Empty fills stay Learn-quiet; leftover needs a ledger.
+    assert "**Learn:**" not in md
+
+
+def test_portfolio_markdown_speaks_learn_leftover(
+    tmp_path: Path, monkeypatch
+):
+    """Workspace must not hide leftover after fees that Overview already named."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    data = tmp_path / "learn"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10_000,
+                "cash": 10_030,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 20,
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-07-26 10:00:00",
+                "type": "BUY",
+                "symbol": "SPY",
+                "quantity": 1.0,
+                "price": 100.0,
+                "commission": 10.0,
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "timestamp": "2026-07-28 10:00:00",
+                "type": "SELL",
+                "symbol": "SPY",
+                "quantity": 1.0,
+                "price": 110.0,
+                "commission": 10.0,
+                "profit_loss": 10.0,
+                "exit_reason": "tp",
+            }
+        )
+        + "\n"
+    )
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    md = backend.portfolio_markdown().body.decode()
+    assert "**Learn:**" in md
+    assert "leftover −€10.00" in md
 
 
 def test_portfolio_markdown_scan_mark_refuses_bool_price(

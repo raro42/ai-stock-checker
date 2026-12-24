@@ -674,6 +674,36 @@ def _widget_laya_health(data_dir: Path) -> dict[str, Any]:
     }
 
 
+def _widget_learn_line(*, account: object = "") -> str:
+    """Desk Learn glance line for OpenBB markdown.
+
+    Overview / Charts already name leftover after fees. A calm
+    ``/portfolio_markdown`` must not hide that lesson. Mode A uses the
+    named ledger; scan marks stay on the shared archive. Display only.
+    """
+    from stock_checker.book_learn import build_book_learn_from_open_book
+
+    aid = _normalize_widget_account(account)
+    ledger = _widget_ledger_dir(aid)
+    portfolio = _load_json(ledger / "portfolio.json", {})
+    if not isinstance(portfolio, dict):
+        portfolio = {}
+    trades, _meta = load_jsonl_checked(ledger / "trades.jsonl")
+    holdings = portfolio.get("holdings") or {}
+    avg = portfolio.get("avg_buy_price") or {}
+    glance = build_book_learn_from_open_book(
+        trades,
+        cash=_coerce_desk_cash(portfolio.get("cash")),
+        initial=_coerce_desk_cash(portfolio.get("initial_cash")),
+        holdings=holdings if isinstance(holdings, dict) else {},
+        avg_buy=avg if isinstance(avg, dict) else {},
+        marks=_widget_scan_marks(),
+    )
+    if not glance.get("ready"):
+        return ""
+    return str(glance.get("line") or "").strip()
+
+
 def _widget_laya_label(
     *, warn_only: bool = False, data_dir: Path | None = None
 ) -> str | None:
@@ -1969,6 +1999,9 @@ def portfolio_markdown(
     so Workspace cannot hide house advisory-on while Overview already
     named it. Off still speaks ``off · no LAYA/JEV URL``. LAYA uses the
     latest scan clock, same as Debate.
+    Also speaks the desk Learn line as ``Learn:`` so Workspace cannot
+    hide leftover after fees while Overview / Charts already named it.
+    Empty books stay quiet. Mode A uses the named ledger.
     Approx equity marks open lots at the latest scan sleeve prices (fill
     cost only when that scan has no print) so Workspace cannot sit a
     cost-basis book beside desk Overview scan MTM. % vs start stays n/a
@@ -2128,6 +2161,8 @@ def portfolio_markdown(
     laya_md = f"- **LAYA:** {laya_line}\n" if laya_line else ""
     debate_line = _widget_debate_label() or ""
     debate_md = f"- **Debate:** {debate_line}\n" if debate_line else ""
+    learn_line = _widget_learn_line(account=aid)
+    learn_md = f"- **Learn:** {learn_line}\n" if learn_line else ""
     holdings_line = _widget_holdings_markdown_line(
         marked_value=marked_value,
         cost=cost,
@@ -2151,8 +2186,8 @@ def portfolio_markdown(
 {shards_line}- **Fees paid:** {fees_s}
 - **Realized P&L (sells):** {realized_s}
 - **Trades logged:** {trades_logged_s}
-{ai_md}{laya_md}{debate_md}{clocks_md}
-> Approx equity and Holdings mark open lots at the latest scan sleeve prices (fill cost only when that scan has no print; cost stays named beside scan MV). A mixed book speaks marked/total so a partial sleeve cannot look complete. Ledger is the last-fill stamp; Scan is the mark clock when any lot is scan-marked (missing clock speaks stamp missing — last fill must not look like today's marks). % vs start is n/a while every open lot is cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory); LAYA speaks shared desk advisory glance (``/health`` peer — off still names no URL; scan clock matches Overview); Debate speaks shared Ideas ring (``/health`` / opportunities peer — dead-LLM unavailable ownership; empty ring quiet).
+{ai_md}{laya_md}{debate_md}{learn_md}{clocks_md}
+> Approx equity and Holdings mark open lots at the latest scan sleeve prices (fill cost only when that scan has no print; cost stays named beside scan MV). A mixed book speaks marked/total so a partial sleeve cannot look complete. Ledger is the last-fill stamp; Scan is the mark clock when any lot is scan-marked (missing clock speaks stamp missing — last fill must not look like today's marks). % vs start is n/a while every open lot is cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%−readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory); LAYA speaks shared desk advisory glance (``/health`` peer — off still names no URL; scan clock matches Overview); Debate speaks shared Ideas ring (``/health`` / opportunities peer — dead-LLM unavailable ownership; empty ring quiet); Learn speaks leftover after fees (Overview / Charts peer — empty books stay quiet; Mode A uses the named ledger).
 """
     return PlainTextResponse(md)
 

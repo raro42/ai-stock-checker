@@ -4494,6 +4494,66 @@
     appendGlance(wrap);
   }
 
+  function renderBookLearnGlance(payload) {
+    var glance = payload && payload.book_learn_glance;
+    if (!glance || !glance.ready || !glance.line) return;
+    var wrap = document.createElement("section");
+    wrap.className = "book-learn-glance";
+    wrap.setAttribute("aria-labelledby", "charts-learn-h");
+    var h = document.createElement("h2");
+    h.id = "charts-learn-h";
+    h.className = "visually-hidden";
+    h.textContent = "Book learning";
+    wrap.appendChild(h);
+    var line = document.createElement("p");
+    line.className = "book-learn-glance-line";
+    var tone = document.createElement("span");
+    tone.className = "book-learn-glance-tone " + (glance.tone || "flat");
+    tone.textContent = "Learn";
+    line.appendChild(tone);
+    var sep1 = document.createElement("span");
+    sep1.className = "pretrade-sep";
+    sep1.setAttribute("aria-hidden", "true");
+    sep1.textContent = "·";
+    line.appendChild(sep1);
+    var body = document.createElement("span");
+    body.className = "book-learn-glance-body";
+    body.textContent = String(glance.line);
+    line.appendChild(body);
+    var sep2 = document.createElement("span");
+    sep2.className = "pretrade-sep";
+    sep2.setAttribute("aria-hidden", "true");
+    sep2.textContent = "·";
+    line.appendChild(sep2);
+    var link = document.createElement("a");
+    link.className = "book-learn-glance-link";
+    link.href = deskAccountHref("/desk/book#post-h");
+    link.textContent = "Book rounds →";
+    line.appendChild(link);
+    wrap.appendChild(line);
+    var lessons = typeof glance.lessons === "string" ? glance.lessons : "";
+    if (lessons) {
+      var warn = glance.tone === "warn";
+      var details = document.createElement("details");
+      details.className = "book-learn-lessons" + (warn ? " warn" : "");
+      if (warn) details.open = true;
+      var summary = document.createElement("summary");
+      summary.textContent = "learn notes";
+      details.appendChild(summary);
+      var lessonBody = document.createElement("p");
+      lessonBody.className = "book-learn-lessons-body" + (warn ? " warn" : "");
+      lessonBody.textContent = lessons;
+      details.appendChild(lessonBody);
+      wrap.appendChild(details);
+    }
+    var sub = document.createElement("p");
+    sub.className = "sub";
+    sub.textContent =
+      "Measured leftover after fees beside charts — Window A net and tagged stops. A listed-fund YTD print is not this paper window. Not a gate.";
+    wrap.appendChild(sub);
+    appendGlance(wrap);
+  }
+
 
   function renderNextBuyGlance(payload) {
     var glance = payload && payload.next_buy_glance;
@@ -4614,6 +4674,7 @@
     renderStuckCapitalGlance(payload);
     renderMinHoldLockGlance(payload);
     renderPostmortemGlance(payload);
+    renderBookLearnGlance(payload);
 
     glanceMount = null;
     renderBreadthGlance(payload);

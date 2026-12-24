@@ -502,3 +502,95 @@ def build_book_learn_glance(
         "wins_n": summary["wins_n"],
         "losses_n": summary["losses_n"],
     }
+
+
+def _scan_mark(marks: Mapping[str, Any] | None, symbol: object) -> float | None:
+    """Readable scan last only. Bool/gap scan ≠ €1 and ≠ fill-cost P&L."""
+    if not isinstance(marks, Mapping):
+        return None
+    raw = marks.get(symbol)  # type: ignore[arg-type]
+    if raw is None:
+        raw = marks.get(str(symbol).upper())
+    last = _finite_money(raw)
+    if last is None or last <= 0.0:
+        return None
+    return last
+
+
+def build_book_learn_from_open_book(
+    trades: Iterable[Mapping[str, Any]] | None,
+    *,
+    cash: object = None,
+    initial: object = None,
+    holdings: Mapping[str, Any] | None = None,
+    avg_buy: Mapping[str, Any] | None = None,
+    marks: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Charts / OpenBB Learn glance from ledger lots and scan marks.
+
+    Overview already names leftover after fees. Sibling screens must not
+    hide that strip. Vs-start uses scan-marked equity when any lot has a
+    print; a cost-only open book stays vs-start silent. Display only.
+    """
+    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
+
+    cash_v = _finite_money(cash)
+    start = _finite_money(initial)
+    lots: list[dict[str, Any]] = []
+    book = 0.0
+    n_marked = 0
+    n_pos = 0
+    hold_map = holdings if isinstance(holdings, Mapping) else {}
+    avg_map = avg_buy if isinstance(avg_buy, Mapping) else {}
+    for sym, qty in hold_map.items():
+        if not long_only_quantity_ok(qty):
+            continue
+        buy_raw = avg_map.get(sym)
+        if buy_raw is None:
+            buy_raw = avg_map.get(str(sym).upper())
+        if not fill_price_ok(buy_raw):
+            continue
+        q = float(qty)  # type: ignore[arg-type]
+        buy = float(buy_raw)  # type: ignore[arg-type]
+        n_pos += 1
+        last = _scan_mark(marks, sym)
+        hold: dict[str, Any] = {"symbol": str(sym), "unrealized": None}
+        if last is not None:
+            book += q * last
+            n_marked += 1
+            hold["unrealized"] = q * (last - buy)
+        else:
+            book += q * buy
+        lots.append(hold)
+
+    equity: float | None = None
+    vs_equity: float | None = None
+    if cash_v is not None:
+        equity = cash_v + book
+        if n_pos > 0 and n_marked == 0:
+            vs_equity = None
+        else:
+            vs_equity = equity
+    glance = build_book_learn_glance(
+        trades,
+        equity=vs_equity,
+        initial=start,
+        cash=cash_v,
+        holdings=lots,
+    )
+    # Cost-only vs-start stays n/a, but cash share still uses the cost book.
+    if (
+        glance.get("ready")
+        and glance.get("cash_pct") is None
+        and cash_v is not None
+        and equity is not None
+        and equity > 0.0
+    ):
+        cash_pct = cash_v / equity * 100.0
+        glance = dict(glance)
+        glance["cash_pct"] = cash_pct
+        line = str(glance.get("line") or "")
+        bit = f"cash {cash_pct:.0f}%"
+        if bit not in line and line:
+            glance["line"] = _clip(f"{line} · {bit}")
+    return glance

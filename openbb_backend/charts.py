@@ -4809,6 +4809,33 @@ def _postmortem_glance_from_data(data_dir: Path) -> dict[str, Any]:
     return build_postmortem_glance(closed_rounds(trades, limit=POSTMORTEM_LIMIT))
 
 
+def _book_learn_glance_from_data(
+    data_dir: Path,
+    portfolio: dict[str, Any],
+    *,
+    shared_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Learn glance beside charts — leftover after fees, not a buy gate."""
+    from openbb_backend.desk import _prices_from_scan
+    from stock_checker.book_learn import build_book_learn_from_open_book
+
+    # Mode A: named ledger fills + shared scan marks (Overview Learn peer).
+    shared = _chart_shared_dir(data_dir, shared_dir)
+    opp, _pin = _load_opportunities(shared)
+    marks = _prices_from_scan(opp if isinstance(opp, dict) else {})
+    trades = _load_jsonl(data_dir / "trades.jsonl")
+    holdings = portfolio.get("holdings") or {}
+    avg = portfolio.get("avg_buy_price") or {}
+    return build_book_learn_from_open_book(
+        trades,
+        cash=_curve_cash(portfolio.get("cash")),
+        initial=_curve_cash(portfolio.get("initial_cash")),
+        holdings=holdings if isinstance(holdings, dict) else {},
+        avg_buy=avg if isinstance(avg, dict) else {},
+        marks=marks,
+    )
+
+
 def load_chart_payload(
     data_dir: Path, *, account: str | None = None
 ) -> dict[str, Any]:
@@ -5001,6 +5028,9 @@ def load_chart_payload(
             ledger, shared_dir=root
         ),
         "postmortem_glance": _postmortem_glance_from_data(ledger),
+        "book_learn_glance": _book_learn_glance_from_data(
+            ledger, portfolio, shared_dir=root
+        ),
         "book_risk_glance": _book_risk_glance_from_portfolio(root, portfolio),
         "mark_coverage": _mark_coverage_from_data(root, portfolio),
         "ledger_health": _ledger_health_from_data(ledger),

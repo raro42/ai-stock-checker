@@ -7,7 +7,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from openbb_backend.desk import build_scan_log_book_learn_glance
-from stock_checker.book_learn import build_book_learn_glance, build_book_learn_summary
+from stock_checker.book_learn import (
+    build_book_learn_from_open_book,
+    build_book_learn_glance,
+    build_book_learn_summary,
+)
 
 
 def _buy(ts: str, symbol: str, price: float, fee: float = 10.0) -> dict:
@@ -135,6 +139,55 @@ def test_book_learn_cash_idle_and_open_funds() -> None:
     assert s["fund_pnl"] == 158.26
     assert "Open listed funds 1" in s["lessons"]
     assert "cash 61%" in s["laya_lesson"]
+
+
+def test_book_learn_from_open_book_uses_scan_marks() -> None:
+    trades = [
+        _buy("2026-07-26 10:00:00", "SPY", 100.0),
+        _sell("2026-07-28 10:00:00", "SPY", 110.0, 10.0, reason="tp"),
+    ]
+    g = build_book_learn_from_open_book(
+        trades,
+        cash=10_000.0,
+        initial=10_000.0,
+        holdings={},
+        avg_buy={},
+        marks={},
+    )
+    assert g["ready"] is True
+    assert g["leftover"] == -10.0
+    assert "cash 100%" in g["line"]
+    marked = build_book_learn_from_open_book(
+        [_buy("2026-07-26 10:00:00", "SPY", 100.0)],
+        cash=9_000.0,
+        initial=10_000.0,
+        holdings={"SPY": 10.0},
+        avg_buy={"SPY": 100.0},
+        marks={"SPY": 110.0},
+    )
+    assert marked["ret_pct"] is not None
+    assert marked["ret_pct"] > 0.0
+    cost_only = build_book_learn_from_open_book(
+        [_buy("2026-07-26 10:00:00", "SPY", 100.0)],
+        cash=9_000.0,
+        initial=10_000.0,
+        holdings={"SPY": 10.0},
+        avg_buy={"SPY": 100.0},
+        marks={},
+    )
+    assert cost_only["ret_pct"] is None
+    assert "vs start n/a" in cost_only["line"]
+    assert "cash " in cost_only["line"]
+    bool_px = build_book_learn_from_open_book(
+        [_buy("2026-07-26 10:00:00", "SPY", 100.0)],
+        cash=9_000.0,
+        initial=10_000.0,
+        holdings={"SPY": 10.0},
+        avg_buy={"SPY": 100.0},
+        marks={"SPY": True},
+    )
+    assert bool_px["ret_pct"] is None
+    assert "+0.0%" not in bool_px["line"]
 
 
 def test_book_learn_bool_cash_does_not_invent_idle() -> None:
