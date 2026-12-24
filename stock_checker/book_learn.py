@@ -146,6 +146,15 @@ def _exit_buckets(trades: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _first_trade_day(trades: list[dict[str, Any]]) -> str:
+    """YYYY-MM-DD of the first ledger fill, or empty."""
+    for row in trades:
+        stamp = str(row.get("timestamp") or "").strip()
+        if len(stamp) >= 10 and stamp[4] == "-" and stamp[7] == "-":
+            return stamp[:10]
+    return ""
+
+
 def _cash_share_pct(cash: object, equity: object) -> float | None:
     cash_v = _finite_money(cash)
     eq = _finite_money(equity)
@@ -271,6 +280,17 @@ def build_book_learn_summary(
         lessons.append(
             f"Marked book is {ret_pct:+.1f}% vs start after fees and open marks."
         )
+    first_day = _first_trade_day(rows)
+    if first_day:
+        lessons.append(
+            f"Paper fills start {first_day}. A listed-fund YTD print is not "
+            "this paper window."
+        )
+    lessons.append(
+        "Five slots at about 10% cash cannot match a fully invested "
+        "listed-fund sleeve. Adding to a held name still hits the 30% cap "
+        "and pays fees."
+    )
     if cash_pct is not None:
         lessons.append(
             f"Cash is {cash_pct:.0f}% of the marked book. Idle cash does not "
@@ -397,7 +417,7 @@ def build_laya_ledger_lesson(summary: Mapping[str, Any] | None) -> str:
     text = (
         "Ledger lesson (paper, not a gate): "
         + " · ".join(bits)
-        + ". Prefer HOLD on weak chase after fees."
+        + ". YTD fund ≠ paper start. Prefer HOLD on weak chase after fees."
     )
     return _clip(text, LAYA_LESSON_CHARS)
 

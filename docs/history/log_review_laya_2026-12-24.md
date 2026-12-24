@@ -25,3 +25,7 @@ weight fine-tunes stay unused.
 
 Do not add to held funds on the live path until a fee-aware backtest
 exists. Issue #9 stays open.
+
+Paper-start vs YTD listed-fund marks are in
+[listed_fund_paper_start_2026-12-24.md](listed_fund_paper_start_2026-12-24.md).
+YTD VWCE/SXR8 above 10% is not this book's window.

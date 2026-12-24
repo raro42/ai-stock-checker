@@ -11,6 +11,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 - Overview and Book speak a Learn strip from the paper ledger: vs-start, leftover after fees, Window A net, and tagged stop damage ([GitHub #8](https://github.com/raro42/ai-stock-checker/issues/8)). `scripts/summarize_trades.py` prints the same notes. Not a new buy gate.
 - Learn strip also names cash share and win/loss closes, plus open listed-fund marks when the desk has them. LAYA advisory state includes that compact ledger lesson ([GitHub #9](https://github.com/raro42/ai-stock-checker/issues/9)). Prompt context only — not a model-weight fine-tune and not a buy gate.
+- Learn notes name the paper-start window beside listed-fund YTD. Fee-aware buy-hold marks live in `scripts/benchmark_listed_funds.py`. A YTD ETF print is not this book's return, and idle-cash adds stay off the live buy path ([GitHub #9](https://github.com/raro42/ai-stock-checker/issues/9)).
 - House amvara3 can tunnel amvara8 ollaya (`scripts/install_laya_tunnel_amvara8.sh`) and opt in to LAYA advisory with `LAYA_MODEL=laya:en`. Compose default stays off. Advisory is fail-open and not a buy gate ([GitHub #7](https://github.com/raro42/ai-stock-checker/issues/7)).
 - amvara2 can use the same amvara8 LAYA/Ollama SSH tunnel. Run the installer on that host; do not open `:11435`. Live paper desk stays amvara3 ([GitHub #7](https://github.com/raro42/ai-stock-checker/issues/7)).
 

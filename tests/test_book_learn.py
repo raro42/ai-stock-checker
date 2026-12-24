@@ -95,6 +95,7 @@ def test_book_learn_fees_and_window_a_warn() -> None:
     assert "worst ETH-USD" in s["lessons"]
     assert "Ledger lesson" in s["laya_lesson"]
     assert "not a gate" in s["laya_lesson"]
+    assert "YTD fund" in s["laya_lesson"]
 
 
 def test_book_learn_cash_idle_and_open_funds() -> None:
@@ -117,6 +118,9 @@ def test_book_learn_cash_idle_and_open_funds() -> None:
     assert "cash 61%" in s["line"]
     assert s["tone"] == "warn"
     assert "Idle cash does not track" in s["lessons"]
+    assert "Paper fills start 2026-07-26" in s["lessons"]
+    assert "YTD print is not this paper window" in s["lessons"]
+    assert "30% cap" in s["lessons"]
     assert s["fund_n"] == 1
     assert s["fund_pnl"] == 158.26
     assert "Open listed funds 1" in s["lessons"]
