@@ -44544,7 +44544,7 @@ def min_hold_locked_vs_free_delta(
         sev = "thin"
     else:
         return "", None, "", False
-    sign = f"+{delta_pp:.0f}" if delta_pp > 0 else f"{delta_pp:.0f}"
+    sign = _min_hold_signed_delta_pp(delta_pp)
     bit = f"Δ {sev} · {sign}pp"
     warn = sev == "wide" and (
         "clash" in lean_bit
@@ -44652,6 +44652,18 @@ def min_hold_locked_vs_free_delta_lead_size(
     return round(louder / quieter, 2), louder, quieter
 
 
+def _min_hold_share_print(pct: float) -> str:
+    """Lock share print — tenths so stored ``41.3`` cannot print whole ``41%``."""
+    shown = breadth_share_pct_print(pct)
+    return shown if shown is not None else "n/a"
+
+
+def _min_hold_signed_delta_pp(delta_pp: float) -> str:
+    """Signed lock Δ print — tenths so stored ``+71.4`` cannot print ``+71``."""
+    shown = _breadth_share_delta_pp_print(delta_pp)
+    return shown if shown is not None else "0"
+
+
 def _min_hold_locked_eur_bit(
     total: float | None,
     pct: float | None = None,
@@ -44662,15 +44674,17 @@ def _min_hold_locked_eur_bit(
     p = _fill_signed(pct)
     sev = str(severity or "").strip()
     if e is not None and p is not None:
+        share = _min_hold_share_print(float(p))
         if sev:
-            return f"€{e:,.0f} · {sev} · {p:.0f}% locked"
-        return f"€{e:,.0f} · {p:.0f}% locked"
+            return f"€{e:,.0f} · {sev} · {share} locked"
+        return f"€{e:,.0f} · {share} locked"
     if e is not None:
         return f"€{e:,.0f} locked"
     if p is not None:
+        share = _min_hold_share_print(float(p))
         if sev:
-            return f"{sev} · {p:.0f}% locked"
-        return f"{p:.0f}% locked"
+            return f"{sev} · {share} locked"
+        return f"{share} locked"
     return ""
 
 
@@ -44684,15 +44698,17 @@ def _min_hold_free_eur_bit(
     p = _fill_signed(pct)
     sev = str(severity or "").strip()
     if e is not None and p is not None:
+        share = _min_hold_share_print(float(p))
         if sev:
-            return f"€{e:,.0f} · {sev} · {p:.0f}% free"
-        return f"€{e:,.0f} · {p:.0f}% free"
+            return f"€{e:,.0f} · {sev} · {share} free"
+        return f"€{e:,.0f} · {share} free"
     if e is not None:
         return f"€{e:,.0f} free"
     if p is not None:
+        share = _min_hold_share_print(float(p))
         if sev:
-            return f"{sev} · {p:.0f}% free"
-        return f"{p:.0f}% free"
+            return f"{sev} · {share} free"
+        return f"{share} free"
     return ""
 
 
@@ -44732,17 +44748,19 @@ def _min_hold_ghost_sfx(
     sev = str(severity or "").strip()
     bits = [f"{ghost_n} no entry"]
     if e is not None and p is not None:
+        share = _min_hold_share_print(float(p))
         if sev:
-            bits.append(f"€{e:,.0f} · {sev} · {p:.0f}%")
+            bits.append(f"€{e:,.0f} · {sev} · {share}")
         else:
-            bits.append(f"€{e:,.0f} · {p:.0f}%")
+            bits.append(f"€{e:,.0f} · {share}")
     elif e is not None:
         bits.append(f"€{e:,.0f}")
     elif p is not None:
+        share = _min_hold_share_print(float(p))
         if sev:
-            bits.append(f"{sev} · {p:.0f}%")
+            bits.append(f"{sev} · {share}")
         else:
-            bits.append(f"{p:.0f}%")
+            bits.append(share)
     return " · " + " · ".join(bits)
 
 
@@ -44801,7 +44819,7 @@ def min_hold_ghost_vs_lock_delta(
         sev = "thin"
     else:
         return "", None, "", False
-    sign = f"+{delta_pp:.0f}" if delta_pp > 0 else f"{delta_pp:.0f}"
+    sign = _min_hold_signed_delta_pp(delta_pp)
     bit = f"Δ {sev} · {sign}pp"
     warn = sev == "wide" and (
         "clash" in lean_bit or lean_bit == "ghost vs lock align · hot"
@@ -45022,7 +45040,7 @@ def min_hold_earliest_lock_vs_open_delta(
         sev = "thin"
     else:
         return "", None, "", False
-    sign = f"+{delta_pp:.0f}" if delta_pp > 0 else f"{delta_pp:.0f}"
+    sign = _min_hold_signed_delta_pp(delta_pp)
     bit = f"Δ {sev} · {sign}pp"
     warn = sev == "wide" and (
         "clash" in lean_bit or lean_bit == "lock vs open align · hot"
@@ -45150,10 +45168,11 @@ def _min_hold_earliest_of_open_sfx(
     delta_bit = str(delta or "").strip()
     lvd_bit = str(lean_vs_delta or "").strip()
     lead_bit = str(delta_lead or "").strip()
+    share = _min_hold_share_print(float(p))
     if sev:
-        sfx = f" · {sev} · {p:.0f}% of open"
+        sfx = f" · {sev} · {share} of open"
     else:
-        sfx = f" · {p:.0f}% of open"
+        sfx = f" · {share} of open"
     if lean_bit:
         sfx = f"{sfx} · {lean_bit}"
     if delta_bit:
@@ -45175,7 +45194,8 @@ def _min_hold_earliest_of_open_sfx(
             other = "of-open" if lead_bit == "of-lock" else "of-lock"
             sfx = (
                 f"{sfx} · Δ lead size sides · "
-                f"{lead_bit} {louder:g}% · {other} {quieter:g}%"
+                f"{lead_bit} {_min_hold_share_print(float(louder))} · "
+                f"{other} {_min_hold_share_print(float(quieter))}"
             )
     return sfx
 
@@ -45215,18 +45235,20 @@ def _min_hold_earliest_bit(
     )
     # €·% before clock so 96-char clip keeps capital share over leftover time.
     if e is not None and p is not None:
+        share = _min_hold_share_print(float(p))
         if sev:
-            core = f"earliest {sym} · €{e:,.0f} · {sev} · {p:.0f}% of lock"
+            core = f"earliest {sym} · €{e:,.0f} · {sev} · {share} of lock"
         else:
-            core = f"earliest {sym} · €{e:,.0f} · {p:.0f}% of lock"
+            core = f"earliest {sym} · €{e:,.0f} · {share} of lock"
         return f"{core}{open_sfx} · {left}"
     if e is not None:
         return f"earliest {sym} · €{e:,.0f}{open_sfx} · {left}"
     if p is not None:
+        share = _min_hold_share_print(float(p))
         if sev:
-            core = f"earliest {sym} · {sev} · {p:.0f}% of lock"
+            core = f"earliest {sym} · {sev} · {share} of lock"
         else:
-            core = f"earliest {sym} · {p:.0f}% of lock"
+            core = f"earliest {sym} · {share} of lock"
         return f"{core}{open_sfx} · {left}"
     if open_sfx:
         return f"earliest {sym}{open_sfx} · {left}"
@@ -45396,15 +45418,16 @@ def build_min_hold_lock_glance(
         ghost_sev = min_hold_locked_share_severity(ghost_pct)
         line = f"{ghost_n} no entry · hold age unknown"
         if ghost_eur is not None and ghost_pct is not None:
+            ghost_share = _min_hold_share_print(float(ghost_pct))
             if ghost_sev:
                 line = (
                     f"{ghost_n} no entry · €{ghost_eur:,.0f} · {ghost_sev} · "
-                    f"{ghost_pct:.0f}% · hold age unknown"
+                    f"{ghost_share} · hold age unknown"
                 )
             else:
                 line = (
                     f"{ghost_n} no entry · €{ghost_eur:,.0f} · "
-                    f"{ghost_pct:.0f}% · hold age unknown"
+                    f"{ghost_share} · hold age unknown"
                 )
         elif ghost_eur is not None:
             line = f"{ghost_n} no entry · €{ghost_eur:,.0f} · hold age unknown"
@@ -45770,8 +45793,8 @@ def build_min_hold_lock_glance(
                 lock_core = (
                     f"{lock_core} · Δ lead size sides · "
                     f"{locked_vs_free_lead} "
-                    f"{locked_vs_free_lead_louder:g}% · "
-                    f"{other} {locked_vs_free_lead_quieter:g}%"
+                    f"{_min_hold_share_print(float(locked_vs_free_lead_louder))} · "
+                    f"{other} {_min_hold_share_print(float(locked_vs_free_lead_quieter))}"
                 )
     # Ghost vs lock lean + share Δ + lean vs Δ + Δ lead + lead size after
     # absolute severity bits — different denoms so hot/quiet alone hid
@@ -45799,8 +45822,8 @@ def build_min_hold_lock_glance(
             other = "lock" if ghost_vs_lock_lead == "ghost" else "ghost"
             lock_core = (
                 f"{lock_core} · Δ lead size sides · "
-                f"{ghost_vs_lock_lead} {ghost_vs_lock_lead_louder:g}% · "
-                f"{other} {ghost_vs_lock_lead_quieter:g}%"
+                f"{ghost_vs_lock_lead} {_min_hold_share_print(float(ghost_vs_lock_lead_louder))} · "
+                f"{other} {_min_hold_share_print(float(ghost_vs_lock_lead_quieter))}"
             )
     # Symbol+clock / bare earliest € hid share of locked trap; of-lock alone
     # hid thin of-open share when free capital dilutes (ghost €·% peer).

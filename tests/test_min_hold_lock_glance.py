@@ -16,6 +16,7 @@ from openbb_backend.desk import (
     _min_hold_ghost_sfx,
     _min_hold_locked_eur_bit,
     apply_min_hold_lock_fields,
+    breadth_share_pct_print,
     build_min_hold_lock_glance,
     build_scan_log_min_hold_lock_glance,
     min_hold_book_eur,
@@ -132,7 +133,7 @@ def test_min_hold_lock_glance_ghost_eur() -> None:
     assert mixed["locked_vs_free_delta_lead_size"] is None
     assert mixed["ghost_vs_lock_lean"] == "ghost vs lock align · hot"
     assert mixed["ghost_vs_lock_lean_warn"] is False
-    assert "1 no entry · €40,000 · hot · 89%" in mixed["line"]
+    assert "1 no entry · €40,000 · hot · 88.9%" in mixed["line"]
     assert "ghost vs lock align · hot" in mixed["line"]
     assert mixed["tone"] == "warn"
     # Default ceiling still keeps ghost €·% before earliest (not count-only).
@@ -582,10 +583,10 @@ def test_min_hold_lock_glance_locked_eur() -> None:
     assert g["earliest_eur"] == 8_450.0
     assert g["earliest_pct"] == 100.0 * 8_450.0 / 20_450.0
     assert g["earliest_of_open_pct"] == 100.0 * 8_450.0 / 70_450.0
-    # Mid band (~41% of locked / ~12% of open) stays silent on severity.
+    # Mid band (~41.3% of locked / ~12% of open) stays silent on severity.
     assert g["earliest_share_severity"] == ""
     assert g["earliest_of_open_share_severity"] == "quiet"
-    assert "earliest BTC-USD · €8,450 · 41% of lock · quiet · 12% of open ·" in g[
+    assert "earliest BTC-USD · €8,450 · 41.3% of lock · quiet · 12% of open ·" in g[
         "line"
     ]
     # Past-unlock MSFT MV must not enter the locked sum.
@@ -822,7 +823,7 @@ def test_min_hold_earliest_eur() -> None:
     assert g["earliest_lock_vs_open_lean_vs_delta_warn"] is False
     assert g["earliest_lock_vs_open_delta_lead"] == ""
     assert g["earliest_lock_vs_open_delta_lead_size"] is None
-    assert "earliest FAT · €40,000 · hot · 99% of lock ·" in g["line"]
+    assert "earliest FAT · €40,000 · hot · 98.8% of lock ·" in g["line"]
     assert "% of open" not in g["line"]
     assert "True" not in g["line"]
 
@@ -935,13 +936,13 @@ def test_min_hold_earliest_eur() -> None:
     assert align["earliest_lock_vs_open_lean_vs_delta_warn"] is True
     assert align["earliest_lock_vs_open_delta_lead"] == ""
     assert align["earliest_lock_vs_open_delta_lead_size"] is None
-    assert "hot · 100% of lock · hot · 86% of open" in align["line"]
+    assert "hot · 100% of lock · hot · 85.7% of open" in align["line"]
     assert "lock vs open align · hot" in align["line"]
     assert "lean vs Δ clash · lean · Δ mid" in align["line"]
     # Earliest lock↔open mid Δ stays field-silent; locked vs free may still
     # speak its own adverse wide Δ + Δ lead + lead size
-    # (~86%−14%=+71pp → locked · ~6×).
-    assert align["locked_vs_free_delta"] == "Δ wide · +71pp"
+    # (~85.7%−14.3%=+71.4pp → locked · ~6×).
+    assert align["locked_vs_free_delta"] == "Δ wide · +71.4pp"
     assert align["locked_vs_free_delta_warn"] is True
     assert align["locked_vs_free_delta_lead"] == "locked"
     locked_p = float(align["locked_pct"])
@@ -951,14 +952,16 @@ def test_min_hold_earliest_eur() -> None:
     )
     assert align["locked_vs_free_delta_lead_size_louder_pct"] == locked_p
     assert align["locked_vs_free_delta_lead_size_quieter_pct"] == free_p
-    assert "Δ wide · +71pp" in align["line"]
+    assert "Δ wide · +71.4pp" in align["line"]
     assert "Δ lead · locked" in align["line"]
     assert (
         f"Δ lead size · {align['locked_vs_free_delta_lead_size']:g}×"
         in align["line"]
     )
     assert (
-        f"Δ lead size sides · locked {locked_p:g}% · free {free_p:g}%"
+        "Δ lead size sides · locked "
+        f"{breadth_share_pct_print(locked_p)} · free "
+        f"{breadth_share_pct_print(free_p)}"
         in align["line"]
     )
     # Earliest lock↔open Δ lead / lead size stay silent on mid clash.
@@ -1053,6 +1056,10 @@ def test_min_hold_lock_glance_share_severity() -> None:
     assert min_hold_free_share_severity(60.0) == ""
     assert _min_hold_locked_eur_bit(1000.0, 70.0, "hot") == "€1,000 · hot · 70% locked"
     assert _min_hold_free_eur_bit(1000.0, 30.0, "thin") == "€1,000 · thin · 30% free"
+    assert _min_hold_locked_eur_bit(2000.0, 66.666, "hot") == (
+        "€2,000 · hot · 66.7% locked"
+    )
+    assert _min_hold_free_eur_bit(1000.0, 33.333, "") == "€1,000 · 33.3% free"
     # Mode A missing↔ready / Screener unique↔dup lean peer — severity agree.
     assert min_hold_locked_vs_free_lean("", "") == ("", False)
     assert min_hold_locked_vs_free_lean("", "thin") == (
@@ -1375,8 +1382,8 @@ def test_min_hold_locked_eur_refuses_bool() -> None:
     assert g["open_eur"] == 14_320.0
     assert g["locked_share_severity"] == "hot"
     assert g["free_share_severity"] == "thin"
-    assert "€9,999 · hot · 70% locked" in g["line"]
-    assert "€4,321 · thin · 30% free" in g["line"]
+    assert "€9,999 · hot · 69.8% locked" in g["line"]
+    assert "€4,321 · thin · 30.2% free" in g["line"]
     assert "True" not in g["line"]
 
 
@@ -1657,3 +1664,47 @@ def test_scan_log_min_hold_missing_clock_does_not_invent_live_unlock(tmp_path) -
     )
     assert "missing" in str(missing_day.get("line") or "")
     assert "rotate/trim OK" not in str(missing_day.get("line") or "")
+
+
+def test_min_hold_lock_share_tenths() -> None:
+    """xang1234 sibling print: stored 66.7 cannot print whole 67%."""
+    g = build_min_hold_lock_glance(
+        [
+            {
+                "symbol": "LOCK",
+                "held_seconds": 600,
+                "market_value": 20_000.0,
+            },
+            {
+                "symbol": "FREE",
+                "held_seconds": 100_000,
+                "market_value": 10_000.0,
+            },
+        ],
+        min_hold_hours=24,
+        line_n=160,
+    )
+    assert g["locked_pct"] == 100.0 * 20_000.0 / 30_000.0
+    assert g["free_pct"] == 100.0 * 10_000.0 / 30_000.0
+    assert "€20,000 · hot · 66.7% locked" in g["line"]
+    assert "€10,000 · thin · 33.3% free" in g["line"]
+    assert "67% locked" not in g["line"]
+    tiny = build_min_hold_lock_glance(
+        [
+            {
+                "symbol": "TINY",
+                "held_seconds": 600,
+                "market_value": 4.0,
+            },
+            {
+                "symbol": "FREE",
+                "held_seconds": 100_000,
+                "market_value": 9_996.0,
+            },
+        ],
+        min_hold_hours=24,
+        line_n=160,
+    )
+    assert tiny["locked_pct"] == 0.04
+    assert "0% locked" not in tiny["line"]
+    assert "0.04% locked" in tiny["line"]
