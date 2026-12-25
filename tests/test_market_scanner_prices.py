@@ -12,7 +12,9 @@ from stock_checker.market_scanner import (
     breakout_from_high,
     coerce_scan_price,
     coerce_signed_pct,
+    crypto_momentum_reasoning,
     format_paper_scan_last,
+    heal_crypto_rec_reasoning,
     crypto_macd_hist_display,
     crypto_rsi_display,
     day_range_pct,
@@ -53,6 +55,51 @@ def test_coerce_signed_pct_refuses_invalid_and_keeps_signed():
     assert coerce_signed_pct(math.nan) is None
     assert coerce_signed_pct(None) is None
     assert coerce_signed_pct("1.2") is None
+
+
+def test_crypto_momentum_reasoning_signs_a_down_day():
+    """A hardcoded plus must not print ``+-0.64%`` beside signed chips."""
+    assert (
+        crypto_momentum_reasoning(-0.64, 6.5)
+        == "-0.64% 24h momentum, 6.5% volatility"
+    )
+    assert "+-" not in crypto_momentum_reasoning(-0.64, 6.5)
+    assert (
+        crypto_momentum_reasoning(0.91, 6.5)
+        == "+0.91% 24h momentum, 6.5% volatility"
+    )
+    assert crypto_momentum_reasoning(0.0, 6.5) == "+0.00% 24h momentum, 6.5% volatility"
+    assert crypto_momentum_reasoning(True, 6.5) == "24h n/a, 6.5% volatility"
+    assert crypto_momentum_reasoning(-0.64, True) == "-0.64% 24h momentum, vol n/a"
+    assert crypto_momentum_reasoning(None, None) == "24h n/a, vol n/a"
+
+
+def test_heal_crypto_rec_reasoning_rewrites_archived_plus_minus():
+    """Desk/markdown must not keep a scan archive ``+-`` why."""
+    archived = {
+        "asset_class": "crypto",
+        "change_24h": -0.64,
+        "reasoning": "+-0.64% 24h momentum, 6.5% volatility",
+    }
+    assert heal_crypto_rec_reasoning(archived) == (
+        "-0.64% 24h momentum, 6.5% volatility"
+    )
+    missing_chg = {
+        "asset_class": "crypto",
+        "reasoning": "+-0.64% 24h momentum, 6.5% volatility",
+    }
+    assert heal_crypto_rec_reasoning(missing_chg).startswith("-0.64%")
+    stock = {
+        "asset_class": "stock",
+        "change_24h": -0.64,
+        "reasoning": "STRONG breakout, -0.49% from 52w high",
+    }
+    assert heal_crypto_rec_reasoning(stock) == stock["reasoning"]
+    keep = {
+        "asset_class": "crypto",
+        "reasoning": "test reason",
+    }
+    assert heal_crypto_rec_reasoning(keep) == "test reason"
 
 
 def test_stock_near_high_uses_breakout_band_not_tautology():

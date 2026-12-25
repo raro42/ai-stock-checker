@@ -54419,6 +54419,8 @@ def load_desk_snapshot(
         crypto_raw_all, stock_raw_all, fund_raw_all
     )
     recs = []
+    from stock_checker.market_scanner import heal_crypto_rec_reasoning
+
     for r in recs_raw:
         sym = r.get("symbol")
         recs.append(
@@ -54430,7 +54432,7 @@ def load_desk_snapshot(
                 "strategy": r.get("strategy"),
                 "score": _coerce_desk_score(r.get("score")),
                 "price": _rec_display_price(r, sleeve_prices),
-                "reasoning": r.get("reasoning") or "",
+                "reasoning": heal_crypto_rec_reasoning(r),
                 "risk_note": r.get("risk_note") or "",
                 "risk_rr": r.get("risk_rr"),
                 "risk_rr_ok": r.get("risk_rr_ok"),

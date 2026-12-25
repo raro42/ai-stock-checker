@@ -1299,6 +1299,37 @@ def test_opportunities_markdown_refuses_invalid_score(tmp_path: Path, monkeypatc
     assert "€1" not in md
 
 
+def test_opportunities_markdown_heals_crypto_plus_minus_why(
+    tmp_path: Path, monkeypatch
+):
+    """Archived ``+-0.64%`` crypto why must sign from stored 24h."""
+    data = tmp_path
+    _seed_portfolio(data)
+    arch = data / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-25T18:00:00",
+                "recommendations": [
+                    {
+                        "symbol": "ETH-USD",
+                        "asset_class": "crypto",
+                        "score": 13,
+                        "change_24h": -0.64,
+                        "reasoning": "+-0.64% 24h momentum, 6.5% volatility",
+                    }
+                ],
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    monkeypatch.setattr(backend, "API_KEY", "")
+    md = backend.opportunities_markdown().body.decode()
+    assert "-0.64% 24h momentum, 6.5% volatility" in md
+    assert "+-0.64%" not in md
+
+
 def test_opportunities_markdown_zero_result_quiet_incomplete_and_other_sleeves(
     tmp_path: Path, monkeypatch
 ):
@@ -1989,6 +2020,37 @@ def test_desk_snapshot_refuses_invalid_opportunity_price_score(
     assert aapl_rec["price"] is None
     # Book scan Score map reuses `_coerce_desk_score` (bool ETH rec / BTC False
     # cannot invent True→1.0); strip stays on book_risk, not snapshot top-level.
+
+
+def test_desk_snapshot_heals_crypto_plus_minus_why(tmp_path: Path, monkeypatch):
+    """Overview rec why must not keep archived ``+-`` beside signed chips."""
+    data = tmp_path
+    _seed_portfolio(data)
+    arch = data / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-25T18:00:00",
+                "recommendations": [
+                    {
+                        "rank": 1,
+                        "symbol": "ETH-USD",
+                        "asset_class": "crypto",
+                        "strategy": "momentum",
+                        "score": 13.0,
+                        "change_24h": -0.64,
+                        "reasoning": "+-0.64% 24h momentum, 6.5% volatility",
+                    }
+                ],
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    snap = load_desk_snapshot(data, live_marks=False, price_fetcher=lambda _s: {})
+    eth = snap["recommendations"][0]
+    assert eth["reasoning"] == "-0.64% 24h momentum, 6.5% volatility"
+    assert "+-" not in eth["reasoning"]
 
 
 def test_ranked_recs_speak_scan_last_from_sleeve(tmp_path: Path, monkeypatch):

@@ -2222,11 +2222,13 @@ class IntelligentTrader:
 
             result = run_one_cycle(self)
             if result.scanned and self.current_opportunities:
+                from stock_checker.market_scanner import heal_crypto_rec_reasoning
+
                 print(f"\n🎯 Top 5 Opportunities:")
                 for i, opp in enumerate(self.current_opportunities[:5], 1):
                     print(
                         f"   {i}. {opp.get('symbol')} - "
-                        f"{opp.get('strategy')} - {opp.get('reasoning')}"
+                        f"{opp.get('strategy')} - {heal_crypto_rec_reasoning(opp)}"
                     )
             open_n = self.portfolio.usable_open_count()
             max_pos = self._max_positions_n()

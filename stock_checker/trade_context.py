@@ -89,7 +89,9 @@ def buy_note_from_opportunity(
     elif row.get("ai_reasoning"):
         note = str(row["ai_reasoning"])
     elif row.get("reasoning"):
-        note = str(row["reasoning"])
+        from stock_checker.market_scanner import heal_crypto_rec_reasoning
+
+        note = heal_crypto_rec_reasoning(row) or str(row["reasoning"])
 
     strategy = str(row.get("strategy") or rec.get("strategy") or "").strip()
     confidence = rec.get("confidence") or row.get("ai_confidence") or row.get("confidence")

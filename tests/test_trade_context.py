@@ -78,6 +78,18 @@ def test_buy_note_prefers_scan_reasoning() -> None:
     assert ctx["note"] == "+4.2% 24h momentum"
     assert ctx["score"] == 33.5
     assert ctx["source"] == "scan"
+    down = buy_note_from_opportunity(
+        {
+            "asset_class": "crypto",
+            "strategy": "momentum",
+            "change_24h": -0.64,
+            "reasoning": "+-0.64% 24h momentum, 6.5% volatility",
+            "score": 13.0,
+        },
+        source="scan",
+    )
+    assert down["note"] == "-0.64% 24h momentum, 6.5% volatility"
+    assert "+-" not in down["note"]
 
 
 def test_buy_note_prefers_recommender_reasons() -> None:

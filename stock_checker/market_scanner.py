@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 import json
 from datetime import datetime, timezone
@@ -437,6 +438,58 @@ def coerce_signed_pct(value: object) -> Optional[float]:
     if not _finite_signed(value):
         return None
     return float(value)
+
+
+_CRYPTO_VOL_IN_REASONING = re.compile(
+    r"([+-]?\d+(?:\.\d+)?)%\s+volatility",
+    re.IGNORECASE,
+)
+
+
+def crypto_momentum_reasoning(
+    change_24h: object, volatility: object = None
+) -> str:
+    """Signed crypto rec why — never ``+-0.64%`` from a hardcoded plus.
+
+    Crypto-leader chips already print ``-0.64% 24h``. A down day must not
+    stamp a plus onto the same stored ``change_24h``. Bool/gap 24h speaks
+    ``24h n/a``; unread vol speaks ``vol n/a``. Not a gate.
+    """
+    chg = coerce_signed_pct(change_24h)
+    vol = coerce_signed_pct(volatility)
+    chg_bit = f"{chg:+.2f}% 24h momentum" if chg is not None else "24h n/a"
+    vol_bit = f"{vol:.1f}% volatility" if vol is not None else "vol n/a"
+    return f"{chg_bit}, {vol_bit}"
+
+
+def heal_crypto_rec_reasoning(row: Mapping[str, object] | None) -> str:
+    """Rewrite archived crypto rec why from stored 24h (display only).
+
+    Older scans stamped ``+{change}`` so a down day printed ``+-0.64%``
+    beside chips that already signed the same move. Prefer stored
+    ``change_24h``; if that field is missing, drop a leading ``+-``.
+    Non-crypto rows keep their reasoning. Not a gate.
+    """
+    if not isinstance(row, Mapping):
+        return ""
+    reasoning = str(row.get("reasoning") or "")
+    klass = str(row.get("asset_class") or "").strip().casefold()
+    if klass not in {"crypto", "cryptocurrency"}:
+        return reasoning
+    chg = coerce_signed_pct(row.get("change_24h"))
+    if chg is None:
+        if reasoning.startswith("+-"):
+            return "-" + reasoning[2:]
+        return reasoning
+    vol = coerce_signed_pct(row.get("volatility"))
+    if vol is None:
+        match = _CRYPTO_VOL_IN_REASONING.search(reasoning)
+        if match:
+            try:
+                vol = coerce_signed_pct(float(match.group(1)))
+            except (TypeError, ValueError):
+                vol = None
+    return crypto_momentum_reasoning(chg, vol)
 
 
 def pct_from_high_sort_key(row: Mapping[str, object]) -> float:
@@ -1832,7 +1885,9 @@ class MarketScanner:
                 'score': _crypto_readable_score(crypto),
                 'price': coerce_scan_price(crypto.get('price')),
                 'change_24h': crypto.get('change_24h'),
-                'reasoning': f"+{crypto['change_24h']:.2f}% 24h momentum, {crypto['volatility']:.1f}% volatility"
+                'reasoning': crypto_momentum_reasoning(
+                    crypto.get('change_24h'), crypto.get('volatility')
+                ),
             })
 
         # Top stock breakouts — score band so near-highs can compete with crypto
