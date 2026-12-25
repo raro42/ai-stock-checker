@@ -535,11 +535,14 @@ def test_book_risk_report_sleeve_marks_weighted() -> None:
 
 def test_from_high_pct_keeps_tiny_nonzero() -> None:
     """Overview ``-0.0% from high`` hid the scan report's Visa ``-0.01%``."""
-    from stock_checker.risk_halts import format_from_high_pct
+    from stock_checker.risk_halts import format_from_high_pct, format_unsigned_pct
 
     assert format_from_high_pct(-0.00893954631801623) == "-0.01%"
     assert format_from_high_pct(0.0) == "0.0%"
     assert format_from_high_pct(-1.1517624121434575) == "-1.2%"
+    assert format_unsigned_pct(0.002) == "0.002%"
+    assert format_unsigned_pct(0.0) == "0.0%"
+    assert format_unsigned_pct(1.65561) == "1.7%"
 
 
 def test_sleeve_mark_label_keeps_tiny_nonzero_pct() -> None:

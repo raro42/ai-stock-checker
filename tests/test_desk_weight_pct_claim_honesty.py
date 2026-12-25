@@ -48,6 +48,16 @@ def test_fees_of_start_bit_euro_beside_pct() -> None:
     assert fees_of_start_bit(True, True) == ""  # type: ignore[arg-type]
 
 
+def test_fees_of_start_bit_keeps_tiny_nonzero_pct() -> None:
+    """A real €2 commission must not print as a flat 0.0% of start."""
+    assert fees_of_start_bit(2.0, 0.002) == "€2.00 · 0.002%"
+    assert fees_of_start_bit(5.5, 0.0055) == "€5.50 · 0.01%"
+    assert fees_of_start_bit(None, 0.002) == "0.002%"
+    assert "0.0%" not in fees_of_start_bit(2.0, 0.002)
+    assert fees_of_start_bit(True, 0.002) == "0.002%"  # type: ignore[arg-type]
+    assert fees_of_start_bit(2.0, True) == "€2.00"  # type: ignore[arg-type]
+
+
 def test_realized_of_start_bit_euro_beside_pct() -> None:
     """Realized uses signed cents + % of start (fees peer)."""
     assert realized_of_start_bit(250.5, 0.2505) == "€+250.50 · +0.3%"

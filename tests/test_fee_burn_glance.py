@@ -87,6 +87,17 @@ def test_fee_burn_glance_refuses_bool_fees_capital_realized() -> None:
     assert "TP/SL live" in g3["line"]
 
 
+def test_fee_burn_glance_keeps_tiny_nonzero_pct() -> None:
+    """A real €2 commission must not print as a flat 0.0% of start."""
+    g = build_fee_burn_glance(2.0, 100_000.0)
+    assert g["ready"] is True
+    assert "€2.00 fees" in g["line"]
+    assert "0.002% start" in g["line"]
+    assert "0.0% start" not in g["line"]
+    exact = build_fee_burn_glance(50.0, 10_000.0)
+    assert "0.5% start" in exact["line"]
+
+
 def test_fee_burn_glance_quiet() -> None:
     g = build_fee_burn_glance(50.0, 10_000.0)
     assert g["ready"] is True

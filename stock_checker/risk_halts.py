@@ -691,10 +691,15 @@ def format_ascii_signed_pct(pct: float) -> str:
     return f"{pct:+.{digits}f}%"
 
 
-def format_from_high_pct(pct: float) -> str:
-    """From-high percent — one decimal unless a nonzero gap would print ``0.0``."""
+def format_unsigned_pct(pct: float) -> str:
+    """Unsigned percent — one decimal unless a nonzero share would print ``0.0``."""
     digits = mark_pct_decimals(pct)
     return f"{pct:.{digits}f}%"
+
+
+def format_from_high_pct(pct: float) -> str:
+    """From-high percent — one decimal unless a nonzero gap would print ``0.0``."""
+    return format_unsigned_pct(pct)
 
 
 def format_sleeve_signed_pct(pct: float) -> str:

@@ -1673,6 +1673,15 @@ def test_desk_last_exit_and_book_keep_tiny_nonzero_pct(
     assert len(realized_strip) == 2
     assert "€-0.37 · -0.0004%" in realized_strip[1][:120]
     assert "-0.0%" not in realized_strip[1][:120]
+    fees_strip = overview.split(">Fees</span>", 1)
+    assert len(fees_strip) == 2
+    assert "€2.00 · 0.002%" in fees_strip[1][:80]
+    assert "0.0%" not in fees_strip[1][:80]
+    breadth = client.get("/desk/breadth").text
+    fee_drag = breadth.split(">Fee drag</span>", 1)
+    assert len(fee_drag) == 2
+    assert "€2.00 · 0.002%" in fee_drag[1][:80]
+    assert "0.0%" not in fee_drag[1][:80]
     assert "<small>-0.04%</small>" in book
     assert "-0.0%</small>" not in book
     assert "€-0.37 · -0.0%" not in overview.split("Last exit", 1)[1][:180]

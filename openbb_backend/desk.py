@@ -43109,7 +43109,9 @@ def build_fee_burn_glance(
     alone hid usable remainder; share labels alone hid severity agreement).
     The 96-char line drops lean / Δ / lead / size / named sides;
     ``realized_cascade`` holds only the chunks the clip hid (warn opens
-    the desk fold). Not an entry gate.
+    the desk fold). A nonzero share that would round to ``0.0%`` keeps
+    extra digits so a live ``€2`` commission cannot look like a free
+    book. Exact zero stays off this line (ready=False). Not an entry gate.
     """
     from stock_checker.technical_indicators import _finite_signed
 
@@ -43349,12 +43351,15 @@ def build_fee_burn_glance(
         head = f"€{fee_v:,.2f} fees · {status} · TP/SL live"
     else:
         head = f"€{fee_v:,.2f} fees"
+    from stock_checker.risk_halts import format_unsigned_pct
+
+    burn_bit = format_unsigned_pct(burn_pct)
     if over_thr:
-        line = f"{head} · {burn_pct:.1f}% start{vs_bit} · ≥ {warn_bit}"
+        line = f"{head} · {burn_bit} start{vs_bit} · ≥ {warn_bit}"
     else:
         hr_pp = f"{headroom_pp:.1f}".rstrip("0").rstrip(".")
         line = (
-            f"{head} · {burn_pct:.1f}% start{vs_bit} · "
+            f"{head} · {burn_bit} start{vs_bit} · "
             f"warn {warn_bit} · €{headroom_eur:,.0f} · {hr_pp}pp left"
         )
         if not high:
@@ -43608,18 +43613,23 @@ def fees_of_start_bit(
 
     Bare fees € hid drag share after cash €·% (portfolio AI fee-burn /
     speak-both-sides; fee_burn glance already has % of start). Empty when
-    both unreadable (template speaks ``n/a``). Cents + one-decimal % (fee
-    drag is often <1% of seed). Never invent calm €0 / 0% from unreadable
+    both unreadable (template speaks ``n/a``). Cents + percent of start (fee
+    drag is often <1% of seed). A nonzero share that would round to ``0.0%``
+    keeps extra digits so a live ``€2`` commission cannot look like a free
+    book beside Realized, which already refused a rounded ``±0.0%``. Exact
+    zero stays ``0.0%``. Never invent calm €0 / 0% from unreadable
     fees/start. Display only; not a gate.
     """
+    from stock_checker.risk_halts import format_unsigned_pct
+
     e = _fill_signed(eur)
     p = _fill_signed(pct)
     if e is not None and p is not None:
-        return f"€{e:,.2f} · {p:.1f}%"
+        return f"€{e:,.2f} · {format_unsigned_pct(p)}"
     if e is not None:
         return f"€{e:,.2f}"
     if p is not None:
-        return f"{p:.1f}%"
+        return format_unsigned_pct(p)
     return ""
 
 

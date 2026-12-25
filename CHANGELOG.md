@@ -19,6 +19,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Overview Fees and Breadth Fee drag strips keep extra percent decimals when a nonzero share of start would otherwise print `0.0%`. Realized already kept extra digits while Fees still printed `€2.00 · 0.0%` on a fresh commission. Exact zero stays `0.0%`. A bool percent stays unread. Fee-burn `% start` uses the same extra digits. Not a buy gate.
 - Overview Realized strip keeps extra percent decimals when a nonzero share of start would otherwise print `±0.0%`. Last-exit and Book already named a tiny close while Realized still printed `€-0.37 · -0.0%`. Exact zero stays `+0.0%`. A bool percent stays unread. Not a buy gate.
 - Last-exit glance, Book closed rounds, and Recent fills keep extra percent decimals when a nonzero close would otherwise print `±0.0%`. Euros already named a tiny loss while one decimal printed a flat percent. Exact zero stays `+0.0%`. A bool percent stays unread. Not a buy gate.
 - Learn vs-start prints keep extra percent decimals when a nonzero book move would otherwise print `±0.0%`. Overview already named `-0.004% vs start` while Learn still printed `-0.0%`. Exact zero stays `+0.0%`. A bool equity stays `vs start n/a`. Not a buy gate.
