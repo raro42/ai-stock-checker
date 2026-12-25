@@ -41368,9 +41368,16 @@ def build_daily_loss_glance(
     Pretrade FAIL when tripped; this line shows headroom before that. When
     halted, also speak ``TP/SL live`` so ``buys blocked`` cannot hide that
     defensive exits still fire (tradermonty preserve-defensive-when-capping;
-    Conc / posture / Book risk peer). Not a new gate.
+    Conc / posture / Book risk peer). A nonzero day-loss share that would
+    round to ``0.0%`` keeps extra digits so a live ``€-0.37`` close cannot
+    look flat beside Realized, which already refused a rounded ``±0.0%``.
+    Exact remaining ``0pp`` stays ``0``. Not a new gate.
     """
-    from stock_checker.risk_halts import DEFAULT_DAILY_LOSS_PCT
+    from stock_checker.risk_halts import (
+        DEFAULT_DAILY_LOSS_PCT,
+        format_pp,
+        format_unsigned_pct,
+    )
     from stock_checker.technical_indicators import _finite_signed
 
     empty = {
@@ -41483,14 +41490,17 @@ def build_daily_loss_glance(
         defensive_exits_live = True
     elif pnl_v < 0:
         tone = "warn"
-        hr_pp = f"{headroom_pp:.1f}".rstrip("0").rstrip(".")
+        # Realized / Fees already refuse a rounded 0.0% beside euros.
+        # A tiny UTC-day loss must not print ``0.0% of start`` here either.
+        loss_bit = format_unsigned_pct(abs(ratio) * 100.0)
+        hr_pp = format_pp(headroom_pp)
         line = (
-            f"UTC day €{pnl_v:,.2f} · {abs(ratio) * 100:.1f}% of start · "
+            f"UTC day €{pnl_v:,.2f} · {loss_bit} of start · "
             f"halt {halt_bit} · €{headroom_eur:,.0f} · {hr_pp}pp left"
         )
     else:
         tone = "clear"
-        hr_pp = f"{headroom_pp:.1f}".rstrip("0").rstrip(".")
+        hr_pp = format_pp(headroom_pp)
         line = (
             f"UTC day €{pnl_v:,.2f} · halt {halt_bit} of start · "
             f"€{headroom_eur:,.0f} · {hr_pp}pp left · clear"

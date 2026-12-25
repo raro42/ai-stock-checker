@@ -697,6 +697,12 @@ def format_unsigned_pct(pct: float) -> str:
     return f"{pct:.{digits}f}%"
 
 
+def format_pp(pp: float) -> str:
+    """Percentage-point remainder — one decimal unless a nonzero gap would print ``0``."""
+    digits = mark_pct_decimals(pp)
+    return f"{pp:.{digits}f}".rstrip("0").rstrip(".")
+
+
 def format_from_high_pct(pct: float) -> str:
     """From-high percent — one decimal unless a nonzero gap would print ``0.0``."""
     return format_unsigned_pct(pct)

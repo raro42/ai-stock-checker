@@ -139,6 +139,24 @@ def test_daily_loss_glance_warn_under_halt() -> None:
     assert "halt" in g["line"]
     assert "−€2,000" in g["line"] or "-€2,000" in g["line"]
     assert "€1,200 · 1.2pp left" in g["line"]
+    assert "0.8% of start" in g["line"]
+
+
+def test_daily_loss_glance_keeps_tiny_nonzero_pct() -> None:
+    """A real −€0.37 UTC-day close must not print as a flat 0.0% of start."""
+    g = build_daily_loss_glance(-0.37, 100_000.0)
+    assert g["ready"] is True
+    assert g["tone"] == "warn"
+    assert g["halted"] is False
+    assert "€-0.37" in g["line"]
+    assert "0.0004% of start" in g["line"]
+    assert "0.0% of start" not in g["line"]
+    near = build_daily_loss_glance(-1_996.0, 100_000.0)
+    assert near["halted"] is False
+    assert "0.004pp left" in near["line"]
+    assert "0pp left" not in near["line"]
+    assert len(g["line"]) <= DAILY_LOSS_LINE_CHARS
+    assert len(near["line"]) <= DAILY_LOSS_LINE_CHARS
 
 
 def test_daily_loss_glance_halted() -> None:
