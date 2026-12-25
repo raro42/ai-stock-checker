@@ -629,6 +629,24 @@ def _fmt_share_pct(share: float) -> str:
     return f"{share:.1f}%"
 
 
+def _window_a_count_share_pct(n: int, total: int) -> float:
+    """Count÷total share — one decimal unless a tiny nonzero would print ``0``."""
+    raw = 100.0 * int(n) / int(total)
+    if raw == 0.0:
+        return 0.0
+    tenths = round(raw, 1)
+    if tenths == 0.0:
+        return raw
+    return tenths
+
+
+def _fmt_window_a_share_pct(share: float) -> str:
+    """Sleeve share print — tenths so live ``29/67`` cannot print whole ``43%``."""
+    from stock_checker.risk_halts import format_pp
+
+    return f"{format_pp(float(share))}%"
+
+
 def _fmt_share_pp_signed(delta: float) -> str:
     """Signed percentage-point delta (unicode minus; portfolio AI)."""
     body = _fmt_share_pct(abs(delta)).rstrip("%") + "pp"
@@ -7213,26 +7231,28 @@ def window_a_sleeve_mix(stats: dict[str, Any] | None) -> dict[str, Any]:
     total = crypto_n + stock_n
     if total <= 0:
         return empty
-    share_pct = round(100.0 * crypto_n / total)
+    share_pct = _window_a_count_share_pct(crypto_n, total)
+    share_print = _fmt_window_a_share_pct(share_pct)
     if share_pct >= WINDOW_A_SLEEVE_CRYPTO_SHARE_HOT_PCT:
         share_sev = "hot"
-        share_tail = f"hot · {share_pct}%"
+        share_tail = f"hot · {share_print}"
     elif share_pct <= WINDOW_A_SLEEVE_CRYPTO_SHARE_QUIET_PCT:
         share_sev = "quiet"
-        share_tail = f"quiet · {share_pct}%"
+        share_tail = f"quiet · {share_print}"
     else:
         share_sev = ""
-        share_tail = f"{share_pct}%"
-    stock_share_pct = round(100.0 * stock_n / total)
+        share_tail = share_print
+    stock_share_pct = _window_a_count_share_pct(stock_n, total)
+    stock_print = _fmt_window_a_share_pct(stock_share_pct)
     if stock_share_pct >= WINDOW_A_SLEEVE_STOCK_SHARE_STRONG_PCT:
         stock_sev = "strong"
-        stock_tail = f"vs {stock_n} stock · strong · {stock_share_pct}%"
+        stock_tail = f"vs {stock_n} stock · strong · {stock_print}"
     elif stock_share_pct < WINDOW_A_SLEEVE_STOCK_SHARE_THIN_PCT:
         stock_sev = "thin"
-        stock_tail = f"vs {stock_n} stock · thin · {stock_share_pct}%"
+        stock_tail = f"vs {stock_n} stock · thin · {stock_print}"
     else:
         stock_sev = ""
-        stock_tail = f"vs {stock_n} stock · {stock_share_pct}%"
+        stock_tail = f"vs {stock_n} stock · {stock_print}"
     severity, core, warn = _sleeve_severity_from_counts(crypto_n, stock_n)
     # Lean after sides (junk_vs_ok / gap vs other parity). Mid stock → "ok".
     crypto_vs_stock = ""
@@ -7575,30 +7595,32 @@ def window_a_close_sleeve_mix(
         return empty
     severity, core, crypto_warn = _sleeve_severity_from_counts(crypto_n, stock_n)
     core_bit = f"closes {core}"
-    share_pct = round(100.0 * crypto_n / total)
+    share_pct = _window_a_count_share_pct(crypto_n, total)
+    share_print = _fmt_window_a_share_pct(share_pct)
     if share_pct >= WINDOW_A_SLEEVE_CRYPTO_SHARE_HOT_PCT:
         share_sev = "hot"
-        share_bit = f"closes hot · {share_pct}%"
+        share_bit = f"closes hot · {share_print}"
     elif share_pct <= WINDOW_A_SLEEVE_CRYPTO_SHARE_QUIET_PCT:
         share_sev = "quiet"
-        share_bit = f"closes quiet · {share_pct}%"
+        share_bit = f"closes quiet · {share_print}"
     else:
         share_sev = ""
-        share_bit = f"closes · {share_pct}%"
-    stock_share_pct = round(100.0 * stock_n / total)
+        share_bit = f"closes · {share_print}"
+    stock_share_pct = _window_a_count_share_pct(stock_n, total)
+    stock_print = _fmt_window_a_share_pct(stock_share_pct)
     if stock_share_pct >= WINDOW_A_SLEEVE_STOCK_SHARE_STRONG_PCT:
         stock_sev = "strong"
         sides_bit = (
-            f"closes vs {stock_n} stock · strong · {stock_share_pct}%"
+            f"closes vs {stock_n} stock · strong · {stock_print}"
         )
     elif stock_share_pct < WINDOW_A_SLEEVE_STOCK_SHARE_THIN_PCT:
         stock_sev = "thin"
         sides_bit = (
-            f"closes vs {stock_n} stock · thin · {stock_share_pct}%"
+            f"closes vs {stock_n} stock · thin · {stock_print}"
         )
     else:
         stock_sev = ""
-        sides_bit = f"closes vs {stock_n} stock · {stock_share_pct}%"
+        sides_bit = f"closes vs {stock_n} stock · {stock_print}"
     # Lean after sides (fill sleeve / junk_vs_ok / gap vs other parity).
     crypto_vs_stock = ""
     crypto_vs_stock_warn = False

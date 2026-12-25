@@ -1144,6 +1144,7 @@ def test_window_a_sleeve_mix_crypto_vs_stock() -> None:
         window_a_sleeve_crypto_vs_stock_delta_lead_size,
         window_a_sleeve_lean_meta,
         window_a_sleeve_mix,
+        window_a_close_sleeve_mix,
     )
 
     assert window_a_sleeve_crypto_vs_stock_delta_lead_size(
@@ -1326,6 +1327,22 @@ def test_window_a_sleeve_mix_crypto_vs_stock() -> None:
     )
     assert format_window_a_sleeve_core_bit(sample) == "A crypto-only · 12"
     assert format_window_a_sleeve_lean_bit(sample) == lean_full
+    live = window_a_sleeve_mix({"crypto_legs": 29, "stock_legs": 38})
+    assert live["crypto_share_pct"] == 43.3
+    assert live["stock_share_pct"] == 56.7
+    assert live["lean_bit"] == "43.3% · vs 38 stock · 56.7%"
+    assert live["bit"] == "A stock-heavy · 38/29 · 43.3% · vs 38 stock · 56.7%"
+    live_closes = window_a_close_sleeve_mix(
+        {"crypto_closes": 14, "stock_closes": 18}
+    )
+    assert live_closes["crypto_share_pct"] == 43.8
+    assert live_closes["stock_share_pct"] == 56.2
+    assert live_closes["share_bit"] == "closes · 43.8%"
+    assert live_closes["sides_bit"] == "closes vs 18 stock · 56.2%"
+    tiny = window_a_sleeve_mix({"crypto_legs": 1, "stock_legs": 3000})
+    assert tiny["crypto_share_pct"] != 0
+    assert "quiet · 0%" not in tiny["lean_bit"]
+    assert "quiet · 0.0%" not in tiny["lean_bit"]
     g = build_promote_ab_glance(
         {"promote_experiment_strategy": False},
         as_of=date(2026, 9, 9),

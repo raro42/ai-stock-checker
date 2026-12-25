@@ -19,6 +19,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Window A fill and close sleeve shares keep one decimal (`38/29 · 43.3%` / `closes · 43.8%`). Live glance already counted `29/67` and `14/32` while Overview still printed whole `43%` / `44%`. A tiny nonzero share that would print `0%` keeps extra digits. Exact whole percents stay compact (`80%` / `100%`). Not a buy gate.
 - Breadth pulse A/D, near-high, movers, density, keep-prior mix, and spark prints keep one decimal (`adv 83.3%` / `4/30 near-high (13.3%)`). Live glance already stored `83.3` / `13.3` while Overview still printed whole `83%` / `13%`. A tiny nonzero share that would print `0%` keeps extra digits. Exact whole percents stay compact (`80%` / `100%`). Not a buy gate.
 - Book Mix sleeve shares keep one decimal (`eq €32,743 · 82.4% / cr €6,997 · 17.6%`). Live Mix already stored `82.4%` / `17.6%` while the strip printed whole `82%` / `18%` beside Cash `60.6%`. A tiny nonzero sleeve that would print `0%` keeps extra digits. Exact whole percents stay compact (`100%` / `0%`). Not a buy gate.
 - Overview, Book, Breadth, and Learn cash / deployed shares keep one decimal (`€61,079 · 60.6%` / `€39,667 · 39.4%`). Live book already stored about `60.6%` cash while the strip printed whole `61%` beside Conc `9.2%`. A tiny nonzero share that would print `0%` keeps extra digits. Exact whole percents stay compact (`20%`). Not a buy gate.
