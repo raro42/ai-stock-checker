@@ -44036,9 +44036,12 @@ def realized_of_start_bit(
     Bare realized € hid close-edge share after fees €·% (portfolio AI
     fee-burn / speak-both-sides; fee_burn already compares fees vs realized
     €). Empty when both unreadable (template speaks ``n/a``). Signed cents +
-    one-decimal % (peer fees strip; closes can be loss). Never invent calm
-    ±€0 / ±0% from unreadable sells/start. When some sells lack readable
-    P&L, append `` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …]
+    percent of start (peer fees strip; closes can be loss). A nonzero share
+    that would round to ``±0.0%`` keeps extra digits so a live ``€-0.37``
+    close cannot look flat beside last-exit / Book percents. Exact zero stays
+    ``+0.0%``. Never invent calm ±€0 / ±0% from unreadable sells/start. When
+    some sells lack readable P&L, append
+    `` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …]
     [ · lean][ · Δ …][ · Δ lead …][ · size · sides]`` (tradermonty
     short-income unresolved — partial evidence ≠ complete closed book;
     absolute K alone hid ownership; unreadable% alone hid usable remainder;
@@ -44047,14 +44050,16 @@ def realized_of_start_bit(
     the spread; lead name alone hid louder÷quieter magnitude).
     Display only; not a gate.
     """
+    from stock_checker.risk_halts import format_ascii_signed_pct
+
     e = _fill_signed(eur)
     p = _fill_signed(pct)
     if e is not None and p is not None:
-        bit = f"€{e:+,.2f} · {p:+.1f}%"
+        bit = f"€{e:+,.2f} · {format_ascii_signed_pct(p)}"
     elif e is not None:
         bit = f"€{e:+,.2f}"
     elif p is not None:
-        bit = f"{p:+.1f}%"
+        bit = format_ascii_signed_pct(p)
     else:
         return ""
     if n_readable is not None:

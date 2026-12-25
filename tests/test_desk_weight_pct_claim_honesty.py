@@ -49,7 +49,7 @@ def test_fees_of_start_bit_euro_beside_pct() -> None:
 
 
 def test_realized_of_start_bit_euro_beside_pct() -> None:
-    """Realized uses signed cents + one-decimal % of start (fees peer)."""
+    """Realized uses signed cents + % of start (fees peer)."""
     assert realized_of_start_bit(250.5, 0.2505) == "€+250.50 · +0.3%"
     assert realized_of_start_bit(-80.25, -0.08025) == "€-80.25 · -0.1%"
     assert realized_of_start_bit(0.0, 0.0) == "€+0.00 · +0.0%"
@@ -57,6 +57,16 @@ def test_realized_of_start_bit_euro_beside_pct() -> None:
     assert realized_of_start_bit(None, 2.0) == "+2.0%"
     assert realized_of_start_bit(None, None) == ""
     assert realized_of_start_bit(True, True) == ""  # type: ignore[arg-type]
+
+
+def test_realized_of_start_bit_keeps_tiny_nonzero_pct() -> None:
+    """A real −€0.37 close must not print as a flat −0.0% of start."""
+    assert realized_of_start_bit(-0.37, -0.00037) == "€-0.37 · -0.0004%"
+    assert realized_of_start_bit(5.5, 0.0055) == "€+5.50 · +0.01%"
+    assert realized_of_start_bit(None, -0.00037) == "-0.0004%"
+    assert "-0.0%" not in realized_of_start_bit(-0.37, -0.00037)
+    assert realized_of_start_bit(True, -0.00037) == "-0.0004%"  # type: ignore[arg-type]
+    assert realized_of_start_bit(-0.37, True) == "€-0.37"  # type: ignore[arg-type]
     # Partial unreadable closes → thin + share + vs readable + lean + Δ.
     assert realized_of_start_bit(5.5, n_sells=2, n_readable=1) == (
         "€+5.50 · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
@@ -693,7 +703,7 @@ def test_realized_thin_when_some_sell_pnl_unreadable(tmp_path: Path) -> None:
     assert snap["realized"] == 5.5
     assert snap["realized_unreadable"] == 1
     assert snap["realized_bit"] == (
-        "€+5.50 · +0.0% · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
+        "€+5.50 · +0.01% · thin · 1 unreadable · hot · 50% · vs 1 readable · 50%"
         " · unreadable vs readable clash · unreadable hot · readable ok"
         " · Δ thin · 0pp · lean vs Δ align · thin"
     )

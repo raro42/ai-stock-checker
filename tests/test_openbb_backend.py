@@ -1669,6 +1669,10 @@ def test_desk_last_exit_and_book_keep_tiny_nonzero_pct(
     assert "Last exit · SPY" in overview
     assert "€-0.37 · -0.04%" in overview
     assert "-0.004% vs start" in overview
+    realized_strip = overview.split(">Realized</span>", 1)
+    assert len(realized_strip) == 2
+    assert "€-0.37 · -0.0004%" in realized_strip[1][:120]
+    assert "-0.0%" not in realized_strip[1][:120]
     assert "<small>-0.04%</small>" in book
     assert "-0.0%</small>" not in book
     assert "€-0.37 · -0.0%" not in overview.split("Last exit", 1)[1][:180]
