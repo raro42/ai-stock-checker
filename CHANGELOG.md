@@ -19,6 +19,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Overview, Book, Breadth, Ops, Ideas, Screener, Charts, and scan-log Conc name weight and remaining headroom keep one decimal (`VWCE.DE · 9.2% · 20.8pp headroom`). Live glance already stored `9.2%` / `20.8pp` while the strip printed whole `9%` / `21pp`. Remaining room keeps extra `pp` digits when a nonzero remainder would otherwise print `0`. Book Largest uses the same name weight. Not a buy gate.
 - Overview, Book, Breadth, Ops, and scan-log Fee-burn remaining room keeps extra `pp` digits when a nonzero remainder would otherwise print `0`. Day-loss already kept extra digits while Fee drag still printed `€4 · 0pp left` on a live `€4` remainder. Exact remaining `0pp` stays off this line. Not a buy gate.
 - Overview, Book, Breadth, Ideas, Screener, Ops, and scan-log Day-loss glance percents keep extra decimals when a nonzero UTC-day share of start would otherwise print `0.0%`. Realized and Fees already kept extra digits while Day loss still printed `€-0.37 · 0.0% of start`. Remaining halt room keeps extra `pp` digits when one decimal would print `0`. Exact zero remaining stays `0pp`. Not a buy gate.
 - Overview Fees and Breadth Fee drag strips keep extra percent decimals when a nonzero share of start would otherwise print `0.0%`. Realized already kept extra digits while Fees still printed `€2.00 · 0.0%` on a fresh commission. Exact zero stays `0.0%`. A bool percent stays unread. Fee-burn `% start` uses the same extra digits. Not a buy gate.

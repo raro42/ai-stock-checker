@@ -86,6 +86,48 @@ def test_concentration_glance_headroom() -> None:
     assert "€" not in g["line"]
 
 
+def test_concentration_glance_keeps_live_tenth_and_tiny_headroom() -> None:
+    """Live 9.2% / 20.8pp must not print whole 9% / 21pp; 0.4pp must not print 0."""
+    live = build_concentration_glance(
+        {
+            "largest_symbol": "VWCE.DE",
+            "largest_eur": 9_297.19,
+            "largest_pct": 9.2,
+            "book_eur": 100_735.15,
+            "concentration_warn": False,
+        }
+    )
+    assert live["largest_pct"] == 9.2
+    assert live["headroom_pp"] == 20.8
+    assert "VWCE.DE €9,297 · 9.2%" in live["line"]
+    assert "20.8pp headroom" in live["line"]
+    assert "· 9% ·" not in live["line"]
+    assert "21pp headroom" not in live["line"]
+    near = build_concentration_glance(
+        {
+            "largest_symbol": "AAPL",
+            "largest_eur": 29_600.0,
+            "largest_pct": 29.6,
+            "book_eur": 100_000.0,
+            "concentration_warn": False,
+        }
+    )
+    assert near["warn"] is False
+    assert "AAPL €29,600 · 29.6%" in near["line"]
+    assert "0.4pp headroom" in near["line"]
+    assert "0pp headroom" not in near["line"]
+    tiny = build_concentration_glance(
+        {
+            "largest_symbol": "AAPL",
+            "largest_pct": 29.96,
+            "concentration_warn": False,
+        }
+    )
+    assert tiny["warn"] is False
+    assert "0.04pp headroom" in tiny["line"]
+    assert "0pp headroom" not in tiny["line"]
+
+
 def test_concentration_glance_euro_beside_pct() -> None:
     """Book largest_bit peer — Conc speaks sleeve € beside % when readable."""
     g = build_concentration_glance(

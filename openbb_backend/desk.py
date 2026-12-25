@@ -9940,9 +9940,11 @@ def build_concentration_glance(
     30% default so friends see single-name risk before adds. When the soft cap
     warns, also speak ``TP/SL live`` so entry-size block ≠ exits off
     (tradermonty preserve-defensive-when-capping; posture / Book risk peer).
-    Not a new gate.
+    Name weight keeps one decimal so a live ``9.2%`` cannot print ``9%``
+    beside remaining ``20.8pp``. Remaining headroom keeps extra ``pp``
+    digits when a whole number would print ``0``. Not a new gate.
     """
-    from stock_checker.risk_halts import DEFAULT_MAX_NAME_PCT
+    from stock_checker.risk_halts import DEFAULT_MAX_NAME_PCT, format_pp
     from stock_checker.technical_indicators import _finite_signed
 
     empty = {
@@ -10114,10 +10116,11 @@ def build_concentration_glance(
     headroom_eur: float | None = (
         book_eur * (headroom / 100.0) if book_eur is not None else None
     )
+    name_pct = format_pp(pct)
     name_bit = (
-        f"{sym} €{eur:,.0f} · {pct:.0f}%"
+        f"{sym} €{eur:,.0f} · {name_pct}%"
         if eur is not None
-        else f"{sym} {pct:.0f}%"
+        else f"{sym} {name_pct}%"
     )
     defensive_exits_live = False
     if warn:
@@ -10132,7 +10135,7 @@ def build_concentration_glance(
         defensive_exits_live = True
         tone = "warn"
     else:
-        hr = f"{headroom:.0f}"
+        hr = format_pp(headroom)
         if headroom_eur is not None:
             line = (
                 f"{name_bit} · {cap_bit} · "

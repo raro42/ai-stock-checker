@@ -4961,12 +4961,13 @@ def book_risk_report(
     if largest_symbol:
         if largest_eur is not None and largest_pct is not None:
             largest_bit = (
-                f"{largest_symbol} €{largest_eur:,.0f} · {largest_pct:.0f}%"
+                f"{largest_symbol} €{largest_eur:,.0f} · "
+                f"{format_pp(largest_pct)}%"
             )
         elif largest_eur is not None:
             largest_bit = f"{largest_symbol} €{largest_eur:,.0f}"
         elif largest_pct is not None:
-            largest_bit = f"{largest_symbol} {largest_pct:.0f}%"
+            largest_bit = f"{largest_symbol} {format_pp(largest_pct)}%"
         else:
             largest_bit = f"{largest_symbol} n/a"
     else:
