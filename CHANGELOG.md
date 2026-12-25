@@ -19,6 +19,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Charts aging/stale lead, share, Δ, and Δ-size sides keep one decimal (`lead aging · 69.2%` / `as Δ wide · +38.4pp` / `aging 69.2% · stale 30.8%`). Live Charts already counted `9 aging · 4 stale` of `13` while the fold still printed whole `69%` / `31%`. Spoken/fresh Δ-size sides already kept tenths. A tiny nonzero share that would print `0%` keeps extra digits. Exact whole percents stay compact (`50%` / `75%`). Not a buy gate.
 - Debate, LAYA, and Screener junk sample-lead shares keep one decimal (`lead HOLD · 17 · 70.8%` / `vs BUY · 7 · 29.2%`). Live Debate already counted `17/24` while a lead print would have rounded to whole `71%`. A tiny nonzero share that would print `0%` keeps extra digits. Exact whole percents stay compact (`60%` / `100%`). Not a buy gate.
 - Window A fill and close sleeve shares keep one decimal (`38/29 · 43.3%` / `closes · 43.8%`). Live glance already counted `29/67` and `14/32` while Overview still printed whole `43%` / `44%`. A tiny nonzero share that would print `0%` keeps extra digits. Exact whole percents stay compact (`80%` / `100%`). Not a buy gate.
 - Breadth pulse A/D, near-high, movers, density, keep-prior mix, and spark prints keep one decimal (`adv 83.3%` / `4/30 near-high (13.3%)`). Live glance already stored `83.3` / `13.3` while Overview still printed whole `83%` / `13%`. A tiny nonzero share that would print `0%` keeps extra digits. Exact whole percents stay compact (`80%` / `100%`). Not a buy gate.

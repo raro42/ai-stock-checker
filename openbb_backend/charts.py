@@ -69,13 +69,51 @@ def _chart_share(value: object) -> float | None:
     return float(value)  # type: ignore[arg-type]
 
 
-def _chart_delta_pp(value: object) -> int | None:
-    """Signed Δ pp, else None — never ``int(True)→1`` inventing a sleeve lead."""
+def _chart_share_pct(n: int, total: int) -> float:
+    """Count÷total share — one decimal unless a tiny nonzero would print ``0``."""
+    raw = 100.0 * int(n) / int(total)
+    if raw == 0.0:
+        return 0.0
+    tenths = round(raw, 1)
+    if tenths == 0.0:
+        return raw
+    return tenths
+
+
+def _chart_share_print(share: float) -> str:
+    """Share print — tenths so live ``9/13`` cannot print ``69%``."""
+    from stock_checker.risk_halts import format_pp
+
+    return f"{format_pp(float(share))}%"
+
+
+def _chart_tenth_pp(value: float) -> float:
+    """Keep one decimal on a pp gap unless a tiny nonzero would print ``0``."""
+    if value == 0.0:
+        return 0.0
+    tenths = round(value, 1)
+    if tenths == 0.0:
+        return value
+    return tenths
+
+
+def _chart_signed_pp_print(delta: float) -> str:
+    """Signed pp print — tenths so ``+38.4`` cannot print ``+38``."""
+    from stock_checker.risk_halts import format_pp
+
+    shown = format_pp(float(delta))
+    if float(delta) > 0:
+        return f"+{shown}"
+    return shown
+
+
+def _chart_delta_pp(value: object) -> float | None:
+    """Signed Δ pp, else None — never ``float(True)→1`` inventing a sleeve lead."""
     from stock_checker.technical_indicators import _finite_signed
 
     if value is None or not _finite_signed(value):
         return None
-    return int(value)  # type: ignore[arg-type]
+    return float(value)  # type: ignore[arg-type]
 
 
 def _chart_shared_dir(data_dir: Path, shared_dir: Path | None) -> Path:
@@ -2108,7 +2146,7 @@ def chart_last_bar_meta(
 def chart_price_bars_aging_stale_lead(
     n_aging: int,
     n_stale: int,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Strict lead among aging vs stale spoken bars (display only).
 
     Absolute ``N aging · M stale`` hid which band owns the spoken set
@@ -2116,6 +2154,7 @@ def chart_price_bars_aging_stale_lead(
     xang1234 multi-meter). Both sides must be >0 and total ≥2; strict lead
     → ``lead stale · N%`` / ``lead aging · N%``; ties / sole-side → silent
     (use ``chart_price_bars_aging_stale_sample_gap`` for ``aging/stale tied``).
+    Share keeps one decimal so live ``9/13`` cannot print whole ``69%``.
     """
     aging = _chart_count(n_aging)
     stale = _chart_count(n_stale)
@@ -2126,8 +2165,8 @@ def chart_price_bars_aging_stale_lead(
         name, n = "stale", stale
     else:
         name, n = "aging", aging
-    share = int(round(100.0 * n / total))
-    return f"lead {name} · {share}%", name, share
+    share = _chart_share_pct(n, total)
+    return f"lead {name} · {_chart_share_print(share)}", name, share
 
 
 def chart_price_bars_aging_stale_sample_gap(
@@ -2197,8 +2236,8 @@ def chart_price_bars_aging_stale_share_bands(
     total = aging + stale
     if total <= 0 or aging <= 0 or stale <= 0:
         return None, "", None, ""
-    aging_pct = round(100.0 * aging / total)
-    stale_pct = round(100.0 * stale / total)
+    aging_pct = _chart_share_pct(aging, total)
+    stale_pct = _chart_share_pct(stale, total)
 
     def _sev(pct: float) -> str:
         if pct >= hot:
@@ -2256,7 +2295,7 @@ def chart_price_bars_aging_stale_delta(
     lean_bit: str = "",
     wide_pp: float = CHART_AGING_STALE_DELTA_WIDE_PP,
     thin_pp: float = CHART_AGING_STALE_DELTA_THIN_PP,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after aging vs stale severity lean (display only).
 
     Lean alone hid how far ``aging% − stale%`` sits (spoken vs fresh /
@@ -2269,6 +2308,7 @@ def chart_price_bars_aging_stale_delta(
     ``lean vs Δ`` on the same Charts fold stay unambiguous. Refuse bool
     lean — ``str(True)`` cannot unlock Δ after lean never spoke
     (spoken↔fresh / keep-prior / prune / desk lean refuse peers).
+    Δ keeps one decimal so ``69.2 − 30.8`` cannot print whole ``+38pp``.
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a new entry gate.
@@ -2282,7 +2322,7 @@ def chart_price_bars_aging_stale_delta(
     stale = _chart_share(stale_share_pct)
     if aging is None or stale is None:
         return None, "", "", False
-    raw = int(round(aging - stale))
+    raw = _chart_tenth_pp(aging - stale)
     abs_delta = abs(raw)
     delta_sev = ""
     if abs_delta >= wide_pp:
@@ -2296,7 +2336,7 @@ def chart_price_bars_aging_stale_delta(
 
 
 def chart_price_bars_aging_stale_delta_lead(
-    delta_pp: int | None,
+    delta_pp: float | int | None,
     delta_severity: str,
     *,
     lean_vs_delta: str = "",
@@ -2958,8 +2998,9 @@ def chart_price_bars_glance(
     if as_lean_bit:
         lean_parts.append(as_lean_bit)
     if as_delta_sev and as_delta_pp is not None:
-        as_signed = f"+{as_delta_pp}" if as_delta_pp > 0 else f"{as_delta_pp}"
-        lean_parts.append(f"as Δ {as_delta_sev} · {as_signed}pp")
+        lean_parts.append(
+            f"as Δ {as_delta_sev} · {_chart_signed_pp_print(as_delta_pp)}pp"
+        )
     if as_lean_vs_delta:
         lean_parts.append(f"as lean vs Δ {as_lean_vs_delta}")
     if as_delta_lead:
@@ -2973,8 +3014,9 @@ def chart_price_bars_glance(
         as_d_other = "stale" if as_delta_lead == "aging" else "aging"
         lean_parts.append(f"as Δ lead size · {as_d_size:g}×")
         lean_parts.append(
-            f"as Δ lead size sides · {as_delta_lead} {as_d_louder:g}% · "
-            f"{as_d_other} {as_d_quieter:g}%"
+            f"as Δ lead size sides · {as_delta_lead} "
+            f"{_chart_share_print(as_d_louder)} · "
+            f"{as_d_other} {_chart_share_print(as_d_quieter)}"
         )
     if size_moods:
         lean_parts.append(f"Δ size moods {size_moods}")

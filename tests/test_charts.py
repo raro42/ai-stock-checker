@@ -2251,11 +2251,11 @@ def test_chart_price_bars_glance_share_after_spoken():
             {"bar_freshness": "fresh"},
         ]
     )
-    assert lead["aging_stale_lead"] == "lead stale · 67%"
+    assert lead["aging_stale_lead"] == "lead stale · 66.7%"
     assert lead["aging_stale_lead_name"] == "stale"
-    assert lead["aging_stale_lead_share_pct"] == 67
-    assert "lead stale · 67%" in lead["bit"]
-    assert "lead stale · 67%" in lead["lean"]
+    assert lead["aging_stale_lead_share_pct"] == 66.7
+    assert "lead stale · 66.7%" in lead["bit"]
+    assert "lead stale · 66.7%" in lead["lean"]
     assert lead["vs_fresh"] == "vs 1 fresh · thin · 25%"
     assert lead["spoken_vs_fresh_lead"] == "lead spoken · 75%"
     assert "lead spoken · 75%" in lead["bit"]
@@ -2305,9 +2305,9 @@ def test_chart_price_bars_glance_share_after_spoken():
     assert "quieter" not in lead["bit"]
     assert "lead size · 2×" in lead["lean"]
     assert "lead size sides · stale 2 · aging 1" in lead["lean"]
-    # aging 33 mid · stale 67 hot → sole hot clash warns
-    assert lead["aging_share_pct"] == 33
-    assert lead["stale_share_pct"] == 67
+    # aging 33.3 mid · stale 66.7 hot → sole hot clash warns
+    assert lead["aging_share_pct"] == 33.3
+    assert lead["stale_share_pct"] == 66.7
     assert lead["aging_share_severity"] == ""
     assert lead["stale_share_severity"] == "hot"
     assert lead["aging_stale_lean"] == (
@@ -2318,12 +2318,12 @@ def test_chart_price_bars_glance_share_after_spoken():
     assert lead["bit"].index("lead size sides") < lead["bit"].index(
         "aging vs stale clash"
     )
-    # aging 33 − stale 67 → −34pp wide; complementary calm → no asΔ warn
-    assert lead["aging_stale_delta_pp"] == -34
+    # aging 33.3 − stale 66.7 → −33.4pp wide; complementary calm → no asΔ warn
+    assert lead["aging_stale_delta_pp"] == -33.4
     assert lead["aging_stale_delta_severity"] == "wide"
     assert lead["aging_stale_lean_vs_delta"] == "align · wide"
     assert lead["aging_stale_lean_vs_delta_warn"] is False
-    assert "as Δ wide · -34pp" in lead["bit"]
+    assert "as Δ wide · -33.4pp" in lead["bit"]
     assert "as lean vs Δ align · wide" in lead["bit"]
     assert lead["bit"].index("aging vs stale clash") < lead["bit"].index(
         "as Δ wide"
@@ -2336,22 +2336,22 @@ def test_chart_price_bars_glance_share_after_spoken():
         "as Δ lead · stale"
     )
     # quieter aging% > 0 → as Δ lead size + named sides (≠ spoken Δ lead size)
-    assert lead["aging_stale_delta_lead_size"] == round(67 / 33, 2)
-    assert lead["aging_stale_delta_lead_size_louder"] == 67
-    assert lead["aging_stale_delta_lead_size_quieter"] == 33
-    assert "as Δ lead size · 2.03×" in lead["bit"]
-    assert "as Δ lead size sides · stale 67% · aging 33%" in lead["bit"]
+    assert lead["aging_stale_delta_lead_size"] == round(66.7 / 33.3, 2)
+    assert lead["aging_stale_delta_lead_size_louder"] == 66.7
+    assert lead["aging_stale_delta_lead_size_quieter"] == 33.3
+    assert "as Δ lead size · 2×" in lead["bit"]
+    assert "as Δ lead size sides · stale 66.7% · aging 33.3%" in lead["bit"]
     assert "quieter" not in lead["bit"]
     assert lead["bit"].index("as Δ lead · stale") < lead["bit"].index(
         "as Δ lead size ·"
     )
-    # spoken/fresh 3× vs aging/stale 2.03× → size moods clash (warn)
+    # spoken/fresh 3× vs aging/stale 2× → size moods clash (warn)
     assert lead["delta_lead_size_moods"] == (
-        "clash · spoken/fresh 3× · aging/stale 2.03×"
+        "clash · spoken/fresh 3× · aging/stale 2×"
     )
     assert lead["delta_lead_size_moods_warn"] is True
     assert (
-        "Δ size moods clash · spoken/fresh 3× · aging/stale 2.03×"
+        "Δ size moods clash · spoken/fresh 3× · aging/stale 2×"
         in lead["lean"]
     )
     assert lead["bit"].index("as Δ lead size sides") < lead["bit"].index(
@@ -2429,19 +2429,31 @@ def test_chart_price_bars_glance_share_after_spoken():
     assert all_spoken["spoken_vs_fresh_sample_gap"] == ""
     assert all_spoken["spoken_vs_fresh_lead_size"] is None
 
-    assert chart_price_bars_aging_stale_lead(2, 1)[0] == "lead aging · 67%"
+    assert chart_price_bars_aging_stale_lead(2, 1)[0] == "lead aging · 66.7%"
+    # Live Charts 9 aging / 4 stale of 13 is 69.2%, not whole 69%.
+    assert chart_price_bars_aging_stale_lead(9, 4) == (
+        "lead aging · 69.2%",
+        "aging",
+        69.2,
+    )
     assert chart_price_bars_aging_stale_sample_gap(1, 1) == "aging/stale tied"
     assert chart_price_bars_aging_stale_lead(3, 0)[0] == ""
     assert chart_price_bars_aging_stale_share_bands(1, 3) == (
-        25,
+        25.0,
         "quiet",
-        75,
+        75.0,
         "hot",
     )
-    assert chart_price_bars_aging_stale_share_bands(1, 1) == (
-        50,
+    assert chart_price_bars_aging_stale_share_bands(9, 4) == (
+        69.2,
         "hot",
-        50,
+        30.8,
+        "",
+    )
+    assert chart_price_bars_aging_stale_share_bands(1, 1) == (
+        50.0,
+        "hot",
+        50.0,
         "hot",
     )
     assert chart_price_bars_aging_stale_share_bands(3, 0) == (
@@ -2484,7 +2496,7 @@ def test_chart_price_bars_glance_share_after_spoken():
     )
     assert (
         chart_price_bars_aging_stale_delta_lead(
-            -34, "wide", lean_vs_delta="align · wide"
+            -33.4, "wide", lean_vs_delta="align · wide"
         )
         == "stale"
     )
@@ -2508,13 +2520,13 @@ def test_chart_price_bars_glance_share_after_spoken():
     )
     assert (
         chart_price_bars_aging_stale_delta_lead(
-            -34, "wide", lean_vs_delta=""
+            -33.4, "wide", lean_vs_delta=""
         )
         == ""
     )
     assert chart_price_bars_aging_stale_delta_lead_size(
-        33, 67, delta_lead="stale"
-    ) == (round(67 / 33, 2), 67.0, 33.0)
+        33.3, 66.7, delta_lead="stale"
+    ) == (round(66.7 / 33.3, 2), 66.7, 33.3)
     assert chart_price_bars_aging_stale_delta_lead_size(
         25.0, 75.0, delta_lead="stale"
     ) == (3.0, 75.0, 25.0)
@@ -2535,8 +2547,8 @@ def test_chart_price_bars_glance_share_after_spoken():
         "align · both 1.5×",
         False,
     )
-    assert chart_price_bars_delta_lead_size_moods(3.0, 2.03) == (
-        "clash · spoken/fresh 3× · aging/stale 2.03×",
+    assert chart_price_bars_delta_lead_size_moods(3.0, 2.0) == (
+        "clash · spoken/fresh 3× · aging/stale 2×",
         True,
     )
     assert chart_price_bars_delta_lead_size_moods(None, 2.0) == ("", False)
@@ -2740,7 +2752,7 @@ def test_chart_price_bars_glance_share_after_spoken():
     assert chart_price_bars_spoken_vs_fresh_lead(3, 0)[0] == ""
     assert chart_price_bars_lean_meta("") == "quiet"
     assert chart_price_bars_lean_meta(
-        "vs 1 fresh · thin · 25% · lead spoken · 75% · lead stale · 67% · "
+        "vs 1 fresh · thin · 25% · lead spoken · 75% · lead stale · 66.7% · "
         "lead size · 2× · lead size sides · stale 2 · aging 1",
         warn=True,
     ).startswith("warn ·")
