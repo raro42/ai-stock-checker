@@ -4988,11 +4988,12 @@ def book_risk_report(
         crypto_eur = 0.0 if money_ok else None
 
     # Cash/Largest peer — bare mix % hid sleeve euros on the Book strip
-    # (portfolio AI count≠€ / speak-both-sides). Display only; not a gate.
+    # (portfolio AI count≠€ / speak-both-sides). Share keeps one decimal so a
+    # live 82.4% cannot print 82% beside Cash 60.6%. Display only; not a gate.
     if invested > 0 and eq_share is not None and cr_share is not None:
         mix_bit = (
-            f"eq €{equity_mv:,.0f} · {eq_share:.0f}% / "
-            f"cr €{crypto_mv:,.0f} · {cr_share:.0f}%"
+            f"eq €{equity_mv:,.0f} · {format_pp(eq_share)}% / "
+            f"cr €{crypto_mv:,.0f} · {format_pp(cr_share)}%"
         )
     else:
         mix_bit = ""

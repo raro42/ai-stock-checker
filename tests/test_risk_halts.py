@@ -442,8 +442,10 @@ def test_book_risk_report_mix_and_warn() -> None:
     assert out["crypto_eur"] == 25_000.0
     assert out["equity_pct"] == 68.8  # 55k / 80k
     assert out["crypto_pct"] == 31.2
-    assert out["mix_bit"] == "eq €55,000 · 69% / cr €25,000 · 31%"
-    assert "mix eq €55,000 · 69% / cr €25,000 · 31%" in out["note"]
+    assert out["mix_bit"] == "eq €55,000 · 68.8% / cr €25,000 · 31.2%"
+    assert "mix eq €55,000 · 68.8% / cr €25,000 · 31.2%" in out["note"]
+    assert "· 69%" not in out["mix_bit"]
+    assert "· 31%" not in out["mix_bit"]
     # Cost-only rows: missing marks are — not 0 (Group Matrix honesty)
     assert out["sleeve_marks_ready"] is True
     assert out["equity_mark_label"] == "—×2"
@@ -629,6 +631,31 @@ def test_book_risk_report_refuses_bool_mv_and_mark_pct() -> None:
     )
     assert tiny_cash["cash_bit"] == "€40 · 0.04%"
     assert "· 0%" not in tiny_cash["cash_bit"]
+    live_mix = book_risk_report(
+        cash=61_078.71,
+        equity=100_746.0,
+        max_positions=5,
+        holdings=[
+            {"symbol": "VWCE.DE", "market_value": 32_592.99, "kind": "stock"},
+            {"symbol": "ETH-USD", "market_value": 6_804.21, "kind": "crypto"},
+        ],
+    )
+    assert live_mix["equity_pct"] == 82.7
+    assert live_mix["crypto_pct"] == 17.3
+    assert live_mix["mix_bit"] == "eq €32,593 · 82.7% / cr €6,804 · 17.3%"
+    assert "· 83%" not in live_mix["mix_bit"]
+    assert "· 17%" not in live_mix["mix_bit"]
+    tiny_mix = book_risk_report(
+        cash=0.0,
+        equity=100_000.0,
+        max_positions=5,
+        holdings=[
+            {"symbol": "AAPL", "market_value": 99_960.0, "kind": "stock"},
+            {"symbol": "ETH-USD", "market_value": 40.0, "kind": "crypto"},
+        ],
+    )
+    assert tiny_mix["mix_bit"] == "eq €99,960 · 100% / cr €40 · 0.04%"
+    assert "· 0%" not in tiny_mix["mix_bit"]
     assert out["open_positions"] == 3
 
     # All MV unreadable → largest n/a (not empty-book 0% / invent €1).

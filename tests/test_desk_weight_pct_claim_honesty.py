@@ -479,12 +479,13 @@ def test_book_html_mix_euro_beside_pct(tmp_path: Path, monkeypatch) -> None:
     assert br["crypto_eur"] == 25_000.0
     assert abs(float(br["equity_pct"]) - 68.8) < 0.1
     assert abs(float(br["crypto_pct"]) - 31.2) < 0.1
-    assert br["mix_bit"] == "eq €55,000 · 69% / cr €25,000 · 31%"
-    assert "mix eq €55,000 · 69% / cr €25,000 · 31%" in br["note"]
+    assert br["mix_bit"] == "eq €55,000 · 68.8% / cr €25,000 · 31.2%"
+    assert "mix eq €55,000 · 68.8% / cr €25,000 · 31.2%" in br["note"]
     client = TestClient(backend.app)
     book = client.get("/desk/book")
     assert book.status_code == 200
-    assert "eq €55,000 · 69% / cr €25,000 · 31%" in book.text
+    assert "eq €55,000 · 68.8% / cr €25,000 · 31.2%" in book.text
+    assert "eq €55,000 · 69%" not in book.text
 
 
 def test_overview_html_fees_na_when_unreadable(
