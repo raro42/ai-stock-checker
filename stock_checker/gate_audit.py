@@ -89,6 +89,34 @@ def _soft_allow_size(value: object) -> float | None:
     return float(value)  # type: ignore[arg-type]
 
 
+def _soft_allow_count_share_pct(n: int, total: int) -> float:
+    """Count÷total share — one decimal unless a tiny nonzero would print ``0``."""
+    raw = 100.0 * int(n) / int(total)
+    if raw == 0.0:
+        return 0.0
+    tenths = round(raw, 1)
+    if tenths == 0.0:
+        return raw
+    return tenths
+
+
+def _fmt_soft_allow_share_pct(share: float) -> str:
+    """Share print — tenths so stored ``66.7`` cannot print whole ``67%``."""
+    from stock_checker.risk_halts import format_pp
+
+    return f"{format_pp(float(share))}%"
+
+
+def _fmt_soft_allow_signed_pp(delta: float) -> str:
+    """Signed pp print — tenths so stored ``+33.4`` cannot print whole ``+33``."""
+    from stock_checker.risk_halts import format_pp
+
+    shown = format_pp(float(delta))
+    if float(delta) > 0:
+        return f"+{shown}"
+    return shown
+
+
 def _share_pair_delta_lead_size(
     left_share: object, right_share: object
 ) -> tuple[float | None, float | None, float | None]:
@@ -1384,7 +1412,7 @@ def _short_history_symbol_counts(
 
 def soft_allow_short_history_symbol_lead(
     events: list[dict[str, Any]] | None,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Strict lead among parseable short-history symbols (display only).
 
     Returns ``(lead_bit, lead_name, share_pct)``. ``last SYM`` alone ≠
@@ -1407,8 +1435,12 @@ def soft_allow_short_history_symbol_lead(
         return "", "", None
     if len(ranked) > 1 and ranked[1][1] == lead_n:
         return "", "", None
-    share = int(round(100.0 * lead_n / total))
-    return f"lead {lead_name} · {lead_n} · {share}%", lead_name, share
+    share = _soft_allow_count_share_pct(lead_n, total)
+    return (
+        f"lead {lead_name} · {lead_n} · {_fmt_soft_allow_share_pct(share)}",
+        lead_name,
+        share,
+    )
 
 
 def soft_allow_short_history_symbol_sample_gap(
@@ -1514,7 +1546,7 @@ def soft_allow_short_history_symbol_lead_margin(
 
 def soft_allow_short_history_symbol_lead_sides(
     events: list[dict[str, Any]] | None,
-) -> tuple[str, str, int, int] | None:
+) -> tuple[str, str, int, float] | None:
     """Lead margin plus runner-up short symbol (display only).
 
     Returns ``(sides_bit, runner, runner_n, runner_share_pct)``. Ahead
@@ -1533,14 +1565,14 @@ def soft_allow_short_history_symbol_lead_sides(
     if total <= 0:
         return None
     runner, runner_n = ranked[1]
-    runner_share = int(round(100.0 * int(runner_n) / total))
-    bit = f"vs {runner} · {runner_n} · {runner_share}%"
+    runner_share = _soft_allow_count_share_pct(int(runner_n), total)
+    bit = f"vs {runner} · {runner_n} · {_fmt_soft_allow_share_pct(runner_share)}"
     return bit, str(runner), int(runner_n), runner_share
 
 
 def soft_allow_short_vs_gap(
     events: list[dict[str, Any]] | None,
-) -> tuple[str, int, int, str] | None:
+) -> tuple[str, int, float, str] | None:
     """Gap side when short already spoke (display only).
 
     Returns ``(bit, gap_n, gap_share_pct, gap_severity)`` or None.
@@ -1558,7 +1590,7 @@ def soft_allow_short_vs_gap(
     if short_n <= 0 or gap_n <= 0:
         return None
     pair = short_n + gap_n
-    gap_share = int(round(100.0 * gap_n / pair))
+    gap_share = _soft_allow_count_share_pct(gap_n, pair)
     if gap_share >= SOFT_ALLOW_OTHER_SHARE_STRONG:
         sev = "strong"
     elif gap_share < SOFT_ALLOW_OTHER_SHARE_THIN:
@@ -1566,15 +1598,17 @@ def soft_allow_short_vs_gap(
     else:
         sev = "ok"
     if sev in {"strong", "thin"}:
-        bit = f"vs gap · {sev} · {gap_n} · {gap_share}%"
+        bit = (
+            f"vs gap · {sev} · {gap_n} · {_fmt_soft_allow_share_pct(gap_share)}"
+        )
     else:
-        bit = f"vs gap · {gap_n} · {gap_share}%"
+        bit = f"vs gap · {gap_n} · {_fmt_soft_allow_share_pct(gap_share)}"
     return bit, gap_n, gap_share, sev
 
 
 def soft_allow_short_pair_share(
     events: list[dict[str, Any]] | None,
-) -> tuple[int, int, str] | None:
+) -> tuple[int, float, str] | None:
     """Short ownership of the short+gap pair (display only).
 
     Returns ``(short_n, short_share_pct, severity)`` or None when either
@@ -1588,7 +1622,7 @@ def soft_allow_short_pair_share(
     if short_n <= 0 or gap_n <= 0:
         return None
     pair = short_n + gap_n
-    short_share = int(round(100.0 * short_n / pair))
+    short_share = _soft_allow_count_share_pct(short_n, pair)
     if short_share >= SOFT_ALLOW_ANCHOR_GAP_SHARE_HOT:
         sev = "hot"
     elif short_share <= SOFT_ALLOW_ANCHOR_GAP_SHARE_QUIET:
@@ -3797,14 +3831,14 @@ def _anchor_gap_symbol_counts(
 
 def soft_allow_anchor_gap_symbol_lead(
     events: list[dict[str, Any]] | None,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Strict lead among parseable gap symbols (display only).
 
     Returns ``(lead_bit, lead_name, share_pct)``. ``last SYM`` alone ≠
     which name owns the gap fail-open ring. When ≥2 parseable gap
     symbols and one is strictly largest, speak ``lead AAPL · N · P%``
     (row count then share of parseable gap rows). The runner bit already
-    names ``vs MSFT · 1 · 33%``; share alone hid the owner's count
+    names ``vs MSFT · 1 · 33.3%``; share alone hid the owner's count
     (portfolio AI count≠share). Ties / sole-symbol / <2 parseable stay
     silent on lead (use ``soft_allow_anchor_gap_symbol_sample_gap``).
     Screener junk-list lead + xang1234 multi-meter after last-cursor.
@@ -3819,8 +3853,12 @@ def soft_allow_anchor_gap_symbol_lead(
         return "", "", None
     if len(ranked) > 1 and ranked[1][1] == lead_n:
         return "", "", None
-    share = int(round(100.0 * lead_n / total))
-    return f"lead {lead_name} · {lead_n} · {share}%", lead_name, share
+    share = _soft_allow_count_share_pct(lead_n, total)
+    return (
+        f"lead {lead_name} · {lead_n} · {_fmt_soft_allow_share_pct(share)}",
+        lead_name,
+        share,
+    )
 
 
 def soft_allow_anchor_gap_symbol_lead_margin(
@@ -3851,7 +3889,7 @@ def soft_allow_anchor_gap_symbol_lead_margin(
 
 def soft_allow_anchor_gap_symbol_lead_sides(
     events: list[dict[str, Any]] | None,
-) -> tuple[str, str, int, int] | None:
+) -> tuple[str, str, int, float] | None:
     """Lead margin plus runner-up gap symbol (display only).
 
     Returns ``(sides_bit, runner, runner_n, runner_share_pct)``. Ahead
@@ -3870,8 +3908,8 @@ def soft_allow_anchor_gap_symbol_lead_sides(
     if total <= 0:
         return None
     runner, runner_n = ranked[1]
-    runner_share = int(round(100.0 * int(runner_n) / total))
-    bit = f"vs {runner} · {runner_n} · {runner_share}%"
+    runner_share = _soft_allow_count_share_pct(int(runner_n), total)
+    bit = f"vs {runner} · {runner_n} · {_fmt_soft_allow_share_pct(runner_share)}"
     return bit, str(runner), int(runner_n), runner_share
 
 
@@ -4701,7 +4739,7 @@ def soft_allow_lead_share(
     total = sum(c for _, c in soft_allow_band_tally(events, band=band))
     if total <= 0:
         return None
-    return gate, n, round(100.0 * n / total, 1)
+    return gate, n, _soft_allow_count_share_pct(n, total)
 
 
 # Lead−#2 count gap: wide ≥2 · thin = 1 (sole-gate stays silent — no runner).
@@ -4784,7 +4822,7 @@ def soft_allow_lead_sides_share(
         severity,
         runner,
         runner_n,
-        round(100.0 * int(runner_n) / total, 1),
+        _soft_allow_count_share_pct(int(runner_n), total),
     )
 
 
@@ -5040,7 +5078,7 @@ def _soft_allow_ring_size(
     size = f" · ×{n}"
     share = _soft_allow_size(lead_share_pct)
     if share is not None:
-        size += f" · {int(round(share))}%"
+        size += f" · {_fmt_soft_allow_share_pct(share)}"
     return size
 
 
@@ -5314,12 +5352,13 @@ def format_soft_allow_lead_bit(
     band: str,
     min_count: int = 2,
 ) -> str:
-    """Compact ``rs leads · fresh · ×2 · 67% · ahead thin · +1 · vs …``.
+    """Compact ``rs leads · fresh · ×2 · 66.7% · ahead thin · +1 · vs …``.
 
     Band identity mirrors Ops ``leads · band`` (severity-driving band ≠ row
     cool-off stamp). Sole-gate omits ahead and vs (no runner-up). Share Δ
     omits mid spreads. Share vs Δ speaks clash (share mid) or align (same
-    lean); different lean silent.
+    lean); different lean silent. Lead, runner, and Δ keep one decimal so
+    stored ``66.7`` / ``+33.4`` cannot print whole ``67%`` / ``+33pp``.
     """
     vs = soft_allow_lead_sides_share_vs_delta(
         events, band=band, min_count=min_count
@@ -5340,12 +5379,12 @@ def format_soft_allow_lead_bit(
             pp,
             lean,
         ) = delta
-        signed = int(round(pp))
         bit = (
             f"{_soft_allow_lead_prefix(gate, band)} · ×{n} · "
-            f"{int(round(pct))}% · ahead {severity} · "
-            f"+{gap} · vs {runner} ×{runner_n} · {int(round(runner_pct))}% · "
-            f"share Δ {lean} · {signed:+d}pp"
+            f"{_fmt_soft_allow_share_pct(pct)} · ahead {severity} · "
+            f"+{gap} · vs {runner} ×{runner_n} · "
+            f"{_fmt_soft_allow_share_pct(runner_pct)} · "
+            f"share Δ {lean} · {_fmt_soft_allow_signed_pp(pp)}pp"
         )
         if vs is not None and vs[0] == "align":
             bit = f"{bit} · share vs Δ align · {vs[1]}"
@@ -5355,8 +5394,9 @@ def format_soft_allow_lead_bit(
         gate, n, pct, gap, severity, runner, runner_n, runner_pct = sides
         bit = (
             f"{_soft_allow_lead_prefix(gate, band)} · ×{n} · "
-            f"{int(round(pct))}% · ahead {severity} · "
-            f"+{gap} · vs {runner} ×{runner_n} · {int(round(runner_pct))}%"
+            f"{_fmt_soft_allow_share_pct(pct)} · ahead {severity} · "
+            f"+{gap} · vs {runner} ×{runner_n} · "
+            f"{_fmt_soft_allow_share_pct(runner_pct)}"
         )
         if vs is not None and vs[0] == "clash":
             bit = (
@@ -5368,7 +5408,8 @@ def format_soft_allow_lead_bit(
         return ""
     gate, n, pct = lead
     return (
-        f"{_soft_allow_lead_prefix(gate, band)} · ×{n} · {int(round(pct))}%"
+        f"{_soft_allow_lead_prefix(gate, band)} · ×{n} · "
+        f"{_fmt_soft_allow_share_pct(pct)}"
     )
 
 def soft_allow_event_key(

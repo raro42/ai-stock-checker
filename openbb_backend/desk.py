@@ -6692,7 +6692,7 @@ _SOFT_LEAN_STAGE_RES: tuple[tuple[re.Pattern[str], str], ...] = (
     (
         re.compile(
             r"^ahead (wide|thin) · (\+\d+)"
-            r"(?: · (vs) ([A-Za-z0-9][A-Za-z0-9.\-]{0,14}) · (\d+) · (\d+%))?"
+            r"(?: · (vs) ([A-Za-z0-9][A-Za-z0-9.\-]{0,14}) · (\d+) · (\d+(?:\.\d+)?%))?"
             + _SOFT_LEAN_SHARE
             + _SOFT_LEAN_VS_OTHER
         ),
@@ -6703,7 +6703,7 @@ _SOFT_LEAN_STAGE_RES: tuple[tuple[re.Pattern[str], str], ...] = (
     # sides parity). Optional strong|thin severity. Must match before a
     # silent stall stops gap stages.
     (
-        re.compile(r"^vs gap(?: · (strong|thin))? · (\d+) · (\d+%)"),
+        re.compile(r"^vs gap(?: · (strong|thin))? · (\d+) · (\d+(?:\.\d+)?%)"),
         "vs gap",
     ),
     # Short cursor age vs short÷ring share (gap last/share on ring after

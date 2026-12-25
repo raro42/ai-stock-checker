@@ -41,7 +41,7 @@ def test_soft_allow_lead_vs_config_helper() -> None:
         soft_allow_lead_vs_config(
             "rs", {"rs_gate": True}, lead_count=2, lead_share_pct=66.7
         )
-        == "agree · lead rs · ×2 · 67% · RS on"
+        == "agree · lead rs · ×2 · 66.7% · RS on"
     )
     assert (
         soft_allow_lead_vs_config("rs", {"rs_gate": False})
@@ -51,7 +51,7 @@ def test_soft_allow_lead_vs_config_helper() -> None:
         soft_allow_lead_vs_config(
             "rs", {"rs_gate": False}, lead_count=2, lead_share_pct=66.7
         )
-        == "clash · lead rs · ×2 · 67% · RS off"
+        == "clash · lead rs · ×2 · 66.7% · RS off"
     )
     assert (
         soft_allow_lead_vs_config("regime", {"regime_gate": False})
@@ -88,16 +88,16 @@ def test_soft_allow_last_lead_vs_config_helper() -> None:
     ) == ("last/config clash · last clash · config agree", True)
     assert soft_allow_last_lead_vs_config(
         "agree · last rs · lead rs",
-        "agree · lead rs · ×2 · 67% · RS on",
+        "agree · lead rs · ×2 · 66.7% · RS on",
         lead_count=2,
         lead_share_pct=66.7,
-    ) == ("last/config align · both agree · ×2 · 67%", False)
+    ) == ("last/config align · both agree · ×2 · 66.7%", False)
     assert soft_allow_last_lead_vs_config(
         "last vs lead · breadth",
-        "clash · lead rs · ×2 · 67% · RS off",
+        "clash · lead rs · ×2 · 66.7% · RS off",
         lead_count=2,
         lead_share_pct=66.7,
-    ) == ("last/config align · both clash · ×2 · 67%", True)
+    ) == ("last/config align · both clash · ×2 · 66.7%", True)
 
 
 def test_soft_allow_last_vs_lead_freshness_helper() -> None:
@@ -123,7 +123,7 @@ def test_soft_allow_last_vs_lead_freshness_helper() -> None:
         "fresh",
         lead_count=2,
         lead_share_pct=66.7,
-    ) == ("last/lead align · fresh · agree · ×2 · 67%", False)
+    ) == ("last/lead align · fresh · agree · ×2 · 66.7%", False)
 
 
 def test_soft_allow_lead_vs_config_freshness_helper() -> None:
@@ -145,7 +145,7 @@ def test_soft_allow_lead_vs_config_freshness_helper() -> None:
         "clash · lead rs · RS off", "fresh"
     ) == ("lead/config clash · fresh · off", True)
     assert soft_allow_lead_vs_config_freshness(
-        "agree · lead rs · ×2 · 67% · RS on",
+        "agree · lead rs · ×2 · 66.7% · RS on",
         "expired",
         lead_count=2,
         lead_share_pct=100,
@@ -187,11 +187,11 @@ def test_soft_allow_last_lead_vs_config_freshness_helper() -> None:
         "lead/config align · expired · on",
     ) == ("last/config age align · both align · mixed", False)
     assert soft_allow_last_lead_vs_config_freshness(
-        "last/lead align · fresh · agree · ×2 · 67%",
-        "lead/config align · fresh · on · ×2 · 67%",
+        "last/lead align · fresh · agree · ×2 · 66.7%",
+        "lead/config align · fresh · on · ×2 · 66.7%",
         lead_count=2,
         lead_share_pct=66.7,
-    ) == ("last/config age align · both align · fresh · ×2 · 67%", False)
+    ) == ("last/config age align · both align · fresh · ×2 · 66.7%", False)
 
 
 def test_soft_allow_lean_meta_names_spoken_sleeves() -> None:
@@ -203,12 +203,12 @@ def test_soft_allow_lean_meta_names_spoken_sleeves() -> None:
         == "quiet · 1 fold · lead/config rs on"
     )
     assert (
-        soft_allow_lean_meta("agree · lead rs · ×2 · 67% · RS on")
-        == "quiet · 1 fold · lead/config rs ×2 67% on"
+        soft_allow_lean_meta("agree · lead rs · ×2 · 66.7% · RS on")
+        == "quiet · 1 fold · lead/config rs ×2 66.7% on"
     )
     assert (
-        soft_allow_lean_meta("clash · lead rs · ×2 · 67% · RS off", warn=True)
-        == "clash · lead/config rs ×2 67% off"
+        soft_allow_lean_meta("clash · lead rs · ×2 · 66.7% · RS off", warn=True)
+        == "clash · lead/config rs ×2 66.7% off"
     )
     assert (
         soft_allow_lean_meta("clash · lead rs · RS off", warn=True)
@@ -232,15 +232,15 @@ def test_soft_allow_lean_meta_names_spoken_sleeves() -> None:
     )
     assert (
         soft_allow_lean_meta(
-            "agree · last rs · lead rs · ×2 · 67%"
+            "agree · last rs · lead rs · ×2 · 66.7%"
         )
-        == "quiet · 1 fold · last/lead rs ×2 67%"
+        == "quiet · 1 fold · last/lead rs ×2 66.7%"
     )
     assert (
         soft_allow_lean_meta(
-            "last vs lead · breadth · ×2 · 67%", warn=True
+            "last vs lead · breadth · ×2 · 66.7%", warn=True
         )
-        == "clash · last/lead breadth ×2 67%"
+        == "clash · last/lead breadth ×2 66.7%"
     )
     assert (
         soft_allow_lean_meta(
@@ -251,11 +251,11 @@ def test_soft_allow_lean_meta_names_spoken_sleeves() -> None:
     assert (
         soft_allow_lean_meta(
             "agree · lead rs · RS on · agree · last rs · lead rs · "
-            "last/config align · both agree · ×2 · 67%"
+            "last/config align · both agree · ×2 · 66.7%"
         )
         == (
             "quiet · 3 folds · lead/config rs on · last/lead rs · "
-            "last/config align both agree ×2 67%"
+            "last/config align both agree ×2 66.7%"
         )
     )
     # Gate last/lead age (gap freshness parity) — verb + age + agree|vs.
@@ -724,20 +724,20 @@ def test_soft_allow_lean_meta_names_spoken_sleeves() -> None:
     )
     assert (
         soft_allow_lean_meta(
-            "3 gap · last MSFT · fresh · lead AAPL · 2 · 67% · "
+            "3 gap · last MSFT · fresh · lead AAPL · 2 · 66.7% · "
             "last vs lead · MSFT"
         )
-        == "quiet · 2 folds · gap MSFT fresh · lead AAPL 2 67% vs lead · MSFT"
+        == "quiet · 2 folds · gap MSFT fresh · lead AAPL 2 66.7% vs lead · MSFT"
     )
     # Owner % alone hid margin and the #2 name. Sole 100% stays silent.
     assert (
         soft_allow_lean_meta(
-            "3 gap · last MSFT · fresh · lead AAPL · 2 · 67% · "
-            "last vs lead · MSFT · ahead thin · +1 · vs MSFT · 1 · 33%"
+            "3 gap · last MSFT · fresh · lead AAPL · 2 · 66.7% · "
+            "last vs lead · MSFT · ahead thin · +1 · vs MSFT · 1 · 33.3%"
         )
         == (
             "quiet · 3 folds · gap MSFT fresh · "
-            "lead AAPL 2 67% vs lead · MSFT · ahead thin +1 vs MSFT 1 33%"
+            "lead AAPL 2 66.7% vs lead · MSFT · ahead thin +1 vs MSFT 1 33.3%"
         )
     )
     assert (
@@ -923,25 +923,25 @@ def test_soft_allow_glance_short_history_count() -> None:
     assert g["short_history_symbol_lead"] == ""
     assert g["short_history_symbol_sample_gap"] == "tied"
     assert g["short_history_symbol_last_vs_lead"] == ""
-    # Absolute N short · N gap ≠ pair ownership (1÷3 = 33% thin).
-    # Short owns 67% (hot) → short vs gap align · hot|thin.
-    assert g["short_history_vs_gap"] == "vs gap · thin · 1 · 33%"
+    # Absolute N short · N gap ≠ pair ownership (1÷3 = 33.3% thin).
+    # Short owns 66.7% (hot) → short vs gap align · hot|thin.
+    assert g["short_history_vs_gap"] == "vs gap · thin · 1 · 33.3%"
     assert g["short_history_vs_gap_count"] == 1
-    assert g["short_history_vs_gap_share"] == 33
+    assert g["short_history_vs_gap_share"] == 33.3
     assert g["short_history_vs_gap_severity"] == "thin"
-    assert g["short_history_pair_share"] == 67
+    assert g["short_history_pair_share"] == 66.7
     assert g["short_history_pair_severity"] == "hot"
     # Short÷ring (2/3) ≠ short÷pair (2/3 of short+gap) — ring share speaks.
     assert g["short_history_share_pct"] == 66.7
     assert g["short_history_share_severity"] == "hot"
     assert g["short_history_vs_gap_lean"] == "align · hot|thin"
     assert g["short_history_vs_gap_lean_warn"] is False
-    # Lean alone hid how far short÷pair sits (67−33=+34pp wide).
-    assert g["short_history_vs_gap_delta_pp"] == 34.0
+    # Lean alone hid how far short÷pair sits (66.7−33.3=+33.4pp wide).
+    assert g["short_history_vs_gap_delta_pp"] == 33.4
     assert g["short_history_vs_gap_delta_severity"] == "wide"
     assert g["short_history_vs_gap_lean_vs_delta"] == "align · wide"
     assert g["short_history_vs_gap_lean_vs_delta_warn"] is True
-    # Signed +34pp hid that short owns the pair spread (unique/Yahoo Δ lead).
+    # Signed +33.4pp hid that short owns the pair spread (unique/Yahoo Δ lead).
     assert g["short_history_vs_gap_delta_lead"] == "short"
     # Fresh + pair share hot → last/share align (gap last/share parity).
     assert g["short_history_last_vs_share"] == "align · fresh · hot"
@@ -980,9 +980,9 @@ def test_soft_allow_glance_short_history_count() -> None:
     # Both Δ leads short → polarity both adverse (pair≠bench Δ lead moods).
     assert g["short_history_other_delta_lead_moods"] == "align · both adverse"
     assert g["short_history_other_delta_lead_moods_warn"] is True
-    # Ring-peer 2× vs pair 2.03× → size moods clash (Mode A race≠mix).
+    # Ring-peer 2× vs pair 2× → size moods align both 2× (Mode A race≠mix).
     assert g["short_history_other_delta_lead_size_moods"] == (
-        "clash · short/other 2× · short/gap 2.03×"
+        "align · both 2×"
     )
     assert g["short_history_other_delta_lead_size_moods_warn"] is True
     # No bench lean/Δ → other/bench Δ moods silent.
@@ -1011,26 +1011,26 @@ def test_soft_allow_glance_short_history_count() -> None:
         "short last/ring align · fresh · hot · "
         "vs 1 other · thin · 33.3% · short vs other align · hot|thin · short other Δ wide · +33.4pp · short other lean/Δ align · wide · short other Δ lead · short · short other Δ lead size · 2× · short other Δ lead size sides · short 66.7% · other 33.3% · "
         "short last/other align · fresh · hot|thin · "
-        "vs gap · thin · 1 · 33% · "
+        "vs gap · thin · 1 · 33.3% · "
         "short last/share align · fresh · hot · "
         "short share/ring align · both align · "
         "short share/other align · both align · "
         "short vs gap align · hot|thin · "
-        "short Δ wide · +34pp · short lean/Δ align · wide · short Δ lead · short · "
-        "short Δ lead size · 2.03× · short Δ lead size sides · short 67% · gap 33% · "
+        "short Δ wide · +33.4pp · short lean/Δ align · wide · short Δ lead · short · "
+        "short Δ lead size · 2× · short Δ lead size sides · short 66.7% · gap 33.3% · "
         "short other lean moods align · both align · short other Δ lead moods align · both adverse · "
-        "short other Δ size moods clash · short/other 2× · short/gap 2.03× · "
+        "short other Δ size moods align · both 2× · "
         "short other Δ moods align · both wide · "
         "short last/lean align · fresh · hot|thin · "
         "short share/lean align · both align · "
         "short ring/lean align · both align · "
         "short lean/other align · both align"
     )
-    assert "vs gap · thin · 1 · 33%" in g["line"]
+    assert "vs gap · thin · 1 · 33.3%" in g["line"]
     assert "short last/share align · fresh · hot" in g["line"]
     assert "short share/ring align · both align" in g["line"]
     assert "short vs gap align · hot|thin" in g["line"]
-    assert "short Δ wide · +34pp" in g["line"]
+    assert "short Δ wide · +33.4pp" in g["line"]
     assert "short lean/Δ align · wide · short Δ lead · short" in g["line"]
     assert "short Δ lead · short" in g["line"]
     assert "short last/other align · fresh · hot|thin" in g["line"]
@@ -1052,13 +1052,13 @@ def test_soft_allow_glance_short_history_count() -> None:
     assert "2 short · last IPO · fresh" in g["soft_lean"]
     assert "tied" in g["soft_lean"]
     assert "short last/other align · fresh · hot|thin" in g["soft_lean"]
-    assert "vs gap · thin · 1 · 33%" in g["soft_lean"]
+    assert "vs gap · thin · 1 · 33.3%" in g["soft_lean"]
     assert "short last/share align · fresh · hot" in g["soft_lean"]
     assert "short share/ring align · both align" in g["soft_lean"]
     assert "short share/other align · both align" in g["soft_lean"]
     assert "short lean/other align · both align" in g["soft_lean"]
     assert "short vs gap align · hot|thin" in g["soft_lean"]
-    assert "short Δ wide · +34pp" in g["soft_lean"]
+    assert "short Δ wide · +33.4pp" in g["soft_lean"]
     assert "short lean/Δ align · wide · short Δ lead · short" in g["soft_lean"]
     assert "short last/lean align · fresh · hot|thin" in g["soft_lean"]
     assert "short share/lean align · both align" in g["soft_lean"]
@@ -1085,30 +1085,30 @@ def test_soft_allow_glance_short_history_count() -> None:
     assert soft_allow_lean_meta(
         "2 short · last IPO · fresh · tied · hot · 66.7% · "
         "short last/ring align · fresh · hot · "
-        "vs gap · thin · 1 · 33% · "
+        "vs gap · thin · 1 · 33.3% · "
         "short last/share align · fresh · hot · "
         "short share/ring align · both align · "
         "short vs gap align · hot|thin · 1 gap · last AAPL · fresh"
     ) == (
         "quiet · 8 folds · short IPO fresh · tied hot 66.7% · "
-        "short last/ring align fresh hot · vs gap thin 1 33% · +4"
+        "short last/ring align fresh hot · vs gap thin 1 33.3% · +4"
     )
     assert soft_allow_lean_meta(
         "2 short · last IPO · fresh · tied · hot · 66.7% · "
         "short last/ring align · fresh · hot · "
-        "vs gap · thin · 1 · 33% · "
+        "vs gap · thin · 1 · 33.3% · "
         "short last/share align · fresh · hot · "
         "short share/ring align · both align · "
         "short vs gap align · hot|thin · "
-        "short Δ wide · +34pp · short lean/Δ align · wide · short Δ lead · short · "
-        "short Δ lead size · 2.03× · short Δ lead size sides · short 67% · gap 33% · "
+        "short Δ wide · +33.4pp · short lean/Δ align · wide · short Δ lead · short · "
+        "short Δ lead size · 2× · short Δ lead size sides · short 66.7% · gap 33.3% · "
         "short last/lean align · fresh · hot|thin · "
         "short share/lean align · both align · "
         "short ring/lean align · both align · "
         "1 gap · last AAPL · fresh"
     ) == (
         "quiet · 16 folds · short IPO fresh · tied hot 66.7% · "
-        "short last/ring align fresh hot · vs gap thin 1 33% · +12"
+        "short last/ring align fresh hot · vs gap thin 1 33.3% · +12"
     )
     assert soft_allow_lean_meta("3 short · 2 bench · last SPY · fresh") == (
         "quiet · 1 fold · short 2 bench SPY fresh"
@@ -1367,15 +1367,15 @@ def test_soft_allow_glance_short_history_bench_count() -> None:
         "vs 1 other · thin · 33.3% · short vs other align · hot|thin · short other Δ wide · +33.4pp · short other lean/Δ align · wide · short other Δ lead · short · short other Δ lead size · 2× · short other Δ lead size sides · short 66.7% · other 33.3% · "
         "short last/other align · fresh · hot|thin · "
         "vs gap · thin · "
-        "1 · 33% · short last/share align · fresh · hot · "
+        "1 · 33.3% · short last/share align · fresh · hot · "
         "short share/bench clash · share align · bench clash · "
         "short share/ring align · both align · "
         "short share/other align · both align · "
         "short vs gap align · hot|thin · "
-        "short Δ wide · +34pp · short lean/Δ align · wide · short Δ lead · short · "
-        "short Δ lead size · 2.03× · short Δ lead size sides · short 67% · gap 33% · "
+        "short Δ wide · +33.4pp · short lean/Δ align · wide · short Δ lead · short · "
+        "short Δ lead size · 2× · short Δ lead size sides · short 66.7% · gap 33.3% · "
         "short other lean moods align · both align · short other Δ lead moods align · both adverse · "
-        "short other Δ size moods clash · short/other 2× · short/gap 2.03× · "
+        "short other Δ size moods align · both 2× · "
         "short other Δ moods align · both wide · "
         "short lean moods clash · short/gap align · bench/young clash · "
         "short other/bench lean moods clash · short/other align · bench/young clash · "
@@ -2242,9 +2242,9 @@ def test_soft_allow_glance_short_history_symbol_lead() -> None:
     assert g["short_history_count"] == 3
     assert g["short_history_last"] == "NEW"
     assert g["short_history_last_freshness"] == "fresh"
-    assert g["short_history_symbol_lead"] == "lead IPO · 2 · 67%"
+    assert g["short_history_symbol_lead"] == "lead IPO · 2 · 66.7%"
     assert g["short_history_symbol_lead_name"] == "IPO"
-    assert g["short_history_symbol_lead_share"] == 67
+    assert g["short_history_symbol_lead_share"] == 66.7
     assert g["short_history_symbol_sample_gap"] == ""
     assert g["short_history_symbol_last_vs_lead"] == "last vs lead · NEW"
     # Fresh + name clash → short last/lead clash warn (gap last/lead).
@@ -2257,8 +2257,8 @@ def test_soft_allow_glance_short_history_symbol_lead() -> None:
     assert g["short_history_symbol_lead_margin_bit"] == "ahead thin · +1"
     assert g["short_history_symbol_lead_runner"] == "NEW"
     assert g["short_history_symbol_lead_runner_count"] == 1
-    assert g["short_history_symbol_lead_runner_share"] == 33
-    assert g["short_history_symbol_lead_sides"] == "vs NEW · 1 · 33%"
+    assert g["short_history_symbol_lead_runner_share"] == 33.3
+    assert g["short_history_symbol_lead_sides"] == "vs NEW · 1 · 33.3%"
     # 3 short + 1 gap → gap owns 25% thin; short 75% hot → align.
     assert g["short_history_vs_gap"] == "vs gap · thin · 1 · 25%"
     assert g["short_history_vs_gap_count"] == 1
@@ -2301,9 +2301,9 @@ def test_soft_allow_glance_short_history_symbol_lead() -> None:
     assert g["short_history_last_vs_ring_share"] == "align · fresh · hot"
     assert g["short_history_last_vs_ring_share_warn"] is False
     assert g["short_history_bit"] == (
-        "3 short · last NEW · fresh · lead IPO · 2 · 67% · "
+        "3 short · last NEW · fresh · lead IPO · 2 · 66.7% · "
         "last vs lead · NEW · short last/lead clash · fresh · vs NEW · "
-        "ahead thin · +1 · vs NEW · 1 · 33% · hot · 75% · "
+        "ahead thin · +1 · vs NEW · 1 · 33.3% · hot · 75% · "
         "short last/ring align · fresh · hot · "
         "short lead/ring clash · lead clash · ring align · "
         "vs 1 other · thin · 25% · short vs other align · hot|thin · short other Δ wide · +50pp · short other lean/Δ align · wide · short other Δ lead · short · short other Δ lead size · 3× · short other Δ lead size sides · short 75% · other 25% · "
@@ -2333,7 +2333,7 @@ def test_soft_allow_glance_short_history_symbol_lead() -> None:
     assert g["short_history_last_share_vs_other_warn"] is False
     assert g["short_history_last_lean_vs_other"] == "align · both align"
     assert g["short_history_last_lean_vs_other_warn"] is False
-    assert "lead IPO · 2 · 67%" in g["line"]
+    assert "lead IPO · 2 · 66.7%" in g["line"]
     assert "last vs lead · NEW" in g["line"]
     assert "short last/lead clash · fresh · vs NEW" in g["line"]
     assert "short last/lead clash · fresh · vs NEW" in g["soft_lean"]
@@ -2352,7 +2352,7 @@ def test_soft_allow_glance_short_history_symbol_lead() -> None:
     assert g["tone"] == "warn"
     assert g["soft_lean_warn"] is True
     assert "ahead thin · +1" in g["line"]
-    assert "vs NEW · 1 · 33%" in g["line"]
+    assert "vs NEW · 1 · 33.3%" in g["line"]
     assert "vs gap · thin · 1 · 25%" in g["line"]
     assert "short vs gap align · hot|thin" in g["line"]
     assert "short NEW fresh" in g["soft_lean_meta"]
@@ -2401,7 +2401,7 @@ def test_soft_allow_glance_anchor_gap_count() -> None:
     assert g["anchor_gap_symbol_sample_gap"] == "tied"
     assert g["anchor_gap_share_pct"] == 66.7
     assert g["anchor_gap_share_severity"] == "hot"
-    assert g["anchor_gap_last_vs_share"] == "align · fresh · hot · ×2 · 67%"
+    assert g["anchor_gap_last_vs_share"] == "align · fresh · hot · ×2 · 66.7%"
     assert g["anchor_gap_last_vs_share_warn"] is False
     assert g["anchor_gap_other_count"] == 1
     assert g["anchor_gap_other_share_pct"] == 33.3
@@ -2409,26 +2409,26 @@ def test_soft_allow_glance_anchor_gap_count() -> None:
     assert g["anchor_gap_vs_other"] == "align · hot|thin"
     assert g["anchor_gap_vs_other_warn"] is False
     assert g["anchor_gap_last_vs_lean"] == (
-        "align · fresh · hot|thin · ×2 · 67%"
+        "align · fresh · hot|thin · ×2 · 66.7%"
     )
     assert g["anchor_gap_last_vs_lean_warn"] is False
     assert g["anchor_gap_last_share_vs_lean"] == (
-        "align · both align · ×2 · 67%"
+        "align · both align · ×2 · 66.7%"
     )
     assert g["anchor_gap_last_share_vs_lean_warn"] is False
     assert g["anchor_gap_bit"] == (
         "2 gap · last AAPL · fresh · tied · hot · 66.7% · "
-        "last/share align · fresh · hot · ×2 · 67% · vs 1 other · thin · "
+        "last/share align · fresh · hot · ×2 · 66.7% · vs 1 other · thin · "
         "33.3% · gap vs other align · hot|thin · "
-        "last/lean align · fresh · hot|thin · ×2 · 67% · "
-        "share/lean align · both align · ×2 · 67%"
+        "last/lean align · fresh · hot|thin · ×2 · 66.7% · "
+        "share/lean align · both align · ×2 · 66.7%"
     )
     assert (
         "2 gap · last AAPL · fresh · tied · hot · 66.7% · "
-        "last/share align · fresh · hot · ×2 · 67% · vs 1 other · thin · "
+        "last/share align · fresh · hot · ×2 · 66.7% · vs 1 other · thin · "
         "33.3% · gap vs other align · hot|thin · "
-        "last/lean align · fresh · hot|thin · ×2 · 67% · "
-        "share/lean align · both align · ×2 · 67%"
+        "last/lean align · fresh · hot|thin · ×2 · 66.7% · "
+        "share/lean align · both align · ×2 · 66.7%"
     ) in g["line"]
     # Gate last=lead agree + fresh age ride the lean fold beside RS-gap.
     assert g["last_vs_lead"] == "agree · last rs · lead rs · ×3 · 100%"
@@ -2483,16 +2483,16 @@ def test_soft_allow_glance_anchor_gap_symbol_lead() -> None:
     assert g["anchor_gap_count"] == 3
     assert g["anchor_gap_last"] == "MSFT"
     assert g["anchor_gap_last_freshness"] == "fresh"
-    assert g["anchor_gap_symbol_lead"] == "lead AAPL · 2 · 67%"
+    assert g["anchor_gap_symbol_lead"] == "lead AAPL · 2 · 66.7%"
     assert g["anchor_gap_symbol_lead_name"] == "AAPL"
-    assert g["anchor_gap_symbol_lead_share"] == 67
+    assert g["anchor_gap_symbol_lead_share"] == 66.7
     assert g["anchor_gap_symbol_lead_margin"] == 1
     assert g["anchor_gap_symbol_lead_margin_severity"] == "thin"
     assert g["anchor_gap_symbol_lead_margin_bit"] == "ahead thin · +1"
     assert g["anchor_gap_symbol_lead_runner"] == "MSFT"
     assert g["anchor_gap_symbol_lead_runner_count"] == 1
-    assert g["anchor_gap_symbol_lead_runner_share"] == 33
-    assert g["anchor_gap_symbol_lead_sides"] == "vs MSFT · 1 · 33%"
+    assert g["anchor_gap_symbol_lead_runner_share"] == 33.3
+    assert g["anchor_gap_symbol_lead_sides"] == "vs MSFT · 1 · 33.3%"
     assert g["anchor_gap_symbol_last_vs_lead"] == "last vs lead · MSFT"
     assert g["anchor_gap_last_vs_lead_freshness"] == (
         "clash · fresh · vs MSFT · ×3 · 75%"
@@ -2518,9 +2518,9 @@ def test_soft_allow_glance_anchor_gap_symbol_lead() -> None:
     )
     assert g["anchor_gap_last_share_vs_lean_warn"] is False
     assert g["anchor_gap_bit"] == (
-        "3 gap · last MSFT · fresh · lead AAPL · 2 · 67% · last vs lead · MSFT · "
+        "3 gap · last MSFT · fresh · lead AAPL · 2 · 66.7% · last vs lead · MSFT · "
         "last/lead clash · fresh · vs MSFT · ×3 · 75% · "
-        "ahead thin · +1 · vs MSFT · 1 · 33% · hot · 75% · "
+        "ahead thin · +1 · vs MSFT · 1 · 33.3% · hot · 75% · "
         "last/share align · fresh · hot · ×3 · 75% · "
         "lead/share clash · lead clash · share align · ×3 · 75% · "
         "vs 1 other · thin · 25% · gap vs other align · hot|thin · "
@@ -2528,11 +2528,11 @@ def test_soft_allow_glance_anchor_gap_symbol_lead() -> None:
         "lead/lean clash · lead clash · lean align · ×3 · 75% · "
         "share/lean align · both align · ×3 · 75%"
     )
-    assert "lead AAPL · 2 · 67%" in g["line"]
+    assert "lead AAPL · 2 · 66.7%" in g["line"]
     assert "last vs lead · MSFT" in g["line"]
     assert "last/lead clash · fresh · vs MSFT" in g["line"]
     assert "ahead thin · +1" in g["line"]
-    assert "vs MSFT · 1 · 33%" in g["line"]
+    assert "vs MSFT · 1 · 33.3%" in g["line"]
     # Gate last=lead agree + age align take chip slots; gap last/lead +
     # ahead may sit in +N.
     assert g["last_vs_lead_freshness"] == (
@@ -2541,7 +2541,7 @@ def test_soft_allow_glance_anchor_gap_symbol_lead() -> None:
     assert "last/lead rs" in g["soft_lean_meta"]
     assert "last/lead align fresh agree ×4 100%" in g["soft_lean_meta"]
     assert "last/lead clash · fresh · vs MSFT" in g["soft_lean"]
-    assert "ahead thin · +1 · vs MSFT · 1 · 33%" in g["soft_lean"]
+    assert "ahead thin · +1 · vs MSFT · 1 · 33.3%" in g["soft_lean"]
     assert "last/share align · fresh · hot" in g["line"]
     assert "lead/share clash · lead clash · share align" in g["line"]
     assert "last/lean align · fresh · hot|thin" in g["line"]
@@ -2644,17 +2644,17 @@ def test_soft_allow_glance_anchor_gap_share_lean_both_clash_warns() -> None:
     assert g["anchor_gap_last_freshness"] == "expired"
     assert g["anchor_gap_share_severity"] == "hot"
     assert g["anchor_gap_last_vs_share"] == (
-        "clash · expired · hot · ×2 · 67%"
+        "clash · expired · hot · ×2 · 66.7%"
     )
     assert g["anchor_gap_last_vs_share_warn"] is True
     assert g["anchor_gap_vs_other"] == "align · hot|thin"
     assert g["anchor_gap_vs_other_warn"] is False
     assert g["anchor_gap_last_vs_lean"] == (
-        "clash · expired · hot|thin · ×2 · 67%"
+        "clash · expired · hot|thin · ×2 · 66.7%"
     )
     assert g["anchor_gap_last_vs_lean_warn"] is True
     assert g["anchor_gap_last_share_vs_lean"] == (
-        "align · both clash · ×2 · 67%"
+        "align · both clash · ×2 · 66.7%"
     )
     assert g["anchor_gap_last_share_vs_lean_warn"] is True
     assert g["severity"] == "cool"
@@ -3073,7 +3073,7 @@ def test_soft_allow_glance_aging_tally_only() -> None:
     assert g["severity"] == "aging"
     assert g["tone"] == "flat"
     assert g["lead_bit"] == (
-        "breadth leads · aging · ×2 · 67% · ahead thin · +1 · vs rs ×1 · 33% · share Δ wide · +33pp"
+        "breadth leads · aging · ×2 · 66.7% · ahead thin · +1 · vs rs ×1 · 33.3% · share Δ wide · +33.4pp"
     )
     assert g["lead_runner_gate"] == "rs"
     assert g["lead_runner_count"] == 1
@@ -3082,8 +3082,8 @@ def test_soft_allow_glance_aging_tally_only() -> None:
     assert g["lead_share_delta_severity"] == "wide"
     assert g["lead_share_vs_delta"] == ""
     assert g["line"].startswith(
-        "aging · breadth leads · aging · ×2 · 67% · ahead thin · +1 · vs rs ×1 · 33% · "
-        "share Δ wide · +33pp · "
+        "aging · breadth leads · aging · ×2 · 66.7% · ahead thin · +1 · vs rs ×1 · 33.3% · "
+        "share Δ wide · +33.4pp · "
     )
     assert "3 soft-allows" in g["line"]
     assert "3 aging" in g["line"]
@@ -3132,8 +3132,8 @@ def test_soft_allow_glance_fresh_tally_multi_recent() -> None:
     assert g["expired_count"] == 0
     assert g["fresh_tally"] == "rs×2 · breadth×1"
     assert g["lead_bit"] == (
-        "rs leads · fresh · ×2 · 67% · ahead thin · +1 · vs breadth ×1 · 33% · "
-        "share Δ wide · +33pp"
+        "rs leads · fresh · ×2 · 66.7% · ahead thin · +1 · vs breadth ×1 · 33.3% · "
+        "share Δ wide · +33.4pp"
     )
     assert g["lead_runner_gate"] == "breadth"
     assert g["lead_runner_count"] == 1
@@ -3215,15 +3215,15 @@ def test_soft_allow_glance_lead_gate_hot() -> None:
     assert g["lead_runner_count"] == 1
     assert g["lead_band"] == "fresh"
     assert g["lead_bit"] == (
-        "rs leads · fresh · ×2 · 67% · ahead thin · +1 · vs breadth ×1 · 33% · share Δ wide · +33pp"
+        "rs leads · fresh · ×2 · 66.7% · ahead thin · +1 · vs breadth ×1 · 33.3% · share Δ wide · +33.4pp"
     )
     assert g["lead_share_delta_pp"] == 33.4
     assert g["lead_share_delta_severity"] == "wide"
     assert g["lead_share_vs_delta"] == ""
     assert g["lead_vs_config"] == ""
     assert g["line"].startswith(
-        "hot · rs leads · fresh · ×2 · 67% · ahead thin · +1 · vs breadth ×1 · 33% · "
-        "share Δ wide · +33pp · "
+        "hot · rs leads · fresh · ×2 · 66.7% · ahead thin · +1 · vs breadth ×1 · 33.3% · "
+        "share Δ wide · +33.4pp · "
     )
     assert "rs×2" in g["line"]
 
@@ -3240,72 +3240,72 @@ def test_soft_allow_glance_lead_vs_config_off() -> None:
     on = build_soft_allow_glance(
         rows, now=now, runtime={"rs_gate": True, "breadth_gate": True}
     )
-    assert on["lead_vs_config"] == "agree · lead rs · ×2 · 67% · RS on"
-    assert "agree · lead rs · ×2 · 67% · RS on" in on["line"]
-    assert "agree · lead rs · ×2 · 67% · RS on" in on["soft_lean"]
+    assert on["lead_vs_config"] == "agree · lead rs · ×2 · 66.7% · RS on"
+    assert "agree · lead rs · ×2 · 66.7% · RS on" in on["line"]
+    assert "agree · lead rs · ×2 · 66.7% · RS on" in on["soft_lean"]
     # Newest row matches lead → last/lead agree rides the lean chip.
-    assert on["last_vs_lead"] == "agree · last rs · lead rs · ×2 · 67%"
+    assert on["last_vs_lead"] == "agree · last rs · lead rs · ×2 · 66.7%"
     assert on["last_lead_vs_config"] == (
-        "last/config align · both agree · ×2 · 67%"
+        "last/config align · both agree · ×2 · 66.7%"
     )
     assert on["last_lead_vs_config_warn"] is False
     # Fresh + agree → last/lead + lead/config age align (calm).
     assert on["last_vs_lead_freshness"] == (
-        "last/lead align · fresh · agree · ×2 · 67%"
+        "last/lead align · fresh · agree · ×2 · 66.7%"
     )
     assert on["last_vs_lead_freshness_warn"] is False
     assert on["lead_vs_config_freshness"] == (
-        "lead/config align · fresh · on · ×2 · 67%"
+        "lead/config align · fresh · on · ×2 · 66.7%"
     )
     assert on["lead_vs_config_freshness_warn"] is False
     assert on["last_lead_vs_config_freshness"] == (
-        "last/config age align · both align · fresh · ×2 · 67%"
+        "last/config age align · both align · fresh · ×2 · 66.7%"
     )
     assert on["last_lead_vs_config_freshness_warn"] is False
     assert on["soft_lean_warn"] is False
     assert on["soft_lean_meta"] == (
-        "quiet · 6 folds · lead/config rs ×2 67% on · last/lead rs ×2 67% · "
-        "last/config align both agree ×2 67% · "
-        "last/lead align fresh agree ×2 67% · +2"
+        "quiet · 6 folds · lead/config rs ×2 66.7% on · last/lead rs ×2 66.7% · "
+        "last/config align both agree ×2 66.7% · "
+        "last/lead align fresh agree ×2 66.7% · +2"
     )
     assert on["line"].index("rs leads") < on["line"].index(
-        "agree · lead rs · ×2 · 67% · RS on"
+        "agree · lead rs · ×2 · 66.7% · RS on"
     )
     assert on["tone"] == "warn"  # hot severity already warns; agree does not escalate
     off = build_soft_allow_glance(
         rows, now=now, runtime={"rs_gate": False, "breadth_gate": True}
     )
     assert off["lead_gate"] == "rs"
-    assert off["lead_vs_config"] == "clash · lead rs · ×2 · 67% · RS off"
-    assert "clash · lead rs · ×2 · 67% · RS off" in off["line"]
-    assert "clash · lead rs · ×2 · 67% · RS off" in off["soft_lean"]
+    assert off["lead_vs_config"] == "clash · lead rs · ×2 · 66.7% · RS off"
+    assert "clash · lead rs · ×2 · 66.7% · RS off" in off["line"]
+    assert "clash · lead rs · ×2 · 66.7% · RS off" in off["soft_lean"]
     # last matches lead + config off → crossed (last agree · config clash).
-    assert off["last_vs_lead"] == "agree · last rs · lead rs · ×2 · 67%"
+    assert off["last_vs_lead"] == "agree · last rs · lead rs · ×2 · 66.7%"
     assert off["last_lead_vs_config"] == (
-        "last/config clash · last agree · config clash · ×2 · 67%"
+        "last/config clash · last agree · config clash · ×2 · 66.7%"
     )
     assert off["last_lead_vs_config_warn"] is True
     assert off["last_vs_lead_freshness"] == (
-        "last/lead align · fresh · agree · ×2 · 67%"
+        "last/lead align · fresh · agree · ×2 · 66.7%"
     )
     # Fresh + config off → lead/config age clash (live knob disagree).
     assert off["lead_vs_config_freshness"] == (
-        "lead/config clash · fresh · off · ×2 · 67%"
+        "lead/config clash · fresh · off · ×2 · 66.7%"
     )
     assert off["lead_vs_config_freshness_warn"] is True
     assert off["last_lead_vs_config_freshness"] == (
         "last/config age clash · last/lead align · lead/config clash · "
-        "fresh · ×2 · 67%"
+        "fresh · ×2 · 66.7%"
     )
     assert off["last_lead_vs_config_freshness_warn"] is True
     assert off["soft_lean_warn"] is True
     assert off["soft_lean_meta"] == (
-        "clash · lead/config rs ×2 67% off · last/lead rs ×2 67% · "
-        "last/config clash last agree config clash ×2 67% · "
-        "last/lead align fresh agree ×2 67% · +2"
+        "clash · lead/config rs ×2 66.7% off · last/lead rs ×2 66.7% · "
+        "last/config clash last agree config clash ×2 66.7% · "
+        "last/lead align fresh agree ×2 66.7% · +2"
     )
     assert off["line"].index("rs leads") < off["line"].index(
-        "clash · lead rs · ×2 · 67% · RS off"
+        "clash · lead rs · ×2 · 66.7% · RS off"
     )
     assert off["tone"] == "warn"
     # Aging-only ring stays flat until config clash escalates.
@@ -3404,30 +3404,30 @@ def test_soft_allow_glance_lead_vs_config_off() -> None:
         now=now,
         runtime={"rs_gate": False, "breadth_gate": True},
     )
-    assert dual["last_vs_lead"] == "last vs lead · breadth · ×2 · 67%"
-    assert dual["lead_vs_config"] == "clash · lead rs · ×2 · 67% · RS off"
+    assert dual["last_vs_lead"] == "last vs lead · breadth · ×2 · 66.7%"
+    assert dual["lead_vs_config"] == "clash · lead rs · ×2 · 66.7% · RS off"
     assert dual["last_lead_vs_config"] == (
-        "last/config align · both clash · ×2 · 67%"
+        "last/config align · both clash · ×2 · 66.7%"
     )
     assert dual["last_lead_vs_config_warn"] is True
     assert dual["last_vs_lead_freshness"] == (
-        "last/lead clash · fresh · vs breadth · ×2 · 67%"
+        "last/lead clash · fresh · vs breadth · ×2 · 66.7%"
     )
     assert dual["last_vs_lead_freshness_warn"] is True
     assert dual["lead_vs_config_freshness"] == (
-        "lead/config clash · fresh · off · ×2 · 67%"
+        "lead/config clash · fresh · off · ×2 · 66.7%"
     )
     assert dual["lead_vs_config_freshness_warn"] is True
     assert dual["last_lead_vs_config_freshness"] == (
-        "last/config age align · both clash · fresh · ×2 · 67%"
+        "last/config age align · both clash · fresh · ×2 · 66.7%"
     )
     assert dual["last_lead_vs_config_freshness_warn"] is True
     assert dual["soft_lean_warn"] is True
     assert dual["soft_lean_meta"] == (
-        "clash · last/config align both clash ×2 67% · "
-        "last/config age align both clash fresh ×2 67% · "
-        "lead/config rs ×2 67% off · "
-        "last/lead breadth ×2 67% · +2"
+        "clash · last/config align both clash ×2 66.7% · "
+        "last/config age align both clash fresh ×2 66.7% · "
+        "lead/config rs ×2 66.7% off · "
+        "last/lead breadth ×2 66.7% · +2"
     )
 
 
@@ -3453,13 +3453,13 @@ def test_soft_allow_glance_lead_gate_aging() -> None:
     assert g["lead_runner_count"] == 1
     assert g["lead_band"] == "aging"
     assert g["lead_bit"] == (
-        "breadth leads · aging · ×2 · 67% · ahead thin · +1 · vs rs ×1 · 33% · share Δ wide · +33pp"
+        "breadth leads · aging · ×2 · 66.7% · ahead thin · +1 · vs rs ×1 · 33.3% · share Δ wide · +33.4pp"
     )
     assert g["lead_share_delta_pp"] == 33.4
     assert g["lead_share_delta_severity"] == "wide"
     assert g["line"].startswith(
-        "aging · breadth leads · aging · ×2 · 67% · ahead thin · +1 · vs rs ×1 · 33% · "
-        "share Δ wide · +33pp · "
+        "aging · breadth leads · aging · ×2 · 66.7% · ahead thin · +1 · vs rs ×1 · 33.3% · "
+        "share Δ wide · +33.4pp · "
     )
 
 
@@ -3511,14 +3511,14 @@ def test_soft_allow_glance_lead_gate_cool_expired() -> None:
     assert g["lead_runner_count"] == 1
     assert g["lead_band"] == "expired"
     assert g["lead_bit"] == (
-        "regime leads · expired · ×2 · 67% · ahead thin · +1 · vs promote ×1 · 33% · "
-        "share Δ wide · +33pp"
+        "regime leads · expired · ×2 · 66.7% · ahead thin · +1 · vs promote ×1 · 33.3% · "
+        "share Δ wide · +33.4pp"
     )
     assert g["lead_share_delta_pp"] == 33.4
     assert g["lead_share_delta_severity"] == "wide"
     assert g["line"].startswith(
-        "cool · regime leads · expired · ×2 · 67% · ahead thin · +1 · vs promote ×1 · 33% · "
-        "share Δ wide · +33pp · "
+        "cool · regime leads · expired · ×2 · 66.7% · ahead thin · +1 · vs promote ×1 · 33.3% · "
+        "share Δ wide · +33.4pp · "
     )
 
 
@@ -3605,7 +3605,7 @@ def test_soft_allow_glance_lead_share_delta_mid_clash() -> None:
     assert g["lead_share_vs_delta_ahead"] == "thin"
     assert g["lead_share_vs_delta_share"] == "mid"
     assert g["lead_bit"] == (
-        "rs leads · fresh · ×4 · 57% · ahead thin · +1 · vs regime ×3 · 43% · "
+        "rs leads · fresh · ×4 · 57.1% · ahead thin · +1 · vs regime ×3 · 42.9% · "
         "share vs Δ clash · ahead thin · share mid"
     )
     assert "share Δ" not in g["lead_bit"]
@@ -3632,7 +3632,7 @@ def test_soft_allow_glance_lead_share_delta_thin() -> None:
     assert g["lead_share_vs_delta_ahead"] == "thin"
     assert g["lead_share_vs_delta_share"] == "thin"
     assert g["lead_bit"] == (
-        "rs leads · fresh · ×6 · 54% · ahead thin · +1 · vs regime ×5 · 46% · "
+        "rs leads · fresh · ×6 · 54.5% · ahead thin · +1 · vs regime ×5 · 45.5% · "
         "share Δ thin · +9pp · share vs Δ align · thin"
     )
 
@@ -3652,20 +3652,20 @@ def test_soft_allow_glance_last_vs_lead() -> None:
     )
     assert clash["lead_gate"] == "rs"
     assert clash["last_gate"] == "breadth"
-    assert clash["last_vs_lead"] == "last vs lead · breadth · ×2 · 67%"
+    assert clash["last_vs_lead"] == "last vs lead · breadth · ×2 · 66.7%"
     assert clash["last_vs_lead_freshness"] == (
-        "last/lead clash · fresh · vs breadth · ×2 · 67%"
+        "last/lead clash · fresh · vs breadth · ×2 · 66.7%"
     )
     assert "last vs lead · breadth" in clash["line"]
     assert "last vs lead · breadth" in clash["soft_lean"]
     assert clash["soft_lean_warn"] is True
     assert clash["soft_lean_meta"] == (
-        "clash · last/lead breadth ×2 67% · "
-        "last/lead clash fresh vs breadth ×2 67%"
+        "clash · last/lead breadth ×2 66.7% · "
+        "last/lead clash fresh vs breadth ×2 66.7%"
     )
     assert clash["line"].startswith(
-        "hot · rs leads · fresh · ×2 · 67% · ahead thin · +1 · vs breadth ×1 · 33% · "
-        "share Δ wide · +33pp · last vs lead · breadth · "
+        "hot · rs leads · fresh · ×2 · 66.7% · ahead thin · +1 · vs breadth ×1 · 33.3% · "
+        "share Δ wide · +33.4pp · last vs lead · breadth · "
     )
     # Last≠lead clash alone opens the lean fold (no gen-clash / RS-gap).
     # Aging ring + newest gate ≠ lead stays flat on glance tone;
@@ -3680,12 +3680,12 @@ def test_soft_allow_glance_last_vs_lead() -> None:
         now=now,
     )
     assert cooling["severity"] == "aging"
-    assert cooling["last_vs_lead"] == "last vs lead · breadth · ×2 · 67%"
+    assert cooling["last_vs_lead"] == "last vs lead · breadth · ×2 · 66.7%"
     assert cooling["last_vs_lead_freshness"] == ""
     assert cooling["tone"] == "flat"  # last≠lead does not escalate tone
-    assert cooling["soft_lean"] == "last vs lead · breadth · ×2 · 67%"
+    assert cooling["soft_lean"] == "last vs lead · breadth · ×2 · 66.7%"
     assert cooling["soft_lean_warn"] is True
-    assert cooling["soft_lean_meta"] == "clash · last/lead breadth ×2 67%"
+    assert cooling["soft_lean_meta"] == "clash · last/lead breadth ×2 66.7%"
 
     # Newest matches lead — speak agree (silent confirm hid match).
     match = build_soft_allow_glance(
@@ -3698,16 +3698,16 @@ def test_soft_allow_glance_last_vs_lead() -> None:
     )
     assert match["lead_gate"] == "rs"
     assert match["last_gate"] == "rs"
-    assert match["last_vs_lead"] == "agree · last rs · lead rs · ×2 · 67%"
+    assert match["last_vs_lead"] == "agree · last rs · lead rs · ×2 · 66.7%"
     assert match["last_vs_lead_freshness"] == (
-        "last/lead align · fresh · agree · ×2 · 67%"
+        "last/lead align · fresh · agree · ×2 · 66.7%"
     )
     assert "agree · last rs · lead rs" in match["line"]
     assert "agree · last rs · lead rs" in match["soft_lean"]
     assert match["soft_lean_warn"] is False
     assert match["soft_lean_meta"] == (
-        "quiet · 2 folds · last/lead rs ×2 67% · "
-        "last/lead align fresh agree ×2 67%"
+        "quiet · 2 folds · last/lead rs ×2 66.7% · "
+        "last/lead align fresh agree ×2 66.7%"
     )
     assert "last vs lead" not in match["line"]
 

@@ -258,39 +258,39 @@ def test_soft_allow_short_history_count() -> None:
     assert soft_allow_short_history_symbol_lead_sides(mixed) is None
     assert soft_allow_short_history_symbol_sample_gap(mixed) == "tied"
     assert soft_allow_short_history_symbol_last_vs_lead(mixed) == ""
-    # Absolute N short · N gap ≠ pair ownership (1 gap ÷ 3 = 33% thin).
-    # Short owns 67% (hot) → align · hot|thin (junk vs ok / gap vs other).
+    # Absolute N short · N gap ≠ pair ownership (1 gap ÷ 3 = 33.3% thin).
+    # Short owns 66.7% (hot) → align · hot|thin (junk vs ok / gap vs other).
     assert soft_allow_short_vs_gap(mixed) == (
-        "vs gap · thin · 1 · 33%",
+        "vs gap · thin · 1 · 33.3%",
         1,
-        33,
+        33.3,
         "thin",
     )
-    assert soft_allow_short_pair_share(mixed) == (2, 67, "hot")
+    assert soft_allow_short_pair_share(mixed) == (2, 66.7, "hot")
     assert soft_allow_short_vs_gap_lean(mixed) == (
         "align · hot|thin",
         False,
     )
-    # Lean alone hid how far short÷pair sits (67−33=+34pp wide).
+    # Lean alone hid how far short÷pair sits (66.7−33.3=+33.4pp wide).
     assert soft_allow_short_vs_gap_delta(None) == (None, "")
     assert soft_allow_short_vs_gap_delta([]) == (None, "")
-    assert soft_allow_short_vs_gap_delta(mixed) == (34.0, "wide")
+    assert soft_allow_short_vs_gap_delta(mixed) == (33.4, "wide")
     assert soft_allow_short_vs_gap_lean_vs_delta(mixed) == (
         "align · wide",
         True,  # adverse hot|thin + wide
     )
-    # Signed +34pp hid that short owns the pair spread (unique/Yahoo Δ lead).
+    # Signed +33.4pp hid that short owns the pair spread (unique/Yahoo Δ lead).
     assert soft_allow_short_vs_gap_delta_lead(None) == ""
     assert soft_allow_short_vs_gap_delta_lead([]) == ""
     assert soft_allow_short_vs_gap_delta_lead(mixed) == "short"
-    # Lead name alone hid magnitude (67÷33 ≈ 2.03×; Charts / Mode A size).
+    # Lead name alone hid magnitude (66.7÷33.3 ≈ 2×; Charts / Mode A size).
     assert soft_allow_short_vs_gap_delta_lead_size(None) == (
         None,
         None,
         None,
     )
     assert soft_allow_short_vs_gap_delta_lead_size([]) == (None, None, None)
-    assert soft_allow_short_vs_gap_delta_lead_size(mixed) == (2.03, 67.0, 33.0)
+    assert soft_allow_short_vs_gap_delta_lead_size(mixed) == (2.0, 66.7, 33.3)
     # No bench lean/Δ → cross-pair Δ moods / lean moods silent.
     assert soft_allow_short_delta_moods(None) == ("", False)
     assert soft_allow_short_delta_moods([]) == ("", False)
@@ -394,9 +394,9 @@ def test_soft_allow_short_history_count() -> None:
         "align · both adverse",
         True,
     )
-    # Ring-peer 2× vs pair 2.03× → size moods clash (Mode A race≠mix).
+    # Ring-peer 2× vs pair 2× → size moods align both 2× (Mode A race≠mix).
     assert soft_allow_short_other_delta_lead_size_moods(mixed) == (
-        "clash · short/other 2× · short/gap 2.03×",
+        "align · both 2×",
         True,
     )
     # Both lean/Δ wide → other Δ moods both wide (pair Δ moods parity).
@@ -423,14 +423,14 @@ def test_soft_allow_short_history_count() -> None:
         "vs 1 other · thin · 33.3% · short vs other align · hot|thin · "
         "short other Δ wide · +33.4pp · short other lean/Δ align · wide · "
         "short other Δ lead · short · short other Δ lead size · 2× · short other Δ lead size sides · short 66.7% · other 33.3% · "
-        "vs gap · thin · 1 · 33% · "
-        "short vs gap align · hot|thin · short Δ wide · +34pp · "
+        "vs gap · thin · 1 · 33.3% · "
+        "short vs gap align · hot|thin · short Δ wide · +33.4pp · "
         "short lean/Δ align · wide · short Δ lead · short · "
-        "short Δ lead size · 2.03× · "
-        "short Δ lead size sides · short 67% · gap 33% · "
+        "short Δ lead size · 2× · "
+        "short Δ lead size sides · short 66.7% · gap 33.3% · "
         "short other lean moods align · both align · "
         "short other Δ lead moods align · both adverse · "
-        "short other Δ size moods clash · short/other 2× · short/gap 2.03× · "
+        "short other Δ size moods align · both 2× · "
         "short other Δ moods align · both wide"
     )
     lead_rows = [
@@ -439,9 +439,9 @@ def test_soft_allow_short_history_count() -> None:
         {"gate": "rs", "reason": "IPO RS unknown — short history — allow"},
     ]
     assert soft_allow_short_history_symbol_lead(lead_rows) == (
-        "lead IPO · 2 · 67%",
+        "lead IPO · 2 · 66.7%",
         "IPO",
-        67,
+        66.7,
     )
     assert soft_allow_short_history_symbol_sample_gap(lead_rows) == ""
     assert soft_allow_short_history_symbol_last_vs_lead(lead_rows) == (
@@ -454,10 +454,10 @@ def test_soft_allow_short_history_count() -> None:
         "thin",
     )
     assert soft_allow_short_history_symbol_lead_sides(lead_rows) == (
-        "vs NEW · 1 · 33%",
+        "vs NEW · 1 · 33.3%",
         "NEW",
         1,
-        33,
+        33.3,
     )
     # Short-only ring → no vs gap (gap silent); ring share still speaks.
     assert soft_allow_short_vs_gap(lead_rows) is None
@@ -493,8 +493,8 @@ def test_soft_allow_short_history_count() -> None:
         lead_rows
     ) == ("", False)
     assert format_soft_allow_short_history_bit(lead_rows) == (
-        "3 short · last NEW · lead IPO · 2 · 67% · last vs lead · NEW · "
-        "ahead thin · +1 · vs NEW · 1 · 33% · hot · 100% · "
+        "3 short · last NEW · lead IPO · 2 · 66.7% · last vs lead · NEW · "
+        "ahead thin · +1 · vs NEW · 1 · 33.3% · hot · 100% · "
         "vs 0 other · thin · 0% · short vs other align · hot|thin · "
         "short other Δ wide · +100pp · short other lean/Δ align · wide · "
         "short other Δ lead · short"
@@ -524,14 +524,14 @@ def test_soft_allow_short_history_count() -> None:
         "thin",
     )
     assert soft_allow_short_history_symbol_lead_sides(agree_rows) == (
-        "vs NEW · 1 · 33%",
+        "vs NEW · 1 · 33.3%",
         "NEW",
         1,
-        33,
+        33.3,
     )
     assert format_soft_allow_short_history_bit(agree_rows) == (
-        "3 short · last IPO · lead IPO · 2 · 67% · agree · "
-        "ahead thin · +1 · vs NEW · 1 · 33% · hot · 100% · "
+        "3 short · last IPO · lead IPO · 2 · 66.7% · agree · "
+        "ahead thin · +1 · vs NEW · 1 · 33.3% · hot · 100% · "
         "vs 0 other · thin · 0% · short vs other align · hot|thin · short other Δ wide · +100pp · short other lean/Δ align · wide · short other Δ lead · short"
     )
     wide_rows = [
@@ -1615,14 +1615,14 @@ def test_soft_allow_short_history_count() -> None:
         "2 short · last IPO · fresh · tied · hot · 66.7% · "
         "short last/ring align · fresh · hot · vs 1 other · thin · 33.3% · "
         "short vs other align · hot|thin · short other Δ wide · +33.4pp · short other lean/Δ align · wide · short other Δ lead · short · short other Δ lead size · 2× · short other Δ lead size sides · short 66.7% · other 33.3% · "
-        "short last/other align · fresh · hot|thin · vs gap · thin · 1 · 33% · "
+        "short last/other align · fresh · hot|thin · vs gap · thin · 1 · 33.3% · "
         "short last/share align · fresh · hot · short share/ring align · "
         "both align · short share/other align · both align · "
-        "short vs gap align · hot|thin · short Δ wide · +34pp · "
+        "short vs gap align · hot|thin · short Δ wide · +33.4pp · "
         "short lean/Δ align · wide · short Δ lead · short · short Δ lead size · "
-        "2.03× · short Δ lead size sides · short 67% · gap 33% · "
+        "2× · short Δ lead size sides · short 66.7% · gap 33.3% · "
         "short other lean moods align · both align · short other Δ lead moods align · both adverse · "
-        "short other Δ size moods clash · short/other 2× · short/gap 2.03× · "
+        "short other Δ size moods align · both 2× · "
         "short other Δ moods align · both wide · "
         "short last/lean align · fresh · hot|thin · short share/lean align · "
         "both align · short ring/lean align · both align · "
@@ -1680,14 +1680,14 @@ def test_soft_allow_short_history_count() -> None:
         "2 short · last IPO · expired · tied · hot · 66.7% · "
         "short last/ring clash · expired · hot · vs 1 other · thin · 33.3% · "
         "short vs other align · hot|thin · short other Δ wide · +33.4pp · short other lean/Δ align · wide · short other Δ lead · short · short other Δ lead size · 2× · short other Δ lead size sides · short 66.7% · other 33.3% · "
-        "short last/other clash · expired · hot|thin · vs gap · thin · 1 · 33% · "
+        "short last/other clash · expired · hot|thin · vs gap · thin · 1 · 33.3% · "
         "short last/share clash · expired · hot · short share/ring align · "
         "both clash · short share/other align · both clash · "
-        "short vs gap align · hot|thin · short Δ wide · +34pp · "
+        "short vs gap align · hot|thin · short Δ wide · +33.4pp · "
         "short lean/Δ align · wide · short Δ lead · short · short Δ lead size · "
-        "2.03× · short Δ lead size sides · short 67% · gap 33% · "
+        "2× · short Δ lead size sides · short 66.7% · gap 33.3% · "
         "short other lean moods align · both align · short other Δ lead moods align · both adverse · "
-        "short other Δ size moods clash · short/other 2× · short/gap 2.03× · "
+        "short other Δ size moods align · both 2× · "
         "short other Δ moods align · both wide · "
         "short last/lean clash · expired · hot|thin · short share/lean align · "
         "both clash · short ring/lean align · both clash · "
@@ -1722,8 +1722,8 @@ def test_soft_allow_short_history_count() -> None:
         fresh_agree, now=now
     ) == ("align · fresh · agree", False)
     assert format_soft_allow_short_history_bit(fresh_agree, now=now) == (
-        "3 short · last IPO · fresh · lead IPO · 2 · 67% · agree · short last/lead align · fresh · "
-        "agree · ahead thin · +1 · vs NEW · 1 · 33% · hot · 100% · short last/ring align · fresh · "
+        "3 short · last IPO · fresh · lead IPO · 2 · 66.7% · agree · short last/lead align · fresh · "
+        "agree · ahead thin · +1 · vs NEW · 1 · 33.3% · hot · 100% · short last/ring align · fresh · "
         "hot · short lead/ring align · both align · vs 0 other · thin · 0% · "
         "short vs other align · hot|thin · short other Δ wide · +100pp · short other lean/Δ align · wide · short other Δ lead · short · short last/other align · fresh · hot|thin · "
         "short lead/other align · both align"
@@ -1749,8 +1749,8 @@ def test_soft_allow_short_history_count() -> None:
         expired_agree, now=now
     ) == ("clash · expired · agree", True)
     assert format_soft_allow_short_history_bit(expired_agree, now=now) == (
-        "3 short · last IPO · expired · lead IPO · 2 · 67% · agree · short last/lead clash · "
-        "expired · agree · ahead thin · +1 · vs NEW · 1 · 33% · hot · 100% · "
+        "3 short · last IPO · expired · lead IPO · 2 · 66.7% · agree · short last/lead clash · "
+        "expired · agree · ahead thin · +1 · vs NEW · 1 · 33.3% · hot · 100% · "
         "short last/ring clash · expired · hot · short lead/ring align · both clash · vs 0 other · "
         "thin · 0% · short vs other align · hot|thin · short other Δ wide · +100pp · short other lean/Δ align · wide · short other Δ lead · short · short last/other clash · expired · hot|thin · "
         "short lead/other align · both clash"
@@ -1780,8 +1780,8 @@ def test_soft_allow_short_history_count() -> None:
         fresh_clash, now=now
     ) == ("clash · fresh · vs NEW", True)
     assert format_soft_allow_short_history_bit(fresh_clash, now=now) == (
-        "3 short · last NEW · fresh · lead IPO · 2 · 67% · last vs lead · NEW · "
-        "short last/lead clash · fresh · vs NEW · ahead thin · +1 · vs NEW · 1 · 33% · hot · "
+        "3 short · last NEW · fresh · lead IPO · 2 · 66.7% · last vs lead · NEW · "
+        "short last/lead clash · fresh · vs NEW · ahead thin · +1 · vs NEW · 1 · 33.3% · hot · "
         "100% · short last/ring align · fresh · hot · short lead/ring clash · lead clash · "
         "ring align · vs 0 other · thin · 0% · short vs other align · hot|thin · short other Δ wide · +100pp · short other lean/Δ align · wide · short other Δ lead · short · "
         "short last/other align · fresh · hot|thin · short lead/other clash · lead clash · other align"
@@ -1845,8 +1845,8 @@ def test_soft_allow_short_history_count() -> None:
     assert format_soft_allow_short_history_bit(
         fresh_clash_vs_gap, now=now
     ) == (
-        "3 short · last NEW · fresh · lead IPO · 2 · 67% · last vs lead · NEW · "
-        "short last/lead clash · fresh · vs NEW · ahead thin · +1 · vs NEW · 1 · 33% · hot · 75% · "
+        "3 short · last NEW · fresh · lead IPO · 2 · 66.7% · last vs lead · NEW · "
+        "short last/lead clash · fresh · vs NEW · ahead thin · +1 · vs NEW · 1 · 33.3% · hot · 75% · "
         "short last/ring align · fresh · hot · short lead/ring clash · lead clash · ring align · "
         "vs 1 other · thin · 25% · short vs other align · hot|thin · short other Δ wide · +50pp · short other lean/Δ align · wide · short other Δ lead · short · short other Δ lead size · 3× · short other Δ lead size sides · short 75% · other 25% · short last/other align · "
         "fresh · hot|thin · short lead/other clash · lead clash · other align · "
@@ -1921,8 +1921,8 @@ def test_soft_allow_short_history_count() -> None:
     assert format_soft_allow_short_history_bit(
         expired_agree_vs_gap, now=now
     ) == (
-        "3 short · last IPO · expired · lead IPO · 2 · 67% · agree · short last/lead clash · "
-        "expired · agree · ahead thin · +1 · vs NEW · 1 · 33% · hot · 75% · "
+        "3 short · last IPO · expired · lead IPO · 2 · 66.7% · agree · short last/lead clash · "
+        "expired · agree · ahead thin · +1 · vs NEW · 1 · 33.3% · hot · 75% · "
         "short last/ring clash · expired · hot · short lead/ring align · both clash · vs 1 other · "
         "thin · 25% · short vs other align · hot|thin · short other Δ wide · +50pp · short other lean/Δ align · wide · short other Δ lead · short · short other Δ lead size · 3× · short other Δ lead size sides · short 75% · other 25% · short last/other clash · expired · "
         "hot|thin · short lead/other align · both clash · "
@@ -2134,13 +2134,13 @@ def test_soft_allow_anchor_gap_last_freshness() -> None:
     other_expired = {**other, "at": expired_at}
     assert soft_allow_anchor_gap_last_vs_share(
         [expired_row, gap2, other_expired], now=now
-    ) == ("clash · expired · hot · ×2 · 67%", True)
+    ) == ("clash · expired · hot · ×2 · 66.7%", True)
     assert soft_allow_anchor_gap_last_vs_lean(
         [expired_row, gap2, other_expired], now=now
-    ) == ("clash · expired · hot|thin · ×2 · 67%", True)
+    ) == ("clash · expired · hot|thin · ×2 · 66.7%", True)
     assert soft_allow_anchor_gap_last_share_vs_lean(
         [expired_row, gap2, other_expired], now=now
-    ) == ("align · both clash · ×2 · 67%", True)
+    ) == ("align · both clash · ×2 · 66.7%", True)
     # Sole-name lead + freshness: stale agree warns; live agree calm.
     agree_expired = [
         expired_row,
@@ -2598,7 +2598,7 @@ def test_soft_allow_anchor_gap_share() -> None:
     )
 
     # Strict lead: 2×AAPL + 1×MSFT gap (last MSFT ≠ lead AAPL)
-    # margin thin +1 · vs MSFT · 1 · 33%
+    # margin thin +1 · vs MSFT · 1 · 33.3%
     lead_rows = [
         {"gate": "rs", "reason": "MSFT RS unknown — anchor gap — allow"},
         {"gate": "rs", "reason": "AAPL RS unknown — anchor gap — allow"},
@@ -2606,9 +2606,9 @@ def test_soft_allow_anchor_gap_share() -> None:
         {"gate": "rs", "reason": "AAPL RS unknown — anchor gap — allow"},
     ]
     assert soft_allow_anchor_gap_symbol_lead(lead_rows) == (
-        "lead AAPL · 2 · 67%",
+        "lead AAPL · 2 · 66.7%",
         "AAPL",
-        67,
+        66.7,
     )
     assert soft_allow_anchor_gap_symbol_lead_margin(lead_rows) == (
         "ahead thin · +1",
@@ -2616,10 +2616,10 @@ def test_soft_allow_anchor_gap_share() -> None:
         "thin",
     )
     assert soft_allow_anchor_gap_symbol_lead_sides(lead_rows) == (
-        "vs MSFT · 1 · 33%",
+        "vs MSFT · 1 · 33.3%",
         "MSFT",
         1,
-        33,
+        33.3,
     )
     assert soft_allow_anchor_gap_symbol_sample_gap(lead_rows) == ""
     assert soft_allow_anchor_gap_last_symbol(lead_rows) == "MSFT"
@@ -2627,8 +2627,8 @@ def test_soft_allow_anchor_gap_share() -> None:
         "last vs lead · MSFT"
     )
     assert format_soft_allow_anchor_gap_bit(lead_rows) == (
-        "3 gap · last MSFT · lead AAPL · 2 · 67% · last vs lead · MSFT · "
-        "ahead thin · +1 · vs MSFT · 1 · 33% · hot · 75% · "
+        "3 gap · last MSFT · lead AAPL · 2 · 66.7% · last vs lead · MSFT · "
+        "ahead thin · +1 · vs MSFT · 1 · 33.3% · hot · 75% · "
         "vs 1 other · thin · 25% · gap vs other align · hot|thin"
     )
 
@@ -2929,7 +2929,7 @@ def test_soft_allow_lead_gate_concentration() -> None:
     assert soft_allow_lead_sides_share_vs_delta(rows, band="fresh") is None
     assert (
         format_soft_allow_lead_bit(rows, band="fresh")
-        == "rs leads · fresh · ×2 · 67% · ahead thin · +1 · vs regime ×1 · 33% · share Δ wide · +33pp"
+        == "rs leads · fresh · ×2 · 66.7% · ahead thin · +1 · vs regime ×1 · 33.3% · share Δ wide · +33.4pp"
     )
     # Single row stays silent.
     one = enrich_soft_allows(
@@ -3069,7 +3069,7 @@ def test_soft_allow_lead_gate_concentration() -> None:
     )
     assert (
         format_soft_allow_lead_bit(mid, band="fresh")
-        == "rs leads · fresh · ×4 · 57% · ahead thin · +1 · vs regime ×3 · 43% · "
+        == "rs leads · fresh · ×4 · 57.1% · ahead thin · +1 · vs regime ×3 · 42.9% · "
         "share vs Δ clash · ahead thin · share mid"
     )
     # Thin ownership spread speaks when |Δ| < 10pp; align when ahead thin.
@@ -3113,7 +3113,7 @@ def test_soft_allow_lead_gate_concentration() -> None:
     )
     assert (
         format_soft_allow_lead_bit(thin_pp, band="fresh")
-        == "rs leads · fresh · ×6 · 54% · ahead thin · +1 · vs regime ×5 · 46% · "
+        == "rs leads · fresh · ×6 · 54.5% · ahead thin · +1 · vs regime ×5 · 45.5% · "
         "share Δ thin · +9pp · share vs Δ align · thin"
     )
 
@@ -3303,3 +3303,22 @@ def test_soft_allow_share_delta_lean_and_delta_pp_bool_refuse() -> None:
     assert _soft_allow_size(False) is None
     assert _soft_allow_size(33.4) == 33.4
     assert _soft_allow_size(-12.5) == -12.5
+
+
+def test_soft_allow_share_print_keeps_live_tenth() -> None:
+    """Stored 66.7 / +33.4 cannot print whole 67% / +33pp."""
+    from stock_checker.gate_audit import (
+        _fmt_soft_allow_share_pct,
+        _fmt_soft_allow_signed_pp,
+        _soft_allow_count_share_pct,
+        _soft_allow_ring_size,
+    )
+
+    assert _soft_allow_count_share_pct(2, 3) == 66.7
+    assert _fmt_soft_allow_share_pct(66.7) == "66.7%"
+    assert _fmt_soft_allow_signed_pp(33.4) == "+33.4"
+    assert _soft_allow_ring_size(2, 66.7) == " · ×2 · 66.7%"
+    assert _soft_allow_ring_size(3, 75.0) == " · ×3 · 75%"
+    tiny = _soft_allow_count_share_pct(1, 3000)
+    assert tiny > 0.0
+    assert _fmt_soft_allow_share_pct(tiny) != "0%"
