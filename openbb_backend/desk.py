@@ -43121,7 +43121,11 @@ def build_fee_burn_glance(
     ``realized_cascade`` holds only the chunks the clip hid (warn opens
     the desk fold). A nonzero share that would round to ``0.0%`` keeps
     extra digits so a live ``€2`` commission cannot look like a free
-    book. Exact zero stays off this line (ready=False). Not an entry gate.
+    book. Remaining warn room keeps extra ``pp`` digits when one decimal
+    would print ``0`` so a live ``€4`` remainder cannot look spent beside
+    Day-loss, which already refused a rounded ``0pp left``. Exact
+    remaining ``0pp`` stays ``0``. Exact zero stays off this line
+    (ready=False). Not an entry gate.
     """
     from stock_checker.technical_indicators import _finite_signed
 
@@ -43361,13 +43365,13 @@ def build_fee_burn_glance(
         head = f"€{fee_v:,.2f} fees · {status} · TP/SL live"
     else:
         head = f"€{fee_v:,.2f} fees"
-    from stock_checker.risk_halts import format_unsigned_pct
+    from stock_checker.risk_halts import format_pp, format_unsigned_pct
 
     burn_bit = format_unsigned_pct(burn_pct)
     if over_thr:
         line = f"{head} · {burn_bit} start{vs_bit} · ≥ {warn_bit}"
     else:
-        hr_pp = f"{headroom_pp:.1f}".rstrip("0").rstrip(".")
+        hr_pp = format_pp(headroom_pp)
         line = (
             f"{head} · {burn_bit} start{vs_bit} · "
             f"warn {warn_bit} · €{headroom_eur:,.0f} · {hr_pp}pp left"

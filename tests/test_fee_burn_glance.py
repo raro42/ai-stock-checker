@@ -98,6 +98,18 @@ def test_fee_burn_glance_keeps_tiny_nonzero_pct() -> None:
     assert "0.5% start" in exact["line"]
 
 
+def test_fee_burn_glance_keeps_tiny_nonzero_headroom_pp() -> None:
+    """A real €4 remainder must not print as a spent 0pp left."""
+    near = build_fee_burn_glance(1_996.0, 100_000.0)
+    assert near["ready"] is True
+    assert near["high"] is False
+    assert "€4" in near["line"]
+    assert "0.004pp left" in near["line"]
+    assert "0pp left" not in near["line"]
+    exact = build_fee_burn_glance(50.0, 10_000.0)
+    assert "1.5pp left" in exact["line"]
+
+
 def test_fee_burn_glance_quiet() -> None:
     g = build_fee_burn_glance(50.0, 10_000.0)
     assert g["ready"] is True
