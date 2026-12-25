@@ -132,6 +132,54 @@ def test_postmortem_glance_dollar_sign_beats_rounded_zero_pct() -> None:
     assert invent["profit_loss"] is None
 
 
+def test_postmortem_glance_keeps_tiny_nonzero_pct() -> None:
+    """A real −0.037% close must not print as a flat −0.0% beside euros."""
+    g = build_postmortem_glance(
+        [
+            {
+                "symbol": "SPY",
+                "exit_reason": "trim",
+                "held": "2.0d",
+                "sell_at": "2026-07-21 12:00:00",
+                "profit_loss": -0.37,
+                "profit_loss_pct": -0.037,
+            }
+        ]
+    )
+    assert g["ready"] is True
+    assert g["tone"] == "down"
+    assert "€-0.37" in g["line"]
+    assert "-0.04%" in g["line"]
+    assert "-0.0%" not in g["line"]
+    exact = build_postmortem_glance(
+        [
+            {
+                "symbol": "SPY",
+                "exit_reason": "trim",
+                "held": "2.0d",
+                "sell_at": "2026-07-21 12:00:00",
+                "profit_loss": 0.0,
+                "profit_loss_pct": 0.0,
+            }
+        ]
+    )
+    assert "+0.0%" in exact["line"]
+    unread = build_postmortem_glance(
+        [
+            {
+                "symbol": "SPY",
+                "exit_reason": "trim",
+                "held": "2.0d",
+                "sell_at": "2026-07-21 12:00:00",
+                "profit_loss": -0.37,
+                "profit_loss_pct": True,
+            }
+        ]
+    )
+    assert "True" not in unread["line"]
+    assert "-0.0%" not in unread["line"]
+
+
 def test_postmortem_glance_names_ny_session_when_utc_rolled() -> None:
     """A 01:08 UTC Saturday-looking fill is still Friday evening in New York."""
     g = build_postmortem_glance(

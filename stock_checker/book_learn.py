@@ -18,6 +18,7 @@ from stock_checker.promote_ab import (
     WINDOW_A_START_UTC,
     summarize_window_trades,
 )
+from stock_checker.risk_halts import format_ascii_signed_pct
 from stock_checker.technical_indicators import _finite_signed
 from stock_checker.trade_postmortem import closed_rounds
 
@@ -253,7 +254,7 @@ def build_book_learn_summary(
     if ret_pct is None:
         parts.append("vs start n/a")
     else:
-        parts.append(f"{ret_pct:+.1f}% vs start")
+        parts.append(f"{format_ascii_signed_pct(ret_pct)} vs start")
     parts.append(f"leftover {_eur(leftover, signed=True)}")
     parts.append(f"fees {_eur(fees)}")
     if window_a_net is None:
@@ -278,7 +279,7 @@ def build_book_learn_summary(
     ]
     if ret_pct is not None:
         lessons.append(
-            f"Marked book is {ret_pct:+.1f}% vs start after fees and open marks."
+            f"Marked book is {format_ascii_signed_pct(ret_pct)} vs start after fees and open marks."
         )
     first_day = _first_trade_day(rows)
     if first_day:

@@ -1614,6 +1614,66 @@ def test_desk_breadth_crypto_avg_keeps_tiny_nonzero(
     assert "+0.0%" not in html
 
 
+def test_desk_last_exit_and_book_keep_tiny_nonzero_pct(
+    tmp_path: Path, monkeypatch
+):
+    """Book euros already named a tiny close while percent printed ``-0.0%``."""
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 99996.26,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.001,
+                "last_updated": "2026-07-28T12:00:00",
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-07-26 10:11:35",
+                "type": "BUY",
+                "symbol": "SPY",
+                "quantity": 10,
+                "price": 100,
+                "commission": 1,
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "timestamp": "2026-07-28 12:00:00",
+                "type": "SELL",
+                "symbol": "SPY",
+                "quantity": 10,
+                "price": 99.963,
+                "commission": 1,
+                "profit_loss": -0.37,
+                "profit_loss_pct": -0.037,
+                "exit_reason": "trim",
+            }
+        )
+        + "\n"
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    overview = client.get("/desk").text
+    book = client.get("/desk/book").text
+    assert "Last exit · SPY" in overview
+    assert "€-0.37 · -0.04%" in overview
+    assert "-0.004% vs start" in overview
+    assert "<small>-0.04%</small>" in book
+    assert "-0.0%</small>" not in book
+    assert "€-0.37 · -0.0%" not in overview.split("Last exit", 1)[1][:180]
+
+
 def test_desk_opportunities_signed_pct_refuse_invalid(
     tmp_path: Path, monkeypatch
 ):

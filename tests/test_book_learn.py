@@ -70,6 +70,21 @@ def test_book_learn_bool_equity_does_not_invent_vs_start() -> None:
     assert s["equity"] is None
 
 
+def test_book_learn_keeps_tiny_nonzero_vs_start() -> None:
+    """Overview already named ``-0.004% vs start`` while Learn printed ``-0.0%``."""
+    trades = [
+        _buy("2026-07-26 10:00:00", "SPY", 100.0),
+        _sell("2026-07-28 10:00:00", "SPY", 99.963, -0.37, reason="trim"),
+    ]
+    s = build_book_learn_summary(trades, equity=99_996.26, initial=100_000.0)
+    assert s["ret_pct"] is not None
+    assert "-0.004% vs start" in s["line"]
+    assert "-0.0%" not in s["line"]
+    assert "Marked book is -0.004%" in s["lessons"]
+    exact = build_book_learn_summary(trades, equity=100_000.0, initial=100_000.0)
+    assert "+0.0% vs start" in exact["line"]
+
+
 def test_book_learn_fees_and_window_a_warn() -> None:
     trades = [
         _buy("2026-07-26 10:00:00", "BTC-USD", 100.0, fee=20.0),

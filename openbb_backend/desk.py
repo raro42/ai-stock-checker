@@ -46678,7 +46678,8 @@ def build_postmortem_glance(
     down or flat. The line names euros beside percent when dollars are
     readable, matching Book closed rounds. Percent is the fallback when
     dollars are missing. A bool P&L stays unread and does not invent
-    ``€+1.00``. Not a gate.
+    ``€+1.00``. Percent keeps extra digits when one decimal would print
+    ``±0.0%`` so a tiny close cannot look flat beside those euros. Not a gate.
     No MAE/MFE without a price path. Orphan SELLs (no open BUY lot) speak
     ``N unmatched · skipped`` without inventing P&L — tradermonty #689
     historical-only legacy-short postmortems. When unmatched already spoke,
@@ -47103,7 +47104,9 @@ def build_postmortem_glance(
         if pnl_f is not None:
             bits.append(f"€{pnl_f:+,.2f}")
         if pnl_pct_f is not None:
-            bits.append(f"{pnl_pct_f:+.1f}%")
+            from stock_checker.risk_halts import format_ascii_signed_pct
+
+            bits.append(format_ascii_signed_pct(pnl_pct_f))
         # tradermonty #1279: only positive P&L is a win. Dollars own the
         # sign when a rounded percent printed +0.0%.
         tone = postmortem_close_tone(pnl_f, pnl_pct_f)
