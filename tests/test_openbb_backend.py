@@ -1491,6 +1491,63 @@ def test_desk_fund_and_crypto_24h_keep_tiny_nonzero(
         assert "-0.0% 24h" not in html
 
 
+def test_desk_from_high_pct_filter_keeps_tiny_nonzero():
+    """Live Visa ``-0.009%`` must not print as a flat ``-0.0%`` from high."""
+    fmt = backend.templates.env.filters["from_high_pct"]
+    assert fmt(-0.00893954631801623) == "-0.01%"
+    assert fmt(0.006) == "0.01%"
+    assert fmt(0.0) == "0.0%"
+    assert fmt(-1.1517624121434575) == "-1.2%"
+    assert fmt(True) == "n/a"
+    assert fmt(None) == "n/a"
+
+
+def test_desk_breakout_from_high_keeps_tiny_nonzero(
+    tmp_path: Path, monkeypatch
+):
+    """Scan report already named Visa ``-0.01%`` while Overview printed ``-0.0%``."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-24T23:46:40Z",
+                "crypto_leaders": [],
+                "listed_funds": [
+                    {
+                        "symbol": "4GLD.DE",
+                        "price": 108.11,
+                        "daily_change_pct": -0.04,
+                        "pct_from_high": -0.0089,
+                        "theme": "gold",
+                    }
+                ],
+                "recommendations": [],
+                "stock_breakouts": [
+                    {
+                        "symbol": "V",
+                        "sector": "payments",
+                        "price": 447.41,
+                        "pct_from_high": -0.00893954631801623,
+                        "strength": "STRONG",
+                    }
+                ],
+            }
+        )
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        assert "-0.01% from high" in html
+        assert "-0.0% from high" not in html
+
+
 def test_desk_opportunities_signed_pct_refuse_invalid(
     tmp_path: Path, monkeypatch
 ):

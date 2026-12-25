@@ -533,6 +533,15 @@ def test_book_risk_report_sleeve_marks_weighted() -> None:
     assert out["tenure_unknown_lots"] == 3
 
 
+def test_from_high_pct_keeps_tiny_nonzero() -> None:
+    """Overview ``-0.0% from high`` hid the scan report's Visa ``-0.01%``."""
+    from stock_checker.risk_halts import format_from_high_pct
+
+    assert format_from_high_pct(-0.00893954631801623) == "-0.01%"
+    assert format_from_high_pct(0.0) == "0.0%"
+    assert format_from_high_pct(-1.1517624121434575) == "-1.2%"
+
+
 def test_sleeve_mark_label_keeps_tiny_nonzero_pct() -> None:
     """Book Marks ``cr −0.0%×1`` hid the same live ETH ``€-3`` lot."""
     from stock_checker.risk_halts import sleeve_mark_returns

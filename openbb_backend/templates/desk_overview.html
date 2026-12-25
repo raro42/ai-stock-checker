@@ -549,7 +549,7 @@
     {% for s in snap.stock_breakouts %}
     <li>
       {{ ticker(s.symbol, s.name) }}
-      <span class="meta">{{ s.sector }} · {{ s.strength }} · {% if s.pct_from_high is none %}n/a from high{% else %}{{ "%.1f"|format(s.pct_from_high) }}% from high{% endif %}</span>
+      <span class="meta">{{ s.sector }} · {{ s.strength }} · {% if s.pct_from_high is none %}n/a from high{% else %}{{ s.pct_from_high|from_high_pct }} from high{% endif %}</span>
       <span class="amt">{% if s.price is none %}n/a{% else %}€{{ "{:,.2f}".format(s.price) }}{% endif %}</span>
     </li>
     {% endfor %}
@@ -567,7 +567,7 @@
     {% for f in snap.listed_funds %}
     <li>
       {{ ticker(f.symbol, f.name) }}
-      <span class="meta">{% if f.theme_label %}{{ f.theme_label }}{% elif f.asset_class %}{{ f.asset_class }}{% else %}fund{% endif %} · {% if f.pct_from_high is none %}n/a from high{% else %}{{ "%.1f"|format(f.pct_from_high) }}% from high{% endif %}</span>
+      <span class="meta">{% if f.theme_label %}{{ f.theme_label }}{% elif f.asset_class %}{{ f.asset_class }}{% else %}fund{% endif %} · {% if f.pct_from_high is none %}n/a from high{% else %}{{ f.pct_from_high|from_high_pct }} from high{% endif %}</span>
       <span class="amt">{% if f.price is none %}n/a{% else %}€{{ "{:,.2f}".format(f.price) }}{% endif %}</span>
     </li>
     {% endfor %}
