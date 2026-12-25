@@ -1886,7 +1886,7 @@ def chart_price_bars_vs_fresh(
 def chart_price_bars_spoken_vs_fresh_lead(
     n_spoken: int,
     n_fresh: int,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Strict lead among spoken vs fresh panel counts (display only).
 
     Absolute ``N bars aging|stale`` beside ``vs M fresh`` hid which slot
@@ -1895,6 +1895,7 @@ def chart_price_bars_spoken_vs_fresh_lead(
     must be >0 and total ≥2; strict lead → ``lead spoken · N%`` /
     ``lead fresh · N%``; ties / sole-side → silent (use
     ``chart_price_bars_spoken_vs_fresh_sample_gap`` for ``spoken/fresh tied``).
+    Share keeps one decimal so ``2/3`` cannot print whole ``67%``.
     """
     spoken = _chart_count(n_spoken)
     fresh = _chart_count(n_fresh)
@@ -1905,8 +1906,8 @@ def chart_price_bars_spoken_vs_fresh_lead(
         name, n = "spoken", spoken
     else:
         name, n = "fresh", fresh
-    share = int(round(100.0 * n / total))
-    return f"lead {name} · {share}%", name, share
+    share = _chart_share_pct(n, total)
+    return f"lead {name} · {_chart_share_print(share)}", name, share
 
 
 def chart_price_bars_spoken_vs_fresh_lead_size(
@@ -1984,7 +1985,7 @@ def chart_price_bars_spoken_vs_fresh_delta(
     lean_bit: str = "",
     wide_pp: float = CHART_SPOKEN_VS_FRESH_DELTA_WIDE_PP,
     thin_pp: float = CHART_SPOKEN_VS_FRESH_DELTA_THIN_PP,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after spoken vs fresh severity lean (display only).
 
     Lean alone hid how far ``spoken% − fresh%`` sits (Mode A missing vs
@@ -1994,7 +1995,8 @@ def chart_price_bars_spoken_vs_fresh_delta(
     · Δ mid`` (warn). Adverse ``align · hot|thin`` + Δ wide warns;
     ``quiet|strong`` stays calm. Refuse bool lean — ``str(True)`` cannot
     unlock Δ after lean never spoke (keep-prior / prune / desk lean refuse
-    peers).
+    peers). Δ keeps one decimal so ``66.7 − 33.3`` cannot print whole
+    ``+33pp``.
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a new entry gate.
@@ -2008,7 +2010,7 @@ def chart_price_bars_spoken_vs_fresh_delta(
     fresh = _chart_share(fresh_share_pct)
     if spoken is None or fresh is None:
         return None, "", "", False
-    raw = int(round(spoken - fresh))
+    raw = _chart_tenth_pp(spoken - fresh)
     abs_delta = abs(raw)
     delta_sev = ""
     if abs_delta >= wide_pp:
@@ -2025,7 +2027,7 @@ def chart_price_bars_spoken_vs_fresh_delta(
 
 
 def chart_price_bars_spoken_vs_fresh_delta_lead(
-    delta_pp: int | None,
+    delta_pp: float | int | None,
     delta_severity: str,
     *,
     lean_vs_delta: str = "",
@@ -2510,8 +2512,10 @@ def chart_price_bars_glance(
     P%`` so spoken% ≠ silent empty fresh peers (Screener junk vs ok / Yahoo
     claim-drop vs kept). When vs-fresh already spoke and both spoken + fresh
     counts are >0, also speak ``lead spoken|fresh · N%`` or
-    ``spoken/fresh tied`` so absolute sides ≠ silent book ownership. After a
-    strict spoken/fresh lead, also speak ``sf size · N×`` + named
+    ``spoken/fresh tied`` so absolute sides ≠ silent book ownership.
+    Spoken/fresh lead keeps one decimal so ``2/3`` cannot print whole
+    ``67%``. After a strict spoken/fresh lead, also speak ``sf size · N×``
+    + named
     ``sf size sides · spoken|fresh N · fresh|spoken M`` (louder first; ``sf``
     prefix keeps aging/stale ``lead size`` unambiguous) so name/% ≠ magnitude.
     When spoken + fresh share severity bands already spoke, also speak
@@ -2520,8 +2524,10 @@ def chart_price_bars_glance(
     / short-refuse lean parity). When lean already spoke, also speak
     ``Δ wide|thin · ±Npp`` + ``lean vs Δ align · wide|thin`` /
     ``clash · lean · Δ mid`` so lean alone does not hide spoken%−fresh%
-    spread (Mode A / short-refuse share Δ). When lean vs Δ already spoke
-    with a non-zero wide|thin Δ, also speak ``Δ lead · spoken|fresh`` so
+    spread (Mode A / short-refuse share Δ). Spoken/fresh Δ keeps one
+    decimal so ``66.7 − 33.3`` cannot print whole ``+33pp``. When lean vs Δ
+    already spoke with a non-zero wide|thin Δ, also speak
+    ``Δ lead · spoken|fresh`` so
     signed ±pp alone does not hide which Charts sleeve owns the spread
     (Mode A / short-refuse / Screener / opportunity Δ lead). When Δ lead
     already spoke and quieter% > 0, also speak ``Δ lead size · N×`` +
@@ -2969,8 +2975,9 @@ def chart_price_bars_glance(
     if sf_lean_bit:
         lean_parts.append(sf_lean_bit)
     if sf_delta_sev and sf_delta_pp is not None:
-        signed = f"+{sf_delta_pp}" if sf_delta_pp > 0 else f"{sf_delta_pp}"
-        lean_parts.append(f"Δ {sf_delta_sev} · {signed}pp")
+        lean_parts.append(
+            f"Δ {sf_delta_sev} · {_chart_signed_pp_print(sf_delta_pp)}pp"
+        )
     if sf_lean_vs_delta:
         lean_parts.append(f"lean vs Δ {sf_lean_vs_delta}")
     if sf_delta_lead:

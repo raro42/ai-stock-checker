@@ -2112,9 +2112,11 @@ def test_chart_price_bars_glance_share_after_spoken():
     assert hot["vs_fresh_severity"] == "thin"
     assert "vs 1 fresh · thin · 33.3%" in hot["bit"]
     assert "vs 1 fresh · thin · 33.3%" in hot["lean"]
-    assert hot["spoken_vs_fresh_lead"] == "lead spoken · 67%"
+    assert hot["spoken_vs_fresh_lead"] == "lead spoken · 66.7%"
     assert hot["spoken_vs_fresh_lead_name"] == "spoken"
-    assert "lead spoken · 67%" in hot["bit"]
+    assert hot["spoken_vs_fresh_lead_share_pct"] == 66.7
+    assert "lead spoken · 66.7%" in hot["bit"]
+    assert "lead spoken · 67%" not in hot["bit"]
     assert hot["bit"].index("vs 1 fresh") < hot["bit"].index("lead spoken")
     assert hot["spoken_vs_fresh_lead_size"] == 2.0
     assert hot["spoken_vs_fresh_lead_size_louder"] == 2
@@ -2130,12 +2132,13 @@ def test_chart_price_bars_glance_share_after_spoken():
     assert hot["bit"].index("sf size") < hot["bit"].index(
         "spoken vs fresh align"
     )
-    # spoken 66.7 − fresh 33.3 → +33pp wide; adverse hot|thin + wide warns
-    assert hot["spoken_vs_fresh_delta_pp"] == 33
+    # spoken 66.7 − fresh 33.3 → +33.4pp wide; adverse hot|thin + wide warns
+    assert hot["spoken_vs_fresh_delta_pp"] == 33.4
     assert hot["spoken_vs_fresh_delta_severity"] == "wide"
     assert hot["spoken_vs_fresh_lean_vs_delta"] == "align · wide"
     assert hot["spoken_vs_fresh_lean_vs_delta_warn"] is True
-    assert "Δ wide · +33pp" in hot["bit"]
+    assert "Δ wide · +33.4pp" in hot["bit"]
+    assert "Δ wide · +33pp" not in hot["bit"]
     assert "lean vs Δ align · wide" in hot["bit"]
     assert hot["bit"].index("spoken vs fresh align") < hot["bit"].index(
         "Δ wide"
@@ -2607,7 +2610,7 @@ def test_chart_price_bars_glance_share_after_spoken():
         66.7,
         33.3,
         lean_bit="spoken vs fresh align · hot|thin",
-    ) == (33, "wide", "align · wide", True)
+    ) == (33.4, "wide", "align · wide", True)
     assert chart_price_bars_spoken_vs_fresh_delta(
         20.0,
         80.0,
@@ -2744,8 +2747,10 @@ def test_chart_price_bars_glance_share_after_spoken():
         "thin",
     )
     assert chart_price_bars_vs_fresh(0, 2, 2) == ("", None, None, "")
-    assert chart_price_bars_spoken_vs_fresh_lead(2, 1)[0] == "lead spoken · 67%"
-    assert chart_price_bars_spoken_vs_fresh_lead(1, 2)[0] == "lead fresh · 67%"
+    assert chart_price_bars_spoken_vs_fresh_lead(2, 1)[0] == "lead spoken · 66.7%"
+    assert chart_price_bars_spoken_vs_fresh_lead(1, 2)[0] == "lead fresh · 66.7%"
+    assert chart_price_bars_spoken_vs_fresh_lead(2, 1)[2] == 66.7
+    assert "67%" not in chart_price_bars_spoken_vs_fresh_lead(2, 1)[0]
     assert chart_price_bars_spoken_vs_fresh_sample_gap(1, 1) == (
         "spoken/fresh tied"
     )
