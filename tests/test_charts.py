@@ -4272,6 +4272,60 @@ def test_chart_bars_prune_bit_and_glance_attach():
     assert with_keep["prune_protect_vs_removed_delta_lead"] == ""
 
 
+def test_chart_bars_prune_shares_keep_live_tenth() -> None:
+    """2/3 must print 66.7%, not whole 67%."""
+    from openbb_backend.charts import (
+        attach_chart_bars_prune_to_glance,
+        chart_bars_prune_bit,
+        chart_bars_prune_protect_share,
+        chart_bars_prune_protect_vs_removed_delta,
+        chart_bars_prune_removed_share,
+        chart_price_bars_glance,
+    )
+
+    bit, warn = chart_bars_prune_bit(2, 1, 3)
+    assert warn is True  # protected empty-live still warns
+    assert "protect · 33.3%" in bit
+    assert "removed hot · 66.7%" in bit
+    assert "33%" not in bit.replace("33.3%", "")
+    assert "67%" not in bit.replace("66.7%", "")
+    share = chart_bars_prune_protect_share(2, 1, 3)
+    assert share[2] == 33.3
+    rem = chart_bars_prune_removed_share(2, 1, 3)
+    assert rem[2] == 66.7
+    glance = attach_chart_bars_prune_to_glance(
+        chart_price_bars_glance([]),
+        {"removed": 2, "protected": 1, "candidates": 3},
+    )
+    assert glance["prune_protect_share_pct"] == 33.3
+    assert glance["prune_removed_share_pct"] == 66.7
+    assert glance["prune_protect_vs_removed_delta_pp"] == -33.4
+    assert "Δ wide · -33.4pp" in glance["lean"]
+    assert "Δ lead size sides · removed 66.7% · protect 33.3%" in glance["lean"]
+    assert "67%" not in glance["lean"].replace("66.7%", "")
+    pp, sev, lvd, _warn = chart_bars_prune_protect_vs_removed_delta(
+        33.3,
+        66.7,
+        lean_bit="protect vs removed clash · protect ok · removed hot",
+    )
+    assert (pp, sev, lvd) == (-33.4, "wide", "align · wide")
+
+
+def test_chart_bars_prune_shares_keep_tiny_nonzero() -> None:
+    """A real 1/5000 protect share must not print quiet · 0%."""
+    from openbb_backend.charts import (
+        chart_bars_prune_bit,
+        chart_bars_prune_protect_share,
+    )
+
+    share = chart_bars_prune_protect_share(4999, 1, 5000)
+    assert share[0] == "protect quiet · 0.02%"
+    assert share[2] == 0.02
+    bit, _warn = chart_bars_prune_bit(4999, 1, 5000)
+    assert "protect quiet · 0.02%" in bit
+    assert "quiet · 0%" not in bit
+
+
 def test_chart_bars_prune_stamp_legacy_quiet(tmp_path: Path):
     """Legacy bare-epoch stamp must not invent prune counts on glance."""
     from openbb_backend.charts import (

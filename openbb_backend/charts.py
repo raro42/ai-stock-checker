@@ -1384,7 +1384,8 @@ def chart_bars_prune_protect_share(
         cand = rem + prot
     if rem <= 0 or prot <= 0 or cand <= 0:
         return "", False, None, ""
-    pct = 100.0 * float(prot) / float(cand)
+    pct = _chart_share_pct(prot, cand)
+    shown = _chart_share_print(pct)
     try:
         hot_floor = float(hot_pct)
     except (TypeError, ValueError):
@@ -1394,10 +1395,10 @@ def chart_bars_prune_protect_share(
     except (TypeError, ValueError):
         quiet_ceil = float(CHART_BARS_PRUNE_PROTECT_SHARE_QUIET_PCT)
     if pct >= hot_floor:
-        return f"protect hot · {pct:.0f}%", True, pct, "hot"
+        return f"protect hot · {shown}", True, pct, "hot"
     if pct <= quiet_ceil:
-        return f"protect quiet · {pct:.0f}%", False, pct, "quiet"
-    return f"protect · {pct:.0f}%", False, pct, ""
+        return f"protect quiet · {shown}", False, pct, "quiet"
+    return f"protect · {shown}", False, pct, ""
 
 
 def chart_bars_prune_removed_share(
@@ -1424,7 +1425,8 @@ def chart_bars_prune_removed_share(
         cand = rem + prot
     if rem <= 0 or prot <= 0 or cand <= 0:
         return "", False, None, ""
-    pct = 100.0 * float(rem) / float(cand)
+    pct = _chart_share_pct(rem, cand)
+    shown = _chart_share_print(pct)
     try:
         hot_floor = float(hot_pct)
     except (TypeError, ValueError):
@@ -1434,10 +1436,10 @@ def chart_bars_prune_removed_share(
     except (TypeError, ValueError):
         quiet_ceil = float(CHART_BARS_PRUNE_PROTECT_SHARE_QUIET_PCT)
     if pct >= hot_floor:
-        return f"removed hot · {pct:.0f}%", False, pct, "hot"
+        return f"removed hot · {shown}", False, pct, "hot"
     if pct <= quiet_ceil:
-        return f"removed quiet · {pct:.0f}%", True, pct, "quiet"
-    return f"removed · {pct:.0f}%", False, pct, ""
+        return f"removed quiet · {shown}", True, pct, "quiet"
+    return f"removed · {shown}", False, pct, ""
 
 
 def chart_bars_prune_protect_vs_removed_lean(
@@ -1491,7 +1493,7 @@ def chart_bars_prune_protect_vs_removed_delta(
     lean_bit: str = "",
     wide_pp: float = CHART_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_WIDE_PP,
     thin_pp: float = CHART_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_THIN_PP,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after prune protect vs removed severity lean (display only).
 
     Lean alone hid how far ``protect% − removed%`` sits (Mode A missing vs
@@ -1502,7 +1504,8 @@ def chart_bars_prune_protect_vs_removed_delta(
     ``align · hot|quiet`` + Δ wide warns; ``quiet|hot`` stays calm.
     Refuse bool — ``True→1pp`` cannot invent Δ; bool ``lean_bit`` cannot
     invent Δ via ``str(True)`` after lean never spoke (min-hold lean
-    refuse peer). Returns
+    refuse peer). Δ keeps one decimal so ``33.3 − 66.7`` cannot print
+    whole ``-33pp``. Returns
     ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a new entry gate.
     """
@@ -1523,7 +1526,7 @@ def chart_bars_prune_protect_vs_removed_delta(
         return None, "", "", False
     if prot != prot or rem != rem:  # NaN
         return None, "", "", False
-    raw = int(round(prot - rem))
+    raw = _chart_tenth_pp(prot - rem)
     abs_delta = abs(raw)
     delta_sev = ""
     if abs_delta >= wide_pp:
@@ -1765,8 +1768,9 @@ def attach_chart_bars_prune_to_glance(
     if lean_bit:
         fold_parts = [lean_bit]
         if delta_sev and delta_pp is not None:
-            sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
-            fold_parts.append(f"Δ {delta_sev} · {sign}pp")
+            fold_parts.append(
+                f"Δ {delta_sev} · {_chart_signed_pp_print(delta_pp)}pp"
+            )
             if lean_vs_delta:
                 fold_parts.append(f"lean vs Δ {lean_vs_delta}")
             if delta_lead:
@@ -1781,8 +1785,8 @@ def attach_chart_bars_prune_to_glance(
                 d_other = "removed" if delta_lead == "protect" else "protect"
                 fold_parts.append(
                     f"Δ lead size sides · {delta_lead} "
-                    f"{delta_lead_louder:.0f}% · {d_other} "
-                    f"{delta_lead_quieter:.0f}%"
+                    f"{_chart_share_print(delta_lead_louder)} · {d_other} "
+                    f"{_chart_share_print(delta_lead_quieter)}"
                 )
         elif lean_vs_delta:
             fold_parts.append(f"lean vs Δ {lean_vs_delta}")

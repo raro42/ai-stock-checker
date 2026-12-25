@@ -742,15 +742,15 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
     )
     assert re.experiment_bars_prune_bit(0, 0) is None
     assert re.experiment_bars_prune_bit(True, False) is None
-    # Both sleeves → protect mid + removed hot + lean clash + Δ (1/3≈33% · 2/3≈67%).
+    # Both sleeves → protect mid + removed hot + lean clash + Δ (1/3=33.3% · 2/3=66.7%).
     assert (
         re.experiment_bars_prune_bit(2, 1, 3)
-        == "experiment bars prune · 2 removed · 1 protected · protect · 33%"
-        " · removed hot · 67%"
+        == "experiment bars prune · 2 removed · 1 protected · protect · 33.3%"
+        " · removed hot · 66.7%"
         " · protect vs removed clash · protect ok · removed hot"
-        " · Δ wide · -33pp · lean vs Δ align · wide"
+        " · Δ wide · -33.4pp · lean vs Δ align · wide"
         " · Δ lead · removed · Δ lead size · 2×"
-        " · Δ lead size sides · removed 67% · protect 33%"
+        " · Δ lead size sides · removed 66.7% · protect 33.3%"
     )
     # Hot protect + hot removed (1/2=50% each) → lean clash + Δ thin 0pp.
     assert (
@@ -881,17 +881,20 @@ def test_cleanup_old_experiment_bars_protects_empty_live(tmp_path):
         80, 20, delta_lead=""
     ) == (None, None, None)
     # Absolute-only path (no candidates) still speaks counts; share uses rem+prot.
-    # 33.3−66.7 → −33pp wide; clash lean stays calm on wide (adverse is hot|quiet only).
-    # Δ lead size · 2× (67÷33); named sides louder first.
+    # 33.3−66.7 → −33.4pp wide; clash lean stays calm on wide (adverse is hot|quiet only).
+    # Δ lead size · 2× (66.7÷33.3); named sides louder first.
     assert (
         re.experiment_bars_prune_bit(2, 1)
-        == "experiment bars prune · 2 removed · 1 protected · protect · 33%"
-        " · removed hot · 67%"
+        == "experiment bars prune · 2 removed · 1 protected · protect · 33.3%"
+        " · removed hot · 66.7%"
         " · protect vs removed clash · protect ok · removed hot"
-        " · Δ wide · -33pp · lean vs Δ align · wide"
+        " · Δ wide · -33.4pp · lean vs Δ align · wide"
         " · Δ lead · removed · Δ lead size · 2×"
-        " · Δ lead size sides · removed 67% · protect 33%"
+        " · Δ lead size sides · removed 66.7% · protect 33.3%"
     )
+    tiny = re.experiment_bars_prune_protect_share(4999, 1, 5000)
+    assert tiny[0] == "protect quiet · 0.02%"
+    assert tiny[2] == 0.02
 
 
 def test_maybe_cleanup_old_experiment_bars_throttles(tmp_path):

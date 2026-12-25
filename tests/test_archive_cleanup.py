@@ -156,6 +156,39 @@ def test_archive_prune_bit_and_shares():
     ) == (None, None, None)
 
 
+def test_archive_prune_shares_keep_live_tenth() -> None:
+    """2/3 must print 66.7%, not whole 67%."""
+    bit = archive_prune_bit(2, 1, 3)
+    assert bit is not None
+    assert "protect · 33.3%" in bit
+    assert "removed hot · 66.7%" in bit
+    assert "33%" not in bit.replace("33.3%", "")
+    assert "67%" not in bit.replace("66.7%", "")
+    assert "Δ wide · -33.4pp" in bit
+    assert "Δ lead size sides · removed 66.7% · protect 33.3%" in bit
+    share = archive_prune_protect_share(2, 1, 3)
+    assert share[2] == 33.3
+    rem = archive_prune_removed_share(2, 1, 3)
+    assert rem[2] == 66.7
+    pp, sev, lvd, warn = archive_prune_protect_vs_removed_delta(
+        33.3,
+        66.7,
+        lean_bit="protect vs removed clash · protect ok · removed hot",
+    )
+    assert (pp, sev, lvd, warn) == (-33.4, "wide", "align · wide", False)
+
+
+def test_archive_prune_shares_keep_tiny_nonzero() -> None:
+    """A real 1/5000 protect share must not print quiet · 0%."""
+    share = archive_prune_protect_share(4999, 1, 5000)
+    assert share[0] == "protect quiet · 0.02%"
+    assert share[2] == 0.02
+    bit = archive_prune_bit(4999, 1, 5000)
+    assert bit is not None
+    assert "protect quiet · 0.02%" in bit
+    assert "quiet · 0%" not in bit
+
+
 def test_cleanup_old_archives(tmp_path: Path):
     scanner = MarketScanner.__new__(MarketScanner)
     archive = tmp_path / "archive"

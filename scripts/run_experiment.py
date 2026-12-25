@@ -429,6 +429,44 @@ def cleanup_old_experiment_bars(
     return out
 
 
+def _experiment_share_pct(part: int, whole: int) -> float:
+    """Count÷total share — one decimal unless a tiny nonzero would print ``0``."""
+    raw = 100.0 * float(part) / float(whole)
+    if raw == 0.0:
+        return 0.0
+    tenths = round(raw, 1)
+    if tenths == 0.0:
+        return raw
+    return tenths
+
+
+def _experiment_share_print(share: float) -> str:
+    """Share print — tenths so ``2/3`` cannot print whole ``67%``."""
+    from stock_checker.risk_halts import format_pp
+
+    return f"{format_pp(float(share))}%"
+
+
+def _experiment_tenth_pp(value: float) -> float:
+    """Keep one decimal on a pp gap unless a tiny nonzero would print ``0``."""
+    if value == 0.0:
+        return 0.0
+    tenths = round(value, 1)
+    if tenths == 0.0:
+        return value
+    return tenths
+
+
+def _experiment_signed_pp_print(delta: float) -> str:
+    """Signed pp print — tenths so ``-33.4`` cannot print whole ``-33``."""
+    from stock_checker.risk_halts import format_pp
+
+    shown = format_pp(float(delta))
+    if float(delta) > 0:
+        return f"+{shown}"
+    return shown
+
+
 def experiment_bars_prune_protect_share(
     removed: object = 0,
     protected: object = 0,
@@ -456,7 +494,8 @@ def experiment_bars_prune_protect_share(
         cand_n = rem_n + prot_n
     if rem_n <= 0 or prot_n <= 0 or cand_n <= 0:
         return "", False, None, ""
-    pct = 100.0 * float(prot_n) / float(cand_n)
+    pct = _experiment_share_pct(prot_n, cand_n)
+    shown = _experiment_share_print(pct)
     try:
         hot_floor = float(hot_pct)
     except (TypeError, ValueError):
@@ -466,10 +505,10 @@ def experiment_bars_prune_protect_share(
     except (TypeError, ValueError):
         quiet_ceil = float(EXPERIMENT_BARS_PRUNE_PROTECT_SHARE_QUIET_PCT)
     if pct >= hot_floor:
-        return f"protect hot · {pct:.0f}%", True, pct, "hot"
+        return f"protect hot · {shown}", True, pct, "hot"
     if pct <= quiet_ceil:
-        return f"protect quiet · {pct:.0f}%", False, pct, "quiet"
-    return f"protect · {pct:.0f}%", False, pct, ""
+        return f"protect quiet · {shown}", False, pct, "quiet"
+    return f"protect · {shown}", False, pct, ""
 
 
 def experiment_bars_prune_removed_share(
@@ -500,7 +539,8 @@ def experiment_bars_prune_removed_share(
         cand_n = rem_n + prot_n
     if rem_n <= 0 or prot_n <= 0 or cand_n <= 0:
         return "", False, None, ""
-    pct = 100.0 * float(rem_n) / float(cand_n)
+    pct = _experiment_share_pct(rem_n, cand_n)
+    shown = _experiment_share_print(pct)
     try:
         hot_floor = float(hot_pct)
     except (TypeError, ValueError):
@@ -510,10 +550,10 @@ def experiment_bars_prune_removed_share(
     except (TypeError, ValueError):
         quiet_ceil = float(EXPERIMENT_BARS_PRUNE_PROTECT_SHARE_QUIET_PCT)
     if pct >= hot_floor:
-        return f"removed hot · {pct:.0f}%", False, pct, "hot"
+        return f"removed hot · {shown}", False, pct, "hot"
     if pct <= quiet_ceil:
-        return f"removed quiet · {pct:.0f}%", True, pct, "quiet"
-    return f"removed · {pct:.0f}%", False, pct, ""
+        return f"removed quiet · {shown}", True, pct, "quiet"
+    return f"removed · {shown}", False, pct, ""
 
 
 def experiment_bars_prune_protect_vs_removed_lean(
@@ -566,7 +606,7 @@ def experiment_bars_prune_protect_vs_removed_delta(
     lean_bit: str = "",
     wide_pp: float = EXPERIMENT_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_WIDE_PP,
     thin_pp: float = EXPERIMENT_BARS_PRUNE_PROTECT_VS_REMOVED_DELTA_THIN_PP,
-) -> tuple[Optional[int], str, str, bool]:
+) -> tuple[Optional[float], str, str, bool]:
     """Share Δ after prune protect vs removed severity lean (display only).
 
     Lean alone hid ``protect% − removed%`` (Charts/archive prune Δ / Mode A
@@ -575,7 +615,8 @@ def experiment_bars_prune_protect_vs_removed_delta(
     <``thin_pp`` · mid → ``lean vs Δ clash · lean · Δ mid`` (warn).
     Adverse ``align · hot|quiet`` + Δ wide warns; ``quiet|hot`` stays calm.
     Refuse bool lean — ``str(True)`` cannot unlock Δ after lean never spoke
-    (min-hold lean refuse peer). Returns
+    (min-hold lean refuse peer). Δ keeps one decimal so ``33.3 − 66.7``
+    cannot print whole ``-33pp``. Returns
     ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a new entry gate.
     """
@@ -596,7 +637,7 @@ def experiment_bars_prune_protect_vs_removed_delta(
         return None, "", "", False
     if prot != prot or rem != rem:  # NaN
         return None, "", "", False
-    raw = int(round(prot - rem))
+    raw = _experiment_tenth_pp(prot - rem)
     abs_delta = abs(raw)
     delta_sev = ""
     if abs_delta >= wide_pp:
@@ -724,8 +765,9 @@ def experiment_bars_prune_bit(
             )
         )
         if delta_sev and delta_pp is not None:
-            sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
-            parts.append(f"Δ {delta_sev} · {sign}pp")
+            parts.append(
+                f"Δ {delta_sev} · {_experiment_signed_pp_print(delta_pp)}pp"
+            )
             if lean_vs_delta:
                 parts.append(f"lean vs Δ {lean_vs_delta}")
             delta_lead = experiment_bars_prune_protect_vs_removed_delta_lead(
@@ -747,8 +789,9 @@ def experiment_bars_prune_bit(
             ):
                 d_other = "removed" if delta_lead == "protect" else "protect"
                 parts.append(
-                    f"Δ lead size sides · {delta_lead} {louder:.0f}% · "
-                    f"{d_other} {quieter:.0f}%"
+                    f"Δ lead size sides · {delta_lead} "
+                    f"{_experiment_share_print(louder)} · "
+                    f"{d_other} {_experiment_share_print(quieter)}"
                 )
         elif lean_vs_delta:
             parts.append(f"lean vs Δ {lean_vs_delta}")
