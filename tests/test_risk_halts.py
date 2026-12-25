@@ -605,6 +605,30 @@ def test_book_risk_report_refuses_bool_mv_and_mark_pct() -> None:
     )
     assert tenth["largest_pct"] == 9.2
     assert tenth["largest_bit"] == "VWCE.DE €9,297 · 9.2%"
+    assert tenth["cash_pct"] == 90.8
+    assert tenth["cash_bit"] == "€91,438 · 90.8%"
+    assert "· 91%" not in tenth["cash_bit"]
+    live_cash = book_risk_report(
+        cash=61_078.71,
+        equity=100_746.0,
+        max_positions=5,
+        holdings=[
+            {"symbol": "VWCE.DE", "market_value": 9_297.19, "kind": "stock"},
+        ],
+    )
+    assert live_cash["cash_pct"] == 60.6
+    assert live_cash["cash_bit"] == "€61,079 · 60.6%"
+    assert "· 61%" not in live_cash["cash_bit"]
+    tiny_cash = book_risk_report(
+        cash=40.0,
+        equity=100_000.0,
+        max_positions=5,
+        holdings=[
+            {"symbol": "AAPL", "market_value": 99_960.0, "kind": "stock"},
+        ],
+    )
+    assert tiny_cash["cash_bit"] == "€40 · 0.04%"
+    assert "· 0%" not in tiny_cash["cash_bit"]
     assert out["open_positions"] == 3
 
     # All MV unreadable → largest n/a (not empty-book 0% / invent €1).

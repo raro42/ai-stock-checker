@@ -18,7 +18,7 @@ from stock_checker.promote_ab import (
     WINDOW_A_START_UTC,
     summarize_window_trades,
 )
-from stock_checker.risk_halts import format_ascii_signed_pct
+from stock_checker.risk_halts import format_ascii_signed_pct, format_pp
 from stock_checker.technical_indicators import _finite_signed
 from stock_checker.trade_postmortem import closed_rounds
 
@@ -266,7 +266,7 @@ def build_book_learn_summary(
     elif int(buckets["untagged_n"]) > 0:
         parts.append(f"{int(buckets['untagged_n'])} untagged exits")
     if cash_pct is not None:
-        parts.append(f"cash {cash_pct:.0f}%")
+        parts.append(f"cash {format_pp(cash_pct)}%")
     if int(buckets["wins_n"]) or int(buckets["losses_n"]):
         parts.append(f"{int(buckets['wins_n'])}W/{int(buckets['losses_n'])}L")
     line = _clip(" · ".join(parts))
@@ -296,7 +296,7 @@ def build_book_learn_summary(
     )
     if cash_pct is not None:
         lessons.append(
-            f"Cash is {cash_pct:.0f}% of the marked book. Idle cash does not "
+            f"Cash is {format_pp(cash_pct)}% of the marked book. Idle cash does not "
             "track a fully invested listed-fund sleeve."
         )
     if window_a_net is not None:
@@ -410,7 +410,7 @@ def build_laya_ledger_lesson(summary: Mapping[str, Any] | None) -> str:
         bits.append(f"SL {_eur(sl_pnl, signed=True)}")
     cash_pct = summary.get("cash_pct")
     if cash_pct is not None and _finite_signed(cash_pct):
-        bits.append(f"cash {float(cash_pct):.0f}%")
+        bits.append(f"cash {format_pp(float(cash_pct))}%")
     worst = str(summary.get("worst_symbol") or "").strip()
     worst_pnl = _finite_money(summary.get("worst_pnl"))
     if worst and worst_pnl is not None and worst_pnl < 0:
@@ -591,7 +591,7 @@ def build_book_learn_from_open_book(
         glance = dict(glance)
         glance["cash_pct"] = cash_pct
         line = str(glance.get("line") or "")
-        bit = f"cash {cash_pct:.0f}%"
+        bit = f"cash {format_pp(cash_pct)}%"
         if bit not in line and line:
             glance["line"] = _clip(f"{line} · {bit}")
     return glance

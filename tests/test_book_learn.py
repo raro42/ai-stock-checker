@@ -154,6 +154,19 @@ def test_book_learn_cash_idle_and_open_funds() -> None:
     assert s["fund_pnl"] == 158.26
     assert "Open listed funds 1" in s["lessons"]
     assert "cash 61%" in s["laya_lesson"]
+    live = build_book_learn_summary(
+        trades,
+        equity=100_746.0,
+        initial=100_000.0,
+        cash=61_078.71,
+        holdings=[{"symbol": "VWCE.DE", "unrealized": 158.26}],
+    )
+    assert live["cash_pct"] is not None
+    assert abs(float(live["cash_pct"]) - 60.627) < 0.01
+    assert "cash 60.6%" in live["line"]
+    assert "cash 61%" not in live["line"]
+    assert "Cash is 60.6% of the marked book" in live["lessons"]
+    assert "cash 60.6%" in live["laya_lesson"]
 
 
 def test_book_learn_from_open_book_uses_scan_marks() -> None:

@@ -4905,13 +4905,14 @@ def book_risk_report(
         cash_eur = None
         cash_pct = None
     # Overview cash_bit peer — bare % hid idle € on the Book strip
-    # (portfolio AI count≠€ / speak-both-sides). Display only; not a gate.
+    # (portfolio AI count≠€ / speak-both-sides). Share keeps one decimal so a
+    # live 60.6% cannot print 61% beside Conc 9.2%. Display only; not a gate.
     if cash_eur is not None and cash_pct is not None:
-        cash_bit = f"€{cash_eur:,.0f} · {cash_pct:.0f}%"
+        cash_bit = f"€{cash_eur:,.0f} · {format_pp(cash_pct)}%"
     elif cash_eur is not None:
         cash_bit = f"€{cash_eur:,.0f}"
     elif cash_pct is not None:
-        cash_bit = f"{cash_pct:.0f}%"
+        cash_bit = f"{format_pp(cash_pct)}%"
     else:
         cash_bit = ""
 

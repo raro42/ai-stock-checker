@@ -43604,17 +43604,21 @@ def deployed_bit(
     Bare deployed % hid euro exposure after ret €·% (portfolio AI count≠€ /
     speak-both-sides). Cash reuses the same unsigned weight-style bit so
     deployed alone does not hide the idle sleeve. Empty when both unreadable
-    (template speaks ``n/a``). Unsigned weight-style % (not ±). Never invent
-    calm €0 / 0% from unreadable cash. Display only; not a gate.
+    (template speaks ``n/a``). Unsigned weight-style % (not ±). Share keeps
+    one decimal so a live ``60.6%`` cannot print ``61%`` beside Conc ``9.2%``.
+    A tiny nonzero share that would print ``0%`` keeps extra digits. Never
+    invent calm €0 / 0% from unreadable cash. Display only; not a gate.
     """
+    from stock_checker.risk_halts import format_pp
+
     e = _fill_signed(eur)
     p = _fill_signed(pct)
     if e is not None and p is not None:
-        return f"€{e:,.0f} · {p:.0f}%"
+        return f"€{e:,.0f} · {format_pp(p)}%"
     if e is not None:
         return f"€{e:,.0f}"
     if p is not None:
-        return f"{p:.0f}%"
+        return f"{format_pp(p)}%"
     return ""
 
 
