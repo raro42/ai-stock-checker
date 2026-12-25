@@ -19,6 +19,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Breadth crypto avg 24h prints keep extra percent decimals when a nonzero average would otherwise print `±0.0%`. Live Recent days said `2026-12-13 · -0.0%` while the daily pulse already stored `-0.044%`. Exact zero stays `+0.0%`. A missing average stays `n/a`. Not a buy gate.
 - Overview, Ideas, Screener, and scan-log from-high prints keep extra percent decimals when a nonzero gap would otherwise print `±0.0%`. Live Overview said `V · payments · STRONG · -0.0% from high` while the scan report and rec note already named `-0.01%`. Exact zero stays `0.0%`. A bool from-high stays `n/a`. Not a buy gate.
 - Overview crypto leaders plus Ideas, Screener, and scan-log listed-fund sleeves keep extra percent decimals when a nonzero 24h move would otherwise print `±0.0%`. Live Ideas said `4GLD.DE · -0.0% 24h` while the scan report already named `-0.04%`. Exact zero stays `+0.0%`. A bool 24h stays `n/a`. Not a buy gate.
 - Holdings chips, stuck-capital names, and Book sleeve/tenure marks keep extra percent decimals when a nonzero mark would otherwise print `±0.0%`. Live Overview said `ETH-USD €-3 · -0.0%` while last-exit already treated a rounded zero percent as not a win. Exact zero stays `+0.0%`. A bool mark stays unread. Not a buy gate.

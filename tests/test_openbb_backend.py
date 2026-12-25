@@ -1548,6 +1548,72 @@ def test_desk_breakout_from_high_keeps_tiny_nonzero(
         assert "-0.0% from high" not in html
 
 
+def test_desk_breadth_crypto_avg_keeps_tiny_nonzero(
+    tmp_path: Path, monkeypatch
+):
+    """Live Recent days said ``2026-12-13 · -0.0%`` while daily stored ``-0.044%``."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-25T01:00:00Z",
+                "crypto_leaders": [
+                    {
+                        "symbol": "BTC-USD",
+                        "price": 48898.27,
+                        "change_24h": 0.037,
+                        "score": 17,
+                    },
+                    {
+                        "symbol": "ETH-USD",
+                        "price": 3500.0,
+                        "change_24h": 0.037,
+                        "score": 12,
+                    },
+                ],
+                "listed_funds": [],
+                "recommendations": [],
+                "stock_breakouts": [],
+            }
+        )
+    )
+    (tmp_path / "scan_breadth_daily.json").write_text(
+        json.dumps(
+            [
+                {
+                    "day": "2026-12-13",
+                    "scan_time": "2026-12-13T22:59:55Z",
+                    "crypto_n": 2,
+                    "crypto_up": 1,
+                    "crypto_down": 1,
+                    "crypto_avg_chg": -0.04405031193749592,
+                    "crypto_big_movers": 0,
+                    "stock_breakouts_n": 9,
+                    "stock_within_5pct_high": 9,
+                    "stock_scan_n": 98,
+                    "stock_scan_up": 45,
+                    "stock_scan_down": 53,
+                }
+            ]
+        )
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    html = client.get("/desk/breadth").text
+    assert "Crypto avg 24h" in html
+    assert "+0.04%" in html
+    assert "2026-12-13" in html
+    assert "-0.04%" in html
+    assert "-0.0%" not in html
+    assert "+0.0%" not in html
+
+
 def test_desk_opportunities_signed_pct_refuse_invalid(
     tmp_path: Path, monkeypatch
 ):
