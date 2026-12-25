@@ -20,13 +20,34 @@ def test_decision_sample_lead_refuses_bool_buckets() -> None:
     assert sides_n is None
     assert sides_share is None
 
-    # Real counts still speak.
+    # Real counts still speak. 2/3 keeps a tenth so 67% cannot hide 66.7%.
     bit, name, share, *_rest = _decision_sample_lead(
         [("BUY", 2), ("HOLD", 1)]
     )
-    assert bit == "lead BUY · 2 · 67%"
+    assert bit == "lead BUY · 2 · 66.7%"
     assert name == "BUY"
-    assert share == 67
+    assert share == 66.7
+
+
+def test_decision_sample_lead_keeps_live_debate_tenth() -> None:
+    # Live Overview 17 HOLD / 7 BUY of 24 is 70.833…%, not whole 71%.
+    bit, name, share, *_rest = _decision_sample_lead(
+        [("HOLD", 17), ("BUY", 7)]
+    )
+    assert bit == "lead HOLD · 17 · 70.8%"
+    assert name == "HOLD"
+    assert share == 70.8
+
+
+def test_decision_sample_lead_keeps_tiny_nonzero_runner_share() -> None:
+    # 1/2500 would print 0% at one decimal; keep extra digits.
+    bit, _name, share, _m, _g, sides, _sn, _snn, sides_share = (
+        _decision_sample_lead([("HOLD", 2499), ("BUY", 1)])
+    )
+    assert bit == "lead HOLD · 2499 · 100%"
+    assert share == 100.0
+    assert sides == "vs BUY · 1 · 0.04%"
+    assert sides_share == 0.04
 
 
 def test_decision_sample_gap_refuses_bool_total() -> None:

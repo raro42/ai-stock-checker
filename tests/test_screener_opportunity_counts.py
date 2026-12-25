@@ -1216,16 +1216,16 @@ def test_junk_all_slots_speaks_zero_ok():
     assert c["n_junk_crypto"] == 1
     assert c["n_junk_brk"] == 0
     assert c["junk_lists"] == "rec · crypto"
-    # rec=2 · crypto=1 → lead rec · 2 · 67% · ahead thin · +1 · vs crypto · 1 · 33%
-    assert c["junk_list_lead"] == "lead rec · 2 · 67%"
+    # rec=2 · crypto=1 → lead rec · 2 · 66.7% · ahead thin · +1 · vs crypto · 1 · 33.3%
+    assert c["junk_list_lead"] == "lead rec · 2 · 66.7%"
     assert c["junk_list_lead_name"] == "rec"
-    assert c["junk_list_lead_share"] == 67
+    assert c["junk_list_lead_share"] == 66.7
     assert c["junk_list_lead_margin"] == "ahead thin · +1"
     assert c["junk_list_lead_margin_gap"] == 1
-    assert c["junk_list_lead_sides"] == "vs crypto · 1 · 33%"
+    assert c["junk_list_lead_sides"] == "vs crypto · 1 · 33.3%"
     assert c["junk_list_lead_sides_name"] == "crypto"
     assert c["junk_list_lead_sides_n"] == 1
-    assert c["junk_list_lead_sides_share"] == 33
+    assert c["junk_list_lead_sides_share"] == 33.3
     assert c["junk_list_sample_gap"] == ""
     assert c["junk_share_pct"] == 100.0
     assert c["junk_share_severity"] == "hot"
@@ -1252,7 +1252,7 @@ def test_junk_all_slots_speaks_zero_ok():
     assert c["junk_list_lead_vs_lean_warn"] is False
     assert (
         c["weight_core"]
-        == "row slots · 3 junk · hot · 100% · in rec · crypto · lead rec · 2 · 67% · ahead thin · +1 · vs crypto · 1 · 33% · vs 0 ok · thin · 0%"
+        == "row slots · 3 junk · hot · 100% · in rec · crypto · lead rec · 2 · 66.7% · ahead thin · +1 · vs crypto · 1 · 33.3% · vs 0 ok · thin · 0%"
     )
     assert (
         c["weight_lean"]
@@ -1260,7 +1260,7 @@ def test_junk_all_slots_speaks_zero_ok():
     )
     assert (
         c["weight"]
-        == "row slots · 3 junk · hot · 100% · in rec · crypto · lead rec · 2 · 67% · ahead thin · +1 · vs crypto · 1 · 33% · vs 0 ok · thin · 0% · lead/share align · fat · hot · junk vs ok align · hot|thin · Δ wide · +100pp · lean vs Δ align · wide · Δ lead · junk · lead/lean align · both align"
+        == "row slots · 3 junk · hot · 100% · in rec · crypto · lead rec · 2 · 66.7% · ahead thin · +1 · vs crypto · 1 · 33.3% · vs 0 ok · thin · 0% · lead/share align · fat · hot · junk vs ok align · hot|thin · Δ wide · +100pp · lean vs Δ align · wide · Δ lead · junk · lead/lean align · both align"
     )
     assert c["tone"] == "warn"
 
@@ -1399,8 +1399,8 @@ def test_junk_list_lead_vs_share_align_thin_quiet():
     )
     assert c["n_junk"] == 7
     assert c["n_total"] == 40
-    assert c["junk_list_lead"] == "lead rec · 3 · 43%"
-    assert c["junk_list_lead_share"] == 43
+    assert c["junk_list_lead"] == "lead rec · 3 · 42.9%"
+    assert c["junk_list_lead_share"] == 42.9
     assert c["junk_share_severity"] == "quiet"
     assert c["junk_list_lead_vs_share"] == "align · thin · quiet"
     assert c["junk_list_lead_vs_share_warn"] is False
@@ -1451,7 +1451,7 @@ def test_junk_list_lead_vs_lean_both_clash():
     assert c["n_total"] == 7
     assert c["junk_share_severity"] == "hot"
     assert c["ok_share_severity"] == "ok"
-    assert c["junk_list_lead_share"] == 43
+    assert c["junk_list_lead_share"] == 42.9
     assert c["junk_list_lead_vs_share"] == "clash · thin · hot"
     assert c["junk_vs_ok"] == "clash · junk hot · ok ok"
     assert c["junk_list_lead_vs_lean"] == "align · both clash"

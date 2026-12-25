@@ -864,10 +864,10 @@ def test_laya_glance_fail_open_sample_class_lead(
     assert g["fail_reason_class"] == "provider"
     assert "3 fail-open" in g["line"] or g["line"].endswith("…")
     assert g["fail_sample_lead_name"] == "provider"
-    assert g["fail_sample_lead_share"] == 67
+    assert g["fail_sample_lead_share"] == 66.7
     # Compact when newest matches lead (class already on the why bit).
-    assert g["fail_sample_lead"] == "fail lead · 2 · 67%"
-    assert "fail lead · 2 · 67%" in g["line"]
+    assert g["fail_sample_lead"] == "fail lead · 2 · 66.7%"
+    assert "fail lead · 2 · 66.7%" in g["line"]
     assert g["last_vs_fail_sample_lead"] == "fail agree"
     # Tied classes: no strict lead — speak fail tied (not a fake owner).
     (tmp_path / "laya_decisions.json").write_text(
@@ -2682,23 +2682,23 @@ def test_laya_glance_sample_lead(monkeypatch, tmp_path: Path) -> None:
     assert "n=1" in thin["line"]
     assert "lead " not in thin["line"]
 
-    # Strict reject lead · 2 · 67% + ahead thin · +1 · vs pass · 1 · 33%.
+    # Strict reject lead · 2 · 66.7% + ahead thin · +1 · vs pass · 1 · 33.3%.
     # Newest reject matches tilt — speak agree (silent confirm hid match).
     _write([_row("pass", "AAPL"), _row("reject", "MSFT"), _row("reject", "NVDA")])
     lead = build_laya_glance(tmp_path, now=datetime.now(timezone.utc), scan_interval_sec=900)
-    assert lead["sample_lead"] == "lead reject · 2 · 67%"
+    assert lead["sample_lead"] == "lead reject · 2 · 66.7%"
     assert lead["sample_lead_name"] == "reject"
-    assert lead["sample_lead_share"] == 67
+    assert lead["sample_lead_share"] == 66.7
     assert lead["sample_lead_margin"] == "ahead thin · +1"
     assert lead["sample_lead_margin_gap"] == 1
-    assert lead["sample_lead_sides"] == "vs pass · 1 · 33%"
+    assert lead["sample_lead_sides"] == "vs pass · 1 · 33.3%"
     assert lead["sample_lead_sides_name"] == "pass"
     assert lead["sample_lead_sides_n"] == 1
-    assert lead["sample_lead_sides_share"] == 33
+    assert lead["sample_lead_sides_share"] == 33.3
     assert lead["last_vs_sample_lead"] == "agree"
     assert lead["sample_gap"] == ""
     assert "1p/0h/2r" in lead["line"]
-    assert "lead reject · 2 · 67%" in lead["line"]
+    assert "lead reject · 2 · 66.7%" in lead["line"]
     assert "agree" in lead["line"]
     # Meter before lead so the 96-char clip keeps ownership after counts.
     assert lead["line"].index("1p/0h/2r") < lead["line"].index("lead reject")
@@ -2711,7 +2711,7 @@ def test_laya_glance_sample_lead(monkeypatch, tmp_path: Path) -> None:
     # Newest pass ≠ reject tilt — speak last vs lead (no tone escalate).
     _write([_row("reject", "AAPL"), _row("reject", "MSFT"), _row("pass", "NVDA")])
     clash = build_laya_glance(tmp_path, now=datetime.now(timezone.utc), scan_interval_sec=900)
-    assert clash["sample_lead"] == "lead reject · 2 · 67%"
+    assert clash["sample_lead"] == "lead reject · 2 · 66.7%"
     assert clash["last_vs_sample_lead"] == "last vs lead · pass"
     # Count on lead may clip the runner verb on the 96-char line.
     assert "last vs lead · pa" in clash["line"]

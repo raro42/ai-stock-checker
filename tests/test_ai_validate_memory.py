@@ -2531,20 +2531,20 @@ def test_build_ai_debate_glance_sample_lead(tmp_path: Path) -> None:
     lead = build_ai_debate_glance(
         tmp_path, now=datetime.now(timezone.utc), scan_interval_sec=900
     )
-    assert lead["sample_lead"] == "lead BUY · 2 · 67%"
+    assert lead["sample_lead"] == "lead BUY · 2 · 66.7%"
     assert lead["sample_lead_name"] == "BUY"
-    assert lead["sample_lead_share"] == 67
+    assert lead["sample_lead_share"] == 66.7
     assert lead["sample_lead_margin"] == "ahead thin · +1"
     assert lead["sample_lead_margin_gap"] == 1
-    assert lead["sample_lead_sides"] == "vs HOLD · 1 · 33%"
+    assert lead["sample_lead_sides"] == "vs HOLD · 1 · 33.3%"
     assert lead["sample_lead_sides_name"] == "HOLD"
     assert lead["sample_lead_sides_n"] == 1
-    assert lead["sample_lead_sides_share"] == 33
+    assert lead["sample_lead_sides_share"] == 33.3
     # Newest HOLD ≠ BUY tilt — speak last vs lead (no tone escalate).
     assert lead["last_vs_sample_lead"] == "last vs lead · HOLD"
     assert lead["sample_gap"] == ""
     assert "2 BUY" in lead["line"]
-    assert "lead BUY · 2 · 67%" in lead["line"]
+    assert "lead BUY · 2 · 66.7%" in lead["line"]
     # Count on lead may clip the runner verb on the 96-char line.
     assert "last vs lead · HO" in lead["line"]
     assert lead["line"].index("2 BUY") < lead["line"].index("lead BUY")
@@ -2555,7 +2555,7 @@ def test_build_ai_debate_glance_sample_lead(tmp_path: Path) -> None:
             "ahead thin"
         )
     # Structured fields still hold runner honesty when the line clips.
-    assert lead["sample_lead_sides"] == "vs HOLD · 1 · 33%"
+    assert lead["sample_lead_sides"] == "vs HOLD · 1 · 33.3%"
 
     _write([_row("BUY", "AAPL"), _row("BUY", "MSFT")])
     sole = build_ai_debate_glance(

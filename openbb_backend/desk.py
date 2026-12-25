@@ -3713,13 +3713,13 @@ def build_screener_opportunity_counts(
     junk_lists = ""
     junk_list_lead = ""
     junk_list_lead_name = ""
-    junk_list_lead_share: int | None = None
+    junk_list_lead_share: float | None = None
     junk_list_lead_margin = ""
     junk_list_lead_margin_gap: int | None = None
     junk_list_lead_sides = ""
     junk_list_lead_sides_name = ""
     junk_list_lead_sides_n: int | None = None
-    junk_list_lead_sides_share: int | None = None
+    junk_list_lead_sides_share: float | None = None
     junk_list_sample_gap = ""
     junk_list_lead_vs_share = ""
     junk_list_lead_vs_share_warn = False
@@ -37364,7 +37364,7 @@ def laya_fail_sample_class_bits(
     data_dir: Path | str,
     *,
     newest_class: str = "",
-) -> tuple[str, str, int | None, str, str]:
+) -> tuple[str, str, float | None, str, str]:
     """Fail-open ring class lead (display only; xang1234 #674).
 
     Absolute ``N fail-open`` hid *which* why owns the ring. Returns
@@ -37402,7 +37402,7 @@ def laya_fail_sample_class_bits(
     if fo_lead_bit and lead_name:
         # Clip budget: drop repeated class when newest already named it.
         if newest_class and lead_name.casefold() == newest_class.casefold():
-            # ``lead provider · 2 · 67%`` → ``fail lead · 2 · 67%``
+            # ``lead provider · 2 · 66.7%`` → ``fail lead · 2 · 66.7%``
             rest = fo_lead_bit[len(f"lead {lead_name}") :].lstrip(" ·")
             lead_bit = f"fail lead · {rest}" if rest else "fail lead"
         else:
@@ -37656,10 +37656,28 @@ def _decision_vs_conf_bits(decision: str, conf_short: str) -> tuple[str, bool]:
 SAMPLE_LEAD_MARGIN_WIDE = 2
 
 
+def _sample_lead_share_pct(n: int, total: int) -> float:
+    """Count÷total share — one decimal unless a tiny nonzero would print ``0``."""
+    raw = 100.0 * int(n) / int(total)
+    if raw == 0.0:
+        return 0.0
+    tenths = round(raw, 1)
+    if tenths == 0.0:
+        return raw
+    return tenths
+
+
+def _fmt_sample_lead_share_pct(share: float) -> str:
+    """Sample-lead share print — tenths so live ``17/24`` cannot print ``71%``."""
+    from stock_checker.risk_halts import format_pp
+
+    return f"{format_pp(float(share))}%"
+
+
 def _decision_sample_lead(
     buckets: list[tuple[str, int]],
 ) -> tuple[
-    str, str, int | None, str, int | None, str, str, int | None, int | None
+    str, str, float | None, str, int | None, str, str, int | None, float | None
 ]:
     """Strict sample lead + ownership % + margin + runner (display only).
 
@@ -37668,14 +37686,15 @@ def _decision_sample_lead(
     has ≥2 rows, speak ``lead pass · N · P%`` / ``lead BUY · N · P%``
     (row count then share; ties and thin samples use
     ``_decision_sample_gap`` instead of a fake lead). The runner bit
-    already names ``vs HOLD · 1 · 33%``; share alone hid the owner's
+    already names ``vs HOLD · 1 · 33.3%``; share alone hid the owner's
     count (soft-allow gap-symbol lead + portfolio AI count≠share). When a
     runner-up bucket exists, also speak ``ahead wide|thin · +K`` (wide ≥2
     · thin =1; sole-bucket omits). When ahead already spoke and a clear
     #2 exists, also speak ``vs hold · N · P%`` / ``vs HOLD · N · P%``
     (tied runners silent; runner÷decided total — absolute count ≠
     ownership). Ownership % ≠ how far ahead ≠ who is #2. Last-row verb ≠
-    sample tilt. xang1234 multi-meter lead sides share + portfolio AI
+    sample tilt. Share keeps one decimal so live ``17/24`` cannot print
+    whole ``71%``. xang1234 multi-meter lead sides share + portfolio AI
     after sample lead sides. Not a gate.
     """
     empty = ("", "", None, "", None, "", "", None, None)
@@ -37693,13 +37712,14 @@ def _decision_sample_lead(
         return empty
     if len(ranked) > 1 and ranked[1][1] == lead_n:
         return empty
-    share = int(round(100.0 * lead_n / total))
+    share = _sample_lead_share_pct(lead_n, total)
+    share_s = _fmt_sample_lead_share_pct(share)
     margin = ""
     margin_gap: int | None = None
     sides = ""
     sides_name = ""
     sides_n: int | None = None
-    sides_share: int | None = None
+    sides_share: float | None = None
     if len(ranked) > 1:
         runner_n = ranked[1][1]
         if runner_n > 0:
@@ -37713,10 +37733,13 @@ def _decision_sample_lead(
                 if others and sum(1 for _, c in others if c == runner_n) == 1:
                     sides_name = ranked[1][0]
                     sides_n = int(runner_n)
-                    sides_share = int(round(100.0 * sides_n / total))
-                    sides = f"vs {sides_name} · {sides_n} · {sides_share}%"
+                    sides_share = _sample_lead_share_pct(sides_n, total)
+                    sides = (
+                        f"vs {sides_name} · {sides_n} · "
+                        f"{_fmt_sample_lead_share_pct(sides_share)}"
+                    )
     return (
-        f"lead {lead_name} · {lead_n} · {share}%",
+        f"lead {lead_name} · {lead_n} · {share_s}",
         lead_name,
         share,
         margin,
@@ -38014,18 +38037,18 @@ def build_laya_glance(
     decision_vs_conf_warn = False
     sample_lead = ""
     sample_lead_name = ""
-    sample_lead_share: int | None = None
+    sample_lead_share: float | None = None
     sample_lead_margin = ""
     sample_lead_margin_gap: int | None = None
     sample_lead_sides = ""
     sample_lead_sides_name = ""
     sample_lead_sides_n: int | None = None
-    sample_lead_sides_share: int | None = None
+    sample_lead_sides_share: float | None = None
     last_vs_sample_lead = ""
     sample_gap = ""
     fail_sample_lead = ""
     fail_sample_lead_name = ""
-    fail_sample_lead_share: int | None = None
+    fail_sample_lead_share: float | None = None
     fail_sample_gap = ""
     last_vs_fail_sample_lead = ""
     own_sym = str((newest or {}).get("symbol") or "").strip()
