@@ -10171,10 +10171,27 @@ LISTED_FUND_OVERLAP_OTHER_SHARE_STRONG = 75.0
 LISTED_FUND_OVERLAP_OTHER_SHARE_THIN = 50.0
 
 
+def _listed_fund_overlap_share_pct(n: int, total: int) -> float:
+    """Count÷book share — one decimal unless a tiny nonzero would print ``0``."""
+    raw = 100.0 * int(n) / int(total)
+    if raw == 0.0:
+        return 0.0
+    tenths = round(raw, 1)
+    if tenths == 0.0:
+        return raw
+    return tenths
+
+
+def _listed_fund_overlap_share_print(share: float) -> str:
+    """Share print — tenths so ``2/3`` cannot print whole ``67%``."""
+    shown = breadth_share_pct_print(share)
+    return shown if shown is not None else "n/a"
+
+
 def listed_fund_overlap_vs_other_lead(
     n_overlap: int,
     n_other: int,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Strict lead among theme-overlap vs other name counts (display only).
 
     Absolute ``N gold`` beside ``vs M other`` hid which slot owns the book
@@ -10182,7 +10199,8 @@ def listed_fund_overlap_vs_other_lead(
     count≠share + xang1234 multi-meter). Both sides must be >0 and total ≥2;
     strict lead → ``lead overlap · N%`` / ``lead other · N%``; ties /
     sole-side → silent (use ``listed_fund_overlap_vs_other_sample_gap`` for
-    ``overlap/other tied``). Not a new entry gate.
+    ``overlap/other tied``). Share keeps one decimal so ``2/3`` cannot
+    print whole ``67%``. Not a new entry gate.
     """
     # tradermonty #700/#655/#812: refuse bool — int(True)→1 invents lead.
     overlap = _sample_count(n_overlap)
@@ -10194,8 +10212,8 @@ def listed_fund_overlap_vs_other_lead(
         name, n = "overlap", overlap
     else:
         name, n = "other", other
-    share = int(round(100.0 * n / total))
-    return f"lead {name} · {share}%", name, share
+    share = _listed_fund_overlap_share_pct(n, total)
+    return f"lead {name} · {_listed_fund_overlap_share_print(share)}", name, share
 
 
 def listed_fund_overlap_vs_other_sample_gap(
@@ -10441,7 +10459,8 @@ def build_listed_fund_overlap_glance(
     — portfolio AI speak-both-sides after Conc alone. Theme + share stay
     on the primary strip; vs-other / ownership / Conc sit under a Funds
     lean fold (MonsterDeveloper Charts bars lean parity); ``lean_meta``
-    names spoken stages. Full ``bit`` stays joined for tests. Zero /
+    names spoken stages. Full ``bit`` stays joined for tests. Share
+    keeps one decimal so ``2/3`` cannot print whole ``67%``. Zero /
     sole-theme stays silent. Not a new entry gate.
     """
     from stock_checker.listed_funds import (
@@ -10527,32 +10546,34 @@ def build_listed_fund_overlap_glance(
     other_bit = ""
     vs_other_lead = ""
     vs_other_lead_name = ""
-    vs_other_lead_pct: int | None = None
+    vs_other_lead_pct: float | None = None
     vs_other_sample_gap = ""
     vs_other_own_bit = ""
     vs_conc = ""
     vs_conc_warn = False
     if n_book > 0 and n_overlap > 0:
-        share_pct = round(100.0 * n_overlap / n_book)
+        share_pct = _listed_fund_overlap_share_pct(n_overlap, n_book)
+        share_print = _listed_fund_overlap_share_print(share_pct)
         if share_pct >= LISTED_FUND_OVERLAP_SHARE_HOT:
             share_severity = "hot"
-            share_bit = f"hot · {int(share_pct)}%"
+            share_bit = f"hot · {share_print}"
         elif share_pct <= LISTED_FUND_OVERLAP_SHARE_QUIET:
             share_severity = "quiet"
-            share_bit = f"quiet · {int(share_pct)}%"
+            share_bit = f"quiet · {share_print}"
         else:
-            share_bit = f"{int(share_pct)}%"
+            share_bit = share_print
         core_bits.append(share_bit)
         n_other = max(0, n_book - n_overlap)
-        other_share_pct = round(100.0 * n_other / n_book)
+        other_share_pct = _listed_fund_overlap_share_pct(n_other, n_book)
+        other_print = _listed_fund_overlap_share_print(other_share_pct)
         if other_share_pct >= LISTED_FUND_OVERLAP_OTHER_SHARE_STRONG:
             other_share_severity = "strong"
-            other_bit = f"vs {n_other} other · strong · {int(other_share_pct)}%"
+            other_bit = f"vs {n_other} other · strong · {other_print}"
         elif other_share_pct < LISTED_FUND_OVERLAP_OTHER_SHARE_THIN:
             other_share_severity = "thin"
-            other_bit = f"vs {n_other} other · thin · {int(other_share_pct)}%"
+            other_bit = f"vs {n_other} other · thin · {other_print}"
         else:
-            other_bit = f"vs {n_other} other · {int(other_share_pct)}%"
+            other_bit = f"vs {n_other} other · {other_print}"
         vs_other_lead, vs_other_lead_name, vs_other_lead_pct = (
             listed_fund_overlap_vs_other_lead(n_overlap, n_other)
         )

@@ -69,6 +69,10 @@ def test_listed_fund_overlap_vs_other_lead_helpers() -> None:
     assert name == "other"
     assert pct == 60
     assert listed_fund_overlap_vs_other_sample_gap(2, 3) == ""
+    bit, name, pct = listed_fund_overlap_vs_other_lead(2, 1)
+    assert bit == "lead overlap · 66.7%"
+    assert name == "overlap"
+    assert pct == 66.7
     bit, name, pct = listed_fund_overlap_vs_other_lead(3, 2)
     assert bit == "lead overlap · 60%"
     assert name == "overlap"
@@ -206,6 +210,34 @@ def test_listed_fund_overlap_glance_warn() -> None:
     assert "vs 3 other · 60% · lead other · 60%" in g["bit"]
     assert g["lean_warn"] is True
     assert g["lean_meta"].startswith("warn")
+
+
+def test_listed_fund_overlap_shares_keep_live_tenth() -> None:
+    """2/3 must print 66.7%, not whole 67%."""
+    g = build_listed_fund_overlap_glance(["GLD", "4GLD.DE", "AAPL"])
+    assert g["ready"] is True
+    assert g["n_book"] == 3
+    assert g["n_overlap"] == 2
+    assert g["share_pct"] == 66.7
+    assert g["share_severity"] == "hot"
+    assert "hot · 66.7%" in g["line"]
+    assert "67%" not in g["line"]
+    assert g["other_share_pct"] == 33.3
+    assert "vs 1 other · thin · 33.3%" in g["lean"]
+    assert g["vs_other_lead"] == "lead overlap · 66.7%"
+    assert g["vs_other_lead_pct"] == 66.7
+
+
+def test_listed_fund_overlap_shares_keep_tiny_nonzero() -> None:
+    """A real 2/5000 overlap share must not print quiet · 0%."""
+    book = ["GLD", "4GLD.DE"] + [f"N{i}" for i in range(4998)]
+    g = build_listed_fund_overlap_glance(book)
+    assert g["ready"] is True
+    assert g["n_book"] == 5000
+    assert g["share_pct"] == 0.04
+    assert g["share_severity"] == "quiet"
+    assert "quiet · 0.04%" in g["line"]
+    assert "0%" not in g["line"].replace("0.04%", "")
 
 
 def test_listed_fund_overlap_glance_refuses_bool_name_cap() -> None:

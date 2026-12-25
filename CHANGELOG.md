@@ -19,6 +19,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Listed-fund overlap shares keep one decimal (`hot · 66.7%` / `lead overlap · 66.7%`). A `2/3` book printed whole `67%` while sibling sleeve shares already kept tenths. Exact whole percents stay compact (`40%` / `60%`). A tiny nonzero share that would print `0%` keeps extra digits. Not a buy gate.
 - Crypto ranked-rec why prints a signed 24h (`-0.64% 24h momentum`). Scanner chips already signed the same move while recs stamped a hardcoded plus (`+-0.64%`). Desk and Workspace markdown heal older scan archives from stored `change_24h`. Not a buy gate.
 - Overview hero, Breadth sysline, and Learn vs-start percents keep two decimals (`€744 · +0.74% vs start`). Workspace markdown already printed `+0.74%` while the desk rounded the same book to `+0.7%`. A tiny nonzero move that would print `±0.00%` keeps extra digits. Exact zero stays `+0.00%`. Not a buy gate.
 - Soft-allow lead, runner, and share Δ keep one decimal (`×2 · 66.7%` / `+33.4pp`). Stored `66.7` / `+33.4` already sat beside prints that rounded to whole `67%` / `+33pp`. Short/gap symbol leads and short-vs-gap pair shares use the same tenth. Ops Lead / Runner inventory uses the same print. A tiny nonzero share that would print `0%` keeps extra digits. Exact whole percents stay compact (`75%` / `80%`). Not a buy gate.
