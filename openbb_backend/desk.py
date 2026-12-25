@@ -49307,7 +49307,7 @@ def breadth_keep_prior_severity(n: object) -> str:
 
 def breadth_keep_prior_market_mix(
     row: Mapping[str, Any] | None,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Name stock|crypto ownership of a preserved breadth day (display only).
 
     xang1234 #860 multi-market group rankings / digest profiles: facts name
@@ -49328,16 +49328,18 @@ def breadth_keep_prior_market_mix(
     if total <= 0:
         return "", "", None
     if stock_n > 0 and crypto_n <= 0:
-        return " · stock-only", "stock-only", 100
+        return " · stock-only", "stock-only", 100.0
     if crypto_n > 0 and stock_n <= 0:
-        return " · crypto-only", "crypto-only", 100
+        return " · crypto-only", "crypto-only", 100.0
     if stock_n == crypto_n:
-        return " · stock/crypto tied", "tied", 50
+        return " · stock/crypto tied", "tied", 50.0
     if stock_n > crypto_n:
-        pct = int(round(100.0 * float(stock_n) / float(total)))
-        return f" · stock · {pct}%", "stock", pct
-    pct = int(round(100.0 * float(crypto_n) / float(total)))
-    return f" · crypto · {pct}%", "crypto", pct
+        pct = round(100.0 * float(stock_n) / float(total), 1)
+        shown = breadth_share_pct_print(pct) or f"{pct}%"
+        return f" · stock · {shown}", "stock", pct
+    pct = round(100.0 * float(crypto_n) / float(total), 1)
+    shown = breadth_share_pct_print(pct) or f"{pct}%"
+    return f" · crypto · {shown}", "crypto", pct
 
 
 def breadth_pulse_venue_counts(row: Mapping[str, Any] | None) -> tuple[int, int]:
@@ -49374,7 +49376,7 @@ def _breadth_meta_spoke_venue(meta_bit: object) -> bool:
 
 def breadth_keep_prior_venue_mix(
     row: Mapping[str, Any] | None,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Name US|Xetra ownership of preserved equity breadth names (display).
 
     xang1234 #860 multi-market digest profiles + Charts/Yahoo/opportunities
@@ -49399,16 +49401,18 @@ def breadth_keep_prior_venue_mix(
             return " · venue unknown", "unknown", None
         return "", "", None
     if us_n > 0 and xetra_n <= 0:
-        return " · US-only", "US-only", 100
+        return " · US-only", "US-only", 100.0
     if xetra_n > 0 and us_n <= 0:
-        return " · Xetra-only", "Xetra-only", 100
+        return " · Xetra-only", "Xetra-only", 100.0
     if us_n == xetra_n:
-        return " · US/Xetra tied", "tied", 50
+        return " · US/Xetra tied", "tied", 50.0
     if us_n > xetra_n:
-        pct = int(round(100.0 * float(us_n) / float(total)))
-        return f" · US · {pct}%", "US", pct
-    pct = int(round(100.0 * float(xetra_n) / float(total)))
-    return f" · Xetra · {pct}%", "Xetra", pct
+        pct = round(100.0 * float(us_n) / float(total), 1)
+        shown = breadth_share_pct_print(pct) or f"{pct}%"
+        return f" · US · {shown}", "US", pct
+    pct = round(100.0 * float(xetra_n) / float(total), 1)
+    shown = breadth_share_pct_print(pct) or f"{pct}%"
+    return f" · Xetra · {shown}", "Xetra", pct
 
 
 def breadth_keep_prior_bit(row: object) -> str | None:
@@ -49472,6 +49476,34 @@ def scan_list_ratio_pct(part: object, whole: object) -> float | None:
         return None
     m = _breadth_count(part)
     return round(100.0 * m / n, 1)
+
+
+def breadth_share_pct_print(pct: object) -> str | None:
+    """Scan-list share print — one decimal so stored ``83.3`` cannot print ``83``.
+
+    Exact wholes stay compact (``80%``). A tiny nonzero share that would
+    print ``0%`` keeps extra digits. Bool/gap refuse. Display only; not a gate.
+    """
+    from stock_checker.risk_halts import format_pp
+    from stock_checker.technical_indicators import _finite_signed
+
+    if pct is None or isinstance(pct, bool) or not _finite_signed(pct):
+        return None
+    return f"{format_pp(float(pct))}%"
+
+
+def _breadth_share_delta_pp_print(delta: object) -> str | None:
+    """Signed pp delta for spark aria — one decimal so ``+3.3`` cannot print ``+3``."""
+    from stock_checker.risk_halts import format_pp
+    from stock_checker.technical_indicators import _finite_signed
+
+    if delta is None or isinstance(delta, bool) or not _finite_signed(delta):
+        return None
+    value = float(delta)
+    shown = format_pp(value)
+    if value > 0:
+        return f"+{shown}"
+    return shown
 
 
 def crypto_mover_ratio_pct(movers: int, leaders_n: int) -> float | None:
@@ -51351,18 +51383,22 @@ def build_breadth_thrust_summary(
             bits.append(f"alone streak {alone_streak}")
         elif streak >= 2:
             bits.append(f"streak {streak}")
-    if confirm_rate is not None:
+    confirm_print = breadth_share_pct_print(confirm_rate)
+    if confirm_print is not None:
         bits.append(
-            f"confirm {confirm_rate:.0f}% ({confirmed_n}/{thrust_n} thrust)"
+            f"confirm {confirm_print} ({confirmed_n}/{thrust_n} thrust)"
         )
-    if density is not None:
-        bits.append(f"density {density:.0f}% ({thrust_n}/{days} days)")
-    if conf_density is not None:
+    density_print = breadth_share_pct_print(density)
+    if density_print is not None:
+        bits.append(f"density {density_print} ({thrust_n}/{days} days)")
+    conf_density_print = breadth_share_pct_print(conf_density)
+    if conf_density_print is not None:
         bits.append(
-            f"confirmed dens {conf_density:.0f}% ({confirmed_n}/{days})"
+            f"confirmed dens {conf_density_print} ({confirmed_n}/{days})"
         )
-    if alone_density is not None:
-        bits.append(f"alone dens {alone_density:.0f}% ({alone_n}/{days})")
+    alone_density_print = breadth_share_pct_print(alone_density)
+    if alone_density_print is not None:
+        bits.append(f"alone dens {alone_density_print} ({alone_n}/{days})")
     bits.append(
         f"{confirmed_n}/{days} confirmed · {alone_n}/{days} alone · "
         f"{thrust_n}/{days} thrust days "
@@ -51784,16 +51820,21 @@ def build_breadth_tape_summary(
     risk_off_density = tape_label_density_pct(risk_off_n, days)
     mixed_density = tape_label_density_pct(mixed_n, days)
     flip_density = tape_flip_density_pct(flip_n, pair_n)
-    if risk_on_density is not None:
-        bits.append(f"risk-on dens {risk_on_density:.0f}% ({dual_n}/{days})")
-    if split_density is not None:
-        bits.append(f"split dens {split_density:.0f}% ({split_n}/{days})")
-    if risk_off_density is not None:
-        bits.append(f"risk-off dens {risk_off_density:.0f}% ({risk_off_n}/{days})")
-    if mixed_density is not None:
-        bits.append(f"mixed dens {mixed_density:.0f}% ({mixed_n}/{days})")
-    if flip_density is not None:
-        bits.append(f"flip dens {flip_density:.0f}% ({flip_n}/{pair_n})")
+    risk_on_print = breadth_share_pct_print(risk_on_density)
+    if risk_on_print is not None:
+        bits.append(f"risk-on dens {risk_on_print} ({dual_n}/{days})")
+    split_print = breadth_share_pct_print(split_density)
+    if split_print is not None:
+        bits.append(f"split dens {split_print} ({split_n}/{days})")
+    risk_off_print = breadth_share_pct_print(risk_off_density)
+    if risk_off_print is not None:
+        bits.append(f"risk-off dens {risk_off_print} ({risk_off_n}/{days})")
+    mixed_print = breadth_share_pct_print(mixed_density)
+    if mixed_print is not None:
+        bits.append(f"mixed dens {mixed_print} ({mixed_n}/{days})")
+    flip_print = breadth_share_pct_print(flip_density)
+    if flip_print is not None:
+        bits.append(f"flip dens {flip_print} ({flip_n}/{pair_n})")
     bits.append(
         f"{dual_n}/{days} risk-on · {split_n}/{days} split · "
         f"{risk_off_n}/{days} risk-off · {mixed_n}/{days} mixed"
@@ -52769,10 +52810,11 @@ def build_breadth_glance(
     if crypto_n > 0:
         crypto_flat_bit = breadth_ad_flat_bit(crypto_up, crypto_down, crypto_n)
         crypto_flat_sfx = f" · {crypto_flat_bit}" if crypto_flat_bit else ""
-        if crypto_adv_pct is not None:
+        crypto_adv_print = breadth_share_pct_print(crypto_adv_pct)
+        if crypto_adv_print is not None:
             parts.append(
                 f"crypto {crypto_up}/{crypto_down} ({crypto_net:+d}) of {crypto_n}"
-                f"{crypto_flat_sfx} · adv {crypto_adv_pct:.0f}%"
+                f"{crypto_flat_sfx} · adv {crypto_adv_print}"
             )
         else:
             parts.append(
@@ -52781,7 +52823,7 @@ def build_breadth_glance(
             )
         score += crypto_net
     pulse_venue = ""
-    pulse_venue_pct: int | None = None
+    pulse_venue_pct: float | None = None
     venue_sfx = ""
     if stock_n > 0:
         venue_sfx, pulse_venue, pulse_venue_pct = breadth_keep_prior_venue_mix(
@@ -52792,10 +52834,11 @@ def build_breadth_glance(
             venue_sfx = ""
         stock_flat_bit = breadth_ad_flat_bit(stock_up, stock_down, stock_n)
         stock_flat_sfx = f" · {stock_flat_bit}" if stock_flat_bit else ""
-        if advance_pct is not None:
+        advance_print = breadth_share_pct_print(advance_pct)
+        if advance_print is not None:
             parts.append(
                 f"stock {stock_up}/{stock_down} ({stock_net:+d}) of {stock_n}"
-                f"{stock_flat_sfx} · adv {advance_pct:.0f}%{venue_sfx}"
+                f"{stock_flat_sfx} · adv {advance_print}{venue_sfx}"
             )
         else:
             parts.append(
@@ -52817,13 +52860,15 @@ def build_breadth_glance(
     if sleeve_bit:
         parts.append(sleeve_bit)
     if breakouts_n > 0 or near > 0 or near_denom > 0:
-        if near_pct is not None and near_denom > 0:
-            parts.append(f"{near}/{near_denom} near-high ({near_pct:.0f}%)")
+        near_print = breadth_share_pct_print(near_pct)
+        if near_print is not None and near_denom > 0:
+            parts.append(f"{near}/{near_denom} near-high ({near_print})")
         else:
             parts.append(f"{near} near-high")
     if movers > 0:
-        if mover_pct is not None and crypto_n > 0:
-            parts.append(f"{movers} ±4% ({mover_pct:.0f}%)")
+        mover_print = breadth_share_pct_print(mover_pct)
+        if mover_print is not None and crypto_n > 0:
+            parts.append(f"{movers} ±4% ({mover_print})")
         else:
             parts.append(f"{movers} ±4% movers")
     if confirmed and confirmed_streak >= 2:
@@ -52919,33 +52964,42 @@ def build_breadth_glance(
         gap_meta = ""
         gap_warn = False
     # StockBee confirm/density last (before coverage) so days-since stay visible.
-    if confirm_rate is not None and thrust_n > 0:
-        parts.append(f"confirm {confirm_rate:.0f}% ({confirmed_n}/{thrust_n})")
-    if density is not None and hist_days > 0:
-        parts.append(f"density {density:.0f}% ({thrust_n}/{hist_days})")
-    if conf_density is not None and hist_days > 0:
-        parts.append(f"conf dens {conf_density:.0f}% ({confirmed_n}/{hist_days})")
-    if alone_density is not None and hist_days > 0:
-        parts.append(f"alone dens {alone_density:.0f}% ({alone_n}/{hist_days})")
+    confirm_print = breadth_share_pct_print(confirm_rate)
+    if confirm_print is not None and thrust_n > 0:
+        parts.append(f"confirm {confirm_print} ({confirmed_n}/{thrust_n})")
+    density_print = breadth_share_pct_print(density)
+    if density_print is not None and hist_days > 0:
+        parts.append(f"density {density_print} ({thrust_n}/{hist_days})")
+    conf_density_print = breadth_share_pct_print(conf_density)
+    if conf_density_print is not None and hist_days > 0:
+        parts.append(f"conf dens {conf_density_print} ({confirmed_n}/{hist_days})")
+    alone_density_print = breadth_share_pct_print(alone_density)
+    if alone_density_print is not None and hist_days > 0:
+        parts.append(f"alone dens {alone_density_print} ({alone_n}/{hist_days})")
     if dens_days > 0:
-        if risk_on_density is not None:
+        risk_on_print = breadth_share_pct_print(risk_on_density)
+        if risk_on_print is not None:
             parts.append(
-                f"risk-on dens {risk_on_density:.0f}% ({dual_n}/{dens_days})"
+                f"risk-on dens {risk_on_print} ({dual_n}/{dens_days})"
             )
-        if split_density is not None:
+        split_print = breadth_share_pct_print(split_density)
+        if split_print is not None:
             parts.append(
-                f"split dens {split_density:.0f}% ({split_n}/{dens_days})"
+                f"split dens {split_print} ({split_n}/{dens_days})"
             )
-        if risk_off_density is not None:
+        risk_off_print = breadth_share_pct_print(risk_off_density)
+        if risk_off_print is not None:
             parts.append(
-                f"risk-off dens {risk_off_density:.0f}% ({risk_off_n}/{dens_days})"
+                f"risk-off dens {risk_off_print} ({risk_off_n}/{dens_days})"
             )
-        if mixed_density is not None:
+        mixed_print = breadth_share_pct_print(mixed_density)
+        if mixed_print is not None:
             parts.append(
-                f"mixed dens {mixed_density:.0f}% ({mixed_n}/{dens_days})"
+                f"mixed dens {mixed_print} ({mixed_n}/{dens_days})"
             )
-        if flip_density is not None and pair_n > 0:
-            parts.append(f"flip dens {flip_density:.0f}% ({flip_n}/{pair_n})")
+        flip_print = breadth_share_pct_print(flip_density)
+        if flip_print is not None and pair_n > 0:
+            parts.append(f"flip dens {flip_print} ({flip_n}/{pair_n})")
     if not parts:
         return empty
     # Coverage honesty: verified *scan-list* estimate, never full-universe.
@@ -53229,7 +53283,9 @@ def build_breadth_ratio_spark(
     first_day, last_day = series[0][0], series[-1][0]
     aria = (
         f"{aria_noun} over {n} UTC days from {first_day} to {last_day}. "
-        f"Latest {last_pct:.0f}% ({delta:+.0f} pp vs prior day). Scan-list only."
+        f"Latest {breadth_share_pct_print(last_pct) or 'n/a'} "
+        f"({_breadth_share_delta_pp_print(delta) or 'n/a'} pp vs prior day). "
+        f"Scan-list only."
     )
     lx, ly = coords[-1]
     svg = (
@@ -54155,9 +54211,10 @@ def load_desk_snapshot(
     )
     stock_advance_pct = stock_advance_ratio_pct(stock_scan_up, stock_scan_n)
     if stock_scan_n > 0:
+        stock_adv_print = breadth_share_pct_print(stock_advance_pct)
         adv_bit = (
-            f" · advance {stock_advance_pct:.0f}%"
-            if stock_advance_pct is not None
+            f" · advance {stock_adv_print}"
+            if stock_adv_print is not None
             else ""
         )
         batch_note = (
@@ -54174,8 +54231,9 @@ def load_desk_snapshot(
         )
     else:
         stock_ad_note = "Stock batch A/D awaits next equity scan"
-    if crypto_raw_all and crypto_advance_pct is not None:
-        crypto_adv_bit = f" · crypto advance {crypto_advance_pct:.0f}%"
+    crypto_adv_print = breadth_share_pct_print(crypto_advance_pct)
+    if crypto_raw_all and crypto_adv_print is not None:
+        crypto_adv_bit = f" · crypto advance {crypto_adv_print}"
     else:
         crypto_adv_bit = ""
     tape_label = breadth_tape_label(stock_advance_pct, crypto_advance_pct)

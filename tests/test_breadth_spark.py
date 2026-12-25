@@ -35,6 +35,7 @@ from openbb_backend.desk import (
     breadth_history_gap_vs_adjacent_lean_suffix,
     breadth_keep_prior_bit,
     breadth_keep_prior_market_mix,
+    breadth_share_pct_print,
     breadth_keep_prior_severity,
     breadth_keep_prior_venue_mix,
     breadth_pulse_venue_counts,
@@ -166,7 +167,7 @@ def test_breadth_glance_near_high_uses_priced_batch_not_breakouts():
     )
     assert g["near_high"] == 4
     assert g["near_high_pct"] == 14.8
-    assert "4/27 near-high (15%)" in g["line"]
+    assert "4/27 near-high (14.8%)" in g["line"]
     assert "100%" not in g["line"]
 
 
@@ -174,6 +175,36 @@ def test_stock_advance_ratio_pct():
     assert stock_advance_ratio_pct(4, 5) == 80.0
     assert stock_advance_ratio_pct(0, 5) == 0.0
     assert stock_advance_ratio_pct(2, 0) is None
+
+
+def test_breadth_share_pct_print_keeps_live_tenth() -> None:
+    """Stored 83.3 / 13.3 must not print whole 83 / 13 on the pulse."""
+    assert breadth_share_pct_print(83.3) == "83.3%"
+    assert breadth_share_pct_print(13.3) == "13.3%"
+    assert breadth_share_pct_print(80.0) == "80%"
+    assert breadth_share_pct_print(0.0) == "0%"
+    assert breadth_share_pct_print(0.04) == "0.04%"
+    assert breadth_share_pct_print(True) is None
+    assert breadth_share_pct_print(None) is None
+    g = build_breadth_glance(
+        {
+            "crypto_n": 2,
+            "crypto_up": 2,
+            "crypto_down": 0,
+            "stock_scan_n": 30,
+            "stock_scan_up": 25,
+            "stock_scan_down": 5,
+            "stock_scan_us": 25,
+            "stock_scan_xetra": 5,
+            "stock_scan_near_high": 4,
+        }
+    )
+    assert g["stock_advance_pct"] == 83.3
+    assert g["near_high_pct"] == 13.3
+    assert "adv 83.3%" in g["line"]
+    assert "4/30 near-high (13.3%)" in g["line"]
+    assert "adv 83%" not in g["line"]
+    assert "near-high (13%)" not in g["line"]
 
 
 def test_crypto_advance_ratio_pct():
@@ -2655,8 +2686,8 @@ def test_breadth_tape_summary_label_densities():
     assert on_heavy["mixed_density_pct"] == tape_label_density_pct(1, 3)
     assert on_heavy["split_density_pct"] == 0.0
     assert on_heavy["risk_off_density_pct"] == 0.0
-    assert "risk-on dens 67% (2/3)" in on_heavy["line"]
-    assert "mixed dens 33% (1/3)" in on_heavy["line"]
+    assert "risk-on dens 66.7% (2/3)" in on_heavy["line"]
+    assert "mixed dens 33.3% (1/3)" in on_heavy["line"]
 
 
 def test_breadth_thrust_summary_counts_and_latest():
@@ -2686,9 +2717,9 @@ def test_breadth_thrust_summary_counts_and_latest():
     assert s["tone"] == "flat"
     assert "thrust alone (not risk-on)" in s["line"]
     assert "confirm 0% (0/2 thrust)" in s["line"]
-    assert "density 67% (2/3 days)" in s["line"]
+    assert "density 66.7% (2/3 days)" in s["line"]
     assert "confirmed dens 0% (0/3)" in s["line"]
-    assert "alone dens 67% (2/3)" in s["line"]
+    assert "alone dens 66.7% (2/3)" in s["line"]
     assert "0/3 confirmed" in s["line"]
     assert "2/3 alone" in s["line"]
     assert "2/3 thrust days" in s["line"]
@@ -2720,8 +2751,8 @@ def test_breadth_thrust_summary_mixed_confirm_rate():
     assert s["confirm_rate_pct"] is not None
     assert s["confirmed_density_pct"] == confirmed_density_pct(1, 3)
     assert s["alone_density_pct"] == alone_density_pct(1, 3)
-    assert "confirmed dens 33% (1/3)" in s["line"]
-    assert "alone dens 33% (1/3)" in s["line"]
+    assert "confirmed dens 33.3% (1/3)" in s["line"]
+    assert "alone dens 33.3% (1/3)" in s["line"]
 
 def test_breadth_thrust_summary_shows_streak_when_multi_day():
     rows = [
@@ -3065,7 +3096,7 @@ def test_breadth_glance_infers_n_from_up_down():
     assert g["is_tape_split"] is False
     assert g["tape_label"] == "risk-on"
     assert g["tone"] == "up"
-    assert "crypto 2/1 (+1) of 3 · adv 67%" in g["line"]
+    assert "crypto 2/1 (+1) of 3 · adv 66.7%" in g["line"]
     assert "stock 4/1 (+3) of 5 · adv 80%" in g["line"]
     assert "risk-on" in g["line"]
     assert "estimate · not full-universe" in g["line"]
@@ -3194,13 +3225,13 @@ def test_breadth_keep_prior_bit_severity_and_clear():
         "stock_scan_down": 4,
     }
     assert breadth_keep_prior_bit(ok) == (
-        "keep prior · ok · 14 · stock · 71% · US · 70%"
+        "keep prior · ok · 14 · stock · 71.4% · US · 70%"
     )
-    assert breadth_keep_prior_market_mix(ok) == (" · stock · 71%", "stock", 71)
+    assert breadth_keep_prior_market_mix(ok) == (" · stock · 71.4%", "stock", 71.4)
     g = build_breadth_glance(ok)
     assert g["ready"] is True
     assert g["meta_severity"] == "keep_prior"
-    assert "keep prior · ok · 14 · stock · 71% · US · 70%" in g["line"]
+    assert "keep prior · ok · 14 · stock · 71.4% · US · 70%" in g["line"]
     assert g["line"].count("US · 70%") == 1
     assert g["pulse_venue"] == "US"
     assert g["pulse_venue_pct"] == 70
@@ -3316,7 +3347,7 @@ def test_breadth_keep_prior_venue_mix_us_xetra():
         "stock_scan_xetra": 1,
     }
     assert breadth_keep_prior_bit(mixed) == (
-        "keep prior · ok · 6 · stock · 67% · US · 75%"
+        "keep prior · ok · 6 · stock · 66.7% · US · 75%"
     )
     # Crypto-only stay silent on equity venue.
     crypto_only = {

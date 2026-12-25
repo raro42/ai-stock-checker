@@ -1431,6 +1431,20 @@ def test_coerce_desk_signed_pct_refuses_invalid():
     assert _coerce_desk_signed_pct("1.2") is None
 
 
+def test_desk_share_pct_filter_keeps_live_tenth():
+    """Live Breadth stored 83.3 while the pulse printed whole 83%."""
+    fmt = backend.templates.env.filters["share_pct"]
+    assert fmt(83.3) == "83.3%"
+    assert fmt(80.0) == "80%"
+    assert fmt(0.04) == "0.04%"
+    assert fmt(True) == "n/a"
+    assert fmt(None) == "n/a"
+    delta = backend.templates.env.filters["share_delta_pp"]
+    assert delta(3.3) == "+3.3"
+    assert delta(-1.0) == "-1"
+    assert delta(True) == "n/a"
+
+
 def test_desk_signed_pct_filter_keeps_tiny_nonzero():
     """Live 4GLD ``-0.037%`` must not print as a flat ``-0.0%`` 24h."""
     fmt = backend.templates.env.filters["signed_pct"]

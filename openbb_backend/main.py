@@ -300,6 +300,28 @@ def _format_from_high_pct(value: Any) -> str:
 templates.env.filters["from_high_pct"] = _format_from_high_pct
 
 
+def _format_share_pct(value: Any) -> str:
+    """Desk scan-list share — one decimal so stored ``83.3`` cannot print ``83``."""
+    from openbb_backend.desk import breadth_share_pct_print
+
+    shown = breadth_share_pct_print(value)
+    return shown if shown is not None else "n/a"
+
+
+templates.env.filters["share_pct"] = _format_share_pct
+
+
+def _format_share_delta_pp(value: Any) -> str:
+    """Desk scan-list pp delta — one decimal so ``+3.3`` cannot print ``+3``."""
+    from openbb_backend.desk import _breadth_share_delta_pp_print
+
+    shown = _breadth_share_delta_pp_print(value)
+    return shown if shown is not None else "n/a"
+
+
+templates.env.filters["share_delta_pp"] = _format_share_delta_pp
+
+
 def _desk_href(path: str, account_id: str = "") -> str:
     """Jinja: keep Mode A ?account= on footer/glance desk links."""
     from stock_checker.paper_accounts import desk_account_href
