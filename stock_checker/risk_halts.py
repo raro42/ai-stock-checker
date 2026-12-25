@@ -691,6 +691,20 @@ def format_ascii_signed_pct(pct: float) -> str:
     return f"{pct:+.{digits}f}%"
 
 
+def format_vs_start_pct(pct: float) -> str:
+    """Book vs-start percent — two decimals matching markdown ``+.2f``.
+
+    Overview used one decimal, so a live ``+0.74%`` printed ``+0.7%`` beside
+    Workspace ``(+0.74%)``. Extra digits stay when two decimals would print
+    ``0.00`` on a nonzero move.
+    """
+    mag = abs(float(pct))
+    digits = 2
+    while digits < MARK_PCT_MAX_DECIMALS and mag != 0.0 and round(mag, digits) == 0.0:
+        digits += 1
+    return f"{pct:+.{digits}f}%"
+
+
 def format_unsigned_pct(pct: float) -> str:
     """Unsigned percent — one decimal unless a nonzero share would print ``0.0``."""
     digits = mark_pct_decimals(pct)

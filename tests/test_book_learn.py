@@ -82,7 +82,11 @@ def test_book_learn_keeps_tiny_nonzero_vs_start() -> None:
     assert "-0.0%" not in s["line"]
     assert "Marked book is -0.004%" in s["lessons"]
     exact = build_book_learn_summary(trades, equity=100_000.0, initial=100_000.0)
-    assert "+0.0% vs start" in exact["line"]
+    assert "+0.00% vs start" in exact["line"]
+    live = build_book_learn_summary(trades, equity=100_744.15, initial=100_000.0)
+    assert "+0.74% vs start" in live["line"]
+    assert "+0.7% vs start" not in live["line"]
+    assert "Marked book is +0.74%" in live["lessons"]
 
 
 def test_book_learn_fees_and_window_a_warn() -> None:

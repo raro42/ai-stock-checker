@@ -43608,14 +43608,22 @@ def ret_vs_start_bit(
     Absolute equity + %-only hid euro P&L depth vs start (Charts open-book
     €·% / holdings move peer + portfolio AI count≠€ / speak-both-sides).
     Empty when both unreadable (template speaks ``n/a vs start``). Never
-    invent calm ±€0 / ±0%. Display only; not a gate.
+    invent calm ±€0 / ±0%. Percent keeps two decimals so a live ``+0.74%``
+    cannot print ``+0.7%`` beside Workspace markdown. Display only; not a gate.
     """
-    bit = holdings_unrealized_move_bit(
-        {"unrealized": eur, "unrealized_pct": pct}
-    )
-    if bit == "n/a":
+    if holdings_unrealized_move_bit({"unrealized": eur, "unrealized_pct": pct}) == "n/a":
         return ""
-    return f"{bit} vs start"
+    from stock_checker.risk_halts import format_vs_start_pct
+
+    e = _fill_signed(eur)
+    p = _coerce_desk_signed_pct(pct)
+    if e is not None and p is not None:
+        return f"€{e:,.0f} · {format_vs_start_pct(p)} vs start"
+    if e is not None:
+        return f"€{e:,.0f} vs start"
+    if p is not None:
+        return f"{format_vs_start_pct(p)} vs start"
+    return ""
 
 
 def deployed_bit(

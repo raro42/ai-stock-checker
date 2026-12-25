@@ -2354,7 +2354,11 @@ def portfolio_markdown(
             if n_pos > 0 and not any_marked:
                 ret_s = "n/a"
             else:
-                ret_s = f"{((approx_equity / initial) - 1) * 100:+.2f}%"
+                from stock_checker.risk_halts import format_vs_start_pct
+
+                ret_s = format_vs_start_pct(
+                    ((approx_equity / initial) - 1) * 100
+                )
         else:
             ret_s = "n/a"
             initial_s = "n/a"
