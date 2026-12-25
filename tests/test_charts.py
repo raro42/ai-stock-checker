@@ -3185,7 +3185,14 @@ def test_chart_keep_prior_bit_severity_and_glance():
             {"symbol": "SPY", "empty_live_kept": True},
             {"symbol": "VWCE.DE", "empty_live_kept": True},
         ]
-    ) == (" · stock · 67%", "stock", 67)
+    ) == (" · stock · 66.7%", "stock", 66.7)
+    assert "67%" not in chart_keep_prior_market_mix(
+        [
+            {"symbol": "BTC-USD", "empty_live_kept": True},
+            {"symbol": "SPY", "empty_live_kept": True},
+            {"symbol": "VWCE.DE", "empty_live_kept": True},
+        ]
+    )[0]
     # xang1234 #862: blank-symbol stamped panels → market unknown
     # (no silent unlabeled equity bars day).
     assert chart_keep_prior_market_mix(
@@ -3228,7 +3235,14 @@ def test_chart_keep_prior_bit_severity_and_glance():
             {"symbol": "AAPL", "empty_live_kept": True},
             {"symbol": "VWCE.DE", "empty_live_kept": True},
         ]
-    ) == (" · US · 67%", "US", 67)
+    ) == (" · US · 66.7%", "US", 66.7)
+    assert "67%" not in chart_keep_prior_venue_mix(
+        [
+            {"symbol": "SPY", "empty_live_kept": True},
+            {"symbol": "AAPL", "empty_live_kept": True},
+            {"symbol": "VWCE.DE", "empty_live_kept": True},
+        ]
+    )[0]
     assert chart_keep_prior_venue_mix(
         [{"symbol": "BTC-USD", "empty_live_kept": True}]
     ) == ("", "", None)
@@ -3258,6 +3272,13 @@ def test_chart_keep_prior_bit_severity_and_glance():
         True,
     )
     assert chart_keep_prior_book_share(5, 2)[1] == 100
+    assert chart_keep_prior_book_share(2, 3) == (
+        "of book fat · 66.7%",
+        66.7,
+        "fat",
+        True,
+    )
+    assert "67%" not in chart_keep_prior_book_share(2, 3)[0]
 
     assert chart_keep_prior_vs_book_lean("", "thin") == ("", False)
     assert chart_keep_prior_vs_book_lean("cold", "thin") == ("", False)
@@ -3335,6 +3356,10 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert chart_keep_prior_vs_book_delta(
         48, lean_bit="keep vs book align · both ok"
     ) == (-4, "thin", "align · thin", False)
+    # 2/3 keep → +33.4pp, not whole +33pp.
+    assert chart_keep_prior_vs_book_delta(
+        66.7, lean_bit="keep vs book clash · keep ok · book fat"
+    ) == (33.4, "wide", "align · wide", True)
 
     # Δ lead after lean vs Δ align (Yahoo keep↔book peer): signed ±pp ownership.
     assert chart_keep_prior_vs_book_delta_lead(34, "wide") == ""
@@ -3426,6 +3451,10 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert chart_keep_prior_vs_book_delta_lead_size(
         5, delta_lead="rest"
     ) == (19.0, 95, 5)
+    # 2/3 keep → sides 66.7% / 33.3%, not whole 67% / 33%.
+    assert chart_keep_prior_vs_book_delta_lead_size(
+        66.7, delta_lead="keep"
+    ) == (2.0, 66.7, 33.3)
 
     # Fresh-looking last bars still speak keep-prior when stamped.
     # 2/2 kept → of book fat (absolute ok·N hid all-preserved book).
@@ -3524,7 +3553,7 @@ def test_chart_keep_prior_bit_severity_and_glance():
     assert g_xetra["keep_prior_venue"] == "Xetra-only"
     assert g_xetra["keep_prior_venue_pct"] == 100
 
-    # Mixed keep: stock lead · 67% + US/Xetra tied equity before of-book.
+    # Mixed keep: stock lead · 66.7% + US/Xetra tied equity before of-book.
     g_mix_mkt = chart_price_bars_glance(
         [
             {
@@ -3545,10 +3574,11 @@ def test_chart_keep_prior_bit_severity_and_glance():
         ]
     )
     assert g_mix_mkt["keep_prior_bit"] == (
-        "keep prior · ok · 3 · stock · 67% · US/Xetra tied · of book fat · 100%"
+        "keep prior · ok · 3 · stock · 66.7% · US/Xetra tied · of book fat · 100%"
     )
+    assert "67%" not in g_mix_mkt["keep_prior_bit"]
     assert g_mix_mkt["keep_prior_market"] == "stock"
-    assert g_mix_mkt["keep_prior_market_pct"] == 67
+    assert g_mix_mkt["keep_prior_market_pct"] == 66.7
     assert g_mix_mkt["keep_prior_venue"] == "tied"
     assert g_mix_mkt["keep_prior_venue_pct"] == 50
 
