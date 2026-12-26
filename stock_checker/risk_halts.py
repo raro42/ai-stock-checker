@@ -734,6 +734,18 @@ def format_unsigned_euro(amount: float) -> str:
     return f"€{int(round(cents)):,}"
 
 
+def format_signed_euro_ascii(amount: float) -> str:
+    """Signed Overview vs-start euros — ``€-48,500.12`` keeps the ASCII minus.
+
+    Whole euros stay compact (``€-48,500``). Leftover cents cannot round
+    ``720.44`` to ``€720`` beside equity ``€100,720.44``.
+    """
+    unsigned = format_unsigned_euro(amount)
+    if float(amount) < 0.0:
+        return "€-" + unsigned[1:]
+    return unsigned
+
+
 def format_from_high_pct(pct: float) -> str:
     """From-high percent — one decimal unless a nonzero gap would print ``0.0``."""
     return format_unsigned_pct(pct)

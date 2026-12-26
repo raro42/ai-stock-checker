@@ -18,7 +18,11 @@ def test_ret_vs_start_bit_euro_beside_pct() -> None:
     assert ret_vs_start_bit(-48_500.0, -48.5) == "€-48,500 · -48.50% vs start"
     assert ret_vs_start_bit(250.0) == "€250 vs start"
     assert ret_vs_start_bit(None, -3.2) == "-3.20% vs start"
-    assert ret_vs_start_bit(744.15, 0.74415) == "€744 · +0.74% vs start"
+    assert ret_vs_start_bit(744.15, 0.74415) == "€744.15 · +0.74% vs start"
+    assert ret_vs_start_bit(720.44, 0.72044) == "€720.44 · +0.72% vs start"
+    assert "€720 ·" not in ret_vs_start_bit(720.44, 0.72044)
+    assert ret_vs_start_bit(0.35) == "€0.35 vs start"
+    assert ret_vs_start_bit(-48_500.12, -48.50012) == "€-48,500.12 · -48.50% vs start"
     assert ret_vs_start_bit(None, -0.00374) == "-0.004% vs start"
     assert ret_vs_start_bit(None, None) == ""
     assert ret_vs_start_bit(True, True) == ""  # type: ignore[arg-type]
