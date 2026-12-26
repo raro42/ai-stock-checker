@@ -43208,6 +43208,23 @@ def _coerce_fee_burn_line_chars(
     return n
 
 
+def _fmt_fee_burn_unsigned_euro(amount: float) -> str:
+    """Whole euros stay compact; leftover cents cannot round ``98.17`` to ``€98``.
+
+    A real tiny nonzero remainder that would print ``€0`` keeps cents
+    (``€0.35``). Sub-cent leftovers keep extra digits so ``€0.004`` cannot
+    look spent beside extra ``pp`` digits.
+    """
+    value = abs(float(amount))
+    cents = round(value, 2)
+    if cents == 0.0 and value > 0.0:
+        body = f"{value:.6f}".rstrip("0").rstrip(".")
+        return f"€{body}"
+    if abs(cents - round(cents)) > 1e-9:
+        return f"€{cents:,.2f}"
+    return f"€{int(round(cents)):,}"
+
+
 def _clip_fee_burn_line(text: object, n: object = None) -> str:
     """Ellipsis-truncate fee-burn glance line to a safe ceiling."""
     ceiling = _coerce_fee_burn_line_chars(
@@ -43252,8 +43269,10 @@ def build_fee_burn_glance(
     book. Remaining warn room keeps extra ``pp`` digits when one decimal
     would print ``0`` so a live ``€4`` remainder cannot look spent beside
     Day-loss, which already refused a rounded ``0pp left``. Exact
-    remaining ``0pp`` stays ``0``. Exact zero stays off this line
-    (ready=False). Not an entry gate.
+    remaining ``0pp`` stays ``0``. Remaining euros keep cents so live
+    ``€1,901.83 fees`` cannot print remaining ``€98``. Exact whole euros
+    stay compact (``€150``). A tiny nonzero remainder cannot print ``€0``.
+    Exact zero stays off this line (ready=False). Not an entry gate.
     """
     from stock_checker.technical_indicators import _finite_signed
 
@@ -43500,9 +43519,10 @@ def build_fee_burn_glance(
         line = f"{head} · {burn_bit} start{vs_bit} · ≥ {warn_bit}"
     else:
         hr_pp = format_pp(headroom_pp)
+        hr_eur = _fmt_fee_burn_unsigned_euro(headroom_eur)
         line = (
             f"{head} · {burn_bit} start{vs_bit} · "
-            f"warn {warn_bit} · €{headroom_eur:,.0f} · {hr_pp}pp left"
+            f"warn {warn_bit} · {hr_eur} · {hr_pp}pp left"
         )
         if not high:
             line = f"{line} · {status}"

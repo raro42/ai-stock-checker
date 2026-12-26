@@ -19,6 +19,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Overview, Book, Breadth, Ops, and scan-log Fee-burn remaining euros keep cents (`€98.17 · 0.1pp left`). Fees already printed `€1,901.83` while remaining still rounded stored `98.17` to whole `€98`. Exact whole euros stay compact (`€150`). A tiny nonzero remainder cannot print `€0`. Not a buy gate.
 - Window A exit € lead, offset, and size-sign meters keep cents (`A exits € lead sl · −€4,162.13` / `A exits € offset hot · sl −€60.25`). Close meters already kept cents while live stop-loss P&L `-4162.13` still rounded to compact `€4.2k`. Exact whole euros stay compact (`A exits € lead sl · −€200`). Not a buy gate.
 - Window A close euro meters keep cents (`A med · +€181.60` / `A expectancy thin · +€31.92` / `A net expect −€4.90 · fees eat edge` / `A fee take thin · €36.82/close`). Glance fees already kept cents while live median `181.60` still rounded to whole `€182`. Exact whole euros stay compact (`A med · +€12`). A tiny nonzero close cannot print `€0`. Not a buy gate.
 - Window A glance fees and fee-adjusted net keep cents (`€1,178.35 fees · −€156.93 net`). Learn already printed Window A `−€156.93` while the glance still rounded to whole `€1,178` / `−€157`. Exact whole euros stay compact (`€20 fees · +€230 net`). A tiny nonzero fee cannot print `€0`. Fee-drag / fees-ok nets use the same cents. Not a buy gate.

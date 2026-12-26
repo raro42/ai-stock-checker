@@ -110,6 +110,29 @@ def test_fee_burn_glance_keeps_tiny_nonzero_headroom_pp() -> None:
     assert "1.5pp left" in exact["line"]
 
 
+def test_fee_burn_glance_keeps_remaining_cents() -> None:
+    """Live €1,901.83 fees cannot print remaining €98 beside stored 98.17."""
+    live = build_fee_burn_glance(
+        1_901.83,
+        100_000.0,
+        realized_pnl=2_200.03,
+    )
+    assert live["ready"] is True
+    assert live["high"] is False
+    assert live["headroom_eur"] == 98.17
+    assert "€1,901.83 fees" in live["line"]
+    assert "€98.17 ·" in live["line"]
+    assert "€98 ·" not in live["line"]
+    assert "quiet" in live["line"]
+    assert not live["line"].endswith("…")
+    tiny = build_fee_burn_glance(1_999.65, 100_000.0)
+    assert tiny["headroom_eur"] == 0.35
+    assert "€0.35 ·" in tiny["line"]
+    assert "€0 ·" not in tiny["line"]
+    whole = build_fee_burn_glance(50.0, 10_000.0)
+    assert "€150 · 1.5pp left" in whole["line"]
+
+
 def test_fee_burn_glance_quiet() -> None:
     g = build_fee_burn_glance(50.0, 10_000.0)
     assert g["ready"] is True
