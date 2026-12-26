@@ -1628,6 +1628,72 @@ def test_window_a_fee_drag_keeps_live_cents() -> None:
     assert "−€157" not in ready["fee_drag_bit"]
 
 
+def test_window_a_close_euro_meters_keep_live_cents() -> None:
+    """Glance fees already keep cents; median/expectancy cannot round 181.60 to €182."""
+    ready = window_a_sample_readiness(
+        {
+            "trades": 67,
+            "buys": 35,
+            "sells": 32,
+            "fees": 1178.35,
+            "realized_pnl": 1021.42,
+            "net_after_all_fees": -156.93,
+            "wins": 19,
+            "losses": 13,
+            "avg_win": 386.04,
+            "avg_loss": 485.65,
+            "expectancy": 31.92,
+            "median_close_pnl": 181.60,
+            "last_sell": "2026-12-18T16:00:00+00:00",
+        },
+        as_of=date(2026, 12, 20),
+    )
+    assert ready["closes_median"] == 181.6
+    assert ready["closes_median_bit"] == "A med · +€181.60"
+    assert ready["closes_expectancy"] == 31.92
+    assert ready["closes_expectancy_bit"] == "A expectancy thin · +€31.92"
+    assert ready["closes_net_expectancy"] == -4.9
+    assert ready["closes_net_expectancy_bit"] == "A net expect −€4.90 · fees eat edge"
+    assert ready["closes_fee_take"] == 36.82
+    assert ready["closes_fee_take_bit"] == "A fee take thin · €36.82/close"
+    tiny = window_a_sample_readiness(
+        {
+            "trades": 12,
+            "buys": 8,
+            "sells": 4,
+            "fees": 20.0,
+            "realized_pnl": 100.0,
+            "wins": 3,
+            "losses": 1,
+            "avg_win": 80.0,
+            "avg_loss": 40.0,
+            "expectancy": 0.35,
+            "median_close_pnl": 0.35,
+            "last_sell": "2026-09-11T15:00:00+00:00",
+        },
+        as_of=date(2026, 9, 14),
+    )
+    assert tiny["closes_median_bit"] == "A med · +€0.35"
+    assert tiny["closes_median_bit"] != "A med · €0"
+    whole = window_a_sample_readiness(
+        {
+            "trades": 12,
+            "buys": 8,
+            "sells": 4,
+            "fees": 20.0,
+            "realized_pnl": 100.0,
+            "wins": 3,
+            "losses": 1,
+            "avg_win": 80.0,
+            "avg_loss": 40.0,
+            "median_close_pnl": 12.0,
+            "last_sell": "2026-09-11T15:00:00+00:00",
+        },
+        as_of=date(2026, 9, 14),
+    )
+    assert whole["closes_median_bit"] == "A med · +€12"
+
+
 def test_promote_ab_glance_includes_window_stats(tmp_path: Path) -> None:
     trades_path = tmp_path / "trades.jsonl"
     # Day target met but only 2 fills → A thin (need ≥10 fills before ready for B).
@@ -2573,7 +2639,7 @@ def test_window_a_closes_expectancy() -> None:
     assert mid["closes_expectancy_thin"] is False
     assert mid["closes_expectancy_ratio"] == 0.312
     assert WINDOW_A_EXPECTANCY_THIN_RATIO <= mid["closes_expectancy_ratio"] < WINDOW_A_EXPECTANCY_STRONG_RATIO
-    assert mid["closes_expectancy_bit"] == "A expectancy · +€12"
+    assert mid["closes_expectancy_bit"] == "A expectancy · +€12.50"
 
     thin = window_a_sample_readiness(
         {
@@ -2596,7 +2662,7 @@ def test_window_a_closes_expectancy() -> None:
     assert thin["closes_expectancy_thin"] is True
     assert thin["closes_expectancy_ratio"] == 0.031
     assert thin["closes_expectancy_ratio"] < WINDOW_A_EXPECTANCY_THIN_RATIO
-    assert thin["closes_expectancy_bit"] == "A expectancy thin · +€1"
+    assert thin["closes_expectancy_bit"] == "A expectancy thin · +€1.25"
     assert thin["ready"] is True  # warn only
 
     neg = window_a_sample_readiness(
@@ -2675,7 +2741,7 @@ def test_window_a_closes_expectancy() -> None:
     )
     assert from_key["closes_expectancy"] == 12.5
     assert from_key["closes_expectancy_severity"] == ""
-    assert from_key["closes_expectancy_bit"] == "A expectancy +€12"
+    assert from_key["closes_expectancy_bit"] == "A expectancy +€12.50"
 
 
 def test_window_a_closes_median_and_span() -> None:
@@ -2737,7 +2803,7 @@ def test_window_a_closes_median_and_span() -> None:
     assert pos["closes_median"] == 12.5
     assert pos["closes_median_neg"] is False
     assert pos["closes_median_outlier"] is False
-    assert pos["closes_median_bit"] == "A med · +€12"
+    assert pos["closes_median_bit"] == "A med · +€12.50"
     assert pos["closes_span_days"] == 28
     assert pos["closes_span_bit"] == "A span · 2026-08-14→2026-09-11 · 28d"
     assert format_window_a_closes_median_bit(pos) == pos["closes_median_bit"]
@@ -3503,7 +3569,7 @@ def test_window_a_closes_net_expectancy_triad() -> None:
     assert thin["closes_net_expectancy_thin"] is True
     assert thin["closes_net_expectancy_ratio"] == 0.062
     assert thin["closes_net_expectancy_ratio"] < WINDOW_A_EXPECTANCY_THIN_RATIO
-    assert thin["closes_net_expectancy_bit"] == "A net expect thin · +€2"
+    assert thin["closes_net_expectancy_bit"] == "A net expect thin · +€2.50"
     assert thin["ready"] is True
 
     eats = window_a_sample_readiness(
@@ -3634,7 +3700,7 @@ def test_window_a_closes_fee_take_triad() -> None:
     assert thin["closes_fee_take_thin"] is True
     assert thin["closes_fee_take_ratio"] == 0.95
     assert thin["closes_fee_take_ratio"] >= WINDOW_A_FEES_THIN_RATIO
-    assert thin["closes_fee_take_bit"] == "A fee take thin · €48/close"
+    assert thin["closes_fee_take_bit"] == "A fee take thin · €47.50/close"
     assert thin["ready"] is True  # warn only
 
     # Mid band: take / gross in [0.25, 0.5)
@@ -5161,7 +5227,7 @@ def test_promote_ab_glance_closes_fee_take_thin_warns_but_ready() -> None:
     assert g["closes_fee_take"] == 47.5
     assert g["closes_fee_take_thin"] is True
     assert g["closes_fee_take_severity"] == "thin"
-    assert "A fee take thin · €48/close" in g["line"]
+    assert "A fee take thin · €47.50/close" in g["line"]
     assert "ready for B" in g["line"]
     assert g["b_ready"] is True
 
@@ -5377,7 +5443,7 @@ def test_promote_ab_glance_closes_expectancy_thin_warns_but_ready_for_b() -> Non
     assert g["closes_expectancy_neg"] is False
     assert g["closes_expectancy_thin"] is True
     assert g["closes_expectancy_severity"] == "thin"
-    assert "A expectancy thin · +€1" in g["line"]
+    assert "A expectancy thin · +€1.25" in g["line"]
     assert "ready for B" in g["line"]
     assert "keep Window A" not in g["line"]
     assert g["b_ready"] is True

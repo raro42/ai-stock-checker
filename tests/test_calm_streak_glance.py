@@ -667,7 +667,7 @@ def test_calm_streak_glance_promote_off_paused_sample_ready() -> None:
     assert g["window_a_closes_payoff_thin"] is False
     assert g["window_a_closes_payoff_ratio"] == 2.0
     # 0.6·8 − 0.4·4 = 3.2 → strong vs avg_loss
-    assert g["window_a_closes_expectancy_bit"] == "exp strong · +€3"
+    assert g["window_a_closes_expectancy_bit"] == "exp strong · +€3.20"
     assert g["window_a_closes_expectancy"] == 3.2
     assert g["window_a_closes_expectancy_severity"] == "strong"
     assert g["window_a_closes_expectancy_thin"] is False
@@ -691,14 +691,14 @@ def test_calm_streak_glance_promote_off_paused_sample_ready() -> None:
     assert g["window_a_closes_wr_edge_thin"] is False
     assert g["window_a_closes_wr_below_be"] is False
     # net 12÷5 = 2.4 → strong vs avg_loss (gross exp ≠ fee-adjusted)
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · +€2"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · +€2.40"
     assert g["window_a_closes_net_expectancy"] == 2.4
     assert g["window_a_closes_net_expectancy_severity"] == "strong"
     assert g["window_a_closes_net_expectancy_thin"] is False
     assert g["window_a_closes_net_expectancy_neg"] is False
     assert g["window_a_closes_net_expectancy_eats_edge"] is False
     # take 3.2−2.4 = 0.8 → mid · €1 (0.25 ratio; net ≠ fee take)
-    assert g["window_a_closes_fee_take_bit"] == "fee take · €1"
+    assert g["window_a_closes_fee_take_bit"] == "fee take · €0.80"
     assert g["window_a_closes_fee_take"] == 0.8
     assert g["window_a_closes_fee_take_ratio"] == 0.25
     assert g["window_a_closes_fee_take_thin"] is False
@@ -782,7 +782,7 @@ def test_calm_streak_glance_promote_off_paused_sample_ready() -> None:
     assert "WR strong · 60%" not in g["line"]  # WR% stays in fields
     assert "WR above BE strong" not in g["line"]  # WR/BE stays in fields
     assert "net exp strong" not in g["line"]  # net stays in fields
-    assert "fee take · €1" not in g["line"]  # fee take stays in fields
+    assert "fee take · €0.80" not in g["line"]  # fee take stays in fields
     assert "net PF strong · 2×" not in g["line"]  # net PF stays in fields
     assert "net/fee strong · 3×" not in g["line"]  # net/fee stays in fields
     assert "Kelly strong · 40%" not in g["line"]  # Kelly stays in fields
@@ -870,7 +870,7 @@ def test_calm_streak_glance_promote_off_paused_fee_net() -> None:
     assert g["window_a_closes_payoff_bit"] == "pay strong · 2×"
     assert g["window_a_closes_payoff_severity"] == "strong"
     # 0.4·8 − 0.6·4 = 0.8 → thin vs avg_loss (payoff strong ≠ €/close strong)
-    assert g["window_a_closes_expectancy_bit"] == "exp thin · +€1"
+    assert g["window_a_closes_expectancy_bit"] == "exp thin · +€0.80"
     assert g["window_a_closes_expectancy"] == 0.8
     assert g["window_a_closes_expectancy_thin"] is True
     # gross 16÷12 ≈ 1.3× mid PF
@@ -891,7 +891,7 @@ def test_calm_streak_glance_promote_off_paused_fee_net() -> None:
     assert g["window_a_closes_net_expectancy_neg"] is True
     assert g["window_a_closes_net_expectancy_eats_edge"] is True
     # take 0.8−(−1) = 1.8 → thin · €2 (1.8/0.8 ≥ 0.5; net ≠ fee take)
-    assert g["window_a_closes_fee_take_bit"] == "fee take thin · €2"
+    assert g["window_a_closes_fee_take_bit"] == "fee take thin · €1.80"
     assert g["window_a_closes_fee_take"] == 1.8
     assert g["window_a_closes_fee_take_thin"] is True
     assert g["window_a_closes_fee_take_severity"] == "thin"
@@ -942,7 +942,7 @@ def test_calm_streak_glance_promote_off_paused_fee_net() -> None:
     assert "WR above BE · +6.7pp" not in g["line"]  # WR/BE stays in fields
     assert "net exp −€1" not in g["line"]  # net stays in fields
     assert "fees eat" not in g["line"]
-    assert "fee take thin · €2" not in g["line"]  # fee take stays in fields
+    assert "fee take thin · €1.80" not in g["line"]  # fee take stays in fields
     assert "net/fee" not in g["line"]
     assert "net PF thin · 0.1×" not in g["line"]  # net PF stays in fields
     assert "Kelly · 10%" not in g["line"]  # Kelly stays in fields
@@ -1022,12 +1022,12 @@ def test_calm_streak_glance_promote_off_paused_fee_mood_comfortable() -> None:
     assert g["window_a_closes_wr_edge_pp"] == 40.0
     assert g["window_a_closes_wr_edge_severity"] == "strong"
     # net 18÷5 = 3.6 → strong vs avg_loss
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · +€4"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · +€3.60"
     assert g["window_a_closes_net_expectancy"] == 3.6
     assert g["window_a_closes_net_expectancy_severity"] == "strong"
     assert g["window_a_closes_net_expectancy_neg"] is False
-    # take 4.0−3.6 = 0.4 → calm · €0 (0.1 < comfortable; clip rounds €)
-    assert g["window_a_closes_fee_take_bit"] == "fee take calm · €0"
+    # take 4.0−3.6 = 0.4 → calm · €0.40 (0.1 < comfortable; cents stay)
+    assert g["window_a_closes_fee_take_bit"] == "fee take calm · €0.40"
     assert g["window_a_closes_fee_take"] == 0.4
     assert g["window_a_closes_fee_take_severity"] == "comfortable"
     assert g["window_a_closes_fee_take_thin"] is False
@@ -1084,7 +1084,7 @@ def test_calm_streak_glance_promote_off_paused_fee_mood_comfortable() -> None:
     assert "WR strong · 80%" not in g["line"]  # WR% stays in fields
     assert "WR above BE strong" not in g["line"]  # WR/BE stays in fields
     assert "net exp strong" not in g["line"]  # net stays in fields
-    assert "fee take calm · €0" not in g["line"]  # fee take stays in fields
+    assert "fee take calm · €0.40" not in g["line"]  # fee take stays in fields
     assert "net PF strong · 5.5×" not in g["line"]  # net PF stays in fields
     assert "net/fee strong · 9×" not in g["line"]  # net/fee stays in fields
     assert "Kelly strong · 66.7%" not in g["line"]  # Kelly stays in fields
@@ -1151,11 +1151,11 @@ def test_calm_streak_glance_promote_off_paused_closes_payoff_thin() -> None:
     assert g["window_a_closes_wr_vs_be"] == "above"
     assert g["window_a_closes_wr_edge_pp"] == 8.3
     # net 35÷4 = 8.75 → thin vs avg_loss 40 (8.75/40 < 0.25)
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp thin · +€9"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp thin · +€8.75"
     assert g["window_a_closes_net_expectancy"] == 8.75
     assert g["window_a_closes_net_expectancy_thin"] is True
     # take 5−8.75 = −3.75 → signed −€4 (net > gross; fee take in fields)
-    assert g["window_a_closes_fee_take_bit"] == "fee take −€4"
+    assert g["window_a_closes_fee_take_bit"] == "fee take −€3.75"
     assert g["window_a_closes_fee_take"] == -3.75
     assert g["window_a_closes_fee_take_thin"] is False
     # net wins 60−5=55 ÷ losses 40 → net PF 1.375 → mid · 1.4×
@@ -1188,7 +1188,7 @@ def test_calm_streak_glance_promote_off_paused_closes_payoff_thin() -> None:
     assert "WR strong · 75%" not in g["line"]  # WR% stays in fields
     assert "WR above BE · +8.3pp" not in g["line"]  # WR/BE stays in fields
     assert "net exp thin" not in g["line"]  # net stays in fields
-    assert "fee take −€4" not in g["line"]  # fee take stays in fields
+    assert "fee take −€3.75" not in g["line"]  # fee take stays in fields
     assert "net PF · 1.4×" not in g["line"]  # net PF stays in fields
     assert "Kelly strong · 25%" not in g["line"]  # Kelly stays in fields
     assert "half-K/sizer match · 12.5% vs 10%" not in g["line"]
@@ -1251,11 +1251,11 @@ def test_calm_streak_glance_promote_off_paused_closes_expectancy_neg() -> None:
     assert g["window_a_closes_wr_below_be"] is True
     assert g["window_a_closes_wr_edge_thin"] is True
     # net 18÷5 = 3.6 → thin vs avg_loss 20 (gross− / net+ still speaks)
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp thin · +€4"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp thin · +€3.60"
     assert g["window_a_closes_net_expectancy"] == 3.6
     assert g["window_a_closes_net_expectancy_thin"] is True
-    # take −14−3.6 = −17.6 → signed −€18 (gross−; fee take in fields)
-    assert g["window_a_closes_fee_take_bit"] == "fee take −€18"
+    # take −14−3.6 = −17.6 → signed −€17.60 (gross−; fee take in fields)
+    assert g["window_a_closes_fee_take_bit"] == "fee take −€17.60"
     assert g["window_a_closes_fee_take"] == -17.6
     assert g["window_a_closes_fee_take_thin"] is False
     # net wins 10−2=8 ÷ losses 80 → net PF 0.1× thin
@@ -1278,7 +1278,7 @@ def test_calm_streak_glance_promote_off_paused_closes_expectancy_neg() -> None:
     assert "pay thin" not in g["line"]
     assert "sample ready" not in g["line"]
     assert "net exp thin" not in g["line"]  # net stays in fields
-    assert "fee take −€18" not in g["line"]  # fee take stays in fields
+    assert "fee take −€17.60" not in g["line"]  # fee take stays in fields
     assert "net PF thin · 0.1×" not in g["line"]  # net PF stays in fields
     assert "Kelly neg · −140%" not in g["line"]  # Kelly stays in fields
     assert "half-K/sizer under · −70% vs 10%" not in g["line"]
@@ -1337,7 +1337,7 @@ def test_calm_streak_glance_promote_off_paused_closes_profit_factor_thin() -> No
     assert g["window_a_closes_wr_vs_be"] == "below"
     assert g["window_a_closes_wr_below_be"] is True
     # net 18÷5 = 3.6 → mid vs avg_loss 10 (0.36; not thin <0.25)
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp · +€4"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp · +€3.60"
     assert g["window_a_closes_net_expectancy"] == 3.6
     assert g["window_a_closes_net_expectancy_thin"] is False
     # take −4.4−3.6 = −8 → signed −€8 (gross−; fee take in fields)
@@ -1362,7 +1362,7 @@ def test_calm_streak_glance_promote_off_paused_closes_profit_factor_thin() -> No
     assert " · PF" not in g["line"]  # gross PF stays in fields
     assert "exp −" not in g["line"]  # gross expectancy stays in fields
     assert "pay thin" not in g["line"]
-    assert "net exp · +€4" not in g["line"]  # net stays in fields
+    assert "net exp · +€3.60" not in g["line"]  # net stays in fields
     assert "fee take −€8" not in g["line"]  # fee take stays in fields
     assert "net PF thin · 0.2×" not in g["line"]  # net PF stays in fields
     assert "Kelly neg · −110%" not in g["line"]  # Kelly stays in fields
@@ -1421,11 +1421,11 @@ def test_calm_streak_glance_promote_off_paused_closes_win_rate_thin() -> None:
     assert g["window_a_closes_wr_edge_severity"] == "strong"
     assert g["window_a_closes_wr_below_be"] is False
     # net 38÷4 = 9.5 → strong vs avg_loss 5
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · +€10"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · +€9.50"
     assert g["window_a_closes_net_expectancy"] == 9.5
     assert g["window_a_closes_net_expectancy_severity"] == "strong"
-    # exp = 0.25·40 − 0.75·5 = 6.25; take 6.25−9.5 = −3.25 → −€3
-    assert g["window_a_closes_fee_take_bit"] == "fee take −€3"
+    # exp = 0.25·40 − 0.75·5 = 6.25; take 6.25−9.5 = −3.25 → −€3.25
+    assert g["window_a_closes_fee_take_bit"] == "fee take −€3.25"
     assert g["window_a_closes_fee_take"] == -3.25
     assert g["window_a_closes_fee_take_thin"] is False
     # net wins 40−2=38 ÷ losses 15 → net PF ≈2.53× strong
@@ -1449,7 +1449,7 @@ def test_calm_streak_glance_promote_off_paused_closes_win_rate_thin() -> None:
     assert "pay strong" not in g["line"]
     assert "sample ready" not in g["line"]
     assert "net exp strong" not in g["line"]  # net stays in fields
-    assert "fee take −€3" not in g["line"]  # fee take stays in fields
+    assert "fee take −€3.25" not in g["line"]  # fee take stays in fields
     assert "net PF strong · 2.5×" not in g["line"]  # net PF stays in fields
     assert "Kelly · 15.6%" not in g["line"]  # Kelly stays in fields
     assert "half-K/sizer match · 7.8% vs 10%" not in g["line"]
@@ -1503,11 +1503,11 @@ def test_calm_streak_glance_promote_off_paused_closes_wr_below_be() -> None:
     assert g["window_a_closes_wr_below_be"] is True
     assert g["window_a_closes_wr_edge_thin"] is True
     # net 18÷5 = 3.6 → mid vs avg_loss 10 (WR/BE ≠ fee-adjusted €/close)
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp · +€4"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp · +€3.60"
     assert g["window_a_closes_net_expectancy"] == 3.6
     assert g["window_a_closes_net_expectancy_thin"] is False
-    # exp = 0.6·2 − 0.4·10 = −2.8; take −2.8−3.6 = −6.4 → −€6
-    assert g["window_a_closes_fee_take_bit"] == "fee take −€6"
+    # exp = 0.6·2 − 0.4·10 = −2.8; take −2.8−3.6 = −6.4 → −€6.40
+    assert g["window_a_closes_fee_take_bit"] == "fee take −€6.40"
     assert g["window_a_closes_fee_take"] == -6.4
     assert g["window_a_closes_fee_take_thin"] is False
     # net wins 6−2=4 ÷ losses 20 → net PF 0.2× thin
@@ -1527,8 +1527,8 @@ def test_calm_streak_glance_promote_off_paused_closes_wr_below_be() -> None:
     assert "WR strong · 60%" not in g["line"]
     assert "pay thin" not in g["line"]
     assert "sample ready" not in g["line"]
-    assert "net exp · +€4" not in g["line"]  # net stays in fields
-    assert "fee take −€6" not in g["line"]  # fee take stays in fields
+    assert "net exp · +€3.60" not in g["line"]  # net stays in fields
+    assert "fee take −€6.40" not in g["line"]  # fee take stays in fields
     assert "net PF thin · 0.2×" not in g["line"]  # net PF stays in fields
     assert "Kelly neg · −140%" not in g["line"]  # Kelly stays in fields
     assert "half-K/sizer under · −70% vs 10%" not in g["line"]
@@ -1590,12 +1590,12 @@ def test_calm_streak_glance_promote_off_paused_closes_polarity_all_loss() -> Non
     assert g["window_a_closes_wr_vs_be_bit"] == ""
     assert g["window_a_closes_wr_vs_be"] == ""
     assert g["window_a_closes_wr_below_be"] is False
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · +€4"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · +€3.60"
     assert g["window_a_closes_net_expectancy"] == 3.6
     assert g["window_a_closes_net_expectancy_severity"] == "strong"
-    # take −4−3.6 = −7.6 → signed −€8 (gross−; fee take owns clip —
+    # take −4−3.6 = −7.6 → signed −€7.60 (gross−; fee take owns clip —
     # net PF silent when wins side is empty)
-    assert g["window_a_closes_fee_take_bit"] == "fee take −€8"
+    assert g["window_a_closes_fee_take_bit"] == "fee take −€7.60"
     assert g["window_a_closes_fee_take"] == -7.6
     assert g["window_a_closes_fee_take_thin"] is False
     assert g["window_a_closes_net_profit_factor_bit"] == ""
@@ -1614,7 +1614,7 @@ def test_calm_streak_glance_promote_off_paused_closes_polarity_all_loss() -> Non
     assert "WR below BE" not in g["line"]
     assert "exp −€4" not in g["line"]
     assert "net exp strong" not in g["line"]  # net stays in fields
-    assert "fee take −€8" in g["line"]
+    assert "fee take −€7.60" in g["line"]
     assert "net PF" not in g["line"]
     assert "Kelly" not in g["line"]
     assert "sample ready" not in g["line"]
@@ -1647,9 +1647,9 @@ def test_calm_streak_glance_promote_off_paused_closes_fee_take_thin() -> None:
         window_stats=stats,
     )
     # gross 50, net 2.5 → take 47.5 thin (0.95 ≥ 0.5)
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp thin · +€2"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp thin · +€2.50"
     assert g["window_a_closes_net_expectancy"] == 2.5
-    assert g["window_a_closes_fee_take_bit"] == "fee take thin · €48"
+    assert g["window_a_closes_fee_take_bit"] == "fee take thin · €47.50"
     assert g["window_a_closes_fee_take"] == 47.5
     assert g["window_a_closes_fee_take_thin"] is True
     assert g["window_a_closes_fee_take_severity"] == "thin"
@@ -1676,7 +1676,7 @@ def test_calm_streak_glance_promote_off_paused_closes_fee_take_thin() -> None:
     assert g["window_a_closes_half_kelly_under"] is False
     assert g["tone"] == "warn"  # thin fee take / thin net/fee warn
     assert "net exp thin" not in g["line"]
-    assert "fee take thin · €48" not in g["line"]  # fee take stays in fields
+    assert "fee take thin · €47.50" not in g["line"]  # fee take stays in fields
     assert "net PF · 1.2×" not in g["line"]  # net PF stays in fields
     assert "net/fee thin · 0.1×" not in g["line"]  # net/fee stays in fields
     assert "Kelly strong · 62.5%" not in g["line"]  # Kelly stays in fields

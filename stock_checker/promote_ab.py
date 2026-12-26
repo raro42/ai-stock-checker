@@ -3549,17 +3549,17 @@ def window_a_sample_readiness(
                 exp = (closes_wins / n_closed) * aw - (closes_losses / n_closed) * al
         if exp is not None:
             closes_expectancy = round(exp, 2)
-            abs_e = abs(closes_expectancy)
-            if abs_e >= 1000:
-                body = f"€{abs_e / 1000:.1f}k"
-            else:
-                body = f"€{abs_e:,.0f}"
+            body = _fmt_window_unsigned_money(closes_expectancy, thousands_k=True)
             if closes_expectancy < 0:
-                signed = f"−{body}"
+                signed = _fmt_window_signed_money(
+                    closes_expectancy, thousands_k=True
+                )
                 closes_expectancy_neg = True
                 closes_expectancy_bit = f"A expectancy {signed}"
             elif closes_expectancy > 0:
-                signed = f"+{body}"
+                signed = _fmt_window_signed_money(
+                    closes_expectancy, thousands_k=True
+                )
                 # Severity vs avg_loss when known (payoff-style ratio bands).
                 al = closes_avg_loss
                 if al is not None and al > 0:
@@ -6152,13 +6152,13 @@ def window_a_sample_readiness(
                 net_all = realized_ne - fees_ne
         if net_all is not None:
             closes_net_expectancy = round(net_all / sells, 2)
-            abs_n = abs(closes_net_expectancy)
-            if abs_n >= 1000:
-                body = f"€{abs_n / 1000:.1f}k"
-            else:
-                body = f"€{abs_n:,.0f}"
+            body = _fmt_window_unsigned_money(
+                closes_net_expectancy, thousands_k=True
+            )
             if closes_net_expectancy < 0:
-                signed = f"−{body}"
+                signed = _fmt_window_signed_money(
+                    closes_net_expectancy, thousands_k=True
+                )
                 closes_net_expectancy_neg = True
                 closes_net_expectancy_bit = f"A net expect {signed}"
                 if (
@@ -6170,7 +6170,9 @@ def window_a_sample_readiness(
                         f"A net expect {signed} · fees eat edge"
                     )
             elif closes_net_expectancy > 0:
-                signed = f"+{body}"
+                signed = _fmt_window_signed_money(
+                    closes_net_expectancy, thousands_k=True
+                )
                 al = closes_avg_loss
                 if al is not None and al > 0:
                     closes_net_expectancy_ratio = round(
@@ -6216,11 +6218,7 @@ def window_a_sample_readiness(
     ):
         closes_fee_take = round(closes_expectancy - closes_net_expectancy, 2)
         if abs(closes_fee_take) >= 0.005:
-            abs_t = abs(closes_fee_take)
-            if abs_t >= 1000:
-                body = f"€{abs_t / 1000:.1f}k"
-            else:
-                body = f"€{abs_t:,.0f}"
+            body = _fmt_window_unsigned_money(closes_fee_take, thousands_k=True)
             if closes_fee_take < 0:
                 closes_fee_take_bit = f"A fee take −{body}/close"
             elif closes_expectancy > 0:
@@ -9694,17 +9692,11 @@ def _window_count_or_zero(value: object) -> int:
 
 
 def _fmt_window_signed_eur(value: float) -> str:
-    """Compact signed euro for Window A close meters."""
-    abs_e = abs(value)
-    if abs_e >= 1000:
-        body = f"€{abs_e / 1000:.1f}k"
-    else:
-        body = f"€{abs_e:,.0f}"
-    if value < 0:
-        return f"−{body}"
-    if value > 0:
-        return f"+{body}"
-    return body
+    """Compact signed euro for Window A close meters.
+
+    Whole euros stay compact. Leftover cents cannot round ``181.60`` to ``€182``.
+    """
+    return _fmt_window_signed_money(value, thousands_k=True)
 
 
 def _coerce_window_iso_date(value: object) -> str | None:
