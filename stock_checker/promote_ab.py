@@ -698,6 +698,36 @@ def _fmt_signed_euro(amount: float) -> str:
     return f"+{body}"
 
 
+def _window_money_cents(amount: float) -> float:
+    return round(abs(float(amount)), 2)
+
+
+def _window_money_has_cents(amount: float) -> bool:
+    cents = _window_money_cents(amount)
+    return abs(cents - round(cents)) > 1e-9
+
+
+def _fmt_window_unsigned_money(amount: float, *, thousands_k: bool = False) -> str:
+    """Whole euros stay compact; leftover cents cannot round to ``€0`` / ``€157``."""
+    if _window_money_has_cents(amount):
+        return f"€{_window_money_cents(amount):,.2f}"
+    whole = int(round(_window_money_cents(amount)))
+    if thousands_k and whole >= 1000:
+        return f"€{whole / 1000:.1f}k"
+    return f"€{whole:,}"
+
+
+def _fmt_window_signed_money(
+    amount: float, *, thousands_k: bool = False, plus_zero: bool = False
+) -> str:
+    body = _fmt_window_unsigned_money(amount, thousands_k=thousands_k)
+    if amount < 0:
+        return f"−{body}"
+    if amount > 0 or plus_zero:
+        return f"+{body}"
+    return body
+
+
 def _exit_euro_lead(
     count_lead: str | None,
     pnl_tp: float,
@@ -3331,16 +3361,7 @@ def window_a_sample_readiness(
             return rounded, f"fees {ratio:.1f}×"
 
         def _net_s(net_v: float) -> str:
-            abs_n = abs(net_v)
-            if abs_n >= 1000:
-                body = f"€{abs_n / 1000:.1f}k"
-            else:
-                body = f"€{abs_n:,.0f}"
-            if net_v < 0:
-                return f"−{body}"
-            if net_v > 0:
-                return f"+{body}"
-            return body
+            return _fmt_window_signed_money(net_v, thousands_k=True)
 
         # Damaged money stays silent — do not invent fee drag / fees-ok from €0.
         if net is not None and fees > 0 and fees > realized:
@@ -10431,13 +10452,8 @@ def format_window_stats_bit(
         net = realized - fees
     if n <= 0 and fees <= 0 and realized == 0 and net == 0:
         return "0 fills" if include_fills else ""
-    sign = "+" if net >= 0 else "−"
-    abs_n = abs(net)
-    if abs_n >= 1000:
-        pnl = f"{sign}€{abs_n / 1000:.1f}k"
-    else:
-        pnl = f"{sign}€{abs_n:,.0f}"
-    bit = f"€{fees:,.0f} fees · {pnl} net"
+    pnl = _fmt_window_signed_money(net, thousands_k=True, plus_zero=True)
+    bit = f"{_fmt_window_unsigned_money(fees)} fees · {pnl} net"
     if include_fills:
         bit = f"{bit} · {n} fills"
     return bit

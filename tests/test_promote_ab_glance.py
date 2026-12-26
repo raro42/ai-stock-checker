@@ -1584,6 +1584,50 @@ def test_format_window_stats_bit_fallback_without_net_field() -> None:
     assert "2 fills" in bit
 
 
+def test_format_window_stats_bit_keeps_live_cents() -> None:
+    """Learn already prints Window A −€156.93; glance must not round to −€157."""
+    bit = format_window_stats_bit(
+        {
+            "trades": 67,
+            "fees": 1178.35,
+            "realized_pnl": 1021.42,
+            "net_after_all_fees": -156.93,
+        },
+        include_fills=False,
+    )
+    assert bit == "€1,178.35 fees · −€156.93 net"
+    tiny = format_window_stats_bit(
+        {"trades": 1, "fees": 0.35, "realized_pnl": 0.0, "net_after_all_fees": -0.35},
+        include_fills=False,
+    )
+    assert tiny == "€0.35 fees · −€0.35 net"
+    whole = format_window_stats_bit(
+        {"trades": 2, "fees": 20.0, "realized_pnl": 250.0, "net_after_all_fees": 230.0},
+        include_fills=False,
+    )
+    assert whole == "€20 fees · +€230 net"
+
+
+def test_window_a_fee_drag_keeps_live_cents() -> None:
+    ready = window_a_sample_readiness(
+        {
+            "trades": 67,
+            "buys": 35,
+            "sells": 32,
+            "fees": 1178.35,
+            "realized_pnl": 1021.42,
+            "net_after_all_fees": -156.93,
+            "last_sell": "2026-12-18T16:00:00+00:00",
+            "wins": 12,
+            "losses": 20,
+        },
+        as_of=date(2026, 12, 20),
+    )
+    assert ready["fee_drag"] is True
+    assert "−€156.93" in ready["fee_drag_bit"]
+    assert "−€157" not in ready["fee_drag_bit"]
+
+
 def test_promote_ab_glance_includes_window_stats(tmp_path: Path) -> None:
     trades_path = tmp_path / "trades.jsonl"
     # Day target met but only 2 fills → A thin (need ≥10 fills before ready for B).
