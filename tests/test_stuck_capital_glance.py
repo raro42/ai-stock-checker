@@ -62,8 +62,34 @@ def test_stuck_capital_bit_keeps_tiny_nonzero_pct() -> None:
                 "unrealized_pct": -0.0472,
             }
         )
-        == "ETH-USD €-3 · -0.05%"
+        == "ETH-USD €-3.21 · -0.05%"
     )
+
+
+def test_stuck_capital_bit_keeps_live_cents() -> None:
+    """Market value already keeps cents; stuck cannot round ``-222.65`` to ``€-223``."""
+    assert (
+        _stuck_capital_bit(
+            {
+                "symbol": "4GLD.DE",
+                "unrealized": -222.65288679966125,
+                "unrealized_pct": -3.291886573038742,
+            }
+        )
+        == "4GLD.DE €-222.65 · -3.3%"
+    )
+    note = build_stuck_capital_note(
+        [
+            {
+                "symbol": "4GLD.DE",
+                "unrealized": -222.65288679966125,
+                "unrealized_pct": -3.291886573038742,
+                "held": "16.3d",
+            }
+        ]
+    )
+    assert "€-222.65" in note
+    assert "€-223" not in note
 
 
 def test_stuck_capital_glance_speaks_tpsl_live() -> None:

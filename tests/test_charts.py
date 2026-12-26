@@ -353,7 +353,7 @@ def test_unrealized_now_bit_speaks_euro_beside_pct() -> None:
     )
     assert unrealized_now_bit([{"unrealized": -90.0}]) == "€-90.00"
     assert unrealized_now_bit([{"unrealized_pct": -3.2}]) == "-3.20%"
-    # Live Overview hero cents, not the holdings whole-euro chip.
+    # Live Overview hero cents; holdings chips now keep the same cents.
     assert (
         unrealized_now_bit(
             [{"unrealized": -23.29, "unrealized_pct": -0.0594}]

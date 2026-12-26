@@ -28,22 +28,42 @@ def test_holdings_unrealized_move_bit_euro_beside_pct() -> None:
 
 
 def test_holdings_unrealized_move_bit_keeps_tiny_nonzero_pct() -> None:
-    """A live ETH ``€-3`` mark must not print as a flat ``-0.0%``."""
+    """A live ETH ``€-3.21`` mark must not print as a flat ``-0.0%``."""
     assert (
         holdings_unrealized_move_bit(
             {"unrealized": -3.21, "unrealized_pct": -0.0472}
         )
-        == "€-3 · -0.05%"
+        == "€-3.21 · -0.05%"
     )
     assert (
         holdings_unrealized_move_bit(
             {"unrealized": 0.4, "unrealized_pct": 0.006}
         )
-        == "€0 · +0.01%"
+        == "€0.40 · +0.01%"
     )
     assert holdings_unrealized_move_bit(
         {"unrealized": 0.0, "unrealized_pct": 0.0}
     ) == "€0 · +0.0%"
+
+
+def test_holdings_unrealized_move_bit_keeps_live_cents() -> None:
+    """Market value already keeps cents; chips cannot round ``158.26`` to ``€158``."""
+    assert (
+        holdings_unrealized_move_bit(
+            {"unrealized": 158.26404758549143, "unrealized_pct": 1.7317568374537307}
+        )
+        == "€158.26 · +1.7%"
+    )
+    assert (
+        holdings_unrealized_move_bit(
+            {"unrealized": -222.65288679966125, "unrealized_pct": -3.291886573038742}
+        )
+        == "€-222.65 · -3.3%"
+    )
+    assert (
+        holdings_unrealized_move_bit({"unrealized": 0.35, "unrealized_pct": 0.01})
+        == "€0.35 · +0.01%"
+    )
 
 
 def test_holdings_unrealized_move_bit_fallbacks() -> None:
@@ -61,10 +81,10 @@ def test_holdings_unrealized_move_bit_fallbacks() -> None:
 
 
 def test_open_book_unrealized_move_bit_matches_overview_cents() -> None:
-    # Holdings chips stay whole euros; book-level Charts bits match Overview.
+    # Holdings chips keep euro cents; book-level Charts bits match Overview.
     assert holdings_unrealized_move_bit(
         {"unrealized": -23.29, "unrealized_pct": -0.0594}
-    ) == "€-23 · -0.1%"
+    ) == "€-23.29 · -0.1%"
     assert (
         open_book_unrealized_move_bit(
             {"unrealized": -23.29, "unrealized_pct": -0.0594}

@@ -43681,31 +43681,37 @@ def holdings_unrealized_move_bit(row: Mapping[str, Any] | object) -> str:
     MV + %-only small hid fat mild sleeves vs tiny deep % (portfolio AI
     count≠€ / speak-both-sides; stuck + Charts from-buy €·% peer). Cost-shadow
     / bool/gap → ``n/a`` (never invent ±€0 / ±0%). A nonzero mark that would
-    round to ``±0.0%`` keeps extra digits so a live ``€-3`` ETH lot cannot
-    look flat. Display only; not a gate.
+    round to ``±0.0%`` keeps extra digits so a live ``€-3.21`` ETH lot cannot
+    look flat. Euros keep cents so market value ``€9,297.19`` cannot print
+    chip ``€158``. Exact whole euros stay compact (``€100``). Display only;
+    not a gate.
     """
     if not isinstance(row, Mapping):
         return "n/a"
     eur = _fill_signed(row.get("unrealized"))
     pct = _coerce_desk_signed_pct(row.get("unrealized_pct"))
-    from stock_checker.risk_halts import format_ascii_signed_pct
+    from stock_checker.risk_halts import (
+        format_ascii_signed_pct,
+        format_signed_euro_ascii,
+    )
 
     if eur is not None and pct is not None:
-        return f"€{eur:,.0f} · {format_ascii_signed_pct(pct)}"
+        return f"{format_signed_euro_ascii(eur)} · {format_ascii_signed_pct(pct)}"
     if eur is not None:
-        return f"€{eur:,.0f}"
+        return format_signed_euro_ascii(eur)
     if pct is not None:
         return format_ascii_signed_pct(pct)
     return "n/a"
 
 
 def open_book_unrealized_move_bit(row: Mapping[str, Any] | object) -> str:
-    """Book-level open P&L — Overview hero cents, not holdings whole euros.
+    """Book-level open P&L — Overview hero cents.
 
-    Charts Unrealized ``now`` / allocation pie used the holdings chip
+    Charts Unrealized ``now`` / allocation pie used a rounded holdings chip
     (``€-23 · -0.1%``) while Overview Unrealized and the Charts hover
-    already spoke ``€-23.29`` / ``-0.06%``. Cost-shadow / bool/gap →
-    ``n/a`` (never invent ±€0 / ±0%). Display only; not a gate.
+    already spoke ``€-23.29`` / ``-0.06%``. Holdings chips now keep the
+    same cents. Cost-shadow / bool/gap → ``n/a`` (never invent ±€0 /
+    ±0%). Display only; not a gate.
     """
     if not isinstance(row, Mapping):
         return "n/a"
@@ -44289,18 +44295,22 @@ def _stuck_capital_bit(row: Mapping[str, Any]) -> str:
     Sort authority is €; speaking % alone hid fat mild traps (count≠€).
     € alone hid sleeve depth on Overview/glance (Charts from-buy €·% peer).
     Refuse bool/gap invent of calm ±€0 / ±0.0%. A nonzero mark that would
-    round to ``±0.0%`` keeps extra digits so a live ``€-3`` ETH lot cannot
-    look flat.
+    round to ``±0.0%`` keeps extra digits so a live ``€-3.21`` ETH lot cannot
+    look flat. Euros keep cents so market value ``€6,541.03`` cannot print
+    stuck ``€-223``. Exact whole euros stay compact (``€-420``).
     """
     sym = str(row.get("symbol") or "").strip()
     eur = _fill_signed(row.get("unrealized"))
     pct = _coerce_desk_signed_pct(row.get("unrealized_pct"))
-    from stock_checker.risk_halts import format_ascii_signed_pct
+    from stock_checker.risk_halts import (
+        format_ascii_signed_pct,
+        format_signed_euro_ascii,
+    )
 
     if eur is not None and pct is not None:
-        return f"{sym} €{eur:,.0f} · {format_ascii_signed_pct(pct)}"
+        return f"{sym} {format_signed_euro_ascii(eur)} · {format_ascii_signed_pct(pct)}"
     if eur is not None:
-        return f"{sym} €{eur:,.0f}"
+        return f"{sym} {format_signed_euro_ascii(eur)}"
     if pct is None:
         return f"{sym} n/a"
     return f"{sym} {format_ascii_signed_pct(pct)}"
@@ -44337,10 +44347,16 @@ def stuck_capital_total_eur(
 
 
 def _stuck_capital_total_bit(total: float | None) -> str:
-    """Compact book-trap € bit (display only); empty when unreadable."""
+    """Book-trap € bit (display only); empty when unreadable.
+
+    Euros keep cents so a live ``-222.65`` cannot print whole ``€-223``.
+    Exact whole euros stay compact (``€-2,800``).
+    """
     if total is None:
         return ""
-    return f"€{total:,.0f}"
+    from stock_checker.risk_halts import format_signed_euro_ascii
+
+    return format_signed_euro_ascii(total)
 
 
 def build_stuck_capital_note(stuck: list[dict[str, Any]] | None) -> str:

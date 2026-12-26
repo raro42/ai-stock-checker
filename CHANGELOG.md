@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Holdings chips, stuck names, and the stuck book-trap total keep cents (`VWCE.DE €158.26 · +1.7%` / `4GLD.DE €-222.65 · -3.3%`). Market value already printed `€9,297.19` / `€6,541.03` while chips still rounded live `158.26` / `-222.65` to whole `€158` / `€-223`. Exact whole euros stay compact (`€100`). A tiny nonzero sleeve cannot print `€0`. Not a buy gate.
 - Overview hero and Breadth sysline vs-start euros keep cents (`€720.44 · +0.72% vs start`). Equity already printed `€100,720.44` while vs-start still rounded to whole `€720`. Exact whole euros stay compact (`€10,000`). A tiny nonzero move cannot print `€0`. Not a buy gate.
 - Overview, Book, Breadth, Charts, Ops, and scan-log Hold lock euros keep cents (`€39,648.36 · strong · 100% free`). Deployed already printed `€39,648.36` while Hold lock still rounded to whole `€39,648`. Exact whole euros stay compact (`€62,000`). A tiny nonzero sleeve cannot print `€0`. Not a buy gate.
 - Overview, Book, Breadth, and Charts Mix / Largest / Conc euros keep cents (`VWCE.DE €9,297.19 · 9.2%` / `eq €32,743.48 · 82.5% / cr €6,936.62 · 17.5%` / `cap €30,227.64 · €20,957.83 headroom`). Holdings already printed `€9,297.19` while Mix / Largest / Conc still rounded to whole `€9,297` / `€32,743` / `€6,937`. Exact whole euros stay compact (`€50,000`). A tiny nonzero sleeve cannot print `€0`. Not a buy gate.
