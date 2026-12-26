@@ -34288,14 +34288,14 @@ def build_universe_discovery_glance(
     # primary line when lean spoke so the 128-char clip stays short.
     claim_drop_vs_kept_lean_bit = ""
     claim_drop_vs_kept_lean_warn = False
-    claim_drop_vs_kept_delta_pp: int | None = None
+    claim_drop_vs_kept_delta_pp: float | None = None
     claim_drop_vs_kept_delta_severity = ""
     claim_drop_vs_kept_lean_vs_delta = ""
     claim_drop_vs_kept_lean_vs_delta_warn = False
     claim_drop_vs_kept_delta_lead = ""
     claim_drop_vs_kept_delta_lead_size: float | None = None
-    claim_drop_vs_kept_delta_lead_size_louder_pct: int | None = None
-    claim_drop_vs_kept_delta_lead_size_quieter_pct: int | None = None
+    claim_drop_vs_kept_delta_lead_size_louder_pct: float | None = None
+    claim_drop_vs_kept_delta_lead_size_quieter_pct: float | None = None
     claim_lean = ""
     claim_lean_warn = False
     claim_lean_meta = ""
@@ -34347,13 +34347,9 @@ def build_universe_discovery_glance(
             if claim_drop_vs_kept_delta_severity and (
                 claim_drop_vs_kept_delta_pp is not None
             ):
-                sign = (
-                    f"+{claim_drop_vs_kept_delta_pp}"
-                    if claim_drop_vs_kept_delta_pp > 0
-                    else str(claim_drop_vs_kept_delta_pp)
-                )
                 delta_bit = (
-                    f"Δ {claim_drop_vs_kept_delta_severity} · {sign}pp"
+                    f"Δ {claim_drop_vs_kept_delta_severity} · "
+                    f"{_yahoo_keep_signed_pp_print(claim_drop_vs_kept_delta_pp)}pp"
                 )
             size_bit = ""
             sides_bit = ""
@@ -34375,9 +34371,9 @@ def build_universe_discovery_glance(
                 sides_bit = (
                     "Δ lead size sides · "
                     f"{claim_drop_vs_kept_delta_lead} "
-                    f"{claim_drop_vs_kept_delta_lead_size_louder_pct}%"
+                    f"{_yahoo_keep_share_print(claim_drop_vs_kept_delta_lead_size_louder_pct)}"
                     f" · {other} "
-                    f"{claim_drop_vs_kept_delta_lead_size_quieter_pct}%"
+                    f"{_yahoo_keep_share_print(claim_drop_vs_kept_delta_lead_size_quieter_pct)}"
                 )
             lean_parts = [
                 part
@@ -34484,14 +34480,14 @@ def build_universe_discovery_glance(
     # claim-drop vs kept lean parity: sides alone hid live↔free severity.
     claim_live_vs_free_lean_bit = ""
     claim_live_vs_free_lean_warn = False
-    claim_live_vs_free_delta_pp: int | None = None
+    claim_live_vs_free_delta_pp: float | None = None
     claim_live_vs_free_delta_severity = ""
     claim_live_vs_free_lean_vs_delta = ""
     claim_live_vs_free_lean_vs_delta_warn = False
     claim_live_vs_free_delta_lead = ""
     claim_live_vs_free_delta_lead_size: float | None = None
-    claim_live_vs_free_delta_lead_size_louder_pct: int | None = None
-    claim_live_vs_free_delta_lead_size_quieter_pct: int | None = None
+    claim_live_vs_free_delta_lead_size_louder_pct: float | None = None
+    claim_live_vs_free_delta_lead_size_quieter_pct: float | None = None
     if claim_live > 0:
         (
             claim_live_vs_free_lean_bit,
@@ -34548,13 +34544,9 @@ def build_universe_discovery_glance(
             if claim_live_vs_free_delta_severity and (
                 claim_live_vs_free_delta_pp is not None
             ):
-                sign = (
-                    f"+{claim_live_vs_free_delta_pp}"
-                    if claim_live_vs_free_delta_pp > 0
-                    else str(claim_live_vs_free_delta_pp)
-                )
                 delta_bit = (
-                    f"Δ {claim_live_vs_free_delta_severity} · {sign}pp"
+                    f"Δ {claim_live_vs_free_delta_severity} · "
+                    f"{_yahoo_keep_signed_pp_print(claim_live_vs_free_delta_pp)}pp"
                 )
             size_bit = ""
             sides_bit = ""
@@ -34576,9 +34568,9 @@ def build_universe_discovery_glance(
                 sides_bit = (
                     "Δ lead size sides · "
                     f"{claim_live_vs_free_delta_lead} "
-                    f"{claim_live_vs_free_delta_lead_size_louder_pct}%"
+                    f"{_yahoo_keep_share_print(claim_live_vs_free_delta_lead_size_louder_pct)}"
                     f" · {other} "
-                    f"{claim_live_vs_free_delta_lead_size_quieter_pct}%"
+                    f"{_yahoo_keep_share_print(claim_live_vs_free_delta_lead_size_quieter_pct)}"
                 )
             live_lean_parts = [
                 p

@@ -1886,35 +1886,36 @@ def test_universe_discovery_glance_claim_drop_on_success(tmp_path) -> None:
     )
     g = build_universe_discovery_glance(tmp_path, now=now)
     assert g["last_yahoo_claim_drops"] == 2
-    assert g["last_yahoo_claim_drop_share_pct"] == 67
+    assert g["last_yahoo_claim_drop_share_pct"] == 66.7
     assert g["last_yahoo_claim_drop_share_severity"] == "hot"
     assert g["last_yahoo_claim_drop_kept_n"] == 1
-    assert g["last_yahoo_claim_drop_kept_pct"] == 33
+    assert g["last_yahoo_claim_drop_kept_pct"] == 33.3
     assert g["last_yahoo_claim_drop_kept_severity"] == "thin"
     assert g["last_yahoo_claim_drop_dead"] == 1
     assert g["last_yahoo_claim_drop_stale"] == 1
     assert g["last_yahoo_claim_drop_reason_lead"] is None
     assert g["last_yahoo_claim_drop_reason_sample_gap"] == "tied"
     # Severity lean spoke → vs-kept leaves the primary clip for claim_lean;
-    # share Δ + lean vs Δ follow (67%−33%=+34pp wide; hot|thin + wide warns).
-    assert "2 claim drop · hot · 67% · tied" in g["line"]
+    # share Δ + lean vs Δ follow (66.7%−33.3%=+33.4pp wide; hot|thin + wide warns).
+    assert "2 claim drop · hot · 66.7% · tied" in g["line"]
+    assert "67%" not in g["line"]
     assert "vs 1 kept" not in g["line"]
     assert g["last_yahoo_claim_drop_vs_kept_lean"] == (
         "drop vs kept align · hot|thin"
     )
     assert g["last_yahoo_claim_drop_vs_kept_lean_warn"] is False
-    assert g["last_yahoo_claim_drop_vs_kept_delta_pp"] == 34
+    assert g["last_yahoo_claim_drop_vs_kept_delta_pp"] == 33.4
     assert g["last_yahoo_claim_drop_vs_kept_delta_severity"] == "wide"
     assert g["last_yahoo_claim_drop_vs_kept_lean_vs_delta"] == "align · wide"
     assert g["last_yahoo_claim_drop_vs_kept_lean_vs_delta_warn"] is True
     assert g["last_yahoo_claim_drop_vs_kept_delta_lead"] == "drop"
-    assert g["last_yahoo_claim_drop_vs_kept_delta_lead_size"] == 2.03
-    assert g["last_yahoo_claim_drop_vs_kept_delta_lead_size_louder_pct"] == 67
-    assert g["last_yahoo_claim_drop_vs_kept_delta_lead_size_quieter_pct"] == 33
+    assert g["last_yahoo_claim_drop_vs_kept_delta_lead_size"] == 2.0
+    assert g["last_yahoo_claim_drop_vs_kept_delta_lead_size_louder_pct"] == 66.7
+    assert g["last_yahoo_claim_drop_vs_kept_delta_lead_size_quieter_pct"] == 33.3
     assert g["claim_lean"] == (
-        "vs 1 kept · thin · 33% · drop vs kept align · hot|thin"
-        " · Δ wide · +34pp · lean vs Δ align · wide · Δ lead · drop"
-        " · Δ lead size · 2.03× · Δ lead size sides · drop 67% · kept 33%"
+        "vs 1 kept · thin · 33.3% · drop vs kept align · hot|thin"
+        " · Δ wide · +33.4pp · lean vs Δ align · wide · Δ lead · drop"
+        " · Δ lead size · 2× · Δ lead size sides · drop 66.7% · kept 33.3%"
     )
     assert g["claim_lean_warn"] is True
     assert g["claim_lean_meta"] == "warn · not thin · drop vs kept · lean/Δ"
@@ -1951,10 +1952,10 @@ def test_universe_discovery_glance_claim_drop_on_fail(tmp_path) -> None:
     )
     g = build_universe_discovery_glance(tmp_path, now=now)
     assert g["last_yahoo_claim_drops"] == 1
-    assert g["last_yahoo_claim_drop_share_pct"] == 33
+    assert g["last_yahoo_claim_drop_share_pct"] == 33.3
     assert g["last_yahoo_claim_drop_share_severity"] == "ok"
     assert g["last_yahoo_claim_drop_kept_n"] == 2
-    assert g["last_yahoo_claim_drop_kept_pct"] == 67
+    assert g["last_yahoo_claim_drop_kept_pct"] == 66.7
     assert g["last_yahoo_claim_drop_kept_severity"] == "ok"
     assert g["last_yahoo_claim_drop_dead"] == 0
     assert g["last_yahoo_claim_drop_stale"] == 1
@@ -1963,7 +1964,8 @@ def test_universe_discovery_glance_claim_drop_on_fail(tmp_path) -> None:
     # Mid/mid severities → lean silent; vs-kept stays on the primary clip.
     assert g["last_yahoo_claim_drop_vs_kept_lean"] is None
     assert g["claim_lean"] == ""
-    assert "1 claim drop · 33% · vs 2 kept · 67% · stale" in g["line_core"]
+    assert "1 claim drop · 33.3% · vs 2 kept · 66.7% · stale" in g["line_core"]
+    assert "67%" not in g["line_core"]
     assert "lead" not in g["line_core"].split("stale", 1)[-1]
     assert g["line_core"].index("empty") < g["line_core"].index("1 claim drop")
     assert g["line_core"].index("1 claim drop") < g["line_core"].index("0/3")
@@ -1993,9 +1995,10 @@ def test_universe_discovery_glance_claim_drop_reason_lead(tmp_path) -> None:
     assert g["last_yahoo_claim_drop_dead"] == 1
     assert g["last_yahoo_claim_drop_stale"] == 2
     assert g["last_yahoo_claim_drop_reason_lead"] == "stale"
-    assert g["last_yahoo_claim_drop_reason_lead_pct"] == 67
+    assert g["last_yahoo_claim_drop_reason_lead_pct"] == 66.7
     assert g["last_yahoo_claim_drop_reason_sample_gap"] is None
-    assert "lead stale · 67%" in g["line"]
+    assert "lead stale · 66.7%" in g["line"]
+    assert "67%" not in g["line"]
     assert "1 dead · 2 stale" not in g["line"]
     # Stale side still escalates a fresh cache tone.
     assert g["tone"] == "aging"
@@ -2026,20 +2029,21 @@ def test_universe_discovery_glance_claim_live_stuck(tmp_path) -> None:
     assert g["last_yahoo_claim_live"] == 1
     assert g["last_yahoo_claim_live_screens"] == ["gainers"]
     assert g["last_yahoo_claim_live_screen_sample_gap"] is None
-    assert g["last_yahoo_claim_live_share_pct"] == 33
+    assert g["last_yahoo_claim_live_share_pct"] == 33.3
     assert g["last_yahoo_claim_live_share_severity"] == "ok"
     assert g["last_yahoo_claim_live_free_n"] == 2
-    assert g["last_yahoo_claim_live_free_pct"] == 67
+    assert g["last_yahoo_claim_live_free_pct"] == 66.7
     assert g["last_yahoo_claim_live_free_severity"] == "ok"
     # Mid/mid severities → lean silent; vs-free stays on the primary clip.
     assert g["last_yahoo_claim_live_vs_free_lean"] is None
     assert g["claim_lean"] == ""
     assert (
-        "1 claim live · last gainers · 33% · vs 2 free · 67%" in g["line"]
+        "1 claim live · last gainers · 33.3% · vs 2 free · 66.7%" in g["line"]
     )
+    assert "67%" not in g["line"]
     assert "tied" not in g["line"]
     assert g["line"].index("1 claim live") < g["line"].index("last gainers")
-    assert g["line"].index("last gainers") < g["line"].index("33%")
+    assert g["line"].index("last gainers") < g["line"].index("33.3%")
     assert g["line"].index("1 claim live") < g["line"].index("discovery-only")
     # Live hung claim escalates a fresh cache tone.
     assert g["tone"] == "aging"
@@ -2071,36 +2075,37 @@ def test_universe_discovery_glance_claim_live_share_hot(tmp_path) -> None:
     assert g["last_yahoo_claim_live"] == 2
     assert g["last_yahoo_claim_live_screens"] == ["gainers", "losers"]
     assert g["last_yahoo_claim_live_screen_sample_gap"] == "tied"
-    assert g["last_yahoo_claim_live_share_pct"] == 67
+    assert g["last_yahoo_claim_live_share_pct"] == 66.7
     assert g["last_yahoo_claim_live_share_severity"] == "hot"
     assert g["last_yahoo_claim_live_free_n"] == 1
-    assert g["last_yahoo_claim_live_free_pct"] == 33
+    assert g["last_yahoo_claim_live_free_pct"] == 33.3
     assert g["last_yahoo_claim_live_free_severity"] == "thin"
     # Severity lean spoke → vs-free leaves the primary clip for claim_lean.
     assert (
-        "2 claim live · in gainers · losers · tied · hot · 67%" in g["line"]
+        "2 claim live · in gainers · losers · tied · hot · 66.7%" in g["line"]
     )
+    assert "67%" not in g["line"]
     assert "vs 1 free" not in g["line"]
     assert g["last_yahoo_claim_live_vs_free_lean"] == (
         "live vs free align · hot|thin"
     )
     assert g["last_yahoo_claim_live_vs_free_lean_warn"] is False
-    assert g["last_yahoo_claim_live_vs_free_delta_pp"] == 34
+    assert g["last_yahoo_claim_live_vs_free_delta_pp"] == 33.4
     assert g["last_yahoo_claim_live_vs_free_delta_severity"] == "wide"
     assert g["last_yahoo_claim_live_vs_free_lean_vs_delta"] == "align · wide"
     assert g["last_yahoo_claim_live_vs_free_lean_vs_delta_warn"] is True
     assert g["last_yahoo_claim_live_vs_free_delta_lead"] == "live"
-    assert g["last_yahoo_claim_live_vs_free_delta_lead_size"] == 2.03
-    assert g["last_yahoo_claim_live_vs_free_delta_lead_size_louder_pct"] == 67
-    assert g["last_yahoo_claim_live_vs_free_delta_lead_size_quieter_pct"] == 33
+    assert g["last_yahoo_claim_live_vs_free_delta_lead_size"] == 2.0
+    assert g["last_yahoo_claim_live_vs_free_delta_lead_size_louder_pct"] == 66.7
+    assert g["last_yahoo_claim_live_vs_free_delta_lead_size_quieter_pct"] == 33.3
     assert g["last_yahoo_claim_hung_vs_live_free"] == (
         "clash · hung vs live-free · live-free align"
     )
     assert g["last_yahoo_claim_hung_vs_live_free_warn"] is True
     assert g["claim_lean"] == (
-        "vs 1 free · thin · 33% · live vs free align · hot|thin"
-        " · Δ wide · +34pp · lean vs Δ align · wide · Δ lead · live"
-        " · Δ lead size · 2.03× · Δ lead size sides · live 67% · free 33%"
+        "vs 1 free · thin · 33.3% · live vs free align · hot|thin"
+        " · Δ wide · +33.4pp · lean vs Δ align · wide · Δ lead · live"
+        " · Δ lead size · 2× · Δ lead size sides · live 66.7% · free 33.3%"
         " · hung band · hot"
         " · clash · hung vs live-free · live-free align"
     )
@@ -2111,7 +2116,7 @@ def test_universe_discovery_glance_claim_live_share_hot(tmp_path) -> None:
     )
     assert g["claim_lean_open"] is True
     assert g["line"].index("in gainers · losers") < g["line"].index("tied")
-    assert g["line"].index("tied") < g["line"].index("hot · 67%")
+    assert g["line"].index("tied") < g["line"].index("hot · 66.7%")
     assert "hung vs live-free" not in g["line"]
     assert g["tone"] == "aging"
 
@@ -2147,31 +2152,32 @@ def test_universe_discovery_glance_claim_drop_kept_vs_live_free(
     assert g["last_yahoo_claim_drop_vs_kept_lean"] == (
         "drop vs kept align · hot|thin"
     )
-    assert g["last_yahoo_claim_drop_vs_kept_delta_pp"] == 34
+    assert g["last_yahoo_claim_drop_vs_kept_delta_pp"] == 33.4
     assert g["last_yahoo_claim_drop_vs_kept_delta_severity"] == "wide"
     assert g["last_yahoo_claim_drop_vs_kept_lean_vs_delta"] == "align · wide"
     assert g["last_yahoo_claim_drop_vs_kept_lean_vs_delta_warn"] is True
     assert g["last_yahoo_claim_drop_vs_kept_delta_lead"] == "drop"
-    assert g["last_yahoo_claim_drop_vs_kept_delta_lead_size"] == 2.03
+    assert g["last_yahoo_claim_drop_vs_kept_delta_lead_size"] == 2.0
     assert (
-        "Δ wide · +34pp · lean vs Δ align · wide · Δ lead · drop"
-        " · Δ lead size · 2.03× · Δ lead size sides · drop 67% · kept 33%"
+        "Δ wide · +33.4pp · lean vs Δ align · wide · Δ lead · drop"
+        " · Δ lead size · 2× · Δ lead size sides · drop 66.7% · kept 33.3%"
     ) in g["claim_lean"]
     assert g["last_yahoo_claim_live_vs_free_lean"] == (
         "live vs free align · hot|thin"
     )
-    assert g["last_yahoo_claim_live_vs_free_delta_pp"] == 34
+    assert g["last_yahoo_claim_live_vs_free_delta_pp"] == 33.4
     assert g["last_yahoo_claim_live_vs_free_delta_severity"] == "wide"
     assert g["last_yahoo_claim_live_vs_free_lean_vs_delta"] == "align · wide"
     assert g["last_yahoo_claim_live_vs_free_lean_vs_delta_warn"] is True
     assert g["last_yahoo_claim_live_vs_free_delta_lead"] == "live"
-    assert g["last_yahoo_claim_live_vs_free_delta_lead_size"] == 2.03
+    assert g["last_yahoo_claim_live_vs_free_delta_lead_size"] == 2.0
     assert (
-        "Δ wide · +34pp · lean vs Δ align · wide · Δ lead · live"
-        " · Δ lead size · 2.03× · Δ lead size sides · live 67% · free 33%"
+        "Δ wide · +33.4pp · lean vs Δ align · wide · Δ lead · live"
+        " · Δ lead size · 2× · Δ lead size sides · live 66.7% · free 33.3%"
     ) in g["claim_lean"]
-    assert g["claim_lean"].count("Δ wide · +34pp · lean vs Δ align · wide") == 2
-    assert g["claim_lean"].count("Δ lead size · 2.03×") == 2
+    assert g["claim_lean"].count("Δ wide · +33.4pp · lean vs Δ align · wide") == 2
+    assert g["claim_lean"].count("Δ lead size · 2×") == 2
+    assert "67%" not in g["claim_lean"]
     assert g["last_yahoo_claim_drop_kept_vs_live_free"] == (
         "drop-kept vs live-free align · both align"
     )
@@ -2237,7 +2243,8 @@ def test_universe_discovery_glance_claim_live_legacy_silent_screens(
     g = build_universe_discovery_glance(tmp_path, now=now)
     assert g["last_yahoo_claim_live"] == 1
     assert g["last_yahoo_claim_live_screens"] == []
-    assert "1 claim live · 33% · vs 2 free · 67%" in g["line"]
+    assert "1 claim live · 33.3% · vs 2 free · 66.7%" in g["line"]
+    assert "67%" not in g["line"]
     assert "last " not in g["line"]
     assert " in " not in g["line"]
     assert g["last_yahoo_claim_drop_vs_live_lead"] is None
@@ -2272,18 +2279,19 @@ def test_universe_discovery_glance_claim_drop_vs_live_lead(tmp_path) -> None:
     assert g["last_yahoo_claim_drops"] == 2
     assert g["last_yahoo_claim_live"] == 1
     assert g["last_yahoo_claim_drop_vs_live_lead"] == "drop"
-    assert g["last_yahoo_claim_drop_vs_live_lead_pct"] == 67
+    assert g["last_yahoo_claim_drop_vs_live_lead_pct"] == 66.7
     assert g["last_yahoo_claim_drop_vs_live_sample_gap"] is None
     # Fields keep share nests; line omits them so lead survives the 128 clip.
-    assert g["last_yahoo_claim_drop_share_pct"] == 67
-    assert g["last_yahoo_claim_live_share_pct"] == 33
-    assert "hot · 67%" not in g["line"]
+    assert g["last_yahoo_claim_drop_share_pct"] == 66.7
+    assert g["last_yahoo_claim_live_share_pct"] == 33.3
+    assert "hot · 66.7%" not in g["line"]
     assert "vs 1 kept" not in g["line"]
     assert "vs 2 free" not in g["line"]
     assert (
-        "2 claim drop · dead · 1 claim live · last gainers · lead drop · 67%"
+        "2 claim drop · dead · 1 claim live · last gainers · lead drop · 66.7%"
         in g["line"]
     )
+    assert "67%" not in g["line"]
     assert g["line"].index("claim live") < g["line"].index("lead drop")
     assert g["line"].index("lead drop") < g["line"].index("discovery-only")
     assert "drop/live tied" not in g["line"]
@@ -2315,7 +2323,7 @@ def test_universe_discovery_glance_claim_drop_vs_live_tied(tmp_path) -> None:
     g = build_universe_discovery_glance(tmp_path, now=now)
     assert g["last_yahoo_claim_drop_vs_live_lead"] is None
     assert g["last_yahoo_claim_drop_vs_live_sample_gap"] == "drop/live tied"
-    assert g["last_yahoo_claim_drop_share_pct"] == 33
+    assert g["last_yahoo_claim_drop_share_pct"] == 33.3
     assert g["last_yahoo_claim_live_free_n"] == 2
     assert "vs 2 kept" not in g["line"]
     assert "vs 2 free" not in g["line"]

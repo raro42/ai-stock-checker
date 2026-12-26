@@ -812,7 +812,7 @@ def yahoo_discovery_claim_live_share(
     live: object,
     *,
     screen_count: object | None = None,
-) -> tuple[str, int | None, str]:
+) -> tuple[str, float | None, str]:
     """Claim-live ownership of the mover screen roster (portfolio AI count≠share).
 
     Absolute ``N claim live`` hid whether one hung screen or most of the
@@ -858,12 +858,13 @@ def _claim_two_side_lead(
     *,
     left_name: str,
     right_name: str,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Strict lead between two positive claim-side counts (display only).
 
     Both sides must be >0 and total ≥2; strict lead → ``lead NAME · N%``;
     ties / sole-side / junk → silent. Shared by dead/stale reason lead and
     drop/live activity lead. Bool/gap/NaN → 0 (never ``True→1``).
+    Share keeps one decimal so ``2/3`` cannot print whole ``67%``.
     """
     n_left = _meta_count_or_zero(left)
     n_right = _meta_count_or_zero(right)
@@ -876,14 +877,14 @@ def _claim_two_side_lead(
         name, n = right_name, n_right
     else:
         name, n = left_name, n_left
-    share = int(round(100.0 * n / total))
-    return f"lead {name} · {share}%", name, share
+    share = _yahoo_keep_share_pct(n, total)
+    return f"lead {name} · {_yahoo_keep_share_print(share)}", name, share
 
 
 def yahoo_discovery_claim_drop_reason_lead(
     dead: object,
     stale: object,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Strict lead among dead vs stale claim-drop reasons (display only).
 
     Absolute ``N dead · M stale`` hid which release reason owns the sweep
@@ -925,7 +926,7 @@ def yahoo_discovery_claim_drop_reason_sample_gap(
 def yahoo_discovery_claim_drop_vs_live_lead(
     drops: object,
     live: object,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Strict lead among claim-drop vs claim-live counts (display only).
 
     Absolute ``N claim drop`` beside ``M claim live`` hid which claim
@@ -967,26 +968,28 @@ def yahoo_discovery_claim_drop_share(
     drops: object,
     *,
     screen_count: object | None = None,
-) -> tuple[str, int | None, str]:
+) -> tuple[str, float | None, str]:
     """Claim-drop ownership of the mover screen roster (portfolio AI count≠share).
 
     Absolute ``N claim drop`` hid whether one zombie or most of the bundle
     was cleared before spend. Share uses ``len(DEFAULT_SCREENS)`` unless
     ``screen_count`` is passed. ``hot`` ≥50% · ``quiet`` ≤25% · mid shows
     the percent only. Zero / junk / bool → silent (never ``True→1`` /
-    ``True→1-screen`` denom). Returns ``(bit, pct, severity)`` ready to
-    append after the count (``hot · 67%``).
+    ``True→1-screen`` denom). Share keeps one decimal so ``2/3`` cannot
+    print whole ``67%``. Returns ``(bit, pct, severity)`` ready to
+    append after the count (``hot · 66.7%``).
     """
     n = _meta_count_or_zero(drops)
     if n <= 0:
         return "", None, ""
     denom = _claim_screen_denom(screen_count)
-    pct = int(round(100.0 * min(n, denom) / denom))
+    pct = _yahoo_keep_share_pct(min(n, denom), denom)
+    shown = _yahoo_keep_share_print(pct)
     if pct >= YAHOO_CLAIM_DROP_SHARE_HOT:
-        return f"hot · {pct}%", pct, "hot"
+        return f"hot · {shown}", pct, "hot"
     if pct <= YAHOO_CLAIM_DROP_SHARE_QUIET:
-        return f"quiet · {pct}%", pct, "quiet"
-    return f"{pct}%", pct, "ok"
+        return f"quiet · {shown}", pct, "quiet"
+    return shown, pct, "ok"
 
 
 def _yahoo_discovery_claim_vs_remainder(
@@ -994,13 +997,14 @@ def _yahoo_discovery_claim_vs_remainder(
     *,
     noun: str,
     screen_count: object | None = None,
-) -> tuple[str, int | None, int | None, str]:
+) -> tuple[str, int | None, float | None, str]:
     """Remaining screens opposite a held claim count (display only).
 
     Shared by claim-drop→kept and claim-live→free. Zero / junk / bool held
     → silent (never ``True→1``). Remainder = denom − min(held, denom);
     ``strong`` ≥75% · ``thin`` <50% · mid shows the percent only. All-held
     → ``vs 0 {noun} · thin · 0%``. Bool/≤0 ``screen_count`` → DEFAULT.
+    Share keeps one decimal so ``2/3`` cannot print whole ``67%``.
     """
     n = _meta_count_or_zero(held)
     if n <= 0:
@@ -1008,16 +1012,17 @@ def _yahoo_discovery_claim_vs_remainder(
     label = str(noun or "").strip() or "kept"
     denom = _claim_screen_denom(screen_count)
     rem = max(0, denom - min(n, denom))
-    pct = int(round(100.0 * rem / denom))
+    pct = _yahoo_keep_share_pct(rem, denom)
+    shown = _yahoo_keep_share_print(pct)
     if pct >= YAHOO_CLAIM_DROP_KEPT_SHARE_STRONG:
         severity = "strong"
-        bit = f"vs {rem} {label} · strong · {pct}%"
+        bit = f"vs {rem} {label} · strong · {shown}"
     elif pct < YAHOO_CLAIM_DROP_KEPT_SHARE_THIN:
         severity = "thin"
-        bit = f"vs {rem} {label} · thin · {pct}%"
+        bit = f"vs {rem} {label} · thin · {shown}"
     else:
         severity = "ok"
-        bit = f"vs {rem} {label} · {pct}%"
+        bit = f"vs {rem} {label} · {shown}"
     return bit, rem, pct, severity
 
 
@@ -1025,7 +1030,7 @@ def yahoo_discovery_claim_drop_vs_kept(
     drops: object,
     *,
     screen_count: object | None = None,
-) -> tuple[str, int | None, int | None, str]:
+) -> tuple[str, int | None, float | None, str]:
     """Remaining screens when claim-drop share already spoke (display only).
 
     Absolute drop% alone hid whether the mover roster still had usable
@@ -1085,7 +1090,7 @@ def yahoo_discovery_claim_drop_vs_kept_delta(
     lean_bit: object = "",
     wide_pp: float = YAHOO_CLAIM_DROP_VS_KEPT_DELTA_WIDE_PP,
     thin_pp: float = YAHOO_CLAIM_DROP_VS_KEPT_DELTA_THIN_PP,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after claim-drop vs kept severity lean (display only).
 
     Lean alone hid how far ``drop% − kept%`` sits (Mode A missing↔ready /
@@ -1107,11 +1112,18 @@ def yahoo_discovery_claim_drop_vs_kept_delta(
     # Refuse bool pct — True→1 / False→0 must not invent a mid/thin Δ.
     if isinstance(drop_share_pct, bool) or isinstance(kept_share_pct, bool):
         return None, "", "", False
-    drop = coerce_nonneg_int(drop_share_pct)
-    kept = coerce_nonneg_int(kept_share_pct)
-    if drop is None or kept is None or drop > 100 or kept > 100:
+    drop = _yahoo_keep_share(drop_share_pct)
+    kept = _yahoo_keep_share(kept_share_pct)
+    if (
+        drop is None
+        or kept is None
+        or drop < 0
+        or kept < 0
+        or drop > 100
+        or kept > 100
+    ):
         return None, "", "", False
-    raw = int(drop - kept)
+    raw = _yahoo_keep_tenth_pp(drop - kept)
     abs_delta = abs(raw)
     try:
         wide_floor = float(wide_pp)
@@ -1164,9 +1176,9 @@ def yahoo_discovery_claim_drop_vs_kept_delta_lead(
     if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
         return ""
     # tradermonty #700/#655: refuse bool — True→1pp must not invent Δ lead.
-    if not _finite_signed(delta_pp):
+    if isinstance(delta_pp, bool) or not _finite_signed(delta_pp):
         return ""
-    pp = int(delta_pp)  # type: ignore[arg-type]
+    pp = float(delta_pp)  # type: ignore[arg-type]
     if pp == 0:
         return ""
     return "drop" if pp > 0 else "kept"
@@ -1176,7 +1188,7 @@ def yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
     drop_share_pct: object,
     *,
     delta_lead: str = "",
-) -> tuple[float | None, int | None, int | None]:
+) -> tuple[float | None, float | None, float | None]:
     """How many times louder owns quieter after drop|kept Δ lead.
 
     When ``delta_lead`` already spoke (``drop|kept``) and drop % is known,
@@ -1186,15 +1198,16 @@ def yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
     size + portfolio AI count≠share + xang1234 after claim-drop vs kept
     Δ lead). Returns ``(size, louder_pct, quieter_pct)`` or
     ``(None, None, None)``. Refuse bool — ``True→1%`` cannot invent
-    ``Δ lead size · 1×``. Not a new entry gate.
+    ``Δ lead size · 1×``. Sides keep tenths so ``2/3`` cannot print
+    whole ``67%``. Not a new entry gate.
     """
     lead = str(delta_lead or "").strip().casefold()
     if lead not in {"drop", "kept"}:
         return None, None, None
-    drop = _yahoo_share_pct(drop_share_pct)
-    if drop is None or drop > 100:
+    drop = _yahoo_keep_share(drop_share_pct)
+    if drop is None or drop < 0 or drop > 100:
         return None, None, None
-    kept = 100 - drop
+    kept = 100.0 - drop
     louder = max(drop, kept)
     quieter = min(drop, kept)
     if quieter <= 0:
@@ -1480,7 +1493,7 @@ def yahoo_discovery_claim_live_vs_free(
     live: object,
     *,
     screen_count: object | None = None,
-) -> tuple[str, int | None, int | None, str]:
+) -> tuple[str, int | None, float | None, str]:
     """Remaining free screens when claim-live share already spoke (display only).
 
     Absolute live% alone hid whether peers were free after a hung worker
@@ -1539,7 +1552,7 @@ def yahoo_discovery_claim_live_vs_free_delta(
     lean_bit: object = "",
     wide_pp: float = YAHOO_CLAIM_LIVE_VS_FREE_DELTA_WIDE_PP,
     thin_pp: float = YAHOO_CLAIM_LIVE_VS_FREE_DELTA_THIN_PP,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after claim-live vs free severity lean (display only).
 
     Lean alone hid how far ``live% − free%`` sits (claim-drop vs kept share Δ
@@ -1562,11 +1575,18 @@ def yahoo_discovery_claim_live_vs_free_delta(
     # Refuse bool pct — True→1 / False→0 must not invent a mid/thin Δ.
     if isinstance(live_share_pct, bool) or isinstance(free_share_pct, bool):
         return None, "", "", False
-    live = coerce_nonneg_int(live_share_pct)
-    free = coerce_nonneg_int(free_share_pct)
-    if live is None or free is None or live > 100 or free > 100:
+    live = _yahoo_keep_share(live_share_pct)
+    free = _yahoo_keep_share(free_share_pct)
+    if (
+        live is None
+        or free is None
+        or live < 0
+        or free < 0
+        or live > 100
+        or free > 100
+    ):
         return None, "", "", False
-    raw = int(live - free)
+    raw = _yahoo_keep_tenth_pp(live - free)
     abs_delta = abs(raw)
     try:
         wide_floor = float(wide_pp)
@@ -1619,9 +1639,9 @@ def yahoo_discovery_claim_live_vs_free_delta_lead(
     if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
         return ""
     # tradermonty #700/#655: refuse bool — True→1pp must not invent Δ lead.
-    if not _finite_signed(delta_pp):
+    if isinstance(delta_pp, bool) or not _finite_signed(delta_pp):
         return ""
-    pp = int(delta_pp)  # type: ignore[arg-type]
+    pp = float(delta_pp)  # type: ignore[arg-type]
     if pp == 0:
         return ""
     return "live" if pp > 0 else "free"
@@ -1631,7 +1651,7 @@ def yahoo_discovery_claim_live_vs_free_delta_lead_size(
     live_share_pct: object,
     *,
     delta_lead: str = "",
-) -> tuple[float | None, int | None, int | None]:
+) -> tuple[float | None, float | None, float | None]:
     """How many times louder owns quieter after live|free Δ lead.
 
     When ``delta_lead`` already spoke (``live|free``) and live % is known,
@@ -1641,15 +1661,16 @@ def yahoo_discovery_claim_live_vs_free_delta_lead_size(
     keep↔book Δ lead size + portfolio AI count≠share + xang1234 after
     claim-live vs free Δ lead). Returns ``(size, louder_pct, quieter_pct)``
     or ``(None, None, None)``. Refuse bool — ``True→1%`` cannot invent
-    ``Δ lead size · 1×``. Not a new entry gate.
+    ``Δ lead size · 1×``. Sides keep tenths so ``2/3`` cannot print
+    whole ``67%``. Not a new entry gate.
     """
     lead = str(delta_lead or "").strip().casefold()
     if lead not in {"live", "free"}:
         return None, None, None
-    live = _yahoo_share_pct(live_share_pct)
-    if live is None or live > 100:
+    live = _yahoo_keep_share(live_share_pct)
+    if live is None or live < 0 or live > 100:
         return None, None, None
-    free = 100 - live
+    free = 100.0 - live
     louder = max(live, free)
     quieter = min(live, free)
     if quieter <= 0:

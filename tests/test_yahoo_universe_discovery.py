@@ -2242,13 +2242,14 @@ def test_yahoo_discovery_claim_drop_share_bands():
     """portfolio AI count≠share after absolute claim drops (xang1234 #726)."""
     assert yahoo_discovery_claim_drop_share(0) == ("", None, "")
     assert yahoo_discovery_claim_drop_share(-1) == ("", None, "")
-    # 1/3 ≈ 33% mid · 2/3 ≈ 67% hot · custom denom quiet.
-    assert yahoo_discovery_claim_drop_share(1) == ("33%", 33, "ok")
-    assert yahoo_discovery_claim_drop_share(2) == ("hot · 67%", 67, "hot")
+    # 1/3 ≈ 33.3% mid · 2/3 ≈ 66.7% hot · custom denom quiet.
+    assert yahoo_discovery_claim_drop_share(1) == ("33.3%", 33.3, "ok")
+    assert yahoo_discovery_claim_drop_share(2) == ("hot · 66.7%", 66.7, "hot")
     assert yahoo_discovery_claim_drop_share(3) == ("hot · 100%", 100, "hot")
+    assert "67%" not in yahoo_discovery_claim_drop_share(2)[0]
     assert yahoo_discovery_claim_drop_share(1, screen_count=8) == (
-        "quiet · 12%",
-        12,
+        "quiet · 12.5%",
+        12.5,
         "quiet",
     )
 
@@ -2268,15 +2269,15 @@ def test_yahoo_discovery_claim_display_refuse_bool():
     assert yahoo_discovery_claim_live_share(True) == ("", None, "")
     # Bool screen_count falls back to DEFAULT (3), not invent 1-screen denom.
     assert yahoo_discovery_claim_drop_share(1, screen_count=True) == (
-        "33%",
-        33,
+        "33.3%",
+        33.3,
         "ok",
     )
     assert yahoo_discovery_claim_drop_vs_kept(True) == ("", None, None, "")
     assert yahoo_discovery_claim_drop_vs_kept(1, screen_count=False) == (
-        "vs 2 kept · 67%",
+        "vs 2 kept · 66.7%",
         2,
-        67,
+        66.7,
         "ok",
     )
     assert yahoo_discovery_claim_drop_reason_lead(True, True) == ("", "", None)
@@ -2291,12 +2292,13 @@ def test_yahoo_discovery_claim_live_share_bands():
     """portfolio AI count≠share after absolute claim live (xang1234 stuck)."""
     assert yahoo_discovery_claim_live_share(0) == ("", None, "")
     assert yahoo_discovery_claim_live_share(-1) == ("", None, "")
-    assert yahoo_discovery_claim_live_share(1) == ("33%", 33, "ok")
-    assert yahoo_discovery_claim_live_share(2) == ("hot · 67%", 67, "hot")
+    assert yahoo_discovery_claim_live_share(1) == ("33.3%", 33.3, "ok")
+    assert yahoo_discovery_claim_live_share(2) == ("hot · 66.7%", 66.7, "hot")
     assert yahoo_discovery_claim_live_share(3) == ("hot · 100%", 100, "hot")
+    assert "67%" not in yahoo_discovery_claim_live_share(2)[0]
     assert yahoo_discovery_claim_live_share(1, screen_count=8) == (
-        "quiet · 12%",
-        12,
+        "quiet · 12.5%",
+        12.5,
         "quiet",
     )
 
@@ -2305,17 +2307,17 @@ def test_yahoo_discovery_claim_drop_vs_kept_bands():
     """portfolio AI speak-both-sides after claim-drop share (xang1234 #726)."""
     assert yahoo_discovery_claim_drop_vs_kept(0) == ("", None, None, "")
     assert yahoo_discovery_claim_drop_vs_kept(-1) == ("", None, None, "")
-    # 1/3 kept 67% mid · 2/3 kept 33% thin · all-drop thin 0 · custom strong.
+    # 1/3 kept 66.7% mid · 2/3 kept 33.3% thin · all-drop thin 0 · custom strong.
     assert yahoo_discovery_claim_drop_vs_kept(1) == (
-        "vs 2 kept · 67%",
+        "vs 2 kept · 66.7%",
         2,
-        67,
+        66.7,
         "ok",
     )
     assert yahoo_discovery_claim_drop_vs_kept(2) == (
-        "vs 1 kept · thin · 33%",
+        "vs 1 kept · thin · 33.3%",
         1,
-        33,
+        33.3,
         "thin",
     )
     assert yahoo_discovery_claim_drop_vs_kept(3) == (
@@ -2325,9 +2327,9 @@ def test_yahoo_discovery_claim_drop_vs_kept_bands():
         "thin",
     )
     assert yahoo_discovery_claim_drop_vs_kept(1, screen_count=8) == (
-        "vs 7 kept · strong · 88%",
+        "vs 7 kept · strong · 87.5%",
         7,
-        88,
+        87.5,
         "strong",
     )
 
@@ -2364,6 +2366,12 @@ def test_yahoo_discovery_claim_drop_vs_kept_delta_bands():
     assert sev == "wide"
     assert lvd == "align · wide"
     assert warn is True
+    # 2/3 → 66.7−33.3 = +33.4, not whole +34.
+    pp, sev, lvd, warn = yahoo_discovery_claim_drop_vs_kept_delta(
+        66.7, 33.3, lean_bit=lean_hot
+    )
+    assert pp == 33.4
+    assert sev == "wide"
     lean_calm = "drop vs kept align · quiet|strong"
     pp, sev, lvd, warn = yahoo_discovery_claim_drop_vs_kept_delta(
         20, 80, lean_bit=lean_calm
@@ -2492,6 +2500,10 @@ def test_yahoo_discovery_claim_drop_vs_kept_delta_lead_size_ratio():
     assert yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
         67, delta_lead="drop"
     ) == (2.03, 67, 33)
+    # 2/3 drop → sides 66.7% / 33.3%, not whole 67% / 33%.
+    assert yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
+        66.7, delta_lead="drop"
+    ) == (2.0, 66.7, 33.3)
     assert yahoo_discovery_claim_drop_vs_kept_delta_lead_size(
         4, delta_lead="kept"
     ) == (24.0, 96, 4)
@@ -2702,17 +2714,17 @@ def test_yahoo_discovery_claim_live_vs_free_bands():
     """portfolio AI speak-both-sides after claim-live share (xang1234 stuck)."""
     assert yahoo_discovery_claim_live_vs_free(0) == ("", None, None, "")
     assert yahoo_discovery_claim_live_vs_free(-1) == ("", None, None, "")
-    # 1/3 free 67% mid · 2/3 free 33% thin · all-live thin 0 · custom strong.
+    # 1/3 free 66.7% mid · 2/3 free 33.3% thin · all-live thin 0 · custom strong.
     assert yahoo_discovery_claim_live_vs_free(1) == (
-        "vs 2 free · 67%",
+        "vs 2 free · 66.7%",
         2,
-        67,
+        66.7,
         "ok",
     )
     assert yahoo_discovery_claim_live_vs_free(2) == (
-        "vs 1 free · thin · 33%",
+        "vs 1 free · thin · 33.3%",
         1,
-        33,
+        33.3,
         "thin",
     )
     assert yahoo_discovery_claim_live_vs_free(3) == (
@@ -2722,9 +2734,9 @@ def test_yahoo_discovery_claim_live_vs_free_bands():
         "thin",
     )
     assert yahoo_discovery_claim_live_vs_free(1, screen_count=8) == (
-        "vs 7 free · strong · 88%",
+        "vs 7 free · strong · 87.5%",
         7,
-        88,
+        87.5,
         "strong",
     )
 
@@ -2788,6 +2800,12 @@ def test_yahoo_discovery_claim_live_vs_free_delta_bands():
     assert sev == "wide"
     assert lvd == "align · wide"
     assert warn is True
+    # 2/3 → 66.7−33.3 = +33.4, not whole +34.
+    pp, sev, lvd, warn = yahoo_discovery_claim_live_vs_free_delta(
+        66.7, 33.3, lean_bit=lean_hot
+    )
+    assert pp == 33.4
+    assert sev == "wide"
     lean_calm = "live vs free align · quiet|strong"
     pp, sev, lvd, warn = yahoo_discovery_claim_live_vs_free_delta(
         20, 80, lean_bit=lean_calm
@@ -2920,6 +2938,10 @@ def test_yahoo_discovery_claim_live_vs_free_delta_lead_size_ratio():
     assert yahoo_discovery_claim_live_vs_free_delta_lead_size(
         67, delta_lead="live"
     ) == (2.03, 67, 33)
+    # 2/3 live → sides 66.7% / 33.3%, not whole 67% / 33%.
+    assert yahoo_discovery_claim_live_vs_free_delta_lead_size(
+        66.7, delta_lead="live"
+    ) == (2.0, 66.7, 33.3)
     assert yahoo_discovery_claim_live_vs_free_delta_lead_size(
         4, delta_lead="free"
     ) == (24.0, 96, 4)
@@ -3045,15 +3067,16 @@ def test_yahoo_discovery_claim_drop_vs_live_lead_bands():
     assert yahoo_discovery_claim_drop_vs_live_sample_gap(1, 1) == "drop/live tied"
     assert yahoo_discovery_claim_drop_vs_live_sample_gap(2, 0) == ""
     assert yahoo_discovery_claim_drop_vs_live_lead(2, 1) == (
-        "lead drop · 67%",
+        "lead drop · 66.7%",
         "drop",
-        67,
+        66.7,
     )
     assert yahoo_discovery_claim_drop_vs_live_lead(1, 2) == (
-        "lead live · 67%",
+        "lead live · 66.7%",
         "live",
-        67,
+        66.7,
     )
+    assert "67%" not in yahoo_discovery_claim_drop_vs_live_lead(2, 1)[0]
     assert yahoo_discovery_claim_drop_vs_live_sample_gap(2, 1) == ""
 
 
@@ -3071,10 +3094,11 @@ def test_yahoo_discovery_claim_drop_reason_lead_bands():
     assert yahoo_discovery_claim_drop_reason_sample_gap(1, 1) == "tied"
     assert yahoo_discovery_claim_drop_reason_sample_gap(2, 0) == ""
     assert yahoo_discovery_claim_drop_reason_lead(1, 2) == (
-        "lead stale · 67%",
+        "lead stale · 66.7%",
         "stale",
-        67,
+        66.7,
     )
+    assert "67%" not in yahoo_discovery_claim_drop_reason_lead(1, 2)[0]
     assert yahoo_discovery_claim_drop_reason_sample_gap(1, 2) == ""
     assert yahoo_discovery_claim_drop_reason_lead(3, 1) == (
         "lead dead · 75%",
