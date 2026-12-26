@@ -9,6 +9,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Added
 
+- Overview, Book, and Breadth speak `sizer leftover · 5/5 · ~59% cash expected` when a full book still sits near the 10% remaining-cash leftover. Deployed near 40% is that leftover, not a target allocation. Stay with this cash. Live add-to-held stays off ([GitHub #10](https://github.com/raro42/ai-stock-checker/issues/10)). Not a buy gate.
 - Overview and Book speak a Learn strip from the paper ledger: vs-start, leftover after fees, Window A net, and tagged stop damage ([GitHub #8](https://github.com/raro42/ai-stock-checker/issues/8)). `scripts/summarize_trades.py` prints the same notes. Not a new buy gate.
 - Learn strip also names cash share and win/loss closes, plus open listed-fund marks when the desk has them. LAYA advisory state includes that compact ledger lesson ([GitHub #9](https://github.com/raro42/ai-stock-checker/issues/9)). Prompt context only — not a model-weight fine-tune and not a buy gate.
 - Learn notes name the paper-start window beside listed-fund YTD. Fee-aware buy-hold marks live in `scripts/benchmark_listed_funds.py`. A YTD ETF print is not this book's return, and idle-cash adds stay off the live buy path ([GitHub #9](https://github.com/raro42/ai-stock-checker/issues/9)).

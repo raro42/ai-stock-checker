@@ -10,6 +10,7 @@ from stock_checker.fund_benchmark import (
     park_idle_cash_in_held_funds,
     replay_idle_cash_fund_adds,
     sequential_cash_sizer,
+    sizer_leftover_bit,
 )
 
 
@@ -48,6 +49,18 @@ def test_five_cash_sizer_slots_leave_most_cash_idle() -> None:
     assert sequential_cash_sizer(True) is None
     assert sequential_cash_sizer(100_000.0, slots=True) is None
     assert sequential_cash_sizer(100_000.0, frac=True) is None
+
+
+def test_sizer_leftover_bit_names_full_book_cash() -> None:
+    """GitHub #10: 40% deployed is leftover from five 10% cash fills."""
+    bit = sizer_leftover_bit(5, 5, 60.6, initial=100_000.0)
+    assert bit == "sizer leftover · 5/5 · ~59% cash expected"
+    assert sizer_leftover_bit(4, 5, 60.6, initial=100_000.0) == ""
+    assert sizer_leftover_bit(5, 5, 40.0, initial=100_000.0) == ""
+    assert sizer_leftover_bit(True, 5, 60.6) == ""
+    assert sizer_leftover_bit(5, True, 60.6) == ""
+    assert sizer_leftover_bit(5, 5, True) == ""
+    assert sizer_leftover_bit(5, 5, 60.6, initial=True) == ""
 
 
 def test_held_funds_together_can_park_idle_cash() -> None:

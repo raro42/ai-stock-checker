@@ -152,6 +152,8 @@ def test_book_learn_cash_idle_and_open_funds() -> None:
     assert "Paper fills start 2026-07-26" in s["lessons"]
     assert "YTD print is not this paper window" in s["lessons"]
     assert "10% of remaining cash" in s["lessons"]
+    assert "not a target allocation" in s["lessons"]
+    assert "Stay with this cash" in s["lessons"]
     assert "30%" in s["lessons"]
     assert "24h-hold idle-cash replay" in s["lessons"]
     assert s["fund_n"] == 1

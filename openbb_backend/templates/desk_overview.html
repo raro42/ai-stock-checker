@@ -71,6 +71,7 @@
     {% if snap.ret_vs_start_bit %}{{ snap.ret_vs_start_bit }}{% else %}n/a vs start{% endif %}{% if snap.book_age_label %} · {{ snap.book_age_label }}{% endif %}
     · cash {% if snap.cash_bit %}{{ snap.cash_bit }}{% else %}n/a{% endif %}
     · deployed {% if snap.deployed_bit %}{{ snap.deployed_bit }}{% else %}n/a{% endif %}
+    {% if snap.sizer_leftover_bit %}· {{ snap.sizer_leftover_bit }}{% endif %}
   </p>
   <p class="mode">{{ snap.weekend_hint }}</p>
   {{ scan_freshness(snap) }}

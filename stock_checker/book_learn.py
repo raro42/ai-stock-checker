@@ -288,7 +288,9 @@ def build_book_learn_summary(
             "this paper window."
         )
     lessons.append(
-        "Five slots at 10% of remaining cash leave about 59% idle. A 30% "
+        "Five slots at 10% of remaining cash leave about 59% idle. Deployed "
+        "near 40% is that leftover, not a target allocation. Stay with this "
+        "cash. Investing more is a live buy-path change. A 30% "
         "cap on one name cannot park that cash; held listed funds together "
         "can still have room. Parking cash today pays a buy fee and does "
         "not reprint past fund gains. A 24h-hold idle-cash replay is not "

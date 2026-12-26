@@ -16,7 +16,7 @@ from typing import Any
 
 from stock_checker.fees import calc_commission, rates_for_preset
 from stock_checker.listed_funds import is_listed_fund
-from stock_checker.risk_halts import DEFAULT_MAX_NAME_PCT
+from stock_checker.risk_halts import DEFAULT_MAX_NAME_PCT, format_pp
 from stock_checker.technical_indicators import _finite_signed
 
 
@@ -164,6 +164,47 @@ def sequential_cash_sizer(
         "cash_pct": cash / cap * 100.0,
         "invested": cap - cash,
     }
+
+
+# Cash this far below the 10% sizer leftover is no longer that leftover.
+SIZER_LEFTOVER_CASH_SLACK_PP = 10.0
+
+
+def sizer_leftover_bit(
+    open_n: object,
+    max_positions: object,
+    cash_pct: object,
+    *,
+    initial: object = None,
+    frac: object = 0.10,
+) -> str:
+    """Name leftover cash on a full book after the 10% remaining-cash sizer.
+
+    Deployed near 40% is leftover from five 10% cash fills, not a stay-40%
+    target. Silent unless the book is full and cash is still near that
+    leftover. Bool / gap inputs stay silent. Display only; not a gate.
+    """
+    n = _finite_slot_count(open_n)
+    cap_n = _finite_slot_count(max_positions)
+    if n is None or cap_n is None or n != cap_n:
+        return ""
+    if cash_pct is None or isinstance(cash_pct, bool) or not _finite_signed(cash_pct):
+        return ""
+    sized = sequential_cash_sizer(
+        100_000.0 if initial is None else initial,
+        slots=cap_n,
+        frac=frac,
+    )
+    if sized is None:
+        return ""
+    expected = float(sized["cash_pct"])
+    cash_f = float(cash_pct)  # type: ignore[arg-type]
+    if cash_f + 1e-9 < expected - SIZER_LEFTOVER_CASH_SLACK_PP:
+        return ""
+    return (
+        f"sizer leftover · {n}/{cap_n} · "
+        f"~{format_pp(expected)}% cash expected"
+    )
 
 
 def _mark_map(marks: object) -> dict[str, float] | None:

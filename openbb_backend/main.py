@@ -1650,6 +1650,8 @@ def desk_scan_log(request: Request, day: str):
     day_meta = build_breadth_day_meta(day_pulse)
     snap = {
         **snap,
+        # Live 5/5 sizer leftover must not stamp a Friday archive as today's cash.
+        "sizer_leftover_bit": "",
         "breadth_glance": build_breadth_glance(
             day_pulse,
             history=breadth_glance_history_for_day(DATA_DIR, day),

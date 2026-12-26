@@ -43780,6 +43780,19 @@ def deployed_bit(
 cash_of_book_bit = deployed_bit
 
 
+def sizer_leftover_bit(
+    open_n: object,
+    max_positions: object,
+    cash_pct: object,
+    *,
+    initial: object = None,
+) -> str:
+    """Overview/Book/Breadth — full-book 10% sizer leftover, not a 40% target."""
+    from stock_checker.fund_benchmark import sizer_leftover_bit as _bit
+
+    return _bit(open_n, max_positions, cash_pct, initial=initial)
+
+
 def fees_of_start_bit(
     eur: float | None,
     pct: float | None = None,
@@ -55438,6 +55451,12 @@ def load_desk_snapshot(
         "cash_of_book_eur": cash_of_book_eur,
         "cash_of_book_pct": cash_of_book_pct,
         "cash_bit": cash_of_book_bit(cash_of_book_eur, cash_of_book_pct),
+        "sizer_leftover_bit": sizer_leftover_bit(
+            len(rows),
+            max_pos,
+            cash_of_book_pct,
+            initial=initial,
+        ),
         "positions": len(rows),
         "holdings_skipped": holdings_skipped,
         "positions_label": positions_with_skipped_label(

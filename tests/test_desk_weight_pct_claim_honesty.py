@@ -1067,6 +1067,7 @@ def test_weight_pct_split_when_cash_and_holding(tmp_path: Path) -> None:
     assert snap["cash_of_book_eur"] == 50_000.0
     assert abs(float(snap["cash_of_book_pct"]) - 50.0) < 1e-6
     assert snap["cash_bit"] == "€50,000 · 50%"
+    assert snap["sizer_leftover_bit"] == ""
     br = snap["book_risk"]
     assert br["cash_eur"] == 50_000.0
     assert abs(float(br["cash_pct"]) - 50.0) < 1e-6

@@ -354,7 +354,7 @@
   </div>
   <div>
     <span class="k">Cash</span>
-    <span class="v">{% if snap.cash_bit %}{{ snap.cash_bit }}{% else %}n/a{% endif %}</span>
+    <span class="v">{% if snap.cash_bit %}{{ snap.cash_bit }}{% else %}n/a{% endif %}{% if snap.sizer_leftover_bit %} · {{ snap.sizer_leftover_bit }}{% endif %}</span>
   </div>
   <div>
     <span class="k">Positions</span>
