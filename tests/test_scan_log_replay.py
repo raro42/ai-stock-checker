@@ -83,8 +83,12 @@ def test_format_scan_contentful_end_stamps_missing_share_refuses_bool() -> None:
     assert format_scan_contentful_end_stamps_missing_share(2, 2) == ""
     assert format_scan_contentful_end_stamps_missing_share(2, 1) == "hot · 50%"
     assert format_scan_contentful_end_stamps_missing_share(3, 0) == "hot · 100%"
-    assert format_scan_contentful_end_stamps_missing_share(3, 2) == "33%"
+    assert format_scan_contentful_end_stamps_missing_share(3, 2) == "33.3%"
     assert format_scan_contentful_end_stamps_missing_share(5, 4) == "quiet · 20%"
+    # Tiny nonzero share cannot print 0%.
+    assert format_scan_contentful_end_stamps_missing_share(250, 249) == (
+        "quiet · 0.4%"
+    )
 
 
 def test_format_scan_contentful_end_stamps_vs_stamped_refuses_bool() -> None:
@@ -103,10 +107,10 @@ def test_format_scan_contentful_end_stamps_vs_stamped_refuses_bool() -> None:
         "vs 1 stamped · 50%"
     )
     assert format_scan_contentful_end_stamps_vs_stamped(3, 1) == (
-        "vs 1 stamped · thin · 33%"
+        "vs 1 stamped · thin · 33.3%"
     )
     assert format_scan_contentful_end_stamps_vs_stamped(3, 2) == (
-        "vs 2 stamped · 67%"
+        "vs 2 stamped · 66.7%"
     )
     assert format_scan_contentful_end_stamps_vs_stamped(4, 3) == (
         "vs 3 stamped · strong · 75%"
@@ -123,7 +127,7 @@ def test_format_scan_contentful_end_stamps_vs_stamped_lean_refuses_bool() -> Non
     assert format_scan_contentful_end_stamps_vs_stamped_lean(False, False) == ""
     assert format_scan_contentful_end_stamps_vs_stamped_lean(0, 0) == ""
     assert format_scan_contentful_end_stamps_vs_stamped_lean(2, 2) == ""
-    # Mid both (33% missing · 67% stamped) stay silent — neither lean spoke.
+    # Mid both (33.3% missing · 66.7% stamped) stay silent — neither lean spoke.
     assert format_scan_contentful_end_stamps_vs_stamped_lean(3, 2) == ""
     assert format_scan_contentful_end_stamps_vs_stamped_lean(1, 0) == (
         "missing vs stamped align · hot|thin"
@@ -166,9 +170,9 @@ def test_format_scan_contentful_end_stamps_vs_stamped_delta_refuses_bool() -> No
     assert format_scan_contentful_end_stamps_vs_stamped_delta(2, 1) == (
         "Δ thin · 0pp · lean vs Δ align · thin"
     )
-    # 67% − 33% = +34pp → wide.
+    # 66.7% − 33.3% = +33.4pp → wide.
     assert format_scan_contentful_end_stamps_vs_stamped_delta(3, 1) == (
-        "Δ wide · +34pp · lean vs Δ align · wide"
+        "Δ wide · +33.4pp · lean vs Δ align · wide"
     )
     # 25% − 75% = −50pp → wide.
     assert format_scan_contentful_end_stamps_vs_stamped_delta(4, 3) == (
@@ -234,9 +238,9 @@ def test_format_scan_contentful_end_stamps_vs_stamped_delta_lead_size_refuses_bo
     assert format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(2, 1) == ""
     assert format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(1, 0) == ""
     assert format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(2, 0) == ""
-    # 67% / 33% ≈ 2.03× missing louder.
+    # 66.7% / 33.3% ≈ 2× missing louder.
     assert format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(3, 1) == (
-        "Δ lead size · 2.03× · Δ lead size sides · missing 67% · stamped 33%"
+        "Δ lead size · 2× · Δ lead size sides · missing 66.7% · stamped 33.3%"
     )
     # 75% / 25% = 3× stamped louder.
     assert format_scan_contentful_end_stamps_vs_stamped_delta_lead_size(4, 3) == (
@@ -273,7 +277,7 @@ def test_end_stamps_fold_meta_refuses_bool() -> None:
         True,
     )
     assert end_stamps_fold_meta(
-        "33% · vs 2 stamped · strong · 67%"
+        "33.3% · vs 2 stamped · strong · 66.7%"
     ) == ("thin", True)
 
 
@@ -360,8 +364,12 @@ def test_format_scan_contentful_mid_stamps_missing_share_refuses_bool() -> None:
     assert format_scan_contentful_mid_stamps_missing_share(1, 0) == "hot · 100%"
     assert format_scan_contentful_mid_stamps_missing_share(2, 0) == "hot · 100%"
     assert format_scan_contentful_mid_stamps_missing_share(2, 1) == "hot · 50%"
-    assert format_scan_contentful_mid_stamps_missing_share(3, 2) == "33%"
+    assert format_scan_contentful_mid_stamps_missing_share(3, 2) == "33.3%"
     assert format_scan_contentful_mid_stamps_missing_share(4, 3) == "quiet · 25%"
+    # Tiny nonzero share cannot print 0%.
+    assert format_scan_contentful_mid_stamps_missing_share(250, 249) == (
+        "quiet · 0.4%"
+    )
 
 
 def test_format_scan_contentful_mid_stamps_vs_stamped_refuses_bool() -> None:
@@ -382,10 +390,10 @@ def test_format_scan_contentful_mid_stamps_vs_stamped_refuses_bool() -> None:
         "vs 1 stamped · 50%"
     )
     assert format_scan_contentful_mid_stamps_vs_stamped(3, 1) == (
-        "vs 1 stamped · thin · 33%"
+        "vs 1 stamped · thin · 33.3%"
     )
     assert format_scan_contentful_mid_stamps_vs_stamped(3, 2) == (
-        "vs 2 stamped · 67%"
+        "vs 2 stamped · 66.7%"
     )
     assert format_scan_contentful_mid_stamps_vs_stamped(4, 3) == (
         "vs 3 stamped · strong · 75%"
@@ -411,10 +419,10 @@ def test_format_scan_contentful_mid_stamps_vs_stamped_lead_refuses_bool() -> Non
         "missing/stamped tied"
     )
     assert format_scan_contentful_mid_stamps_vs_stamped_lead(3, 1) == (
-        "lead missing · 67%"
+        "lead missing · 66.7%"
     )
     assert format_scan_contentful_mid_stamps_vs_stamped_lead(3, 2) == (
-        "lead stamped · 67%"
+        "lead stamped · 66.7%"
     )
     assert format_scan_contentful_mid_stamps_vs_stamped_lead(4, 1) == (
         "lead missing · 75%"
@@ -462,7 +470,7 @@ def test_format_scan_contentful_mid_stamps_vs_stamped_lean_refuses_bool() -> Non
     assert format_scan_contentful_mid_stamps_vs_stamped_lean(0, 0) == ""
     assert format_scan_contentful_mid_stamps_vs_stamped_lean(1, 1) == ""
     assert format_scan_contentful_mid_stamps_vs_stamped_lean(2, 2) == ""
-    # Mid both (33% missing · 67% stamped) stay silent — neither lean spoke.
+    # Mid both (33.3% missing · 66.7% stamped) stay silent — neither lean spoke.
     assert format_scan_contentful_mid_stamps_vs_stamped_lean(3, 2) == ""
     # hot · 100% + thin · 0% → align hot|thin (sole missing still has bands).
     assert format_scan_contentful_mid_stamps_vs_stamped_lean(1, 0) == (
@@ -475,7 +483,7 @@ def test_format_scan_contentful_mid_stamps_vs_stamped_lean_refuses_bool() -> Non
     assert format_scan_contentful_mid_stamps_vs_stamped_lean(2, 1) == (
         "missing vs stamped clash · missing hot · stamped ok"
     )
-    # hot · 67% + thin · 33% → align.
+    # hot · 66.7% + thin · 33.3% → align.
     assert format_scan_contentful_mid_stamps_vs_stamped_lean(3, 1) == (
         "missing vs stamped align · hot|thin"
     )
@@ -510,9 +518,9 @@ def test_format_scan_contentful_mid_stamps_vs_stamped_delta_refuses_bool() -> No
     assert format_scan_contentful_mid_stamps_vs_stamped_delta(2, 1) == (
         "Δ thin · 0pp · lean vs Δ align · thin"
     )
-    # 67% − 33% = +34pp → wide.
+    # 66.7% − 33.3% = +33.4pp → wide.
     assert format_scan_contentful_mid_stamps_vs_stamped_delta(3, 1) == (
-        "Δ wide · +34pp · lean vs Δ align · wide"
+        "Δ wide · +33.4pp · lean vs Δ align · wide"
     )
     # 25% − 75% = −50pp → wide.
     assert format_scan_contentful_mid_stamps_vs_stamped_delta(4, 3) == (
@@ -543,7 +551,7 @@ def test_format_scan_contentful_mid_stamps_vs_stamped_delta_lead_refuses_bool() 
     assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead(2, 0) == (
         "Δ lead · missing"
     )
-    # 67% − 33% = +34pp → missing.
+    # 66.7% − 33.3% = +33.4pp → missing.
     assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead(3, 1) == (
         "Δ lead · missing"
     )
@@ -583,9 +591,9 @@ def test_format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size_refuses_bo
     # Sole-side 100%/0% → quieter 0% silent.
     assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(1, 0) == ""
     assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(2, 0) == ""
-    # 67% ÷ 33% ≈ 2.03× · missing louder.
+    # 66.7% ÷ 33.3% ≈ 2× · missing louder.
     assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(3, 1) == (
-        "Δ lead size · 2.03× · Δ lead size sides · missing 67% · stamped 33%"
+        "Δ lead size · 2× · Δ lead size sides · missing 66.7% · stamped 33.3%"
     )
     # 75% ÷ 25% = 3× · stamped louder.
     assert format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(4, 3) == (
@@ -817,8 +825,8 @@ def test_missing_prior_clock_does_not_invent_between(tmp_path: Path) -> None:
     assert "prior stamp missing" in coalesced["newest_bit"]
     assert " · 33%" not in coalesced["newest_bit"]
     assert "vs 2 stamped · 67%" not in coalesced["newest_bit"]
-    assert coalesced["end_stamps_bit"].startswith("33%")
-    assert "vs 2 stamped · 67%" in coalesced["end_stamps_bit"]
+    assert coalesced["end_stamps_bit"].startswith("33.3%")
+    assert "vs 2 stamped · 66.7%" in coalesced["end_stamps_bit"]
     assert coalesced["end_stamps_warn"] is True
     assert coalesced["end_stamps_meta"] == "thin"
     assert "prior 1" not in coalesced["newest_bit"]
@@ -957,13 +965,13 @@ def test_uneven_mid_stamps_speak_lead_size(tmp_path: Path) -> None:
         " · prior 14:00:00Z · open 18:00:00Z · +4h"
     )
     assert coalesced["mid_stamps_bit"] == (
-        "mid stamps thin · 1 of 3 · hot · 67%"
-        " · vs 1 stamped · thin · 33% · lead missing · 67%"
+        "mid stamps thin · 1 of 3 · hot · 66.7%"
+        " · vs 1 stamped · thin · 33.3% · lead missing · 66.7%"
         " · lead size · 2× · lead size sides · missing 2 · stamped 1"
         " · missing vs stamped align · hot|thin"
-        " · Δ wide · +34pp · lean vs Δ align · wide"
+        " · Δ wide · +33.4pp · lean vs Δ align · wide"
         " · Δ lead · missing"
-        " · Δ lead size · 2.03× · Δ lead size sides · missing 67% · stamped 33%"
+        " · Δ lead size · 2× · Δ lead size sides · missing 66.7% · stamped 33.3%"
     )
     assert coalesced["mid_stamps_warn"] is True
     assert coalesced["mid_stamps_meta"] == "hot"
@@ -1076,7 +1084,7 @@ def test_unreadable_first_stamp_does_not_invent_span(tmp_path: Path) -> None:
     assert coalesced["newest_warn"] is True
     assert coalesced["newest_meta"] == "missing"
     assert coalesced["end_stamps_bit"] == (
-        "33% · vs 2 stamped · 67%"
+        "33.3% · vs 2 stamped · 66.7%"
     )
     assert coalesced["end_stamps_warn"] is True
     assert coalesced["end_stamps_meta"] == "thin"
@@ -1670,12 +1678,12 @@ def test_end_stamp_delta_lead_size_speaks_ownership(tmp_path: Path) -> None:
     assert coalesced["newest_warn"] is True
     assert coalesced["newest_meta"] == "missing"
     assert coalesced["end_stamps_bit"] == (
-        "hot · 67%"
-        " · vs 1 stamped · thin · 33%"
+        "hot · 66.7%"
+        " · vs 1 stamped · thin · 33.3%"
         " · missing vs stamped align · hot|thin"
-        " · Δ wide · +34pp · lean vs Δ align · wide"
+        " · Δ wide · +33.4pp · lean vs Δ align · wide"
         " · Δ lead · missing"
-        " · Δ lead size · 2.03× · Δ lead size sides · missing 67% · stamped 33%"
+        " · Δ lead size · 2× · Δ lead size sides · missing 66.7% · stamped 33.3%"
     )
     assert coalesced["end_stamps_warn"] is True
     assert coalesced["end_stamps_meta"] == "hot"

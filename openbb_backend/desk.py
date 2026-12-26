@@ -48040,6 +48040,17 @@ def format_scan_contentful_mid_stamps_thin(
     return f"mid stamps thin · {readable_n} of {between_n}"
 
 
+def _scan_stamp_share(n: int, total: int) -> tuple[float, str]:
+    """Count÷total share with a live tenth. Display only; not a gate."""
+    from stock_checker.opportunity_archive import (
+        _keep_share_pct,
+        _keep_share_print,
+    )
+
+    pct = _keep_share_pct(n, total)
+    return pct, _keep_share_print(pct)
+
+
 # Unstamped middles ÷ between sleeve. Hot ≥50 · quiet ≤25 · mid % only
 # (portfolio AI count≠share after absolute thin · K of N).
 MID_STAMPS_MISSING_SHARE_HOT = 50
@@ -48059,7 +48070,8 @@ def format_scan_contentful_mid_stamps_missing_share(
     Absolute ``1 of 2`` / ``mid stamps missing · 2`` ≠ how much of the
     between sleeve lacks clocks. Speaks only when thin already qualifies
     (readable < between). ``hot|quiet · P%`` of missing÷between; hot ≥50
-    · quiet ≤25 · mid % only. Bool refuse. Not a warn and not a gate.
+    · quiet ≤25 · mid % only. Share keeps one decimal so ``1/3`` cannot
+    print whole ``33%``. Bool refuse. Not a warn and not a gate.
     Callers speak it only after the thin bit already spoke.
     """
     if isinstance(between_n, bool) or not isinstance(between_n, int):
@@ -48069,12 +48081,12 @@ def format_scan_contentful_mid_stamps_missing_share(
     if between_n < 1 or readable_n < 0 or readable_n >= between_n:
         return ""
     missing = between_n - readable_n
-    pct = int(round(100.0 * missing / between_n))
+    pct, shown = _scan_stamp_share(missing, between_n)
     if pct >= MID_STAMPS_MISSING_SHARE_HOT:
-        return f"hot · {pct}%"
+        return f"hot · {shown}"
     if pct <= MID_STAMPS_MISSING_SHARE_QUIET:
-        return f"quiet · {pct}%"
-    return f"{pct}%"
+        return f"quiet · {shown}"
+    return shown
 
 
 def format_scan_contentful_mid_stamps_vs_stamped(
@@ -48087,7 +48099,8 @@ def format_scan_contentful_mid_stamps_vs_stamped(
     present`` + portfolio AI speak-both-sides + xang1234 #916. Speaks only
     when thin already qualifies (readable < between). ``vs N stamped ·
     [strong|thin] · P%`` of stamped÷between; strong ≥75 · thin <50 · mid %
-    only; all-unstamped ``vs 0 stamped · thin · 0%``. Bool refuse. Not a
+    only; all-unstamped ``vs 0 stamped · thin · 0%``. Share keeps one
+    decimal so ``2/3`` cannot print whole ``67%``. Bool refuse. Not a
     warn and not a gate. Callers speak it only after missing share spoke.
     """
     if isinstance(between_n, bool) or not isinstance(between_n, int):
@@ -48097,12 +48110,12 @@ def format_scan_contentful_mid_stamps_vs_stamped(
     if between_n < 1 or readable_n < 0 or readable_n >= between_n:
         return ""
     stamped = readable_n
-    pct = int(round(100.0 * stamped / between_n))
+    pct, shown = _scan_stamp_share(stamped, between_n)
     if pct >= MID_STAMPS_STAMPED_SHARE_STRONG:
-        return f"vs {stamped} stamped · strong · {pct}%"
+        return f"vs {stamped} stamped · strong · {shown}"
     if pct < MID_STAMPS_STAMPED_SHARE_THIN:
-        return f"vs {stamped} stamped · thin · {pct}%"
-    return f"vs {stamped} stamped · {pct}%"
+        return f"vs {stamped} stamped · thin · {shown}"
+    return f"vs {stamped} stamped · {shown}"
 
 
 def format_scan_contentful_mid_stamps_vs_stamped_lead(
@@ -48113,8 +48126,9 @@ def format_scan_contentful_mid_stamps_vs_stamped_lead(
     Absolute sides + missing% + ``vs N stamped`` hide which slot owns the
     middles — Mode A ``lead missing|ready`` / portfolio AI count≠share +
     xang1234 #916. Both missing and stamped must be >0; sole-side (all
-    unstamped) stays silent. Strict lead → ``lead missing · N%`` /
-    ``lead stamped · N%``; equal → ``missing/stamped tied``. Bool refuse.
+    unstamped) stays silent.     Strict lead → ``lead missing · N%`` /
+    ``lead stamped · N%``; equal → ``missing/stamped tied``. Share keeps
+    one decimal so ``2/3`` cannot print whole ``67%``. Bool refuse.
     Not a warn and not a gate. Callers speak it only after vs stamped spoke.
     """
     if isinstance(between_n, bool) or not isinstance(between_n, int):
@@ -48134,8 +48148,8 @@ def format_scan_contentful_mid_stamps_vs_stamped_lead(
         name, n = "missing", missing
     else:
         name, n = "stamped", stamped
-    share = int(round(100.0 * n / total))
-    return f"lead {name} · {share}%"
+    _share, shown = _scan_stamp_share(n, total)
+    return f"lead {name} · {shown}"
 
 
 def format_scan_contentful_mid_stamps_vs_stamped_lead_size(
@@ -48180,7 +48194,7 @@ def _mid_stamps_missing_share_severity(
     if between_n < 1 or readable_n < 0 or readable_n >= between_n:
         return ""
     missing = between_n - readable_n
-    pct = int(round(100.0 * missing / between_n))
+    pct, _shown = _scan_stamp_share(missing, between_n)
     if pct >= MID_STAMPS_MISSING_SHARE_HOT:
         return "hot"
     if pct <= MID_STAMPS_MISSING_SHARE_QUIET:
@@ -48194,7 +48208,7 @@ def _mid_stamps_stamped_share_severity(
     """strong|thin|ok for stamped÷between (empty when thin gate fails)."""
     if between_n < 1 or readable_n < 0 or readable_n >= between_n:
         return ""
-    pct = int(round(100.0 * readable_n / between_n))
+    pct, _shown = _scan_stamp_share(readable_n, between_n)
     if pct >= MID_STAMPS_STAMPED_SHARE_STRONG:
         return "strong"
     if pct < MID_STAMPS_STAMPED_SHARE_THIN:
@@ -48257,7 +48271,8 @@ def format_scan_contentful_mid_stamps_vs_stamped_delta(
     + portfolio AI count≠spread + xang1234 #916. Requires lean already
     spoke. ``Δ wide|thin · ±Npp · lean vs Δ align · wide|thin`` when Δ
     spoke; ``clash · lean · Δ mid`` when lean spoke and Δ stayed mid (10–
-    19pp). Wide ≥20 · thin <10. Bool refuse. Not a warn and not a gate.
+    19pp). Wide ≥20 · thin <10. Δ keeps one decimal so ``66.7 − 33.3``
+    cannot print whole ``+33pp``. Bool refuse. Not a warn and not a gate.
     Callers speak it only after lean already spoke.
     """
     lean = format_scan_contentful_mid_stamps_vs_stamped_lean(
@@ -48268,10 +48283,15 @@ def format_scan_contentful_mid_stamps_vs_stamped_delta(
     # Lean already validated int gates; recompute shares for ±pp.
     if not isinstance(between_n, int) or not isinstance(readable_n, int):
         return ""
+    from stock_checker.opportunity_archive import (
+        _keep_signed_pp_print,
+        _keep_tenth_pp,
+    )
+
     missing = between_n - readable_n
-    miss_pct = int(round(100.0 * missing / between_n))
-    stamped_pct = int(round(100.0 * readable_n / between_n))
-    raw = miss_pct - stamped_pct
+    miss_pct, _miss = _scan_stamp_share(missing, between_n)
+    stamped_pct, _stamped = _scan_stamp_share(readable_n, between_n)
+    raw = _keep_tenth_pp(miss_pct - stamped_pct)
     abs_delta = abs(raw)
     if abs_delta >= MID_STAMPS_VS_STAMPED_DELTA_WIDE_PP:
         sev = "wide"
@@ -48279,8 +48299,9 @@ def format_scan_contentful_mid_stamps_vs_stamped_delta(
         sev = "thin"
     else:
         return "clash · lean · Δ mid"
-    sign = f"+{raw}" if raw > 0 else f"{raw}"
-    return f"Δ {sev} · {sign}pp · lean vs Δ align · {sev}"
+    return (
+        f"Δ {sev} · {_keep_signed_pp_print(raw)}pp · lean vs Δ align · {sev}"
+    )
 
 
 def format_scan_contentful_mid_stamps_vs_stamped_delta_lead(
@@ -48303,10 +48324,12 @@ def format_scan_contentful_mid_stamps_vs_stamped_delta_lead(
         return ""
     if not isinstance(between_n, int) or not isinstance(readable_n, int):
         return ""
+    from stock_checker.opportunity_archive import _keep_tenth_pp
+
     missing = between_n - readable_n
-    miss_pct = int(round(100.0 * missing / between_n))
-    stamped_pct = int(round(100.0 * readable_n / between_n))
-    raw = miss_pct - stamped_pct
+    miss_pct, _miss = _scan_stamp_share(missing, between_n)
+    stamped_pct, _stamped = _scan_stamp_share(readable_n, between_n)
+    raw = _keep_tenth_pp(miss_pct - stamped_pct)
     if raw == 0:
         return ""
     name = "missing" if raw > 0 else "stamped"
@@ -48323,7 +48346,8 @@ def format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(
     portfolio AI count≠share + xang1234 #916. Requires Δ lead already spoke
     and quieter% > 0 (sole-side 100%/0% silent). Speaks
     ``Δ lead size · N× · Δ lead size sides · missing|stamped N% ·
-    stamped|missing M%`` (louder slot first). Bool refuse. Not a warn and
+    stamped|missing M%`` (louder slot first). Sides keep one decimal so
+    ``2/3`` cannot print whole ``67%``. Bool refuse. Not a warn and
     not a gate. Callers speak it only after Δ lead already spoke.
     """
     lead = format_scan_contentful_mid_stamps_vs_stamped_delta_lead(
@@ -48334,14 +48358,14 @@ def format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(
     if not isinstance(between_n, int) or not isinstance(readable_n, int):
         return ""
     missing = between_n - readable_n
-    miss_pct = int(round(100.0 * missing / between_n))
-    stamped_pct = int(round(100.0 * readable_n / between_n))
+    miss_pct, miss_shown = _scan_stamp_share(missing, between_n)
+    stamped_pct, stamped_shown = _scan_stamp_share(readable_n, between_n)
     if miss_pct > stamped_pct:
-        loud_name, louder = "missing", miss_pct
-        quiet_name, quieter = "stamped", stamped_pct
+        loud_name, louder, loud_shown = "missing", miss_pct, miss_shown
+        quiet_name, quieter, quiet_shown = "stamped", stamped_pct, stamped_shown
     elif stamped_pct > miss_pct:
-        loud_name, louder = "stamped", stamped_pct
-        quiet_name, quieter = "missing", miss_pct
+        loud_name, louder, loud_shown = "stamped", stamped_pct, stamped_shown
+        quiet_name, quieter, quiet_shown = "missing", miss_pct, miss_shown
     else:
         return ""
     if quieter <= 0:
@@ -48349,7 +48373,7 @@ def format_scan_contentful_mid_stamps_vs_stamped_delta_lead_size(
     size = round(louder / quieter, 2)
     return (
         f"Δ lead size · {size:g}× · Δ lead size sides · "
-        f"{loud_name} {louder}% · {quiet_name} {quieter}%"
+        f"{loud_name} {loud_shown} · {quiet_name} {quiet_shown}"
     )
 
 
@@ -48403,7 +48427,8 @@ def format_scan_contentful_end_stamps_missing_share(
     Absolute ``open stamp missing`` / ``first stamp missing`` ≠ how much of
     the end-clock sleeve lacks stamps. Speaks only when stamped < expected
     (same gate as mid thin). ``hot|quiet · P%`` of missing÷expected; hot ≥50
-    · quiet ≤25 · mid % only. Bool refuse. Display only; not a gate.
+    · quiet ≤25 · mid % only. Share keeps one decimal so ``1/3`` cannot
+    print whole ``33%``. Bool refuse. Display only; not a gate.
     Callers speak it only after at least one end stamp-missing bit spoke.
     """
     if isinstance(expected_n, bool) or not isinstance(expected_n, int):
@@ -48413,12 +48438,12 @@ def format_scan_contentful_end_stamps_missing_share(
     if expected_n < 1 or stamped_n < 0 or stamped_n >= expected_n:
         return ""
     missing = expected_n - stamped_n
-    pct = int(round(100.0 * missing / expected_n))
+    pct, shown = _scan_stamp_share(missing, expected_n)
     if pct >= END_STAMPS_MISSING_SHARE_HOT:
-        return f"hot · {pct}%"
+        return f"hot · {shown}"
     if pct <= END_STAMPS_MISSING_SHARE_QUIET:
-        return f"quiet · {pct}%"
-    return f"{pct}%"
+        return f"quiet · {shown}"
+    return shown
 
 
 def format_scan_contentful_end_stamps_vs_stamped(
@@ -48430,7 +48455,8 @@ def format_scan_contentful_end_stamps_vs_stamped(
     mid-stamp ``vs N stamped`` / Mode A ``vs N ready`` / portfolio AI
     speak-both-sides + xang1234 #916. Speaks only when stamped < expected.
     ``vs N stamped · [strong|thin] · P%`` of stamped÷expected; strong ≥75 ·
-    thin <50 · mid % only; all-unstamped ``vs 0 stamped · thin · 0%``. Bool
+    thin <50 · mid % only; all-unstamped ``vs 0 stamped · thin · 0%``.
+    Share keeps one decimal so ``2/3`` cannot print whole ``67%``. Bool
     refuse. Display only; not a gate. Callers speak it only after missing
     share spoke.
     """
@@ -48441,12 +48467,12 @@ def format_scan_contentful_end_stamps_vs_stamped(
     if expected_n < 1 or stamped_n < 0 or stamped_n >= expected_n:
         return ""
     stamped = stamped_n
-    pct = int(round(100.0 * stamped / expected_n))
+    pct, shown = _scan_stamp_share(stamped, expected_n)
     if pct >= END_STAMPS_STAMPED_SHARE_STRONG:
-        return f"vs {stamped} stamped · strong · {pct}%"
+        return f"vs {stamped} stamped · strong · {shown}"
     if pct < END_STAMPS_STAMPED_SHARE_THIN:
-        return f"vs {stamped} stamped · thin · {pct}%"
-    return f"vs {stamped} stamped · {pct}%"
+        return f"vs {stamped} stamped · thin · {shown}"
+    return f"vs {stamped} stamped · {shown}"
 
 
 def format_scan_contentful_end_stamps_vs_stamped_lean(
