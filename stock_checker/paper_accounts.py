@@ -74,13 +74,51 @@ def _coerce_race_share(value: object) -> float | None:
     return float(value)  # type: ignore[arg-type]
 
 
-def _coerce_race_delta_pp(value: object) -> int | None:
-    """Signed Δ pp, else None — never ``int(True)→1`` inventing a slot lead."""
+def _coerce_race_delta_pp(value: object) -> float | None:
+    """Signed Δ pp, else None — never ``float(True)→1`` inventing a slot lead."""
     from stock_checker.technical_indicators import _finite_signed
 
     if value is None or not _finite_signed(value):
         return None
-    return int(value)  # type: ignore[arg-type]
+    return float(value)  # type: ignore[arg-type]
+
+
+def _keep_race_share_pct(n: int, total: int) -> float:
+    """Count÷total share — one decimal unless a tiny nonzero would print ``0``."""
+    raw = 100.0 * float(n) / float(total)
+    if raw == 0.0:
+        return 0.0
+    tenths = round(raw, 1)
+    if tenths == 0.0:
+        return raw
+    return tenths
+
+
+def _keep_race_share_print(share: float) -> str:
+    """Share print — tenths so ``2/3`` cannot print whole ``67%``."""
+    from stock_checker.risk_halts import format_pp
+
+    return f"{format_pp(float(share))}%"
+
+
+def _keep_race_tenth_pp(value: float) -> float:
+    """Keep one decimal on a pp gap unless a tiny nonzero would print ``0``."""
+    if value == 0.0:
+        return 0.0
+    tenths = round(value, 1)
+    if tenths == 0.0:
+        return value
+    return tenths
+
+
+def _keep_race_signed_pp_print(delta: float) -> str:
+    """Signed pp print — tenths so ``+33.4`` cannot print whole ``+33``."""
+    from stock_checker.risk_halts import format_pp
+
+    shown = format_pp(float(delta))
+    if float(delta) > 0:
+        return f"+{shown}"
+    return shown
 
 
 def normalize_account_id(raw: str | None) -> str:
@@ -716,7 +754,7 @@ def build_leaderboard(
 def leaderboard_missing_vs_ready_lead(
     n_missing: int,
     n_ready: int,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Strict lead among missing vs ready named counts (display only).
 
     Absolute ``N missing`` beside ``vs M ready`` hid which slot owns the
@@ -724,7 +762,8 @@ def leaderboard_missing_vs_ready_lead(
     xang1234 multi-meter). Both sides must be >0 and total ≥2; strict lead
     → ``lead missing · N%`` / ``lead ready · N%``; ties / sole-side → silent
     (use ``leaderboard_missing_vs_ready_sample_gap`` for ``missing/ready
-    tied``). Not a new entry gate.
+    tied``). Share keeps one decimal so ``2/3`` cannot print whole ``67%``.
+    Not a new entry gate.
     """
     missing_n = _coerce_race_count(n_missing)
     ready_n = _coerce_race_count(n_ready)
@@ -735,8 +774,8 @@ def leaderboard_missing_vs_ready_lead(
         name, n = "missing", missing_n
     else:
         name, n = "ready", ready_n
-    share = int(round(100.0 * n / total))
-    return f"lead {name} · {share}%", name, share
+    share = _keep_race_share_pct(n, total)
+    return f"lead {name} · {_keep_race_share_print(share)}", name, share
 
 
 def leaderboard_missing_vs_ready_sample_gap(
@@ -830,7 +869,7 @@ def leaderboard_missing_vs_ready_delta(
     lean_bit: str = "",
     wide_pp: float = MISSING_VS_READY_DELTA_WIDE_PP,
     thin_pp: float = MISSING_VS_READY_DELTA_THIN_PP,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after missing vs ready severity lean (display only).
 
     Lean alone hid how far ``missing% − ready%`` sits (short-refuse vs long
@@ -840,6 +879,7 @@ def leaderboard_missing_vs_ready_delta(
     Adverse ``align · hot|thin`` + Δ wide warns; ``quiet|strong`` stays
     calm. Refuse bool ``lean_bit`` — ``str(True)`` must not unlock Δ after
     lean never spoke (Screener incomplete / prune lean refuse peer).
+    Δ keeps one decimal so ``66.7 − 33.3`` cannot print whole ``+33pp``.
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a new entry gate.
@@ -853,7 +893,7 @@ def leaderboard_missing_vs_ready_delta(
     ready = _coerce_race_share(ready_share_pct)
     if miss is None or ready is None:
         return None, "", "", False
-    raw = int(round(miss - ready))
+    raw = _keep_race_tenth_pp(miss - ready)
     abs_delta = abs(raw)
     delta_sev = ""
     if abs_delta >= wide_pp:
@@ -870,7 +910,7 @@ def leaderboard_missing_vs_ready_delta(
 
 
 def leaderboard_missing_vs_ready_delta_lead(
-    delta_pp: int | None,
+    delta_pp: float | int | None,
     delta_severity: str,
     *,
     lean_vs_delta: str = "",
@@ -941,7 +981,7 @@ def _leaderboard_unusable_noun(n_absent: object, n_damaged: object) -> str:
 def leaderboard_absent_vs_damaged_lead(
     n_absent: int,
     n_damaged: int,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Strict lead among empty-shell vs corrupt unusable books (display only).
 
     Absolute ``N missing · M damaged`` hid which unusable kind owns the race
@@ -950,6 +990,7 @@ def leaderboard_absent_vs_damaged_lead(
     N%``; ties / sole-side → silent (use
     ``leaderboard_absent_vs_damaged_sample_gap``). Uses ``absent`` (not
     ``missing``) so the bit stays distinct from ``lead missing|ready``.
+    Share keeps one decimal so ``2/3`` cannot print whole ``67%``.
     Not a new entry gate.
     """
     absent = _coerce_race_count(n_absent)
@@ -961,8 +1002,8 @@ def leaderboard_absent_vs_damaged_lead(
         name, n = "absent", absent
     else:
         name, n = "damaged", damaged
-    share = int(round(100.0 * n / total))
-    return f"lead {name} · {share}%", name, share
+    share = _keep_race_share_pct(n, total)
+    return f"lead {name} · {_keep_race_share_print(share)}", name, share
 
 
 def leaderboard_absent_vs_damaged_sample_gap(
@@ -1030,8 +1071,8 @@ def leaderboard_absent_vs_damaged_share_bands(
     total = absent + damaged
     if total <= 0 or absent <= 0 or damaged <= 0:
         return None, "", None, ""
-    absent_pct = round(100.0 * absent / total)
-    damaged_pct = round(100.0 * damaged / total)
+    absent_pct = _keep_race_share_pct(absent, total)
+    damaged_pct = _keep_race_share_pct(damaged, total)
 
     def _sev(pct: float) -> str:
         if pct >= hot:
@@ -1090,7 +1131,7 @@ def leaderboard_absent_vs_damaged_delta(
     lean_bit: str = "",
     wide_pp: float = MISSING_VS_READY_DELTA_WIDE_PP,
     thin_pp: float = MISSING_VS_READY_DELTA_THIN_PP,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after absent vs damaged severity lean (display only).
 
     Lean alone hid how far ``absent% − damaged%`` sits (missing vs ready
@@ -1100,6 +1141,7 @@ def leaderboard_absent_vs_damaged_delta(
     ``align · hot|quiet`` + Δ wide warns; ``quiet|hot`` stays calm.
     Refuse bool ``lean_bit`` — ``str(True)`` must not unlock Δ after lean
     never spoke (missing↔ready / Screener incomplete lean refuse peer).
+    Δ keeps one decimal so ``66.7 − 33.3`` cannot print whole ``+33pp``.
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a new entry gate.
@@ -1113,7 +1155,7 @@ def leaderboard_absent_vs_damaged_delta(
     damaged = _coerce_race_share(damaged_share_pct)
     if absent is None or damaged is None:
         return None, "", "", False
-    raw = int(round(absent - damaged))
+    raw = _keep_race_tenth_pp(absent - damaged)
     abs_delta = abs(raw)
     delta_sev = ""
     if abs_delta >= wide_pp:
@@ -1130,7 +1172,7 @@ def leaderboard_absent_vs_damaged_delta(
 
 
 def leaderboard_absent_vs_damaged_delta_lead(
-    delta_pp: int | None,
+    delta_pp: float | int | None,
     delta_severity: str,
     *,
     lean_vs_delta: str = "",
@@ -1353,21 +1395,22 @@ def leaderboard_missing_share(
     out["n_ready"] = n_ready
     if n_missing <= 0:
         return out
-    pct = round(100.0 * n_missing / n_named, 1)
+    pct = _keep_race_share_pct(n_missing, n_named)
     out["missing_share_pct"] = pct
     noun = _leaderboard_unusable_noun(n_absent, n_damaged)
+    pct_print = _keep_race_share_print(pct)
     if pct >= MISSING_SHARE_HOT:
         out["missing_share_severity"] = "hot"
-        out["bit"] = f"{noun} · hot · {pct:g}%"
+        out["bit"] = f"{noun} · hot · {pct_print}"
         out["warn"] = True
     elif pct <= MISSING_SHARE_QUIET:
         out["missing_share_severity"] = "quiet"
-        out["bit"] = f"{noun} · quiet · {pct:g}%"
+        out["bit"] = f"{noun} · quiet · {pct_print}"
     else:
         out["missing_share_severity"] = "ok"
-        out["bit"] = f"{noun} · {pct:g}%"
+        out["bit"] = f"{noun} · {pct_print}"
 
-    ready_pct = round(100.0 * n_ready / n_named, 1)
+    ready_pct = _keep_race_share_pct(n_ready, n_named) if n_named else 0.0
     out["ready_share_pct"] = ready_pct
     lean_parts: list[str] = []
     meta_parts: list[str] = []
@@ -1436,7 +1479,7 @@ def leaderboard_missing_share(
         out["absent_vs_damaged_lean_vs_delta"] = mix_lean_vs_delta
         out["absent_vs_damaged_lean_vs_delta_warn"] = mix_lean_vs_delta_warn
         if mix_delta_sev and mix_delta_pp is not None:
-            sign = f"+{mix_delta_pp}" if mix_delta_pp > 0 else f"{mix_delta_pp}"
+            sign = _keep_race_signed_pp_print(float(mix_delta_pp))
             lean_parts.append(f"mix Δ {mix_delta_sev} · {sign}pp")
             meta_parts.append("mix Δ")
         if mix_lean_vs_delta:
@@ -1479,14 +1522,20 @@ def leaderboard_missing_share(
                 meta_parts.append("mix Δ size")
     if ready_pct >= READY_SHARE_STRONG:
         out["ready_share_severity"] = "strong"
-        lean_parts.append(f"vs {n_ready} ready · strong · {ready_pct:g}%")
+        lean_parts.append(
+            f"vs {n_ready} ready · strong · {_keep_race_share_print(ready_pct)}"
+        )
     elif ready_pct < READY_SHARE_THIN:
         out["ready_share_severity"] = "thin"
-        lean_parts.append(f"vs {n_ready} ready · thin · {ready_pct:g}%")
+        lean_parts.append(
+            f"vs {n_ready} ready · thin · {_keep_race_share_print(ready_pct)}"
+        )
         out["lean_warn"] = True
     else:
         out["ready_share_severity"] = "ok"
-        lean_parts.append(f"vs {n_ready} ready · {ready_pct:g}%")
+        lean_parts.append(
+            f"vs {n_ready} ready · {_keep_race_share_print(ready_pct)}"
+        )
 
     lead_bit, lead_name, lead_pct = leaderboard_missing_vs_ready_lead(
         n_missing, n_ready
@@ -1540,7 +1589,7 @@ def leaderboard_missing_share(
         out["vs_ready_lean_vs_delta"] = lean_vs_delta
         out["vs_ready_lean_vs_delta_warn"] = lean_vs_delta_warn
         if delta_sev and delta_pp is not None:
-            sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
+            sign = _keep_race_signed_pp_print(float(delta_pp))
             lean_parts.append(f"Δ {delta_sev} · {sign}pp")
             meta_parts.append("Δ")
         if lean_vs_delta:

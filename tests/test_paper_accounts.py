@@ -565,16 +565,58 @@ def test_leaderboard_absent_vs_damaged_lead() -> None:
     assert leaderboard_absent_vs_damaged_sample_gap(1, 1) == "absent/damaged tied"
     assert leaderboard_absent_vs_damaged_sample_gap(2, 0) == ""
     assert leaderboard_absent_vs_damaged_lead(2, 1) == (
-        "lead absent · 67%",
+        "lead absent · 66.7%",
         "absent",
-        67,
+        66.7,
     )
     assert leaderboard_absent_vs_damaged_lead(1, 2) == (
-        "lead damaged · 67%",
+        "lead damaged · 66.7%",
         "damaged",
-        67,
+        66.7,
     )
     assert leaderboard_absent_vs_damaged_sample_gap(2, 1) == ""
+
+
+def test_leaderboard_race_share_keeps_tenth() -> None:
+    """2 of 3 cannot print whole 67% beside the race-board tenth bit."""
+    assert leaderboard_missing_vs_ready_lead(2, 1) == (
+        "lead missing · 66.7%",
+        "missing",
+        66.7,
+    )
+    assert leaderboard_absent_vs_damaged_lead(2, 1)[0] == "lead absent · 66.7%"
+    assert leaderboard_absent_vs_damaged_delta(
+        66.7, 33.3, lean_bit="absent vs damaged clash · absent hot · damaged ok"
+    ) == (33.4, "wide", "align · wide", False)
+    race = leaderboard_missing_share(
+        [
+            {"account_id": "a0", "missing": True, "ledger_status": "missing"},
+            {"account_id": "a1", "missing": True, "ledger_status": "missing"},
+            {"account_id": "a2", "missing": False, "ledger_status": "ok"},
+        ]
+    )
+    assert race["bit"] == "2 missing · hot · 66.7%"
+    assert race["vs_ready_lead"] == "lead missing · 66.7%"
+    assert race["vs_ready_delta_pp"] == 33.4
+    assert "lead missing · 66.7%" in race["lean"]
+    assert "Δ wide · +33.4pp" in race["lean"]
+    assert "67%" not in race["bit"]
+    assert "67%" not in race["lean"]
+    mix = leaderboard_missing_share(
+        [
+            {"account_id": "b0", "missing": True, "ledger_status": "missing"},
+            {"account_id": "b1", "missing": True, "ledger_status": "missing"},
+            {"account_id": "b2", "missing": True, "ledger_status": "damaged"},
+        ]
+    )
+    assert mix["absent_vs_damaged_lead"] == "lead absent · 66.7%"
+    assert mix["absent_vs_damaged_absent_share_pct"] == 66.7
+    assert mix["absent_vs_damaged_damaged_share_pct"] == 33.3
+    assert mix["absent_vs_damaged_delta_pp"] == 33.4
+    assert "lead absent · 66.7%" in mix["lean"]
+    assert "mix Δ wide · +33.4pp" in mix["lean"]
+    assert "absent 66.7%" in mix["lean"]
+    assert "67%" not in mix["lean"]
 
 
 def test_leaderboard_absent_vs_damaged_lead_size() -> None:
@@ -596,21 +638,21 @@ def test_leaderboard_absent_vs_damaged_lead_size() -> None:
 def test_leaderboard_absent_vs_damaged_share_bands_and_lean() -> None:
     """Mix share bands + severity lean mirror postmortem skip-reason."""
     assert leaderboard_absent_vs_damaged_share_bands(3, 1) == (
-        75,
+        75.0,
         "hot",
-        25,
+        25.0,
         "quiet",
     )
     assert leaderboard_absent_vs_damaged_share_bands(2, 1) == (
-        67,
+        66.7,
         "hot",
-        33,
+        33.3,
         "",
     )
     assert leaderboard_absent_vs_damaged_share_bands(1, 1) == (
-        50,
+        50.0,
         "hot",
-        50,
+        50.0,
         "hot",
     )
     assert leaderboard_absent_vs_damaged_share_bands(2, 0) == (
@@ -654,12 +696,12 @@ def test_leaderboard_absent_vs_damaged_lead_on_lean(tmp_path: Path) -> None:
     assert share["n_absent"] == 2
     assert share["n_damaged"] == 1
     assert share["bit"] == "2 missing · 1 damaged · hot · 75%"
-    assert share["absent_vs_damaged_lead"] == "lead absent · 67%"
+    assert share["absent_vs_damaged_lead"] == "lead absent · 66.7%"
     assert share["absent_vs_damaged_lead_name"] == "absent"
     assert share["absent_vs_damaged_lead_size"] == 2.0
     assert share["absent_vs_damaged_lead_size_louder"] == 2
     assert share["absent_vs_damaged_lead_size_quieter"] == 1
-    assert share["lean"].startswith("lead absent · 67% ·")
+    assert share["lean"].startswith("lead absent · 66.7% ·")
     assert "mix size · 2×" in share["lean"]
     assert "mix size sides · absent 2 · damaged 1" in share["lean"]
     assert "mix size" in share["lean_meta"]
@@ -670,35 +712,35 @@ def test_leaderboard_absent_vs_damaged_lead_on_lean(tmp_path: Path) -> None:
     assert share["absent_vs_damaged_lean_warn"] is True
     assert "absent vs damaged clash · absent hot · damaged ok" in share["lean"]
     assert "mix severity" in share["lean_meta"]
-    # 67−33 → wide Δ; clash lean → align · wide without adverse warn.
-    assert share["absent_vs_damaged_delta_pp"] == 34
+    # 66.7−33.3 → +33.4pp wide Δ; clash lean → align · wide without adverse warn.
+    assert share["absent_vs_damaged_delta_pp"] == 33.4
     assert share["absent_vs_damaged_delta_severity"] == "wide"
     assert share["absent_vs_damaged_lean_vs_delta"] == "align · wide"
     assert share["absent_vs_damaged_lean_vs_delta_warn"] is False
-    assert "mix Δ wide · +34pp" in share["lean"]
+    assert "mix Δ wide · +33.4pp" in share["lean"]
     assert "mix lean vs Δ align · wide" in share["lean"]
     assert share["absent_vs_damaged_delta_lead"] == "absent"
     assert "mix Δ lead · absent" in share["lean"]
-    # 67÷33 → ~2.03×; named sides keep absent/damaged (not anonymous).
-    assert share["absent_vs_damaged_delta_lead_size"] == 2.03
-    assert share["absent_vs_damaged_delta_lead_size_louder"] == 67.0
-    assert share["absent_vs_damaged_delta_lead_size_quieter"] == 33.0
-    assert "mix Δ lead size · 2.03×" in share["lean"]
-    assert "mix Δ lead size sides · absent 67% · damaged 33%" in share["lean"]
+    # 66.7÷33.3 → ~2×; named sides keep absent/damaged (not anonymous).
+    assert share["absent_vs_damaged_delta_lead_size"] == 2.0
+    assert share["absent_vs_damaged_delta_lead_size_louder"] == 66.7
+    assert share["absent_vs_damaged_delta_lead_size_quieter"] == 33.3
+    assert "mix Δ lead size · 2×" in share["lean"]
+    assert "mix Δ lead size sides · absent 66.7% · damaged 33.3%" in share["lean"]
     assert "mix Δ" in share["lean_meta"]
     assert "mix lean/Δ" in share["lean_meta"]
     assert "mix Δ lead" in share["lean_meta"]
     assert "mix Δ size" in share["lean_meta"]
     # Race-board ownership stays distinct (missing vs ready, not absent).
     assert "lead missing ·" in share["lean"]
-    # Race Δ size 3× vs mix Δ size 2.03× → size moods clash (warn).
+    # Race Δ size 3× vs mix Δ size 2× → size moods clash (warn).
     assert share["vs_ready_delta_lead_size"] == 3.0
     assert share["delta_lead_size_moods"] == (
-        "clash · missing/ready 3× · absent/damaged 2.03×"
+        "clash · missing/ready 3× · absent/damaged 2×"
     )
     assert share["delta_lead_size_moods_warn"] is True
     assert (
-        "Δ size moods clash · missing/ready 3× · absent/damaged 2.03×"
+        "Δ size moods clash · missing/ready 3× · absent/damaged 2×"
         in share["lean"]
     )
     assert "Δ size moods" in share["lean_meta"]
@@ -715,8 +757,8 @@ def test_leaderboard_delta_lead_size_moods() -> None:
         "align · both 1.5×",
         False,
     )
-    assert leaderboard_delta_lead_size_moods(3.0, 2.03) == (
-        "clash · missing/ready 3× · absent/damaged 2.03×",
+    assert leaderboard_delta_lead_size_moods(3.0, 2.0) == (
+        "clash · missing/ready 3× · absent/damaged 2×",
         True,
     )
     assert leaderboard_delta_lead_size_moods(None, 2.0) == ("", False)
@@ -778,13 +820,13 @@ def test_leaderboard_absent_vs_damaged_delta() -> None:
     """Mix share Δ after severity lean (display only)."""
     assert leaderboard_absent_vs_damaged_delta(
         75, 25, lean_bit="absent vs damaged align · hot|quiet"
-    ) == (50, "wide", "align · wide", True)
+    ) == (50.0, "wide", "align · wide", True)
     assert leaderboard_absent_vs_damaged_delta(
         25, 75, lean_bit="absent vs damaged align · quiet|hot"
-    ) == (-50, "wide", "align · wide", False)
+    ) == (-50.0, "wide", "align · wide", False)
     assert leaderboard_absent_vs_damaged_delta(
         55, 45, lean_bit="absent vs damaged clash · absent hot · damaged ok"
-    ) == (10, "", "clash · lean · Δ mid", True)
+    ) == (10.0, "", "clash · lean · Δ mid", True)
     assert leaderboard_absent_vs_damaged_delta(50, 50, lean_bit="") == (
         None,
         "",
@@ -832,7 +874,7 @@ def test_leaderboard_absent_vs_damaged_delta() -> None:
         100, 0, delta_lead="absent"
     ) == (None, None, None)
     assert leaderboard_absent_vs_damaged_delta_lead_size(
-        67, 33, delta_lead=""
+        66.7, 33.3, delta_lead=""
     ) == (None, None, None)
 
 
@@ -922,7 +964,7 @@ def test_leaderboard_cost_basis(tmp_path: Path) -> None:
     assert share["vs_ready_lean_warn"] is True
     # 50% − 50% = 0pp → thin Δ; clash severity stays calm on lean vs Δ.
     # 0pp → Δ lead silent (signed pp alone ≠ ownership when spread is 0).
-    assert share["vs_ready_delta_pp"] == 0
+    assert share["vs_ready_delta_pp"] == 0.0
     assert share["vs_ready_delta_severity"] == "thin"
     assert share["vs_ready_lean_vs_delta"] == "align · thin"
     assert share["vs_ready_lean_vs_delta_warn"] is False
@@ -949,7 +991,7 @@ def test_leaderboard_cost_basis(tmp_path: Path) -> None:
     assert sole["bit"] == "1 missing · hot · 100%"
     assert sole["vs_ready_lean"] == "missing vs ready align · hot|thin"
     assert sole["vs_ready_lean_warn"] is False
-    assert sole["vs_ready_delta_pp"] == 100
+    assert sole["vs_ready_delta_pp"] == 100.0
     assert sole["vs_ready_delta_severity"] == "wide"
     assert sole["vs_ready_lean_vs_delta"] == "align · wide"
     assert sole["vs_ready_lean_vs_delta_warn"] is True
@@ -980,7 +1022,7 @@ def test_leaderboard_cost_basis(tmp_path: Path) -> None:
     assert quiet["ready_share_severity"] == "strong"
     assert quiet["vs_ready_lead"] == "lead ready · 80%"
     assert quiet["vs_ready_lead_name"] == "ready"
-    assert quiet["vs_ready_lead_pct"] == 80
+    assert quiet["vs_ready_lead_pct"] == 80.0
     assert quiet["vs_ready_lead_size"] == 4.0
     assert quiet["vs_ready_lead_size_louder"] == 4
     assert quiet["vs_ready_lead_size_quieter"] == 1
@@ -988,7 +1030,7 @@ def test_leaderboard_cost_basis(tmp_path: Path) -> None:
     assert quiet["vs_ready_lean_warn"] is False
     # 20% − 80% = −60pp → wide Δ; quiet|strong stays calm on lean vs Δ.
     # Negative spread → Δ lead ready (signed pp ≠ slot name).
-    assert quiet["vs_ready_delta_pp"] == -60
+    assert quiet["vs_ready_delta_pp"] == -60.0
     assert quiet["vs_ready_delta_severity"] == "wide"
     assert quiet["vs_ready_lean_vs_delta"] == "align · wide"
     assert quiet["vs_ready_lean_vs_delta_warn"] is False
@@ -1023,7 +1065,7 @@ def test_leaderboard_cost_basis(tmp_path: Path) -> None:
     assert heavy["vs_ready_lead_name"] == "missing"
     assert heavy["vs_ready_lead_size"] == 3.0
     assert heavy["vs_ready_lean"] == "missing vs ready align · hot|thin"
-    assert heavy["vs_ready_delta_pp"] == 50
+    assert heavy["vs_ready_delta_pp"] == 50.0
     assert heavy["vs_ready_delta_severity"] == "wide"
     assert heavy["vs_ready_lean_vs_delta"] == "align · wide"
     assert heavy["vs_ready_lean_vs_delta_warn"] is True
@@ -1079,13 +1121,13 @@ def test_leaderboard_cost_basis(tmp_path: Path) -> None:
     assert leaderboard_missing_vs_ready_lean("ok", "ok") == ("", False)
     assert leaderboard_missing_vs_ready_delta(
         75, 25, lean_bit="missing vs ready align · hot|thin"
-    ) == (50, "wide", "align · wide", True)
+    ) == (50.0, "wide", "align · wide", True)
     assert leaderboard_missing_vs_ready_delta(
         20, 80, lean_bit="missing vs ready align · quiet|strong"
-    ) == (-60, "wide", "align · wide", False)
+    ) == (-60.0, "wide", "align · wide", False)
     assert leaderboard_missing_vs_ready_delta(
         55, 45, lean_bit="missing vs ready clash · missing hot · ready ok"
-    ) == (10, "", "clash · lean · Δ mid", True)
+    ) == (10.0, "", "clash · lean · Δ mid", True)
     assert leaderboard_missing_vs_ready_delta(50, 50, lean_bit="") == (
         None,
         "",
