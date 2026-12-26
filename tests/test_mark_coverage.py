@@ -207,14 +207,21 @@ def test_mark_coverage_never_priced_wins_over_dormant_flag() -> None:
 def test_mark_coverage_out_mix_lead_helpers() -> None:
     """Strict lead / tied / sole-side (Mode A absent↔damaged peer)."""
     bit, name, pct = mark_coverage_out_mix_lead(2, 1)
-    assert bit == "lead never-priced · 67%"
+    assert bit == "lead never-priced · 66.7%"
     assert name == "never-priced"
-    assert pct == 67
+    assert pct == 66.7
     assert mark_coverage_out_mix_tied(2, 1) == ""
     bit, name, pct = mark_coverage_out_mix_lead(1, 2)
-    assert bit == "lead dormant · 67%"
+    assert bit == "lead dormant · 66.7%"
     assert name == "dormant"
-    assert pct == 67
+    assert pct == 66.7
+    # Tiny nonzero share cannot print 0%; exact wholes stay compact.
+    bit, name, pct = mark_coverage_out_mix_lead(249, 1)
+    assert bit == "lead never-priced · 99.6%"
+    assert pct == 99.6
+    bit, name, pct = mark_coverage_out_mix_lead(3, 1)
+    assert bit == "lead never-priced · 75%"
+    assert pct == 75.0
     assert mark_coverage_out_mix_lead(1, 1) == ("", "", None)
     assert mark_coverage_out_mix_tied(1, 1) == "never-priced/dormant tied"
     assert mark_coverage_out_mix_lead(2, 0) == ("", "", None)
@@ -238,9 +245,9 @@ def test_mark_coverage_out_mix_lead_on_bit() -> None:
     g = build_mark_coverage(rows)
     assert g["never_priced_out"] == 2
     assert g["dormant_out"] == 1
-    assert g["out_mix_lead"] == "lead never-priced · 67%"
+    assert g["out_mix_lead"] == "lead never-priced · 66.7%"
     assert g["out_mix_lead_name"] == "never-priced"
-    assert g["out_mix_lead_pct"] == 67
+    assert g["out_mix_lead_pct"] == 66.7
     assert g["out_mix_tied"] == ""
     assert g["out_mix_lead_size"] == 2.0
     assert g["out_mix_lead_size_louder"] == 2
@@ -248,52 +255,52 @@ def test_mark_coverage_out_mix_lead_on_bit() -> None:
     assert g["out_mix_lead_size_bit"] == (
         "mix size · 2× · mix size sides · never-priced 2 · dormant 1"
     )
-    # 67% hot / 33% mid → clash · never-priced hot · dormant ok (warn).
-    assert g["out_mix_never_share_pct"] == 67
+    # 66.7% hot / 33.3% mid → clash · never-priced hot · dormant ok (warn).
+    assert g["out_mix_never_share_pct"] == 66.7
     assert g["out_mix_never_share_severity"] == "hot"
-    assert g["out_mix_dormant_share_pct"] == 33
+    assert g["out_mix_dormant_share_pct"] == 33.3
     assert g["out_mix_dormant_share_severity"] == ""
     assert g["out_mix_lean"] == (
         "never-priced vs dormant clash · never-priced hot · dormant ok"
     )
     assert g["out_mix_lean_warn"] is True
-    # 67−33 = 34pp → wide; clash lean does not warn lean-vs-Δ (Mode A peer).
-    assert g["out_mix_delta_pp"] == 34
+    # 66.7−33.3 = 33.4pp → wide; clash lean does not warn lean-vs-Δ (Mode A peer).
+    assert g["out_mix_delta_pp"] == 33.4
     assert g["out_mix_delta_severity"] == "wide"
     assert g["out_mix_lean_vs_delta"] == "align · wide"
     assert g["out_mix_lean_vs_delta_warn"] is False
     assert g["out_mix_delta_lead"] == "never-priced"
-    assert g["out_mix_delta_lead_size"] == 2.03
-    assert g["out_mix_delta_lead_size_louder"] == 67
-    assert g["out_mix_delta_lead_size_quieter"] == 33
+    assert g["out_mix_delta_lead_size"] == 2.0
+    assert g["out_mix_delta_lead_size_louder"] == 66.7
+    assert g["out_mix_delta_lead_size_quieter"] == 33.3
     assert g["out_mix_delta_lead_size_bit"] == (
-        "mix Δ lead size · 2.03× · mix Δ lead size sides · "
-        "never-priced 67% · dormant 33%"
+        "mix Δ lead size · 2× · mix Δ lead size sides · "
+        "never-priced 66.7% · dormant 33.3%"
     )
     assert g["severity"] == "ok"
     assert g["bit_core"] == (
         "price coverage ok · 37/37 · 2 never-priced out · 1 dormant out"
-        " · lead never-priced · 67%"
+        " · lead never-priced · 66.7%"
         " · mix size · 2× · mix size sides · never-priced 2 · dormant 1"
     )
     assert g["out_mix_lean_line"] == (
         "never-priced vs dormant clash · never-priced hot · dormant ok"
-        " · mix Δ wide · +34pp · mix lean vs Δ align · wide"
+        " · mix Δ wide · +33.4pp · mix lean vs Δ align · wide"
         " · mix Δ lead · never-priced"
-        " · mix Δ lead size · 2.03× · mix Δ lead size sides · "
-        "never-priced 67% · dormant 33%"
+        " · mix Δ lead size · 2× · mix Δ lead size sides · "
+        "never-priced 66.7% · dormant 33.3%"
     )
     assert g["out_mix_lean_fold_warn"] is True
     assert g["out_mix_lean_meta"] == "warn"
     assert g["bit"] == (
         "price coverage ok · 37/37 · 2 never-priced out · 1 dormant out"
-        " · lead never-priced · 67%"
+        " · lead never-priced · 66.7%"
         " · mix size · 2× · mix size sides · never-priced 2 · dormant 1"
         " · never-priced vs dormant clash · never-priced hot · dormant ok"
-        " · mix Δ wide · +34pp · mix lean vs Δ align · wide"
+        " · mix Δ wide · +33.4pp · mix lean vs Δ align · wide"
         " · mix Δ lead · never-priced"
-        " · mix Δ lead size · 2.03× · mix Δ lead size sides · "
-        "never-priced 67% · dormant 33%"
+        " · mix Δ lead size · 2× · mix Δ lead size sides · "
+        "never-priced 66.7% · dormant 33.3%"
     )
     assert g["bit"] == f"{g['bit_core']} · {g['out_mix_lean_line']}"
 
@@ -357,9 +364,9 @@ def test_mark_coverage_out_mix_share_bands_and_lean() -> None:
         "quiet",
     )
     assert mark_coverage_out_mix_share_bands(2, 1) == (
-        67,
+        66.7,
         "hot",
-        33,
+        33.3,
         "",
     )
     assert mark_coverage_out_mix_share_bands(1, 1) == (
@@ -457,6 +464,10 @@ def test_mark_coverage_out_mix_delta_helpers() -> None:
     )
     assert (pp, sev, lvd, warn) == (34, "wide", "align · wide", False)
     pp, sev, lvd, warn = mark_coverage_out_mix_delta(
+        66.7, 33.3, lean_bit=lean_clash
+    )
+    assert (pp, sev, lvd, warn) == (33.4, "wide", "align · wide", False)
+    pp, sev, lvd, warn = mark_coverage_out_mix_delta(
         50, 50, lean_bit=lean_clash
     )
     assert (pp, sev, lvd, warn) == (0, "thin", "align · thin", False)
@@ -515,6 +526,10 @@ def test_mark_coverage_out_mix_delta_lead_helpers() -> None:
         67, 33, delta_lead="never-priced"
     )
     assert (size, louder, quieter) == (2.03, 67.0, 33.0)
+    size, louder, quieter = mark_coverage_out_mix_delta_lead_size(
+        66.7, 33.3, delta_lead="never-priced"
+    )
+    assert (size, louder, quieter) == (2.0, 66.7, 33.3)
     size, louder, quieter = mark_coverage_out_mix_delta_lead_size(
         25, 75, delta_lead="dormant"
     )

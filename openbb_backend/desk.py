@@ -4387,10 +4387,46 @@ MARK_OUT_MIX_DELTA_WIDE_PP = 20.0
 MARK_OUT_MIX_DELTA_THIN_PP = 10.0
 
 
+def _mark_out_mix_share_pct(n: int, total: int) -> float:
+    """Count÷total share — one decimal unless a tiny nonzero would print ``0``."""
+    raw = 100.0 * float(n) / float(total)
+    if raw == 0.0:
+        return 0.0
+    tenths = round(raw, 1)
+    if tenths == 0.0:
+        return raw
+    return tenths
+
+
+def _mark_out_mix_share_print(share: float) -> str:
+    """Share print — tenths so ``2/3`` cannot print whole ``67%``."""
+    from stock_checker.risk_halts import format_pp
+
+    return f"{format_pp(float(share))}%"
+
+
+def _mark_out_mix_tenth_pp(value: float) -> float:
+    """Keep one decimal on a pp gap unless a tiny nonzero would print ``0``."""
+    if value == 0.0:
+        return 0.0
+    tenths = round(value, 1)
+    if tenths == 0.0:
+        return value
+    return tenths
+
+
+def _mark_out_mix_signed_pp_print(delta: float) -> str:
+    """Signed pp print — tenths so ``+33.4`` cannot print whole ``+33``."""
+    from stock_checker.risk_halts import format_pp
+
+    shown = format_pp(float(delta))
+    return f"+{shown}pp" if float(delta) > 0 else f"{shown}pp"
+
+
 def mark_coverage_out_mix_lead(
     never_priced_out: int,
     dormant_out: int,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Ownership lead among never-priced vs dormant exemptions (display only).
 
     Absolute ``N never-priced out · M dormant out`` hid which exempt kind
@@ -4398,6 +4434,7 @@ def mark_coverage_out_mix_lead(
     count≠share + xang1234 #843 dual-cap speak-both-sides). Both outs must
     be >0; strict lead → ``lead never-priced|dormant · N%``; equal counts
     → silent here (use ``mark_coverage_out_mix_tied``). Sole-side silent.
+    Share keeps one decimal so ``2/3`` cannot print whole ``67%``.
     Not a new entry gate.
     """
     from stock_checker.promote_ab import _window_count_or_zero
@@ -4411,8 +4448,8 @@ def mark_coverage_out_mix_lead(
         name, n = "never-priced", never_n
     else:
         name, n = "dormant", dormant_n
-    share = int(round(100.0 * n / total))
-    return f"lead {name} · {share}%", name, share
+    share = _mark_out_mix_share_pct(n, total)
+    return f"lead {name} · {_mark_out_mix_share_print(share)}", name, share
 
 
 def mark_coverage_out_mix_tied(
@@ -4488,8 +4525,8 @@ def mark_coverage_out_mix_share_bands(
     total = never_n + dormant_n
     if total <= 0 or never_n <= 0 or dormant_n <= 0:
         return None, "", None, ""
-    never_pct = round(100.0 * never_n / total)
-    dormant_pct = round(100.0 * dormant_n / total)
+    never_pct = _mark_out_mix_share_pct(never_n, total)
+    dormant_pct = _mark_out_mix_share_pct(dormant_n, total)
 
     def _sev(pct: float) -> str:
         if pct >= hot:
@@ -4547,7 +4584,7 @@ def mark_coverage_out_mix_delta(
     lean_bit: str = "",
     wide_pp: float = MARK_OUT_MIX_DELTA_WIDE_PP,
     thin_pp: float = MARK_OUT_MIX_DELTA_THIN_PP,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after never-priced vs dormant severity lean (display only).
 
     Lean alone hid how far ``never% − dormant%`` sits (Mode A absent↔damaged
@@ -4558,7 +4595,8 @@ def mark_coverage_out_mix_delta(
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Refuse bool lean — ``str(True)`` cannot unlock Δ after lean never spoke
-    (keep-prior / Mode A / Screener lean refuse peers). Not a new entry gate.
+    (keep-prior / Mode A / Screener lean refuse peers). Δ keeps one decimal
+    so ``66.7 − 33.3`` cannot print whole ``+33pp``. Not a new entry gate.
     """
     # Refuse bool lean — str(True)→"True" must not unlock Δ without a real lean.
     if isinstance(lean_bit, bool):
@@ -4569,7 +4607,7 @@ def mark_coverage_out_mix_delta(
     dormant_p = _fill_signed(dormant_share_pct)
     if never_p is None or dormant_p is None:
         return None, "", "", False
-    raw = int(round(float(never_p) - float(dormant_p)))
+    raw = _mark_out_mix_tenth_pp(float(never_p) - float(dormant_p))
     abs_delta = abs(raw)
     delta_sev = ""
     if abs_delta >= wide_pp:
@@ -4586,7 +4624,7 @@ def mark_coverage_out_mix_delta(
 
 
 def mark_coverage_out_mix_delta_lead(
-    delta_pp: int | None,
+    delta_pp: float | int | None,
     delta_severity: str,
     *,
     lean_vs_delta: str = "",
@@ -4799,10 +4837,9 @@ def build_mark_coverage(
     if mix_lean:
         delta_parts: list[str] = []
         if mix_delta_sev and mix_delta_pp is not None:
-            sign = (
-                f"+{mix_delta_pp}" if mix_delta_pp > 0 else f"{mix_delta_pp}"
+            delta_parts.append(
+                f"mix Δ {mix_delta_sev} · {_mark_out_mix_signed_pp_print(mix_delta_pp)}"
             )
-            delta_parts.append(f"mix Δ {mix_delta_sev} · {sign}pp")
         if mix_lean_vs_delta:
             delta_parts.append(f"mix lean vs Δ {mix_lean_vs_delta}")
         mix_delta_bit = " · ".join(delta_parts)
@@ -4828,8 +4865,8 @@ def build_mark_coverage(
         )
         mix_delta_lead_size_bit = (
             f"mix Δ lead size · {mix_d_size:g}× · mix Δ lead size sides · "
-            f"{mix_delta_lead} {mix_d_louder:g}% · "
-            f"{mix_d_other} {mix_d_quieter:g}%"
+            f"{mix_delta_lead} {_mark_out_mix_share_print(mix_d_louder)} · "
+            f"{mix_d_other} {_mark_out_mix_share_print(mix_d_quieter)}"
         )
     sfx_parts: list[str] = []
     if never_out > 0:
