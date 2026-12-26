@@ -54,6 +54,44 @@ def _archive_share(value: object) -> float | None:
     return float(value)  # type: ignore[arg-type]
 
 
+def _keep_share_pct(n: int, total: int) -> float:
+    """Count÷total share — one decimal unless a tiny nonzero would print ``0``."""
+    raw = 100.0 * float(n) / float(total)
+    if raw == 0.0:
+        return 0.0
+    tenths = round(raw, 1)
+    if tenths == 0.0:
+        return raw
+    return tenths
+
+
+def _keep_share_print(share: float) -> str:
+    """Share print — tenths so ``2/3`` cannot print whole ``67%``."""
+    from stock_checker.risk_halts import format_pp
+
+    return f"{format_pp(float(share))}%"
+
+
+def _keep_tenth_pp(value: float) -> float:
+    """Keep one decimal on a pp gap unless a tiny nonzero would print ``0``."""
+    if value == 0.0:
+        return 0.0
+    tenths = round(value, 1)
+    if tenths == 0.0:
+        return value
+    return tenths
+
+
+def _keep_signed_pp_print(delta: float) -> str:
+    """Signed pp print — tenths so ``+33.4`` cannot print whole ``+33``."""
+    from stock_checker.risk_halts import format_pp
+
+    shown = format_pp(float(delta))
+    if float(delta) > 0:
+        return f"+{shown}"
+    return shown
+
+
 def _archive_delta_pp(value: object) -> int | None:
     """Signed Δ pp, else None — never ``int(True)→1`` inventing a slot lead."""
     if value is None or not _finite_signed(value):
@@ -173,7 +211,7 @@ def opportunity_content_venue_counts(results: object) -> tuple[int, int]:
 
 def opportunity_keep_prior_venue_mix(
     results: object,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Name US|Xetra ownership of preserved equity ideas (display only).
 
     xang1234 #860 multi-market digest profiles + Yahoo keep-prior venue
@@ -202,12 +240,12 @@ def opportunity_keep_prior_venue_mix(
     if xetra_n > 0 and us_n <= 0:
         return " · Xetra-only", "Xetra-only", 100
     if us_n == xetra_n:
-        return " · US/Xetra tied", "tied", 50
+        return " · US/Xetra tied", "tied", 50.0
     if us_n > xetra_n:
-        pct = int(round(100.0 * float(us_n) / float(total)))
-        return f" · US · {pct}%", "US", pct
-    pct = int(round(100.0 * float(xetra_n) / float(total)))
-    return f" · Xetra · {pct}%", "Xetra", pct
+        pct = _keep_share_pct(us_n, total)
+        return f" · US · {_keep_share_print(pct)}", "US", pct
+    pct = _keep_share_pct(xetra_n, total)
+    return f" · Xetra · {_keep_share_print(pct)}", "Xetra", pct
 
 
 def opportunity_publish_content_count(path: Path) -> int:
@@ -234,7 +272,7 @@ def opportunity_publish_sleeve_counts(path: Path) -> tuple[int, int]:
 
 def opportunity_keep_prior_market_mix(
     results: object,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Name stock|crypto ownership of a preserved ideas publish (display only).
 
     xang1234 #860 multi-market digest profiles + breadth/Charts/regime
@@ -258,12 +296,12 @@ def opportunity_keep_prior_market_mix(
     if crypto_n > 0 and stock_n <= 0:
         return " · crypto-only", "crypto-only", 100
     if stock_n == crypto_n:
-        return " · stock/crypto tied", "tied", 50
+        return " · stock/crypto tied", "tied", 50.0
     if stock_n > crypto_n:
-        pct = int(round(100.0 * float(stock_n) / float(total)))
-        return f" · stock · {pct}%", "stock", pct
-    pct = int(round(100.0 * float(crypto_n) / float(total)))
-    return f" · crypto · {pct}%", "crypto", pct
+        pct = _keep_share_pct(stock_n, total)
+        return f" · stock · {_keep_share_print(pct)}", "stock", pct
+    pct = _keep_share_pct(crypto_n, total)
+    return f" · crypto · {_keep_share_print(pct)}", "crypto", pct
 
 
 def opportunity_keep_prior_severity(
@@ -310,7 +348,7 @@ def opportunity_keep_prior_archive_share(
     *,
     thin_max_pct: int = OPPORTUNITY_KEEP_PRIOR_ARCHIVE_THIN_MAX_PCT,
     fat_min_pct: int = OPPORTUNITY_KEEP_PRIOR_ARCHIVE_FAT_MIN_PCT,
-) -> tuple[str, int | None, str, bool]:
+) -> tuple[str, float | None, str, bool]:
     """Of-archive share for empty-live keep-prior magnitude (display only).
 
     Returns ``(speak, pct, severity, warn)``. Silent when prior ≤0 (cold
@@ -326,7 +364,8 @@ def opportunity_keep_prior_archive_share(
         return "", None, "", False
     if n > book:
         n = book
-    pct = int(round(100.0 * float(n) / float(book)))
+    pct = _keep_share_pct(n, book)
+    shown = _keep_share_print(pct)
     thin_ceil = coerce_nonneg_int(thin_max_pct)
     if thin_ceil is None:
         thin_ceil = OPPORTUNITY_KEEP_PRIOR_ARCHIVE_THIN_MAX_PCT
@@ -337,10 +376,10 @@ def opportunity_keep_prior_archive_share(
         thin_ceil = OPPORTUNITY_KEEP_PRIOR_ARCHIVE_THIN_MAX_PCT
         fat_floor = OPPORTUNITY_KEEP_PRIOR_ARCHIVE_FAT_MIN_PCT
     if pct < thin_ceil:
-        return f"of archive thin · {pct}%", pct, "thin", True
+        return f"of archive thin · {shown}", pct, "thin", True
     if pct >= fat_floor:
-        return f"of archive fat · {pct}%", pct, "fat", True
-    return f"of archive ok · {pct}%", pct, "ok", False
+        return f"of archive fat · {shown}", pct, "fat", True
+    return f"of archive ok · {shown}", pct, "ok", False
 
 
 def opportunity_keep_prior_vs_archive_lean(
@@ -376,7 +415,7 @@ def opportunity_keep_prior_vs_archive_delta(
     lean_bit: str = "",
     wide_pp: float = OPPORTUNITY_KEEP_PRIOR_VS_ARCHIVE_DELTA_WIDE_PP,
     thin_pp: float = OPPORTUNITY_KEEP_PRIOR_VS_ARCHIVE_DELTA_THIN_PP,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after keep-prior vs of-archive lean (display only).
 
     Lean alone hid how far ``keep% − rest%`` sits (``rest = 100 − of
@@ -397,11 +436,11 @@ def opportunity_keep_prior_vs_archive_delta(
         return None, "", "", False
     if not str(lean_bit or "").strip():
         return None, "", "", False
-    keep = coerce_nonneg_int(archive_pct)
-    if keep is None or keep > 100:
+    keep = _archive_share(archive_pct)
+    if keep is None or keep < 0 or keep > 100:
         return None, "", "", False
-    rest = 100 - keep
-    raw = int(keep - rest)
+    rest = 100.0 - keep
+    raw = _keep_tenth_pp(keep - rest)
     abs_delta = abs(raw)
     try:
         wide_floor = float(wide_pp)
@@ -452,8 +491,10 @@ def opportunity_keep_prior_vs_archive_delta_lead(
         return ""
     if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
         return ""
-    pp = _archive_delta_pp(delta_pp)
-    if pp is None or pp == 0:
+    if isinstance(delta_pp, bool) or not _finite_signed(delta_pp):
+        return ""
+    pp = float(delta_pp)  # type: ignore[arg-type]
+    if pp == 0:
         return ""
     return "keep" if pp > 0 else "rest"
 
@@ -462,7 +503,7 @@ def opportunity_keep_prior_vs_archive_delta_lead_size(
     archive_pct: object,
     *,
     delta_lead: str = "",
-) -> tuple[float | None, int | None, int | None]:
+) -> tuple[float | None, float | None, float | None]:
     """How many times louder owns quieter after keep|rest Δ lead.
 
     When ``delta_lead`` already spoke (``keep|rest``) and of-archive % is
@@ -478,10 +519,10 @@ def opportunity_keep_prior_vs_archive_delta_lead_size(
     lead = str(delta_lead or "").strip().casefold()
     if lead not in {"keep", "rest"}:
         return None, None, None
-    keep = coerce_nonneg_int(archive_pct)
-    if keep is None or keep > 100:
+    keep = _archive_share(archive_pct)
+    if keep is None or keep < 0 or keep > 100:
         return None, None, None
-    rest = 100 - keep
+    rest = 100.0 - keep
     louder = max(keep, rest)
     quieter = min(keep, rest)
     if quieter <= 0:

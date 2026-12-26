@@ -1603,6 +1603,8 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
     — not an entry gate.
     """
     from stock_checker.opportunity_archive import (
+        _keep_share_print,
+        _keep_signed_pp_print,
         damaged_opportunity_publish_count,
         newest_usable_opportunity_publish,
         opportunity_archive_content_total,
@@ -1838,8 +1840,10 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
             if lean_bit:
                 prior_core = f"{prior_core} · {lean_bit}"
             if delta_sev and delta_pp is not None:
-                sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
-                prior_core = f"{prior_core} · Δ {delta_sev} · {sign}pp"
+                prior_core = (
+                    f"{prior_core} · Δ {delta_sev} · "
+                    f"{_keep_signed_pp_print(delta_pp)}pp"
+                )
             if lean_vs_delta:
                 prior_core = f"{prior_core} · lean vs Δ {lean_vs_delta}"
             if delta_lead:
@@ -1854,7 +1858,8 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
                 other = "rest" if delta_lead == "keep" else "keep"
                 prior_core = (
                     f"{prior_core} · Δ lead size sides · "
-                    f"{delta_lead} {louder_pct}% · {other} {quieter_pct}%"
+                    f"{delta_lead} {_keep_share_print(louder_pct)} · {other} "
+                    f"{_keep_share_print(quieter_pct)}"
                 )
             out["bit"] = f"latest empty · {prior_core} · fallback"
             out["bit_core"] = out["bit"]
@@ -34043,6 +34048,8 @@ def build_universe_discovery_glance(
         DEFAULT_YAHOO_DISCOVERY_MAX_AGE_HOURS,
         DEFAULT_YAHOO_FAIL_BACKOFF_HOURS,
         _coerce_yahoo_max_age_hours,
+        _yahoo_keep_share_print,
+        _yahoo_keep_signed_pp_print,
         yahoo_cache_freshness,
         yahoo_discovery_claim_drop_reason_lead,
         yahoo_discovery_claim_drop_reason_sample_gap,
@@ -35111,20 +35118,20 @@ def build_universe_discovery_glance(
     yahoo_prior_severity = ""
     yahoo_prior_warn = False
     yahoo_prior_market = ""
-    yahoo_prior_market_pct: int | None = None
-    yahoo_prior_book_pct: int | None = None
+    yahoo_prior_market_pct: float | None = None
+    yahoo_prior_book_pct: float | None = None
     yahoo_prior_book_severity = ""
     yahoo_prior_book_warn = False
     yahoo_prior_vs_book = ""
     yahoo_prior_vs_book_warn = False
-    yahoo_prior_vs_book_delta_pp: int | None = None
+    yahoo_prior_vs_book_delta_pp: float | None = None
     yahoo_prior_vs_book_delta_severity = ""
     yahoo_prior_vs_book_lean_vs_delta = ""
     yahoo_prior_vs_book_lean_vs_delta_warn = False
     yahoo_prior_vs_book_delta_lead = ""
     yahoo_prior_vs_book_delta_lead_size: float | None = None
-    yahoo_prior_vs_book_delta_lead_size_louder_pct: int | None = None
-    yahoo_prior_vs_book_delta_lead_size_quieter_pct: int | None = None
+    yahoo_prior_vs_book_delta_lead_size_louder_pct: float | None = None
+    yahoo_prior_vs_book_delta_lead_size_quieter_pct: float | None = None
     if yahoo_failed:
         tone = "warn"
         # xang1234 #639: last-error class before fraction (why ≠ how many).
@@ -35482,13 +35489,9 @@ def build_universe_discovery_glance(
                     yahoo_prior_vs_book_delta_severity
                     and yahoo_prior_vs_book_delta_pp is not None
                 ):
-                    sign = (
-                        f"+{yahoo_prior_vs_book_delta_pp}"
-                        if yahoo_prior_vs_book_delta_pp > 0
-                        else f"{yahoo_prior_vs_book_delta_pp}"
-                    )
                     lean_parts.append(
-                        f"Δ {yahoo_prior_vs_book_delta_severity} · {sign}pp"
+                        f"Δ {yahoo_prior_vs_book_delta_severity} · "
+                        f"{_yahoo_keep_signed_pp_print(yahoo_prior_vs_book_delta_pp)}pp"
                     )
                 if yahoo_prior_vs_book_lean_vs_delta:
                     lean_parts.append(
@@ -35533,9 +35536,9 @@ def build_universe_discovery_glance(
                         lean_parts.append(
                             "Δ lead size sides · "
                             f"{yahoo_prior_vs_book_delta_lead} "
-                            f"{yahoo_prior_vs_book_delta_lead_size_louder_pct}%"
+                            f"{_yahoo_keep_share_print(yahoo_prior_vs_book_delta_lead_size_louder_pct)}"
                             f" · {other} "
-                            f"{yahoo_prior_vs_book_delta_lead_size_quieter_pct}%"
+                            f"{_yahoo_keep_share_print(yahoo_prior_vs_book_delta_lead_size_quieter_pct)}"
                         )
                 if yahoo_prior_vs_book_lean_vs_delta_warn:
                     yahoo_prior_vs_book_warn = True

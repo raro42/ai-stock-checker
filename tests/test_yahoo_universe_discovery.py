@@ -1830,6 +1830,14 @@ def test_yahoo_keep_prior_book_share_thin_ok_fat():
         "fat",
         True,
     )
+    # 2/3 keep → 66.7%, not whole 67%.
+    assert yahoo_keep_prior_book_share(2, 3) == (
+        "of book fat · 66.7%",
+        66.7,
+        "fat",
+        True,
+    )
+    assert "67%" not in yahoo_keep_prior_book_share(2, 3)[0]
     # Prior capped to book when damaged tags overcount.
     assert yahoo_keep_prior_book_share(5, 2)[1] == 100
     assert count_universe_named_stocks(None) == 0
@@ -1941,6 +1949,10 @@ def test_yahoo_keep_prior_vs_book_delta_wide_thin_mid():
     assert yahoo_keep_prior_vs_book_delta(
         45, lean_bit="keep vs book align · both ok"
     ) == (-10, "", "clash · lean · Δ mid", True)
+    # 2/3 keep → +33.4pp, not whole +33pp.
+    assert yahoo_keep_prior_vs_book_delta(
+        66.7, lean_bit="keep vs book clash · keep ok · book fat"
+    ) == (33.4, "wide", "align · wide", True)
 
 
 def test_yahoo_keep_prior_vs_book_delta_lead_keep_rest():
@@ -2046,6 +2058,10 @@ def test_yahoo_keep_prior_vs_book_delta_lead_size_ratio():
     assert yahoo_keep_prior_vs_book_delta_lead_size(
         20, delta_lead="rest"
     ) == (4.0, 80, 20)
+    # 2/3 keep → sides 66.7% / 33.3%, not whole 67% / 33%.
+    assert yahoo_keep_prior_vs_book_delta_lead_size(
+        66.7, delta_lead="keep"
+    ) == (2.0, 66.7, 33.3)
     # Tied 50/50 still yields 1× when lead is forced (0pp path stays silent
     # upstream); helper itself speaks when quieter > 0.
     assert yahoo_keep_prior_vs_book_delta_lead_size(
@@ -2095,14 +2111,21 @@ def test_yahoo_keep_prior_market_mix_us_xetra():
             "MSFT": {"sector": "yahoo_mover"},
             "SAP.DE": {"sector": "yahoo_mover"},
         }
-    ) == (" · US · 67%", "US", 67)
+    ) == (" · US · 66.7%", "US", 66.7)
+    assert "67%" not in yahoo_keep_prior_market_mix(
+        {
+            "AAPL": {"sector": "yahoo_mover"},
+            "MSFT": {"sector": "yahoo_mover"},
+            "SAP.DE": {"sector": "yahoo_mover"},
+        }
+    )[0]
     assert yahoo_keep_prior_market_mix(
         {
             "AAPL": {"sector": "yahoo_mover"},
             "SAP.DE": {"sector": "yahoo_mover"},
             "SIE.DE": {"sector": "yahoo_mover"},
         }
-    ) == (" · Xetra · 67%", "Xetra", 67)
+    ) == (" · Xetra · 66.7%", "Xetra", 66.7)
     assert yahoo_keep_prior_market_mix(
         {
             "AAPL": {"sector": "yahoo_mover"},

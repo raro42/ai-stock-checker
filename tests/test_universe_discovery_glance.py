@@ -500,29 +500,29 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     # AAPL+MSFT movers → US-only (#860 market mix; absolute N hid venue).
     assert g["yahoo_prior_market"] == "US-only"
     assert g["yahoo_prior_market_pct"] == 100
-    # 2 movers / 3 named → of book fat · 67% (absolute ok hid stale-heavy book).
+    # 2 movers / 3 named → of book fat · 66.7% (absolute ok hid stale-heavy book).
     assert g["yahoo_universe_named"] == 3
-    assert g["yahoo_prior_book_pct"] == 67
+    assert g["yahoo_prior_book_pct"] == 66.7
     assert g["yahoo_prior_book_severity"] == "fat"
     assert g["yahoo_prior_book_warn"] is True
     # Absolute ok hid of-book fat → keep vs book clash + Δ wide (fold; not line_core).
-    # 67% keep − 33% rest → +34pp wide; clash + wide warns; Δ lead · keep;
-    # size 67÷33 ≈ 2.03× + named sides (lead name ≠ magnitude).
+    # 66.7% keep − 33.3% rest → +33.4pp wide; clash + wide warns; Δ lead · keep;
+    # size 66.7÷33.3 = 2× + named sides (lead name ≠ magnitude).
     assert g["yahoo_prior_vs_book"] == (
         "keep vs book clash · keep ok · book fat"
-        " · Δ wide · +34pp · lean vs Δ align · wide"
+        " · Δ wide · +33.4pp · lean vs Δ align · wide"
         " · Δ lead · keep"
-        " · Δ lead size · 2.03×"
-        " · Δ lead size sides · keep 67% · rest 33%"
+        " · Δ lead size · 2×"
+        " · Δ lead size sides · keep 66.7% · rest 33.3%"
     )
-    assert g["yahoo_prior_vs_book_delta_pp"] == 34
+    assert g["yahoo_prior_vs_book_delta_pp"] == 33.4
     assert g["yahoo_prior_vs_book_delta_severity"] == "wide"
     assert g["yahoo_prior_vs_book_lean_vs_delta"] == "align · wide"
     assert g["yahoo_prior_vs_book_lean_vs_delta_warn"] is True
     assert g["yahoo_prior_vs_book_delta_lead"] == "keep"
-    assert g["yahoo_prior_vs_book_delta_lead_size"] == 2.03
-    assert g["yahoo_prior_vs_book_delta_lead_size_louder_pct"] == 67
-    assert g["yahoo_prior_vs_book_delta_lead_size_quieter_pct"] == 33
+    assert g["yahoo_prior_vs_book_delta_lead_size"] == 2.0
+    assert g["yahoo_prior_vs_book_delta_lead_size_louder_pct"] == 66.7
+    assert g["yahoo_prior_vs_book_delta_lead_size_quieter_pct"] == 33.3
     assert g["yahoo_prior_vs_book_warn"] is True
     assert g["tone"] == "warn"
     assert "Yahoo fail" not in g["line_core"]
@@ -533,9 +533,10 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert g["yahoo_empty_missing_share_severity"] is None
     assert g["yahoo_empty_missing_share_warn"] is False
     assert (
-        "empty · 3/3 · keep prior · ok · 2 · US-only · of book fat · 67%"
+        "empty · 3/3 · keep prior · ok · 2 · US-only · of book fat · 66.7%"
         in g["line_core"]
     )
+    assert "67%" not in g["line_core"]
     assert "keep vs book" not in g["line_core"]
     assert "Δ wide" not in g["line_core"]
     assert g["yahoo_prior_vs_book"] in g["line"]
@@ -563,16 +564,16 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert due["yahoo_empty_coverage"] == "quiet"
     assert due["yahoo_prior_vs_book"] == (
         "keep vs book clash · keep ok · book fat"
-        " · Δ wide · +34pp · lean vs Δ align · wide"
+        " · Δ wide · +33.4pp · lean vs Δ align · wide"
         " · Δ lead · keep"
-        " · Δ lead size · 2.03×"
-        " · Δ lead size sides · keep 67% · rest 33%"
+        " · Δ lead size · 2×"
+        " · Δ lead size sides · keep 66.7% · rest 33.3%"
     )
     assert due["yahoo_prior_vs_book_delta_lead"] == "keep"
-    assert due["yahoo_prior_vs_book_delta_lead_size"] == 2.03
+    assert due["yahoo_prior_vs_book_delta_lead_size"] == 2.0
     assert "Yahoo fail" not in due["line_core"]
     assert (
-        "empty · 3/3 · keep prior · ok · 2 · US-only · of book fat · 67%"
+        "empty · 3/3 · keep prior · ok · 2 · US-only · of book fat · 66.7%"
         in due["line_core"]
     )
     assert due["yahoo_prior_vs_book"] in due["line"]
@@ -589,7 +590,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert legacy["yahoo_empty_coverage"] == "quiet"
     assert "Yahoo fail" not in legacy["line_core"]
     assert (
-        "empty · 3/3 · keep prior · ok · 2 · US-only · of book fat · 67%"
+        "empty · 3/3 · keep prior · ok · 2 · US-only · of book fat · 66.7%"
         in legacy["line_core"]
     )
     assert legacy["yahoo_prior_vs_book"] in legacy["line"]
@@ -766,7 +767,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
     assert mixed["yahoo_prior_movers"] == 3
     assert mixed["yahoo_prior_severity"] == "ok"
     assert mixed["yahoo_prior_market"] == "US"
-    assert mixed["yahoo_prior_market_pct"] == 67
+    assert mixed["yahoo_prior_market_pct"] == 66.7
     # 128-char clip may trim keep prior / venue %; missing + vs-present speak.
     assert (
         "empty · incomplete · missing ok · fail · hot · 2/2"
@@ -774,7 +775,7 @@ def test_universe_discovery_glance_empty_survivors_skip_fail_backoff(
         in mixed["line_core"]
     )
     assert mixed["yahoo_prior_movers"] == 3
-    assert mixed["yahoo_prior_market_pct"] == 67
+    assert mixed["yahoo_prior_market_pct"] == 66.7
     # Blank-key movers speak venue unknown (#862; no invent US-first).
     meta["stocks"] = {
         "": {"sector": "yahoo_mover", "exchange": "US"},

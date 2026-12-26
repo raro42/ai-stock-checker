@@ -80,6 +80,51 @@ def _yahoo_share_pct(value: object) -> int | None:
     return coerce_nonneg_int(value)
 
 
+def _yahoo_keep_share(value: object) -> float | None:
+    """Finite keep-prior share % (may be 0), else None — never ``float(True)→1``."""
+    if value is None or not _finite_signed(value):
+        return None
+    return float(value)  # type: ignore[arg-type]
+
+
+def _yahoo_keep_share_pct(n: int, total: int) -> float:
+    """Count÷total share — one decimal unless a tiny nonzero would print ``0``."""
+    raw = 100.0 * float(n) / float(total)
+    if raw == 0.0:
+        return 0.0
+    tenths = round(raw, 1)
+    if tenths == 0.0:
+        return raw
+    return tenths
+
+
+def _yahoo_keep_share_print(share: float) -> str:
+    """Share print — tenths so ``2/3`` cannot print whole ``67%``."""
+    from stock_checker.risk_halts import format_pp
+
+    return f"{format_pp(float(share))}%"
+
+
+def _yahoo_keep_tenth_pp(value: float) -> float:
+    """Keep one decimal on a pp gap unless a tiny nonzero would print ``0``."""
+    if value == 0.0:
+        return 0.0
+    tenths = round(value, 1)
+    if tenths == 0.0:
+        return value
+    return tenths
+
+
+def _yahoo_keep_signed_pp_print(delta: float) -> str:
+    """Signed pp print — tenths so ``+33.4`` cannot print whole ``+33``."""
+    from stock_checker.risk_halts import format_pp
+
+    shown = format_pp(float(delta))
+    if float(delta) > 0:
+        return f"+{shown}"
+    return shown
+
+
 def _coerce_yahoo_mover_count(
     value: object, default: int = DEFAULT_MOVER_COUNT
 ) -> int:
@@ -2979,7 +3024,7 @@ def count_yahoo_mover_stocks(stocks: Any) -> int:
 
 def yahoo_keep_prior_market_mix(
     stocks: Any,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Name US|Xetra ownership of a preserved yahoo_mover sleeve (display).
 
     xang1234 #860 multi-market digest profiles + breadth/Charts/regime/
@@ -3008,12 +3053,12 @@ def yahoo_keep_prior_market_mix(
     if xetra_n > 0 and us_n <= 0:
         return " · Xetra-only", "Xetra-only", 100
     if us_n == xetra_n:
-        return " · US/Xetra tied", "tied", 50
+        return " · US/Xetra tied", "tied", 50.0
     if us_n > xetra_n:
-        pct = int(round(100.0 * float(us_n) / float(total)))
-        return f" · US · {pct}%", "US", pct
-    pct = int(round(100.0 * float(xetra_n) / float(total)))
-    return f" · Xetra · {pct}%", "Xetra", pct
+        pct = _yahoo_keep_share_pct(us_n, total)
+        return f" · US · {_yahoo_keep_share_print(pct)}", "US", pct
+    pct = _yahoo_keep_share_pct(xetra_n, total)
+    return f" · Xetra · {_yahoo_keep_share_print(pct)}", "Xetra", pct
 
 
 def count_universe_named_stocks(stocks: Any) -> int:
@@ -3059,7 +3104,7 @@ def yahoo_keep_prior_book_share(
     *,
     thin_max_pct: int = YAHOO_KEEP_PRIOR_BOOK_THIN_MAX_PCT,
     fat_min_pct: int = YAHOO_KEEP_PRIOR_BOOK_FAT_MIN_PCT,
-) -> tuple[str, int | None, str, bool]:
+) -> tuple[str, float | None, str, bool]:
     """Of-book share for empty-survivor keep-prior magnitude.
 
     Returns ``(speak, pct, severity, warn)``. Silent when prior ≤0 (cold
@@ -3076,7 +3121,8 @@ def yahoo_keep_prior_book_share(
     # Cap display when prior somehow exceeds book (damaged sector tags).
     if n > book:
         n = book
-    pct = int(round(100.0 * float(n) / float(book)))
+    pct = _yahoo_keep_share_pct(n, book)
+    shown = _yahoo_keep_share_print(pct)
     thin_ceil = coerce_nonneg_int(thin_max_pct)
     if thin_ceil is None:
         thin_ceil = YAHOO_KEEP_PRIOR_BOOK_THIN_MAX_PCT
@@ -3088,10 +3134,10 @@ def yahoo_keep_prior_book_share(
         thin_ceil = YAHOO_KEEP_PRIOR_BOOK_THIN_MAX_PCT
         fat_floor = YAHOO_KEEP_PRIOR_BOOK_FAT_MIN_PCT
     if pct < thin_ceil:
-        return f"of book thin · {pct}%", pct, "thin", True
+        return f"of book thin · {shown}", pct, "thin", True
     if pct >= fat_floor:
-        return f"of book fat · {pct}%", pct, "fat", True
-    return f"of book ok · {pct}%", pct, "ok", False
+        return f"of book fat · {shown}", pct, "fat", True
+    return f"of book ok · {shown}", pct, "ok", False
 
 
 def yahoo_keep_prior_vs_book_lean(
@@ -3127,7 +3173,7 @@ def yahoo_keep_prior_vs_book_delta(
     lean_bit: str = "",
     wide_pp: float = YAHOO_KEEP_PRIOR_VS_BOOK_DELTA_WIDE_PP,
     thin_pp: float = YAHOO_KEEP_PRIOR_VS_BOOK_DELTA_THIN_PP,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after keep-prior vs of-book lean (display only).
 
     Lean alone hid how far ``keep% − rest%`` sits (``rest = 100 − of book``;
@@ -3147,11 +3193,11 @@ def yahoo_keep_prior_vs_book_delta(
         return None, "", "", False
     if not str(lean_bit or "").strip():
         return None, "", "", False
-    keep = coerce_nonneg_int(book_pct)
-    if keep is None or keep > 100:
+    keep = _yahoo_keep_share(book_pct)
+    if keep is None or keep < 0 or keep > 100:
         return None, "", "", False
-    rest = 100 - keep
-    raw = int(keep - rest)
+    rest = 100.0 - keep
+    raw = _yahoo_keep_tenth_pp(keep - rest)
     abs_delta = abs(raw)
     try:
         wide_floor = float(wide_pp)
@@ -3203,9 +3249,9 @@ def yahoo_keep_prior_vs_book_delta_lead(
     if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
         return ""
     # tradermonty #700/#655: refuse bool — True→1pp must not invent Δ lead.
-    if not _finite_signed(delta_pp):
+    if isinstance(delta_pp, bool) or not _finite_signed(delta_pp):
         return ""
-    pp = int(delta_pp)  # type: ignore[arg-type]
+    pp = float(delta_pp)  # type: ignore[arg-type]
     if pp == 0:
         return ""
     return "keep" if pp > 0 else "rest"
@@ -3215,7 +3261,7 @@ def yahoo_keep_prior_vs_book_delta_lead_size(
     book_pct: object,
     *,
     delta_lead: str = "",
-) -> tuple[float | None, int | None, int | None]:
+) -> tuple[float | None, float | None, float | None]:
     """How many times louder owns quieter after keep|rest Δ lead.
 
     When ``delta_lead`` already spoke (``keep|rest``) and of-book % is
@@ -3230,10 +3276,10 @@ def yahoo_keep_prior_vs_book_delta_lead_size(
     lead = str(delta_lead or "").strip().casefold()
     if lead not in {"keep", "rest"}:
         return None, None, None
-    keep = _yahoo_share_pct(book_pct)
-    if keep is None or keep > 100:
+    keep = _yahoo_keep_share(book_pct)
+    if keep is None or keep < 0 or keep > 100:
         return None, None, None
-    rest = 100 - keep
+    rest = 100.0 - keep
     louder = max(keep, rest)
     quieter = min(keep, rest)
     if quieter <= 0:

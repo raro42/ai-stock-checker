@@ -864,6 +864,14 @@ def test_opportunity_keep_prior_archive_share_thin_ok_fat() -> None:
     )
     # Cap prior > book
     assert opportunity_keep_prior_archive_share(5, 2)[1] == 100
+    # 2/3 keep → 66.7%, not whole 67%.
+    assert opportunity_keep_prior_archive_share(2, 3) == (
+        "of archive fat · 66.7%",
+        66.7,
+        "fat",
+        True,
+    )
+    assert "67%" not in opportunity_keep_prior_archive_share(2, 3)[0]
 
 
 def test_resolve_empty_pin_falls_back_to_contentful(tmp_path: Path) -> None:
@@ -948,7 +956,13 @@ def test_opportunity_keep_prior_market_mix_sleeves() -> None:
             "recommendations": [{"symbol": "AAPL"}, {"symbol": "MSFT"}],
             "crypto_leaders": [{"symbol": "BTC-USD"}],
         }
-    ) == (" · stock · 67%", "stock", 67)
+    ) == (" · stock · 66.7%", "stock", 66.7)
+    assert "67%" not in opportunity_keep_prior_market_mix(
+        {
+            "recommendations": [{"symbol": "AAPL"}, {"symbol": "MSFT"}],
+            "crypto_leaders": [{"symbol": "BTC-USD"}],
+        }
+    )[0]
     assert opportunity_keep_prior_market_mix(
         {
             "recommendations": [{"symbol": "AAPL"}],
@@ -957,7 +971,7 @@ def test_opportunity_keep_prior_market_mix_sleeves() -> None:
                 {"symbol": "ETH-USD"},
             ],
         }
-    ) == (" · crypto · 67%", "crypto", 67)
+    ) == (" · crypto · 66.7%", "crypto", 66.7)
     # Bool / non-dict rows do not invent sleeve mass.
     assert opportunity_content_sleeve_counts(
         {"recommendations": [True, "AAPL"], "crypto_leaders": [None]}
@@ -1002,7 +1016,16 @@ def test_opportunity_keep_prior_venue_mix_us_xetra() -> None:
             ],
             "stock_breakouts": [{"symbol": "SAP.DE"}],
         }
-    ) == (" · US · 67%", "US", 67)
+    ) == (" · US · 66.7%", "US", 66.7)
+    assert "67%" not in opportunity_keep_prior_venue_mix(
+        {
+            "recommendations": [
+                {"symbol": "AAPL"},
+                {"symbol": "MSFT"},
+            ],
+            "stock_breakouts": [{"symbol": "SAP.DE"}],
+        }
+    )[0]
     assert opportunity_keep_prior_venue_mix(
         {
             "recommendations": [{"symbol": "AAPL"}],
@@ -1011,7 +1034,7 @@ def test_opportunity_keep_prior_venue_mix_us_xetra() -> None:
                 {"symbol": "SIE.DE"},
             ],
         }
-    ) == (" · Xetra · 67%", "Xetra", 67)
+    ) == (" · Xetra · 66.7%", "Xetra", 66.7)
     # Crypto-only stays silent on equity venue (no invent US).
     assert opportunity_keep_prior_venue_mix(
         {"recommendations": [], "crypto_leaders": [{"symbol": "BTC-USD"}]}
@@ -1085,7 +1108,7 @@ def test_resolve_empty_pin_keep_prior_ok_multi(tmp_path: Path) -> None:
     assert res["keep_prior_severity"] == "ok"
     assert res["keep_prior_warn"] is False
     assert res["keep_prior_market"] == "stock"
-    assert res["keep_prior_market_pct"] == 67
+    assert res["keep_prior_market_pct"] == 66.7
     assert res["keep_prior_venue"] == "US-only"
     assert res["keep_prior_venue_pct"] == 100
     assert res["keep_prior_archive_pct"] == 100
@@ -1100,10 +1123,11 @@ def test_resolve_empty_pin_keep_prior_ok_multi(tmp_path: Path) -> None:
     assert res["keep_prior_vs_archive_delta_lead"] == "keep"
     assert res["keep_prior_vs_archive_delta_lead_size"] is None
     assert res["bit"] == (
-        "latest empty · keep prior · ok · 3 · stock · 67% · US-only · of archive fat · 100% · "
+        "latest empty · keep prior · ok · 3 · stock · 66.7% · US-only · of archive fat · 100% · "
         "keep vs archive clash · keep ok · archive fat · "
         "Δ wide · +100pp · lean vs Δ align · wide · Δ lead · keep · healed"
     )
+    assert "67%" not in res["bit"]
 
 
 def test_resolve_empty_pin_keep_prior_crypto_only(tmp_path: Path) -> None:
@@ -1383,6 +1407,10 @@ def test_opportunity_keep_prior_vs_archive_delta_wide_thin_mid() -> None:
     assert opportunity_keep_prior_vs_archive_delta(
         45, lean_bit="keep vs archive align · both ok"
     ) == (-10, "", "clash · lean · Δ mid", True)
+    # 2/3 keep → +33.4pp, not whole +33pp.
+    assert opportunity_keep_prior_vs_archive_delta(
+        66.7, lean_bit="keep vs archive clash · keep ok · archive fat"
+    ) == (33.4, "wide", "align · wide", True)
 
 
 def test_opportunity_keep_prior_vs_archive_delta_lead_keep_rest() -> None:
@@ -1479,6 +1507,10 @@ def test_opportunity_keep_prior_vs_archive_delta_lead_size_helpers() -> None:
     assert opportunity_keep_prior_vs_archive_delta_lead_size(
         67, delta_lead="keep"
     ) == (2.03, 67, 33)
+    # 2/3 keep → sides 66.7% / 33.3%, not whole 67% / 33%.
+    assert opportunity_keep_prior_vs_archive_delta_lead_size(
+        66.7, delta_lead="keep"
+    ) == (2.0, 66.7, 33.3)
 
 
 def test_resolve_empty_pin_keep_prior_vs_archive_align(tmp_path: Path) -> None:
