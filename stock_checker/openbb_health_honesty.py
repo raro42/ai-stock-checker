@@ -122,7 +122,11 @@ def _holdings_skipped_vs_usable_lean(h: dict[str, Any]) -> str:
 
 
 def _signed_pp(raw: Any) -> str:
-    """Format ±Npp from /health delta_pp; refuse bool invent."""
+    """Format ±Npp from /health delta_pp; refuse bool invent.
+
+    One decimal so Debate ``8.3 − 91.7`` cannot print whole ``-84pp``.
+    Exact whole gaps stay compact (``+50pp``).
+    """
     if isinstance(raw, bool) or raw is None:
         return ""
     try:
@@ -131,8 +135,10 @@ def _signed_pp(raw: Any) -> str:
         return ""
     if pp != pp:  # NaN
         return ""
-    n = int(round(pp))
-    return f"+{n}pp" if n > 0 else f"{n}pp"
+    from stock_checker.risk_halts import format_pp
+
+    shown = format_pp(pp)
+    return f"+{shown}pp" if pp > 0 else f"{shown}pp"
 
 
 def _holdings_skipped_vs_usable_delta(h: dict[str, Any], *, lean: str) -> str:

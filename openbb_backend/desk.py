@@ -38893,7 +38893,8 @@ def ai_debate_unavailable_share(
     Returns ``(pct, severity, warn)``. hot ≥50 · quiet ≤25 · mid % only.
     Bool / non-finite refuse. Absolute ``N unavailable`` alone hid whether
     skips own half/most of the Ideas ring — portfolio AI count≠share +
-    FinRobot llm_probe after debate glance spoke unavailable. Display only;
+    FinRobot llm_probe after debate glance spoke unavailable. Share keeps
+    one decimal so live ``2/24`` cannot print whole ``8%``. Display only;
     not a gate.
     """
     from stock_checker.technical_indicators import coerce_nonneg_int
@@ -38908,22 +38909,27 @@ def ai_debate_unavailable_share(
         return None, "", False
     if u > n:
         u = n
-    pct = round(100.0 * u / n)
+    from stock_checker.opportunity_archive import _keep_share_pct
+
+    pct = _keep_share_pct(u, n)
     if pct >= AI_DEBATE_UNAVAILABLE_SHARE_HOT:
-        return float(pct), "hot", True
+        return pct, "hot", True
     if pct <= AI_DEBATE_UNAVAILABLE_SHARE_QUIET:
-        return float(pct), "quiet", False
-    return float(pct), "", False
+        return pct, "quiet", False
+    return pct, "", False
 
 
 def ai_debate_unavailable_share_suffix(unavailable: Any, ring_n: Any) -> str:
     """`` · hot|quiet · N%`` when unavailable share already spoke."""
+    from stock_checker.opportunity_archive import _keep_share_print
+
     pct, severity, _warn = ai_debate_unavailable_share(unavailable, ring_n)
     if pct is None:
         return ""
+    shown = _keep_share_print(pct)
     if severity:
-        return f" · {severity} · {int(pct)}%"
-    return f" · {int(pct)}%"
+        return f" · {severity} · {shown}"
+    return f" · {shown}"
 
 
 # Unavailable% alone hid contentful remainder (Mode A vs ready /
@@ -38943,7 +38949,8 @@ def ai_debate_unavailable_contentful_share(
     non-finite refuse. Unavailable% alone hid whether Ideas still has
     usable debates — Mode A ``vs N ready`` / breadth ``vs N adjacent`` +
     portfolio AI speak-both-sides + FinRobot llm_probe after unavailable
-    share. Display only; not a gate.
+    share. Share keeps one decimal so live ``22/24`` cannot print whole
+    ``92%``. Display only; not a gate.
     """
     from stock_checker.technical_indicators import coerce_nonneg_int
 
@@ -38958,26 +38965,31 @@ def ai_debate_unavailable_contentful_share(
     if u > n:
         u = n
     contentful = n - u
-    pct = round(100.0 * contentful / n)
+    from stock_checker.opportunity_archive import _keep_share_pct
+
+    pct = _keep_share_pct(contentful, n)
     if pct >= AI_DEBATE_CONTENTFUL_SHARE_STRONG:
-        return contentful, float(pct), "strong", False
+        return contentful, pct, "strong", False
     if pct < AI_DEBATE_CONTENTFUL_SHARE_THIN:
-        return contentful, float(pct), "thin", True
-    return contentful, float(pct), "", False
+        return contentful, pct, "thin", True
+    return contentful, pct, "", False
 
 
 def ai_debate_unavailable_contentful_share_suffix(
     unavailable: Any, ring_n: Any
 ) -> str:
     """`` · vs N contentful · strong|thin · P%`` when contentful share spoke."""
+    from stock_checker.opportunity_archive import _keep_share_print
+
     n, pct, severity, _warn = ai_debate_unavailable_contentful_share(
         unavailable, ring_n
     )
     if n is None or pct is None:
         return ""
+    shown = _keep_share_print(pct)
     if severity:
-        return f" · vs {n} contentful · {severity} · {int(pct)}%"
-    return f" · vs {n} contentful · {int(pct)}%"
+        return f" · vs {n} contentful · {severity} · {shown}"
+    return f" · vs {n} contentful · {shown}"
 
 
 def ai_debate_unavailable_vs_contentful_lean(
@@ -39060,7 +39072,7 @@ def ai_debate_unavailable_vs_contentful_delta(
     lean_bit: Any = "",
     wide_pp: float = AI_DEBATE_UNAVAILABLE_VS_CONTENTFUL_DELTA_WIDE_PP,
     thin_pp: float = AI_DEBATE_UNAVAILABLE_VS_CONTENTFUL_DELTA_THIN_PP,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after unavailable vs contentful severity lean (display only).
 
     Lean alone hid how far ``unavailable% − contentful%`` sits (Mode A /
@@ -39069,7 +39081,8 @@ def ai_debate_unavailable_vs_contentful_delta(
     Wide ≥``wide_pp`` · thin <``thin_pp`` · mid → ``clash · lean · Δ mid``
     (warn). Adverse ``align · hot|thin`` + Δ wide warns; ``quiet|strong``
     stays calm. Refuse bool ``lean_bit`` — ``str(True)`` must not unlock Δ
-    after lean never spoke. Returns
+    after lean never spoke. Δ keeps one decimal so ``8.3 − 91.7`` cannot
+    print whole ``-84pp``. Returns
     ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a gate.
     """
@@ -39081,7 +39094,9 @@ def ai_debate_unavailable_vs_contentful_delta(
     content = _coerce_ai_debate_share_pct(contentful_share_pct)
     if unavail is None or content is None:
         return None, "", "", False
-    raw = int(round(unavail - content))
+    from stock_checker.opportunity_archive import _keep_tenth_pp
+
+    raw = _keep_tenth_pp(unavail - content)
     abs_delta = abs(raw)
     delta_sev = ""
     if abs_delta >= wide_pp:
@@ -39119,8 +39134,9 @@ def ai_debate_unavailable_vs_contentful_delta_suffix(
     )
     if delta_pp is None or not lean_vs_delta:
         return ""
-    sign = f"+{delta_pp}" if delta_pp > 0 else str(delta_pp)
-    parts = [f"Δ {sign}pp"]
+    from stock_checker.opportunity_archive import _keep_signed_pp_print
+
+    parts = [f"Δ {_keep_signed_pp_print(float(delta_pp))}pp"]
     lead = ai_debate_unavailable_vs_contentful_delta_lead(
         delta_pp, delta_sev, lean_vs_delta=lean_vs_delta
     )
@@ -39232,7 +39248,12 @@ def ai_debate_unavailable_vs_contentful_delta_lead_size_sides(
         return ""
     louder = "unavail" if lead == "unavailable" else "content"
     quieter = "content" if lead == "unavailable" else "unavail"
-    return f"{louder} {louder_pct:g}% · {quieter} {quieter_pct:g}%"
+    from stock_checker.opportunity_archive import _keep_share_print
+
+    return (
+        f"{louder} {_keep_share_print(louder_pct)} · "
+        f"{quieter} {_keep_share_print(quieter_pct)}"
+    )
 
 
 def _coerce_ai_debate_line_chars(

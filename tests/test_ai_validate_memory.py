@@ -301,47 +301,48 @@ def test_unavailable_refused_as_contentful_debate_marks(tmp_path: Path) -> None:
     assert glance["count"] == 1
     assert glance["unavailable"] == 2
     assert "2 unavailable" in glance["line"]
-    # count≠share: 2/3 ring → hot · 67% (absolute 2 alone hid majority).
+    # count≠share: 2/3 ring → hot · 66.7% (absolute 2 alone hid majority).
     assert glance["ring_n"] == 3
-    assert glance["unavailable_share_pct"] == 67.0
+    assert glance["unavailable_share_pct"] == 66.7
     assert glance["unavailable_share_severity"] == "hot"
     assert glance["unavailable_share_warn"] is True
-    assert "hot · 67%" in glance["line"]
+    assert "hot · 66.7%" in glance["line"]
+    assert "67%" not in glance["line"]
     # Unavailable% alone hid remainder — metadata keeps contentful share.
     assert glance["contentful_n"] == 1
-    assert glance["contentful_share_pct"] == 33.0
+    assert glance["contentful_share_pct"] == 33.3
     assert glance["contentful_share_severity"] == "thin"
     assert glance["contentful_share_warn"] is True
     # Severity bands alone hid lean + Δ/lead: short align · hot|thin ·
-    # Δ +34pp · Δ lead · unavail · 2.03× (before contentful so the 96-char
+    # Δ +33.4pp · Δ lead · unavail · 2× (before contentful so the 96-char
     # clip keeps ownership honesty).
     assert glance["unavailable_vs_contentful_lean"] == "align · hot|thin"
     assert glance["unavailable_vs_contentful_lean_warn"] is False
-    assert glance["unavailable_vs_contentful_delta_pp"] == 34
+    assert glance["unavailable_vs_contentful_delta_pp"] == 33.4
     assert glance["unavailable_vs_contentful_delta_severity"] == "wide"
     assert (
         glance["unavailable_vs_contentful_lean_vs_delta"] == "align · wide"
     )
     assert glance["unavailable_vs_contentful_lean_vs_delta_warn"] is True
     assert glance["unavailable_vs_contentful_delta_lead"] == "unavailable"
-    assert glance["unavailable_vs_contentful_delta_lead_size"] == 2.03
-    assert glance["unavailable_vs_contentful_delta_lead_louder_pct"] == 67.0
-    assert glance["unavailable_vs_contentful_delta_lead_quieter_pct"] == 33.0
+    assert glance["unavailable_vs_contentful_delta_lead_size"] == 2.0
+    assert glance["unavailable_vs_contentful_delta_lead_louder_pct"] == 66.7
+    assert glance["unavailable_vs_contentful_delta_lead_quieter_pct"] == 33.3
     # Named sleeves — anonymous louder/quieter hid which ring owns quieter.
     assert (
         glance["unavailable_vs_contentful_delta_lead_size_sides"]
-        == "unavail 67% · content 33%"
+        == "unavail 66.7% · content 33.3%"
     )
     assert "align · hot|thin" in glance["line"]
-    assert "Δ +34pp" in glance["line"]
+    assert "Δ +33.4pp" in glance["line"]
     assert "lead · unavail" in glance["line"]
     # Size + named sides stay off the 96-char line; the fold keeps host phrases.
     assert "Δ lead size" not in glance["line"]
-    assert "Δ wide · +34pp" in glance["debate_cascade"]
+    assert "Δ wide · +33.4pp" in glance["debate_cascade"]
     assert "lean vs Δ align · wide" in glance["debate_cascade"]
     assert "Δ lead · unavailable" in glance["debate_cascade"]
-    assert "Δ lead size · 2.03×" in glance["debate_cascade"]
-    assert "sides unavail 67% · content 33%" in glance["debate_cascade"]
+    assert "Δ lead size · 2×" in glance["debate_cascade"]
+    assert "sides unavail 66.7% · content 33.3%" in glance["debate_cascade"]
     assert "align · hot|thin" not in glance["debate_cascade"]
     assert glance["debate_cascade_warn"] is True
     assert glance["tone"] == "aging"
@@ -416,19 +417,19 @@ def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
     )
 
     pct, sev, warn = ai_debate_unavailable_share(1, 8)
-    assert pct == 12.0
+    assert pct == 12.5
     assert sev == "quiet"
     assert warn is False
-    assert ai_debate_unavailable_share_suffix(1, 8) == " · quiet · 12%"
+    assert ai_debate_unavailable_share_suffix(1, 8) == " · quiet · 12.5%"
     # Speak-both-sides: quiet unavailable leaves strong contentful remainder.
     n, cpct, csev, cwarn = ai_debate_unavailable_contentful_share(1, 8)
     assert n == 7
-    assert cpct == 88.0
+    assert cpct == 87.5
     assert csev == "strong"
     assert cwarn is False
     assert (
         ai_debate_unavailable_contentful_share_suffix(1, 8)
-        == " · vs 7 contentful · strong · 88%"
+        == " · vs 7 contentful · strong · 87.5%"
     )
     lean, lwarn = ai_debate_unavailable_vs_contentful_lean(sev, csev)
     assert lean == "align · quiet|strong"
@@ -440,7 +441,7 @@ def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
     dpp, dsev, lvd, lvdw = ai_debate_unavailable_vs_contentful_delta(
         pct, cpct, lean_bit=lean
     )
-    assert dpp == -76
+    assert dpp == -75.0
     assert dsev == "wide"
     assert lvd == "align · wide"
     assert lvdw is False  # quiet|strong + wide stays calm
@@ -451,20 +452,20 @@ def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
     size, louder, quieter = ai_debate_unavailable_vs_contentful_delta_lead_size(
         pct, cpct, delta_lead=lead
     )
-    assert size == 7.33
-    assert louder == 88.0
-    assert quieter == 12.0
+    assert size == 7.0
+    assert louder == 87.5
+    assert quieter == 12.5
     assert (
         ai_debate_unavailable_vs_contentful_delta_lead_size_sides(
             pct, cpct, delta_lead=lead
         )
-        == "content 88% · unavail 12%"
+        == "content 87.5% · unavail 12.5%"
     )
     assert (
         ai_debate_unavailable_vs_contentful_delta_suffix(
             pct, cpct, lean_bit=lean
         )
-        == " · Δ -76pp · lead · content"
+        == " · Δ -75pp · lead · content"
     )
     # Bool refuse — True must not invent named sides.
     assert (
@@ -480,20 +481,20 @@ def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
         == ""
     )
 
-    # Mid band: 3/8 = 38% — % only, no severity; contentful 5/8 = 62% mid.
+    # Mid band: 3/8 = 37.5% — % only, no severity; contentful 5/8 = 62.5% mid.
     pct, sev, warn = ai_debate_unavailable_share(3, 8)
-    assert pct == 38.0
+    assert pct == 37.5
     assert sev == ""
     assert warn is False
-    assert ai_debate_unavailable_share_suffix(3, 8) == " · 38%"
+    assert ai_debate_unavailable_share_suffix(3, 8) == " · 37.5%"
     n, cpct, csev, cwarn = ai_debate_unavailable_contentful_share(3, 8)
     assert n == 5
-    assert cpct == 62.0
+    assert cpct == 62.5
     assert csev == ""
     assert cwarn is False
     assert (
         ai_debate_unavailable_contentful_share_suffix(3, 8)
-        == " · vs 5 contentful · 62%"
+        == " · vs 5 contentful · 62.5%"
     )
     # Mid both → lean silent → Δ locked.
     lean, lwarn = ai_debate_unavailable_vs_contentful_lean(sev, csev)
@@ -555,6 +556,60 @@ def test_ai_debate_unavailable_share_quiet_and_bool_refuse() -> None:
     assert ai_debate_unavailable_vs_contentful_delta_lead_size(
         67.0, 33.0, delta_lead=True
     ) == (None, None, None)
+
+
+def test_ai_debate_unavailable_shares_keep_live_tenth() -> None:
+    """2/24 cannot print whole 8% / 92% beside counts that already said 2/24."""
+    from openbb_backend.desk import (
+        ai_debate_unavailable_contentful_share,
+        ai_debate_unavailable_contentful_share_suffix,
+        ai_debate_unavailable_share,
+        ai_debate_unavailable_share_suffix,
+        ai_debate_unavailable_vs_contentful_delta,
+        ai_debate_unavailable_vs_contentful_delta_lead_size_sides,
+        ai_debate_unavailable_vs_contentful_delta_suffix,
+        ai_debate_unavailable_vs_contentful_lean,
+    )
+
+    pct, sev, warn = ai_debate_unavailable_share(2, 24)
+    assert pct == 8.3
+    assert sev == "quiet"
+    assert warn is False
+    assert ai_debate_unavailable_share_suffix(2, 24) == " · quiet · 8.3%"
+    n, cpct, csev, cwarn = ai_debate_unavailable_contentful_share(2, 24)
+    assert n == 22
+    assert cpct == 91.7
+    assert csev == "strong"
+    assert cwarn is False
+    assert (
+        ai_debate_unavailable_contentful_share_suffix(2, 24)
+        == " · vs 22 contentful · strong · 91.7%"
+    )
+    lean, _lwarn = ai_debate_unavailable_vs_contentful_lean(sev, csev)
+    dpp, dsev, lvd, _lvdw = ai_debate_unavailable_vs_contentful_delta(
+        pct, cpct, lean_bit=lean
+    )
+    assert dpp == -83.4
+    assert dsev == "wide"
+    assert lvd == "align · wide"
+    assert (
+        ai_debate_unavailable_vs_contentful_delta_suffix(
+            pct, cpct, lean_bit=lean
+        )
+        == " · Δ -83.4pp · lead · content"
+    )
+    assert (
+        ai_debate_unavailable_vs_contentful_delta_lead_size_sides(
+            pct, cpct, delta_lead="contentful"
+        )
+        == "content 91.7% · unavail 8.3%"
+    )
+    # Fixture 2/3 cannot print whole 67%.
+    assert ai_debate_unavailable_share(2, 3)[0] == 66.7
+    assert "67%" not in ai_debate_unavailable_share_suffix(2, 3)
+    # Exact wholes stay compact.
+    assert ai_debate_unavailable_share_suffix(1, 4) == " · quiet · 25%"
+    assert ai_debate_unavailable_share_suffix(3, 4) == " · hot · 75%"
 
 
 def test_record_ai_validate_writes_utf8(tmp_path: Path, monkeypatch) -> None:
