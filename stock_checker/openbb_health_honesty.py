@@ -57,6 +57,13 @@ def _finite_pct(raw: Any) -> float | None:
     return v
 
 
+def _share_pct_print(pct: float) -> str:
+    """Share print — tenths so ``2/3`` cannot print whole ``67%``."""
+    from stock_checker.risk_halts import format_pp
+
+    return f"{format_pp(float(pct))}%"
+
+
 def _holdings_skipped_sides(h: dict[str, Any]) -> str:
     """Named skipped|usable sides from /health louder/quieter pcts."""
     lead = str(h.get("holdings_skipped_vs_usable_delta_lead") or "").strip().casefold()
@@ -71,8 +78,14 @@ def _holdings_skipped_sides(h: dict[str, Any]) -> str:
     if quieter <= 0:
         return ""
     if lead == "skipped":
-        return f"skipped {louder:g}% · usable {quieter:g}%"
-    return f"usable {louder:g}% · skipped {quieter:g}%"
+        return (
+            f"skipped {_share_pct_print(louder)} · "
+            f"usable {_share_pct_print(quieter)}"
+        )
+    return (
+        f"usable {_share_pct_print(louder)} · "
+        f"skipped {_share_pct_print(quieter)}"
+    )
 
 
 def _holdings_vs_usable(h: dict[str, Any], *, skipped: int) -> str:
@@ -97,9 +110,9 @@ def _holdings_vs_usable(h: dict[str, Any], *, skipped: int) -> str:
     ):
         return ""
     if sev and pct is not None:
-        return f"vs {usable} usable · {sev} · {pct:g}%"
+        return f"vs {usable} usable · {sev} · {_share_pct_print(pct)}"
     if pct is not None:
-        return f"vs {usable} usable · {pct:g}%"
+        return f"vs {usable} usable · {_share_pct_print(pct)}"
     if sev:
         return f"vs {usable} usable · {sev}"
     # Count alone when share meta absent but usable field was stamped.
@@ -657,11 +670,11 @@ def format_openbb_health_honesty(
         sev = str(h.get("holdings_skipped_share_severity") or "").strip()
         pct = _finite_pct(h.get("holdings_skipped_share_pct"))
         if sev and pct is not None:
-            bit += f" · {sev} · {pct:g}%"
+            bit += f" · {sev} · {_share_pct_print(pct)}"
         elif sev:
             bit += f" · {sev}"
         elif pct is not None:
-            bit += f" · {pct:g}%"
+            bit += f" · {_share_pct_print(pct)}"
         vs_usable = _holdings_vs_usable(h, skipped=skipped)
         if vs_usable and vs_usable not in bit:
             bit += f" · {vs_usable}"

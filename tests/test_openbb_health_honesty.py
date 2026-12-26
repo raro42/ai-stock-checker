@@ -95,6 +95,39 @@ def test_thin_holdings_warns_with_skipped_sides() -> None:
     assert "usable 25%" in lines[0][1]
 
 
+def test_thin_holdings_skipped_share_keeps_tenth() -> None:
+    """2/3 skipped cannot print whole 67% on the health honesty clip."""
+    lines = format_openbb_health_honesty(
+        {
+            "ledger_status": "ok",
+            "holdings_status": "thin",
+            "holdings_skipped": 2,
+            "holdings_skipped_share_severity": "hot",
+            "holdings_skipped_share_pct": 66.7,
+            "holdings_usable": 1,
+            "holdings_usable_share_severity": "thin",
+            "holdings_usable_share_pct": 33.3,
+            "holdings_skipped_vs_usable_lean": (
+                "skipped vs usable align · hot|thin"
+            ),
+            "holdings_skipped_vs_usable_delta_pp": 33.4,
+            "holdings_skipped_vs_usable_delta_severity": "wide",
+            "holdings_skipped_vs_usable_lean_vs_delta": "align · wide",
+            "holdings_skipped_vs_usable_delta_lead": "skipped",
+            "holdings_skipped_vs_usable_delta_lead_size": 2.0,
+            "holdings_skipped_vs_usable_delta_lead_size_louder_pct": 66.7,
+            "holdings_skipped_vs_usable_delta_lead_size_quieter_pct": 33.3,
+        }
+    )
+    assert len(lines) == 1
+    assert "hot · 66.7%" in lines[0][1]
+    assert "vs 1 usable · thin · 33.3%" in lines[0][1]
+    assert "Δ wide · +33.4pp" in lines[0][1]
+    assert "sides skipped 66.7%" in lines[0][1]
+    assert "usable 33.3%" in lines[0][1]
+    assert "67%" not in lines[0][1]
+
+
 def test_thin_holdings_vs_usable_lean_clash() -> None:
     lines = format_openbb_health_honesty(
         {

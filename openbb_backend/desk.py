@@ -5323,7 +5323,8 @@ def build_ledger_health(
     (OpenBB holdings-thin peer; short-refuse names excluded) so
     ``ledger ok`` cannot hide silent Overview ``continue``. When skipped
     already spoke, also speak ownership ``hot|quiet · P%`` of
-    usable+skipped open-lot claims (absolute K ≠ book share). When skipped
+    usable+skipped open-lot claims (absolute K ≠ book share; share keeps
+    one decimal so ``2/3`` cannot print whole ``67%``). When skipped
     share already spoke, also speak ``vs N usable · [strong|thin] · P%`` so
     skipped% alone cannot hide usable remainder (Mode A ``vs N ready`` /
     Screener ``vs N present`` peer). When skipped + usable share severity
@@ -5480,7 +5481,7 @@ def build_ledger_health(
     holdings_usable_share_warn = False
     holdings_skipped_vs_usable_lean = ""
     holdings_skipped_vs_usable_lean_warn = False
-    holdings_skipped_vs_usable_delta_pp: int | None = None
+    holdings_skipped_vs_usable_delta_pp: float | None = None
     holdings_skipped_vs_usable_delta_severity = ""
     holdings_skipped_vs_usable_lean_vs_delta = ""
     holdings_skipped_vs_usable_lean_vs_delta_warn = False
@@ -5727,13 +5728,9 @@ def build_ledger_health(
                     holdings_skipped_vs_usable_delta_severity
                     and holdings_skipped_vs_usable_delta_pp is not None
                 ):
-                    sign = (
-                        f"+{holdings_skipped_vs_usable_delta_pp}"
-                        if holdings_skipped_vs_usable_delta_pp > 0
-                        else f"{holdings_skipped_vs_usable_delta_pp}"
-                    )
                     lean_parts_skip.append(
-                        f"Δ {holdings_skipped_vs_usable_delta_severity} · {sign}pp"
+                        f"Δ {holdings_skipped_vs_usable_delta_severity} · "
+                        f"{_fmt_sample_signed_pp(holdings_skipped_vs_usable_delta_pp)}pp"
                     )
                 if holdings_skipped_vs_usable_lean_vs_delta:
                     lean_parts_skip.append(

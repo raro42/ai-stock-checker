@@ -262,7 +262,8 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
         == "ledger thin · 1 skipped holding · hot · 50% · vs 1 usable · 50%"
     )
 
-    # 2 ghosts + 1 usable → 67/33 · +34pp wide · Δ lead · skipped.
+    # 2 ghosts + 1 usable → 66.7/33.3 · +33.4pp wide · Δ lead · skipped.
+    # 2/3 cannot print whole 67%.
     (tmp_path / "portfolio.json").write_text(
         json.dumps(
             {
@@ -274,19 +275,23 @@ def test_ledger_skipped_holdings_ghost_null_qty(tmp_path: Path) -> None:
     )
     wide = build_ledger_health(tmp_path)
     assert wide["holdings_skipped"] == 2
-    assert wide["holdings_skipped_share_pct"] == 67.0
-    assert wide["holdings_usable_share_pct"] == 33.0
-    assert wide["holdings_skipped_vs_usable_delta_pp"] == 34
+    assert wide["holdings_skipped_share_pct"] == 66.7
+    assert wide["holdings_usable_share_pct"] == 33.3
+    assert wide["holdings_skipped_vs_usable_delta_pp"] == 33.4
     assert wide["holdings_skipped_vs_usable_delta_severity"] == "wide"
     assert wide["holdings_skipped_vs_usable_delta_lead"] == "skipped"
-    assert wide["holdings_skipped_vs_usable_delta_lead_size"] == 2.03
-    assert wide["holdings_skipped_vs_usable_delta_lead_size_louder_pct"] == 67.0
+    assert wide["holdings_skipped_vs_usable_delta_lead_size"] == 2.0
+    assert wide["holdings_skipped_vs_usable_delta_lead_size_louder_pct"] == 66.7
     assert (
-        wide["holdings_skipped_vs_usable_delta_lead_size_quieter_pct"] == 33.0
+        wide["holdings_skipped_vs_usable_delta_lead_size_quieter_pct"] == 33.3
     )
+    assert "hot · 66.7%" in wide["line"]
+    assert "67%" not in wide["line"]
+    assert "Δ wide · +33.4pp" in wide["lean"]
     assert "Δ lead · skipped" in wide["lean"]
-    assert "Δ lead size · 2.03×" in wide["lean"]
-    assert "Δ lead size sides · skipped 67% · usable 33%" in wide["lean"]
+    assert "Δ lead size · 2×" in wide["lean"]
+    assert "Δ lead size sides · skipped 66.7% · usable 33.3%" in wide["lean"]
+    assert "67%" not in wide["lean"]
 
     # Clean book stays ok / 0 skipped.
     (tmp_path / "portfolio.json").write_text(
@@ -940,5 +945,27 @@ def test_ledger_short_refuse_share_keeps_tiny_tenth(tmp_path: Path) -> None:
     assert g["short_count"] == 1
     assert g["n_book"] == 250
     assert g["short_share_pct"] == 0.4
+    assert "quiet · 0.4%" in g["line"]
+    assert "quiet · 0%" not in g["line"]
+
+
+def test_ledger_skipped_holdings_share_keeps_tiny_tenth(tmp_path: Path) -> None:
+    """A real tiny skipped slice cannot print ``0%`` beside ``1/250``."""
+    import json
+
+    holdings = {"GHOST": None}
+    avg = {"GHOST": 10.0}
+    for i in range(249):
+        sym = f"S{i}"
+        holdings[sym] = 1.0
+        avg[sym] = 10.0
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps({"cash": 1000, "holdings": holdings, "avg_buy_price": avg})
+    )
+    (tmp_path / "trades.jsonl").write_text("{}\n")
+    g = build_ledger_health(tmp_path)
+    assert g["holdings_skipped"] == 1
+    assert g["holdings_usable"] == 249
+    assert g["holdings_skipped_share_pct"] == 0.4
     assert "quiet · 0.4%" in g["line"]
     assert "quiet · 0%" not in g["line"]

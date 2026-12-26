@@ -216,6 +216,42 @@ SKIPPED_HOLDINGS_VS_USABLE_DELTA_WIDE_PP = 20.0
 SKIPPED_HOLDINGS_VS_USABLE_DELTA_THIN_PP = 10.0
 
 
+def _skipped_share_pct(n: int, total: int) -> float:
+    """Count÷total share — one decimal unless a tiny nonzero would print ``0``."""
+    raw = 100.0 * float(n) / float(total)
+    if raw == 0.0:
+        return 0.0
+    tenths = round(raw, 1)
+    if tenths == 0.0:
+        return raw
+    return tenths
+
+
+def _skipped_share_print(share: float) -> str:
+    """Share print — tenths so ``2/3`` cannot print whole ``67%``."""
+    from stock_checker.risk_halts import format_pp
+
+    return f"{format_pp(float(share))}%"
+
+
+def _skipped_tenth_pp(value: float) -> float:
+    """Keep one decimal on a pp gap unless a tiny nonzero would print ``0``."""
+    if value == 0.0:
+        return 0.0
+    tenths = round(value, 1)
+    if tenths == 0.0:
+        return value
+    return tenths
+
+
+def _skipped_signed_pp_print(delta: float) -> str:
+    """Signed pp print — tenths so ``+33.4`` cannot print whole ``+33``."""
+    from stock_checker.risk_halts import format_pp
+
+    shown = format_pp(float(delta))
+    return f"+{shown}pp" if float(delta) > 0 else f"{shown}pp"
+
+
 def skipped_holdings_share(
     n_skipped: Any,
     n_usable: Any,
@@ -225,7 +261,8 @@ def skipped_holdings_share(
     Returns ``(pct, severity, warn)``. hot ≥50 · quiet ≤25 · mid % only.
     Bool / non-finite refuse (``True→1`` must not invent ``100%``). Absolute
     ``K skipped`` alone hid whether ghosts own most of the book — portfolio AI
-    count≠share + xang1234 after desk skipped-holdings absolute. Display only.
+    count≠share + xang1234 after desk skipped-holdings absolute. Share keeps
+    one decimal so ``2/3`` cannot print whole ``67%``. Display only.
     """
     skipped = coerce_nonneg_int(n_skipped)
     usable = coerce_nonneg_int(n_usable)
@@ -238,12 +275,12 @@ def skipped_holdings_share(
     denom = n + k
     if denom <= 0:
         return None, "", False
-    pct = round(100.0 * k / denom)
+    pct = _skipped_share_pct(k, denom)
     if pct >= SKIPPED_HOLDINGS_SHARE_HOT:
-        return float(pct), "hot", True
+        return pct, "hot", True
     if pct <= SKIPPED_HOLDINGS_SHARE_QUIET:
-        return float(pct), "quiet", False
-    return float(pct), "", False
+        return pct, "quiet", False
+    return pct, "", False
 
 
 # Absolute skipped% alone hid usable remainder (Mode A vs ready / Screener vs present).
@@ -261,7 +298,8 @@ def skipped_holdings_usable_share(
     only; all-skipped ``vs 0 usable · thin · 0%``. Bool / non-finite refuse.
     Skipped% alone hid whether the book still has usable lots — Mode A
     ``vs N ready`` / Screener ``vs N present`` + portfolio AI speak-both-sides
-    + xang1234 after skipped-holdings share. Display only.
+    + xang1234 after skipped-holdings share. Usable share keeps one decimal
+    so ``1/3`` cannot print whole ``33%``. Display only.
     """
     skipped = coerce_nonneg_int(n_skipped)
     usable = coerce_nonneg_int(n_usable)
@@ -274,12 +312,12 @@ def skipped_holdings_usable_share(
     denom = n + k
     if denom <= 0:
         return None, None, "", False
-    pct = round(100.0 * n / denom)
+    pct = _skipped_share_pct(n, denom)
     if pct >= SKIPPED_HOLDINGS_USABLE_SHARE_STRONG:
-        return n, float(pct), "strong", False
+        return n, pct, "strong", False
     if pct < SKIPPED_HOLDINGS_USABLE_SHARE_THIN:
-        return n, float(pct), "thin", True
-    return n, float(pct), "", False
+        return n, pct, "thin", True
+    return n, pct, "", False
 
 
 def skipped_holdings_usable_share_suffix(
@@ -290,9 +328,10 @@ def skipped_holdings_usable_share_suffix(
     n, pct, severity, _warn = skipped_holdings_usable_share(n_skipped, n_usable)
     if n is None or pct is None:
         return ""
+    shown = _skipped_share_print(pct)
     if severity:
-        return f" · vs {n} usable · {severity} · {int(pct)}%"
-    return f" · vs {n} usable · {int(pct)}%"
+        return f" · vs {n} usable · {severity} · {shown}"
+    return f" · vs {n} usable · {shown}"
 
 
 def skipped_holdings_vs_usable_lean(
@@ -351,7 +390,7 @@ def skipped_holdings_vs_usable_delta(
     lean_bit: Any = "",
     wide_pp: float = SKIPPED_HOLDINGS_VS_USABLE_DELTA_WIDE_PP,
     thin_pp: float = SKIPPED_HOLDINGS_VS_USABLE_DELTA_THIN_PP,
-) -> tuple[Optional[int], str, str, bool]:
+) -> tuple[Optional[float], str, str, bool]:
     """Share Δ after skipped vs usable severity lean (display only).
 
     Lean alone hid how far ``skipped% − usable%`` sits (Mode A missing vs
@@ -360,7 +399,8 @@ def skipped_holdings_vs_usable_delta(
     Wide ≥``wide_pp`` · thin <``thin_pp`` · mid → ``clash · lean · Δ mid``
     (warn). Adverse ``align · hot|thin`` + Δ wide warns; ``quiet|strong``
     stays calm. Refuse bool ``lean_bit`` — ``str(True)`` must not unlock Δ
-    after lean never spoke. Returns
+    after lean never spoke. Δ keeps one decimal so ``+33.4`` cannot print
+    whole ``+34``. Returns
     ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a gate.
     """
@@ -372,7 +412,7 @@ def skipped_holdings_vs_usable_delta(
     usable = _coerce_skipped_share_pct(usable_share_pct)
     if skip is None or usable is None:
         return None, "", "", False
-    raw = int(round(skip - usable))
+    raw = _skipped_tenth_pp(skip - usable)
     abs_delta = abs(raw)
     delta_sev = ""
     if abs_delta >= wide_pp:
@@ -481,8 +521,9 @@ def skipped_holdings_vs_usable_cascade_suffix(
         return f" · {lean_bit}"
     parts: list[str] = [lean_bit]
     if delta_sev:
-        sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
-        parts.append(f"Δ {delta_sev} · {sign}pp")
+        parts.append(
+            f"Δ {delta_sev} · {_skipped_signed_pp_print(float(delta_pp))}"
+        )
     if lean_vs_delta:
         parts.append(f"lean vs Δ {lean_vs_delta}")
     lead = skipped_holdings_vs_usable_delta_lead(
@@ -503,8 +544,8 @@ def skipped_holdings_vs_usable_cascade_suffix(
     ):
         other = "usable" if lead == "skipped" else "skipped"
         parts.append(
-            f"Δ lead size sides · {lead} {louder_pct:g}% · "
-            f"{other} {quieter_pct:g}%"
+            f"Δ lead size sides · {lead} {_skipped_share_print(louder_pct)} · "
+            f"{other} {_skipped_share_print(quieter_pct)}"
         )
     return " · " + " · ".join(parts)
 
@@ -884,10 +925,11 @@ def skipped_holdings_share_suffix(
     pct, severity, _warn = skipped_holdings_share(n_skipped, n_usable)
     if pct is None:
         return ""
+    shown = _skipped_share_print(pct)
     if severity:
-        base = f" · {severity} · {int(pct)}%"
+        base = f" · {severity} · {shown}"
     else:
-        base = f" · {int(pct)}%"
+        base = f" · {shown}"
     return base + skipped_holdings_usable_share_suffix(n_skipped, n_usable)
 
 

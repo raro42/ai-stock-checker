@@ -373,38 +373,38 @@ def test_count_skipped_holdings_ghost_null_qty():
     assert set(shorts) == {"SHORT", "ZERO"}
     # Short-refuse names excluded → ghost + junk only.
     assert count_skipped_holdings(holdings, avg, exclude_symbols=shorts) == 2
-    # 2 skipped of 1+2 = 67% → hot; usable 33% → thin (absolute K ≠ ownership).
-    # Desk Positions strip stays absolute+share+vs usable (lean is ledger-fold
-    # only); OpenBB widgets append cascade via cascade_suffix.
+    # 2 skipped of 1+2 = 66.7% → hot; usable 33.3% → thin (absolute K ≠ ownership).
+    # 2/3 cannot print whole 67%. Desk Positions strip stays absolute+share+vs
+    # usable (lean is ledger-fold only); OpenBB widgets append cascade.
     assert (
         positions_with_skipped_label(1, 2)
-        == "1 · 2 skipped · hot · 67% · vs 1 usable · thin · 33%"
+        == "1 · 2 skipped · hot · 66.7% · vs 1 usable · thin · 33.3%"
     )
     assert skipped_holdings_vs_usable_cascade_suffix(2, 1) == (
         " · skipped vs usable align · hot|thin"
-        " · Δ wide · +34pp · lean vs Δ align · wide"
-        " · Δ lead · skipped · Δ lead size · 2.03×"
-        " · Δ lead size sides · skipped 67% · usable 33%"
+        " · Δ wide · +33.4pp · lean vs Δ align · wide"
+        " · Δ lead · skipped · Δ lead size · 2×"
+        " · Δ lead size sides · skipped 66.7% · usable 33.3%"
     )
     assert skipped_holdings_vs_usable_cascade_suffix(0, 1) == ""
     assert skipped_holdings_vs_usable_lean("hot", "thin") == (
         "skipped vs usable align · hot|thin",
         False,
     )
-    # 67−33 = +34pp → wide; adverse hot|thin + wide warns; Δ lead · skipped.
+    # 66.7−33.3 = +33.4pp → wide; adverse hot|thin + wide warns; Δ lead · skipped.
     assert skipped_holdings_vs_usable_delta(
-        67, 33, lean_bit="skipped vs usable align · hot|thin"
-    ) == (34, "wide", "align · wide", True)
+        66.7, 33.3, lean_bit="skipped vs usable align · hot|thin"
+    ) == (33.4, "wide", "align · wide", True)
     assert (
         skipped_holdings_vs_usable_delta_lead(
-            34, "wide", lean_vs_delta="align · wide"
+            33.4, "wide", lean_vs_delta="align · wide"
         )
         == "skipped"
     )
-    # Lead name ≠ magnitude — 67÷33 ≈ 2.03×; named skipped|usable sides.
+    # Lead name ≠ magnitude — 66.7÷33.3 ≈ 2×; named skipped|usable sides.
     assert skipped_holdings_vs_usable_delta_lead_size(
-        67, 33, delta_lead="skipped"
-    ) == (2.03, 67.0, 33.0)
+        66.7, 33.3, delta_lead="skipped"
+    ) == (2.0, 66.7, 33.3)
     # 50/50 → skipped hot · 50%; usable mid · 50% (thin is <50) → clash.
     assert (
         positions_with_skipped_label(1, 1)
@@ -454,20 +454,20 @@ def test_count_skipped_holdings_ghost_null_qty():
     )
     assert (
         skipped_holdings_vs_usable_delta_lead(
-            34, "wide", lean_vs_delta="clash · lean · Δ mid"
+            33.4, "wide", lean_vs_delta="clash · lean · Δ mid"
         )
         == ""
     )
     assert (
-        skipped_holdings_vs_usable_delta_lead(34, "wide", lean_vs_delta="")
+        skipped_holdings_vs_usable_delta_lead(33.4, "wide", lean_vs_delta="")
         == ""
     )
     # Size refuse: bool lead / empty lead / zero quieter / all-skipped.
     assert skipped_holdings_vs_usable_delta_lead_size(
-        67, 33, delta_lead=True
+        66.7, 33.3, delta_lead=True
     ) == (None, None, None)
     assert skipped_holdings_vs_usable_delta_lead_size(
-        67, 33, delta_lead=""
+        66.7, 33.3, delta_lead=""
     ) == (None, None, None)
     assert skipped_holdings_vs_usable_delta_lead_size(
         100, 0, delta_lead="skipped"
@@ -651,3 +651,9 @@ def test_count_skipped_holdings_ghost_null_qty():
     assert skipped_holdings_usable_share(True, 0) == (None, None, "", False)
     assert skipped_holdings_usable_share(1, True) == (None, None, "", False)
     assert count_skipped_holdings(None, {}) == 0
+    # Tiny nonzero share cannot print 0% beside 1/250.
+    pct, sev, _warn = skipped_holdings_share(1, 249)
+    assert pct == 0.4
+    assert sev == "quiet"
+    assert "quiet · 0.4%" in positions_with_skipped_label(249, 1)
+    assert "quiet · 0%" not in positions_with_skipped_label(249, 1)
