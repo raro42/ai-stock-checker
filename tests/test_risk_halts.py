@@ -608,8 +608,9 @@ def test_book_risk_report_refuses_bool_mv_and_mark_pct() -> None:
     assert tenth["largest_pct"] == 9.2
     assert tenth["largest_bit"] == "VWCE.DE €9,297 · 9.2%"
     assert tenth["cash_pct"] == 90.8
-    assert tenth["cash_bit"] == "€91,438 · 90.8%"
+    assert tenth["cash_bit"] == "€91,437.96 · 90.8%"
     assert "· 91%" not in tenth["cash_bit"]
+    assert "€91,438" not in tenth["cash_bit"]
     live_cash = book_risk_report(
         cash=61_078.71,
         equity=100_746.0,
@@ -619,8 +620,9 @@ def test_book_risk_report_refuses_bool_mv_and_mark_pct() -> None:
         ],
     )
     assert live_cash["cash_pct"] == 60.6
-    assert live_cash["cash_bit"] == "€61,079 · 60.6%"
+    assert live_cash["cash_bit"] == "€61,078.71 · 60.6%"
     assert "· 61%" not in live_cash["cash_bit"]
+    assert "€61,079" not in live_cash["cash_bit"]
     tiny_cash = book_risk_report(
         cash=40.0,
         equity=100_000.0,

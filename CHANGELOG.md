@@ -19,6 +19,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Overview, Book, and Breadth cash / deployed euros keep cents (`€61,078.71 · 60.6%` / `€39,695.65 · 39.4%`). Equity already printed `€100,774.35` while stored cash `61078.71` still rounded to whole `€61,079`. Exact whole euros stay compact (`€50,000`). A tiny nonzero sleeve cannot print `€0`. Not a buy gate.
 - Overview, Book, Breadth, Ops, and scan-log Fee-burn remaining euros keep cents (`€98.17 · 0.1pp left`). Fees already printed `€1,901.83` while remaining still rounded stored `98.17` to whole `€98`. Exact whole euros stay compact (`€150`). A tiny nonzero remainder cannot print `€0`. Not a buy gate.
 - Window A exit € lead, offset, and size-sign meters keep cents (`A exits € lead sl · −€4,162.13` / `A exits € offset hot · sl −€60.25`). Close meters already kept cents while live stop-loss P&L `-4162.13` still rounded to compact `€4.2k`. Exact whole euros stay compact (`A exits € lead sl · −€200`). Not a buy gate.
 - Window A close euro meters keep cents (`A med · +€181.60` / `A expectancy thin · +€31.92` / `A net expect −€4.90 · fees eat edge` / `A fee take thin · €36.82/close`). Glance fees already kept cents while live median `181.60` still rounded to whole `€182`. Exact whole euros stay compact (`A med · +€12`). A tiny nonzero close cannot print `€0`. Not a buy gate.

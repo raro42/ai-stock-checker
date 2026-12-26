@@ -31,6 +31,8 @@ def test_deployed_bit_euro_beside_pct() -> None:
     assert deployed_bit(39_667.0, 39.373) == "€39,667 · 39.4%"
     assert deployed_bit(39_667.0, 39.373) != "€39,667 · 39%"
     assert deployed_bit(40.0, 0.04) == "€40 · 0.04%"
+    assert deployed_bit(39_697.18, 39.373) == "€39,697.18 · 39.4%"
+    assert deployed_bit(0.35, 0.04) == "€0.35 · 0.04%"
 
 
 def test_cash_of_book_bit_euro_beside_pct() -> None:
@@ -42,6 +44,9 @@ def test_cash_of_book_bit_euro_beside_pct() -> None:
     assert cash_of_book_bit(61_079.0, 60.627) == "€61,079 · 60.6%"
     assert cash_of_book_bit(61_079.0, 60.627) != "€61,079 · 61%"
     assert cash_of_book_bit(40.0, 0.04) == "€40 · 0.04%"
+    assert cash_of_book_bit(61_078.71, 60.627) == "€61,078.71 · 60.6%"
+    assert cash_of_book_bit(61_078.71, 60.627) != "€61,079 · 60.6%"
+    assert cash_of_book_bit(0.35, 0.04) == "€0.35 · 0.04%"
 
 
 def test_fees_of_start_bit_euro_beside_pct() -> None:

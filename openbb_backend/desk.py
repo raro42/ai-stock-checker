@@ -43209,20 +43209,10 @@ def _coerce_fee_burn_line_chars(
 
 
 def _fmt_fee_burn_unsigned_euro(amount: float) -> str:
-    """Whole euros stay compact; leftover cents cannot round ``98.17`` to ``€98``.
+    """Whole euros stay compact; leftover cents cannot round ``98.17`` to ``€98``."""
+    from stock_checker.risk_halts import format_unsigned_euro
 
-    A real tiny nonzero remainder that would print ``€0`` keeps cents
-    (``€0.35``). Sub-cent leftovers keep extra digits so ``€0.004`` cannot
-    look spent beside extra ``pp`` digits.
-    """
-    value = abs(float(amount))
-    cents = round(value, 2)
-    if cents == 0.0 and value > 0.0:
-        body = f"{value:.6f}".rstrip("0").rstrip(".")
-        return f"€{body}"
-    if abs(cents - round(cents)) > 1e-9:
-        return f"€{cents:,.2f}"
-    return f"€{int(round(cents)):,}"
+    return format_unsigned_euro(amount)
 
 
 def _clip_fee_burn_line(text: object, n: object = None) -> str:
@@ -43759,17 +43749,19 @@ def deployed_bit(
     deployed alone does not hide the idle sleeve. Empty when both unreadable
     (template speaks ``n/a``). Unsigned weight-style % (not ±). Share keeps
     one decimal so a live ``60.6%`` cannot print ``61%`` beside Conc ``9.2%``.
-    A tiny nonzero share that would print ``0%`` keeps extra digits. Never
-    invent calm €0 / 0% from unreadable cash. Display only; not a gate.
+    A tiny nonzero share that would print ``0%`` keeps extra digits. Euros
+    keep cents so stored cash ``61078.71`` cannot print ``€61,079`` beside
+    equity ``€100,774.35``. Never invent calm €0 / 0% from unreadable cash.
+    Display only; not a gate.
     """
-    from stock_checker.risk_halts import format_pp
+    from stock_checker.risk_halts import format_pp, format_unsigned_euro
 
     e = _fill_signed(eur)
     p = _fill_signed(pct)
     if e is not None and p is not None:
-        return f"€{e:,.0f} · {format_pp(p)}%"
+        return f"{format_unsigned_euro(e)} · {format_pp(p)}%"
     if e is not None:
-        return f"€{e:,.0f}"
+        return format_unsigned_euro(e)
     if p is not None:
         return f"{format_pp(p)}%"
     return ""

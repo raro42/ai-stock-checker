@@ -717,6 +717,23 @@ def format_pp(pp: float) -> str:
     return f"{pp:.{digits}f}".rstrip("0").rstrip(".")
 
 
+def format_unsigned_euro(amount: float) -> str:
+    """Whole euros stay compact; leftover cents cannot round ``61078.71`` to ``€61,079``.
+
+    A real tiny nonzero remainder that would print ``€0`` keeps cents
+    (``€0.35``). Sub-cent leftovers keep extra digits so ``€0.004`` cannot
+    look spent.
+    """
+    value = abs(float(amount))
+    cents = round(value, 2)
+    if cents == 0.0 and value > 0.0:
+        body = f"{value:.6f}".rstrip("0").rstrip(".")
+        return f"€{body}"
+    if abs(cents - round(cents)) > 1e-9:
+        return f"€{cents:,.2f}"
+    return f"€{int(round(cents)):,}"
+
+
 def format_from_high_pct(pct: float) -> str:
     """From-high percent — one decimal unless a nonzero gap would print ``0.0``."""
     return format_unsigned_pct(pct)
@@ -4920,11 +4937,12 @@ def book_risk_report(
         cash_pct = None
     # Overview cash_bit peer — bare % hid idle € on the Book strip
     # (portfolio AI count≠€ / speak-both-sides). Share keeps one decimal so a
-    # live 60.6% cannot print 61% beside Conc 9.2%. Display only; not a gate.
+    # live 60.6% cannot print 61% beside Conc 9.2%. Euros keep cents so stored
+    # 61078.71 cannot print €61,079 beside equity cents. Display only; not a gate.
     if cash_eur is not None and cash_pct is not None:
-        cash_bit = f"€{cash_eur:,.0f} · {format_pp(cash_pct)}%"
+        cash_bit = f"{format_unsigned_euro(cash_eur)} · {format_pp(cash_pct)}%"
     elif cash_eur is not None:
-        cash_bit = f"€{cash_eur:,.0f}"
+        cash_bit = format_unsigned_euro(cash_eur)
     elif cash_pct is not None:
         cash_bit = f"{format_pp(cash_pct)}%"
     else:
