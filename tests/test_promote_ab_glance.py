@@ -1694,6 +1694,109 @@ def test_window_a_close_euro_meters_keep_live_cents() -> None:
     assert whole["closes_median_bit"] == "A med · +€12"
 
 
+def test_window_a_exit_euro_meters_keep_live_cents() -> None:
+    """Close meters already keep cents; exit € lead cannot round 4162.13 to €4.2k."""
+    ready = window_a_sample_readiness(
+        {
+            "trades": 67,
+            "buys": 35,
+            "sells": 32,
+            "fees": 1178.35,
+            "realized_pnl": 1021.42,
+            "net_after_all_fees": -156.93,
+            "wins": 19,
+            "losses": 13,
+            "exit_tp": 2,
+            "exit_sl": 6,
+            "exit_rot": 6,
+            "exit_trim": 3,
+            "exit_pnl_tp": 1327.79,
+            "exit_pnl_sl": -4162.13,
+            "exit_pnl_rot": 2262.90,
+            "exit_pnl_trim": -436.45,
+            "last_sell": "2026-12-18T16:00:00+00:00",
+        },
+        as_of=date(2026, 12, 20),
+    )
+    assert ready["closes_exit_euro_lead"] == "sl"
+    assert ready["closes_exit_euro_pnl"] == -4162.13
+    assert ready["closes_exit_euro_lead_bit"] == "A exits € lead sl · −€4,162.13"
+    assert "€4.2k" not in ready["closes_exit_euro_lead_bit"]
+
+    offset = window_a_sample_readiness(
+        {
+            "trades": 12,
+            "buys": 6,
+            "sells": 4,
+            "wins": 3,
+            "losses": 1,
+            "exit_tp": 3,
+            "exit_sl": 1,
+            "exit_rot": 0,
+            "exit_trim": 0,
+            "exit_pnl_tp": 100.50,
+            "exit_pnl_sl": -60.25,
+            "exit_pnl_rot": 0.0,
+            "exit_pnl_trim": 0.0,
+            "last_sell": "2026-09-11T15:00:00+00:00",
+        },
+        as_of=date(2026, 9, 14),
+    )
+    assert offset["closes_exit_euro_lead"] is None
+    assert offset["closes_exit_euro_offset_bit"] == (
+        "A exits € offset hot · sl −€60.25 · 0.6×"
+    )
+
+    sign = window_a_sample_readiness(
+        {
+            "trades": 12,
+            "buys": 6,
+            "sells": 8,
+            "wins": 6,
+            "losses": 2,
+            "exit_tp": 6,
+            "exit_sl": 2,
+            "exit_rot": 0,
+            "exit_trim": 0,
+            "exit_pnl_tp": 100.50,
+            "exit_pnl_sl": -5.25,
+            "exit_pnl_rot": 0.0,
+            "exit_pnl_trim": 0.0,
+            "last_sell": "2026-09-11T15:00:00+00:00",
+        },
+        as_of=date(2026, 9, 14),
+    )
+    assert sign["closes_exit_euro_size_sign_bit"] == (
+        "A exits € size sign win · tp · +€100.50"
+    )
+    assert sign["closes_exit_euro_size_rest_sign_bit"] == (
+        "A exits € size rest sign loss · −€5.25"
+    )
+
+    whole = window_a_sample_readiness(
+        {
+            "trades": 12,
+            "buys": 8,
+            "sells": 4,
+            "fees": 20.0,
+            "realized_pnl": 100.0,
+            "wins": 2,
+            "losses": 2,
+            "exit_tp": 1,
+            "exit_sl": 1,
+            "exit_rot": 1,
+            "exit_trim": 1,
+            "exit_pnl_tp": 12.0,
+            "exit_pnl_sl": -200.0,
+            "exit_pnl_rot": 5.0,
+            "exit_pnl_trim": 3.0,
+            "last_sell": "2026-09-11T15:00:00+00:00",
+        },
+        as_of=date(2026, 9, 14),
+    )
+    assert whole["closes_exit_euro_lead_bit"] == "A exits € lead sl · −€200"
+
+
 def test_promote_ab_glance_includes_window_stats(tmp_path: Path) -> None:
     trades_path = tmp_path / "trades.jsonl"
     # Day target met but only 2 fills → A thin (need ≥10 fills before ready for B).

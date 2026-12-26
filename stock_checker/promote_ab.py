@@ -688,14 +688,11 @@ def _exit_lead(
 
 
 def _fmt_signed_euro(amount: float) -> str:
-    abs_n = abs(amount)
-    if abs_n >= 1000:
-        body = f"€{abs_n / 1000:.1f}k"
-    else:
-        body = f"€{abs_n:,.0f}"
-    if amount < 0:
-        return f"−{body}"
-    return f"+{body}"
+    """Compact signed euro for Window A exit € meters.
+
+    Whole euros stay compact. Leftover cents cannot round ``4162.13`` to ``€4.2k``.
+    """
+    return _fmt_window_signed_money(amount, thousands_k=True)
 
 
 def _window_money_cents(amount: float) -> float:

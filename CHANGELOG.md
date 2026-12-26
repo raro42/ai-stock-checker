@@ -19,6 +19,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Window A exit € lead, offset, and size-sign meters keep cents (`A exits € lead sl · −€4,162.13` / `A exits € offset hot · sl −€60.25`). Close meters already kept cents while live stop-loss P&L `-4162.13` still rounded to compact `€4.2k`. Exact whole euros stay compact (`A exits € lead sl · −€200`). Not a buy gate.
 - Window A close euro meters keep cents (`A med · +€181.60` / `A expectancy thin · +€31.92` / `A net expect −€4.90 · fees eat edge` / `A fee take thin · €36.82/close`). Glance fees already kept cents while live median `181.60` still rounded to whole `€182`. Exact whole euros stay compact (`A med · +€12`). A tiny nonzero close cannot print `€0`. Not a buy gate.
 - Window A glance fees and fee-adjusted net keep cents (`€1,178.35 fees · −€156.93 net`). Learn already printed Window A `−€156.93` while the glance still rounded to whole `€1,178` / `−€157`. Exact whole euros stay compact (`€20 fees · +€230 net`). A tiny nonzero fee cannot print `€0`. Fee-drag / fees-ok nets use the same cents. Not a buy gate.
 - Ops vs-file clash sides shares and share `Δ` keep one decimal (`audit 1.5% · file 98.5%` / `sides share Δ wide · -97pp`). Mark-coverage already kept tenths while a `3h` vs `8d` clock pair still rounded to whole `2%` / `98%` / `-96pp`. Exact whole percents stay compact (`50%` / `4%` / `96%`). A tiny nonzero share that would print `0%` or `100%` keeps extra digits (`0.004%` / `99.996%`). Not a buy gate.
