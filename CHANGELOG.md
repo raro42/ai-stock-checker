@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Overview, Book, Breadth, Charts, Ops, and scan-log Hold lock euros keep cents (`€39,648.36 · strong · 100% free`). Deployed already printed `€39,648.36` while Hold lock still rounded to whole `€39,648`. Exact whole euros stay compact (`€62,000`). A tiny nonzero sleeve cannot print `€0`. Not a buy gate.
 - Overview, Book, Breadth, and Charts Mix / Largest / Conc euros keep cents (`VWCE.DE €9,297.19 · 9.2%` / `eq €32,743.48 · 82.5% / cr €6,936.62 · 17.5%` / `cap €30,227.64 · €20,957.83 headroom`). Holdings already printed `€9,297.19` while Mix / Largest / Conc still rounded to whole `€9,297` / `€32,743` / `€6,937`. Exact whole euros stay compact (`€50,000`). A tiny nonzero sleeve cannot print `€0`. Not a buy gate.
 - Overview, Book, and Breadth cash / deployed euros keep cents (`€61,078.71 · 60.6%` / `€39,695.65 · 39.4%`). Equity already printed `€100,774.35` while stored cash `61078.71` still rounded to whole `€61,079`. Exact whole euros stay compact (`€50,000`). A tiny nonzero sleeve cannot print `€0`. Not a buy gate.
 - Overview, Book, Breadth, Ops, and scan-log Fee-burn remaining euros keep cents (`€98.17 · 0.1pp left`). Fees already printed `€1,901.83` while remaining still rounded stored `98.17` to whole `€98`. Exact whole euros stay compact (`€150`). A tiny nonzero remainder cannot print `€0`. Not a buy gate.

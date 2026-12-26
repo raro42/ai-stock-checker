@@ -44789,6 +44789,13 @@ def _min_hold_share_print(pct: float) -> str:
     return shown if shown is not None else "n/a"
 
 
+def _min_hold_euro_print(amount: float) -> str:
+    """Lock € print — cents so stored ``39648.36`` cannot print whole ``€39,648``."""
+    from stock_checker.risk_halts import format_unsigned_euro
+
+    return format_unsigned_euro(amount)
+
+
 def _min_hold_signed_delta_pp(delta_pp: float) -> str:
     """Signed lock Δ print — tenths so stored ``+71.4`` cannot print ``+71``."""
     shown = _breadth_share_delta_pp_print(delta_pp)
@@ -44806,11 +44813,12 @@ def _min_hold_locked_eur_bit(
     sev = str(severity or "").strip()
     if e is not None and p is not None:
         share = _min_hold_share_print(float(p))
+        euros = _min_hold_euro_print(float(e))
         if sev:
-            return f"€{e:,.0f} · {sev} · {share} locked"
-        return f"€{e:,.0f} · {share} locked"
+            return f"{euros} · {sev} · {share} locked"
+        return f"{euros} · {share} locked"
     if e is not None:
-        return f"€{e:,.0f} locked"
+        return f"{_min_hold_euro_print(float(e))} locked"
     if p is not None:
         share = _min_hold_share_print(float(p))
         if sev:
@@ -44830,11 +44838,12 @@ def _min_hold_free_eur_bit(
     sev = str(severity or "").strip()
     if e is not None and p is not None:
         share = _min_hold_share_print(float(p))
+        euros = _min_hold_euro_print(float(e))
         if sev:
-            return f"€{e:,.0f} · {sev} · {share} free"
-        return f"€{e:,.0f} · {share} free"
+            return f"{euros} · {sev} · {share} free"
+        return f"{euros} · {share} free"
     if e is not None:
-        return f"€{e:,.0f} free"
+        return f"{_min_hold_euro_print(float(e))} free"
     if p is not None:
         share = _min_hold_share_print(float(p))
         if sev:
@@ -44880,12 +44889,13 @@ def _min_hold_ghost_sfx(
     bits = [f"{ghost_n} no entry"]
     if e is not None and p is not None:
         share = _min_hold_share_print(float(p))
+        euros = _min_hold_euro_print(float(e))
         if sev:
-            bits.append(f"€{e:,.0f} · {sev} · {share}")
+            bits.append(f"{euros} · {sev} · {share}")
         else:
-            bits.append(f"€{e:,.0f} · {share}")
+            bits.append(f"{euros} · {share}")
     elif e is not None:
-        bits.append(f"€{e:,.0f}")
+        bits.append(_min_hold_euro_print(float(e)))
     elif p is not None:
         share = _min_hold_share_print(float(p))
         if sev:
@@ -45367,13 +45377,14 @@ def _min_hold_earliest_bit(
     # €·% before clock so 96-char clip keeps capital share over leftover time.
     if e is not None and p is not None:
         share = _min_hold_share_print(float(p))
+        euros = _min_hold_euro_print(float(e))
         if sev:
-            core = f"earliest {sym} · €{e:,.0f} · {sev} · {share} of lock"
+            core = f"earliest {sym} · {euros} · {sev} · {share} of lock"
         else:
-            core = f"earliest {sym} · €{e:,.0f} · {share} of lock"
+            core = f"earliest {sym} · {euros} · {share} of lock"
         return f"{core}{open_sfx} · {left}"
     if e is not None:
-        return f"earliest {sym} · €{e:,.0f}{open_sfx} · {left}"
+        return f"earliest {sym} · {_min_hold_euro_print(float(e))}{open_sfx} · {left}"
     if p is not None:
         share = _min_hold_share_print(float(p))
         if sev:
@@ -45404,6 +45415,8 @@ def build_min_hold_lock_glance(
     Locked lot count speaks readable MV €·% of timed open book so fat mild
     locks are not quieter than tiny deep ones. Past-unlock free €·% speaks
     beside locked so rotate/trim OK is not count-only (speak-both-sides).
+    Locked / free / ghost / earliest euros keep cents so deployed
+    ``€39,648.36`` cannot print Hold lock ``€39,648``.
     Locked/free/ghost share severity (hot|quiet / strong|thin) speaks when
     ownership leaves the mid band so bare % alone does not hide trap heat.
     When locked + free severity already spoke (or exactly one lean), locked
@@ -45550,18 +45563,22 @@ def build_min_hold_lock_glance(
         line = f"{ghost_n} no entry · hold age unknown"
         if ghost_eur is not None and ghost_pct is not None:
             ghost_share = _min_hold_share_print(float(ghost_pct))
+            ghost_euros = _min_hold_euro_print(float(ghost_eur))
             if ghost_sev:
                 line = (
-                    f"{ghost_n} no entry · €{ghost_eur:,.0f} · {ghost_sev} · "
+                    f"{ghost_n} no entry · {ghost_euros} · {ghost_sev} · "
                     f"{ghost_share} · hold age unknown"
                 )
             else:
                 line = (
-                    f"{ghost_n} no entry · €{ghost_eur:,.0f} · "
+                    f"{ghost_n} no entry · {ghost_euros} · "
                     f"{ghost_share} · hold age unknown"
                 )
         elif ghost_eur is not None:
-            line = f"{ghost_n} no entry · €{ghost_eur:,.0f} · hold age unknown"
+            line = (
+                f"{ghost_n} no entry · {_min_hold_euro_print(float(ghost_eur))} · "
+                f"hold age unknown"
+            )
         # Ghost ≠ freeze: speak TP/SL live so unproven hold age cannot hide
         # that defensive exits still fire (rebuy / post-SL peer).
         line = f"{line} · TP/SL live"

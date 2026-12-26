@@ -1345,11 +1345,11 @@ def test_min_hold_locked_eur_refuses_bool() -> None:
     )
     assert min_hold_locked_eur([{"market_value": 100.0}, {"market_value": True}]) == 100.0
     assert _min_hold_locked_eur_bit(None) == ""
-    assert _min_hold_locked_eur_bit(1234.5) == "€1,234 locked"
-    assert _min_hold_locked_eur_bit(1234.5, 40.0) == "€1,234 · 40% locked"
+    assert _min_hold_locked_eur_bit(1234.5) == "€1,234.50 locked"
+    assert _min_hold_locked_eur_bit(1234.5, 40.0) == "€1,234.50 · 40% locked"
     assert _min_hold_free_eur_bit(None) == ""
-    assert _min_hold_free_eur_bit(1234.5) == "€1,234 free"
-    assert _min_hold_free_eur_bit(1234.5, 60.0) == "€1,234 · 60% free"
+    assert _min_hold_free_eur_bit(1234.5) == "€1,234.50 free"
+    assert _min_hold_free_eur_bit(1234.5, 60.0) == "€1,234.50 · 60% free"
 
     g = build_min_hold_lock_glance(
         [
@@ -1385,6 +1385,67 @@ def test_min_hold_locked_eur_refuses_bool() -> None:
     assert "€9,999 · hot · 69.8% locked" in g["line"]
     assert "€4,321 · thin · 30.2% free" in g["line"]
     assert "True" not in g["line"]
+
+
+def test_min_hold_lock_glance_keeps_live_cents() -> None:
+    """Deployed already keeps cents; Hold lock cannot round 39648.36 to €39,648."""
+    assert _min_hold_locked_eur_bit(39_648.36, 100.0, "strong") == (
+        "€39,648.36 · strong · 100% locked"
+    )
+    assert _min_hold_free_eur_bit(39_648.36, 100.0, "strong") == (
+        "€39,648.36 · strong · 100% free"
+    )
+    assert _min_hold_ghost_sfx(1, 0.35, 100.0, "hot") == (
+        " · 1 no entry · €0.35 · hot · 100%"
+    )
+    assert _min_hold_earliest_bit("BTC-USD", "10m", 8_450.50, 41.3) == (
+        "earliest BTC-USD · €8,450.50 · 41.3% of lock · 10m"
+    )
+    live = build_min_hold_lock_glance(
+        [
+            {
+                "symbol": "VWCE.DE",
+                "held_seconds": 100_000,
+                "market_value": 9_297.19,
+            },
+            {
+                "symbol": "SXR8.DE",
+                "held_seconds": 100_000,
+                "market_value": 8_000.00,
+            },
+            {
+                "symbol": "4GLD.DE",
+                "held_seconds": 100_000,
+                "market_value": 7_000.11,
+            },
+            {
+                "symbol": "BTC-USD",
+                "held_seconds": 100_000,
+                "market_value": 6_936.62,
+            },
+            {
+                "symbol": "ETH-USD",
+                "held_seconds": 100_000,
+                "market_value": 8_414.44,
+            },
+        ],
+        min_hold_hours=24,
+        line_n=160,
+    )
+    assert live["free_eur"] == 39_648.36
+    assert "€39,648.36 · strong · 100% free" in live["line"]
+    assert "€39,648 ·" not in live["line"]
+    whole = build_min_hold_lock_glance(
+        [
+            {
+                "symbol": "AAPL",
+                "held_seconds": 100_000,
+                "market_value": 62_000.0,
+            }
+        ],
+        min_hold_hours=24,
+    )
+    assert "€62,000 · strong · 100% free" in whole["line"]
 
 
 def test_min_hold_lock_glance_lock_plus_ghost() -> None:
