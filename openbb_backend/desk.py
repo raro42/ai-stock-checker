@@ -49899,8 +49899,8 @@ def breadth_history_gap_share(
     Returns ``(pct, severity, warn)``. hot ≥50 · quiet ≤25 · mid % only.
     Bool / non-finite refuse. Absolute ``history gaps · N`` alone hid whether
     gaps own half/most of the tape neighbor sample — portfolio AI count≠share
-    + xang1234 #901/#902 after history-gaps absolute speak. Display only;
-    not a gate.
+    + xang1234 #901/#902 after history-gaps absolute speak. Share keeps one
+    decimal so ``1/3`` cannot print whole ``33%``. Display only; not a gate.
     """
     from stock_checker.technical_indicators import coerce_nonneg_int
 
@@ -49914,22 +49914,27 @@ def breadth_history_gap_share(
         return None, "", False
     if g > n:
         g = n
-    pct = round(100.0 * g / n)
+    from stock_checker.opportunity_archive import _keep_share_pct
+
+    pct = _keep_share_pct(g, n)
     if pct >= BREADTH_HISTORY_GAP_SHARE_HOT:
-        return float(pct), "hot", True
+        return pct, "hot", True
     if pct <= BREADTH_HISTORY_GAP_SHARE_QUIET:
-        return float(pct), "quiet", False
-    return float(pct), "", False
+        return pct, "quiet", False
+    return pct, "", False
 
 
 def breadth_history_gap_share_suffix(history_gaps: Any, neighbor_n: Any) -> str:
     """`` · hot|quiet · N%`` when history-gap share already spoke."""
+    from stock_checker.opportunity_archive import _keep_share_print
+
     pct, severity, _warn = breadth_history_gap_share(history_gaps, neighbor_n)
     if pct is None:
         return ""
+    shown = _keep_share_print(pct)
     if severity:
-        return f" · {severity} · {int(pct)}%"
-    return f" · {int(pct)}%"
+        return f" · {severity} · {shown}"
+    return f" · {shown}"
 
 
 # Gap% alone hid session-adjacent remainder (Mode A vs ready / skipped vs usable).
@@ -49947,7 +49952,8 @@ def breadth_history_gap_adjacent_share(
     only; all-gap ``vs 0 adjacent · thin · 0%``. Bool / non-finite refuse.
     Gap% alone hid whether the tape still has session-adjacent neighbors —
     Mode A ``vs N ready`` / skipped ``vs N usable`` + portfolio AI
-    speak-both-sides + xang1234 #901/#902 after history-gap share. Display
+    speak-both-sides + xang1234 #901/#902 after history-gap share. Share
+    keeps one decimal so ``2/3`` cannot print whole ``67%``. Display
     only; not a gate.
     """
     from stock_checker.technical_indicators import coerce_nonneg_int
@@ -49963,13 +49969,14 @@ def breadth_history_gap_adjacent_share(
     if g > n:
         g = n
     adjacent = n - g
-    denom = n
-    pct = round(100.0 * adjacent / denom)
+    from stock_checker.opportunity_archive import _keep_share_pct
+
+    pct = _keep_share_pct(adjacent, n)
     if pct >= BREADTH_HISTORY_GAP_ADJACENT_SHARE_STRONG:
-        return adjacent, float(pct), "strong", False
+        return adjacent, pct, "strong", False
     if pct < BREADTH_HISTORY_GAP_ADJACENT_SHARE_THIN:
-        return adjacent, float(pct), "thin", True
-    return adjacent, float(pct), "", False
+        return adjacent, pct, "thin", True
+    return adjacent, pct, "", False
 
 
 def breadth_history_gap_adjacent_share_suffix(
@@ -49977,14 +49984,17 @@ def breadth_history_gap_adjacent_share_suffix(
     neighbor_n: Any,
 ) -> str:
     """`` · vs N adjacent · strong|thin · P%`` when adjacent share spoke."""
+    from stock_checker.opportunity_archive import _keep_share_print
+
     n, pct, severity, _warn = breadth_history_gap_adjacent_share(
         history_gaps, neighbor_n
     )
     if n is None or pct is None:
         return ""
+    shown = _keep_share_print(pct)
     if severity:
-        return f" · vs {n} adjacent · {severity} · {int(pct)}%"
-    return f" · vs {n} adjacent · {int(pct)}%"
+        return f" · vs {n} adjacent · {severity} · {shown}"
+    return f" · vs {n} adjacent · {shown}"
 
 
 def breadth_history_gap_vs_adjacent_lean(
@@ -50062,7 +50072,7 @@ def breadth_history_gap_vs_adjacent_delta(
     lean_bit: Any = "",
     wide_pp: float = BREADTH_HISTORY_GAP_VS_ADJACENT_DELTA_WIDE_PP,
     thin_pp: float = BREADTH_HISTORY_GAP_VS_ADJACENT_DELTA_THIN_PP,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after history-gap vs adjacent severity lean (display only).
 
     Lean alone hid how far ``gap% − adjacent%`` sits (Mode A missing vs
@@ -50072,7 +50082,8 @@ def breadth_history_gap_vs_adjacent_delta(
     <``thin_pp`` · mid → ``clash · lean · Δ mid`` (warn). Adverse
     ``align · hot|thin`` + Δ wide warns; ``quiet|strong`` stays calm.
     Refuse bool ``lean_bit`` — ``str(True)`` must not unlock Δ after lean
-    never spoke. Returns
+    never spoke. Δ keeps one decimal so ``66.7 − 33.3`` cannot print whole
+    ``+33pp``. Returns
     ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a gate.
     """
@@ -50084,7 +50095,9 @@ def breadth_history_gap_vs_adjacent_delta(
     adj = _coerce_breadth_share_pct(adjacent_share_pct)
     if gap is None or adj is None:
         return None, "", "", False
-    raw = int(round(gap - adj))
+    from stock_checker.opportunity_archive import _keep_tenth_pp
+
+    raw = _keep_tenth_pp(gap - adj)
     abs_delta = abs(raw)
     delta_sev = ""
     if abs_delta >= wide_pp:
@@ -50180,10 +50193,16 @@ def breadth_history_gap_vs_adjacent_delta_suffix(
     )
     if not lean_bit or delta_pp is None:
         return ""
+    from stock_checker.opportunity_archive import (
+        _keep_share_print,
+        _keep_signed_pp_print,
+    )
+
     parts: list[str] = []
     if delta_sev:
-        sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
-        parts.append(f"Δ {delta_sev} · {sign}pp")
+        parts.append(
+            f"Δ {delta_sev} · {_keep_signed_pp_print(float(delta_pp))}pp"
+        )
     if lean_vs_delta:
         parts.append(f"lean vs Δ {lean_vs_delta}")
     lead = breadth_history_gap_vs_adjacent_delta_lead(
@@ -50201,8 +50220,8 @@ def breadth_history_gap_vs_adjacent_delta_suffix(
     if louder_pct is not None and quieter_pct is not None and lead:
         other = "adjacent" if lead == "gaps" else "gaps"
         parts.append(
-            f"Δ lead size sides · {lead} {louder_pct:g}% · "
-            f"{other} {quieter_pct:g}%"
+            f"Δ lead size sides · {lead} {_keep_share_print(louder_pct)} · "
+            f"{other} {_keep_share_print(quieter_pct)}"
         )
     if not parts:
         return ""

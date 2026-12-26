@@ -449,10 +449,10 @@ def test_breadth_history_gap_share():
     pct, sev, warn = breadth_history_gap_share(1, 4)
     assert pct == 25.0 and sev == "quiet" and warn is False
     assert breadth_history_gap_share_suffix(1, 4) == " · quiet · 25%"
-    # Mid band speaks % only.
+    # Mid band speaks % only. 1/3 cannot print whole 33%.
     pct, sev, warn = breadth_history_gap_share(1, 3)
-    assert pct == 33.0 and sev == "" and warn is False
-    assert breadth_history_gap_share_suffix(1, 3) == " · 33%"
+    assert pct == 33.3 and sev == "" and warn is False
+    assert breadth_history_gap_share_suffix(1, 3) == " · 33.3%"
     # Quiet zero / bool refuse.
     assert breadth_history_gap_share(0, 4) == (None, "", False)
     assert breadth_history_gap_share(True, 4) == (None, "", False)
@@ -467,13 +467,13 @@ def test_breadth_history_gap_share():
     s = build_breadth_tape_summary(mixed)
     assert s["history_gaps"] == 1
     assert s["neighbor_n"] == 3
-    assert s["history_gaps_share_pct"] == 33.0
+    assert s["history_gaps_share_pct"] == 33.3
     assert s["history_gaps_share_severity"] == ""
     assert s["history_gaps_adjacent_n"] == 2
-    assert s["history_gaps_adjacent_share_pct"] == 67.0
+    assert s["history_gaps_adjacent_share_pct"] == 66.7
     assert s["history_gaps_adjacent_share_severity"] == ""
     assert s["history_gaps_vs_adjacent_lean"] == ""
-    assert "history gaps · 1 · 33% · vs 2 adjacent · 67%" in s["gap_line"]
+    assert "history gaps · 1 · 33.3% · vs 2 adjacent · 66.7%" in s["gap_line"]
     assert "history gaps" not in s["line"]
     assert "gaps vs adjacent" not in s["gap_line"]
     assert s["gap_ready"] is True
@@ -513,14 +513,67 @@ def test_breadth_history_gap_adjacent_share():
         breadth_history_gap_adjacent_share_suffix(1, 4)
         == " · vs 3 adjacent · strong · 75%"
     )
-    # Mid band speaks % only (1 gap / 3 neighbors → 67% adjacent).
+    # Mid band speaks % only (1 gap / 3 neighbors → 66.7% adjacent).
     n, pct, sev, warn = breadth_history_gap_adjacent_share(1, 3)
-    assert n == 2 and pct == 67.0 and sev == "" and warn is False
-    assert breadth_history_gap_adjacent_share_suffix(1, 3) == " · vs 2 adjacent · 67%"
+    assert n == 2 and pct == 66.7 and sev == "" and warn is False
+    assert (
+        breadth_history_gap_adjacent_share_suffix(1, 3)
+        == " · vs 2 adjacent · 66.7%"
+    )
     # Quiet zero / bool refuse.
     assert breadth_history_gap_adjacent_share(0, 4) == (None, None, "", False)
     assert breadth_history_gap_adjacent_share(True, 4) == (None, None, "", False)
     assert breadth_history_gap_adjacent_share(1, True) == (None, None, "", False)
+
+
+def test_breadth_history_gap_shares_keep_live_tenth():
+    """1/3 cannot print whole 33% / 67% beside counts that already said 1/3."""
+    pct, sev, warn = breadth_history_gap_share(1, 3)
+    assert pct == 33.3
+    assert sev == ""
+    assert warn is False
+    assert breadth_history_gap_share_suffix(1, 3) == " · 33.3%"
+    n, apct, asev, awarn = breadth_history_gap_adjacent_share(1, 3)
+    assert n == 2
+    assert apct == 66.7
+    assert asev == ""
+    assert awarn is False
+    assert (
+        breadth_history_gap_adjacent_share_suffix(1, 3)
+        == " · vs 2 adjacent · 66.7%"
+    )
+    # Fixture 2/3 cannot print whole 67%. Lean + Δ speak on hot|thin.
+    pct, sev, warn = breadth_history_gap_share(2, 3)
+    assert pct == 66.7
+    assert sev == "hot"
+    assert warn is True
+    assert breadth_history_gap_share_suffix(2, 3) == " · hot · 66.7%"
+    n, apct, asev, awarn = breadth_history_gap_adjacent_share(2, 3)
+    assert n == 1
+    assert apct == 33.3
+    assert asev == "thin"
+    lean, _lwarn = breadth_history_gap_vs_adjacent_lean(sev, asev)
+    dpp, dsev, lvd, _lvdw = breadth_history_gap_vs_adjacent_delta(
+        pct, apct, lean_bit=lean
+    )
+    assert dpp == 33.4
+    assert dsev == "wide"
+    assert lvd == "align · wide"
+    suffix = breadth_history_gap_vs_adjacent_delta_suffix(2, 3)
+    assert "Δ wide · +33.4pp" in suffix
+    assert "Δ lead size sides · gaps 66.7% · adjacent 33.3%" in suffix
+    # Exact wholes stay compact.
+    assert breadth_history_gap_share_suffix(1, 4) == " · quiet · 25%"
+    assert breadth_history_gap_share_suffix(1, 2) == " · hot · 50%"
+    assert (
+        breadth_history_gap_adjacent_share_suffix(1, 4)
+        == " · vs 3 adjacent · strong · 75%"
+    )
+    # Tiny nonzero share cannot print 0%.
+    tiny, tiny_sev, _tw = breadth_history_gap_share(1, 250)
+    assert tiny == 0.4
+    assert tiny_sev == "quiet"
+    assert breadth_history_gap_share_suffix(1, 250) == " · quiet · 0.4%"
 
 
 def test_breadth_history_gap_vs_adjacent_lean():
