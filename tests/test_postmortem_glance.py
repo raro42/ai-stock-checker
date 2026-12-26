@@ -640,14 +640,14 @@ def test_postmortem_skip_reason_sides_and_lead() -> None:
         1,
     )
     assert postmortem_skip_reason_lead(2, 1) == (
-        "lead unmatched · 67%",
+        "lead unmatched · 66.7%",
         "unmatched",
-        67,
+        66.7,
     )
     assert postmortem_skip_reason_lead(1, 2) == (
-        "lead unobserved · 67%",
+        "lead unobserved · 66.7%",
         "unobserved",
-        67,
+        66.7,
     )
     assert postmortem_skip_reason_lead(1, 1) == ("", "", None)
     assert postmortem_skip_reason_sample_gap(1, 1) == "unmatched/unobserved tied"
@@ -675,9 +675,9 @@ def test_postmortem_skip_reason_sides_and_lead() -> None:
         "quiet",
     )
     assert postmortem_skip_reason_share_bands(2, 1) == (
-        67.0,
+        66.7,
         "hot",
-        33.0,
+        33.3,
         "",
     )
     assert postmortem_skip_reason_share_bands(1, 1) == (
@@ -842,13 +842,13 @@ def test_postmortem_glance_orphan_vs_unobserved_lead_size() -> None:
     assert g["orphan_unmatched_count"] == 2
     assert g["unobserved_count"] == 1
     assert g["skip_reason_bit"] == "2 unmatched · 1 unobserved"
-    assert g["skip_reason_lead"] == "lead unmatched · 67%"
+    assert g["skip_reason_lead"] == "lead unmatched · 66.7%"
     assert g["skip_reason_lead_name"] == "unmatched"
     assert g["skip_reason_lead_size"] == 2.0
     assert g["skip_reason_lead_size_louder"] == 2
     assert g["skip_reason_lead_size_quieter"] == 1
     # Primary keeps sides + lead; size stays under lean fold.
-    assert "lead unmatched · 67%" in g["line"]
+    assert "lead unmatched · 66.7%" in g["line"]
     assert "skip size" not in g["line"]
     assert "skip size · 2×" in g["lean"]
     assert "skip size sides · unmatched 2 · unobserved 1" in g["lean"]
@@ -1056,22 +1056,22 @@ def test_postmortem_glance_unmatched_share_quiet() -> None:
     assert g["matched_count"] == 5
     assert g["unmatched_count"] == 1
     assert g["n_rounds"] == 6
-    assert g["unmatched_share_pct"] == 17
+    assert g["unmatched_share_pct"] == 16.7
     assert g["unmatched_share_severity"] == "quiet"
-    assert g["matched_share_pct"] == 83
+    assert g["matched_share_pct"] == 83.3
     assert g["matched_share_severity"] == "strong"
     assert g["lean"] == (
-        "vs 5 matched · strong · 83% · lead matched · 83%"
+        "vs 5 matched · strong · 83.3% · lead matched · 83.3%"
         " · lead size · 5× · lead size sides · matched 5 · unmatched 1"
         " · unmatched vs matched align · quiet|strong"
-        " · Δ wide · -66pp · lean vs Δ align · wide"
+        " · Δ wide · -66.6pp · lean vs Δ align · wide"
         " · Δ lead · matched"
-        " · Δ lead size · 4.88×"
-        " · Δ lead size sides · matched 83% · unmatched 17%"
+        " · Δ lead size · 4.99×"
+        " · Δ lead size sides · matched 83.3% · unmatched 16.7%"
     )
-    assert g["vs_matched_lead"] == "lead matched · 83%"
+    assert g["vs_matched_lead"] == "lead matched · 83.3%"
     assert g["vs_matched_lead_name"] == "matched"
-    assert g["vs_matched_lead_pct"] == 83
+    assert g["vs_matched_lead_pct"] == 83.3
     assert g["vs_matched_sample_gap"] == ""
     assert g["vs_matched_lead_size"] == 5.0
     assert g["vs_matched_lead_size_louder"] == 5
@@ -1080,14 +1080,14 @@ def test_postmortem_glance_unmatched_share_quiet() -> None:
         "unmatched vs matched align · quiet|strong"
     )
     assert g["vs_matched_lean_warn"] is False
-    assert g["vs_matched_delta_pp"] == -66
+    assert g["vs_matched_delta_pp"] == -66.6
     assert g["vs_matched_delta_severity"] == "wide"
     assert g["vs_matched_lean_vs_delta"] == "align · wide"
     assert g["vs_matched_lean_vs_delta_warn"] is False
     assert g["vs_matched_delta_lead"] == "matched"
-    assert g["vs_matched_delta_lead_size"] == 4.88
-    assert g["vs_matched_delta_lead_size_louder_pct"] == 83
-    assert g["vs_matched_delta_lead_size_quieter_pct"] == 17
+    assert g["vs_matched_delta_lead_size"] == 4.99
+    assert g["vs_matched_delta_lead_size_louder_pct"] == 83.3
+    assert g["vs_matched_delta_lead_size_quieter_pct"] == 16.7
     assert g["lean_warn"] is False
     assert "matched" in g["lean_meta"]
     assert "size" in g["lean_meta"]
@@ -1095,7 +1095,7 @@ def test_postmortem_glance_unmatched_share_quiet() -> None:
     assert "Δ" in g["lean_meta"]
     assert "lead" in g["lean_meta"]
     assert g["tone"] == "up"
-    assert "1 unmatched · skipped · quiet · 17%" in g["line"]
+    assert "1 unmatched · skipped · quiet · 16.7%" in g["line"]
     assert "vs 5 matched" not in g["line"]
     assert "lead matched" not in g["line"]
     assert "lead size" not in g["line"]
@@ -1129,17 +1129,17 @@ def test_postmortem_glance_unmatched_share_mid() -> None:
     )
     assert g["unmatched_count"] == 1
     assert g["n_rounds"] == 3
-    assert g["unmatched_share_pct"] == 33
+    assert g["unmatched_share_pct"] == 33.3
     assert g["unmatched_share_severity"] == ""
-    assert g["matched_share_pct"] == 67
+    assert g["matched_share_pct"] == 66.7
     assert g["matched_share_severity"] == ""
     assert g["lean"] == (
-        "vs 2 matched · 67% · lead matched · 67%"
+        "vs 2 matched · 66.7% · lead matched · 66.7%"
         " · lead size · 2× · lead size sides · matched 2 · unmatched 1"
     )
-    assert g["vs_matched_lead"] == "lead matched · 67%"
+    assert g["vs_matched_lead"] == "lead matched · 66.7%"
     assert g["vs_matched_lead_name"] == "matched"
-    assert g["vs_matched_lead_pct"] == 67
+    assert g["vs_matched_lead_pct"] == 66.7
     assert g["vs_matched_lead_size"] == 2.0
     assert g["vs_matched_lead_size_louder"] == 2
     assert g["vs_matched_lead_size_quieter"] == 1
@@ -1153,7 +1153,7 @@ def test_postmortem_glance_unmatched_share_mid() -> None:
     assert g["vs_matched_delta_lead_size"] is None
     assert g["lean_warn"] is False
     assert g["tone"] == "up"
-    assert "1 unmatched · skipped · 33%" in g["line"]
+    assert "1 unmatched · skipped · 33.3%" in g["line"]
     assert "hot" not in g["line"]
     assert "quiet" not in g["line"]
     assert "vs 2 matched" not in g["line"]
@@ -1186,35 +1186,35 @@ def test_postmortem_glance_unmatched_owns_roster() -> None:
     assert g["matched_count"] == 1
     assert g["unmatched_count"] == 2
     assert g["n_rounds"] == 3
-    assert g["unmatched_share_pct"] == 67
+    assert g["unmatched_share_pct"] == 66.7
     assert g["unmatched_share_severity"] == "hot"
-    assert g["matched_share_pct"] == 33
+    assert g["matched_share_pct"] == 33.3
     assert g["matched_share_severity"] == "thin"
     assert g["lean"] == (
-        "vs 1 matched · thin · 33% · lead unmatched · 67%"
+        "vs 1 matched · thin · 33.3% · lead unmatched · 66.7%"
         " · lead size · 2× · lead size sides · unmatched 2 · matched 1"
         " · unmatched vs matched align · hot|thin"
-        " · Δ wide · +34pp · lean vs Δ align · wide"
+        " · Δ wide · +33.4pp · lean vs Δ align · wide"
         " · Δ lead · unmatched"
-        " · Δ lead size · 2.03×"
-        " · Δ lead size sides · unmatched 67% · matched 33%"
+        " · Δ lead size · 2×"
+        " · Δ lead size sides · unmatched 66.7% · matched 33.3%"
     )
-    assert g["vs_matched_lead"] == "lead unmatched · 67%"
+    assert g["vs_matched_lead"] == "lead unmatched · 66.7%"
     assert g["vs_matched_lead_name"] == "unmatched"
-    assert g["vs_matched_lead_pct"] == 67
+    assert g["vs_matched_lead_pct"] == 66.7
     assert g["vs_matched_lead_size"] == 2.0
     assert g["vs_matched_lead_size_louder"] == 2
     assert g["vs_matched_lead_size_quieter"] == 1
     assert g["vs_matched_lean"] == "unmatched vs matched align · hot|thin"
     assert g["vs_matched_lean_warn"] is False
-    assert g["vs_matched_delta_pp"] == 34
+    assert g["vs_matched_delta_pp"] == 33.4
     assert g["vs_matched_delta_severity"] == "wide"
     assert g["vs_matched_lean_vs_delta"] == "align · wide"
     assert g["vs_matched_lean_vs_delta_warn"] is True
     assert g["vs_matched_delta_lead"] == "unmatched"
-    assert g["vs_matched_delta_lead_size"] == 2.03
-    assert g["vs_matched_delta_lead_size_louder_pct"] == 67
-    assert g["vs_matched_delta_lead_size_quieter_pct"] == 33
+    assert g["vs_matched_delta_lead_size"] == 2.0
+    assert g["vs_matched_delta_lead_size_louder_pct"] == 66.7
+    assert g["vs_matched_delta_lead_size_quieter_pct"] == 33.3
     assert g["lean_warn"] is True
     assert "unmatched" in g["lean_meta"]
     assert "size" in g["lean_meta"]
@@ -1227,6 +1227,32 @@ def test_postmortem_glance_unmatched_owns_roster() -> None:
     assert "align" not in g["line"]
     assert "Δ wide" not in g["line"]
     assert "Δ lead" not in g["line"]
+
+
+def test_postmortem_glance_unmatched_share_keeps_tiny_tenth() -> None:
+    """A real tiny unmatched slice cannot print ``0%`` beside ``1/250``."""
+    rows = [
+        {
+            "symbol": f"S{i}",
+            "exit_reason": "tp",
+            "held": "1d",
+            "profit_loss_pct": 1.0,
+        }
+        for i in range(249)
+    ]
+    rows.append(
+        {
+            "symbol": "TSLA",
+            "exit_reason": "unmatched",
+            "accounting": "skipped",
+        }
+    )
+    g = build_postmortem_glance(rows)
+    assert g["unmatched_count"] == 1
+    assert g["n_rounds"] == 250
+    assert g["unmatched_share_pct"] == 0.4
+    assert "quiet · 0.4%" in g["line"]
+    assert "quiet · 0%" not in g["line"]
 
 
 def test_postmortem_unmatched_vs_matched_lead_helpers() -> None:
@@ -1248,6 +1274,10 @@ def test_postmortem_unmatched_vs_matched_lead_helpers() -> None:
     assert bit == "lead unmatched · 60%"
     assert name == "unmatched"
     assert pct == 60
+    bit, name, pct = postmortem_unmatched_vs_matched_lead(2, 1)
+    assert bit == "lead unmatched · 66.7%"
+    assert name == "unmatched"
+    assert pct == 66.7
     assert postmortem_unmatched_vs_matched_lead(2, 2) == ("", "", None)
     assert postmortem_unmatched_vs_matched_lead(2, 0) == ("", "", None)
     assert postmortem_unmatched_vs_matched_sample_gap(1, 1) == (
@@ -1410,13 +1440,13 @@ def test_postmortem_unmatched_vs_matched_delta_helpers() -> None:
 def test_postmortem_unmatched_lean_meta() -> None:
     assert postmortem_unmatched_lean_meta("") == "quiet"
     quiet = postmortem_unmatched_lean_meta(
-        "vs 5 matched · strong · 83% · lead matched · 83%"
+        "vs 5 matched · strong · 83.3% · lead matched · 83.3%"
         " · lead size · 5× · lead size sides · matched 5 · unmatched 1"
         " · unmatched vs matched align · quiet|strong"
-        " · Δ wide · -66pp · lean vs Δ align · wide"
+        " · Δ wide · -66.6pp · lean vs Δ align · wide"
         " · Δ lead · matched"
-        " · Δ lead size · 4.88×"
-        " · Δ lead size sides · matched 83% · unmatched 17%"
+        " · Δ lead size · 4.99×"
+        " · Δ lead size sides · matched 83.3% · unmatched 16.7%"
     )
     assert quiet.startswith("quiet")
     assert "vs matched" in quiet

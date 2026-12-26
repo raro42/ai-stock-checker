@@ -37710,6 +37710,26 @@ def _fmt_sample_lead_share_pct(share: float) -> str:
     return f"{format_pp(float(share))}%"
 
 
+def _sample_tenth_pp(value: float) -> float:
+    """Keep one decimal on a pp gap unless a tiny nonzero would print ``0``."""
+    if value == 0.0:
+        return 0.0
+    tenths = round(value, 1)
+    if tenths == 0.0:
+        return value
+    return tenths
+
+
+def _fmt_sample_signed_pp(delta: float) -> str:
+    """Signed pp print — tenths so ``+33.4`` cannot print whole ``+33``."""
+    from stock_checker.risk_halts import format_pp
+
+    shown = format_pp(float(delta))
+    if float(delta) > 0:
+        return f"+{shown}"
+    return shown
+
+
 def _decision_sample_lead(
     buckets: list[tuple[str, int]],
 ) -> tuple[
@@ -46225,7 +46245,7 @@ _POSTMORTEM_UNMATCHED_LEAN_STAGE_RES: tuple[tuple[re.Pattern[str], str], ...] = 
 def postmortem_unmatched_vs_matched_lead(
     n_unmatched: int,
     n_matched: int,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Strict lead among unmatched vs matched closed-round counts (display only).
 
     Absolute ``N unmatched`` beside ``vs M matched`` hid which slot owns the
@@ -46233,7 +46253,8 @@ def postmortem_unmatched_vs_matched_lead(
     AI count≠share + xang1234 multi-meter). Both sides must be >0 and total
     ≥2; strict lead → ``lead unmatched · N%`` / ``lead matched · N%``; ties /
     sole-side → silent (use ``postmortem_unmatched_vs_matched_sample_gap`` for
-    ``unmatched/matched tied``). Not a new entry gate.
+    ``unmatched/matched tied``). Lead share keeps one decimal so ``2/3``
+    cannot print whole ``67%``. Not a new entry gate.
     """
     unmatched_n = _sample_count(n_unmatched)
     matched_n = _sample_count(n_matched)
@@ -46249,8 +46270,8 @@ def postmortem_unmatched_vs_matched_lead(
         name, n = "unmatched", unmatched_n
     else:
         name, n = "matched", matched_n
-    share = int(round(100.0 * n / total))
-    return f"lead {name} · {share}%", name, share
+    share = _sample_lead_share_pct(n, total)
+    return f"lead {name} · {_fmt_sample_lead_share_pct(share)}", name, share
 
 
 def postmortem_unmatched_vs_matched_sample_gap(
@@ -46348,7 +46369,7 @@ def postmortem_unmatched_vs_matched_delta(
     lean_bit: str = "",
     wide_pp: float = POSTMORTEM_UNMATCHED_VS_MATCHED_DELTA_WIDE_PP,
     thin_pp: float = POSTMORTEM_UNMATCHED_VS_MATCHED_DELTA_THIN_PP,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after unmatched vs matched lean (display only).
 
     Lean alone hid how far ``unmatched% − matched%`` sits (Screener junk
@@ -46356,7 +46377,8 @@ def postmortem_unmatched_vs_matched_delta(
     count≠spread + xang1234 severity). Requires lean already spoke. Wide
     ≥``wide_pp`` · thin <``thin_pp`` · mid → ``lean vs Δ clash · lean ·
     Δ mid`` (warn). Adverse ``align · hot|thin`` + Δ wide warns;
-    ``quiet|strong`` stays calm.
+    ``quiet|strong`` stays calm. Δ keeps one decimal so ``+33.4`` cannot
+    print whole ``+34``.
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Refuse bool lean — ``str(True)`` cannot unlock Δ after lean never spoke
@@ -46371,7 +46393,7 @@ def postmortem_unmatched_vs_matched_delta(
     mt = _sample_share(matched_share_pct)
     if um is None or mt is None:
         return None, "", "", False
-    raw = int(round(um - mt))
+    raw = _sample_tenth_pp(um - mt)
     abs_delta = abs(raw)
     delta_sev = ""
     if abs_delta >= wide_pp:
@@ -46388,7 +46410,7 @@ def postmortem_unmatched_vs_matched_delta(
 
 
 def postmortem_unmatched_vs_matched_delta_lead(
-    delta_pp: int | None,
+    delta_pp: float | int | None,
     delta_severity: str,
     *,
     lean_vs_delta: str = "",
@@ -46406,7 +46428,7 @@ def postmortem_unmatched_vs_matched_delta_lead(
         return ""
     if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
         return ""
-    pp = _sample_delta_pp(delta_pp)
+    pp = _sample_share(delta_pp)
     if pp is None or pp == 0:
         return ""
     return "unmatched" if pp > 0 else "matched"
@@ -46471,13 +46493,14 @@ def postmortem_skip_reason_sides(
 def postmortem_skip_reason_lead(
     n_orphan: int,
     n_unobserved: int,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Strict lead among orphan unmatched vs unobserved skip reasons.
 
     Absolute sides alone hid which skip reason owns the skipped roster
     (Yahoo claim-drop reason lead + portfolio AI count≠share). Both sides
     must be >0 and total ≥2; strict lead → ``lead unmatched|unobserved · N%``;
     ties / sole-side → silent (use ``postmortem_skip_reason_sample_gap``).
+    Lead share keeps one decimal so ``2/3`` cannot print whole ``67%``.
     Display only; not a gate.
     """
     orphan = _sample_count(n_orphan)
@@ -46489,8 +46512,8 @@ def postmortem_skip_reason_lead(
         name, n = "unmatched", orphan
     else:
         name, n = "unobserved", unobserved
-    share = int(round(100.0 * n / total))
-    return f"lead {name} · {share}%", name, share
+    share = _sample_lead_share_pct(n, total)
+    return f"lead {name} · {_fmt_sample_lead_share_pct(share)}", name, share
 
 
 def postmortem_skip_reason_sample_gap(
@@ -46562,8 +46585,8 @@ def postmortem_skip_reason_share_bands(
     total = orphan + unobserved
     if total <= 0 or orphan <= 0 or unobserved <= 0:
         return None, "", None, ""
-    orphan_pct = round(100.0 * orphan / total)
-    unobserved_pct = round(100.0 * unobserved / total)
+    orphan_pct = _sample_lead_share_pct(orphan, total)
+    unobserved_pct = _sample_lead_share_pct(unobserved, total)
 
     def _sev(pct: float) -> str:
         if pct >= hot:
@@ -47022,14 +47045,14 @@ def build_postmortem_glance(
     lean_warn = False
     vs_matched_lead = ""
     vs_matched_lead_name = ""
-    vs_matched_lead_pct: int | None = None
+    vs_matched_lead_pct: float | None = None
     vs_matched_sample_gap = ""
     vs_matched_lead_size: float | None = None
     vs_matched_lead_size_louder: int | None = None
     vs_matched_lead_size_quieter: int | None = None
     vs_matched_lean = ""
     vs_matched_lean_warn = False
-    vs_matched_delta_pp: int | None = None
+    vs_matched_delta_pp: float | None = None
     vs_matched_delta_severity = ""
     vs_matched_lean_vs_delta = ""
     vs_matched_lean_vs_delta_warn = False
@@ -47040,32 +47063,34 @@ def build_postmortem_glance(
     skip_vs_unmatched_lean = ""
     skip_vs_unmatched_lean_warn = False
     if unmatched_count > 0 and n_rounds > 0:
-        unmatched_share_pct = round(100.0 * unmatched_count / n_rounds)
+        unmatched_share_pct = _sample_lead_share_pct(unmatched_count, n_rounds)
+        unmatched_print = _fmt_sample_lead_share_pct(unmatched_share_pct)
         if unmatched_share_pct >= POSTMORTEM_UNMATCHED_SHARE_HOT:
             unmatched_share_severity = "hot"
-            share_bit = f"hot · {int(unmatched_share_pct)}%"
+            share_bit = f"hot · {unmatched_print}"
         elif unmatched_share_pct <= POSTMORTEM_UNMATCHED_SHARE_QUIET:
             unmatched_share_severity = "quiet"
-            share_bit = f"quiet · {int(unmatched_share_pct)}%"
+            share_bit = f"quiet · {unmatched_print}"
         else:
-            share_bit = f"{int(unmatched_share_pct)}%"
+            share_bit = unmatched_print
         # Speak matched remainder only after share (count≠share peers).
-        matched_share_pct = round(100.0 * matched_count / n_rounds)
+        matched_share_pct = _sample_lead_share_pct(matched_count, n_rounds)
+        matched_print = _fmt_sample_lead_share_pct(matched_share_pct)
         lean_parts: list[str] = []
         if matched_share_pct >= POSTMORTEM_MATCHED_SHARE_STRONG:
             matched_share_severity = "strong"
             lean_parts.append(
-                f"vs {matched_count} matched · strong · {int(matched_share_pct)}%"
+                f"vs {matched_count} matched · strong · {matched_print}"
             )
         elif matched_share_pct < POSTMORTEM_MATCHED_SHARE_THIN:
             matched_share_severity = "thin"
             lean_parts.append(
-                f"vs {matched_count} matched · thin · {int(matched_share_pct)}%"
+                f"vs {matched_count} matched · thin · {matched_print}"
             )
             lean_warn = True
         else:
             lean_parts.append(
-                f"vs {matched_count} matched · {int(matched_share_pct)}%"
+                f"vs {matched_count} matched · {matched_print}"
             )
         vs_matched_lead, vs_matched_lead_name, vs_matched_lead_pct = (
             postmortem_unmatched_vs_matched_lead(
@@ -47126,13 +47151,9 @@ def build_postmortem_glance(
                 vs_matched_delta_severity
                 and vs_matched_delta_pp is not None
             ):
-                sign = (
-                    f"+{vs_matched_delta_pp}"
-                    if vs_matched_delta_pp > 0
-                    else f"{vs_matched_delta_pp}"
-                )
                 lean_parts.append(
-                    f"Δ {vs_matched_delta_severity} · {sign}pp"
+                    f"Δ {vs_matched_delta_severity} · "
+                    f"{_fmt_sample_signed_pp(vs_matched_delta_pp)}pp"
                 )
             if vs_matched_lean_vs_delta:
                 lean_parts.append(
