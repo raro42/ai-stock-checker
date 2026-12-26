@@ -408,21 +408,23 @@ def test_ledger_short_holdings_refuse(tmp_path: Path) -> None:
     assert g["short_symbols"] == ["TSLA", "ZERO"]
     assert "2 short refuse" in g["line"]
     assert "TSLA" in g["line"]
-    # 2 of 3 names → hot share (count ≠ share).
+    # 2 of 3 names → hot share (count ≠ share). 2/3 cannot print whole 67%.
     assert g["n_book"] == 3
-    assert g["short_share_pct"] == 67
+    assert g["short_share_pct"] == 66.7
     assert g["short_share_severity"] == "hot"
-    assert "hot · 67%" in g["line"]
+    assert "hot · 66.7%" in g["line"]
+    assert "67%" not in g["line"]
     # 1 long of 3 → thin vs-long under lean (not on primary line).
     assert g["n_long"] == 1
-    assert g["long_share_pct"] == 33
+    assert g["long_share_pct"] == 33.3
     assert g["long_share_severity"] == "thin"
-    assert "vs 1 long · thin · 33%" in g["lean"]
-    assert g["vs_long_lead"] == "lead short · 67%"
+    assert "vs 1 long · thin · 33.3%" in g["lean"]
+    assert g["vs_long_lead"] == "lead short · 66.7%"
     assert g["vs_long_lead_name"] == "short"
-    assert g["vs_long_lead_pct"] == 67
+    assert g["vs_long_lead_pct"] == 66.7
     assert g["vs_long_sample_gap"] == ""
-    assert "lead short · 67%" in g["lean"]
+    assert "lead short · 66.7%" in g["lean"]
+    assert "67%" not in g["lean"]
     # 2 short vs 1 long → lead size 2× (name/% ≠ magnitude).
     assert g["vs_long_lead_size"] == 2.0
     assert g["vs_long_lead_size_louder"] == 2
@@ -432,20 +434,21 @@ def test_ledger_short_holdings_refuse(tmp_path: Path) -> None:
     assert "lead size" not in g["line"]
     assert "vs 1 long" not in g["line"]
     assert "vs 1 long" in g["bit"]
-    # hot short + thin long → align; 67−33 = +34pp → wide; short owns Δ.
+    # hot short + thin long → align; 66.7−33.3 = +33.4pp → wide; short owns Δ.
     assert g["vs_long_lean"] == "short vs long align · hot|thin"
-    assert g["vs_long_delta_pp"] == 34
+    assert g["vs_long_delta_pp"] == 33.4
     assert g["vs_long_delta_severity"] == "wide"
     assert g["vs_long_lean_vs_delta"] == "align · wide"
     assert g["vs_long_lean_vs_delta_warn"] is True
     assert g["vs_long_delta_lead"] == "short"
+    assert "Δ wide · +33.4pp" in g["lean"]
     assert "Δ lead · short" in g["lean"]
-    # 67% vs 33% → Δ lead size ~2.03× (name ≠ magnitude).
-    assert g["vs_long_delta_lead_size"] == 2.03
-    assert g["vs_long_delta_lead_size_louder_pct"] == 67
-    assert g["vs_long_delta_lead_size_quieter_pct"] == 33
-    assert "Δ lead size · 2.03×" in g["lean"]
-    assert "Δ lead size sides · short 67% · long 33%" in g["lean"]
+    # 66.7% vs 33.3% → Δ lead size ~2× (name ≠ magnitude).
+    assert g["vs_long_delta_lead_size"] == 2.0
+    assert g["vs_long_delta_lead_size_louder_pct"] == 66.7
+    assert g["vs_long_delta_lead_size_quieter_pct"] == 33.3
+    assert "Δ lead size · 2×" in g["lean"]
+    assert "Δ lead size sides · short 66.7% · long 33.3%" in g["lean"]
     assert "Δ lead size" not in g["line"]
     assert g["lean_warn"] is True
     assert "vs long" in g["lean_meta"]
@@ -721,6 +724,10 @@ def test_ledger_short_vs_long_lead_helpers() -> None:
     assert bit == "lead short · 60%"
     assert name == "short"
     assert pct == 60
+    bit, name, pct = ledger_short_vs_long_lead(2, 1)
+    assert bit == "lead short · 66.7%"
+    assert name == "short"
+    assert pct == 66.7
     assert ledger_short_vs_long_lead(2, 2) == ("", "", None)
     assert ledger_short_vs_long_sample_gap(2, 2) == "short/long tied"
     assert ledger_short_vs_long_lead(2, 0) == ("", "", None)
@@ -833,6 +840,12 @@ def test_ledger_short_vs_long_delta_helpers() -> None:
     assert size == 2.03
     assert louder == 67
     assert quieter == 33
+    size, louder, quieter = ledger_short_vs_long_delta_lead_size(
+        66.7, 33.3, delta_lead="short"
+    )
+    assert size == 2.0
+    assert louder == 66.7
+    assert quieter == 33.3
     assert ledger_short_vs_long_delta_lead_size(
         100, 0, delta_lead="short"
     ) == (None, None, None)
@@ -894,10 +907,10 @@ def test_ledger_short_lean_meta() -> None:
     assert "align" in quiet
     assert "lead" in quiet
     warn = ledger_short_lean_meta(
-        "vs 1 long · thin · 33% · lead short · 67% · "
+        "vs 1 long · thin · 33.3% · lead short · 66.7% · "
         "lead size · 2× · lead size sides · short 2 · long 1"
         " · short vs long clash · short hot · long thin"
-        " · Δ wide · +34pp · lean vs Δ align · wide"
+        " · Δ wide · +33.4pp · lean vs Δ align · wide"
         " · Δ lead · short",
         warn=True,
     )
@@ -907,3 +920,25 @@ def test_ledger_short_lean_meta() -> None:
     assert "size" in warn
     assert "clash" in warn
     assert "lead" in warn
+
+
+def test_ledger_short_refuse_share_keeps_tiny_tenth(tmp_path: Path) -> None:
+    """A real tiny short slice cannot print ``0%`` beside ``1/250``."""
+    import json
+
+    holdings = {"TSLA": -1}
+    avg = {"TSLA": 10.0}
+    for i in range(249):
+        sym = f"S{i}"
+        holdings[sym] = 1.0
+        avg[sym] = 10.0
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps({"cash": 1000, "holdings": holdings, "avg_buy_price": avg})
+    )
+    (tmp_path / "trades.jsonl").write_text("{}\n")
+    g = build_ledger_health(tmp_path)
+    assert g["short_count"] == 1
+    assert g["n_book"] == 250
+    assert g["short_share_pct"] == 0.4
+    assert "quiet · 0.4%" in g["line"]
+    assert "quiet · 0%" not in g["line"]

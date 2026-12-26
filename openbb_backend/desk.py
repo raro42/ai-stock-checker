@@ -5012,15 +5012,6 @@ def _sample_share(value: object) -> float | None:
     return float(value)  # type: ignore[arg-type]
 
 
-def _sample_delta_pp(value: object) -> int | None:
-    """Signed Δ pp, else None — never ``int(True)→1`` inventing a slot lead."""
-    from stock_checker.technical_indicators import _finite_signed
-
-    if value is None or not _finite_signed(value):
-        return None
-    return int(value)  # type: ignore[arg-type]
-
-
 def screener_delta_lead_size_moods(
     junk_ok_size: float | int | None,
     unique_dup_size: float | int | None,
@@ -5051,7 +5042,7 @@ def screener_delta_lead_size_moods(
 def ledger_short_vs_long_lead(
     n_short: int,
     n_long: int,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Strict lead among short-refuse vs long name counts (display only).
 
     Absolute ``N short refuse`` beside ``vs M long`` hid which slot owns
@@ -5059,7 +5050,8 @@ def ledger_short_vs_long_lead(
     ok + portfolio AI count≠share + xang1234 multi-meter). Both sides must
     be >0 and total ≥2; strict lead → ``lead short · N%`` / ``lead long ·
     N%``; ties / sole-side → silent (use ``ledger_short_vs_long_sample_gap``
-    for ``short/long tied``). Not a new entry gate.
+    for ``short/long tied``). Lead share keeps one decimal so ``2/3``
+    cannot print whole ``67%``. Not a new entry gate.
     """
     short_n = _sample_count(n_short)
     long_n = _sample_count(n_long)
@@ -5070,8 +5062,8 @@ def ledger_short_vs_long_lead(
         name, n = "short", short_n
     else:
         name, n = "long", long_n
-    share = int(round(100.0 * n / total))
-    return f"lead {name} · {share}%", name, share
+    share = _sample_lead_share_pct(n, total)
+    return f"lead {name} · {_fmt_sample_lead_share_pct(share)}", name, share
 
 
 def ledger_short_vs_long_sample_gap(
@@ -5164,7 +5156,7 @@ def ledger_short_vs_long_delta(
     lean_bit: str = "",
     wide_pp: float = LEDGER_SHORT_VS_LONG_DELTA_WIDE_PP,
     thin_pp: float = LEDGER_SHORT_VS_LONG_DELTA_THIN_PP,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after short-refuse vs long lean (display only).
 
     Lean alone hid how far ``short% − long%`` sits (unmatched vs matched
@@ -5172,7 +5164,7 @@ def ledger_short_vs_long_delta(
     xang1234 severity). Requires lean already spoke. Wide ≥``wide_pp`` ·
     thin <``thin_pp`` · mid → ``lean vs Δ clash · lean · Δ mid`` (warn).
     Adverse ``align · hot|thin`` + Δ wide warns; ``quiet|strong`` stays
-    calm.
+    calm. Δ keeps one decimal so ``+33.4`` cannot print whole ``+34``.
 
     Returns ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Refuse bool lean — ``str(True)`` cannot unlock Δ after lean never spoke
@@ -5187,7 +5179,7 @@ def ledger_short_vs_long_delta(
     lg = _sample_share(long_share_pct)
     if sh is None or lg is None:
         return None, "", "", False
-    raw = int(round(sh - lg))
+    raw = _sample_tenth_pp(sh - lg)
     abs_delta = abs(raw)
     delta_sev = ""
     if abs_delta >= wide_pp:
@@ -5204,7 +5196,7 @@ def ledger_short_vs_long_delta(
 
 
 def ledger_short_vs_long_delta_lead(
-    delta_pp: int | None,
+    delta_pp: float | int | None,
     delta_severity: str,
     *,
     lean_vs_delta: str = "",
@@ -5223,7 +5215,7 @@ def ledger_short_vs_long_delta_lead(
         return ""
     if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
         return ""
-    pp = _sample_delta_pp(delta_pp)
+    pp = _sample_share(delta_pp)
     if pp is None or pp == 0:
         return ""
     return "short" if pp > 0 else "long"
@@ -5299,7 +5291,8 @@ def build_ledger_health(
     Non-positive holdings speak ``N short refuse`` — paper desk is long-only
     (tradermonty #681 reject unsupported equity shorts). When short refuse
     already spoke, also speak book ownership ``hot|quiet · P%`` (short names
-    ÷ holding names; mid shows % only) so absolute ``N short refuse`` ≠ most
+    ÷ holding names; mid shows % only; share keeps one decimal so ``2/3``
+    cannot print whole ``67%``) so absolute ``N short refuse`` ≠ most
     of the book — portfolio AI count≠share + xang1234 share severity. When
     share already spoke, also speak remaining long names
     ``vs N long · [strong|thin] · P%`` under a lean fold (strong ≥75% ·
@@ -5520,14 +5513,14 @@ def build_ledger_health(
     long_share_severity = ""
     vs_long_lead = ""
     vs_long_lead_name = ""
-    vs_long_lead_pct: int | None = None
+    vs_long_lead_pct: float | None = None
     vs_long_sample_gap = ""
     vs_long_lead_size: float | None = None
     vs_long_lead_size_louder: int | None = None
     vs_long_lead_size_quieter: int | None = None
     vs_long_lean = ""
     vs_long_lean_warn = False
-    vs_long_delta_pp: int | None = None
+    vs_long_delta_pp: float | None = None
     vs_long_delta_severity = ""
     vs_long_lean_vs_delta = ""
     vs_long_lean_vs_delta_warn = False
@@ -5563,33 +5556,35 @@ def build_ledger_health(
                 shown = f"{shown} · +{n - sym_cap}"
             short_bit = f"{n} short refuse · {shown}"
             if n_book > 0:
-                short_share_pct = round(100.0 * n / n_book)
+                short_share_pct = _sample_lead_share_pct(n, n_book)
+                short_print = _fmt_sample_lead_share_pct(short_share_pct)
                 if short_share_pct >= LEDGER_SHORT_SHARE_HOT:
                     short_share_severity = "hot"
-                    short_bit = f"{short_bit} · hot · {int(short_share_pct)}%"
+                    short_bit = f"{short_bit} · hot · {short_print}"
                 elif short_share_pct <= LEDGER_SHORT_SHARE_QUIET:
                     short_share_severity = "quiet"
-                    short_bit = f"{short_bit} · quiet · {int(short_share_pct)}%"
+                    short_bit = f"{short_bit} · quiet · {short_print}"
                 else:
-                    short_bit = f"{short_bit} · {int(short_share_pct)}%"
+                    short_bit = f"{short_bit} · {short_print}"
                 # Speak long remainder only after share (count≠share peers).
                 n_long = max(0, n_book - n)
-                long_share_pct = round(100.0 * n_long / n_book)
+                long_share_pct = _sample_lead_share_pct(n_long, n_book)
+                long_print = _fmt_sample_lead_share_pct(long_share_pct)
                 lean_parts: list[str] = []
                 if long_share_pct >= LEDGER_SHORT_LONG_SHARE_STRONG:
                     long_share_severity = "strong"
                     lean_parts.append(
-                        f"vs {n_long} long · strong · {int(long_share_pct)}%"
+                        f"vs {n_long} long · strong · {long_print}"
                     )
                 elif long_share_pct < LEDGER_SHORT_LONG_SHARE_THIN:
                     long_share_severity = "thin"
                     lean_parts.append(
-                        f"vs {n_long} long · thin · {int(long_share_pct)}%"
+                        f"vs {n_long} long · thin · {long_print}"
                     )
                     lean_warn = True
                 else:
                     lean_parts.append(
-                        f"vs {n_long} long · {int(long_share_pct)}%"
+                        f"vs {n_long} long · {long_print}"
                     )
                 vs_long_lead, vs_long_lead_name, vs_long_lead_pct = (
                     ledger_short_vs_long_lead(n, n_long)
@@ -5640,13 +5635,9 @@ def build_ledger_health(
                         vs_long_delta_severity
                         and vs_long_delta_pp is not None
                     ):
-                        sign = (
-                            f"+{vs_long_delta_pp}"
-                            if vs_long_delta_pp > 0
-                            else f"{vs_long_delta_pp}"
-                        )
                         lean_parts.append(
-                            f"Δ {vs_long_delta_severity} · {sign}pp"
+                            f"Δ {vs_long_delta_severity} · "
+                            f"{_fmt_sample_signed_pp(vs_long_delta_pp)}pp"
                         )
                     if vs_long_lean_vs_delta:
                         lean_parts.append(
