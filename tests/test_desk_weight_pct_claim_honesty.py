@@ -102,9 +102,10 @@ def test_realized_of_start_bit_keeps_tiny_nonzero_pct() -> None:
         " · Δ lead size · 4× · Δ lead size sides · readable 80% · unreadable 20%"
     )
     # Mid both severities → share+vs readable only (lean silent → no Δ).
+    # 1/3 cannot print whole 33% / 67%.
     assert (
         realized_unreadable_suffix(3, 2)
-        == " · thin · 1 unreadable · 33% · vs 2 readable · 67%"
+        == " · thin · 1 unreadable · 33.3% · vs 2 readable · 66.7%"
     )
     # Readable thin (<50%): 1 of 4 closes → align · hot|thin + adverse wide Δ.
     assert realized_unreadable_suffix(4, 1) == (
@@ -115,6 +116,67 @@ def test_realized_of_start_bit_keeps_tiny_nonzero_pct() -> None:
     )
     assert realized_unreadable_suffix(2, 2) == ""
     assert realized_unreadable_suffix(True, 1) == ""  # type: ignore[arg-type]
+
+
+def test_realized_unreadable_shares_keep_live_tenth() -> None:
+    """1/3 cannot print whole 33% / 67% beside counts that already said 1/3."""
+    from openbb_backend.desk import (
+        realized_unreadable_readable_share,
+        realized_unreadable_readable_share_suffix,
+        realized_unreadable_share,
+        realized_unreadable_share_suffix,
+        realized_unreadable_vs_readable_delta,
+        realized_unreadable_vs_readable_delta_lead_size_sides,
+        realized_unreadable_vs_readable_delta_suffix,
+        realized_unreadable_vs_readable_lean,
+    )
+
+    pct, sev, warn = realized_unreadable_share(3, 2)
+    assert pct == 33.3
+    assert sev == ""
+    assert warn is False
+    assert realized_unreadable_share_suffix(3, 2) == " · 33.3%"
+    n, rpct, rsev, rwarn = realized_unreadable_readable_share(3, 2)
+    assert n == 2
+    assert rpct == 66.7
+    assert rsev == ""
+    assert rwarn is False
+    assert (
+        realized_unreadable_readable_share_suffix(3, 2)
+        == " · vs 2 readable · 66.7%"
+    )
+    # Fixture 2/3 cannot print whole 67%.
+    pct, sev, warn = realized_unreadable_share(3, 1)
+    assert pct == 66.7
+    assert sev == "hot"
+    assert warn is True
+    assert realized_unreadable_share_suffix(3, 1) == " · hot · 66.7%"
+    n, rpct, rsev, rwarn = realized_unreadable_readable_share(3, 1)
+    assert n == 1
+    assert rpct == 33.3
+    assert rsev == "thin"
+    lean, _lwarn = realized_unreadable_vs_readable_lean(sev, rsev)
+    dpp, dsev, lvd, _lvdw = realized_unreadable_vs_readable_delta(
+        pct, rpct, lean_bit=lean
+    )
+    assert dpp == 33.4
+    assert dsev == "wide"
+    assert lvd == "align · wide"
+    assert "Δ wide · +33.4pp" in realized_unreadable_vs_readable_delta_suffix(3, 1)
+    assert (
+        realized_unreadable_vs_readable_delta_lead_size_sides(
+            pct, rpct, delta_lead="unreadable"
+        )
+        == "unreadable 66.7% · readable 33.3%"
+    )
+    # Exact wholes stay compact.
+    assert realized_unreadable_share_suffix(2, 1) == " · hot · 50%"
+    assert realized_unreadable_share_suffix(5, 4) == " · quiet · 20%"
+    # Tiny nonzero share cannot print 0%.
+    tiny, tiny_sev, _tw = realized_unreadable_share(250, 249)
+    assert tiny == 0.4
+    assert tiny_sev == "quiet"
+    assert realized_unreadable_share_suffix(250, 249) == " · quiet · 0.4%"
 
 
 def test_weight_pct_none_when_cash_bool(tmp_path: Path) -> None:

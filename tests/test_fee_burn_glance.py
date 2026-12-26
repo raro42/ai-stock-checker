@@ -392,6 +392,24 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     assert bad["realized_unreadable_vs_readable_delta_lead"] == ""
     assert bad["realized_unreadable_vs_readable_delta_lead_size"] is None
     assert "thin" not in bad["line"]
+    # 2/3 unreadable cannot print whole 67% beside counts that already said 2/3.
+    tenth = build_fee_burn_glance(
+        50.0,
+        10_000.0,
+        realized_pnl=5.5,
+        n_sells=3,
+        n_readable=1,
+    )
+    assert tenth["realized_unreadable"] == 2
+    assert tenth["realized_unreadable_share_pct"] == 66.7
+    assert tenth["realized_readable_share_pct"] == 33.3
+    assert tenth["realized_unreadable_vs_readable_delta_pp"] == 33.4
+    assert (
+        tenth["realized_unreadable_vs_readable_delta_lead_size_sides"]
+        == "unreadable 66.7% · readable 33.3%"
+    )
+    assert "67%" not in tenth["realized_cascade"]
+    assert "67%" not in tenth["line"]
 
 
 def test_clip_fee_burn_line_refuses_bool_ceiling() -> None:

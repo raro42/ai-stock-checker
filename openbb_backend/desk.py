@@ -43362,7 +43362,7 @@ def build_fee_burn_glance(
     readable_warn = False
     lean_bit = ""
     lean_warn = False
-    delta_pp: int | None = None
+    delta_pp: float | None = None
     delta_sev = ""
     lean_vs_delta = ""
     lean_vs_delta_warn = False
@@ -43758,6 +43758,7 @@ def realized_unreadable_share(
     Bool / non-finite refuse. Absolute ``K unreadable`` alone hid whether
     junk owns half/most of the close sample — portfolio AI count≠share +
     skipped-holdings share peer + xang1234 after realized/fee-burn thin.
+    Share keeps one decimal so ``1/3`` cannot print whole ``33%``.
     Display only; not a gate.
     """
     from stock_checker.technical_indicators import coerce_nonneg_int
@@ -43773,22 +43774,27 @@ def realized_unreadable_share(
     bad = n - r
     if bad <= 0:
         return None, "", False
-    pct = round(100.0 * bad / n)
+    from stock_checker.opportunity_archive import _keep_share_pct
+
+    pct = _keep_share_pct(bad, n)
     if pct >= REALIZED_UNREADABLE_SHARE_HOT:
-        return float(pct), "hot", True
+        return pct, "hot", True
     if pct <= REALIZED_UNREADABLE_SHARE_QUIET:
-        return float(pct), "quiet", False
-    return float(pct), "", False
+        return pct, "quiet", False
+    return pct, "", False
 
 
 def realized_unreadable_share_suffix(n_sells: Any, n_readable: Any) -> str:
     """`` · hot|quiet · N%`` when unreadable share already spoke."""
+    from stock_checker.opportunity_archive import _keep_share_print
+
     pct, severity, _warn = realized_unreadable_share(n_sells, n_readable)
     if pct is None:
         return ""
+    shown = _keep_share_print(pct)
     if severity:
-        return f" · {severity} · {int(pct)}%"
-    return f" · {int(pct)}%"
+        return f" · {severity} · {shown}"
+    return f" · {shown}"
 
 
 # Unreadable% alone hid usable close remainder (skipped vs usable /
@@ -43804,10 +43810,11 @@ def realized_unreadable_readable_share(
     """Readable ownership of closed sells when unreadable share already spoke.
 
     Returns ``(n_readable, pct, severity, warn)``. strong ≥75 · thin <50 ·
-    mid % only. Bool / non-finite refuse. Unreadable% alone hid whether the
+    mid % only.     Bool / non-finite refuse. Unreadable% alone hid whether the
     close sample still has usable P&Ls — skipped ``vs N usable`` / Mode A
     ``vs N ready`` / Screener ``vs N present`` + portfolio AI speak-both-sides
-    + xang1234 after realized/fee-burn thin share. Display only; not a gate.
+    + xang1234 after realized/fee-burn thin share. Share keeps one decimal
+    so ``2/3`` cannot print whole ``67%``. Display only; not a gate.
     """
     from stock_checker.technical_indicators import coerce_nonneg_int
 
@@ -43822,26 +43829,31 @@ def realized_unreadable_readable_share(
     bad = n - r
     if bad <= 0:
         return None, None, "", False
-    pct = round(100.0 * r / n)
+    from stock_checker.opportunity_archive import _keep_share_pct
+
+    pct = _keep_share_pct(r, n)
     if pct >= REALIZED_READABLE_SHARE_STRONG:
-        return r, float(pct), "strong", False
+        return r, pct, "strong", False
     if pct < REALIZED_READABLE_SHARE_THIN:
-        return r, float(pct), "thin", True
-    return r, float(pct), "", False
+        return r, pct, "thin", True
+    return r, pct, "", False
 
 
 def realized_unreadable_readable_share_suffix(
     n_sells: Any, n_readable: Any
 ) -> str:
     """`` · vs N readable · strong|thin · P%`` when readable share spoke."""
+    from stock_checker.opportunity_archive import _keep_share_print
+
     n, pct, severity, _warn = realized_unreadable_readable_share(
         n_sells, n_readable
     )
     if n is None or pct is None:
         return ""
+    shown = _keep_share_print(pct)
     if severity:
-        return f" · vs {n} readable · {severity} · {int(pct)}%"
-    return f" · vs {n} readable · {int(pct)}%"
+        return f" · vs {n} readable · {severity} · {shown}"
+    return f" · vs {n} readable · {shown}"
 
 
 def realized_unreadable_vs_readable_lean(
@@ -43925,7 +43937,7 @@ def realized_unreadable_vs_readable_delta(
     lean_bit: Any = "",
     wide_pp: float = REALIZED_UNREADABLE_VS_READABLE_DELTA_WIDE_PP,
     thin_pp: float = REALIZED_UNREADABLE_VS_READABLE_DELTA_THIN_PP,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after unreadable vs readable severity lean (display only).
 
     Lean alone hid how far ``unreadable% − readable%`` sits (skipped vs
@@ -43934,7 +43946,8 @@ def realized_unreadable_vs_readable_delta(
     Requires lean already spoke. Wide ≥``wide_pp`` · thin <``thin_pp`` ·
     mid → ``clash · lean · Δ mid`` (warn). Adverse ``align · hot|thin`` +
     Δ wide warns; ``quiet|strong`` stays calm. Refuse bool ``lean_bit`` —
-    ``str(True)`` must not unlock Δ after lean never spoke. Returns
+    ``str(True)`` must not unlock Δ after lean never spoke. Δ keeps one
+    decimal so ``66.7 − 33.3`` cannot print whole ``+33pp``. Returns
     ``(delta_pp, delta_severity, lean_vs_delta, lean_vs_delta_warn)``.
     Not a gate.
     """
@@ -43946,7 +43959,9 @@ def realized_unreadable_vs_readable_delta(
     good = _coerce_realized_share_pct(readable_share_pct)
     if bad is None or good is None:
         return None, "", "", False
-    raw = int(round(bad - good))
+    from stock_checker.opportunity_archive import _keep_tenth_pp
+
+    raw = _keep_tenth_pp(bad - good)
     abs_delta = abs(raw)
     delta_sev = ""
     if abs_delta >= wide_pp:
@@ -43978,10 +43993,11 @@ def realized_unreadable_vs_readable_delta_suffix(
     )
     if not lean_bit or delta_pp is None:
         return ""
+    from stock_checker.opportunity_archive import _keep_signed_pp_print
+
     parts: list[str] = []
     if delta_sev:
-        sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
-        parts.append(f"Δ {delta_sev} · {sign}pp")
+        parts.append(f"Δ {delta_sev} · {_keep_signed_pp_print(float(delta_pp))}pp")
     if lean_vs_delta:
         parts.append(f"lean vs Δ {lean_vs_delta}")
     lead = realized_unreadable_vs_readable_delta_lead(
