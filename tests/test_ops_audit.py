@@ -588,32 +588,32 @@ def test_ops_outcome_vs_file_clash_when_bands_disagree():
     # File stale while audit fresh → dual-clock clash + … + share Δ + share vs Δ align.
     stale_file = now - timedelta(hours=OPS_OUTCOME_AGING_HOURS + 24)
     assert ops_file_freshness_band(stale_file, now=now) == "stale"
-    # 3h vs 8d → audit ~2% · file ~98% · share Δ −96pp · age Δ wide ≡ share Δ wide → align.
+    # 3h vs 8d → audit 1.5% · file 98.5% · share Δ −97pp · age Δ wide ≡ share Δ wide → align.
     assert (
         ops_outcome_vs_file_clash(accepted, config_mtime=stale_file, now=now)
-        == "clash · audit fresh · file stale · audit newer · wide · sides · 3h · 8d · sides Δ wide · 7d · audit 2% · file 98% · sides share Δ wide · -96pp · sides share vs Δ align · wide"
+        == "clash · audit fresh · file stale · audit newer · wide · sides · 3h · 8d · sides Δ wide · 7d · audit 1.5% · file 98.5% · sides share Δ wide · -97pp · sides share vs Δ align · wide"
     )
     assert ops_outcome_vs_file_warn(
-        "clash · audit fresh · file stale · audit newer · wide · sides · 3h · 8d · sides Δ wide · 7d · audit 2% · file 98% · sides share Δ wide · -96pp · sides share vs Δ align · wide"
+        "clash · audit fresh · file stale · audit newer · wide · sides · 3h · 8d · sides Δ wide · 7d · audit 1.5% · file 98.5% · sides share Δ wide · -97pp · sides share vs Δ align · wide"
     )
     assert (
         format_last_ops_action_bit(accepted, now=now, config_mtime=stale_file)
-        == "last config · accepted · ok · 3h fresh · clash · audit fresh · file stale · audit newer · wide · sides · 3h · 8d · sides Δ wide · 7d · audit 2% · file 98% · sides share Δ wide · -96pp · sides share vs Δ align · wide"
+        == "last config · accepted · ok · 3h fresh · clash · audit fresh · file stale · audit newer · wide · sides · 3h · 8d · sides Δ wide · 7d · audit 1.5% · file 98.5% · sides share Δ wide · -97pp · sides share vs Δ align · wide"
     )
     # Aging file vs fresh audit — thin age Δ + wide share Δ (crossed) stays silent on share vs Δ.
     aging_file = now - timedelta(hours=OPS_OUTCOME_FRESH_HOURS + 2)
     assert ops_file_freshness_band(aging_file, now=now) == "aging"
-    # 3h vs 26h → audit ~10% · file ~90% · share Δ −80pp; age thin ≠ share wide.
+    # 3h vs 26h → audit 10.3% · file 89.7% · share Δ −79.4pp; age thin ≠ share wide.
     assert (
         ops_outcome_vs_file_clash(accepted, config_mtime=aging_file, now=now)
-        == "clash · audit fresh · file aging · audit newer · thin · sides · 3h · 26h · sides Δ thin · 23h · audit 10% · file 90% · sides share Δ wide · -80pp"
+        == "clash · audit fresh · file aging · audit newer · thin · sides · 3h · 26h · sides Δ thin · 23h · audit 10.3% · file 89.7% · sides share Δ wide · -79.4pp"
     )
     assert ops_outcome_vs_file_warn(
-        "clash · audit fresh · file aging · audit newer · thin · sides · 3h · 26h · sides Δ thin · 23h · audit 10% · file 90% · sides share Δ wide · -80pp"
+        "clash · audit fresh · file aging · audit newer · thin · sides · 3h · 26h · sides Δ thin · 23h · audit 10.3% · file 89.7% · sides share Δ wide · -79.4pp"
     )
     assert (
         format_last_ops_action_bit(accepted, now=now, config_mtime=aging_file)
-        == "last config · accepted · ok · 3h fresh · clash · audit fresh · file aging · audit newer · thin · sides · 3h · 26h · sides Δ thin · 23h · audit 10% · file 90% · sides share Δ wide · -80pp"
+        == "last config · accepted · ok · 3h fresh · clash · audit fresh · file aging · audit newer · thin · sides · 3h · 26h · sides Δ thin · 23h · audit 10.3% · file 89.7% · sides share Δ wide · -79.4pp"
     )
     # Mid age-|Δ| (24h..7d) keeps sides + share + share Δ — no sides Δ; share vs Δ clash × mid.
     mid_file = now - timedelta(hours=OPS_OUTCOME_FRESH_HOURS + 48)
@@ -632,12 +632,12 @@ def test_ops_outcome_vs_file_clash_when_bands_disagree():
     near_equal_file = now - timedelta(hours=25)
     assert ops_outcome_age_band(near_equal_audit, now=now) == "fresh"
     assert ops_file_freshness_band(near_equal_file, now=now) == "aging"
-    # 23h vs 25h → audit 48% · file 52% · share Δ -4pp thin; age Δ thin · 2h → align.
+    # 23h vs 25h → audit 47.9% · file 52.1% · share Δ -4.2pp thin; age Δ thin · 2h → align.
     assert (
         ops_outcome_vs_file_clash(
             near_equal_audit, config_mtime=near_equal_file, now=now
         )
-        == "clash · audit fresh · file aging · audit newer · thin · sides · 23h · 25h · sides Δ thin · 2h · audit 48% · file 52% · sides share Δ thin · -4pp · sides share vs Δ align · thin"
+        == "clash · audit fresh · file aging · audit newer · thin · sides · 23h · 25h · sides Δ thin · 2h · audit 47.9% · file 52.1% · sides share Δ thin · -4.2pp · sides share vs Δ align · thin"
     )
     # Mid share-|Δ| (10..20pp) keeps share — no share Δ; age thin → clash × thin · % mid.
     mid_share_audit = {

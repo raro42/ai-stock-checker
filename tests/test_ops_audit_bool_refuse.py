@@ -117,7 +117,15 @@ def test_ops_vs_file_age_helpers_refuse_bool() -> None:
     # Real near-equal ages still speak thin Δ (|200−100|=100s → 1m).
     assert _ops_vs_file_clash_sides_delta(100.0, 200.0) == "sides Δ thin · 1m"
     pcts = _ops_vs_file_clash_sides_share_pcts(100.0, 100.0)
-    assert pcts == (50, 50)
+    assert pcts == (50.0, 50.0)
+    # 3h of 3h+8d is 1.538…% — whole 2% hid the wall-age split.
+    assert _ops_vs_file_clash_sides_share_pcts(3 * 3600, 8 * 86400) == (1.5, 98.5)
+    assert _ops_vs_file_clash_sides_share(3 * 3600, 8 * 86400) == (
+        "audit 1.5% · file 98.5%"
+    )
+    tiny = _ops_vs_file_clash_sides_share(1.0, 25000.0)
+    assert tiny.startswith("audit 0.004%")
+    assert "file 100%" not in tiny
 
 
 def test_coerce_ops_detail_ceiling_refuses_bool() -> None:

@@ -524,12 +524,56 @@ def _ops_vs_file_clash_sides_delta(audit_age: object, file_age: object) -> str:
     return f"sides Δ {lean} · {_ops_age_short(delta)}"
 
 
+def _ops_vs_file_age_share_pct(age: float, total: float) -> float:
+    """Age÷total share — one decimal unless a tiny share would print ``0`` or ``100``."""
+    raw = 100.0 * float(age) / float(total)
+    if raw == 0.0 or raw == 100.0:
+        return raw
+    tenths = round(raw, 1)
+    if tenths == 0.0 or tenths == 100.0:
+        return raw
+    return tenths
+
+
+def _ops_vs_file_share_print(share: float) -> str:
+    """Share print — tenths so wall ages cannot round ``1.5%`` to ``2%``."""
+    from stock_checker.risk_halts import (
+        MARK_PCT_MAX_DECIMALS,
+        format_pp,
+        mark_pct_decimals,
+    )
+
+    mag = abs(float(share))
+    digits = mark_pct_decimals(share)
+    while (
+        digits < MARK_PCT_MAX_DECIMALS
+        and mag not in (0.0, 100.0)
+        and round(mag, digits) == 100.0
+    ):
+        digits += 1
+    if digits == 1:
+        return f"{format_pp(float(share))}%"
+    shown = f"{float(share):.{digits}f}".rstrip("0").rstrip(".")
+    return f"{shown}%"
+
+
+def _ops_vs_file_share_delta_print(delta: float) -> str:
+    """Signed pp print — tenths so ``-4.2`` cannot print whole ``-4``."""
+    from stock_checker.risk_halts import format_pp
+
+    shown = format_pp(float(delta))
+    if float(delta) > 0:
+        return f"+{shown}"
+    return shown
+
+
 def _ops_vs_file_clash_sides_share_pcts(
     audit_age: object, file_age: object
-) -> tuple[int, int] | None:
+) -> tuple[float, float] | None:
     """``(audit_pct, file_pct)`` of auditAge+fileAge; ``None`` when empty.
 
     Bool/gap ages → ``None`` — never invent ``50%/50%`` from ``True``/``False``.
+    Share keeps one decimal so ``3h`` of ``3h+8d`` cannot print whole ``2%``.
     """
     a = _coerce_ops_age_sec(audit_age)
     f = _coerce_ops_age_sec(file_age)
@@ -538,12 +582,15 @@ def _ops_vs_file_clash_sides_share_pcts(
     total = a + f
     if total <= 0.0:
         return None
-    audit_pct = int(round(100.0 * a / total))
-    if audit_pct < 0:
-        audit_pct = 0
-    if audit_pct > 100:
-        audit_pct = 100
-    return audit_pct, 100 - audit_pct
+    audit_pct = _ops_vs_file_age_share_pct(a, total)
+    # Complement so the pair still sums to 100 after a tenth round.
+    if audit_pct in (0.0, 100.0) or audit_pct != round(audit_pct, 1):
+        file_pct = 100.0 - (100.0 * a / total)
+    else:
+        file_pct = round(100.0 - audit_pct, 1)
+        if file_pct in (0.0, 100.0) and a > 0.0 and f > 0.0:
+            file_pct = 100.0 - (100.0 * a / total)
+    return audit_pct, file_pct
 
 
 # Share Δ lean floors (pp): wide ≥20 · thin <10 · mid silent — Window A /
@@ -558,13 +605,17 @@ def _ops_vs_file_clash_sides_share(audit_age: object, file_age: object) -> str:
     Absolute wall ages and additive Δ ≠ who owns the age pair — a thin Δ on
     nearly equal clocks can still be ~50/50, while a wide Δ is usually
     one-sided (portfolio AI count≠share + xang1234 gap-dir sides share after
-    sides / sides Δ). Near-zero total stays empty (fail-open).
+    sides / sides Δ). Share keeps one decimal so ``3h`` of ``3h+8d`` cannot
+    print whole ``2%``. Near-zero total stays empty (fail-open).
     """
     pcts = _ops_vs_file_clash_sides_share_pcts(audit_age, file_age)
     if pcts is None:
         return ""
     audit_pct, file_pct = pcts
-    return f"audit {audit_pct}% · file {file_pct}%"
+    return (
+        f"audit {_ops_vs_file_share_print(audit_pct)} · "
+        f"file {_ops_vs_file_share_print(file_pct)}"
+    )
 
 
 def _ops_vs_file_clash_sides_share_delta(
@@ -574,7 +625,8 @@ def _ops_vs_file_clash_sides_share_delta(
 
     Share names both %; Δ is the pp spread so near-even ownership stays quiet
     while a lopsided pair speaks (portfolio AI + xang1234 gap-dir sides share
-    Δ after share). Wide |Δ| ≥20pp · thin <10pp · mid silent.
+    Δ after share). Wide |Δ| ≥20pp · thin <10pp · mid silent. Δ keeps one
+    decimal so ``-4.2`` cannot print whole ``-4``.
     """
     pcts = _ops_vs_file_clash_sides_share_pcts(audit_age, file_age)
     if pcts is None:
@@ -588,8 +640,7 @@ def _ops_vs_file_clash_sides_share_delta(
         lean = "thin"
     else:
         return ""
-    sign = "+" if delta_pp > 0 else ""
-    return f"sides share Δ {lean} · {sign}{delta_pp}pp"
+    return f"sides share Δ {lean} · {_ops_vs_file_share_delta_print(delta_pp)}pp"
 
 
 def _ops_vs_file_age_delta_lean(audit_age: object, file_age: object) -> str:
@@ -696,7 +747,7 @@ def ops_outcome_vs_file_clash(
     config_mtime: datetime | None = None,
     now: datetime | None = None,
 ) -> str:
-    """``clash · audit fresh · file stale · … · sides share Δ wide · -96pp · sides share vs Δ align · wide``.
+    """``clash · audit fresh · file stale · … · sides share Δ wide · -97pp · sides share vs Δ align · wide``.
 
     Missing clocks / hanging ``requested`` stay silent (pending already has
     refuse-window + ``thin`` incomplete-publish). Same band speaks ``agree`` — silent
