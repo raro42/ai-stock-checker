@@ -99,10 +99,15 @@ def test_concentration_glance_keeps_live_tenth_and_tiny_headroom() -> None:
     )
     assert live["largest_pct"] == 9.2
     assert live["headroom_pp"] == 20.8
-    assert "VWCE.DE €9,297 · 9.2%" in live["line"]
+    assert "VWCE.DE €9,297.19 · 9.2%" in live["line"]
     assert "20.8pp headroom" in live["line"]
     assert "· 9% ·" not in live["line"]
     assert "21pp headroom" not in live["line"]
+    assert "€9,297 ·" not in live["line"]
+    assert "cap €30,220.54 · 30%" in live["line"]
+    assert "€20,952.91 · 20.8pp headroom" in live["line"]
+    assert "cap €30,221" not in live["line"]
+    assert len(live["line"]) <= CONCENTRATION_LINE_CHARS
     near = build_concentration_glance(
         {
             "largest_symbol": "AAPL",

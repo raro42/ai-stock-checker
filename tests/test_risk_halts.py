@@ -606,7 +606,8 @@ def test_book_risk_report_refuses_bool_mv_and_mark_pct() -> None:
         ],
     )
     assert tenth["largest_pct"] == 9.2
-    assert tenth["largest_bit"] == "VWCE.DE €9,297 · 9.2%"
+    assert tenth["largest_bit"] == "VWCE.DE €9,297.19 · 9.2%"
+    assert "€9,297 ·" not in tenth["largest_bit"]
     assert tenth["cash_pct"] == 90.8
     assert tenth["cash_bit"] == "€91,437.96 · 90.8%"
     assert "· 91%" not in tenth["cash_bit"]
@@ -644,9 +645,11 @@ def test_book_risk_report_refuses_bool_mv_and_mark_pct() -> None:
     )
     assert live_mix["equity_pct"] == 82.7
     assert live_mix["crypto_pct"] == 17.3
-    assert live_mix["mix_bit"] == "eq €32,593 · 82.7% / cr €6,804 · 17.3%"
+    assert live_mix["mix_bit"] == "eq €32,592.99 · 82.7% / cr €6,804.21 · 17.3%"
     assert "· 83%" not in live_mix["mix_bit"]
     assert "· 17%" not in live_mix["mix_bit"]
+    assert "€32,593" not in live_mix["mix_bit"]
+    assert "€6,804 ·" not in live_mix["mix_bit"]
     tiny_mix = book_risk_report(
         cash=0.0,
         equity=100_000.0,
@@ -658,6 +661,17 @@ def test_book_risk_report_refuses_bool_mv_and_mark_pct() -> None:
     )
     assert tiny_mix["mix_bit"] == "eq €99,960 · 100% / cr €40 · 0.04%"
     assert "· 0%" not in tiny_mix["mix_bit"]
+    tiny_mix_cents = book_risk_report(
+        cash=0.0,
+        equity=100_000.0,
+        max_positions=5,
+        holdings=[
+            {"symbol": "AAPL", "market_value": 99_999.65, "kind": "stock"},
+            {"symbol": "ETH-USD", "market_value": 0.35, "kind": "crypto"},
+        ],
+    )
+    assert "cr €0.35" in tiny_mix_cents["mix_bit"]
+    assert "cr €0 ·" not in tiny_mix_cents["mix_bit"]
     assert out["open_positions"] == 3
 
     # All MV unreadable → largest n/a (not empty-book 0% / invent €1).

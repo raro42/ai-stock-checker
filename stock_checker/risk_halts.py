@@ -4990,15 +4990,16 @@ def book_risk_report(
         largest_eur = None
 
     # Cash-bit peer — bare largest % hid sleeve € on the Book strip
-    # (portfolio AI count≠€ / speak-both-sides). Display only; not a gate.
+    # (portfolio AI count≠€ / speak-both-sides). Euros keep cents so stored
+    # 9297.19 cannot print €9,297 beside holdings cents. Display only; not a gate.
     if largest_symbol:
         if largest_eur is not None and largest_pct is not None:
             largest_bit = (
-                f"{largest_symbol} €{largest_eur:,.0f} · "
+                f"{largest_symbol} {format_unsigned_euro(largest_eur)} · "
                 f"{format_pp(largest_pct)}%"
             )
         elif largest_eur is not None:
-            largest_bit = f"{largest_symbol} €{largest_eur:,.0f}"
+            largest_bit = f"{largest_symbol} {format_unsigned_euro(largest_eur)}"
         elif largest_pct is not None:
             largest_bit = f"{largest_symbol} {format_pp(largest_pct)}%"
         else:
@@ -5021,11 +5022,12 @@ def book_risk_report(
 
     # Cash/Largest peer — bare mix % hid sleeve euros on the Book strip
     # (portfolio AI count≠€ / speak-both-sides). Share keeps one decimal so a
-    # live 82.4% cannot print 82% beside Cash 60.6%. Display only; not a gate.
+    # live 82.4% cannot print 82% beside Cash 60.6%. Euros keep cents so stored
+    # 32743.48 / 6936.62 cannot print €32,743 / €6,937. Display only; not a gate.
     if invested > 0 and eq_share is not None and cr_share is not None:
         mix_bit = (
-            f"eq €{equity_mv:,.0f} · {format_pp(eq_share)}% / "
-            f"cr €{crypto_mv:,.0f} · {format_pp(cr_share)}%"
+            f"eq {format_unsigned_euro(equity_mv)} · {format_pp(eq_share)}% / "
+            f"cr {format_unsigned_euro(crypto_mv)} · {format_pp(cr_share)}%"
         )
     else:
         mix_bit = ""

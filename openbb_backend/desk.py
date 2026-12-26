@@ -9992,9 +9992,15 @@ def build_concentration_glance(
     (tradermonty preserve-defensive-when-capping; posture / Book risk peer).
     Name weight keeps one decimal so a live ``9.2%`` cannot print ``9%``
     beside remaining ``20.8pp``. Remaining headroom keeps extra ``pp``
-    digits when a whole number would print ``0``. Not a new gate.
+    digits when a whole number would print ``0``. Name / cap / headroom
+    euros keep cents so stored ``9297.19`` cannot print ``€9,297`` beside
+    holdings and Largest cents. Exact whole euros stay compact. Not a new gate.
     """
-    from stock_checker.risk_halts import DEFAULT_MAX_NAME_PCT, format_pp
+    from stock_checker.risk_halts import (
+        DEFAULT_MAX_NAME_PCT,
+        format_pp,
+        format_unsigned_euro,
+    )
     from stock_checker.technical_indicators import _finite_signed
 
     empty = {
@@ -10075,8 +10081,8 @@ def build_concentration_glance(
         book_eur * (cap / 100.0) if book_eur is not None else None
     )
     if cap_eur is not None:
-        cap_bit = f"cap €{cap_eur:,.0f} · {cap:g}%"
-        entry_cap_bit = f"entry cap €{cap_eur:,.0f} · {cap:g}%"
+        cap_bit = f"cap {format_unsigned_euro(cap_eur)} · {cap:g}%"
+        entry_cap_bit = f"entry cap {format_unsigned_euro(cap_eur)} · {cap:g}%"
     else:
         cap_bit = f"cap {cap:g}%"
         entry_cap_bit = f"entry cap {cap:g}% equity"
@@ -10138,7 +10144,7 @@ def build_concentration_glance(
         # (portfolio AI count≠€ / speak-both-sides).
         if eur is not None:
             line = _clip_concentration_line(
-                f"{sym} €{eur:,.0f} · n/a · {cap_bit} · pct unreadable",
+                f"{sym} {format_unsigned_euro(eur)} · n/a · {cap_bit} · pct unreadable",
                 line_n,
             )
         else:
@@ -10168,14 +10174,17 @@ def build_concentration_glance(
     )
     name_pct = format_pp(pct)
     name_bit = (
-        f"{sym} €{eur:,.0f} · {name_pct}%"
+        f"{sym} {format_unsigned_euro(eur)} · {name_pct}%"
         if eur is not None
         else f"{sym} {name_pct}%"
     )
     defensive_exits_live = False
     if warn:
         if cap_eur is not None:
-            line = f"WARN · {name_bit} ≥ €{cap_eur:,.0f} · {cap:g}% entry cap"
+            line = (
+                f"WARN · {name_bit} ≥ {format_unsigned_euro(cap_eur)} · "
+                f"{cap:g}% entry cap"
+            )
         else:
             line = f"WARN · {name_bit} ≥ {cap:g}% entry cap"
         # Soft size block ≠ freeze: exit_policy TP/SL still fire
@@ -10189,7 +10198,7 @@ def build_concentration_glance(
         if headroom_eur is not None:
             line = (
                 f"{name_bit} · {cap_bit} · "
-                f"€{headroom_eur:,.0f} · {hr}pp headroom"
+                f"{format_unsigned_euro(headroom_eur)} · {hr}pp headroom"
             )
         else:
             line = f"{name_bit} · {cap_bit} · {hr}pp headroom"
