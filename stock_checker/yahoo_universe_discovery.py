@@ -70,16 +70,6 @@ def _meta_count_or_zero(value: object) -> int:
     return 0 if n is None else n
 
 
-def _yahoo_share_pct(value: object) -> int | None:
-    """Fail-mix share % (0 ok); bool/gap → None (never ``True→1pp`` / ``False→0pp``).
-
-    tradermonty #700/#655 + xang1234/portfolio AI after meta-count refuse —
-    mix Δ / lead size still did bare ``int(pct)`` so ``True, False`` invented
-    ``Δ thin · +1pp`` and ``True, True`` invented ``Δ lead size · 1×``.
-    """
-    return coerce_nonneg_int(value)
-
-
 def _yahoo_keep_share(value: object) -> float | None:
     """Finite keep-prior share % (may be 0), else None — never ``float(True)→1``."""
     if value is None or not _finite_signed(value):
@@ -1766,13 +1756,14 @@ def yahoo_fail_error_also_share(
     *,
     timeout_fails: int = 0,
     inflight_fails: int = 0,
-) -> tuple[str, int | None, str]:
+) -> tuple[str, float | None, str]:
     """Hidden side's share of timeout+inflight (xang1234 #639 + portfolio AI).
 
     ``+timeout`` / ``+held`` alone hid whether the other spend is half the
     mix or a sliver. Share is the side the winning class did not name.
     ``hot`` ≥50% · ``quiet`` ≤25% · mid shows the percent only. Sole-side
-    and other classes stay silent. Returns ``(bit, pct, severity)``.
+    and other classes stay silent. Share keeps one decimal so ``2/3``
+    cannot print whole ``67%``. Returns ``(bit, pct, severity)``.
     """
     also = yahoo_fail_error_also_bit(
         klass, timeout_fails=timeout_fails, inflight_fails=inflight_fails
@@ -1786,12 +1777,13 @@ def yahoo_fail_error_also_share(
     if total <= 0:
         return "", None, ""
     hidden = timed if also == "+timeout" else held
-    pct = int(round(100.0 * hidden / total))
+    pct = _yahoo_keep_share_pct(hidden, total)
+    shown = _yahoo_keep_share_print(pct)
     if pct >= YAHOO_FAIL_ALSO_SHARE_HOT:
-        return f"hot · {pct}%", pct, "hot"
+        return f"hot · {shown}", pct, "hot"
     if pct <= YAHOO_FAIL_ALSO_SHARE_QUIET:
-        return f"quiet · {pct}%", pct, "quiet"
-    return f"{pct}%", pct, "ok"
+        return f"quiet · {shown}", pct, "quiet"
+    return shown, pct, "ok"
 
 
 def yahoo_fail_error_also_vs_winner(
@@ -1799,13 +1791,14 @@ def yahoo_fail_error_also_vs_winner(
     *,
     timeout_fails: int = 0,
     inflight_fails: int = 0,
-) -> tuple[str, int | None, str]:
+) -> tuple[str, float | None, str]:
     """Named class's share of timeout+inflight when hidden share already spoke.
 
     Hidden % alone hid the winning spend's ownership (friends invert
     100−hidden). ``strong`` ≥75 · mid shows the percent only. The winning
     count is at least the hidden count, so this share is ≥50 and there is
-    no thin band. Returns ``(bit, pct, severity)``.
+    no thin band. Share keeps one decimal so ``2/3`` cannot print whole
+    ``67%``. Returns ``(bit, pct, severity)``.
     """
     _bit, hidden_pct, _sev = yahoo_fail_error_also_share(
         klass, timeout_fails=timeout_fails, inflight_fails=inflight_fails
@@ -1822,10 +1815,11 @@ def yahoo_fail_error_also_vs_winner(
     if total <= 0:
         return "", None, ""
     winner_n = held if k == "inflight" else timed
-    pct = int(round(100.0 * winner_n / total))
+    pct = _yahoo_keep_share_pct(winner_n, total)
+    shown = _yahoo_keep_share_print(pct)
     if pct >= YAHOO_FAIL_ALSO_WINNER_STRONG:
-        return f"vs {k} · strong · {pct}%", pct, "strong"
-    return f"vs {k} · {pct}%", pct, "ok"
+        return f"vs {k} · strong · {shown}", pct, "strong"
+    return f"vs {k} · {shown}", pct, "ok"
 
 
 def yahoo_fail_error_also_vs_lean(
@@ -1852,22 +1846,30 @@ def yahoo_fail_error_also_vs_lean(
 
 
 def yahoo_fail_error_also_vs_delta(
-    hidden_pct: int | None,
-    winner_pct: int | None,
-) -> tuple[str, int | None, str]:
+    hidden_pct: object,
+    winner_pct: object,
+) -> tuple[str, float | None, str]:
     """Hidden% − winner% once mix lean already spoke (xang1234 + portfolio AI).
 
     ``align · quiet|strong`` / ``clash · hidden hot`` hid whether the spend
     shares sit on top of each other or a wide gap. ``wide`` ≥20pp · ``thin``
     <10pp. Mid stays silent on the Δ bit — pair with
     ``yahoo_fail_error_also_vs_lean_vs_delta`` for lean-spoke + mid clash.
+    Δ keeps one decimal so ``33.3 − 66.7`` cannot print whole ``-33pp``.
     Returns ``(bit, pp, severity)``.
     """
-    hidden = _yahoo_share_pct(hidden_pct)
-    winner = _yahoo_share_pct(winner_pct)
-    if hidden is None or winner is None:
+    hidden = _yahoo_keep_share(hidden_pct)
+    winner = _yahoo_keep_share(winner_pct)
+    if (
+        hidden is None
+        or winner is None
+        or hidden < 0
+        or winner < 0
+        or hidden > 100
+        or winner > 100
+    ):
         return "", None, ""
-    delta = hidden - winner
+    delta = _yahoo_keep_tenth_pp(hidden - winner)
     abs_delta = abs(delta)
     if abs_delta >= YAHOO_FAIL_ALSO_DELTA_WIDE_PP:
         severity = "wide"
@@ -1875,8 +1877,11 @@ def yahoo_fail_error_also_vs_delta(
         severity = "thin"
     else:
         return "", None, ""
-    sign = f"+{delta}" if delta > 0 else str(delta)
-    return f"Δ {severity} · {sign}pp", delta, severity
+    return (
+        f"Δ {severity} · {_yahoo_keep_signed_pp_print(delta)}pp",
+        delta,
+        severity,
+    )
 
 
 def yahoo_fail_error_also_vs_lean_vs_delta(
@@ -1908,7 +1913,7 @@ def yahoo_fail_error_also_vs_lean_vs_delta(
 
 def yahoo_fail_error_also_vs_delta_lead(
     klass: str,
-    delta_pp: int | None,
+    delta_pp: object,
     severity: str,
 ) -> str:
     """Name which spend side owns a spoken mix Δ (xang1234 + portfolio AI).
@@ -1923,7 +1928,7 @@ def yahoo_fail_error_also_vs_delta_lead(
     # tradermonty #700/#655: refuse bool — True→1pp must not invent Δ lead.
     if not _finite_signed(delta_pp):
         return ""
-    delta = int(delta_pp)  # type: ignore[arg-type]
+    delta = float(delta_pp)  # type: ignore[arg-type]
     if delta == 0:
         return ""
     k = str(klass or "").strip().lower()
@@ -1939,8 +1944,8 @@ def yahoo_fail_error_also_vs_delta_lead(
 
 def yahoo_fail_error_also_vs_delta_lead_size(
     lead: str,
-    hidden_pct: int | None,
-    winner_pct: int | None,
+    hidden_pct: object,
+    winner_pct: object,
     *,
     timeout_fails: int | None = None,
     inflight_fails: int | None = None,
@@ -1948,7 +1953,7 @@ def yahoo_fail_error_also_vs_delta_lead_size(
     """How many times the louder mix side owns the quieter one.
 
     ``Δ lead · held`` names the side. It hid a 3× ownership gap versus a
-    near tie. Rounded percents also hid a 7-to-1 screen mix as ``7.33×``
+    near tie. Whole percents also hid a 7-to-1 screen mix as ``7.33×``
     (1 and 7 → 12% and 88%). When both screen counts are known, the ratio
     uses those counts. Otherwise it uses the percents. Speaks only after
     lead already spoke and the quieter side is above zero. Returns
@@ -1956,19 +1961,19 @@ def yahoo_fail_error_also_vs_delta_lead_size(
     """
     if not str(lead or "").strip():
         return "", None
-    louder: int | None = None
-    quieter: int | None = None
+    louder: float | None = None
+    quieter: float | None = None
     if timeout_fails is not None and inflight_fails is not None:
         # tradermonty #700/#655: refuse bool — True→1 invents Δ lead size.
         timed = _meta_count_or_zero(timeout_fails)
         held = _meta_count_or_zero(inflight_fails)
         if timed > 0 and held > 0:
-            louder = max(timed, held)
-            quieter = min(timed, held)
+            louder = float(max(timed, held))
+            quieter = float(min(timed, held))
     if louder is None:
         # tradermonty #700/#655: refuse bool — True→1pp invents Δ lead size · 1×.
-        hidden = _yahoo_share_pct(hidden_pct)
-        winner = _yahoo_share_pct(winner_pct)
+        hidden = _yahoo_keep_share(hidden_pct)
+        winner = _yahoo_keep_share(winner_pct)
         if hidden is None or winner is None:
             return "", None
         louder = max(hidden, winner)
@@ -1982,19 +1987,20 @@ def yahoo_fail_error_also_vs_delta_lead_size(
 def yahoo_fail_error_also_vs_delta_lead_size_sides(
     size: float | None,
     klass: str,
-    hidden_pct: int | None,
-    winner_pct: int | None,
+    hidden_pct: object,
+    winner_pct: object,
     *,
     timeout_fails: int | None = None,
     inflight_fails: int | None = None,
-) -> tuple[str, int | None, int | None]:
+) -> tuple[str, float | None, float | None]:
     """Both named spend sides once mix Δ lead size already spoke.
 
     ``Δ lead size · 3×`` hid that held is 3 screens and timeout is 1.
-    Rounded percents also hid a 7-to-1 mix as ``88%`` / ``12%`` beside
+    Whole percents also hid a 7-to-1 mix as ``88%`` / ``12%`` beside
     ``7×``. When both screen counts are known and unequal, the sides use
     those counts. Otherwise they use the percents. Speaks only after a
-    positive size and a known class. Louder name first. Returns
+    positive size and a known class. Louder name first. Percent sides keep
+    one decimal so ``2/3`` cannot print whole ``67%``. Returns
     ``(Δ lead size sides · held 7 · timeout 1, louder, quieter)``
     / ``(\"\", None, None)``.
     """
@@ -2026,9 +2032,9 @@ def yahoo_fail_error_also_vs_delta_lead_size_sides(
                 f"Δ lead size sides · {loud_name} {louder}"
                 f" · {quiet_name} {quieter}"
             )
-            return bit, louder, quieter
-    hidden = _yahoo_share_pct(hidden_pct)
-    winner = _yahoo_share_pct(winner_pct)
+            return bit, float(louder), float(quieter)
+    hidden = _yahoo_keep_share(hidden_pct)
+    winner = _yahoo_keep_share(winner_pct)
     if hidden is None or winner is None:
         return "", None, None
     if k == "inflight":
@@ -2044,7 +2050,8 @@ def yahoo_fail_error_also_vs_delta_lead_size_sides(
     else:
         loud_name, quiet_name = winner_name, hidden_name
     bit = (
-        f"Δ lead size sides · {loud_name} {louder}% · {quiet_name} {quieter}%"
+        f"Δ lead size sides · {loud_name} {_yahoo_keep_share_print(louder)}"
+        f" · {quiet_name} {_yahoo_keep_share_print(quieter)}"
     )
     return bit, louder, quieter
 
@@ -2089,14 +2096,14 @@ def yahoo_fail_error_also_vs_delta_lead_size_sides_share(
     sides: str,
     louder: int | None,
     quieter: int | None,
-) -> tuple[str, int | None, int | None]:
+) -> tuple[str, float | None, float | None]:
     """Ownership of the count pair once mix Δ lead size sides Δ spoke.
 
-    ``wide · 6 screens`` on 7 vs 1 is 88/12. The same gap on 20 vs 14 is
-    59/41. Absolute screens ≠ who owns the pair. Percent sides stay silent
-    (they already name %). Quieter percent is the remainder so the two
-    shares sum to 100. Returns
-    ``(Δ lead size sides share · held 88% · timeout 12%, louder%, quieter%)``
+    ``wide · 6 screens`` on 7 vs 1 is 87.5/12.5. The same gap on 20 vs 14
+    is 58.8/41.2. Absolute screens ≠ who owns the pair. Percent sides stay
+    silent (they already name %). Share keeps one decimal so ``2/3``
+    cannot print whole ``67%``. Returns
+    ``(Δ lead size sides share · held 87.5% · timeout 12.5%, louder%, quieter%)``
     / ``(\"\", None, None)``.
     """
     if not str(sides_delta or "").strip():
@@ -2122,37 +2129,44 @@ def yahoo_fail_error_also_vs_delta_lead_size_sides_share(
     loud_name, quiet_name = loud_bits[0], quiet_bits[0]
     if not loud_name.isalpha() or not quiet_name.isalpha():
         return "", None, None
-    loud_pct = int(round(100.0 * loud_n / total))
-    quiet_pct = 100 - loud_pct
+    loud_pct = _yahoo_keep_share_pct(loud_n, total)
+    quiet_pct = _yahoo_keep_share_pct(quiet_n, total)
     bit = (
-        f"Δ lead size sides share · {loud_name} {loud_pct}%"
-        f" · {quiet_name} {quiet_pct}%"
+        f"Δ lead size sides share · {loud_name} {_yahoo_keep_share_print(loud_pct)}"
+        f" · {quiet_name} {_yahoo_keep_share_print(quiet_pct)}"
     )
     return bit, loud_pct, quiet_pct
 
 
 def yahoo_fail_error_also_vs_delta_lead_size_sides_share_delta(
     share: str,
-    louder_pct: int | None,
-    quieter_pct: int | None,
-) -> tuple[str, int | None, str]:
+    louder_pct: object,
+    quieter_pct: object,
+) -> tuple[str, float | None, str]:
     """Ownership spread once mix Δ lead size sides share already spoke.
 
-    ``held 88% · timeout 12%`` and ``timeout 59% · held 41%`` both name
-    sides after the same screen-gap label can fire. Absolute % ≠ how far
-    the pair sits. ``wide`` ≥20pp · ``thin`` <10pp · mid silent (no nest).
-    Louder−quieter is always ≥0 when share spoke. Returns
-    ``(Δ lead size sides share Δ wide|thin · +Npp, pp, severity)``
+    ``held 87.5% · timeout 12.5%`` and ``timeout 58.8% · held 41.2%`` both
+    name sides after the same screen-gap label can fire. Absolute % ≠ how
+    far the pair sits. ``wide`` ≥20pp · ``thin`` <10pp · mid silent (no nest).
+    Louder−quieter is always ≥0 when share spoke. Δ keeps one decimal.
+    Returns ``(Δ lead size sides share Δ wide|thin · +Npp, pp, severity)``
     / ``(\"\", None, \"\")``.
     """
     if not str(share or "").strip():
         return "", None, ""
     # tradermonty #700/#655: refuse bool — True→1pp / False→0pp invents thin · +1pp.
-    loud_pct = _yahoo_share_pct(louder_pct)
-    quiet_pct = _yahoo_share_pct(quieter_pct)
-    if loud_pct is None or quiet_pct is None:
+    loud_pct = _yahoo_keep_share(louder_pct)
+    quiet_pct = _yahoo_keep_share(quieter_pct)
+    if (
+        loud_pct is None
+        or quiet_pct is None
+        or loud_pct < 0
+        or quiet_pct < 0
+        or loud_pct > 100
+        or quiet_pct > 100
+    ):
         return "", None, ""
-    delta = loud_pct - quiet_pct
+    delta = _yahoo_keep_tenth_pp(loud_pct - quiet_pct)
     if delta < 0:
         return "", None, ""
     abs_delta = abs(delta)
@@ -2162,9 +2176,8 @@ def yahoo_fail_error_also_vs_delta_lead_size_sides_share_delta(
         severity = "thin"
     else:
         return "", None, ""
-    sign = f"+{delta}" if delta > 0 else str(delta)
     return (
-        f"Δ lead size sides share Δ {severity} · {sign}pp",
+        f"Δ lead size sides share Δ {severity} · {_yahoo_keep_signed_pp_print(delta)}pp",
         delta,
         severity,
     )
@@ -2212,9 +2225,9 @@ _MIX_STAGE_RES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"^\+timeout\b"), "+timeout"),
     (re.compile(r"^\+held\b"), "+held"),
     (re.compile(r"^\d+ timeout · \d+ held\b"), "counts"),
-    (re.compile(r"^(?:hot|quiet) · \d+%"), "share"),
-    (re.compile(r"^\d+%"), "share"),
-    (re.compile(r"^vs (?:timeout|inflight) · (?:strong · )?\d+%"), "vs"),
+    (re.compile(r"^(?:hot|quiet) · \d+(?:\.\d+)?%"), "share"),
+    (re.compile(r"^\d+(?:\.\d+)?%"), "share"),
+    (re.compile(r"^vs (?:timeout|inflight) · (?:strong · )?\d+(?:\.\d+)?%"), "vs"),
     (re.compile(r"^lean vs Δ\b"), "lean/Δ"),
     (re.compile(r"^(?:align|clash) ·"), "lean"),
     (re.compile(r"^Δ lead size sides share vs gap\b"), "vs gap"),

@@ -303,7 +303,10 @@ def test_yahoo_fail_error_also_share_hidden_side():
     ) == ("quiet · 25%", 25, "quiet")
     assert yahoo_fail_error_also_share(
         "timeout", timeout_fails=2, inflight_fails=1
-    ) == ("33%", 33, "ok")
+    ) == ("33.3%", 33.3, "ok")
+    assert "67%" not in yahoo_fail_error_also_share(
+        "inflight", timeout_fails=1, inflight_fails=2
+    )[0]
     assert yahoo_fail_error_also_share(
         "inflight", timeout_fails=0, inflight_fails=3
     ) == ("", None, "")
@@ -321,7 +324,10 @@ def test_yahoo_fail_error_also_vs_winner_named_share():
     """Hidden % alone hid the named class's ownership of the mix."""
     assert yahoo_fail_error_also_vs_winner(
         "inflight", timeout_fails=1, inflight_fails=2
-    ) == ("vs inflight · 67%", 67, "ok")
+    ) == ("vs inflight · 66.7%", 66.7, "ok")
+    assert "67%" not in yahoo_fail_error_also_vs_winner(
+        "inflight", timeout_fails=1, inflight_fails=2
+    )[0]
     assert yahoo_fail_error_also_vs_winner(
         "timeout", timeout_fails=3, inflight_fails=1
     ) == ("vs timeout · strong · 75%", 75, "strong")
@@ -400,6 +406,12 @@ def test_yahoo_fail_error_also_vs_delta_spread():
     )
     assert yahoo_fail_error_also_vs_delta(55, 45) == ("", None, "")
     assert yahoo_fail_error_also_vs_delta(None, 75) == ("", None, "")
+    # 33.3 − 66.7 → -33.4pp, not whole -34pp.
+    assert yahoo_fail_error_also_vs_delta(33.3, 66.7) == (
+        "Δ wide · -33.4pp",
+        -33.4,
+        "wide",
+    )
 
 
 def test_yahoo_fail_error_also_vs_lean_vs_delta():
@@ -471,13 +483,17 @@ def test_yahoo_fail_error_also_vs_delta_lead_size_ratio():
     assert yahoo_fail_error_also_vs_delta_lead_size(
         "Δ lead · held", None, 75
     ) == ("", None)
-    # 1 and 7 round to 13% and 88% → 6.77×; counts are 7×.
+    # 1 and 7 are 12.5% and 87.5% → 7×; counts are also 7×.
     assert yahoo_fail_error_also_vs_delta_lead_size(
-        "Δ lead · held", 13, 88, timeout_fails=1, inflight_fails=7
+        "Δ lead · held", 12.5, 87.5, timeout_fails=1, inflight_fails=7
     ) == ("Δ lead size · 7×", 7.0)
     assert yahoo_fail_error_also_vs_delta_lead_size(
-        "Δ lead · held", 13, 88, timeout_fails=0, inflight_fails=0
-    ) == ("Δ lead size · 6.77×", 6.77)
+        "Δ lead · held", 12.5, 87.5, timeout_fails=0, inflight_fails=0
+    ) == ("Δ lead size · 7×", 7.0)
+    # 2/3 tenths 66.7 / 33.3 → 2×, not 2.03× from whole 67 / 33.
+    assert yahoo_fail_error_also_vs_delta_lead_size(
+        "Δ lead · held", 33.3, 66.7
+    ) == ("Δ lead size · 2×", 2.0)
     # True→1pp / True→1× must not invent a ownership size speak
     assert yahoo_fail_error_also_vs_delta_lead_size(
         "Δ lead · held", True, True
@@ -495,6 +511,13 @@ def test_yahoo_fail_error_also_vs_delta_lead_size_sides_both_shares():
         "Δ lead size sides · held 75% · timeout 25%",
         75,
         25,
+    )
+    assert yahoo_fail_error_also_vs_delta_lead_size_sides(
+        2.0, "inflight", 33.3, 66.7
+    ) == (
+        "Δ lead size sides · held 66.7% · timeout 33.3%",
+        66.7,
+        33.3,
     )
     assert yahoo_fail_error_also_vs_delta_lead_size_sides(
         7.0,
@@ -596,16 +619,19 @@ def test_yahoo_fail_error_also_vs_delta_lead_size_sides_share_count_pair():
     assert yahoo_fail_error_also_vs_delta_lead_size_sides_share(
         wide, "Δ lead size sides · held 7 · timeout 1", 7, 1
     ) == (
-        "Δ lead size sides share · held 88% · timeout 12%",
-        88,
-        12,
+        "Δ lead size sides share · held 87.5% · timeout 12.5%",
+        87.5,
+        12.5,
     )
+    assert "88%" not in yahoo_fail_error_also_vs_delta_lead_size_sides_share(
+        wide, "Δ lead size sides · held 7 · timeout 1", 7, 1
+    )[0]
     assert yahoo_fail_error_also_vs_delta_lead_size_sides_share(
         wide, "Δ lead size sides · timeout 20 · held 14", 20, 14
     ) == (
-        "Δ lead size sides share · timeout 59% · held 41%",
-        59,
-        41,
+        "Δ lead size sides share · timeout 58.8% · held 41.2%",
+        58.8,
+        41.2,
     )
     assert yahoo_fail_error_also_vs_delta_lead_size_sides_share(
         "Δ lead size sides Δ thin · 1 screen",
@@ -627,17 +653,17 @@ def test_yahoo_fail_error_also_vs_delta_lead_size_sides_share_count_pair():
 
 def test_yahoo_fail_error_also_vs_delta_lead_size_sides_share_delta_spread():
     """Named % alone hid a lopsided pair vs a near-even mix."""
-    wide_share = "Δ lead size sides share · held 88% · timeout 12%"
-    mild_share = "Δ lead size sides share · timeout 59% · held 41%"
+    wide_share = "Δ lead size sides share · held 87.5% · timeout 12.5%"
+    mild_share = "Δ lead size sides share · timeout 58.8% · held 41.2%"
     assert yahoo_fail_error_also_vs_delta_lead_size_sides_share_delta(
-        wide_share, 88, 12
+        wide_share, 87.5, 12.5
     ) == (
-        "Δ lead size sides share Δ wide · +76pp",
-        76,
+        "Δ lead size sides share Δ wide · +75pp",
+        75,
         "wide",
     )
     assert yahoo_fail_error_also_vs_delta_lead_size_sides_share_delta(
-        mild_share, 59, 41
+        mild_share, 58.8, 41.2
     ) == ("", None, "")
     assert yahoo_fail_error_also_vs_delta_lead_size_sides_share_delta(
         "Δ lead size sides share · held 52% · timeout 48%", 52, 48
@@ -663,7 +689,7 @@ def test_yahoo_fail_error_also_vs_delta_lead_size_sides_share_vs_gap():
 
     Wide agreement warns (lopsided outage confirmed). Thin agreement stays calm.
     """
-    share_wide = "Δ lead size sides share Δ wide · +76pp"
+    share_wide = "Δ lead size sides share Δ wide · +75pp"
     share_thin = "Δ lead size sides share Δ thin · +4pp"
     assert yahoo_fail_error_also_vs_delta_lead_size_sides_share_vs_gap(
         share_wide, "wide", "wide"
@@ -711,7 +737,7 @@ def test_yahoo_fail_mix_lean_meta_names_the_open():
         share_vs_gap_warn=False,
         lean_warn=False,
     ) == "quiet"
-    body = "+timeout · 1 timeout · 2 held · 33% · vs inflight · 67%"
+    body = "+timeout · 1 timeout · 2 held · 33.3% · vs inflight · 66.7%"
     assert yahoo_fail_mix_lean_meta(
         share_vs_gap="",
         share_vs_gap_verb="",

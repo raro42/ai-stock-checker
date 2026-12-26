@@ -971,11 +971,12 @@ def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
     assert g["yahoo_fail_error"] == "inflight"
     assert g["yahoo_fail_error_also"] == "+timeout"
     assert g["yahoo_fail_error_also_counts"] == "1 timeout · 2 held"
-    assert g["yahoo_fail_error_also_share"] == "33%"
-    assert g["yahoo_fail_error_also_share_pct"] == 33
+    assert g["yahoo_fail_error_also_share"] == "33.3%"
+    assert g["yahoo_fail_error_also_share_pct"] == 33.3
     assert g["yahoo_fail_error_also_share_severity"] == "ok"
-    assert g["yahoo_fail_error_also_vs"] == "vs inflight · 67%"
-    assert g["yahoo_fail_error_also_vs_pct"] == 67
+    assert g["yahoo_fail_error_also_vs"] == "vs inflight · 66.7%"
+    assert g["yahoo_fail_error_also_vs_pct"] == 66.7
+    assert "67%" not in g["line"]
     assert g["yahoo_fail_error_also_vs_severity"] == "ok"
     assert g["yahoo_fail_error_also_vs_lean"] == ""
     assert g["yahoo_fail_error_also_vs_lean_warn"] is False
@@ -986,14 +987,14 @@ def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
     assert "Yahoo fail · inflight · 0/3 · 2×" in g["line_core"]
     assert "+timeout" not in g["line_core"]
     assert g["mix_lean"] == (
-        "+timeout · 1 timeout · 2 held · 33% · vs inflight · 67%"
+        "+timeout · 1 timeout · 2 held · 33.3% · vs inflight · 66.7%"
     )
     assert g["mix_lean_warn"] is False
     assert g["mix_lean_meta"] == (
         "quiet · 4 folds · +timeout · counts · share · vs"
     )
     assert (
-        "+timeout · 1 timeout · 2 held · 33% · vs inflight · 67%"
+        "+timeout · 1 timeout · 2 held · 33.3% · vs inflight · 66.7%"
     ) in g["line"]
 
     meta = json.loads((tmp_path / "stock_universe.json").read_text(encoding="utf-8"))
@@ -1006,13 +1007,13 @@ def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
     timed = build_universe_discovery_glance(tmp_path, now=now)
     assert timed["yahoo_fail_error"] == "timeout"
     assert timed["yahoo_fail_error_also"] == "+held"
-    assert timed["yahoo_fail_error_also_share"] == "33%"
-    assert timed["yahoo_fail_error_also_vs"] == "vs timeout · 67%"
+    assert timed["yahoo_fail_error_also_share"] == "33.3%"
+    assert timed["yahoo_fail_error_also_vs"] == "vs timeout · 66.7%"
     assert "Yahoo fail · timeout · 0/3 · 2×" in timed["line_core"]
     assert "+held" not in timed["line_core"]
     assert timed["yahoo_fail_error_also_counts"] == "2 timeout · 1 held"
     assert timed["mix_lean"] == (
-        "+held · 2 timeout · 1 held · 33% · vs timeout · 67%"
+        "+held · 2 timeout · 1 held · 33.3% · vs timeout · 66.7%"
     )
     assert timed["yahoo_fail_error_also_vs_lean"] == ""
 
@@ -1054,8 +1055,10 @@ def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
     ) in half["line"]
 
     meta["meta"]["last_yahoo_discovery_error"] = "timeout"
-    meta["meta"]["last_yahoo_timeout_fails"] = 5
-    meta["meta"]["last_yahoo_inflight_fails"] = 6
+    # 5 vs 6 rounds to a 10pp mid gap; tenths keep 9.0pp thin. 4 vs 5 is
+    # 11.2pp and stays mid after the tenth print.
+    meta["meta"]["last_yahoo_timeout_fails"] = 4
+    meta["meta"]["last_yahoo_inflight_fails"] = 5
     (tmp_path / "stock_universe.json").write_text(
         json.dumps(meta), encoding="utf-8"
     )
@@ -1160,8 +1163,8 @@ def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
         json.dumps(meta), encoding="utf-8"
     )
     counted = build_universe_discovery_glance(tmp_path, now=now)
-    assert counted["yahoo_fail_error_also_share_pct"] == 12
-    assert counted["yahoo_fail_error_also_vs_pct"] == 88
+    assert counted["yahoo_fail_error_also_share_pct"] == 12.5
+    assert counted["yahoo_fail_error_also_vs_pct"] == 87.5
     assert counted["yahoo_fail_error_also_vs_delta_lead_size"] == (
         "Δ lead size · 7×"
     )
@@ -1173,15 +1176,17 @@ def test_universe_discovery_glance_yahoo_fail_error_also_mix(tmp_path) -> None:
     )
     assert "Δ lead size sides · held 7 · timeout 1" in counted["mix_lean"]
     assert counted["yahoo_fail_error_also_vs_delta_lead_size_sides_share"] == (
-        "Δ lead size sides share · held 88% · timeout 12%"
+        "Δ lead size sides share · held 87.5% · timeout 12.5%"
     )
-    assert "Δ lead size sides share · held 88% · timeout 12%" in counted["mix_lean"]
+    assert "Δ lead size sides share · held 87.5% · timeout 12.5%" in counted["mix_lean"]
     assert counted["yahoo_fail_error_also_vs_delta_lead_size_sides_share_delta"] == (
-        "Δ lead size sides share Δ wide · +76pp"
+        "Δ lead size sides share Δ wide · +75pp"
     )
     assert (
-        "Δ lead size sides share Δ wide · +76pp" in counted["mix_lean"]
+        "Δ lead size sides share Δ wide · +75pp" in counted["mix_lean"]
     )
+    assert "88%" not in counted["mix_lean"]
+    assert "6.77×" not in counted["mix_lean"]
     assert counted["yahoo_fail_error_also_vs_delta_lead_size_sides_share_vs_gap"] == (
         "Δ lead size sides share vs gap align · wide"
     )

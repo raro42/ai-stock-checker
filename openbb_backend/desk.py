@@ -34821,7 +34821,7 @@ def build_universe_discovery_glance(
         else ""
     )
     fail_error_also_share = ""
-    fail_error_also_share_pct: int | None = None
+    fail_error_also_share_pct: float | None = None
     fail_error_also_share_severity = ""
     if yahoo_failed and fail_error and fail_error_also:
         (
@@ -34834,7 +34834,7 @@ def build_universe_discovery_glance(
             inflight_fails=inflight_fails_n,
         )
     fail_error_also_vs = ""
-    fail_error_also_vs_pct: int | None = None
+    fail_error_also_vs_pct: float | None = None
     fail_error_also_vs_severity = ""
     if yahoo_failed and fail_error and fail_error_also_share:
         (
@@ -34856,7 +34856,7 @@ def build_universe_discovery_glance(
             )
         )
     fail_error_also_vs_delta = ""
-    fail_error_also_vs_delta_pp: int | None = None
+    fail_error_also_vs_delta_pp: float | None = None
     fail_error_also_vs_delta_severity = ""
     if fail_error_also_vs_lean:
         (
@@ -34881,16 +34881,16 @@ def build_universe_discovery_glance(
     fail_error_also_vs_delta_lead_size = ""
     fail_error_also_vs_delta_lead_size_x: float | None = None
     fail_error_also_vs_delta_lead_size_sides = ""
-    fail_error_also_vs_delta_lead_size_louder: int | None = None
-    fail_error_also_vs_delta_lead_size_quieter: int | None = None
+    fail_error_also_vs_delta_lead_size_louder: float | None = None
+    fail_error_also_vs_delta_lead_size_quieter: float | None = None
     fail_error_also_vs_delta_lead_size_sides_delta = ""
     fail_error_also_vs_delta_lead_size_sides_delta_n: int | None = None
     fail_error_also_vs_delta_lead_size_sides_delta_severity = ""
     fail_error_also_vs_delta_lead_size_sides_share = ""
-    fail_error_also_vs_delta_lead_size_sides_share_louder: int | None = None
-    fail_error_also_vs_delta_lead_size_sides_share_quieter: int | None = None
+    fail_error_also_vs_delta_lead_size_sides_share_louder: float | None = None
+    fail_error_also_vs_delta_lead_size_sides_share_quieter: float | None = None
     fail_error_also_vs_delta_lead_size_sides_share_delta = ""
-    fail_error_also_vs_delta_lead_size_sides_share_delta_pp: int | None = None
+    fail_error_also_vs_delta_lead_size_sides_share_delta_pp: float | None = None
     fail_error_also_vs_delta_lead_size_sides_share_delta_severity = ""
     fail_error_also_vs_delta_lead_size_sides_share_vs_gap = ""
     fail_error_also_vs_delta_lead_size_sides_share_vs_gap_verb = ""
@@ -35135,12 +35135,12 @@ def build_universe_discovery_glance(
         # quieter share is above zero, how many times louder owns it (raw
         # screen counts, not rounded percents), then both named sides in
         # the same units (counts when both screens are known; percents
-        # otherwise — 7× must not sit beside 88% / 12%). Count sides also
-        # speak the additive screen gap (1 screen thin · ≥2 wide) so a
+        # otherwise — 7× must not sit beside 87.5% / 12.5%). Count sides
+        # also speak the additive screen gap (1 screen thin · ≥2 wide) so a
         # rounded pp band does not overstate one extra hung screen, then
-        # the count-pair share (7 vs 1 is 88/12; 20 vs 14 with the same
-        # 6-screen gap is 59/41), then the ownership spread (88/12 is
-        # +76pp wide; 59/41 is mid silent), then lean vs Δ (Δ wide|thin
+        # the count-pair share (7 vs 1 is 87.5/12.5; 20 vs 14 with the same
+        # 6-screen gap is 58.8/41.2), then the ownership spread (87.5/12.5
+        # is +75pp wide; 58.8/41.2 is mid silent), then lean vs Δ (Δ wide|thin
         # confirm · mid clash warn), then share vs gap when both
         # severities spoke (same lean align · crossed clash warn). Wide
         # align warns too (both sides confirm a lopsided outage; thin
