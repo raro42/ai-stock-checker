@@ -172,14 +172,14 @@ def test_resolve_stale_speaks_behind_count(tmp_path: Path) -> None:
     res = resolve_opportunities_archive(tmp_path)
     assert res["pin"] == "stale"
     assert res["behind"] == 2
-    assert res["behind_share_pct"] == 67
+    assert res["behind_share_pct"] == 66.7
     assert res["behind_share_severity"] == "hot"
     assert res["pin_side"] == 1
-    assert res["pin_share_pct"] == 33
+    assert res["pin_share_pct"] == 33.3
     assert res["pin_share_severity"] == "thin"
     assert res["behind_vs_pin"] == "align · hot|thin"
     assert res["behind_vs_pin_warn"] is False
-    assert res["behind_vs_pin_delta_pp"] == 34
+    assert res["behind_vs_pin_delta_pp"] == 33.4
     assert res["behind_vs_pin_delta_severity"] == "wide"
     assert res["behind_vs_pin_lean_vs_delta"] == "align · wide"
     # Adverse align · hot|thin + Δ wide (Screener junk vs ok lean/Δ).
@@ -199,8 +199,8 @@ def test_resolve_stale_speaks_behind_count(tmp_path: Path) -> None:
     )
     assert res["pin_lag_share_lean_vs_delta_warn"] is True
     assert res["bit"] == (
-        "latest stale · 2 behind · hot · 67% · vs 1 pin · thin · 33% · "
-        "behind vs pin align · hot|thin · Δ wide · +34pp · "
+        "latest stale · 2 behind · hot · 66.7% · vs 1 pin · thin · 33.3% · "
+        "behind vs pin align · hot|thin · Δ wide · +33.4pp · "
         "lean vs Δ align · wide · lag 31d · stale · "
         "lag/share clash · stale · hot · "
         "lag/share vs lean clash · lag/share clash · lean align · "
@@ -208,11 +208,11 @@ def test_resolve_stale_speaks_behind_count(tmp_path: Path) -> None:
         "lean↔Δ align · healed"
     )
     assert res["bit_core"] == (
-        "latest stale · 2 behind · hot · 67% · vs 1 pin · thin · 33% · "
+        "latest stale · 2 behind · hot · 66.7% · vs 1 pin · thin · 33.3% · "
         "lag 31d · stale · healed"
     )
     assert res["pin_lean"] == (
-        "behind vs pin align · hot|thin · Δ wide · +34pp · "
+        "behind vs pin align · hot|thin · Δ wide · +33.4pp · "
         "lean vs Δ align · wide · lag/share clash · stale · hot · "
         "lag/share vs lean clash · lag/share clash · lean align · "
         "lag/share↔lean vs lean↔Δ clash · lag/share↔lean clash · "
@@ -220,13 +220,15 @@ def test_resolve_stale_speaks_behind_count(tmp_path: Path) -> None:
     )
     assert res["pin_lean_warn"] is True
     assert Path(res["path"]) == newest
+    assert "67%" not in res["bit"]
+    assert "33%" not in res["bit"].replace("33.3%", "")
 
 
 def test_resolve_stale_behind_share_quiet(tmp_path: Path) -> None:
     """Absolute N behind alone hid a sliver lag vs a majority miss."""
     arch = tmp_path / "archive"
     arch.mkdir()
-    # 4 older + pin + 1 newer → behind=1 of 6 → 17% quiet · vs 5 pin strong
+    # 4 older + pin + 1 newer → behind=1 of 6 → 16.7% quiet · vs 5 pin strong
     for i, name in enumerate(
         (
             "opportunities_20260101_120000.json",
@@ -245,14 +247,14 @@ def test_resolve_stale_behind_share_quiet(tmp_path: Path) -> None:
     res = resolve_opportunities_archive(tmp_path)
     assert res["pin"] == "stale"
     assert res["behind"] == 1
-    assert res["behind_share_pct"] == 17
+    assert res["behind_share_pct"] == 16.7
     assert res["behind_share_severity"] == "quiet"
     assert res["pin_side"] == 5
-    assert res["pin_share_pct"] == 83
+    assert res["pin_share_pct"] == 83.3
     assert res["pin_share_severity"] == "strong"
     assert res["behind_vs_pin"] == "align · quiet|strong"
     assert res["behind_vs_pin_warn"] is False
-    assert res["behind_vs_pin_delta_pp"] == -66
+    assert res["behind_vs_pin_delta_pp"] == -66.6
     assert res["behind_vs_pin_delta_severity"] == "wide"
     assert res["behind_vs_pin_lean_vs_delta"] == "align · wide"
     # Favorable quiet|strong stays calm on lean vs Δ even when Δ is wide.
@@ -268,16 +270,16 @@ def test_resolve_stale_behind_share_quiet(tmp_path: Path) -> None:
     assert res["pin_lag_share_lean_vs_delta"] == ""
     assert res["pin_lag_share_lean_vs_delta_warn"] is False
     assert res["bit"] == (
-        "latest stale · 1 behind · quiet · 17% · "
-        "vs 5 pin · strong · 83% · behind vs pin align · quiet|strong · "
-        "Δ wide · -66pp · lean vs Δ align · wide · lag 24h · aging · healed"
+        "latest stale · 1 behind · quiet · 16.7% · "
+        "vs 5 pin · strong · 83.3% · behind vs pin align · quiet|strong · "
+        "Δ wide · -66.6pp · lean vs Δ align · wide · lag 24h · aging · healed"
     )
     assert res["bit_core"] == (
-        "latest stale · 1 behind · quiet · 17% · "
-        "vs 5 pin · strong · 83% · lag 24h · aging · healed"
+        "latest stale · 1 behind · quiet · 16.7% · "
+        "vs 5 pin · strong · 83.3% · lag 24h · aging · healed"
     )
     assert res["pin_lean"] == (
-        "behind vs pin align · quiet|strong · Δ wide · -66pp · "
+        "behind vs pin align · quiet|strong · Δ wide · -66.6pp · "
         "lean vs Δ align · wide"
     )
     assert res["pin_lean_warn"] is False
@@ -400,16 +402,16 @@ def test_scan_freshness_speaks_stale_pin_bit() -> None:
     now = datetime(2026, 10, 25, 12, 0, tzinfo=timezone.utc)
     when = (now - timedelta(minutes=10)).isoformat()
     full_bit = (
-        "latest stale · 2 behind · hot · 67% · "
-        "vs 1 pin · thin · 33% · behind vs pin align · hot|thin · "
-        "Δ wide · +34pp · lean vs Δ align · wide · lag 31d · stale · healed"
+        "latest stale · 2 behind · hot · 66.7% · "
+        "vs 1 pin · thin · 33.3% · behind vs pin align · hot|thin · "
+        "Δ wide · +33.4pp · lean vs Δ align · wide · lag 31d · stale · healed"
     )
     bit_core = (
-        "latest stale · 2 behind · hot · 67% · "
-        "vs 1 pin · thin · 33% · lag 31d · stale · healed"
+        "latest stale · 2 behind · hot · 66.7% · "
+        "vs 1 pin · thin · 33.3% · lag 31d · stale · healed"
     )
     pin_lean = (
-        "behind vs pin align · hot|thin · Δ wide · +34pp · "
+        "behind vs pin align · hot|thin · Δ wide · +33.4pp · "
         "lean vs Δ align · wide"
     )
     g = build_scan_freshness(
@@ -446,7 +448,7 @@ def test_archive_pin_lean_meta_names_spoken_stages() -> None:
         "quiet · 6 folds · damaged · Δ · lean · lead · +2"
     )
     behind = (
-        "behind vs pin align · hot|thin · Δ wide · +34pp · "
+        "behind vs pin align · hot|thin · Δ wide · +33.4pp · "
         "lean vs Δ align · wide · lag/share align · both thin"
     )
     assert archive_pin_lean_meta(behind) == (
@@ -1743,6 +1745,33 @@ def test_resolve_speaks_damaged_vs_ok_thin(tmp_path: Path) -> None:
     assert res["warn"] is True
 
 
+def test_resolve_damaged_share_keeps_tenth(tmp_path: Path) -> None:
+    """2 damaged of 3 cannot print whole 67% beside keep-prior tenths."""
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    pinned = arch / "opportunities_20260101_120000.json"
+    pinned.write_text('{"pin": true}')
+    (arch / "opportunities_latest.json").symlink_to(pinned.name)
+    (arch / "opportunities_20260102_120000.json").write_text("{truncated")
+    (arch / "opportunities_20260103_120000.json").write_text("[]")
+
+    res = resolve_opportunities_archive(tmp_path)
+    assert res["pin"] == "latest"
+    assert res["damaged"] == 2
+    assert res["ok"] == 1
+    assert res["damaged_share_pct"] == 66.7
+    assert res["ok_share_pct"] == 33.3
+    assert res["damaged_vs_ok_lead"] == "damaged"
+    assert res["damaged_vs_ok_lead_pct"] == 66.7
+    assert res["damaged_vs_ok_delta_pp"] == 33.4
+    assert "67%" not in res["bit"]
+    assert "33%" not in res["bit"].replace("33.3%", "")
+    assert "lead damaged · 66.7%" in res["bit"]
+    assert "Δ wide · +33.4pp" in res["pin_lean"]
+    assert "damaged 66.7%" in res["pin_lean"]
+    assert "ok 33.3%" in res["pin_lean"]
+
+
 def test_opportunity_damaged_vs_ok_lead_helpers() -> None:
     """Lead / tied / sole-side silence for damaged vs ok ownership."""
     bit, name, pct = opportunity_damaged_vs_ok_lead(3, 1)
@@ -1761,6 +1790,13 @@ def test_opportunity_damaged_vs_ok_lead_helpers() -> None:
     assert opportunity_damaged_vs_ok_lead(2, 0) == ("", "", None)
     assert opportunity_damaged_vs_ok_sample_gap(2, 0) == ""
     assert opportunity_damaged_vs_ok_lead(0, 0) == ("", "", None)
+
+    # 2/3 keep a tenth so counts cannot print whole 67%.
+    bit, name, pct = opportunity_damaged_vs_ok_lead(2, 1)
+    assert bit == "lead damaged · 66.7%"
+    assert name == "damaged"
+    assert pct == 66.7
+    assert "67%" not in bit
 
 
 def test_opportunity_damaged_vs_ok_bool_refuse() -> None:

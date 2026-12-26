@@ -92,13 +92,6 @@ def _keep_signed_pp_print(delta: float) -> str:
     return shown
 
 
-def _archive_delta_pp(value: object) -> int | None:
-    """Signed Δ pp, else None — never ``int(True)→1`` inventing a slot lead."""
-    if value is None or not _finite_signed(value):
-        return None
-    return int(value)  # type: ignore[arg-type]
-
-
 def opportunity_results_have_content(results: object) -> bool:
     """True when any scan sleeve has at least one object row.
 
@@ -594,7 +587,7 @@ def damaged_opportunity_publish_count(archive_dir: Path) -> int:
 def opportunity_damaged_vs_ok_lead(
     damaged: int,
     ok: int,
-) -> tuple[str, str, int | None]:
+) -> tuple[str, str, float | None]:
     """Strict lead among damaged vs ok publish counts (display only).
 
     Absolute ``N damaged`` beside ``vs M ok`` hid which slot type owns the
@@ -603,7 +596,8 @@ def opportunity_damaged_vs_ok_lead(
     lead → ``lead damaged · N%`` / ``lead ok · N%``; ties / sole-side →
     silent (use ``opportunity_damaged_vs_ok_sample_gap`` for tied).
     tradermonty #700/#655 + portfolio AI + xang1234: refuse bool —
-    ``int(True)→1`` cannot invent archive leads.
+    ``int(True)→1`` cannot invent archive leads. Share keeps one decimal so
+    ``2/3`` cannot print whole ``67%``.
     """
     n_dmg = _archive_count(damaged)
     n_ok = _archive_count(ok)
@@ -616,8 +610,8 @@ def opportunity_damaged_vs_ok_lead(
         name, n = "damaged", n_dmg
     else:
         name, n = "ok", n_ok
-    share = int(round(100.0 * n / total))
-    return f"lead {name} · {share}%", name, share
+    share = _keep_share_pct(n, total)
+    return f"lead {name} · {_keep_share_print(share)}", name, share
 
 
 def opportunity_damaged_vs_ok_sample_gap(damaged: int, ok: int) -> str:
@@ -682,7 +676,7 @@ def opportunity_damaged_vs_ok_delta(
     lean_bit: str = "",
     wide_pp: float = 20.0,
     thin_pp: float = 10.0,
-) -> tuple[int | None, str, str, bool]:
+) -> tuple[float | None, str, str, bool]:
     """Share Δ after damaged vs ok lean (display only).
 
     Lean alone hid how far ``damaged% − ok%`` sits (Screener junk vs ok
@@ -705,7 +699,7 @@ def opportunity_damaged_vs_ok_delta(
     ok = _archive_share(ok_share_pct)
     if dmg is None or ok is None:
         return None, "", "", False
-    raw = int(round(dmg - ok))
+    raw = _keep_tenth_pp(dmg - ok)
     abs_delta = abs(raw)
     delta_sev = ""
     if abs_delta >= wide_pp:
@@ -722,7 +716,7 @@ def opportunity_damaged_vs_ok_delta(
 
 
 def opportunity_damaged_vs_ok_delta_lead(
-    delta_pp: int | None,
+    delta_pp: object,
     delta_severity: str,
     *,
     lean_vs_delta: str = "",
@@ -734,14 +728,16 @@ def opportunity_damaged_vs_ok_delta_lead(
     clash / 0pp stay silent. Signed pp alone hid which archive slot type
     owns the spread (Screener unique vs dup / Yahoo mix / Window A sleeve
     Δ lead + portfolio AI speak-both-sides). Returns ``damaged|ok`` / ``\"\"``.
-    Refuse bool — ``int(True)→1`` cannot invent ``Δ lead · damaged``.
+    Refuse bool — ``True→1pp`` cannot invent ``Δ lead · damaged``.
     """
     if not str(lean_vs_delta or "").startswith("align ·"):
         return ""
     if str(delta_severity or "").strip().casefold() not in {"wide", "thin"}:
         return ""
-    pp = _archive_delta_pp(delta_pp)
-    if pp is None or pp == 0:
+    if isinstance(delta_pp, bool) or not _finite_signed(delta_pp):
+        return ""
+    pp = float(delta_pp)  # type: ignore[arg-type]
+    if pp == 0:
         return ""
     return "damaged" if pp > 0 else "ok"
 

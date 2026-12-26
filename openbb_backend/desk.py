@@ -1445,6 +1445,8 @@ def _opportunity_damaged_vs_ok_strip(
     """
     from stock_checker.opportunity_archive import (
         _archive_count,
+        _keep_share_print,
+        _keep_signed_pp_print,
         opportunity_damaged_vs_ok_delta,
         opportunity_damaged_vs_ok_delta_lead,
         opportunity_damaged_vs_ok_delta_lead_size,
@@ -1459,12 +1461,22 @@ def _opportunity_damaged_vs_ok_strip(
     sev = str(out.get("damaged_share_severity") or "")
     pct = out.get("damaged_share_pct")
     sev_bit = f" · {sev}" if sev else ""
-    pct_bit = f" · {pct}%" if pct is not None else ""
+    pct_print = (
+        _keep_share_print(float(pct))
+        if pct is not None and not isinstance(pct, bool)
+        else ""
+    )
+    pct_bit = f" · {pct_print}" if pct_print else ""
     ok_n = _archive_count(out.get("ok"))
     ok_sev = str(out.get("ok_share_severity") or "")
     ok_pct = out.get("ok_share_pct")
     ok_sev_bit = f" · {ok_sev}" if ok_sev else ""
-    ok_pct_bit = f" · {ok_pct}%" if ok_pct is not None else ""
+    ok_print = (
+        _keep_share_print(float(ok_pct))
+        if ok_pct is not None and not isinstance(ok_pct, bool)
+        else ""
+    )
+    ok_pct_bit = f" · {ok_print}" if ok_print else ""
     ok_bit = f" · vs {ok_n} ok{ok_sev_bit}{ok_pct_bit}"
     lead_bit, lead_name, lead_pct = opportunity_damaged_vs_ok_lead(
         n_damaged, ok_n
@@ -1517,8 +1529,9 @@ def _opportunity_damaged_vs_ok_strip(
     out["damaged_vs_ok_delta_lead_size_quieter_pct"] = quieter_pct
     pin_parts = [lean_bit]
     if delta_sev and delta_pp is not None:
-        sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
-        pin_parts.append(f"Δ {delta_sev} · {sign}pp")
+        pin_parts.append(
+            f"Δ {delta_sev} · {_keep_signed_pp_print(float(delta_pp))}pp"
+        )
     if lean_vs_delta:
         pin_parts.append(f"lean vs Δ {lean_vs_delta}")
     if delta_lead:
@@ -1534,9 +1547,9 @@ def _opportunity_damaged_vs_ok_strip(
         pin_parts.append(
             "Δ lead size sides · "
             f"{delta_lead} "
-            f"{louder_pct:g}% · "
+            f"{_keep_share_print(float(louder_pct))} · "
             f"{d_other} "
-            f"{quieter_pct:g}%"
+            f"{_keep_share_print(float(quieter_pct))}"
         )
     pin_lean = " · ".join(pin_parts)
     return bit_core, pin_lean, bool(lean_warn or lean_vs_delta_warn)
@@ -1603,8 +1616,10 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
     — not an entry gate.
     """
     from stock_checker.opportunity_archive import (
+        _keep_share_pct,
         _keep_share_print,
         _keep_signed_pp_print,
+        _keep_tenth_pp,
         damaged_opportunity_publish_count,
         newest_usable_opportunity_publish,
         opportunity_archive_content_total,
@@ -1725,14 +1740,14 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
     out["ok"] = n_usable
     n_slots = n_usable + n_damaged
     if n_damaged > 0 and n_slots > 0:
-        dmg_share = int(round(100.0 * n_damaged / n_slots))
+        dmg_share = _keep_share_pct(n_damaged, n_slots)
         out["damaged_share_pct"] = dmg_share
         if dmg_share >= ARCHIVE_PIN_BEHIND_SHARE_HOT:
             out["damaged_share_severity"] = "hot"
         elif dmg_share <= ARCHIVE_PIN_BEHIND_SHARE_QUIET:
             out["damaged_share_severity"] = "quiet"
         # Junk% alone hid usable Total (Screener junk vs ok / claim-drop vs kept).
-        ok_share = int(round(100.0 * n_usable / n_slots))
+        ok_share = _keep_share_pct(n_usable, n_slots)
         out["ok_share_pct"] = ok_share
         if ok_share >= ARCHIVE_PIN_PIN_SHARE_STRONG:
             out["ok_share_severity"] = "strong"
@@ -1893,10 +1908,10 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
                     break
                 behind += 1
             total = len(meter_candidates)
-            share_pct = int(round(100.0 * behind / total)) if total else 0
+            share_pct = _keep_share_pct(behind, total) if total else 0.0
             pin_side = max(0, total - behind)
             pin_share_pct = (
-                int(round(100.0 * pin_side / total)) if total else 0
+                _keep_share_pct(pin_side, total) if total else 0.0
             )
             if share_pct >= ARCHIVE_PIN_BEHIND_SHARE_HOT:
                 sev = "hot"
@@ -1935,12 +1950,12 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
             # unique share Δ + Window A sleeve parity). Mid band silent
             # on Δ bit → lean vs Δ clash · lean · Δ mid. Adverse
             # align · hot|thin + Δ wide warns; quiet|strong stays calm.
-            delta_pp: int | None = None
+            delta_pp: float | None = None
             delta_sev = ""
             lean_vs_delta = ""
             lean_vs_delta_warn = False
             if behind_vs_pin:
-                raw_delta = share_pct - pin_share_pct
+                raw_delta = _keep_tenth_pp(share_pct - pin_share_pct)
                 abs_delta = abs(raw_delta)
                 if abs_delta >= ARCHIVE_PIN_BEHIND_VS_PIN_DELTA_WIDE_PP:
                     delta_pp = raw_delta
@@ -2074,8 +2089,9 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
             )
             delta_bit = ""
             if delta_sev and delta_pp is not None:
-                sign = f"+{delta_pp}" if delta_pp > 0 else f"{delta_pp}"
-                delta_bit = f"Δ {delta_sev} · {sign}pp"
+                delta_bit = (
+                    f"Δ {delta_sev} · {_keep_signed_pp_print(delta_pp)}pp"
+                )
             lean_vs_delta_bit = (
                 f"lean vs Δ {lean_vs_delta}" if lean_vs_delta else ""
             )
@@ -2115,8 +2131,10 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
             )
             # Strip: counts + pin→newest lag + fallback/healed (MonsterDeveloper).
             bit_core = (
-                f"latest stale · {behind} behind{sev_bit} · {share_pct}% · "
-                f"vs {pin_side} pin{pin_sev_bit} · {pin_share_pct}%"
+                f"latest stale · {behind} behind{sev_bit} · "
+                f"{_keep_share_print(share_pct)} · "
+                f"vs {pin_side} pin{pin_sev_bit} · "
+                f"{_keep_share_print(pin_share_pct)}"
                 f"{lag_bit} · fallback"
             )
             # Full bit keeps historical order: counts · lean/Δ · lag ·
@@ -2139,8 +2157,10 @@ def resolve_opportunities_archive(data_dir: Path | str) -> dict[str, Any]:
             out["pin_lean"] = pin_lean
             out["pin_lean_warn"] = pin_lean_warn
             out["bit"] = (
-                f"latest stale · {behind} behind{sev_bit} · {share_pct}% · "
-                f"vs {pin_side} pin{pin_sev_bit} · {pin_share_pct}%"
+                f"latest stale · {behind} behind{sev_bit} · "
+                f"{_keep_share_print(share_pct)} · "
+                f"vs {pin_side} pin{pin_sev_bit} · "
+                f"{_keep_share_print(pin_share_pct)}"
                 f"{lean_prefix}{lag_bit}{lag_rel} · fallback"
             )
             return _heal_archive_pin_after_fallback(out, arch)
