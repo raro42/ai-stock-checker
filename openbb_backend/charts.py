@@ -3536,6 +3536,28 @@ def from_buy_unrealized_eur(row: object) -> float | None:
     )
 
 
+def from_buy_unrealized_pct(row: object) -> float | None:
+    """Unrounded since-buy % matching Book holdings chips.
+
+    Chart ``change_pct`` rounds to two decimals, so live ETH ``3.249``
+    stored ``3.25``. A one-decimal Charts print of that rounded figure
+    would stamp ``+3.3%`` beside Book ``+3.2%``. Cost-shadow / bool/gap
+    stays None. Not a gate.
+    """
+    from stock_checker.portfolio import fill_price_ok
+
+    if not isinstance(row, dict):
+        return None
+    last = row.get("last")
+    buy = row.get("buy_price")
+    if not fill_price_ok(last) or not fill_price_ok(buy):
+        return None
+    buy_f = float(buy)  # type: ignore[arg-type]
+    if buy_f <= 0.0:
+        return None
+    return ((float(last) - buy_f) / buy_f) * 100.0  # type: ignore[arg-type]
+
+
 def from_buy_move_sort_key(
     row: object,
 ) -> tuple[int, float, float]:
@@ -3606,6 +3628,8 @@ def build_from_buy_panels(
     # mark-coverage / open-slot peers).
     symbols = _usable_open_symbols(portfolio)[:sym_cap]
     names = resolve_symbol_names(symbols, shared, live=False)
+    from openbb_backend.desk import holdings_unrealized_move_bit
+
     panels: list[dict[str, Any]] = []
 
     for sym in symbols:
@@ -3730,6 +3754,9 @@ def build_from_buy_panels(
         }
         # Signed € when marked — sort authority (count≠€); cost-shadow None.
         panel["unrealized"] = from_buy_unrealized_eur(panel)
+        # Book chip % is unrounded last/buy, not two-decimal change_pct.
+        panel["unrealized_pct"] = from_buy_unrealized_pct(panel)
+        panel["unrealized_move"] = holdings_unrealized_move_bit(panel)
         panels.append(panel)
     # Largest |€| first; % fallback; cost-shadow / bool last (stuck €-worst
     # peer). Bare abs(change_pct) hid fat mild sleeves past the panel cap.

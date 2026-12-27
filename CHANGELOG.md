@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Charts from-buy legends, spark titles, and vs-buy tips speak the Book lot print (`ETH-USD €220.56 · +3.2%`). Book already printed `€220.56 · +3.2%` while Charts stamped `+€220.56 · +3.25%` from two-decimal `change_pct`. The chip uses unrounded last/buy so rounded `3.25` cannot become `+3.3%`. Cost-shadow stays `n/a`. Relative-price window percents stay two decimals. Not a buy gate.
 - Book Recent fills and closed-round scores keep rec / scan-report one decimal (`score 26.3`). Rec cards already named `score 12.7` and the scan report already printed `12.7` while Book still rounded ledger `26.3` / `12.5` to whole `score 26` / `score 12`. A bool score stays hidden. Not a buy gate.
 - Ideas and Screener ATR stop euros keep scan-last thousands (`stop atr €1,518.02` / `stop atr €47,277.76`). Crypto-leader lasts already printed `€1,594.50` / `€49,845.79` while stop notes still printed ungrouped `€1518.02` / `€47277.76`. Older archives rewrite on display. Not a buy gate.
 - Overview Top holdings last and unmarked cost keep Book thousands separators (`last €1,579.50`). Book already printed `€1,579.50` and crypto-leader chips already printed `€1,579.50` while Overview still printed live ETH `last €1579.50`. A sub-€1 last still keeps extra decimals. Not a buy gate.

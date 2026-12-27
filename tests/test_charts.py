@@ -4727,6 +4727,75 @@ def test_unrealized_curve_mixed_shadow_excludes_unmarked(
     assert abs(float(last["unrealized"]) - 100.0) < 1e-6
 
 
+def test_from_buy_panel_speaks_book_lot_print_not_rounded_change_pct(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Book already prints ``+3.2%``; two-decimal ``3.25`` cannot become ``+3.3%``."""
+    from openbb_backend.charts import build_from_buy_panels
+    from openbb_backend.desk import holdings_unrealized_move_bit
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 80000,
+                "holdings": {"ETH-USD": 4.390240103157186},
+                "avg_buy_price": {"ETH-USD": 1546.25},
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-12-19 01:15:20",
+                "type": "BUY",
+                "symbol": "ETH-USD",
+                "quantity": 4.390240103157186,
+                "price": 1546.25,
+                "commission": 16.97,
+                "cash_remaining": 80000,
+            }
+        )
+        + "\n"
+    )
+    (tmp_path / "entry_times.json").write_text(json.dumps({"ETH-USD": 1766106920}))
+    (tmp_path / "archive").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "crypto_leaders": [
+                    {"symbol": "ETH-USD", "price": 1596.49, "score": 12.4}
+                ]
+            }
+        )
+    )
+    cache = tmp_path / "chart_bars"
+    cache.mkdir()
+    (cache / "ETH-USD.json").write_text(
+        json.dumps(
+            {
+                "symbol": "ETH-USD",
+                "fetched_at": 9e12,
+                "points": [
+                    {"t": "2026-12-19T00:00:00Z", "close": 1546.25},
+                    {"t": "2026-12-22T00:00:00Z", "close": 1570.0},
+                ],
+            }
+        )
+    )
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    panels = build_from_buy_panels(tmp_path, live=False)
+    eth = next(p for p in panels if p["symbol"] == "ETH-USD")
+    assert eth["change_pct"] == 3.25
+    assert eth["unrealized"] == 220.56
+    assert round(float(eth["unrealized_pct"]), 3) == 3.249
+    bit = holdings_unrealized_move_bit(eth)
+    assert bit == "€220.56 · +3.2%"
+    assert eth["unrealized_move"] == bit
+    assert "+3.25%" not in eth["unrealized_move"]
+    assert "+3.3%" not in eth["unrealized_move"]
+
+
 def test_from_buy_panel_offline(tmp_path: Path, monkeypatch):
     from openbb_backend.charts import build_from_buy_panels
 
@@ -4756,6 +4825,7 @@ def test_from_buy_panel_offline(tmp_path: Path, monkeypatch):
     assert aapl["buy_price"] == 100
     assert aapl["points"][0]["rebased"] == 100
     assert aapl["change_pct"] == 10.0
+    assert aapl["unrealized_move"] == "€100 · +10.0%"
     assert aapl["first_t"]
     assert aapl["last_t"]
     assert "span_hours" in aapl
@@ -4787,6 +4857,9 @@ def test_from_buy_panel_refuses_cost_shadow_change_pct(
     assert len(aapl["points"]) >= 1
     assert aapl["change_pct"] is None
     assert aapl["last"] is None
+    assert aapl["unrealized"] is None
+    assert aapl["unrealized_pct"] is None
+    assert aapl["unrealized_move"] == "n/a"
 
 
 def test_from_buy_panel_sort_refuses_bool_and_cost_shadow() -> None:
@@ -4963,13 +5036,18 @@ def test_charts_js_from_buy_move_label_speaks_euro() -> None:
         / "charts.js"
     ).read_text()
     assert "function fromBuyMoveLabel(panel)" in src
-    assert "euroLabel(eur) + \" · \" + pct" in src
+    assert "function lotPctLabel(value)" in src
+    assert "function bookLotEuroLabel(value)" in src
+    assert "panel.unrealized_move" in src
+    assert "bookLotEuroLabel(eur) + \" · \" + pct" in src
     assert "fromBuyMoveLabel(p)" in src
     assert "fromBuyMoveLabel(panel)" in src
     assert "The now tip marks the latest scan last." in src
     # Must not leave legend / spark titles on bare pctLabel alone for from-buy.
     assert 'label.textContent = p.symbol + " " + pctLabel(p.change_pct)' not in src
     assert "pctLabel(panel.change_pct) +\n          \" vs avg cost (100)\"" not in src
+    assert "euroLabel(eur) + \" · \" + pct" not in src
+    assert 'pctLabel(tipPct) +\n            " vs buy"' not in src
 
 
 def test_from_buy_panel_scan_mark_still_computes_change_pct(

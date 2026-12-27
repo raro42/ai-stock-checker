@@ -715,12 +715,12 @@
     }
     var eur = coerceEuro(row && row.unrealized);
     if (eur == null) {
-      var pctOnly = pctLabel(row && row.unrealized_pct);
+      var pctOnly = lotPctLabel(row && row.unrealized_pct);
       return pctOnly === "n/a" ? "n/a" : pctOnly;
     }
-    var pct = pctLabel(row && row.unrealized_pct);
-    if (pct === "n/a") return euroLabel(eur);
-    return euroLabel(eur) + " · " + pct;
+    var pct = lotPctLabel(row && row.unrealized_pct);
+    if (pct === "n/a") return bookLotEuroLabel(eur);
+    return bookLotEuroLabel(eur) + " · " + pct;
   }
 
   function pctLabel(value) {
@@ -731,14 +731,44 @@
     return (n >= 0 ? "+" : "") + n.toFixed(2) + "%";
   }
 
+  function lotPctLabel(value) {
+    // Book holdings chips keep one decimal (``+3.2%``). Two-decimal
+    // pctLabel stamped live ETH ``+3.25%`` beside Book ``+3.2%``. Extra
+    // digits stay when one decimal would print ``0.0`` on a nonzero move.
+    if (value == null || value === "") return "n/a";
+    var n = +value;
+    if (!isFinite(n)) return "n/a";
+    var mag = Math.abs(n);
+    var digits = 1;
+    while (digits < 4 && mag !== 0 && Number(mag.toFixed(digits)) === 0) {
+      digits += 1;
+    }
+    return (n >= 0 ? "+" : "") + n.toFixed(digits) + "%";
+  }
+
+  function bookLotEuroLabel(value) {
+    // Book chips: ``€220.56`` / ``€-222.66``. euroLabel's ``+€`` hid that print.
+    var eur = coerceEuro(value);
+    if (eur == null) return "n/a";
+    var unsigned = fmtChartUnsignedEuro(Math.abs(eur));
+    if (eur < 0) return "€-" + unsigned.slice(1);
+    return unsigned;
+  }
+
   function fromBuyMoveLabel(panel) {
-    // portfolio AI count≠€ after from-buy €-magnitude sort: % alone hid a fat
-    // mild sleeve behind a tiny deep % on the Charts legend / hold sparks.
-    // Relative-price panels (no unrealized) stay % only. Cost-shadow /
-    // bool/gap € refuse invent via coerceEuro → null.
+    // Prefer the Book chip bit so Charts cannot stamp ``+€220.56 · +3.25%``
+    // beside Book ``€220.56 · +3.2%``. Relative-price panels (no unrealized)
+    // stay % only. Cost-shadow / bool/gap refuse invent via coerceEuro null.
+    if (panel && panel.unrealized_move != null && panel.unrealized_move !== "") {
+      return String(panel.unrealized_move);
+    }
     var eur = coerceEuro(panel && panel.unrealized);
-    var pct = pctLabel(panel && panel.change_pct);
-    if (eur != null) return euroLabel(eur) + " · " + pct;
+    var pctSrc =
+      panel && panel.unrealized_pct != null
+        ? panel.unrealized_pct
+        : panel && panel.change_pct;
+    var pct = lotPctLabel(pctSrc);
+    if (eur != null) return bookLotEuroLabel(eur) + " · " + pct;
     return pct;
   }
 
@@ -1350,7 +1380,13 @@
           .attr("fill", stroke)
           .attr("font-size", 10)
           .attr("font-family", "ui-monospace, SFMono-Regular, Menlo, monospace")
-          .text(pctLabel(panel.change_pct));
+          .text(
+            lotPctLabel(
+              panel.unrealized_pct != null
+                ? panel.unrealized_pct
+                : panel.change_pct
+            )
+          );
 
         // Time axis: start / end
         var tickFmt = timeTickFormat([t0, t1]);
@@ -1427,7 +1463,7 @@
             " · " +
             tipMoney +
             " · " +
-            pctLabel(tipPct) +
+            lotPctLabel(tipPct) +
             " vs buy";
         });
         overlay.on("mouseleave", function () {
