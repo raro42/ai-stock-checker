@@ -4847,6 +4847,28 @@ def test_from_buy_panel_sort_euro_before_pct() -> None:
     assert invent_pct[1]["symbol"] == "PCTONLY"
 
 
+def test_charts_js_equity_hover_cash_keeps_cents() -> None:
+    """Hover cash/invested must not round Overview cents to whole euros.
+
+    Live now tip stores cash 61078.71 while ,.0f printed cash €61,079.
+    Exact whole euros stay compact. Axis ticks keep leftover cents too.
+    """
+    src = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text()
+    assert "function fmtChartUnsignedEuro(value)" in src
+    assert "function fmtChartAxisEuro(value)" in src
+    assert "fmtChartUnsignedEuro(d.cash)" in src
+    assert "fmtChartUnsignedEuro(d.invested)" in src
+    assert 'd3.format(",.0f")(d.cash)' not in src
+    assert 'd3.format(",.0f")(d.invested)' not in src
+    assert ".tickFormat(fmtChartAxisEuro)" in src
+    assert 'return "€" + d3.format(",.0f")(v);' not in src
+
+
 def test_charts_js_from_buy_move_label_speaks_euro() -> None:
     """Legend / hold-spark must speak €·% after €-magnitude sort (count≠€).
 

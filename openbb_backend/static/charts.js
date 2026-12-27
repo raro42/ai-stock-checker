@@ -196,9 +196,7 @@
         d3
           .axisLeft(y)
           .ticks(5)
-          .tickFormat(function (v) {
-            return "€" + d3.format(",.0f")(v);
-          })
+          .tickFormat(fmtChartAxisEuro)
           .tickSizeOuter(0)
       );
 
@@ -246,10 +244,10 @@
       var extra = "";
       if (d.cash != null && d.invested != null) {
         extra =
-          "<span class='chart-tip-val'>cash €" +
-          d3.format(",.0f")(d.cash) +
-          " · invested €" +
-          d3.format(",.0f")(d.invested) +
+          "<span class='chart-tip-val'>cash " +
+          fmtChartUnsignedEuro(d.cash) +
+          " · invested " +
+          fmtChartUnsignedEuro(d.invested) +
           "</span>";
       }
       return (
@@ -315,6 +313,31 @@
     var n = +value;
     if (!isFinite(n)) return "n/a";
     return (n >= 0 ? "+" : "") + "€" + d3.format(",.2f")(n);
+  }
+
+  /** Unsigned chart euros matching Overview cash: leftover cents stay. */
+  function fmtChartUnsignedEuro(value) {
+    var n = +value;
+    if (!isFinite(n)) return "n/a";
+    var valueAbs = Math.abs(n);
+    var cents = Math.round(valueAbs * 100) / 100;
+    // Sub-cent leftovers keep extra digits so €0.004 cannot look spent.
+    if (cents === 0 && valueAbs > 0) {
+      var body = valueAbs.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+      return "€" + body;
+    }
+    if (Math.abs(cents - Math.round(cents)) > 1e-9) {
+      return "€" + d3.format(",.2f")(cents);
+    }
+    return "€" + d3.format(",.0f")(Math.round(cents));
+  }
+
+  function fmtChartAxisEuro(value) {
+    var n = +value;
+    if (!isFinite(n)) return "";
+    var unsigned = fmtChartUnsignedEuro(Math.abs(n));
+    if (n < 0) return "€-" + unsigned.slice(1);
+    return unsigned;
   }
 
   function coerceEuro(raw) {
@@ -412,9 +435,7 @@
         d3
           .axisLeft(y)
           .ticks(5)
-          .tickFormat(function (v) {
-            return "€" + d3.format(",.0f")(v);
-          })
+          .tickFormat(fmtChartAxisEuro)
           .tickSizeOuter(0)
       );
 
