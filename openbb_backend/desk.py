@@ -31043,7 +31043,9 @@ def build_scan_log_stuck_capital_glance(
             continue
         buy = float(avg)  # type: ignore[arg-type]
         held_qty = float(qty)  # type: ignore[arg-type]
-        unreal = held_qty * (mark - buy)
+        from stock_checker.risk_halts import displayed_lot_unrealized
+
+        unreal = displayed_lot_unrealized(held_qty * mark, held_qty * buy)
         pct = ((mark - buy) / buy) * 100.0
         if pct >= 0.0:
             continue
@@ -31732,7 +31734,12 @@ def _scan_log_learn_holdings(book: Mapping[str, Any]) -> list[dict[str, Any]]:
             and _finite_signed(avg)
             and float(avg) > 0.0  # type: ignore[arg-type]
         ):
-            hold["unrealized"] = float(qty) * (px - float(avg))  # type: ignore[arg-type]
+            from stock_checker.risk_halts import displayed_lot_unrealized
+
+            hold["unrealized"] = displayed_lot_unrealized(
+                float(qty) * px,  # type: ignore[arg-type]
+                float(qty) * float(avg),  # type: ignore[arg-type]
+            )
         out.append(hold)
     return out
 
@@ -54286,8 +54293,10 @@ def load_desk_snapshot(
         unreal: float | None
         unreal_pct: float | None
         if marked:
-            unreal = mv - basis
-            unreal_pct = (unreal / basis) * 100 if basis else None
+            from stock_checker.risk_halts import displayed_lot_unrealized
+
+            unreal = displayed_lot_unrealized(mv, basis)
+            unreal_pct = ((mv - basis) / basis) * 100 if basis else None
         else:
             unreal = None
             unreal_pct = None

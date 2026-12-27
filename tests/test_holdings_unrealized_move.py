@@ -125,6 +125,37 @@ def test_snapshot_holdings_preformat_move_bit(tmp_path: Path) -> None:
     assert row["unrealized_move"] == "€100 · +10.0%"
 
 
+def test_snapshot_lot_chip_matches_displayed_mv_minus_cost(tmp_path: Path) -> None:
+    """Chip P&L must equal displayed MV minus displayed cost.
+
+    Live SPY stored unrounded ``190.8845`` which printed ``€190.88`` beside
+    market value ``€8,496.60``. Displayed cost ``€8,305.71`` differs by
+    ``€190.89``, which Overview Unrealized and ``/portfolio_table`` already add.
+    """
+    _write_book(
+        tmp_path,
+        {
+            "cash": 50_000,
+            "initial_cash": 100_000,
+            "holdings": {"SPY": 11.478322717196512},
+            "avg_buy_price": {"SPY": 723.6},
+            "total_fees_paid": 0,
+        },
+        opportunities={
+            "listed_funds": [
+                {"symbol": "SPY", "price": 740.23, "score": 40},
+            ],
+        },
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    row = snap["holdings"][0]
+    assert round(float(row["market_value"]), 2) == 8496.60
+    assert round(float(row["cost_basis"]), 2) == 8305.71
+    assert row["unrealized"] == 190.89
+    assert row["unrealized_move"] == "€190.89 · +2.3%"
+    assert snap["unrealized_total"] == 190.89
+
+
 def test_snapshot_cost_shadow_move_bit_na(tmp_path: Path) -> None:
     _write_book(
         tmp_path,

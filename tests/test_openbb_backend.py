@@ -986,6 +986,43 @@ def test_portfolio_table_last_mv_uses_scan_marks_not_cost(
     assert rows[0]["symbol"] == "AAPL"
 
 
+def test_portfolio_table_unrealized_matches_displayed_mv_minus_cost(
+    tmp_path: Path, monkeypatch
+):
+    """Table P&L must equal displayed MV minus displayed cost (Book chip peer)."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    data = tmp_path / "spy"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100_000,
+                "cash": 50_000,
+                "holdings": {"SPY": 11.478322717196512},
+                "avg_buy_price": {"SPY": 723.6},
+                "total_fees_paid": 0,
+                "last_updated": "2026-12-22T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {"listed_funds": [{"symbol": "SPY", "price": 740.23, "score": 40}]}
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    rows = backend.portfolio_table()
+    spy = next(r for r in rows if r.get("symbol") == "SPY")
+    assert spy["market_value"] == 8496.60
+    assert spy["cost_basis"] == 8305.71
+    assert spy["unrealized"] == 190.89
+    snap = load_desk_snapshot(data, live_marks=False)
+    assert snap["holdings"][0]["unrealized"] == spy["unrealized"]
+    assert snap["holdings"][0]["unrealized_move"].startswith("€190.89")
+
+
 def test_portfolio_table_scan_mark_refuses_bool_price(
     tmp_path: Path, monkeypatch
 ):

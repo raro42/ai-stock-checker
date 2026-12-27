@@ -4824,6 +4824,14 @@ def test_from_buy_panel_sort_euro_before_pct() -> None:
     assert rows[0]["unrealized"] == -15.0
     assert rows[2]["unrealized"] == -2400.0
     assert rows[3]["unrealized"] == -400.0
+    spy = from_buy_unrealized_eur(
+        {
+            "quantity": 11.478322717196512,
+            "buy_price": 723.6,
+            "last": 740.23,
+        }
+    )
+    assert spy == 190.89
     assert rows[1]["unrealized"] is None
     assert rows[4]["unrealized"] is None
     assert rows[5]["unrealized"] is None

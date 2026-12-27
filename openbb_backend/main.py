@@ -2141,6 +2141,8 @@ def portfolio_table(
     if not isinstance(avg, dict):
         avg = {}
     marks = _widget_scan_marks()
+    from stock_checker.risk_halts import displayed_lot_unrealized
+
     rows = []
     for symbol, qty in holdings.items():
         if not long_only_quantity_ok(qty):
@@ -2162,7 +2164,7 @@ def portfolio_table(
                     "cost_basis": basis,
                     "last": round(last, 4),
                     "market_value": mv,
-                    "unrealized": round(mv - basis, 2),
+                    "unrealized": displayed_lot_unrealized(mv, basis),
                     "marked": True,
                 }
             )

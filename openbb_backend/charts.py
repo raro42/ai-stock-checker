@@ -3509,7 +3509,12 @@ def from_buy_unrealized_eur(row: object) -> float | None:
         return None
     if not fill_price_ok(last) or not fill_price_ok(buy):
         return None
-    return float(qty) * (float(last) - float(buy))  # type: ignore[arg-type]
+    from stock_checker.risk_halts import displayed_lot_unrealized
+
+    return displayed_lot_unrealized(
+        float(qty) * float(last),  # type: ignore[arg-type]
+        float(qty) * float(buy),  # type: ignore[arg-type]
+    )
 
 
 def from_buy_move_sort_key(
@@ -4745,8 +4750,10 @@ def _stuck_capital_glance_from_data(
         last = _coerce_desk_mark(marks.get(str(sym)))
         if last is None or buy <= 0:
             continue
+        from stock_checker.risk_halts import displayed_lot_unrealized
+
         basis = q * buy
-        unreal = (q * last) - basis
+        unreal = displayed_lot_unrealized(q * last, basis)
         unreal_pct = ((last - buy) / buy) * 100.0
         entry_ts = _coerce_entry_ts(entry_times.get(sym))
         if not entry_ts:

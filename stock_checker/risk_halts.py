@@ -746,6 +746,17 @@ def format_signed_euro_ascii(amount: float) -> str:
     return unsigned
 
 
+def displayed_lot_unrealized(market_value: float, cost_basis: float) -> float:
+    """Cent lot P&L equals displayed market value minus displayed cost.
+
+    Rounding the unrounded difference printed SPY ``€190.88`` beside market
+    value ``€8,496.60`` and cost ``€8,305.71``. Those displayed cents differ
+    by ``€190.89``, which Overview Unrealized and ``/portfolio_table`` already
+    add. Not a gate.
+    """
+    return round(round(float(market_value), 2) - round(float(cost_basis), 2), 2)
+
+
 def format_from_high_pct(pct: float) -> str:
     """From-high percent — one decimal unless a nonzero gap would print ``0.0``."""
     return format_unsigned_pct(pct)

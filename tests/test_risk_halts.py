@@ -4405,3 +4405,14 @@ def test_open_holdings_as_of_rebuilds_avg_buy_from_priced_fills(tmp_path: Path) 
     assert set(lots) == {"4GLD.DE"}
     assert lots["4GLD.DE"]["quantity"] == 15.0
     assert lots["4GLD.DE"]["avg_buy"] == 110.0
+
+
+def test_displayed_lot_unrealized_matches_rounded_mv_minus_cost() -> None:
+    """Displayed lot P&L equals displayed MV minus displayed cost."""
+    from stock_checker.risk_halts import displayed_lot_unrealized
+
+    spy_mv = 11.478322717196512 * 740.23
+    spy_cost = 11.478322717196512 * 723.6
+    assert round(spy_mv - spy_cost, 2) == 190.88
+    assert displayed_lot_unrealized(spy_mv, spy_cost) == 190.89
+    assert displayed_lot_unrealized(1000.0, 900.0) == 100.0
