@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Day-loss halt ceiling and remaining euros keep cents (`€1,999.63` / `€1,221.76`). UTC-day P&L already printed `€-0.37` / `€-778.24` while remaining still rounded stored `1999.63` / `1221.76` to whole `€2,000` / `€1,222`. Exact whole euros stay compact (`€2,000`). A tiny nonzero remainder cannot print `€0`. Not a buy gate.
 - Next-buy suggested and book-full would euros keep cents (`would ~€6,107.87`). Cash already printed `€61,078.71` while the 10% sizer still rounded live `6107.87` to whole `€6,108`. Exact whole euros stay compact (`€5,000`). A tiny nonzero sizer cannot print `€0`. Not a buy gate.
 - Holdings chips, stuck names, and the stuck book-trap total keep cents (`VWCE.DE €158.26 · +1.7%` / `4GLD.DE €-222.65 · -3.3%`). Market value already printed `€9,297.19` / `€6,541.03` while chips still rounded live `158.26` / `-222.65` to whole `€158` / `€-223`. Exact whole euros stay compact (`€100`). A tiny nonzero sleeve cannot print `€0`. Not a buy gate.
 - Overview hero and Breadth sysline vs-start euros keep cents (`€720.44 · +0.72% vs start`). Equity already printed `€100,720.44` while vs-start still rounded to whole `€720`. Exact whole euros stay compact (`€10,000`). A tiny nonzero move cannot print `€0`. Not a buy gate.

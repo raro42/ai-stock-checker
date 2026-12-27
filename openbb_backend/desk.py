@@ -41508,11 +41508,16 @@ def build_daily_loss_glance(
     Conc / posture / Book risk peer). A nonzero day-loss share that would
     round to ``0.0%`` keeps extra digits so a live ``€-0.37`` close cannot
     look flat beside Realized, which already refused a rounded ``±0.0%``.
-    Exact remaining ``0pp`` stays ``0``. Not a new gate.
+    Exact remaining ``0pp`` stays ``0``. Halt ceiling and remaining euros
+    keep cents so a UTC-day ``€-0.37`` close cannot print remaining
+    ``€2,000`` beside stored ``1999.63``. Exact whole euros stay compact
+    (``€2,000``). A tiny nonzero remainder cannot print ``€0``. Not a
+    new gate.
     """
     from stock_checker.risk_halts import (
         DEFAULT_DAILY_LOSS_PCT,
         format_pp,
+        format_unsigned_euro,
         format_unsigned_pct,
     )
     from stock_checker.technical_indicators import _finite_signed
@@ -41612,7 +41617,7 @@ def build_daily_loss_glance(
     loss_pct = max(0.0, -ratio * 100.0)
     headroom_pp = max(0.0, thr - loss_pct)
     headroom_eur = max(0.0, limit_eur - max(0.0, -pnl_v))
-    halt_bit = f"−€{limit_eur:,.0f} · −{thr:g}%"
+    halt_bit = f"−{format_unsigned_euro(limit_eur)} · −{thr:g}%"
     defensive_exits_live = False
     if halted:
         tone = "halt"
@@ -41631,16 +41636,18 @@ def build_daily_loss_glance(
         # A tiny UTC-day loss must not print ``0.0% of start`` here either.
         loss_bit = format_unsigned_pct(abs(ratio) * 100.0)
         hr_pp = format_pp(headroom_pp)
+        hr_eur = format_unsigned_euro(headroom_eur)
         line = (
             f"UTC day €{pnl_v:,.2f} · {loss_bit} of start · "
-            f"halt {halt_bit} · €{headroom_eur:,.0f} · {hr_pp}pp left"
+            f"halt {halt_bit} · {hr_eur} · {hr_pp}pp left"
         )
     else:
         tone = "clear"
         hr_pp = format_pp(headroom_pp)
+        hr_eur = format_unsigned_euro(headroom_eur)
         line = (
             f"UTC day €{pnl_v:,.2f} · halt {halt_bit} of start · "
-            f"€{headroom_eur:,.0f} · {hr_pp}pp left · clear"
+            f"{hr_eur} · {hr_pp}pp left · clear"
         )
     # FinRobot + tradermonty #700/#655: refuse bool line clip —
     # True→1 invents a one-char strip; False→0 must not wipe

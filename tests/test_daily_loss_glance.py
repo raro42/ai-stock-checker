@@ -151,12 +151,39 @@ def test_daily_loss_glance_keeps_tiny_nonzero_pct() -> None:
     assert "€-0.37" in g["line"]
     assert "0.0004% of start" in g["line"]
     assert "0.0% of start" not in g["line"]
+    # Remaining already stored 1999.63; whole €2,000 hid the 37-cent close.
+    assert g["headroom_eur"] == 1999.63
+    assert "€1,999.63" in g["line"]
     near = build_daily_loss_glance(-1_996.0, 100_000.0)
     assert near["halted"] is False
     assert "0.004pp left" in near["line"]
     assert "0pp left" not in near["line"]
     assert len(g["line"]) <= DAILY_LOSS_LINE_CHARS
     assert len(near["line"]) <= DAILY_LOSS_LINE_CHARS
+
+
+def test_daily_loss_glance_keeps_headroom_cents() -> None:
+    """UTC-day cents must not round remaining or a cent start halt to whole euros."""
+    lost = build_daily_loss_glance(-778.24, 100_000.0)
+    assert lost["headroom_eur"] == 1221.76
+    assert "€1,221.76" in lost["line"]
+    assert "€1,222" not in lost["line"]
+    tiny = build_daily_loss_glance(-1_999.65, 100_000.0)
+    assert tiny["halted"] is False
+    assert tiny["headroom_eur"] == 0.35
+    assert "€0.35" in tiny["line"]
+    assert "€0 ·" not in tiny["line"]
+    start = build_daily_loss_glance(0.0, 100_000.37)
+    assert start["limit_eur"] == 2000.01
+    assert start["headroom_eur"] == 2000.01
+    assert "−€2,000.01" in start["line"] or "-€2,000.01" in start["line"]
+    assert "€2,000.01 · 2pp left" in start["line"]
+    assert "−€2,000 ·" not in start["line"]
+    whole = build_daily_loss_glance(0.0, 100_000.0)
+    assert "€2,000 · 2pp left" in whole["line"]
+    assert len(lost["line"]) <= DAILY_LOSS_LINE_CHARS
+    assert len(tiny["line"]) <= DAILY_LOSS_LINE_CHARS
+    assert len(start["line"]) <= DAILY_LOSS_LINE_CHARS
 
 
 def test_daily_loss_glance_halted() -> None:
@@ -301,6 +328,8 @@ def test_scan_log_daily_loss_uses_that_utc_day_not_live_today(
     assert day["tone"] == "warn"
     assert day["pnl"] == -778.24
     assert "€-778.24" in str(day.get("line") or "")
+    assert "€1,221.76" in str(day.get("line") or "")
+    assert "€1,222" not in str(day.get("line") or "")
     assert "clear" not in str(day.get("line") or "")
 
 
