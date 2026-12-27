@@ -5260,8 +5260,10 @@ def suggest_entry_notional(
             from_conc = equity_f * (cap_pct / 100.0)
             would_eur = round(min(from_cash, from_conc, cash_f), 2)
             if would_eur > 0:
+                # Cash already keeps cents. A 10% leftover cannot round
+                # ``6107.87`` to whole ``€6,108``.
                 note = (
-                    f"{note} · would ~€{would_eur:,.0f} · "
+                    f"{note} · would ~{format_unsigned_euro(would_eur)} · "
                     f"~{frac * 100:.0f}% cash"
                 )
         return {

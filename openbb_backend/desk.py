@@ -46138,8 +46138,11 @@ def build_next_buy_glance(
     speak-both-sides). When ``No new buy`` (book full / no cash / refuse), also
     speak ``TP/SL live`` so sizer refuse cannot hide that defensive exits still
     fire (tradermonty preserve-defensive-when-capping; pretrade FAIL / posture /
-    Conc peer). Open / concentration-capped / cash-unreadable stay calm (no
-    cap-speak). Not a gate.
+    Conc peer).     Open / concentration-capped / cash-unreadable stay calm (no
+    cap-speak). Suggested and book-full would euros keep cents so cash
+    ``€61,078.71`` cannot print whole ``€6,108``. Exact whole euros stay
+    compact (``€5,000``). A tiny nonzero sizer cannot print ``€0``. Not a
+    gate.
     """
     empty = {
         "ready": False,
@@ -46160,6 +46163,7 @@ def build_next_buy_glance(
     capped_by = str(entry_size.get("capped_by") or "").strip()
     if not note and not capped_by:
         return empty
+    from stock_checker.risk_halts import format_unsigned_euro
     from stock_checker.technical_indicators import _finite_signed
 
     # tradermonty #700/#655 + xang1234/portfolio AI: never True→€1 next-buy.
@@ -46207,10 +46211,11 @@ def build_next_buy_glance(
     would_eur = 0.0
     defensive_exits_live = False
     if eur > 0:
+        eur_bit = format_unsigned_euro(eur)
         if cash_frac_pct is not None:
-            line = f"Next buy ~€{eur:,.0f} · {cash_frac_pct:g}% cash"
+            line = f"Next buy ~{eur_bit} · {cash_frac_pct:g}% cash"
         else:
-            line = f"Next buy ~€{eur:,.0f}"
+            line = f"Next buy ~{eur_bit}"
         if capped_by == "concentration":
             if max_name_pct is not None:
                 line = f"{line} · cap {max_name_pct:g}% equity"
@@ -46253,13 +46258,14 @@ def build_next_buy_glance(
             and would_eur > 0
             and "would ~€" not in base
         ):
+            would_bit = format_unsigned_euro(would_eur)
             if cash_frac_pct is not None:
                 line = (
-                    f"{base} · would ~€{would_eur:,.0f} · "
+                    f"{base} · would ~{would_bit} · "
                     f"{cash_frac_pct:g}% cash"
                 )
             else:
-                line = f"{base} · would ~€{would_eur:,.0f}"
+                line = f"{base} · would ~{would_bit}"
         else:
             line = base
         tone = "warn" if capped_by in {"book_full", "no_cash"} else "flat"

@@ -126,7 +126,7 @@
     {% if snap.entry_size.capped_by == "unreadable" %}
     Next buy n/a · cash unreadable
     {% elif snap.entry_size.eur > 0 %}
-    Next buy ~€{{ "{:,.0f}".format(snap.entry_size.eur) }}
+    Next buy ~{{ snap.entry_size.eur|unsigned_euro }}
     <span class="meta">{{ snap.entry_size.note }}</span>
     {% else %}
     No new buy size

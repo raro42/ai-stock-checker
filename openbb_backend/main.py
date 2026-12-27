@@ -331,6 +331,19 @@ def _desk_href(path: str, account_id: str = "") -> str:
 
 templates.env.filters["desk_href"] = _desk_href
 
+
+def _format_unsigned_euro(value: Any) -> str:
+    """Desk unsigned euros — leftover cents cannot round ``6107.87`` to ``€6,108``."""
+    from stock_checker.risk_halts import format_unsigned_euro
+    from stock_checker.technical_indicators import _finite_signed
+
+    if value is None or isinstance(value, bool) or not _finite_signed(value):
+        return "n/a"
+    return format_unsigned_euro(float(value))
+
+
+templates.env.filters["unsigned_euro"] = _format_unsigned_euro
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[

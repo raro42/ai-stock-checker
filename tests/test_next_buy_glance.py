@@ -171,6 +171,47 @@ def test_next_buy_glance_book_full_preserves_would_size() -> None:
     assert "TP/SL live" in wiped["line"]
 
 
+def test_next_buy_glance_keeps_live_cents() -> None:
+    """Cash already keeps cents; sizer euros cannot round 6107.87 to €6,108."""
+    open_g = build_next_buy_glance(
+        {
+            "eur": 6107.87,
+            "cash_frac": 0.1,
+            "max_name_pct": 30.0,
+            "slots_open": 2,
+            "capped_by": "cash_frac",
+            "note": "~10% of cash (2 slots open)",
+        }
+    )
+    assert "Next buy ~€6,107.87 · 10% cash" in open_g["line"]
+    assert "€6,108" not in open_g["line"]
+    full = build_next_buy_glance(
+        {
+            "eur": 0.0,
+            "would_eur": 6107.87,
+            "cash_frac": 0.1,
+            "max_name_pct": 30.0,
+            "slots_open": 0,
+            "capped_by": "book_full",
+            "note": "book full (5/5)",
+        }
+    )
+    assert "would ~€6,107.87" in full["line"]
+    assert "€6,108" not in full["line"]
+    tiny = build_next_buy_glance(
+        {
+            "eur": 0.35,
+            "cash_frac": 0.1,
+            "slots_open": 1,
+            "capped_by": "cash_frac",
+            "note": "ok",
+        }
+    )
+    assert "Next buy ~€0.35" in tiny["line"]
+    assert "€0 ·" not in tiny["line"]
+    assert tiny["line"] != "Next buy ~€0 · 10% cash · 1 slot open"
+
+
 def test_next_buy_glance_line_cap() -> None:
     # No cash_frac / slots → free-form note still drives the strip (clip test).
     g = build_next_buy_glance(

@@ -361,6 +361,26 @@ def test_suggest_entry_notional_book_full() -> None:
     assert "~10% cash" in out["note"]
 
 
+def test_suggest_entry_notional_book_full_keeps_live_cents() -> None:
+    """Cash already keeps cents; 10% leftover cannot round 6107.87 to €6,108."""
+    from stock_checker.risk_halts import suggest_entry_notional
+
+    out = suggest_entry_notional(
+        cash=61_078.71, equity=100_763.95, open_positions=5, max_positions=5
+    )
+    assert out["eur"] == 0.0
+    assert out["capped_by"] == "book_full"
+    assert out["would_eur"] == 6_107.87
+    assert "would ~€6,107.87" in out["note"]
+    assert "would ~€6,108" not in out["note"]
+    tiny = suggest_entry_notional(
+        cash=3.50, equity=100_000, open_positions=5, max_positions=5
+    )
+    assert tiny["would_eur"] == 0.35
+    assert "would ~€0.35" in tiny["note"]
+    assert "would ~€0 ·" not in tiny["note"]
+
+
 def test_suggest_entry_notional_refuses_bool_cash() -> None:
     """tradermonty #700/#655: True→€1 must not invent a ~€0.10 next-buy."""
     from stock_checker.risk_halts import suggest_entry_notional
