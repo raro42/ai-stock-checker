@@ -305,7 +305,7 @@ templates.env.filters["chg_24h_pct"] = _format_chg_24h_pct
 
 
 def _format_from_high_pct(value: Any) -> str:
-    """Desk from-high percent — two decimals matching scan report / rec notes."""
+    """Desk from-high percent — signed two decimals matching rec notes."""
     from stock_checker.risk_halts import format_from_high_pct
     from stock_checker.technical_indicators import _finite_signed
 

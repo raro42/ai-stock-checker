@@ -1662,8 +1662,8 @@ def test_desk_from_high_pct_filter_keeps_tiny_nonzero():
     """Live Visa ``-0.009%`` must not print as a flat ``-0.0%`` from high."""
     fmt = backend.templates.env.filters["from_high_pct"]
     assert fmt(-0.00893954631801623) == "-0.01%"
-    assert fmt(0.006) == "0.01%"
-    assert fmt(0.0) == "0.0%"
+    assert fmt(0.006) == "+0.01%"
+    assert fmt(0.0) == "+0.00%"
     assert fmt(-1.1517624121434575) == "-1.15%"
     assert fmt(-1.67) == "-1.67%"
     assert fmt(True) == "n/a"
@@ -1728,6 +1728,52 @@ def test_desk_breakout_from_high_keeps_tiny_nonzero(
         html = client.get(path).text
         assert "+0.70% 24h" in html
         assert "+0.7% 24h" not in html
+
+
+def test_desk_from_high_exact_zero_matches_rec_sign(
+    tmp_path: Path, monkeypatch
+):
+    """Live TMO rec ``+0.00% from 52w high`` cannot sit beside chip ``0.0%``."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-27T10:31:59Z",
+                "crypto_leaders": [],
+                "listed_funds": [],
+                "recommendations": [
+                    {
+                        "symbol": "TMO",
+                        "price": 728.27,
+                        "reasoning": "STRONG breakout, +0.00% from 52w high",
+                        "score": 40,
+                    }
+                ],
+                "stock_breakouts": [
+                    {
+                        "symbol": "TMO",
+                        "sector": "healthcare",
+                        "price": 728.27,
+                        "pct_from_high": 0.0,
+                        "strength": "STRONG",
+                    }
+                ],
+            }
+        )
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        assert "+0.00% from 52w high" in html
+        assert "+0.00% from high" in html
+        assert "0.0% from high" not in html.replace("+0.00% from high", "")
 
 
 def test_desk_breadth_crypto_avg_keeps_tiny_nonzero(
