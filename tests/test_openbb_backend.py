@@ -1776,6 +1776,70 @@ def test_desk_from_high_exact_zero_matches_rec_sign(
         assert "0.0% from high" not in html.replace("+0.00% from high", "")
 
 
+def test_desk_crypto_leader_score_keeps_rec_one_decimal(
+    tmp_path: Path, monkeypatch
+):
+    """Live ETH rec ``score 12.4`` cannot sit beside chip ``score 12``."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-27T11:40:38Z",
+                "crypto_leaders": [
+                    {
+                        "symbol": "ETH-USD",
+                        "price": 1592.25,
+                        "change_24h": 1.24,
+                        "score": 12.4,
+                    },
+                    {
+                        "symbol": "BTC-USD",
+                        "price": 87800.0,
+                        "change_24h": None,
+                        "score": 11.0,
+                    },
+                    {
+                        "symbol": "SOL-USD",
+                        "price": 150.0,
+                        "change_24h": 0.5,
+                        "score": True,
+                    },
+                ],
+                "listed_funds": [],
+                "recommendations": [
+                    {
+                        "rank": 1,
+                        "symbol": "ETH-USD",
+                        "asset_class": "crypto",
+                        "strategy": "momentum",
+                        "price": 1592.25,
+                        "score": 12.4,
+                        "reasoning": "+1.24% 24h momentum, 2.3% volatility",
+                    }
+                ],
+                "stock_breakouts": [],
+            }
+        )
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        leftover = html.replace("score 12.4", "")
+        assert html.count("score 12.4") >= 2
+        assert "score 12" not in leftover
+        assert "score 11.0" in html
+        assert "n/a 24h · score 11.0" in html
+        assert "n/a score" in html
+        assert "score 1<" not in leftover.replace("score 11.0", "")
+
+
 def test_desk_breadth_crypto_avg_keeps_tiny_nonzero(
     tmp_path: Path, monkeypatch
 ):

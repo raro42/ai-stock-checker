@@ -402,10 +402,10 @@
     <li>
       {{ ticker(c.symbol, c.name) }}
       {% if c.change_24h is none %}
-      <span class="meta">n/a 24h · {% if c.score is none %}n/a score{% else %}score {{ "%.0f"|format(c.score) }}{% endif %}</span>
+      <span class="meta">n/a 24h · {% if c.score is none %}n/a score{% else %}score {{ "%.1f"|format(c.score) }}{% endif %}</span>
       {% else %}
       <span class="meta {% if c.change_24h >= 0 %}up{% else %}down{% endif %}">
-        {{ c.change_24h|chg_24h_pct }} 24h · {% if c.score is none %}n/a score{% else %}score {{ "%.0f"|format(c.score) }}{% endif %}
+        {{ c.change_24h|chg_24h_pct }} 24h · {% if c.score is none %}n/a score{% else %}score {{ "%.1f"|format(c.score) }}{% endif %}
       </span>
       {% endif %}
       {% if c.risk_note %}<span class="meta risk">{{ c.risk_note }}</span>{% endif %}
