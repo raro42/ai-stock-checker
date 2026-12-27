@@ -1905,6 +1905,88 @@ def test_desk_crypto_rec_why_speaks_leader_atr_stop(
     assert stop in md
 
 
+def test_overview_scan_pulse_chips_speak_ideas_risk_notes(
+    tmp_path: Path, monkeypatch
+):
+    """JSON stored sleeve stops while Overview chips hid Ideas risk notes."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    crypto_stop = "stop atr €1,471.65 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
+    breakout_stop = "stop swing €33.47 (−3.18%) · tgt +20% · R:R 6.3 (ok)"
+    fund_note = "risk n/a (stop ≥ entry)"
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-27T23:45:13Z",
+                "crypto_leaders": [
+                    {
+                        "symbol": "ETH-USD",
+                        "price": 1574.27,
+                        "change_24h": -0.3153395599176836,
+                        "volatility": 3.2592602047328474,
+                        "score": 11.3,
+                        "risk_note": crypto_stop,
+                        "risk_pct": 6.518576864197367,
+                    }
+                ],
+                "stock_breakouts": [
+                    {
+                        "symbol": "S",
+                        "sector": "cloud",
+                        "price": 34.57,
+                        "pct_from_high": -1.2567837760639753,
+                        "daily_change_pct": 0.7284382284382284,
+                        "strength": "MODERATE",
+                        "risk_note": breakout_stop,
+                        "risk_pct": 3.18194966734163,
+                    }
+                ],
+                "listed_funds": [
+                    {
+                        "symbol": "SXR8.DE",
+                        "theme": "us_equity",
+                        "price": 742.7,
+                        "pct_from_high": -1.6682113067655115,
+                        "daily_change_pct": 0.6968924562069663,
+                        "score": 28.4,
+                        "risk_note": fund_note,
+                    }
+                ],
+                "recommendations": [],
+            }
+        )
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    overview = client.get("/desk").text
+    ideas = client.get("/desk/ideas").text
+    overview_crypto = overview.split('id="overview-crypto-leaders-h"', 1)[1].split(
+        'id="overview-breakouts-h"', 1
+    )[0]
+    overview_brk = overview.split('id="overview-breakouts-h"', 1)[1].split(
+        'id="overview-funds-h"', 1
+    )[0]
+    overview_funds = overview.split('id="overview-funds-h"', 1)[1]
+    ideas_crypto = ideas.split('id="ideas-crypto-leaders-h"', 1)[1].split(
+        'id="ideas-breakouts-h"', 1
+    )[0]
+    ideas_brk = ideas.split('id="ideas-breakouts-h"', 1)[1].split(
+        'id="ideas-funds-h"', 1
+    )[0]
+    ideas_funds = ideas.split('id="ideas-funds-h"', 1)[1]
+    assert crypto_stop in overview_crypto
+    assert crypto_stop in ideas_crypto
+    assert breakout_stop in overview_brk
+    assert breakout_stop in ideas_brk
+    assert fund_note in overview_funds
+    assert fund_note in ideas_funds
+
+
 def test_desk_crypto_leader_score_keeps_rec_one_decimal(
     tmp_path: Path, monkeypatch
 ):

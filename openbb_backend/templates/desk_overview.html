@@ -535,6 +535,7 @@
         {{ c.change_24h|chg_24h_pct }} 24h · {% if c.score is none %}n/a score{% else %}score {{ "%.1f"|format(c.score) }}{% endif %}
       </span>
       {% endif %}
+      {% if c.risk_note %}<span class="meta risk">{{ c.risk_note }}</span>{% endif %}
       <span class="amt">{% if c.price is none %}n/a{% else %}€{{ c.price|px }}{% endif %}</span>
     </li>
     {% endfor %}
@@ -551,6 +552,7 @@
     <li>
       {{ ticker(s.symbol, s.name) }}
       <span class="meta">{{ s.sector }} · {{ s.strength }} · {% if s.pct_from_high is none %}n/a from high{% else %}{{ s.pct_from_high|from_high_pct }} from high{% endif %}{% if s.daily_change_pct is not none %} · <span class="{% if s.daily_change_pct >= 0 %}up{% else %}down{% endif %}">{{ s.daily_change_pct|chg_24h_pct }} 24h</span>{% endif %}</span>
+      {% if s.risk_note %}<span class="meta risk">{{ s.risk_note }}</span>{% endif %}
       <span class="amt">{% if s.price is none %}n/a{% else %}€{{ "{:,.2f}".format(s.price) }}{% endif %}</span>
     </li>
     {% endfor %}
@@ -569,6 +571,7 @@
     <li>
       {{ ticker(f.symbol, f.name) }}
       <span class="meta">{% if f.theme_label %}{{ f.theme_label }}{% elif f.asset_class %}{{ f.asset_class }}{% else %}fund{% endif %} · {% if f.pct_from_high is none %}n/a from high{% else %}{{ f.pct_from_high|from_high_pct }} from high{% endif %}{% if f.daily_change_pct is not none %} · <span class="{% if f.daily_change_pct >= 0 %}up{% else %}down{% endif %}">{{ f.daily_change_pct|chg_24h_pct }} 24h</span>{% endif %}</span>
+      {% if f.risk_note %}<span class="meta risk">{{ f.risk_note }}</span>{% endif %}
       <span class="amt">{% if f.price is none %}n/a{% else %}€{{ "{:,.2f}".format(f.price) }}{% endif %}</span>
     </li>
     {% endfor %}
