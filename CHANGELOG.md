@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Crypto ranked-rec why speaks the stored ATR stop Ideas chips already printed (`+0.42% 24h momentum, 3.26% volatility · stop atr €1,474.99 (−6.52%)`). JSON already stored that stop on the ETH leader while Overview / Ideas / scan-log recs stayed vol-only. Older archives rewrite from the leader JSON. `risk n/a` stays omitted. Screener recs do not print the same stop twice. Not a buy gate.
 - Stock-breakout rec notes, Overview / Ideas / Screener chips, and the scan-log table speak stored 24h (`STRONG breakout, +0.00% from 52w high · +1.80% 24h` / `MA · +0.00% from high · +1.80% 24h`). JSON already stored MA `1.80` while those prints stayed from-high-only beside listed-fund `+0.70% 24h`. Tiny nonzero moves still keep extra digits (`-0.04%`). A missing 24h stays omitted on chips. Older archives rewrite on display. Not a buy gate.
 - Overview listed-fund chips speak the Ideas / Screener / rec-note 24h (`SXR8.DE · -1.67% from high · +0.70% 24h`). Rec cards already named `+0.70% 24h` while Overview Scan pulse still hid the day move. Tiny nonzero moves still keep extra digits (`-0.04%`). Not a buy gate.
 - Scan-log crypto volatility stays unsigned (`3.26%`). Rec notes already printed `3.26% volatility` while display healing signed the leader table to `+3.26%`. 24h still keeps the rec plus. Older archives rewrite on display. Not a buy gate.

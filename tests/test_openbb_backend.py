@@ -1838,6 +1838,73 @@ def test_desk_breakout_chips_speak_stored_24h(
     assert "+1.80% 24h" in md
 
 
+def test_desk_crypto_rec_why_speaks_leader_atr_stop(
+    tmp_path: Path, monkeypatch
+):
+    """JSON stored ETH ``stop atr €1,474.99`` while rec why hid the stop."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    stop = "stop atr €1,474.99 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-27T22:39:56Z",
+                "crypto_leaders": [
+                    {
+                        "symbol": "ETH-USD",
+                        "price": 1577.84,
+                        "change_24h": 0.4238852327549902,
+                        "volatility": 3.2592602047328474,
+                        "score": 12.1,
+                        "risk_note": stop,
+                        "risk_rr": 3.1,
+                        "risk_rr_ok": True,
+                    }
+                ],
+                "listed_funds": [],
+                "stock_breakouts": [],
+                "recommendations": [
+                    {
+                        "rank": 1,
+                        "symbol": "ETH-USD",
+                        "asset_class": "crypto",
+                        "strategy": "momentum",
+                        "price": 1577.84,
+                        "score": 12.1,
+                        "change_24h": 0.4238852327549902,
+                        "volatility": 3.2592602047328474,
+                        "reasoning": "+0.42% 24h momentum, 3.26% volatility",
+                    }
+                ],
+            }
+        )
+    )
+    (arch / "opportunities_latest.txt").write_text(
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-27T22:39:56Z\n"
+        "TOP RECOMMENDATIONS (Ranked by Opportunity Score)\n"
+        "1      ETH-USD      crypto     momentum         12.1  €  1,577.84  "
+        "+0.42% 24h momentum, 3.26% volatility\n"
+        "End of Report\n",
+        encoding="utf-8",
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        assert "+0.42% 24h momentum, 3.26% volatility · " + stop in html
+    screener = client.get("/desk/screener").text
+    assert screener.count("+0.42% 24h momentum, 3.26% volatility · " + stop) == 1
+    assert screener.count(stop) == 2
+    md = client.get("/opportunities_markdown").text
+    assert stop in md
+
+
 def test_desk_crypto_leader_score_keeps_rec_one_decimal(
     tmp_path: Path, monkeypatch
 ):

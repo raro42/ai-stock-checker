@@ -54762,14 +54762,20 @@ def load_desk_snapshot(
     recs = []
     from stock_checker.atr_risk import heal_atr_risk_pct
     from stock_checker.market_scanner import (
+        crypto_leader_risk_map,
         crypto_leader_vol_map,
         heal_rec_reasoning,
+        rec_with_crypto_risk,
         rec_with_crypto_vol,
     )
 
-    crypto_vols = crypto_leader_vol_map({"crypto_leaders": crypto_raw_all})
+    crypto_doc = {"crypto_leaders": crypto_raw_all}
+    crypto_vols = crypto_leader_vol_map(crypto_doc)
+    crypto_risks = crypto_leader_risk_map(crypto_doc)
     for r in recs_raw:
-        rec = rec_with_crypto_vol(r, crypto_vols)
+        rec = rec_with_crypto_risk(
+            rec_with_crypto_vol(r, crypto_vols), crypto_risks
+        )
         sym = rec.get("symbol")
         rec_price = _rec_display_price(rec, sleeve_prices)
         recs.append(
@@ -54787,12 +54793,12 @@ def load_desk_snapshot(
                     risk_pct=rec.get("risk_pct"),
                 ),
                 "risk_note": heal_atr_risk_pct(
-                    r.get("risk_note") or "",
-                    entry=r.get("price"),
-                    risk_pct=r.get("risk_pct"),
+                    rec.get("risk_note") or "",
+                    entry=rec.get("price"),
+                    risk_pct=rec.get("risk_pct"),
                 ),
-                "risk_rr": r.get("risk_rr"),
-                "risk_rr_ok": r.get("risk_rr_ok"),
+                "risk_rr": rec.get("risk_rr"),
+                "risk_rr_ok": rec.get("risk_rr_ok"),
             }
         )
 

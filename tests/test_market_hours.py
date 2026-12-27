@@ -269,6 +269,47 @@ def test_honest_scan_report_speaks_breakout_24h_from_json():
     assert "from 52w high · +1.80%" not in silent
 
 
+def test_honest_scan_report_speaks_crypto_atr_from_json():
+    """Archived ETH rec why hid the Ideas chip stop beside stored JSON."""
+    stop = "stop atr €1,474.99 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
+    old = (
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-27T22:39:56Z\n"
+        "TOP RECOMMENDATIONS (Ranked by Opportunity Score)\n"
+        "1      ETH-USD      crypto     momentum         12.1  €  1,577.84  "
+        "+0.42% 24h momentum, 3.26% volatility\n"
+        "TOP CRYPTO MOMENTUM LEADERS\n"
+        "ETH-USD      €    1,577.84    +0.42%       3.26%     12.1\n"
+        "End of Report\n"
+    )
+    live = honest_scan_report_body(
+        old,
+        scan_doc={
+            "recommendations": [
+                {
+                    "symbol": "ETH-USD",
+                    "asset_class": "crypto",
+                    "strategy": "momentum",
+                    "change_24h": 0.4238852327549902,
+                    "volatility": 3.2592602047328474,
+                    "reasoning": "+0.42% 24h momentum, 3.26% volatility",
+                }
+            ],
+            "crypto_leaders": [
+                {
+                    "symbol": "ETH-USD",
+                    "risk_note": stop,
+                    "volatility": 3.2592602047328474,
+                }
+            ],
+        },
+    )
+    recs = live.split("TOP RECOMMENDATIONS", 1)[1].split("TOP CRYPTO", 1)[0]
+    assert "+0.42% 24h momentum, 3.26% volatility · " + stop in recs
+    silent = honest_scan_report_body(old)
+    assert stop not in silent
+
+
 def test_honest_scan_report_groups_ungrouped_stop_euros():
     """Archived rec stops printed ``€47277.76`` beside scan last ``€49,845.79``."""
     old = (

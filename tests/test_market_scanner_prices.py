@@ -18,7 +18,9 @@ from stock_checker.market_scanner import (
     heal_breakout_rec_reasoning,
     heal_crypto_rec_reasoning,
     heal_rec_reasoning,
+    rec_with_crypto_risk,
     rec_with_crypto_vol,
+    crypto_leader_risk_map,
     stock_breakout_reasoning,
     crypto_macd_hist_display,
     crypto_rsi_display,
@@ -125,6 +127,44 @@ def test_heal_crypto_rec_reasoning_rewrites_archived_plus_minus():
         "reasoning": "test reason",
     }
     assert heal_crypto_rec_reasoning(keep) == "test reason"
+
+
+def test_crypto_rec_why_speaks_stored_atr_stop():
+    """Ideas chips already print ETH ``stop atr`` while rec why hid it."""
+    stop = "stop atr €1,474.99 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
+    assert crypto_momentum_reasoning(0.42, 3.2592602047328474, stop) == (
+        "+0.42% 24h momentum, 3.26% volatility · " + stop
+    )
+    assert "risk n/a" not in crypto_momentum_reasoning(0.42, 3.26, "risk n/a")
+    archived = {
+        "symbol": "ETH-USD",
+        "asset_class": "crypto",
+        "change_24h": 0.4238852327549902,
+        "volatility": 3.2592602047328474,
+        "reasoning": "+0.42% 24h momentum, 3.26% volatility",
+    }
+    leaders = {
+        "crypto_leaders": [
+            {
+                "symbol": "ETH-USD",
+                "risk_note": stop,
+                "risk_rr": 3.1,
+                "risk_rr_ok": True,
+            }
+        ]
+    }
+    joined = rec_with_crypto_risk(archived, crypto_leader_risk_map(leaders))
+    assert heal_crypto_rec_reasoning(joined) == (
+        "+0.42% 24h momentum, 3.26% volatility · " + stop
+    )
+    assert heal_crypto_rec_reasoning(archived) == archived["reasoning"]
+    stock = {
+        "symbol": "TMO",
+        "asset_class": "stock",
+        "strategy": "breakout",
+        "reasoning": "STRONG breakout, +0.00% from 52w high",
+    }
+    assert rec_with_crypto_risk(stock, crypto_leader_risk_map(leaders)) == stock
 
 
 def test_stock_breakout_reasoning_speaks_stored_24h():

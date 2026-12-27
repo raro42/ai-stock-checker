@@ -425,7 +425,7 @@
       <span class="meta">{{ r.asset_class }} · {{ r.strategy }} · {% if r.score is none %}n/a score{% else %}score {{ "%.1f"|format(r.score) }}{% endif %}</span>
       <span class="amt">{% if r.price is none %}n/a{% else %}€{{ r.price|px }}{% endif %}</span>
       <span class="why">{{ r.reasoning }}</span>
-      {% if r.risk_note %}
+      {% if r.risk_note and r.risk_note not in r.reasoning %}
       <span class="meta risk {% if r.risk_rr_ok %}up{% elif r.risk_rr_ok is sameas false %}down{% endif %}">{{ r.risk_note }}</span>
       {% endif %}
     </li>

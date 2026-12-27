@@ -525,6 +525,30 @@ def crypto_leader_vol_map(doc: object) -> dict[str, object]:
     return out
 
 
+def crypto_leader_risk_map(doc: object) -> dict[str, dict[str, object]]:
+    """Stored crypto-leader ATR notes keyed by symbol. Older recs omit them."""
+    out: dict[str, dict[str, object]] = {}
+    if not isinstance(doc, Mapping):
+        return out
+    rows = doc.get("crypto_leaders")
+    if not isinstance(rows, list):
+        return out
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        sym = str(row.get("symbol") or "").strip()
+        note = str(row.get("risk_note") or "").strip()
+        if not sym or not note:
+            continue
+        out[sym] = {
+            "risk_note": note,
+            "risk_rr": row.get("risk_rr"),
+            "risk_rr_ok": row.get("risk_rr_ok"),
+            "risk_pct": row.get("risk_pct"),
+        }
+    return out
+
+
 def rec_with_crypto_vol(
     row: Mapping[str, object] | None, vol_by_symbol: Mapping[str, object] | None
 ) -> dict[str, object]:
@@ -543,21 +567,57 @@ def rec_with_crypto_vol(
     return out
 
 
+def rec_with_crypto_risk(
+    row: Mapping[str, object] | None,
+    risk_by_symbol: Mapping[str, Mapping[str, object]] | None,
+) -> dict[str, object]:
+    """Copy leader ATR notes onto a crypto rec so heal can speak the stop."""
+    if not isinstance(row, Mapping):
+        return {}
+    out = dict(row)
+    if str(out.get("risk_note") or "").strip():
+        return out
+    klass = str(out.get("asset_class") or "").strip().casefold()
+    if klass not in {"crypto", "cryptocurrency"}:
+        return out
+    sym = str(out.get("symbol") or "").strip()
+    stored = risk_by_symbol.get(sym) if risk_by_symbol and sym else None
+    if not isinstance(stored, Mapping):
+        return out
+    note = str(stored.get("risk_note") or "").strip()
+    if not note:
+        return out
+    out["risk_note"] = note
+    if out.get("risk_rr") is None:
+        out["risk_rr"] = stored.get("risk_rr")
+    if out.get("risk_rr_ok") is None:
+        out["risk_rr_ok"] = stored.get("risk_rr_ok")
+    if out.get("risk_pct") is None:
+        out["risk_pct"] = stored.get("risk_pct")
+    return out
+
+
 def crypto_momentum_reasoning(
-    change_24h: object, volatility: object = None
+    change_24h: object, volatility: object = None, risk_note: object = None
 ) -> str:
     """Signed crypto rec why — never ``+-0.64%`` from a hardcoded plus.
 
     Crypto-leader chips already print ``-0.64% 24h``. A down day must not
     stamp a plus onto the same stored ``change_24h``. Volatility keeps two
     decimals so stored ``3.259`` cannot print ``3.3%`` beside ``+1.84%``.
-    Bool/gap 24h speaks ``24h n/a``; unread vol speaks ``vol n/a``. Not a gate.
+    Bool/gap 24h speaks ``24h n/a``; unread vol speaks ``vol n/a``. Ideas
+    chips already print the stored ATR stop while rec why hid it. Missing
+    or ``risk n/a`` stays omitted. Not a gate.
     """
     chg = coerce_signed_pct(change_24h)
     chg_bit = f"{chg:+.2f}% 24h momentum" if chg is not None else "24h n/a"
     vol_fmt = format_scan_vol_pct(volatility)
     vol_bit = f"{vol_fmt} volatility" if vol_fmt is not None else "vol n/a"
-    return f"{chg_bit}, {vol_bit}"
+    text = f"{chg_bit}, {vol_bit}"
+    risk_bit = str(risk_note or "").strip()
+    if risk_bit and risk_bit != "risk n/a":
+        text = f"{text} · {risk_bit}"
+    return text
 
 
 def _stock_breakout_day_chg(row: Mapping[str, object] | None) -> Optional[float]:
@@ -669,7 +729,7 @@ def heal_crypto_rec_reasoning(row: Mapping[str, object] | None) -> str:
                 vol = coerce_signed_pct(float(match.group(1)))
             except (TypeError, ValueError):
                 vol = None
-    return crypto_momentum_reasoning(chg, vol)
+    return crypto_momentum_reasoning(chg, vol, row.get("risk_note"))
 
 
 _CRYPTO_REC_VOL = re.compile(r"(\d+(?:\.\d+)?)%\s+volatility", re.IGNORECASE)
@@ -844,6 +904,64 @@ def heal_scan_report_breakout_24h(body: object, scan_doc: object = None) -> str:
                     f"{match.group('pre').rstrip()} {chg_bit} "
                     f"{high_bit}{match.group('rest')}"
                 )
+        out.append(line)
+    rebuilt = "\n".join(out)
+    if text.endswith("\n"):
+        rebuilt += "\n"
+    return rebuilt
+
+
+def heal_scan_report_crypto_atr(body: object, scan_doc: object = None) -> str:
+    """Speak stored crypto ATR stops on archived rec why.
+
+    Ideas crypto-leader chips already printed ``stop atr €1,474.99`` while
+    ranked ETH rec why stayed ``+0.42% 24h momentum, 3.26% volatility``.
+    Display only — disk archives stay as written.
+    """
+    if isinstance(body, bool) or body is None:
+        return ""
+    text = str(body)
+    risk_map = crypto_leader_risk_map(scan_doc)
+    rec_rows: dict[str, Mapping[str, object]] = {}
+    if isinstance(scan_doc, Mapping) and isinstance(
+        scan_doc.get("recommendations"), list
+    ):
+        for row in scan_doc["recommendations"]:
+            if isinstance(row, Mapping) and row.get("symbol"):
+                rec_rows[str(row.get("symbol")).strip().upper()] = row
+    out: list[str] = []
+    in_recs = False
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if stripped.startswith("TOP RECOMMENDATIONS"):
+            in_recs = True
+            out.append(raw_line)
+            continue
+        if stripped.startswith(
+            ("TOP CRYPTO", "STOCK BREAKOUTS", "LISTED ", "End of Report", "SUMMARY")
+        ):
+            in_recs = False
+        line = raw_line
+        if in_recs and stripped and not stripped.startswith(("Rank", "-", "=")):
+            parts = stripped.split()
+            sym = parts[1].upper() if len(parts) > 1 else ""
+            row = rec_rows.get(sym)
+            if row is not None:
+                healed_row = rec_with_crypto_risk(row, risk_map)
+                klass = str(healed_row.get("asset_class") or "").strip().casefold()
+                if klass in {"crypto", "cryptocurrency"}:
+                    healed = heal_crypto_rec_reasoning(healed_row)
+                    old = str(row.get("reasoning") or "")
+                    if old and old in line and healed != old:
+                        line = line.replace(old, healed, 1)
+                    elif healed and "24h momentum" in line and healed not in line:
+                        # Older why already healed vol/sign; still insert the stop.
+                        vol_why = crypto_momentum_reasoning(
+                            healed_row.get("change_24h"),
+                            healed_row.get("volatility"),
+                        )
+                        if vol_why in line and healed.startswith(vol_why):
+                            line = line.replace(vol_why, healed, 1)
         out.append(line)
     rebuilt = "\n".join(out)
     if text.endswith("\n"):
@@ -2232,12 +2350,28 @@ class MarketScanner:
         # Generate recommendations
         recommendations = []
 
+        # ATR notes before rec why so ranked crypto recs speak the Ideas stop.
+        from stock_checker.atr_risk import note_from_day_range
+
+        for crypto in crypto_leaders:
+            px = coerce_scan_price(crypto.get("price"))
+            if px is None:
+                continue
+            # Unavailable vol → None (never invent flat 0% ATR% risk note)
+            vol = coerce_signed_pct(crypto.get("volatility"))
+            risk = note_from_day_range(entry=px, volatility_pct=vol)
+            crypto["risk_note"] = risk.get("summary") or "risk n/a"
+            crypto["risk_rr"] = risk.get("rr")
+            crypto["risk_rr_ok"] = risk.get("rr_ok")
+            crypto["risk_pct"] = risk.get("risk_pct")
+
         # At most top_crypto_count majors (policy also caps open crypto slots to 1).
         # Coerce again — damaged in-memory True must not invent a 1-name strip.
         n_crypto = _coerce_top_crypto_count(self.top_crypto_count)
         top_cryptos = list(crypto_leaders[:n_crypto])
 
         for i, crypto in enumerate(top_cryptos, 1):
+            risk_bit = crypto.get("risk_note") or ""
             recommendations.append({
                 'rank': i,
                 'symbol': crypto['symbol'],
@@ -2248,8 +2382,14 @@ class MarketScanner:
                 'change_24h': crypto.get('change_24h'),
                 'volatility': crypto.get('volatility'),
                 'reasoning': crypto_momentum_reasoning(
-                    crypto.get('change_24h'), crypto.get('volatility')
+                    crypto.get('change_24h'),
+                    crypto.get('volatility'),
+                    risk_bit,
                 ),
+                'risk_note': risk_bit,
+                'risk_rr': crypto.get('risk_rr'),
+                'risk_rr_ok': crypto.get('risk_rr_ok'),
+                'risk_pct': crypto.get('risk_pct'),
             })
 
         # Top stock breakouts — score band so near-highs can compete with crypto
@@ -2305,20 +2445,6 @@ class MarketScanner:
                 "theme": fund.get("theme") or "",
             })
             stock_rank += 1
-
-        # Crypto risk notes (volatility as ATR%)
-        from stock_checker.atr_risk import note_from_day_range
-
-        for crypto in crypto_leaders:
-            px = coerce_scan_price(crypto.get("price"))
-            if px is None:
-                continue
-            # Unavailable vol → None (never invent flat 0% ATR% risk note)
-            vol = coerce_signed_pct(crypto.get("volatility"))
-            risk = note_from_day_range(entry=px, volatility_pct=vol)
-            crypto["risk_note"] = risk.get("summary") or "risk n/a"
-            crypto["risk_rr"] = risk.get("rr")
-            crypto["risk_rr_ok"] = risk.get("rr_ok")
 
         # Display final recommendations
         print(f"\n{'='*70}")
