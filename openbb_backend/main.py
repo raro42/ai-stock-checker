@@ -292,7 +292,7 @@ templates.env.filters["signed_pct"] = _format_signed_pct
 
 
 def _format_from_high_pct(value: Any) -> str:
-    """Desk from-high percent — extra digits when one decimal would print ``0.0``."""
+    """Desk from-high percent — two decimals matching scan report / rec notes."""
     from stock_checker.risk_halts import format_from_high_pct
     from stock_checker.technical_indicators import _finite_signed
 

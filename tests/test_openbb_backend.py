@@ -1579,7 +1579,8 @@ def test_desk_from_high_pct_filter_keeps_tiny_nonzero():
     assert fmt(-0.00893954631801623) == "-0.01%"
     assert fmt(0.006) == "0.01%"
     assert fmt(0.0) == "0.0%"
-    assert fmt(-1.1517624121434575) == "-1.2%"
+    assert fmt(-1.1517624121434575) == "-1.15%"
+    assert fmt(-1.67) == "-1.67%"
     assert fmt(True) == "n/a"
     assert fmt(None) == "n/a"
 
@@ -1606,7 +1607,14 @@ def test_desk_breakout_from_high_keeps_tiny_nonzero(
                         "daily_change_pct": -0.04,
                         "pct_from_high": -0.0089,
                         "theme": "gold",
-                    }
+                    },
+                    {
+                        "symbol": "SXR8.DE",
+                        "price": 742.70,
+                        "daily_change_pct": 0.70,
+                        "pct_from_high": -1.67,
+                        "theme": "US equity",
+                    },
                 ],
                 "recommendations": [],
                 "stock_breakouts": [
@@ -1628,6 +1636,9 @@ def test_desk_breakout_from_high_keeps_tiny_nonzero(
         html = client.get(path).text
         assert "-0.01% from high" in html
         assert "-0.0% from high" not in html
+        assert "-0.00% from high" not in html
+        assert "-1.67% from high" in html
+        assert "-1.7% from high" not in html
 
 
 def test_desk_breadth_crypto_avg_keeps_tiny_nonzero(

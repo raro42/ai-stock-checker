@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Overview, Ideas, Screener, and scan-log from-high prints keep scan-report / rec two decimals (`DIS · -0.27% from high` / `SXR8.DE · -1.67% from high`). Rec notes already named `-0.27% from 52w high` / `-1.67% from 52w high` while desk chips still rounded to `-0.3%` / `-1.7%`. Tiny nonzero gaps still keep extra digits (`-0.01%`). Exact zero stays `0.0%`. Not a buy gate.
 - Charts allocation legend and pie titles speak Book / Conc one-decimal weights (`VWCE.DE 9.2%`). Overview and Book already printed `9.2% of book` while Charts JSON rounded `9.22` and the legend stamped `9.22%`. Tiny nonzero sleeves keep extra digits (`0.04%`). Cash unreadable still speaks `n/a`. Not a buy gate.
 - Holdings chips, stuck names, Charts from-buy / allocation moves, and `/portfolio_table` lot P&L equal displayed market value minus displayed cost (`SPY €190.89` beside `€8,496.60` · cost `€8,305.71`). Rounding the unrounded mark printed `€190.88` while Overview Unrealized and the holdings table already added `€190.89`. Chip sums now match the Overview total. Not a buy gate.
 - Charts equity hover cash and invested euros keep cents (`cash €61,078.71 · invested €39,668.82`). The now tip already printed equity cents while cash `61078.71` still rounded to whole `€61,079` beside Overview cash. Axis ticks keep leftover cents too. Exact whole euros stay compact (`€100,000`). A tiny nonzero sleeve cannot print `€0`. Not a buy gate.

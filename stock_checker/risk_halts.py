@@ -758,8 +758,19 @@ def displayed_lot_unrealized(market_value: float, cost_basis: float) -> float:
 
 
 def format_from_high_pct(pct: float) -> str:
-    """From-high percent — one decimal unless a nonzero gap would print ``0.0``."""
-    return format_unsigned_pct(pct)
+    """From-high percent — two decimals matching scan report / rec notes.
+
+    Desk used one decimal, so a live ``-1.67%`` printed ``-1.7% from high``
+    beside ``-1.67% from 52w high``. Extra digits stay when two decimals
+    would print ``0.00`` on a nonzero gap. Exact zero stays ``0.0%``.
+    """
+    mag = abs(float(pct))
+    if mag == 0.0:
+        return "0.0%"
+    digits = 2
+    while digits < MARK_PCT_MAX_DECIMALS and round(mag, digits) == 0.0:
+        digits += 1
+    return f"{pct:.{digits}f}%"
 
 
 def format_sleeve_signed_pct(pct: float) -> str:
