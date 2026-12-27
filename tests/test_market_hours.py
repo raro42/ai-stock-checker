@@ -217,6 +217,10 @@ def test_honest_scan_report_groups_ungrouped_stop_euros():
     leftover = got.replace("€47,277.76", "")
     assert "€47277.76" not in leftover
     assert "stop atr €469.40" in got
+    assert "−2.74%" in got
+    assert "−2.7%" not in got
+    assert "−5.15%" in got
+    assert "−5.2%" not in got
 
 
 def test_honest_scan_report_rewrites_premarket_heading():

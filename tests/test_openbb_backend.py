@@ -1926,6 +1926,10 @@ def test_desk_crypto_stop_notes_keep_scan_last_thousands(
         leftover = html.replace("€1,518.02", "").replace("€47,277.76", "")
         assert "€1518.02" not in leftover
         assert "€47277.76" not in leftover
+        assert "−4.80%" in html
+        assert "−5.15%" in html
+        assert "−4.8%" not in html
+        assert "−5.2%" not in html
 
 
 def test_desk_book_fill_scores_keep_rec_one_decimal(
@@ -2726,7 +2730,8 @@ def test_desk_snapshot_rich(tmp_path: Path):
     assert sb["stock_batch_priced_bit"] == ""
     assert sb["crypto_scan_n"] == 3
     assert "crypto 3" in sb["sleeve_coverage_bit"]
-    assert snap["stock_breakouts"][0]["risk_note"]
+    assert "−4.76%" in str(snap["stock_breakouts"][0]["risk_note"])
+    assert "−4.8%" not in str(snap["stock_breakouts"][0]["risk_note"])
     assert snap["scan_breadth_history"]
     assert snap["scan_breadth_history"][-1]["crypto_up"] == 1
     assert snap["scan_breadth_history"][-1]["stock_scan_batch"] == 30

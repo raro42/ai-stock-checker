@@ -5,7 +5,10 @@ import pytest
 from stock_checker.atr_risk import (
     atr_vol_coverage,
     average_true_range,
+    format_atr_risk_pct,
+    heal_atr_risk_pct,
     heal_atr_stop_thousands,
+    heal_scan_report_atr_risk_pct,
     note_from_day_range,
     note_from_ohlc_rows,
     risk_note_has_vol,
@@ -96,7 +99,8 @@ def test_risk_reward_uses_reported_cent_stop():
     assert note["stop"] == 4.96
     assert note["risk_pct"] == pytest.approx(0.8, rel=1e-9)
     assert "€4.96" in str(note["summary"])
-    assert "−0.8%" in str(note["summary"])
+    assert "−0.80%" in str(note["summary"])
+    assert "−0.8%" not in str(note["summary"])
 
 
 def test_risk_reward_stop_keeps_scan_last_thousands():
@@ -110,6 +114,48 @@ def test_risk_reward_stop_keeps_scan_last_thousands():
     assert "€47," in str(btc["summary"])
     leftover = str(btc["summary"]).replace("€47,", "€")
     assert "€47277" not in leftover
+
+
+def test_risk_reward_stop_pct_keeps_from_high_two_decimals():
+    """Live DIS from-high ``-0.27%`` cannot sit beside stop ``−2.0%``."""
+    note = risk_reward_note(entry=136.27, atr=1.385, atr_mult=2.0)
+    assert note["stop"] == 133.50
+    assert note["risk_pct"] == pytest.approx(2.0327291406766053, rel=1e-9)
+    assert "−2.03%" in str(note["summary"])
+    assert "−2.0%" not in str(note["summary"])
+
+
+def test_format_atr_risk_pct_refuses_bool_and_keeps_tiny():
+    assert format_atr_risk_pct(True) is None
+    assert format_atr_risk_pct(None) is None
+    assert format_atr_risk_pct(2.0327291406766053) == "2.03%"
+    assert format_atr_risk_pct(0.0) == "0.00%"
+    assert format_atr_risk_pct(0.004) == "0.004%"
+
+
+def test_heal_atr_risk_pct_rewrites_archived_one_decimal():
+    archived = "STRONG breakout, -0.27% from 52w high · stop atr €133.50 (−2.0%)"
+    got = heal_atr_risk_pct(archived, entry=136.27, risk_pct=2.0327291406766053)
+    assert "−2.03%" in got
+    assert "−2.0%" not in got
+    assert heal_atr_risk_pct(got, entry=136.27, risk_pct=2.0327291406766053) == got
+    recomputed = heal_atr_risk_pct(
+        "stop atr €1,504.27 (−6.5%) · tgt +20% · R:R 3.1 (ok)",
+        entry=1609.16,
+    )
+    assert "−6.52%" in recomputed
+    assert "−6.5%" not in recomputed
+    assert heal_atr_risk_pct("risk n/a (stop ≥ entry)") == "risk n/a (stop ≥ entry)"
+
+
+def test_heal_scan_report_atr_risk_pct_from_line_last():
+    old = (
+        "2      DIS          stock      breakout         39.7  €    136.27  "
+        "STRONG breakout, -0.27% from 52w high · stop atr €133.50 (−2.0%)\n"
+    )
+    got = heal_scan_report_atr_risk_pct(old)
+    assert "−2.03%" in got
+    assert "−2.0%" not in got
 
 
 def test_heal_atr_stop_thousands_rewrites_archived_ungrouped_euros():

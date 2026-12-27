@@ -44,6 +44,99 @@ def heal_atr_stop_thousands(text: object) -> str:
     return _UNGROUPED_STOP_EURO.sub(_group, text)
 
 
+# Archived notes stamped ``−2.0%`` beside stored DIS ``2.033`` and from-high ``-0.27%``.
+_STOP_EURO = re.compile(r"stop (?:atr|swing) €([\d,]+\.\d{2})")
+_STOP_RISK_PCT = re.compile(
+    r"(stop (?:atr|swing) €[\d,]+\.\d{2} \()([−-])(\d+(?:\.\d+)?)(%)"
+)
+_LINE_EURO = re.compile(r"€\s*([\d,]+\.\d+)")
+
+
+def format_atr_risk_pct(value: object) -> Optional[str]:
+    """Unsigned ATR risk distance — two decimals matching from-high / 24h.
+
+    Rec from-high already prints ``-0.27%`` while stored DIS risk ``2.033``
+    still rounded to ``2.0%``. Extra digits stay when two decimals would
+    print ``0.00`` on a nonzero gap. Exact zero stays ``0.00%``. Bool/gap
+    stays unread so ``True→1.0`` cannot invent ``1.00%``.
+    """
+    if not _finite_signed(value):
+        return None
+    mag = abs(float(value))
+    digits = 2
+    while digits < 6 and mag != 0.0 and round(mag, digits) == 0.0:
+        digits += 1
+    return f"{mag:.{digits}f}%"
+
+
+def _parse_euro_amount(raw: str) -> Optional[float]:
+    try:
+        return float(raw.replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+
+
+def risk_pct_from_entry_stop(entry: object, stop: object) -> Optional[float]:
+    """Risk distance from reported cent stop — same math as ``risk_reward_note``."""
+    if not _valid_close(entry) or not _finite_signed(stop):
+        return None
+    e = float(entry)
+    s = float(stop)
+    if not (0.0 < s < e):
+        return None
+    return (e - s) / e * 100.0
+
+
+def heal_atr_risk_pct(
+    text: object, *, entry: object = None, risk_pct: object = None
+) -> str:
+    """Rewrite archived one-decimal stop risk from stored JSON or scan lasts.
+
+    Rec from-high already kept two decimals while the same line still
+    printed ``−2.0%`` beside stored DIS ``2.033``. Display only — disk
+    archives stay as written. Prefer stored ``risk_pct``; else recompute
+    from the scan last and the reported stop euro.
+    """
+    grouped = heal_atr_stop_thousands(text)
+    if not grouped or "stop " not in grouped:
+        return grouped
+    pct: Optional[float] = None
+    if _finite_signed(risk_pct) and float(risk_pct) > 0:
+        pct = abs(float(risk_pct))
+    else:
+        stop_m = _STOP_EURO.search(grouped)
+        stop = _parse_euro_amount(stop_m.group(1)) if stop_m else None
+        pct = risk_pct_from_entry_stop(entry, stop)
+    fmt = format_atr_risk_pct(pct)
+    if fmt is None:
+        return grouped
+    body = fmt[:-1]
+
+    def _rewrite(match: re.Match[str]) -> str:
+        return f"{match.group(1)}{match.group(2)}{body}{match.group(4)}"
+
+    return _STOP_RISK_PCT.sub(_rewrite, grouped, count=1)
+
+
+def heal_scan_report_atr_risk_pct(body: object) -> str:
+    """Rewrite scan-report stop risk from the line last and stop euro."""
+    if isinstance(body, bool) or body is None:
+        return ""
+    text = str(body)
+    out: list[str] = []
+    for raw_line in text.splitlines():
+        if "stop atr" in raw_line or "stop swing" in raw_line:
+            euros = _LINE_EURO.findall(raw_line)
+            entry = _parse_euro_amount(euros[0]) if euros else None
+            out.append(heal_atr_risk_pct(raw_line, entry=entry))
+        else:
+            out.append(raw_line)
+    rewritten = "\n".join(out)
+    if text.endswith("\n"):
+        rewritten += "\n"
+    return rewritten
+
+
 def average_true_range(
     highs: Sequence[float],
     lows: Sequence[float],
@@ -150,8 +243,9 @@ def risk_reward_note(
     out["rr_ok"] = bool(rr is not None and rr >= float(min_rr))
     flag = "ok" if out["rr_ok"] else "thin"
     stop_euro = format_atr_stop_euro(reported)
+    risk_fmt = format_atr_risk_pct(risk_pct * 100.0) or "0.00%"
     out["summary"] = (
-        f"stop {stop_type} {stop_euro} (−{risk_pct*100:.1f}%) · "
+        f"stop {stop_type} {stop_euro} (−{risk_fmt}) · "
         f"tgt +{target_pct*100:.0f}% · R:R {rr:.1f} ({flag})"
         if rr is not None
         else f"stop {stop_type} {stop_euro}"

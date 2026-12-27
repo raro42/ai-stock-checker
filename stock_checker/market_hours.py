@@ -249,19 +249,26 @@ def honest_scan_report_body(
     invent today's session over an existing stamp. Leftover ``$`` scan
     lasts rewrite to ``€`` so Workspace/scan-log cannot dollar-stamp a
     book the desk already marks in euros.     Unsigned scan-table 24h /
-    from-high prints rewrite to the rec-note sign. Ungrouped stop
+    from-high prints rewrite to the rec-note sign.     Ungrouped stop
     euros rewrite to scan-last thousands so ``€47277.76`` cannot sit
-    beside ``€49,845.79``. Crypto volatility rewrites from stored leader
-    JSON so ``3.3%`` cannot sit beside ``+1.84% 24h``.
+    beside ``€49,845.79``. Stop risk rewrites from the line last and
+    stop euro so ``−2.0%`` cannot sit beside stored ``2.033``. Crypto
+    volatility rewrites from stored leader JSON so ``3.3%`` cannot sit
+    beside ``+1.84% 24h``.
     """
     if isinstance(body, bool) or body is None:
         return ""
-    from stock_checker.atr_risk import heal_atr_stop_thousands
+    from stock_checker.atr_risk import (
+        heal_atr_stop_thousands,
+        heal_scan_report_atr_risk_pct,
+    )
     from stock_checker.market_scanner import heal_scan_report_crypto_vol
 
     text = heal_scan_report_crypto_vol(
-        heal_atr_stop_thousands(
-            heal_scan_report_signed_table_pcts(stamp_paper_scan_eur(body))
+        heal_scan_report_atr_risk_pct(
+            heal_atr_stop_thousands(
+                heal_scan_report_signed_table_pcts(stamp_paper_scan_eur(body))
+            )
         ),
         scan_doc,
     )
