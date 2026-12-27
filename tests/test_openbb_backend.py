@@ -1582,7 +1582,7 @@ def test_desk_fund_and_crypto_24h_keep_tiny_nonzero(
         assert "+0.04% 24h" in html
         assert "+0.0% 24h" not in html
         assert "+0.00% 24h" not in html
-    for path in ("/desk/ideas", "/desk/screener"):
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
         html = client.get(path).text
         assert "-0.04% 24h" in html
         assert "-0.0% 24h" not in html
@@ -1647,7 +1647,7 @@ def test_desk_crypto_and_fund_24h_keep_rec_two_decimals(
         assert "+1.37% 24h" in html
         assert "+1.7% 24h" not in html
         assert "+1.4% 24h" not in html
-    for path in ("/desk/ideas", "/desk/screener"):
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
         html = client.get(path).text
         assert "+0.70% 24h" in html
         assert "+0.67% 24h" in html
@@ -1724,7 +1724,7 @@ def test_desk_breakout_from_high_keeps_tiny_nonzero(
         assert "-0.00% from high" not in html
         assert "-1.67% from high" in html
         assert "-1.7% from high" not in html
-    for path in ("/desk/ideas", "/desk/screener"):
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
         html = client.get(path).text
         assert "+0.70% 24h" in html
         assert "+0.7% 24h" not in html

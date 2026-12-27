@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Overview listed-fund chips speak the Ideas / Screener / rec-note 24h (`SXR8.DE · -1.67% from high · +0.70% 24h`). Rec cards already named `+0.70% 24h` while Overview Scan pulse still hid the day move. Tiny nonzero moves still keep extra digits (`-0.04%`). Not a buy gate.
 - Scan-log crypto volatility stays unsigned (`3.26%`). Rec notes already printed `3.26% volatility` while display healing signed the leader table to `+3.26%`. 24h still keeps the rec plus. Older archives rewrite on display. Not a buy gate.
 - Ideas, Screener, and scan-log ATR stop risk keep from-high two decimals (`stop atr €133.50 (−2.03%)`). Rec from-high already printed `-0.27%` while stored DIS `2.033` still rounded to `−2.0%`. Older archives rewrite from stored `risk_pct` or the scan last and stop euro. Tiny nonzero gaps still keep extra digits. Not a buy gate.
 - Crypto ranked-rec why and scan-log volatility keep two decimals (`+1.84% 24h momentum, 3.26% volatility`). Rec 24h already printed `+1.84%` while stored ETH `3.259` / BTC `2.967` still rounded to `3.3%` / `3.0%`. Older archives rewrite from stored leader JSON. Volatility stays unsigned. A bool vol stays `vol n/a`. Not a buy gate.
