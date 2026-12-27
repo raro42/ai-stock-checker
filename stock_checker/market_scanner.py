@@ -592,7 +592,7 @@ def heal_crypto_rec_reasoning(row: Mapping[str, object] | None) -> str:
 
 _CRYPTO_REC_VOL = re.compile(r"(\d+(?:\.\d+)?)%\s+volatility", re.IGNORECASE)
 _CRYPTO_TABLE_VOL = re.compile(
-    r"^(\S+\s+€\s*[\d,]+\.\d+\s+[+-]?\d+(?:\.\d+)?%\s+)(\d+(?:\.\d+)?)(%)"
+    r"^(\S+\s+€\s*[\d,]+\.\d+\s+[+-]?\d+(?:\.\d+)?%\s+)[+-]?(\d+(?:\.\d+)?)(%)"
 )
 
 

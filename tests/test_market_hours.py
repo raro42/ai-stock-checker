@@ -160,7 +160,7 @@ def test_heal_scan_report_signs_unsigned_table_pcts():
         "1      ETH-USD      crypto     momentum         12.5  €  1,593.36  +1.29% 24h momentum, 2.4% volatility\n"
         "TOP CRYPTO MOMENTUM LEADERS\n"
         "Symbol       Price           24h%       Volatility   Score\n"
-        "ETH-USD      €    1,593.36     1.29%        2.4%     12.5\n"
+        "ETH-USD      €    1,593.36     1.29%        2.37%     12.5\n"
         "STOCK BREAKOUTS (Near 52-Week Highs)\n"
         "TMO        healthcare          €    500.00       0.00% STRONG\n"
         "LISTED FUNDS (ETF / metal ETC)\n"
@@ -173,15 +173,24 @@ def test_heal_scan_report_signs_unsigned_table_pcts():
     crypto = got.split("TOP CRYPTO", 1)[1].split("STOCK BREAKOUTS", 1)[0]
     assert "+1.29%" in crypto
     assert "1.29%" not in crypto.replace("+1.29%", "")
+    assert "2.37%" in crypto
+    assert "+2.37%" not in crypto
     assert "+0.00% STRONG" in got
     assert "+0.70%" in got.split("LISTED FUNDS", 1)[1]
     assert "-1.67%" in got
     assert "-0.04%" in got
-    assert "2.4%" in got.split("TOP CRYPTO", 1)[1]
     already = heal_scan_report_signed_table_pcts(got)
     assert already == got
+    signed_vol = old.replace("2.37%", "+2.37%")
+    unsigned_again = heal_scan_report_signed_table_pcts(signed_vol)
+    unsigned_crypto = unsigned_again.split("TOP CRYPTO", 1)[1].split(
+        "STOCK BREAKOUTS", 1
+    )[0]
+    assert "2.37%" in unsigned_crypto
+    assert "+2.37%" not in unsigned_crypto
     displayed = honest_scan_report_body(old)
     assert "+1.29%" in displayed.split("TOP CRYPTO", 1)[1]
+    assert "+2.37%" not in displayed.split("TOP CRYPTO", 1)[1]
     assert "+0.70%" in displayed.split("LISTED FUNDS", 1)[1]
     live = honest_scan_report_body(
         old,
@@ -196,8 +205,18 @@ def test_heal_scan_report_signs_unsigned_table_pcts():
     )
     live_crypto = live.split("TOP CRYPTO", 1)[1].split("STOCK BREAKOUTS", 1)[0]
     assert "2.37%" in live_crypto
+    assert "+2.37%" not in live_crypto
     assert "2.4%" not in live_crypto.replace("2.37%", "")
     assert "+1.29% 24h momentum, 2.37% volatility" in live
+    na_chg = heal_scan_report_signed_table_pcts(
+        "TOP CRYPTO MOMENTUM LEADERS\n"
+        "ETH-USD      €    1,593.36       n/a        2.37%     12.5\n"
+        "STOCK BREAKOUTS (Near 52-Week Highs)\n"
+    )
+    na_crypto = na_chg.split("TOP CRYPTO", 1)[1]
+    assert "2.37%" in na_crypto
+    assert "+2.37%" not in na_crypto
+    assert "n/a" in na_crypto
 
 
 def test_honest_scan_report_groups_ungrouped_stop_euros():

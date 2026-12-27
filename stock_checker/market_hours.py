@@ -29,6 +29,13 @@ _SIGNED_TABLE_HEADINGS = (
     "STOCK BREAKOUTS",
     "LISTED FUNDS",
 )
+# Crypto table 24h is signed; volatility stays a range, not a move.
+_CRYPTO_LEADER_ROW = re.compile(
+    r"^(?P<pre>\s*\S+\s+(?:€\s*[\d,]+\.\d+|n/a)\s+)"
+    r"(?P<chg>[+-]?\d+(?:\.\d+)?%|n/a)"
+    r"(?P<mid>\s+)"
+    r"[+-]?(?P<vol>\d+(?:\.\d+)?%|n/a)"
+)
 
 
 def is_crypto_symbol(symbol: str) -> bool:
@@ -201,6 +208,24 @@ def stamp_paper_scan_eur(body: object) -> str:
     return _DOLLAR_SCAN_LAST.sub(r"€\1", str(body))
 
 
+def _sign_crypto_leader_table_row(line: str) -> str:
+    """Sign crypto-table 24h and keep volatility unsigned.
+
+    Rec notes already print ``3.26% volatility``. A blanket two-decimal
+    plus on the leader row stamped ``+3.26%`` beside that rec print.
+    """
+    match = _CRYPTO_LEADER_ROW.match(line)
+    if match is None:
+        return line
+    chg = match.group("chg")
+    if _UNSIGNED_TABLE_PCT.fullmatch(chg):
+        chg = f"+{chg}"
+    return (
+        f"{match.group('pre')}{chg}{match.group('mid')}{match.group('vol')}"
+        f"{line[match.end():]}"
+    )
+
+
 def heal_scan_report_signed_table_pcts(body: object) -> str:
     """Sign archived scan-table 24h / from-high prints to match rec notes.
 
@@ -229,7 +254,10 @@ def heal_scan_report_signed_table_pcts(body: object) -> str:
             and stripped
             and not stripped.startswith(("Symbol", "-", "="))
         ):
-            raw_line = _UNSIGNED_TABLE_PCT.sub(r"+\1%", raw_line)
+            if section.startswith("TOP CRYPTO"):
+                raw_line = _sign_crypto_leader_table_row(raw_line)
+            else:
+                raw_line = _UNSIGNED_TABLE_PCT.sub(r"+\1%", raw_line)
         out.append(raw_line)
     rebuilt = "\n".join(out)
     if text.endswith("\n"):
