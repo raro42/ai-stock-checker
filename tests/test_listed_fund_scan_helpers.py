@@ -937,6 +937,8 @@ def test_opportunities_report_lists_fund_sleeve() -> None:
     assert "n/a" in fund_block
     assert "True" not in fund_block
     assert "€    510.00" in fund_block
+    assert "+0.40%" in fund_block
+    assert "-0.40%" in fund_block
     assert "$" not in fund_block
 
     missing = scanner._format_opportunities_report(

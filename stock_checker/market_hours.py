@@ -22,6 +22,13 @@ US_TZ = "US/Eastern"
 
 # Leftover Yahoo `$` on a EUR paper scan last. Keep `$25M` volume notes intact.
 _DOLLAR_SCAN_LAST = re.compile(r"\$(\s*-?[\d,]+(?:\.\d+)?)(?![0-9A-Za-z])")
+# Unsigned two-decimal table percents. Rec notes already print ``+1.29%``.
+_UNSIGNED_TABLE_PCT = re.compile(r"(?<![+\-−\d.])(\d+\.\d{2})%")
+_SIGNED_TABLE_HEADINGS = (
+    "TOP CRYPTO MOMENTUM LEADERS",
+    "STOCK BREAKOUTS",
+    "LISTED FUNDS",
+)
 
 
 def is_crypto_symbol(symbol: str) -> bool:
@@ -194,6 +201,41 @@ def stamp_paper_scan_eur(body: object) -> str:
     return _DOLLAR_SCAN_LAST.sub(r"€\1", str(body))
 
 
+def heal_scan_report_signed_table_pcts(body: object) -> str:
+    """Sign archived scan-table 24h / from-high prints to match rec notes.
+
+    Older reports stamped crypto ``1.29%`` and fund ``0.70%`` beside rec
+    ``+1.29% 24h momentum`` / ``+0.70% 24h``. Exact-zero from-high
+    ``0.00%`` also lacked the rec plus. Volatility stays one decimal and
+    unsigned. Display only — disk archives stay as written.
+    """
+    if isinstance(body, bool) or body is None:
+        return ""
+    text = str(body)
+    section = ""
+    out: list[str] = []
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if stripped.startswith(_SIGNED_TABLE_HEADINGS):
+            section = stripped
+            out.append(raw_line)
+            continue
+        if stripped.startswith(("TOP ", "STOCK ", "LISTED ", "End of Report", "SUMMARY")):
+            if not stripped.startswith(_SIGNED_TABLE_HEADINGS):
+                section = ""
+        if (
+            section
+            and stripped
+            and not stripped.startswith(("Symbol", "-", "="))
+        ):
+            raw_line = _UNSIGNED_TABLE_PCT.sub(r"+\1%", raw_line)
+        out.append(raw_line)
+    rebuilt = "\n".join(out)
+    if text.endswith("\n"):
+        rebuilt += "\n"
+    return rebuilt
+
+
 def honest_scan_report_body(body: object, *, scan_time: object = None) -> str:
     """Rewrite a lying PRE-MARKET heading and stamp the session clock.
 
@@ -203,11 +245,12 @@ def honest_scan_report_body(body: object, *, scan_time: object = None) -> str:
     heading does not hide whether Xetra was open. A missing clock does not
     invent today's session over an existing stamp. Leftover ``$`` scan
     lasts rewrite to ``€`` so Workspace/scan-log cannot dollar-stamp a
-    book the desk already marks in euros.
+    book the desk already marks in euros. Unsigned scan-table 24h /
+    from-high prints rewrite to the rec-note sign.
     """
     if isinstance(body, bool) or body is None:
         return ""
-    text = stamp_paper_scan_eur(body)
+    text = heal_scan_report_signed_table_pcts(stamp_paper_scan_eur(body))
     when = resolve_scan_report_clock(scan_time, text)
     heading = PAPER_SCAN_REPORT_HEADING
     if PREMARKET_SCAN_REPORT_HEADING in text:

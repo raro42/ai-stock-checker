@@ -9,6 +9,7 @@ import pytz
 from stock_checker.german_universe import GERMAN_XETRA_SEED
 from stock_checker.market_hours import (
     PAPER_SCAN_REPORT_HEADING,
+    heal_scan_report_signed_table_pcts,
     honest_scan_report_body,
     stamp_paper_scan_eur,
     is_equity_session_closed,
@@ -148,6 +149,40 @@ def test_scan_report_session_is_not_always_premarket():
     assert body_clock is not None
     assert body_clock.isoformat().startswith("2026-12-18T23:49:10")
     assert resolve_scan_report_clock(True, "no clock") is None
+
+
+def test_heal_scan_report_signs_unsigned_table_pcts():
+    """Archived tables printed unsigned 24h beside rec ``+1.29%``."""
+    old = (
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-27T12:51:37Z\n"
+        "TOP RECOMMENDATIONS (Ranked by Opportunity Score)\n"
+        "1      ETH-USD      crypto     momentum         12.5  €  1,593.36  +1.29% 24h momentum, 2.4% volatility\n"
+        "TOP CRYPTO MOMENTUM LEADERS\n"
+        "Symbol       Price           24h%       Volatility   Score\n"
+        "ETH-USD      €    1,593.36     1.29%        2.4%     12.5\n"
+        "STOCK BREAKOUTS (Near 52-Week Highs)\n"
+        "TMO        healthcare          €    500.00       0.00% STRONG\n"
+        "LISTED FUNDS (ETF / metal ETC)\n"
+        "SXR8.DE    US equity        €    742.70      0.70%     -1.67%     28.4\n"
+        "4GLD.DE    gold             €    108.11     -0.04%    -27.50%     27.0\n"
+        "End of Report\n"
+    )
+    got = heal_scan_report_signed_table_pcts(old)
+    assert "+1.29% 24h momentum, 2.4% volatility" in got
+    crypto = got.split("TOP CRYPTO", 1)[1].split("STOCK BREAKOUTS", 1)[0]
+    assert "+1.29%" in crypto
+    assert "1.29%" not in crypto.replace("+1.29%", "")
+    assert "+0.00% STRONG" in got
+    assert "+0.70%" in got.split("LISTED FUNDS", 1)[1]
+    assert "-1.67%" in got
+    assert "-0.04%" in got
+    assert "2.4%" in got.split("TOP CRYPTO", 1)[1]
+    already = heal_scan_report_signed_table_pcts(got)
+    assert already == got
+    displayed = honest_scan_report_body(old)
+    assert "+1.29%" in displayed.split("TOP CRYPTO", 1)[1]
+    assert "+0.70%" in displayed.split("LISTED FUNDS", 1)[1]
 
 
 def test_honest_scan_report_rewrites_premarket_heading():

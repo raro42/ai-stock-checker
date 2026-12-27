@@ -421,3 +421,68 @@ def test_finalize_crypto_momentum_score_refuses_bool_bonuses():
         10.0
     )
     assert finalize_crypto_momentum_score({"rsi": -5.0}) is None
+
+
+def test_scan_report_tables_sign_24h_and_from_high_like_rec_notes() -> None:
+    """Scan tables printed unsigned ``1.29%`` beside rec ``+1.29% 24h momentum``."""
+    scanner = object.__new__(MarketScanner)
+    report = scanner._format_opportunities_report(
+        {
+            "scan_time": "2026-12-27T12:51:37Z",
+            "crypto_leaders": [
+                {
+                    "symbol": "ETH-USD",
+                    "price": 1593.36,
+                    "change_24h": 1.2930541251859429,
+                    "volatility": 2.372202230559175,
+                    "score": 12.47915524046553,
+                }
+            ],
+            "stock_breakouts": [
+                {
+                    "symbol": "TMO",
+                    "sector": "healthcare",
+                    "price": 500.0,
+                    "pct_from_high": 0.0,
+                    "strength": "STRONG",
+                }
+            ],
+            "listed_funds": [
+                {
+                    "symbol": "SXR8.DE",
+                    "theme": "us_equity",
+                    "asset_class": "etf",
+                    "price": 742.7,
+                    "daily_change_pct": 0.6968924562069663,
+                    "pct_from_high": -1.6682113067655115,
+                    "score": 28.363250194853865,
+                }
+            ],
+            "recommendations": [
+                {
+                    "rank": 1,
+                    "symbol": "ETH-USD",
+                    "asset_class": "crypto",
+                    "strategy": "momentum",
+                    "score": 12.47915524046553,
+                    "price": 1593.36,
+                    "reasoning": "+1.29% 24h momentum, 2.4% volatility",
+                }
+            ],
+        }
+    )
+    recs = report.split("TOP RECOMMENDATIONS", 1)[1].split("TOP CRYPTO", 1)[0]
+    crypto = report.split("TOP CRYPTO MOMENTUM LEADERS", 1)[1].split(
+        "STOCK BREAKOUTS", 1
+    )[0]
+    stocks = report.split("STOCK BREAKOUTS", 1)[1].split("LISTED FUNDS", 1)[0]
+    funds = report.split("LISTED FUNDS", 1)[1]
+    assert "+1.29% 24h momentum" in recs
+    assert "+1.29%" in crypto
+    assert "1.29%" not in crypto.replace("+1.29%", "")
+    assert "2.4%" in crypto
+    assert "+2.4%" not in crypto
+    assert "+0.00%" in stocks
+    assert "+0.70%" in funds
+    assert "-1.67%" in funds
+    assert "0.70%" not in funds.replace("+0.70%", "")

@@ -1570,7 +1570,8 @@ class MarketScanner:
                 px = coerce_scan_price(crypto.get("price"))
                 price_bit = f"€{px:>12,.2f}" if px is not None else f"{'n/a':>13}"
                 chg = coerce_signed_pct(crypto.get("change_24h"))
-                chg_bit = f"{chg:>8.2f}%" if chg is not None else f"{'n/a':>9}"
+                # Rec notes already sign ``+1.29% 24h momentum``.
+                chg_bit = f"{chg:>+8.2f}%" if chg is not None else f"{'n/a':>9}"
                 vol = crypto.get("volatility")
                 vol_bit = (
                     f"{float(vol):>10.1f}%"
@@ -1597,7 +1598,7 @@ class MarketScanner:
                 price_bit = f"€{px:>10.2f}" if px is not None else f"{'n/a':>11}"
                 from_high = stock.get("pct_from_high")
                 high_bit = (
-                    f"{float(from_high):>10.2f}%"
+                    f"{float(from_high):>+10.2f}%"
                     if _finite_signed(from_high)
                     else f"{'n/a':>11}"
                 )

@@ -208,7 +208,8 @@ def _report_price(value: object) -> str:
 def _report_pct(value: object) -> str:
     if not _finite_signed(value):
         return f"{'n/a':>10}"
-    return f"{float(value):>9.2f}%"
+    # Rec notes already sign ``+0.70% 24h`` / ``-1.67% from 52w high``.
+    return f"{float(value):>+9.2f}%"
 
 
 def _report_score(value: object) -> str:
