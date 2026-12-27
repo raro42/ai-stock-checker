@@ -705,6 +705,17 @@ def format_vs_start_pct(pct: float) -> str:
     return f"{pct:+.{digits}f}%"
 
 
+def format_chg_24h_pct(pct: float) -> str:
+    """Desk 24h percent — two decimals matching rec notes and scan-report ``+.2f``.
+
+    Crypto leaders and listed funds used one decimal, so a live ``+1.67%``
+    printed ``+1.7% 24h`` beside ``+1.67% 24h momentum``. Extra digits stay
+    when two decimals would print ``0.00`` on a nonzero move. Exact zero
+    stays ``+0.00%`` matching rec ``+0.00% 24h momentum``.
+    """
+    return format_vs_start_pct(pct)
+
+
 def format_unsigned_pct(pct: float) -> str:
     """Unsigned percent — one decimal unless a nonzero share would print ``0.0``."""
     digits = mark_pct_decimals(pct)

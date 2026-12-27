@@ -1514,12 +1514,26 @@ def test_desk_share_pct_filter_keeps_live_tenth():
 
 
 def test_desk_signed_pct_filter_keeps_tiny_nonzero():
-    """Live 4GLD ``-0.037%`` must not print as a flat ``-0.0%`` 24h."""
+    """Holdings / trade percent must not print a tiny nonzero mark as ``-0.0%``."""
     fmt = backend.templates.env.filters["signed_pct"]
     assert fmt(-0.036985668053635) == "-0.04%"
     assert fmt(0.006) == "+0.01%"
     assert fmt(0.0) == "+0.0%"
     assert fmt(2.5) == "+2.5%"
+    assert fmt(True) == "n/a"
+    assert fmt(None) == "n/a"
+
+
+def test_desk_chg_24h_pct_filter_keeps_rec_two_decimals():
+    """Rec notes already named ETH ``+1.67%`` while leaders printed ``+1.7%``."""
+    fmt = backend.templates.env.filters["chg_24h_pct"]
+    assert fmt(1.666305442584501) == "+1.67%"
+    assert fmt(1.3680030183218042) == "+1.37%"
+    assert fmt(0.6968924562069663) == "+0.70%"
+    assert fmt(0.6736792341330899) == "+0.67%"
+    assert fmt(-0.036985668053635) == "-0.04%"
+    assert fmt(0.006) == "+0.01%"
+    assert fmt(0.0) == "+0.00%"
     assert fmt(True) == "n/a"
     assert fmt(None) == "n/a"
 
@@ -1567,10 +1581,81 @@ def test_desk_fund_and_crypto_24h_keep_tiny_nonzero(
         html = client.get(path).text
         assert "+0.04% 24h" in html
         assert "+0.0% 24h" not in html
+        assert "+0.00% 24h" not in html
     for path in ("/desk/ideas", "/desk/screener"):
         html = client.get(path).text
         assert "-0.04% 24h" in html
         assert "-0.0% 24h" not in html
+        assert "-0.00% 24h" not in html
+
+
+def test_desk_crypto_and_fund_24h_keep_rec_two_decimals(
+    tmp_path: Path, monkeypatch
+):
+    """Rec notes already named ETH ``+1.67%`` / SXR8 ``+0.70%`` while chips rounded."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-27T09:41:00Z",
+                "crypto_leaders": [
+                    {
+                        "symbol": "ETH-USD",
+                        "price": 1594.88,
+                        "change_24h": 1.666305442584501,
+                        "score": 13,
+                    },
+                    {
+                        "symbol": "BTC-USD",
+                        "price": 49758.39,
+                        "change_24h": 1.3680030183218042,
+                        "score": 13,
+                    },
+                ],
+                "listed_funds": [
+                    {
+                        "symbol": "SXR8.DE",
+                        "price": 742.70,
+                        "daily_change_pct": 0.6968924562069663,
+                        "pct_from_high": -1.67,
+                        "theme": "US equity",
+                    },
+                    {
+                        "symbol": "VWCE.DE",
+                        "price": 170.36,
+                        "daily_change_pct": 0.6736792341330899,
+                        "pct_from_high": -2.07,
+                        "theme": "world equity",
+                    },
+                ],
+                "recommendations": [],
+                "stock_breakouts": [],
+            }
+        )
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        assert "+1.67% 24h" in html
+        assert "+1.37% 24h" in html
+        assert "+1.7% 24h" not in html
+        assert "+1.4% 24h" not in html
+    for path in ("/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        assert "+0.70% 24h" in html
+        assert "+0.67% 24h" in html
+        assert "+0.7% 24h" not in html
+    breadth = client.get("/desk/breadth").text
+    avg = breadth.split("Crypto avg 24h", 1)[1][:180]
+    assert "+1.52%" in avg
+    assert "+1.5%" not in avg.replace("+1.52%", "")
 
 
 def test_desk_from_high_pct_filter_keeps_tiny_nonzero():
@@ -1639,6 +1724,10 @@ def test_desk_breakout_from_high_keeps_tiny_nonzero(
         assert "-0.00% from high" not in html
         assert "-1.67% from high" in html
         assert "-1.7% from high" not in html
+    for path in ("/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        assert "+0.70% 24h" in html
+        assert "+0.7% 24h" not in html
 
 
 def test_desk_breadth_crypto_avg_keeps_tiny_nonzero(
