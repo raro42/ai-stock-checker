@@ -505,7 +505,7 @@ def _serialize_trade_row(t: dict, names: dict[str, str]) -> dict[str, Any]:
         "profit_loss_pct": _fill_signed(t.get("profit_loss_pct")),
         "strategy": t.get("strategy"),
         "note": t.get("note"),
-        "score": t.get("score"),
+        "score": _coerce_desk_score(t.get("score")),
         "confidence": t.get("confidence"),
         "source": t.get("source"),
         "exit_reason": t.get("exit_reason"),
@@ -54751,6 +54751,7 @@ def load_desk_snapshot(
             "name": display_name(str(r.get("symbol") or ""), names),
             "buy_session_ny": postmortem_sell_session_ny(r.get("buy_at")),
             "sell_session_ny": postmortem_sell_session_ny(r.get("sell_at")),
+            "score": _coerce_desk_score(r.get("score")),
         }
         for r in postmortems_raw
     ]

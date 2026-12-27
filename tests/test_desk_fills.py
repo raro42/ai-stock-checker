@@ -35,6 +35,37 @@ def test_serialize_trade_row_includes_exit_reason() -> None:
     assert row["commission"] == 1.0
     assert row["profit_loss"] == -6.1
     assert row["session_ny"] == ""
+    assert row["score"] is None
+
+
+def test_serialize_trade_row_refuses_bool_score() -> None:
+    """tradermonty #700/#655: Book fills must not invent True→1.0 scores."""
+    row = _serialize_trade_row(
+        {
+            "timestamp": "t",
+            "type": "BUY",
+            "symbol": "ETH-USD",
+            "quantity": 1,
+            "price": 1500,
+            "commission": 1,
+            "score": True,
+        },
+        {},
+    )
+    assert row["score"] is None
+    kept = _serialize_trade_row(
+        {
+            "timestamp": "t",
+            "type": "BUY",
+            "symbol": "ETH-USD",
+            "quantity": 1,
+            "price": 1500,
+            "commission": 1,
+            "score": 26.3,
+        },
+        {},
+    )
+    assert kept["score"] == 26.3
 
 
 def test_serialize_trade_row_names_ny_session_when_utc_rolled() -> None:

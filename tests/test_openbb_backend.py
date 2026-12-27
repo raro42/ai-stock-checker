@@ -1928,6 +1928,72 @@ def test_desk_crypto_stop_notes_keep_scan_last_thousands(
         assert "€47277.76" not in leftover
 
 
+def test_desk_book_fill_scores_keep_rec_one_decimal(
+    tmp_path: Path, monkeypatch
+):
+    """Live ledger ``26.3`` cannot sit beside Book ``score 26``."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    (tmp_path / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-12-19 01:15:20",
+                "type": "BUY",
+                "symbol": "ETH-USD",
+                "quantity": 4.3902,
+                "price": 1546.25,
+                "commission": 16.97,
+                "strategy": "momentum",
+                "note": "+2.01% 24h momentum",
+                "score": 26.3,
+                "source": "scan",
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "timestamp": "2026-12-19 01:20:00",
+                "type": "SELL",
+                "symbol": "ETH-USD",
+                "quantity": 1.0,
+                "price": 1600.0,
+                "commission": 4.0,
+                "profit_loss": 40.0,
+                "profit_loss_pct": 2.6,
+                "exit_reason": "tp",
+                "note": "Profit target +2.6%",
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "timestamp": "2026-12-19 02:00:00",
+                "type": "BUY",
+                "symbol": "BTC-USD",
+                "quantity": 0.01,
+                "price": 46245.54,
+                "commission": 1.0,
+                "strategy": "momentum",
+                "note": "bool score must not invent",
+                "score": True,
+                "source": "scan",
+            }
+        )
+        + "\n"
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    html = client.get("/desk/book").text
+    leftover = html.replace("score 26.3", "")
+    assert html.count("score 26.3") >= 2
+    assert "score 26" not in leftover
+    assert "score True" not in html
+    assert "score 1<" not in leftover
+
+
 def test_desk_breadth_crypto_avg_keeps_tiny_nonzero(
     tmp_path: Path, monkeypatch
 ):

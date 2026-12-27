@@ -738,7 +738,7 @@
         —
         {% else %}
         {% if r.strategy %}<span class="strat">{{ r.strategy }}</span>{% if r.thesis %} · {% endif %}{% endif %}
-        {{ r.thesis or '—' }}{% if r.score is not none %} · score {{ "%.0f"|format(r.score|float) }}{% endif %}
+        {{ r.thesis or '—' }}{% if r.score is not none %} · score {{ "%.1f"|format(r.score|float) }}{% endif %}
         {% endif %}
       </p>
       <p class="post-exit why">

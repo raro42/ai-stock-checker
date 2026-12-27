@@ -1518,7 +1518,7 @@
     {%- elif t.strategy -%}
     <span class="strat">{{ t.strategy }}</span>{% if t.note %} · {% endif %}
     {%- endif -%}
-    {{ t.note or '' }}{% if t.type == 'BUY' and t.score is not none %} · score {{ "%.0f"|format(t.score|float) }}{% endif %}
+    {{ t.note or '' }}{% if t.type == 'BUY' and t.score is not none %} · score {{ "%.1f"|format(t.score|float) }}{% endif %}
   </span>
   {% endif %}
 </li>
