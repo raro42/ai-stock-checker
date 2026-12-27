@@ -612,7 +612,7 @@
 
     paths.append("title").text(function (d) {
       var n = d.data.name ? " — " + d.data.name : "";
-      var w = allocWeightLabel(d.data.weight_pct);
+      var w = allocWeightLabel(d.data);
       var move = allocMoveLabel(d.data);
       var base =
         d.data.symbol +
@@ -678,7 +678,7 @@
       .text(function (d) {
         var label = d.name ? d.symbol + " · " + d.name : d.symbol;
         if (label.length > 22) label = label.slice(0, 21) + "…";
-        var line = label + "  " + allocWeightLabel(d.weight_pct);
+        var line = label + "  " + allocWeightLabel(d);
         var move = allocMoveLabel(d);
         // Weight-only legend hid fat mild sleeves vs tiny deep % (portfolio AI
         // count≠€ / holdings + from-buy €·% peer). Cash / cost-shadow stay quiet.
@@ -687,12 +687,24 @@
       });
   }
 
-  function allocWeightLabel(value) {
-    // Refuse null — do not invent calm 0% / "None%" when cash unreadable.
-    if (value == null || value === "") return "n/a";
-    var n = +value;
+  function allocWeightLabel(rowOrValue) {
+    // Prefer the server bit so a Charts ``9.22%`` cannot sit beside Book
+    // ``9.2% of book``. Refuse null — do not invent calm 0% / "None%".
+    if (rowOrValue && typeof rowOrValue === "object") {
+      if (rowOrValue.weight_bit != null && rowOrValue.weight_bit !== "") {
+        return String(rowOrValue.weight_bit);
+      }
+      return allocWeightLabel(rowOrValue.weight_pct);
+    }
+    if (rowOrValue == null || rowOrValue === "") return "n/a";
+    var n = +rowOrValue;
     if (!isFinite(n)) return "n/a";
-    return n + "%";
+    var mag = Math.abs(n);
+    var digits = 1;
+    while (digits < 4 && mag !== 0 && Number(mag.toFixed(digits)) === 0) {
+      digits += 1;
+    }
+    return n.toFixed(digits) + "%";
   }
 
   function allocMoveLabel(row) {

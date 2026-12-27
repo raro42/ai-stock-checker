@@ -416,6 +416,14 @@ def build_equity_curve(
     return points
 
 
+def _allocation_weight_pair(value: float, equity: float) -> tuple[float, str]:
+    """Book / Conc one-decimal weight so Charts ``9.22%`` cannot sit beside ``9.2%``."""
+    from stock_checker.risk_halts import format_unsigned_pct, mark_pct_decimals
+
+    weight = float(value) / float(equity) * 100.0
+    return round(weight, mark_pct_decimals(weight)), format_unsigned_pct(weight)
+
+
 def build_allocation(
     data_dir: Path, *, account: str | None = None
 ) -> list[dict[str, Any]]:
@@ -469,6 +477,7 @@ def build_allocation(
                 "name": h.get("name") or "",
                 "value": mv_r,
                 "weight_pct": 0.0,  # filled from total below
+                "weight_bit": "0.0%",
                 "kind": h.get("kind") or "stock",
                 "marked": bool(h.get("marked")),
                 "market_value": mv_r,
@@ -499,6 +508,7 @@ def build_allocation(
                 "name": "Cash",
                 "value": cash_r,
                 "weight_pct": 0.0,
+                "weight_bit": "0.0%",
                 "kind": "cash",
                 "marked": True,
                 "market_value": cash_r,
@@ -512,11 +522,20 @@ def build_allocation(
         equity = cash + invested
         if equity > 0.0:
             for r in rows:
-                r["weight_pct"] = round(r["value"] / equity * 100.0, 2)
+                # Overview / Book / Conc already speak one decimal (``9.2%``).
+                # Two-decimal ``9.22`` printed a Charts sleeve Book did not name.
+                r["weight_pct"], r["weight_bit"] = _allocation_weight_pair(
+                    r["value"], equity
+                )
+        else:
+            for r in rows:
+                r["weight_pct"] = 0.0
+                r["weight_bit"] = "0.0%"
     else:
         # Absolute sleeve € stay; weight_pct stays None (never invent 100%).
         for r in rows:
             r["weight_pct"] = None
+            r["weight_bit"] = None
     rows.sort(key=holdings_market_value_sort_key)
     return rows
 

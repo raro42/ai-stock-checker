@@ -139,6 +139,7 @@ def test_allocation_refuses_invalid_holdings_values(tmp_path: Path, monkeypatch)
     # Bool cash → omit CASH; absolute € stays; never invent 100% of book.
     assert "CASH" not in by_sym
     assert by_sym["AAPL"]["weight_pct"] is None
+    assert by_sym["AAPL"]["weight_bit"] is None
 
 
 def test_allocation_honest_zero_cash_still_charts(tmp_path: Path, monkeypatch):
@@ -164,11 +165,67 @@ def test_allocation_honest_zero_cash_still_charts(tmp_path: Path, monkeypatch):
     by_sym = {r["symbol"]: r for r in rows}
     assert by_sym["CASH"]["value"] == 0.0
     assert by_sym["CASH"]["weight_pct"] == 0.0
+    assert by_sym["CASH"]["weight_bit"] == "0.0%"
     assert abs(by_sym["AAPL"]["weight_pct"] - 100.0) < 1e-6
+    assert by_sym["AAPL"]["weight_bit"] == "100.0%"
     # Cost-shadow → move n/a (never invent calm ±€0 beside weight).
     assert by_sym["AAPL"]["unrealized"] is None
     assert by_sym["AAPL"]["unrealized_move"] == "n/a"
     assert by_sym["CASH"]["unrealized_move"] == "n/a"
+
+
+def test_allocation_weight_matches_book_one_decimal(tmp_path: Path, monkeypatch):
+    """Charts allocation weights must speak Book / Conc one decimal.
+
+    A ``1100`` sleeve of ``81100`` is ``1.4%`` on Book while two-decimal
+    Charts JSON printed ``1.36``. Tiny sleeves keep extra digits so a
+    nonzero share cannot print ``0.0%``.
+    """
+    from openbb_backend.charts import build_allocation
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 80000,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 100.0},
+                "total_fees_paid": 0,
+            }
+        )
+    )
+    (tmp_path / "trades.jsonl").write_text("")
+    (tmp_path / "archive").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "archive" / "opportunities_latest.json").write_text(
+        json.dumps({"stock_breakouts": [{"symbol": "AAPL", "price": 110.0}]})
+    )
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    rows = build_allocation(tmp_path)
+    by_sym = {r["symbol"]: r for r in rows}
+    assert by_sym["AAPL"]["market_value"] == 1100.0
+    raw = 1100.0 / 81100.0 * 100.0
+    assert round(raw, 2) == 1.36
+    assert by_sym["AAPL"]["weight_pct"] == 1.4
+    assert by_sym["AAPL"]["weight_bit"] == "1.4%"
+    assert by_sym["AAPL"]["weight_pct"] != 1.36
+    assert by_sym["CASH"]["weight_bit"] == "98.6%"
+
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100000,
+                "cash": 99960.0,
+                "holdings": {"TINY": 1},
+                "avg_buy_price": {"TINY": 40.0},
+                "total_fees_paid": 0,
+            }
+        )
+    )
+    (tmp_path / "archive" / "opportunities_latest.json").write_text("{}")
+    tiny = {r["symbol"]: r for r in build_allocation(tmp_path)}
+    assert tiny["TINY"]["weight_pct"] == 0.04
+    assert tiny["TINY"]["weight_bit"] == "0.04%"
+    assert tiny["TINY"]["weight_bit"] != "0.0%"
 
 
 def test_allocation_speaks_unrealized_euro_beside_pct(tmp_path: Path, monkeypatch):
@@ -4875,6 +4932,22 @@ def test_charts_js_equity_hover_cash_keeps_cents() -> None:
     assert 'd3.format(",.0f")(d.invested)' not in src
     assert ".tickFormat(fmtChartAxisEuro)" in src
     assert 'return "€" + d3.format(",.0f")(v);' not in src
+
+
+def test_charts_js_allocation_weight_matches_book_one_decimal() -> None:
+    """Allocation legend must not print two-decimal ``9.22%`` beside Book ``9.2%``."""
+    src = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text()
+    assert "function allocWeightLabel(rowOrValue)" in src
+    assert "rowOrValue.weight_bit" in src
+    assert "allocWeightLabel(d.data)" in src
+    assert "allocWeightLabel(d)" in src
+    assert "return n + \"%\";" not in src
+    assert "n.toFixed(digits) + \"%\"" in src
 
 
 def test_charts_js_from_buy_move_label_speaks_euro() -> None:
