@@ -219,6 +219,56 @@ def test_heal_scan_report_signs_unsigned_table_pcts():
     assert "n/a" in na_crypto
 
 
+def test_honest_scan_report_speaks_breakout_24h_from_json():
+    """Archived breakout why/table hid MA ``+1.80%`` beside stored JSON."""
+    old = (
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-27T21:23:54Z\n"
+        "TOP RECOMMENDATIONS (Ranked by Opportunity Score)\n"
+        "2      MA           stock      breakout         40.0  €    685.49  "
+        "STRONG breakout, +0.00% from 52w high · stop atr €665.88 (−2.86%)\n"
+        "STOCK BREAKOUTS (Near 52-Week Highs)\n"
+        "Symbol     Sector               Price        From High    Strength\n"
+        "MA         payments             €    685.49      +0.00% STRONG\n"
+        "End of Report\n"
+    )
+    live = honest_scan_report_body(
+        old,
+        scan_doc={
+            "recommendations": [
+                {
+                    "symbol": "MA",
+                    "asset_class": "stock",
+                    "strategy": "breakout",
+                    "change_24h": 1.7999019855354417,
+                    "reasoning": (
+                        "STRONG breakout, +0.00% from 52w high · "
+                        "stop atr €665.88 (−2.86%)"
+                    ),
+                }
+            ],
+            "stock_breakouts": [
+                {
+                    "symbol": "MA",
+                    "daily_change_pct": 1.7999019855354417,
+                    "pct_from_high": 0.0,
+                }
+            ],
+        },
+    )
+    recs = live.split("TOP RECOMMENDATIONS", 1)[1].split("STOCK BREAKOUTS", 1)[0]
+    stocks = live.split("STOCK BREAKOUTS", 1)[1]
+    assert "+0.00% from 52w high · +1.80% 24h" in recs
+    assert "24h%" in stocks
+    assert "+1.80%" in stocks
+    assert "+0.00%" in stocks
+    ma_row = next(line for line in stocks.splitlines() if line.startswith("MA"))
+    assert "+1.80% +0.00%" not in ma_row
+    silent = honest_scan_report_body(old)
+    assert "+1.80%" not in silent
+    assert "from 52w high · +1.80%" not in silent
+
+
 def test_honest_scan_report_groups_ungrouped_stop_euros():
     """Archived rec stops printed ``€47277.76`` beside scan last ``€49,845.79``."""
     old = (

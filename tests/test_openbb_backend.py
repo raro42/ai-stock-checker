@@ -1776,6 +1776,68 @@ def test_desk_from_high_exact_zero_matches_rec_sign(
         assert "0.0% from high" not in html.replace("+0.00% from high", "")
 
 
+def test_desk_breakout_chips_speak_stored_24h(
+    tmp_path: Path, monkeypatch
+):
+    """JSON stored MA ``1.80`` while breakout chips hid the day move."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-27T21:23:54Z",
+                "crypto_leaders": [],
+                "listed_funds": [],
+                "recommendations": [
+                    {
+                        "symbol": "MA",
+                        "asset_class": "stock",
+                        "strategy": "breakout",
+                        "price": 685.49,
+                        "score": 40.0,
+                        "pct_from_high": 0.0,
+                        "change_24h": 1.7999019855354417,
+                        "reasoning": "STRONG breakout, +0.00% from 52w high",
+                    }
+                ],
+                "stock_breakouts": [
+                    {
+                        "symbol": "MA",
+                        "sector": "payments",
+                        "price": 685.49,
+                        "pct_from_high": 0.0,
+                        "daily_change_pct": 1.7999019855354417,
+                        "strength": "STRONG",
+                    },
+                    {
+                        "symbol": "DIS",
+                        "sector": "entertainment",
+                        "price": 136.27,
+                        "pct_from_high": -0.2707845433255095,
+                        "daily_change_pct": -0.036985668053635,
+                        "strength": "STRONG",
+                    },
+                ],
+            }
+        )
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        assert "+0.00% from 52w high · +1.80% 24h" in html
+        assert "+1.80% 24h" in html
+        assert "-0.04% 24h" in html
+        assert "-0.0% 24h" not in html
+    md = client.get("/opportunities_markdown").text
+    assert "+1.80% 24h" in md
+
+
 def test_desk_crypto_leader_score_keeps_rec_one_decimal(
     tmp_path: Path, monkeypatch
 ):

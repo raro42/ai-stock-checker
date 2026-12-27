@@ -54763,7 +54763,7 @@ def load_desk_snapshot(
     from stock_checker.atr_risk import heal_atr_risk_pct
     from stock_checker.market_scanner import (
         crypto_leader_vol_map,
-        heal_crypto_rec_reasoning,
+        heal_rec_reasoning,
         rec_with_crypto_vol,
     )
 
@@ -54782,7 +54782,7 @@ def load_desk_snapshot(
                 "score": _coerce_desk_score(rec.get("score")),
                 "price": rec_price,
                 "reasoning": heal_atr_risk_pct(
-                    heal_crypto_rec_reasoning(rec),
+                    heal_rec_reasoning(rec),
                     entry=rec.get("price"),
                     risk_pct=rec.get("risk_pct"),
                 ),
@@ -54828,6 +54828,11 @@ def load_desk_snapshot(
                 "sector": r.get("sector") or "",
                 "price": _coerce_desk_mark(r.get("price")),
                 "pct_from_high": _coerce_desk_signed_pct(r.get("pct_from_high")),
+                "daily_change_pct": _coerce_desk_signed_pct(
+                    r.get("daily_change_pct")
+                    if r.get("daily_change_pct") is not None
+                    else r.get("change_24h")
+                ),
                 "strength": r.get("strength") or "",
                 "risk_note": heal_atr_risk_pct(
                     r.get("risk_note") or "",

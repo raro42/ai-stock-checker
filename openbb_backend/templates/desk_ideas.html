@@ -426,7 +426,7 @@
     {% for s in snap.stock_breakouts %}
     <li>
       {{ ticker(s.symbol, s.name) }}
-      <span class="meta">{{ s.sector }} · {{ s.strength }} · {% if s.pct_from_high is none %}n/a from high{% else %}{{ s.pct_from_high|from_high_pct }} from high{% endif %}</span>
+      <span class="meta">{{ s.sector }} · {{ s.strength }} · {% if s.pct_from_high is none %}n/a from high{% else %}{{ s.pct_from_high|from_high_pct }} from high{% endif %}{% if s.daily_change_pct is not none %} · <span class="{% if s.daily_change_pct >= 0 %}up{% else %}down{% endif %}">{{ s.daily_change_pct|chg_24h_pct }} 24h</span>{% endif %}</span>
       {% if s.risk_note %}<span class="meta risk">{{ s.risk_note }}</span>{% endif %}
       <span class="amt">{% if s.price is none %}n/a{% else %}€{{ "{:,.2f}".format(s.price) }}{% endif %}</span>
     </li>

@@ -560,6 +560,88 @@ def crypto_momentum_reasoning(
     return f"{chg_bit}, {vol_bit}"
 
 
+def _stock_breakout_day_chg(row: Mapping[str, object] | None) -> Optional[float]:
+    """Readable breakout 24h %; bool/gap stay unavailable (never True→+1%)."""
+    if not isinstance(row, Mapping):
+        return None
+    for key in ("change_24h", "daily_change_pct", "change_pct"):
+        chg = coerce_signed_pct(row.get(key))
+        if chg is not None:
+            return chg
+    return None
+
+
+def stock_breakout_reasoning(
+    strength: object,
+    pct_from_high: object,
+    change_24h: object = None,
+    risk_note: object = None,
+) -> str:
+    """Breakout rec why — from-high plus stored 24h when readable.
+
+    Listed-fund recs already speak ``+0.70% 24h`` while JSON stored MA
+    ``1.80`` beside a from-high-only breakout why. Missing 24h stays
+    omitted. Not a gate.
+    """
+    pct = coerce_signed_pct(pct_from_high)
+    pct_bit = f"{pct:+.2f}% from 52w high" if pct is not None else "high n/a"
+    label = str(strength or "").strip() or "breakout"
+    text = f"{label} breakout, {pct_bit}"
+    chg = coerce_signed_pct(change_24h)
+    if chg is not None:
+        text = f"{text} · {chg:+.2f}% 24h"
+    risk_bit = str(risk_note or "").strip()
+    if risk_bit and risk_bit != "risk n/a":
+        text = f"{text} · {risk_bit}"
+    return text
+
+
+_BREAKOUT_FROM_HIGH = re.compile(
+    r"(breakout,\s+[+-]?\d+(?:\.\d+)?%\s+from 52w high)"
+)
+
+
+def heal_breakout_rec_reasoning(row: Mapping[str, object] | None) -> str:
+    """Insert stored breakout 24h into archived rec why (display only).
+
+    Older scans stamped ``STRONG breakout, +0.00% from 52w high`` while
+    JSON already stored ``change_24h``. Crypto rows stay on
+    ``heal_crypto_rec_reasoning``. Not a gate.
+    """
+    if not isinstance(row, Mapping):
+        return ""
+    reasoning = str(row.get("reasoning") or "")
+    klass = str(row.get("asset_class") or "").strip().casefold()
+    strategy = str(row.get("strategy") or "").strip().casefold()
+    if klass not in {"stock", "equity"} and strategy != "breakout":
+        return reasoning
+    if "24h" in reasoning:
+        return reasoning
+    chg = _stock_breakout_day_chg(row)
+    if chg is None:
+        return reasoning
+    bit = f"{chg:+.2f}% 24h"
+    match = _BREAKOUT_FROM_HIGH.search(reasoning)
+    if match:
+        return (
+            reasoning[: match.end()]
+            + f" · {bit}"
+            + reasoning[match.end() :]
+        )
+    if reasoning:
+        return f"{reasoning} · {bit}"
+    return bit
+
+
+def heal_rec_reasoning(row: Mapping[str, object] | None) -> str:
+    """Heal crypto sign/vol and stock-breakout 24h on one rec row."""
+    if not isinstance(row, Mapping):
+        return ""
+    healed = dict(row)
+    healed["reasoning"] = heal_crypto_rec_reasoning(row)
+    return heal_breakout_rec_reasoning(healed)
+
+
 def heal_crypto_rec_reasoning(row: Mapping[str, object] | None) -> str:
     """Rewrite archived crypto rec why from stored 24h (display only).
 
@@ -637,6 +719,131 @@ def heal_scan_report_crypto_vol(body: object, scan_doc: object = None) -> str:
             elif in_crypto:
                 line = _CRYPTO_TABLE_VOL.sub(rf"\g<1>{fmt}", line, count=1)
             break
+        out.append(line)
+    rebuilt = "\n".join(out)
+    if text.endswith("\n"):
+        rebuilt += "\n"
+    return rebuilt
+
+
+_BREAKOUT_TABLE_ROW = re.compile(
+    r"^(?P<pre>\s*\S+\s+.+?\s+(?:€\s*[\d,]+\.\d+|n/a)\s+)"
+    r"(?:(?P<chg>[+-]?\d+(?:\.\d+)?%|n/a)\s+)?"
+    r"(?P<high>[+-]?\d+(?:\.\d+)?%|n/a)"
+    r"(?P<rest>\s+\S.*)$"
+)
+
+
+def stock_breakout_24h_map(scan_doc: object) -> dict[str, float]:
+    """Symbol → readable breakout 24h from a scan JSON twin."""
+    if not isinstance(scan_doc, Mapping):
+        return {}
+    out: dict[str, float] = {}
+    for key in ("stock_breakouts", "recommendations"):
+        rows = scan_doc.get(key)
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, Mapping):
+                continue
+            klass = str(row.get("asset_class") or "").strip().casefold()
+            strategy = str(row.get("strategy") or "").strip().casefold()
+            if key == "recommendations" and klass not in {
+                "stock",
+                "equity",
+            } and strategy != "breakout":
+                continue
+            chg = _stock_breakout_day_chg(row)
+            sym = str(row.get("symbol") or "").strip().upper()
+            if chg is None or not sym:
+                continue
+            out.setdefault(sym, chg)
+    return out
+
+
+def heal_scan_report_breakout_24h(body: object, scan_doc: object = None) -> str:
+    """Speak stored breakout 24h on archived rec why and the stock table.
+
+    Rec JSON already stored MA ``1.80`` while the from-high-only why and
+    stock table hid the day move listed funds already printed. Display
+    only — disk archives stay as written.
+    """
+    if isinstance(body, bool) or body is None:
+        return ""
+    text = str(body)
+    chg_map = stock_breakout_24h_map(scan_doc)
+    rec_rows: dict[str, Mapping[str, object]] = {}
+    if isinstance(scan_doc, Mapping) and isinstance(
+        scan_doc.get("recommendations"), list
+    ):
+        for row in scan_doc["recommendations"]:
+            if isinstance(row, Mapping) and row.get("symbol"):
+                rec_rows[str(row.get("symbol")).strip().upper()] = row
+    out: list[str] = []
+    in_recs = False
+    in_stocks = False
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if stripped.startswith("TOP RECOMMENDATIONS"):
+            in_recs = True
+            in_stocks = False
+            out.append(raw_line)
+            continue
+        if stripped.startswith("STOCK BREAKOUTS"):
+            in_recs = False
+            in_stocks = True
+            out.append(raw_line)
+            continue
+        if stripped.startswith(
+            ("TOP CRYPTO", "LISTED ", "End of Report", "SUMMARY")
+        ):
+            in_recs = False
+            in_stocks = False
+        line = raw_line
+        if in_recs and stripped and not stripped.startswith(
+            ("Rank", "-", "=")
+        ):
+            parts = stripped.split()
+            sym = parts[1].upper() if len(parts) > 1 else ""
+            row = rec_rows.get(sym)
+            if row is not None:
+                healed = heal_breakout_rec_reasoning(row)
+                old = str(row.get("reasoning") or "")
+                if old and old in line and healed != old:
+                    line = line.replace(old, healed, 1)
+            elif chg_map and "24h" not in line:
+                chg = chg_map.get(sym)
+                match = _BREAKOUT_FROM_HIGH.search(line)
+                if chg is not None and match:
+                    line = (
+                        line[: match.end()]
+                        + f" · {chg:+.2f}% 24h"
+                        + line[match.end() :]
+                    )
+        elif (
+            in_stocks
+            and chg_map
+            and stripped.startswith("Symbol")
+            and "24h%" not in stripped
+        ):
+            line = (
+                f"{'Symbol':<10} {'Sector':<20} {'Price':<12} {'24h%':<10} "
+                f"{'From High':<12} {'Strength'}"
+            )
+        elif in_stocks and chg_map and stripped and not stripped.startswith(
+            ("-", "=")
+        ):
+            match = _BREAKOUT_TABLE_ROW.match(line)
+            if match:
+                sym = stripped.split()[0].upper()
+                chg = chg_map.get(sym)
+                chg_bit = f"{chg:>+9.2f}%" if chg is not None else f"{'n/a':>10}"
+                high = match.group("high")
+                high_bit = f"{high:>11}"
+                line = (
+                    f"{match.group('pre').rstrip()} {chg_bit} "
+                    f"{high_bit}{match.group('rest')}"
+                )
         out.append(line)
     rebuilt = "\n".join(out)
     if text.endswith("\n"):
@@ -1695,12 +1902,17 @@ class MarketScanner:
             lines.append(f"{'='*80}")
             lines.append("STOCK BREAKOUTS (Near 52-Week Highs)")
             lines.append(f"{'='*80}")
-            lines.append(f"{'Symbol':<10} {'Sector':<20} {'Price':<12} {'From High':<12} {'Strength'}")
+            lines.append(
+                f"{'Symbol':<10} {'Sector':<20} {'Price':<12} {'24h%':<10} "
+                f"{'From High':<12} {'Strength'}"
+            )
             lines.append(f"{'-'*80}")
             
             for stock in results['stock_breakouts']:
                 px = coerce_scan_price(stock.get("price"))
                 price_bit = f"€{px:>10.2f}" if px is not None else f"{'n/a':>11}"
+                chg = _stock_breakout_day_chg(stock)
+                chg_bit = f"{chg:>+9.2f}%" if chg is not None else f"{'n/a':>10}"
                 from_high = stock.get("pct_from_high")
                 high_bit = (
                     f"{float(from_high):>+10.2f}%"
@@ -1709,7 +1921,7 @@ class MarketScanner:
                 )
                 lines.append(
                     f"{stock['symbol']:<10} {stock.get('sector', 'N/A'):<20} "
-                    f"{price_bit} {high_bit} "
+                    f"{price_bit} {chg_bit} {high_bit} "
                     f"{stock['strength']}"
                 )
             lines.append("")
@@ -2048,11 +2260,12 @@ class MarketScanner:
             if pct is None:
                 continue
             risk_bit = stock.get("risk_note") or ""
-            reasoning = (
-                f"{stock['strength']} breakout, {pct:+.2f}% from 52w high"
+            reasoning = stock_breakout_reasoning(
+                stock.get("strength"),
+                pct,
+                stock.get("daily_change_pct"),
+                risk_bit,
             )
-            if risk_bit and risk_bit != "risk n/a":
-                reasoning = f"{reasoning} · {risk_bit}"
             recommendations.append({
                 'rank': stock_rank,
                 'symbol': stock['symbol'],

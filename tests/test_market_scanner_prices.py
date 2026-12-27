@@ -15,8 +15,11 @@ from stock_checker.market_scanner import (
     crypto_momentum_reasoning,
     format_paper_scan_last,
     format_scan_vol_pct,
+    heal_breakout_rec_reasoning,
     heal_crypto_rec_reasoning,
+    heal_rec_reasoning,
     rec_with_crypto_vol,
+    stock_breakout_reasoning,
     crypto_macd_hist_display,
     crypto_rsi_display,
     day_range_pct,
@@ -122,6 +125,55 @@ def test_heal_crypto_rec_reasoning_rewrites_archived_plus_minus():
         "reasoning": "test reason",
     }
     assert heal_crypto_rec_reasoning(keep) == "test reason"
+
+
+def test_stock_breakout_reasoning_speaks_stored_24h():
+    """JSON stored MA ``1.80`` while rec why hid the day move."""
+    assert stock_breakout_reasoning("STRONG", 0.0, 1.7999019855354417) == (
+        "STRONG breakout, +0.00% from 52w high · +1.80% 24h"
+    )
+    assert stock_breakout_reasoning(
+        "STRONG", -0.2707845433255095, 0.9856232399585094, "stop atr €133.50 (−2.03%)"
+    ) == (
+        "STRONG breakout, -0.27% from 52w high · +0.99% 24h · "
+        "stop atr €133.50 (−2.03%)"
+    )
+    missing = stock_breakout_reasoning("MODERATE", -1.68, None)
+    assert missing == "MODERATE breakout, -1.68% from 52w high"
+    assert "24h" not in missing
+    assert "24h" not in stock_breakout_reasoning("STRONG", 0.0, True)
+
+
+def test_heal_breakout_rec_reasoning_inserts_archived_24h():
+    """Archived rec why hid MA ``+1.80% 24h`` beside stored ``change_24h``."""
+    archived = {
+        "asset_class": "stock",
+        "strategy": "breakout",
+        "change_24h": 1.7999019855354417,
+        "reasoning": (
+            "STRONG breakout, +0.00% from 52w high · stop atr €665.88 (−2.86%)"
+        ),
+    }
+    assert heal_breakout_rec_reasoning(archived) == (
+        "STRONG breakout, +0.00% from 52w high · +1.80% 24h · "
+        "stop atr €665.88 (−2.86%)"
+    )
+    assert heal_rec_reasoning(archived) == heal_breakout_rec_reasoning(archived)
+    already = dict(archived)
+    already["reasoning"] = heal_breakout_rec_reasoning(archived)
+    assert heal_breakout_rec_reasoning(already) == already["reasoning"]
+    missing = {
+        "asset_class": "stock",
+        "strategy": "breakout",
+        "reasoning": "STRONG breakout, +0.00% from 52w high",
+    }
+    assert heal_breakout_rec_reasoning(missing) == missing["reasoning"]
+    crypto = {
+        "asset_class": "crypto",
+        "change_24h": 0.70,
+        "reasoning": "+0.70% 24h momentum, 3.26% volatility",
+    }
+    assert heal_breakout_rec_reasoning(crypto) == crypto["reasoning"]
 
 
 def test_stock_near_high_uses_breakout_band_not_tautology():
@@ -466,6 +518,7 @@ def test_scan_report_tables_sign_24h_and_from_high_like_rec_notes() -> None:
                     "sector": "healthcare",
                     "price": 500.0,
                     "pct_from_high": 0.0,
+                    "daily_change_pct": 1.7999019855354417,
                     "strength": "STRONG",
                 }
             ],
@@ -506,6 +559,8 @@ def test_scan_report_tables_sign_24h_and_from_high_like_rec_notes() -> None:
     assert "2.4%" not in crypto.replace("2.37%", "")
     assert "+2.37%" not in crypto
     assert "+0.00%" in stocks
+    assert "+1.80%" in stocks
+    assert "24h%" in stocks
     assert "+0.70%" in funds
     assert "-1.67%" in funds
     assert "0.70%" not in funds.replace("+0.70%", "")

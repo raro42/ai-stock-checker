@@ -290,13 +290,19 @@ def honest_scan_report_body(
         heal_atr_stop_thousands,
         heal_scan_report_atr_risk_pct,
     )
-    from stock_checker.market_scanner import heal_scan_report_crypto_vol
+    from stock_checker.market_scanner import (
+        heal_scan_report_breakout_24h,
+        heal_scan_report_crypto_vol,
+    )
 
-    text = heal_scan_report_crypto_vol(
-        heal_scan_report_atr_risk_pct(
-            heal_atr_stop_thousands(
-                heal_scan_report_signed_table_pcts(stamp_paper_scan_eur(body))
-            )
+    text = heal_scan_report_breakout_24h(
+        heal_scan_report_crypto_vol(
+            heal_scan_report_atr_risk_pct(
+                heal_atr_stop_thousands(
+                    heal_scan_report_signed_table_pcts(stamp_paper_scan_eur(body))
+                )
+            ),
+            scan_doc,
         ),
         scan_doc,
     )
