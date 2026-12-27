@@ -206,8 +206,9 @@ def heal_scan_report_signed_table_pcts(body: object) -> str:
 
     Older reports stamped crypto ``1.29%`` and fund ``0.70%`` beside rec
     ``+1.29% 24h momentum`` / ``+0.70% 24h``. Exact-zero from-high
-    ``0.00%`` also lacked the rec plus. Volatility stays one decimal and
-    unsigned. Display only — disk archives stay as written.
+    ``0.00%`` also lacked the rec plus. Volatility stays unsigned; two
+    decimals rewrite from stored leader JSON when that twin is present.
+    Display only — disk archives stay as written.
     """
     if isinstance(body, bool) or body is None:
         return ""
@@ -236,7 +237,9 @@ def heal_scan_report_signed_table_pcts(body: object) -> str:
     return rebuilt
 
 
-def honest_scan_report_body(body: object, *, scan_time: object = None) -> str:
+def honest_scan_report_body(
+    body: object, *, scan_time: object = None, scan_doc: object = None
+) -> str:
     """Rewrite a lying PRE-MARKET heading and stamp the session clock.
 
     Older archives keep the stale title on disk. Display uses the report
@@ -248,14 +251,19 @@ def honest_scan_report_body(body: object, *, scan_time: object = None) -> str:
     book the desk already marks in euros.     Unsigned scan-table 24h /
     from-high prints rewrite to the rec-note sign. Ungrouped stop
     euros rewrite to scan-last thousands so ``€47277.76`` cannot sit
-    beside ``€49,845.79``.
+    beside ``€49,845.79``. Crypto volatility rewrites from stored leader
+    JSON so ``3.3%`` cannot sit beside ``+1.84% 24h``.
     """
     if isinstance(body, bool) or body is None:
         return ""
     from stock_checker.atr_risk import heal_atr_stop_thousands
+    from stock_checker.market_scanner import heal_scan_report_crypto_vol
 
-    text = heal_atr_stop_thousands(
-        heal_scan_report_signed_table_pcts(stamp_paper_scan_eur(body))
+    text = heal_scan_report_crypto_vol(
+        heal_atr_stop_thousands(
+            heal_scan_report_signed_table_pcts(stamp_paper_scan_eur(body))
+        ),
+        scan_doc,
     )
     when = resolve_scan_report_clock(scan_time, text)
     heading = PAPER_SCAN_REPORT_HEADING

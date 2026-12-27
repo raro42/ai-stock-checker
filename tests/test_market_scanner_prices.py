@@ -14,7 +14,9 @@ from stock_checker.market_scanner import (
     coerce_signed_pct,
     crypto_momentum_reasoning,
     format_paper_scan_last,
+    format_scan_vol_pct,
     heal_crypto_rec_reasoning,
+    rec_with_crypto_vol,
     crypto_macd_hist_display,
     crypto_rsi_display,
     day_range_pct,
@@ -61,17 +63,25 @@ def test_crypto_momentum_reasoning_signs_a_down_day():
     """A hardcoded plus must not print ``+-0.64%`` beside signed chips."""
     assert (
         crypto_momentum_reasoning(-0.64, 6.5)
-        == "-0.64% 24h momentum, 6.5% volatility"
+        == "-0.64% 24h momentum, 6.50% volatility"
     )
     assert "+-" not in crypto_momentum_reasoning(-0.64, 6.5)
     assert (
         crypto_momentum_reasoning(0.91, 6.5)
-        == "+0.91% 24h momentum, 6.5% volatility"
+        == "+0.91% 24h momentum, 6.50% volatility"
     )
-    assert crypto_momentum_reasoning(0.0, 6.5) == "+0.00% 24h momentum, 6.5% volatility"
-    assert crypto_momentum_reasoning(True, 6.5) == "24h n/a, 6.5% volatility"
+    assert crypto_momentum_reasoning(0.0, 6.5) == "+0.00% 24h momentum, 6.50% volatility"
+    assert crypto_momentum_reasoning(True, 6.5) == "24h n/a, 6.50% volatility"
     assert crypto_momentum_reasoning(-0.64, True) == "-0.64% 24h momentum, vol n/a"
     assert crypto_momentum_reasoning(None, None) == "24h n/a, vol n/a"
+    assert (
+        crypto_momentum_reasoning(1.8384214256784093, 3.2592602047328474)
+        == "+1.84% 24h momentum, 3.26% volatility"
+    )
+    assert format_scan_vol_pct(2.9665484706229823) == "2.97%"
+    assert format_scan_vol_pct(0.0) == "0.00%"
+    assert format_scan_vol_pct(0.004) == "0.004%"
+    assert format_scan_vol_pct(True) is None
 
 
 def test_heal_crypto_rec_reasoning_rewrites_archived_plus_minus():
@@ -82,7 +92,19 @@ def test_heal_crypto_rec_reasoning_rewrites_archived_plus_minus():
         "reasoning": "+-0.64% 24h momentum, 6.5% volatility",
     }
     assert heal_crypto_rec_reasoning(archived) == (
-        "-0.64% 24h momentum, 6.5% volatility"
+        "-0.64% 24h momentum, 6.50% volatility"
+    )
+    live = rec_with_crypto_vol(
+        {
+            "symbol": "ETH-USD",
+            "asset_class": "crypto",
+            "change_24h": 1.8384214256784093,
+            "reasoning": "+1.84% 24h momentum, 3.3% volatility",
+        },
+        {"ETH-USD": 3.2592602047328474},
+    )
+    assert heal_crypto_rec_reasoning(live) == (
+        "+1.84% 24h momentum, 3.26% volatility"
     )
     missing_chg = {
         "asset_class": "crypto",
@@ -480,8 +502,9 @@ def test_scan_report_tables_sign_24h_and_from_high_like_rec_notes() -> None:
     assert "+1.29% 24h momentum" in recs
     assert "+1.29%" in crypto
     assert "1.29%" not in crypto.replace("+1.29%", "")
-    assert "2.4%" in crypto
-    assert "+2.4%" not in crypto
+    assert "2.37%" in crypto
+    assert "2.4%" not in crypto.replace("2.37%", "")
+    assert "+2.37%" not in crypto
     assert "+0.00%" in stocks
     assert "+0.70%" in funds
     assert "-1.67%" in funds

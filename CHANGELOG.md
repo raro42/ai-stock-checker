@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Crypto ranked-rec why and scan-log volatility keep two decimals (`+1.84% 24h momentum, 3.26% volatility`). Rec 24h already printed `+1.84%` while stored ETH `3.259` / BTC `2.967` still rounded to `3.3%` / `3.0%`. Older archives rewrite from stored leader JSON. Volatility stays unsigned. A bool vol stays `vol n/a`. Not a buy gate.
 - Charts from-buy legends, spark titles, and vs-buy tips speak the Book lot print (`ETH-USD €220.56 · +3.2%`). Book already printed `€220.56 · +3.2%` while Charts stamped `+€220.56 · +3.25%` from two-decimal `change_pct`. The chip uses unrounded last/buy so rounded `3.25` cannot become `+3.3%`. Cost-shadow stays `n/a`. Relative-price window percents stay two decimals. Not a buy gate.
 - Book Recent fills and closed-round scores keep rec / scan-report one decimal (`score 26.3`). Rec cards already named `score 12.7` and the scan report already printed `12.7` while Book still rounded ledger `26.3` / `12.5` to whole `score 26` / `score 12`. A bool score stays hidden. Not a buy gate.
 - Ideas and Screener ATR stop euros keep scan-last thousands (`stop atr €1,518.02` / `stop atr €47,277.76`). Crypto-leader lasts already printed `€1,594.50` / `€49,845.79` while stop notes still printed ungrouped `€1518.02` / `€47277.76`. Older archives rewrite on display. Not a buy gate.

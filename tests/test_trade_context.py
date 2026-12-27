@@ -88,7 +88,7 @@ def test_buy_note_prefers_scan_reasoning() -> None:
         },
         source="scan",
     )
-    assert down["note"] == "-0.64% 24h momentum, 6.5% volatility"
+    assert down["note"] == "-0.64% 24h momentum, 6.50% volatility"
     assert "+-" not in down["note"]
 
 

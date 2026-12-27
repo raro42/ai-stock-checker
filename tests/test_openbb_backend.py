@@ -1363,7 +1363,7 @@ def test_opportunities_markdown_heals_crypto_plus_minus_why(
     monkeypatch.setattr(backend, "DATA_DIR", data)
     monkeypatch.setattr(backend, "API_KEY", "")
     md = backend.opportunities_markdown().body.decode()
-    assert "-0.64% 24h momentum, 6.5% volatility" in md
+    assert "-0.64% 24h momentum, 6.50% volatility" in md
     assert "+-0.64%" not in md
 
 
@@ -2450,7 +2450,7 @@ def test_desk_snapshot_heals_crypto_plus_minus_why(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(backend, "DATA_DIR", data)
     snap = load_desk_snapshot(data, live_marks=False, price_fetcher=lambda _s: {})
     eth = snap["recommendations"][0]
-    assert eth["reasoning"] == "-0.64% 24h momentum, 6.5% volatility"
+    assert eth["reasoning"] == "-0.64% 24h momentum, 6.50% volatility"
     assert "+-" not in eth["reasoning"]
 
 

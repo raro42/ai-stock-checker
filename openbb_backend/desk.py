@@ -54761,20 +54761,28 @@ def load_desk_snapshot(
     )
     recs = []
     from stock_checker.atr_risk import heal_atr_stop_thousands
-    from stock_checker.market_scanner import heal_crypto_rec_reasoning
+    from stock_checker.market_scanner import (
+        crypto_leader_vol_map,
+        heal_crypto_rec_reasoning,
+        rec_with_crypto_vol,
+    )
 
+    crypto_vols = crypto_leader_vol_map({"crypto_leaders": crypto_raw_all})
     for r in recs_raw:
-        sym = r.get("symbol")
+        rec = rec_with_crypto_vol(r, crypto_vols)
+        sym = rec.get("symbol")
         recs.append(
             {
-                "rank": r.get("rank"),
+                "rank": rec.get("rank"),
                 "symbol": sym,
                 "name": display_name(str(sym or ""), names),
-                "asset_class": r.get("asset_class"),
-                "strategy": r.get("strategy"),
-                "score": _coerce_desk_score(r.get("score")),
-                "price": _rec_display_price(r, sleeve_prices),
-                "reasoning": heal_atr_stop_thousands(heal_crypto_rec_reasoning(r)),
+                "asset_class": rec.get("asset_class"),
+                "strategy": rec.get("strategy"),
+                "score": _coerce_desk_score(rec.get("score")),
+                "price": _rec_display_price(rec, sleeve_prices),
+                "reasoning": heal_atr_stop_thousands(
+                    heal_crypto_rec_reasoning(rec)
+                ),
                 "risk_note": heal_atr_stop_thousands(r.get("risk_note") or ""),
                 "risk_rr": r.get("risk_rr"),
                 "risk_rr_ok": r.get("risk_rr_ok"),

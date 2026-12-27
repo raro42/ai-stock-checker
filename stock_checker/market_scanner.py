@@ -489,19 +489,74 @@ _CRYPTO_VOL_IN_REASONING = re.compile(
 )
 
 
+def format_scan_vol_pct(value: object) -> Optional[str]:
+    """Unsigned scan volatility — two decimals matching rec 24h ``+.2f``.
+
+    Rec 24h already prints ``+1.84%`` while stored ETH ``3.259`` still
+    rounded to ``3.3%``. Extra digits stay when two decimals would print
+    ``0.00`` on a nonzero range. Exact zero stays ``0.00%``. Bool/gap
+    stays unread so ``True→1.0`` cannot invent ``1.00%``.
+    """
+    vol = coerce_signed_pct(value)
+    if vol is None:
+        return None
+    mag = abs(vol)
+    digits = 2
+    while digits < 6 and mag != 0.0 and round(mag, digits) == 0.0:
+        digits += 1
+    return f"{vol:.{digits}f}%"
+
+
+def crypto_leader_vol_map(doc: object) -> dict[str, object]:
+    """Stored crypto-leader volatility keyed by symbol. Rec rows omit it."""
+    out: dict[str, object] = {}
+    if not isinstance(doc, Mapping):
+        return out
+    rows = doc.get("crypto_leaders")
+    if not isinstance(rows, list):
+        return out
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        sym = str(row.get("symbol") or "").strip()
+        if not sym or coerce_signed_pct(row.get("volatility")) is None:
+            continue
+        out[sym] = row.get("volatility")
+    return out
+
+
+def rec_with_crypto_vol(
+    row: Mapping[str, object] | None, vol_by_symbol: Mapping[str, object] | None
+) -> dict[str, object]:
+    """Copy leader volatility onto a crypto rec so heal can rewrite ``3.3%``."""
+    if not isinstance(row, Mapping):
+        return {}
+    out = dict(row)
+    if coerce_signed_pct(out.get("volatility")) is not None:
+        return out
+    klass = str(out.get("asset_class") or "").strip().casefold()
+    if klass not in {"crypto", "cryptocurrency"}:
+        return out
+    sym = str(out.get("symbol") or "").strip()
+    if vol_by_symbol and sym in vol_by_symbol:
+        out["volatility"] = vol_by_symbol[sym]
+    return out
+
+
 def crypto_momentum_reasoning(
     change_24h: object, volatility: object = None
 ) -> str:
     """Signed crypto rec why — never ``+-0.64%`` from a hardcoded plus.
 
     Crypto-leader chips already print ``-0.64% 24h``. A down day must not
-    stamp a plus onto the same stored ``change_24h``. Bool/gap 24h speaks
-    ``24h n/a``; unread vol speaks ``vol n/a``. Not a gate.
+    stamp a plus onto the same stored ``change_24h``. Volatility keeps two
+    decimals so stored ``3.259`` cannot print ``3.3%`` beside ``+1.84%``.
+    Bool/gap 24h speaks ``24h n/a``; unread vol speaks ``vol n/a``. Not a gate.
     """
     chg = coerce_signed_pct(change_24h)
-    vol = coerce_signed_pct(volatility)
     chg_bit = f"{chg:+.2f}% 24h momentum" if chg is not None else "24h n/a"
-    vol_bit = f"{vol:.1f}% volatility" if vol is not None else "vol n/a"
+    vol_fmt = format_scan_vol_pct(volatility)
+    vol_bit = f"{vol_fmt} volatility" if vol_fmt is not None else "vol n/a"
     return f"{chg_bit}, {vol_bit}"
 
 
@@ -533,6 +588,60 @@ def heal_crypto_rec_reasoning(row: Mapping[str, object] | None) -> str:
             except (TypeError, ValueError):
                 vol = None
     return crypto_momentum_reasoning(chg, vol)
+
+
+_CRYPTO_REC_VOL = re.compile(r"(\d+(?:\.\d+)?)%\s+volatility", re.IGNORECASE)
+_CRYPTO_TABLE_VOL = re.compile(
+    r"^(\S+\s+€\s*[\d,]+\.\d+\s+[+-]?\d+(?:\.\d+)?%\s+)(\d+(?:\.\d+)?)(%)"
+)
+
+
+def heal_scan_report_crypto_vol(body: object, scan_doc: object = None) -> str:
+    """Rewrite archived one-decimal crypto vol from stored leader JSON.
+
+    Rec ``+1.84% 24h`` already kept two decimals while the same line and
+    crypto table still printed ``3.3%`` / ``3.0%`` beside stored ``3.259``
+    / ``2.967``. Display only — disk archives stay as written.
+    """
+    if isinstance(body, bool) or body is None:
+        return ""
+    text = str(body)
+    vols = crypto_leader_vol_map(scan_doc)
+    if not vols:
+        return text
+    rec_vol = {
+        sym: fmt
+        for sym, raw in vols.items()
+        if (fmt := format_scan_vol_pct(raw)) is not None
+    }
+    if not rec_vol:
+        return text
+    out: list[str] = []
+    in_crypto = False
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if stripped.startswith("TOP CRYPTO"):
+            in_crypto = True
+            out.append(raw_line)
+            continue
+        if in_crypto and stripped.startswith(
+            ("STOCK ", "LISTED ", "TOP ", "End of Report", "SUMMARY")
+        ):
+            in_crypto = False
+        line = raw_line
+        for sym, fmt in rec_vol.items():
+            if sym not in line:
+                continue
+            if "volatility" in line:
+                line = _CRYPTO_REC_VOL.sub(f"{fmt} volatility", line, count=1)
+            elif in_crypto:
+                line = _CRYPTO_TABLE_VOL.sub(rf"\g<1>{fmt}", line, count=1)
+            break
+        out.append(line)
+    rebuilt = "\n".join(out)
+    if text.endswith("\n"):
+        rebuilt += "\n"
+    return rebuilt
 
 
 def pct_from_high_sort_key(row: Mapping[str, object]) -> float:
@@ -1572,12 +1681,8 @@ class MarketScanner:
                 chg = coerce_signed_pct(crypto.get("change_24h"))
                 # Rec notes already sign ``+1.29% 24h momentum``.
                 chg_bit = f"{chg:>+8.2f}%" if chg is not None else f"{'n/a':>9}"
-                vol = crypto.get("volatility")
-                vol_bit = (
-                    f"{float(vol):>10.1f}%"
-                    if _finite_signed(vol)
-                    else f"{'n/a':>11}"
-                )
+                vol_fmt = format_scan_vol_pct(crypto.get("volatility"))
+                vol_bit = f"{vol_fmt:>11}" if vol_fmt is not None else f"{'n/a':>11}"
                 lines.append(
                     f"{crypto['symbol']:<12} {price_bit} "
                     f"{chg_bit} {vol_bit} "
@@ -1929,6 +2034,7 @@ class MarketScanner:
                 'score': _crypto_readable_score(crypto),
                 'price': coerce_scan_price(crypto.get('price')),
                 'change_24h': crypto.get('change_24h'),
+                'volatility': crypto.get('volatility'),
                 'reasoning': crypto_momentum_reasoning(
                     crypto.get('change_24h'), crypto.get('volatility')
                 ),

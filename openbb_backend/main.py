@@ -1649,7 +1649,11 @@ def desk_scan_log(request: Request, day: str):
     fund_sleeve = scan_day_listed_funds(path.with_suffix(".json"))
     json_doc, _json_meta = load_json_checked(path.with_suffix(".json"), {})
     scan_clock = json_doc.get("scan_time") if isinstance(json_doc, dict) else None
-    body = honest_scan_report_body(body, scan_time=scan_clock)
+    body = honest_scan_report_body(
+        body,
+        scan_time=scan_clock,
+        scan_doc=json_doc if isinstance(json_doc, dict) else None,
+    )
     # Cap huge archives for the browser view.
     if len(body) > 200_000:
         body = body[:200_000] + "\n\n… truncated …\n"
@@ -2845,7 +2849,11 @@ def _opportunities_markdown_body(
         from stock_checker.market_hours import honest_scan_report_body
 
         scan_clock = data.get("scan_time") if isinstance(data, dict) else None
-        clipped = honest_scan_report_body(raw, scan_time=scan_clock)
+        clipped = honest_scan_report_body(
+            raw,
+            scan_time=scan_clock,
+            scan_doc=data if isinstance(data, dict) else None,
+        )
         pulse = data.get("stock_scan_pulse") if isinstance(data, dict) else None
         if not coverage_in_report(clipped):
             clipped = upgrade_scan_coverage_in_report(
@@ -2909,6 +2917,12 @@ def _opportunities_markdown_body(
             data.get("stock_breakouts"),
             data.get("listed_funds"),
         )
+        from stock_checker.market_scanner import (
+            crypto_leader_vol_map,
+            rec_with_crypto_vol,
+        )
+
+        crypto_vols = crypto_leader_vol_map(data)
         for key, _label in _OPPORTUNITY_MARKDOWN_SLEEVES:
             rows = data.get(key)
             if not isinstance(rows, list):
@@ -2916,6 +2930,8 @@ def _opportunities_markdown_body(
             for row in rows:
                 if shown >= recs_cap:
                     break
+                if key == "recommendations":
+                    row = rec_with_crypto_vol(row, crypto_vols)
                 bullet = _opportunity_markdown_row(row, sleeve_prices)
                 if bullet is None:
                     continue

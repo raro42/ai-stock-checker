@@ -183,6 +183,21 @@ def test_heal_scan_report_signs_unsigned_table_pcts():
     displayed = honest_scan_report_body(old)
     assert "+1.29%" in displayed.split("TOP CRYPTO", 1)[1]
     assert "+0.70%" in displayed.split("LISTED FUNDS", 1)[1]
+    live = honest_scan_report_body(
+        old,
+        scan_doc={
+            "crypto_leaders": [
+                {
+                    "symbol": "ETH-USD",
+                    "volatility": 2.372202230559175,
+                }
+            ]
+        },
+    )
+    live_crypto = live.split("TOP CRYPTO", 1)[1].split("STOCK BREAKOUTS", 1)[0]
+    assert "2.37%" in live_crypto
+    assert "2.4%" not in live_crypto.replace("2.37%", "")
+    assert "+1.29% 24h momentum, 2.37% volatility" in live
 
 
 def test_honest_scan_report_groups_ungrouped_stop_euros():
