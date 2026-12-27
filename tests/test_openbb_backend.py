@@ -1840,6 +1840,46 @@ def test_desk_crypto_leader_score_keeps_rec_one_decimal(
         assert "score 1<" not in leftover.replace("score 11.0", "")
 
 
+def test_overview_holdings_last_keeps_book_thousands_separator(
+    tmp_path: Path, monkeypatch
+):
+    """Live ETH Book ``last €1,579.50`` cannot sit beside Overview ``last €1579.50``."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-27T13:51:20Z",
+                "crypto_leaders": [
+                    {
+                        "symbol": "BTC-USD",
+                        "price": 49481.16,
+                        "change_24h": 0.21,
+                        "score": 11.5,
+                    }
+                ],
+                "listed_funds": [],
+                "recommendations": [],
+                "stock_breakouts": [],
+            }
+        )
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    overview = client.get("/desk").text
+    book = client.get("/desk/book").text
+    assert "last €49,481.16" in overview
+    assert "last €49,481.16" in book
+    leftover = overview.replace("€49,481.16", "")
+    assert "€49481.16" not in leftover
+    assert "last €49481.16" not in overview
+
+
 def test_desk_breadth_crypto_avg_keeps_tiny_nonzero(
     tmp_path: Path, monkeypatch
 ):
