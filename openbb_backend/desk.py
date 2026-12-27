@@ -54759,6 +54759,7 @@ def load_desk_snapshot(
         crypto_raw_all, stock_raw_all, fund_raw_all
     )
     recs = []
+    from stock_checker.atr_risk import heal_atr_stop_thousands
     from stock_checker.market_scanner import heal_crypto_rec_reasoning
 
     for r in recs_raw:
@@ -54772,8 +54773,8 @@ def load_desk_snapshot(
                 "strategy": r.get("strategy"),
                 "score": _coerce_desk_score(r.get("score")),
                 "price": _rec_display_price(r, sleeve_prices),
-                "reasoning": heal_crypto_rec_reasoning(r),
-                "risk_note": r.get("risk_note") or "",
+                "reasoning": heal_atr_stop_thousands(heal_crypto_rec_reasoning(r)),
+                "risk_note": heal_atr_stop_thousands(r.get("risk_note") or ""),
                 "risk_rr": r.get("risk_rr"),
                 "risk_rr_ok": r.get("risk_rr_ok"),
             }
@@ -54791,7 +54792,7 @@ def load_desk_snapshot(
                 "score": _coerce_desk_score(r.get("score")),
                 "volume_surge_pct": _coerce_desk_signed_pct(r.get("volume_surge_pct")),
                 "tradeable": bool(r.get("tradeable", True)),
-                "risk_note": r.get("risk_note") or "",
+                "risk_note": heal_atr_stop_thousands(r.get("risk_note") or ""),
                 "risk_rr": r.get("risk_rr"),
                 "risk_rr_ok": r.get("risk_rr_ok"),
             }
@@ -54808,7 +54809,7 @@ def load_desk_snapshot(
                 "price": _coerce_desk_mark(r.get("price")),
                 "pct_from_high": _coerce_desk_signed_pct(r.get("pct_from_high")),
                 "strength": r.get("strength") or "",
-                "risk_note": r.get("risk_note") or "",
+                "risk_note": heal_atr_stop_thousands(r.get("risk_note") or ""),
                 "risk_rr": r.get("risk_rr"),
                 "risk_rr_ok": r.get("risk_rr_ok"),
             }
@@ -54833,8 +54834,8 @@ def load_desk_snapshot(
                     r.get("daily_change_pct")
                 ),
                 "score": _coerce_desk_score(r.get("score")),
-                "reasoning": r.get("reasoning") or "",
-                "risk_note": r.get("risk_note") or "",
+                "reasoning": heal_atr_stop_thousands(r.get("reasoning") or ""),
+                "risk_note": heal_atr_stop_thousands(r.get("risk_note") or ""),
             }
         )
 

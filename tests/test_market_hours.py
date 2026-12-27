@@ -185,6 +185,25 @@ def test_heal_scan_report_signs_unsigned_table_pcts():
     assert "+0.70%" in displayed.split("LISTED FUNDS", 1)[1]
 
 
+def test_honest_scan_report_groups_ungrouped_stop_euros():
+    """Archived rec stops printed ``€47277.76`` beside scan last ``€49,845.79``."""
+    old = (
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-27T15:01:18Z\n"
+        "TOP RECOMMENDATIONS (Ranked by Opportunity Score)\n"
+        "2      ALV.DE       stock      breakout         39.5  €    482.60  "
+        "STRONG breakout, -0.49% from 52w high · stop atr €469.40 (−2.7%)\n"
+        "3      BRK.A        stock      breakout         39.4  € 49,845.79  "
+        "STRONG breakout · stop atr €47277.76 (−5.2%)\n"
+        "End of Report\n"
+    )
+    got = honest_scan_report_body(old)
+    assert "stop atr €47,277.76" in got
+    leftover = got.replace("€47,277.76", "")
+    assert "€47277.76" not in leftover
+    assert "stop atr €469.40" in got
+
+
 def test_honest_scan_report_rewrites_premarket_heading():
     old = (
         "PRE-MARKET OPPORTUNITY LIST\n"

@@ -7,6 +7,7 @@ stop ≈ entry − 2×ATR (or swing low), target ≈ +20% for a simple R:R check
 
 from __future__ import annotations
 
+import re
 from typing import Any, Mapping, Optional, Sequence
 
 from stock_checker.technical_indicators import (
@@ -20,6 +21,27 @@ from stock_checker.technical_indicators import (
 DEFAULT_ATR_MULT = 2.0
 DEFAULT_ATR_TARGET_PCT = 0.20
 DEFAULT_ATR_MIN_RR = 2.0
+
+# Archived notes stamped ``€1518.02`` beside scan lasts ``€1,594.50``.
+_UNGROUPED_STOP_EURO = re.compile(r"(stop (?:atr|swing) €)(\d{4,})(\.\d+)?")
+
+
+def format_atr_stop_euro(amount: float) -> str:
+    """Screener stop euro — thousands match scan last / Book ``|px``."""
+    return f"€{float(amount):,.2f}"
+
+
+def heal_atr_stop_thousands(text: object) -> str:
+    """Rewrite ungrouped stop euros so ``€1518.02`` cannot sit beside ``€1,594.50``."""
+    if not isinstance(text, str) or not text:
+        return text if isinstance(text, str) else ""
+
+    def _group(match: re.Match[str]) -> str:
+        grouped = f"{int(match.group(2)):,}"
+        frac = match.group(3) or ""
+        return f"{match.group(1)}{grouped}{frac}"
+
+    return _UNGROUPED_STOP_EURO.sub(_group, text)
 
 
 def average_true_range(
@@ -127,11 +149,12 @@ def risk_reward_note(
     out["rr"] = rr
     out["rr_ok"] = bool(rr is not None and rr >= float(min_rr))
     flag = "ok" if out["rr_ok"] else "thin"
+    stop_euro = format_atr_stop_euro(reported)
     out["summary"] = (
-        f"stop {stop_type} €{reported:.2f} (−{risk_pct*100:.1f}%) · "
+        f"stop {stop_type} {stop_euro} (−{risk_pct*100:.1f}%) · "
         f"tgt +{target_pct*100:.0f}% · R:R {rr:.1f} ({flag})"
         if rr is not None
-        else f"stop {stop_type} €{reported:.2f}"
+        else f"stop {stop_type} {stop_euro}"
     )
     return out
 

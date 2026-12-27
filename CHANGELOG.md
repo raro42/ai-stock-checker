@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Ideas and Screener ATR stop euros keep scan-last thousands (`stop atr €1,518.02` / `stop atr €47,277.76`). Crypto-leader lasts already printed `€1,594.50` / `€49,845.79` while stop notes still printed ungrouped `€1518.02` / `€47277.76`. Older archives rewrite on display. Not a buy gate.
 - Overview Top holdings last and unmarked cost keep Book thousands separators (`last €1,579.50`). Book already printed `€1,579.50` and crypto-leader chips already printed `€1,579.50` while Overview still printed live ETH `last €1579.50`. A sub-€1 last still keeps extra decimals. Not a buy gate.
 - Scan-log crypto and listed-fund 24h tables keep the rec-note sign (`+1.29%` / `+0.70%`). Rec cards already named `+1.29% 24h momentum` / `+0.70% 24h` while the scan report still printed unsigned `1.29%` / `0.70%`. Exact-zero from-high keeps the rec plus (`+0.00%`). Older archives rewrite on display. Volatility stays unsigned. Not a buy gate.
 - Overview, Ideas, and Screener crypto-leader scores keep rec / scan-report one decimal (`ETH-USD · score 12.4`). Rec cards already named `score 12.4` and the scan report already printed `12.4` while desk chips still rounded to whole `score 12`. A bool score stays `n/a`. Not a buy gate.

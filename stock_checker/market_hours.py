@@ -245,12 +245,18 @@ def honest_scan_report_body(body: object, *, scan_time: object = None) -> str:
     heading does not hide whether Xetra was open. A missing clock does not
     invent today's session over an existing stamp. Leftover ``$`` scan
     lasts rewrite to ``€`` so Workspace/scan-log cannot dollar-stamp a
-    book the desk already marks in euros. Unsigned scan-table 24h /
-    from-high prints rewrite to the rec-note sign.
+    book the desk already marks in euros.     Unsigned scan-table 24h /
+    from-high prints rewrite to the rec-note sign. Ungrouped stop
+    euros rewrite to scan-last thousands so ``€47277.76`` cannot sit
+    beside ``€49,845.79``.
     """
     if isinstance(body, bool) or body is None:
         return ""
-    text = heal_scan_report_signed_table_pcts(stamp_paper_scan_eur(body))
+    from stock_checker.atr_risk import heal_atr_stop_thousands
+
+    text = heal_atr_stop_thousands(
+        heal_scan_report_signed_table_pcts(stamp_paper_scan_eur(body))
+    )
     when = resolve_scan_report_clock(scan_time, text)
     heading = PAPER_SCAN_REPORT_HEADING
     if PREMARKET_SCAN_REPORT_HEADING in text:

@@ -1880,6 +1880,54 @@ def test_overview_holdings_last_keeps_book_thousands_separator(
     assert "last €49481.16" not in overview
 
 
+def test_desk_crypto_stop_notes_keep_scan_last_thousands(
+    tmp_path: Path, monkeypatch
+):
+    """Live ETH last ``€1,594.50`` cannot sit beside stop ``€1518.02``."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-27T15:01:18Z",
+                "crypto_leaders": [
+                    {
+                        "symbol": "ETH-USD",
+                        "price": 1594.50,
+                        "change_24h": 1.12,
+                        "score": 12.3,
+                        "risk_note": "stop atr €1518.02 (−4.8%) · tgt +20% · R:R 4.2 (ok)",
+                    },
+                    {
+                        "symbol": "BTC-USD",
+                        "price": 49845.79,
+                        "change_24h": 1.03,
+                        "score": 12.3,
+                        "risk_note": "stop atr €47277.76 (−5.2%) · tgt +20% · R:R 3.9 (ok)",
+                    },
+                ],
+                "listed_funds": [],
+                "recommendations": [],
+                "stock_breakouts": [],
+            }
+        )
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    for path in ("/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        assert "stop atr €1,518.02" in html
+        assert "stop atr €47,277.76" in html
+        leftover = html.replace("€1,518.02", "").replace("€47,277.76", "")
+        assert "€1518.02" not in leftover
+        assert "€47277.76" not in leftover
+
+
 def test_desk_breadth_crypto_avg_keeps_tiny_nonzero(
     tmp_path: Path, monkeypatch
 ):

@@ -5,6 +5,7 @@ import pytest
 from stock_checker.atr_risk import (
     atr_vol_coverage,
     average_true_range,
+    heal_atr_stop_thousands,
     note_from_day_range,
     note_from_ohlc_rows,
     risk_note_has_vol,
@@ -96,6 +97,31 @@ def test_risk_reward_uses_reported_cent_stop():
     assert note["risk_pct"] == pytest.approx(0.8, rel=1e-9)
     assert "€4.96" in str(note["summary"])
     assert "−0.8%" in str(note["summary"])
+
+
+def test_risk_reward_stop_keeps_scan_last_thousands():
+    """Live ETH last ``€1,594.50`` cannot sit beside stop ``€1518.02``."""
+    note = risk_reward_note(entry=1594.50, atr=38.24, atr_mult=2.0)
+    assert note["stop"] == 1518.02
+    assert "stop atr €1,518.02" in str(note["summary"])
+    assert "€1518.02" not in str(note["summary"])
+
+    btc = risk_reward_note(entry=49845.79, atr=1284.015, atr_mult=2.0)
+    assert "€47," in str(btc["summary"])
+    leftover = str(btc["summary"]).replace("€47,", "€")
+    assert "€47277" not in leftover
+
+
+def test_heal_atr_stop_thousands_rewrites_archived_ungrouped_euros():
+    archived = "stop atr €47277.76 (−5.2%) · tgt +20% · R:R 3.9 (ok)"
+    got = heal_atr_stop_thousands(archived)
+    assert got == "stop atr €47,277.76 (−5.2%) · tgt +20% · R:R 3.9 (ok)"
+    assert heal_atr_stop_thousands(got) == got
+    assert heal_atr_stop_thousands("stop atr €469.40 (−2.7%)") == (
+        "stop atr €469.40 (−2.7%)"
+    )
+    assert heal_atr_stop_thousands(None) == ""
+    assert heal_atr_stop_thousands("") == ""
 
 
 def test_note_from_day_range_and_ohlc():
