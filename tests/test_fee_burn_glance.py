@@ -131,6 +131,36 @@ def test_fee_burn_glance_keeps_remaining_cents() -> None:
     assert "€0 ·" not in tiny["line"]
     whole = build_fee_burn_glance(50.0, 10_000.0)
     assert "€150 · 1.5pp left" in whole["line"]
+    assert "warn €200 · 2%" in whole["line"]
+
+
+def test_fee_burn_glance_keeps_warn_ceiling_cents() -> None:
+    """A cent start cannot print warn €2,000 beside stored 2000.01."""
+    start = build_fee_burn_glance(50.0, 10_000.37)
+    assert start["limit_eur"] == 200.01
+    assert start["headroom_eur"] == 150.01
+    assert "warn €200.01 · 2%" in start["line"]
+    assert "€150.01 ·" in start["line"]
+    assert "warn €200 ·" not in start["line"]
+    leftover = build_fee_burn_glance(1_901.83, 99_981.50)
+    assert leftover["limit_eur"] == 1999.63
+    assert leftover["headroom_eur"] == 97.80
+    assert "warn €1,999.63 · 2%" in leftover["line"]
+    assert "warn €2,000 ·" not in leftover["line"]
+    tiny = build_fee_burn_glance(0.10, 17.50)
+    assert tiny["limit_eur"] == 0.35
+    assert "warn €0.35 · 2%" in tiny["line"]
+    assert "warn €0 ·" not in tiny["line"]
+    high = build_fee_burn_glance(250.0, 10_000.37)
+    assert high["high"] is True
+    assert "≥ €200.01 · 2%" in high["line"] or ">= €200.01 · 2%" in high["line"]
+    whole = build_fee_burn_glance(1_901.83, 100_000.0, realized_pnl=2_200.03)
+    assert "warn €2,000 · 2%" in whole["line"]
+    assert not whole["line"].endswith("…")
+    assert len(start["line"]) <= FEE_BURN_LINE_CHARS
+    assert len(leftover["line"]) <= FEE_BURN_LINE_CHARS
+    assert len(tiny["line"]) <= FEE_BURN_LINE_CHARS
+    assert len(high["line"]) <= FEE_BURN_LINE_CHARS
 
 
 def test_fee_burn_glance_quiet() -> None:

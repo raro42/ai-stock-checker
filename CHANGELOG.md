@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Overview, Book, Breadth, Ops, and scan-log Fee-burn warn ceiling euros keep cents (`warn €2,000.01`). Day-loss halt already kept cents while a cent start still rounded the 2% fee ceiling to whole `€2,000` beside stored `2000.01`. Remaining room already kept cents. Exact whole euros stay compact (`€2,000`). A tiny nonzero ceiling cannot print `€0`. Not a buy gate.
 - Stock / crypto exit and rotate glances speak the live next-buy or book-full would sizer in cents (`TP +8% · ~€488.63` / `exits ±10% · ~€610.79`). A full book already named `would ~€6,107.87` while those glances hid euro depth because book-full `eur` is 0. Exact whole euros stay compact (`~€800`). Older scan-log days keep the percent bands and drop today's sizer euros. Not a buy gate.
 - Day-loss halt ceiling and remaining euros keep cents (`€1,999.63` / `€1,221.76`). UTC-day P&L already printed `€-0.37` / `€-778.24` while remaining still rounded stored `1999.63` / `1221.76` to whole `€2,000` / `€1,222`. Exact whole euros stay compact (`€2,000`). A tiny nonzero remainder cannot print `€0`. Not a buy gate.
 - Next-buy suggested and book-full would euros keep cents (`would ~€6,107.87`). Cash already printed `€61,078.71` while the 10% sizer still rounded live `6107.87` to whole `€6,108`. Exact whole euros stay compact (`€5,000`). A tiny nonzero sizer cannot print `€0`. Not a buy gate.

@@ -43309,8 +43309,10 @@ def build_fee_burn_glance(
     would print ``0`` so a live ``€4`` remainder cannot look spent beside
     Day-loss, which already refused a rounded ``0pp left``. Exact
     remaining ``0pp`` stays ``0``. Remaining euros keep cents so live
-    ``€1,901.83 fees`` cannot print remaining ``€98``. Exact whole euros
-    stay compact (``€150``). A tiny nonzero remainder cannot print ``€0``.
+    ``€1,901.83 fees`` cannot print remaining ``€98``. Warn ceiling euros
+    keep cents so a cent start ``€100,000.37`` cannot print warn ``€2,000``
+    beside stored ``2000.01``. Exact whole euros stay compact (``€150`` /
+    ``€2,000``). A tiny nonzero remainder or ceiling cannot print ``€0``.
     Exact zero stays off this line (ready=False). Not an entry gate.
     """
     from stock_checker.technical_indicators import _finite_signed
@@ -43523,7 +43525,7 @@ def build_fee_burn_glance(
     burn_pct = ratio * 100.0
     headroom_pp = max(0.0, thr_pct - burn_pct)
     headroom_eur = max(0.0, limit_eur - fee_v)
-    warn_bit = f"€{limit_eur:,.0f} · {thr_pct:g}%"
+    warn_bit = f"{_fmt_fee_burn_unsigned_euro(limit_eur)} · {thr_pct:g}%"
     fees_gt = bool(realized_v is not None and fee_v > realized_v)
     over_thr = ratio >= thr
     high = over_thr or fees_gt
