@@ -7,7 +7,7 @@ import asyncio
 import json
 import math
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -50,6 +50,10 @@ from openbb_backend.desk import (
     build_scan_log_min_hold_lock_glance,
     build_scan_log_stuck_capital_glance,
     build_scan_log_crypto_policy_glance,
+    build_exit_policy_glance,
+    build_loss_rotation_glance,
+    build_stale_rotation_glance,
+    scan_log_policy_glance_without_live_sizer,
     build_scan_log_concentration_glance,
     build_scan_log_listed_fund_overlap_glance,
     build_scan_log_promote_ab_glance,
@@ -1770,6 +1774,22 @@ def desk_scan_log(request: Request, day: str):
             body=body,
             account=account_id,
             live_glance=snap.get("crypto_policy_glance"),
+        ),
+        # Live next-buy / would € must not stamp a Friday archive exit band.
+        "exit_policy_glance": scan_log_policy_glance_without_live_sizer(
+            day,
+            snap.get("exit_policy_glance"),
+            build_exit_policy_glance,
+        ),
+        "loss_rotation_glance": scan_log_policy_glance_without_live_sizer(
+            day,
+            snap.get("loss_rotation_glance"),
+            build_loss_rotation_glance,
+        ),
+        "stale_rotation_glance": scan_log_policy_glance_without_live_sizer(
+            day,
+            snap.get("stale_rotation_glance"),
+            build_stale_rotation_glance,
         ),
         # Live ETH concentration must not stamp a Friday archive that still held BTC.
         "concentration_glance": build_scan_log_concentration_glance(

@@ -98,6 +98,14 @@ def test_stale_rotation_glance_speaks_euro_beside_pct() -> None:
         "winners ≥+5% · ~€500" in g["line"]
         or "winners >=+5% · ~€500" in g["line"]
     )
+    cents = build_stale_rotation_glance(ref_eur=6107.87)
+    assert cents["rotate_min_eur"] == 305.39
+    assert (
+        "winners ≥+5% · ~€305.39" in cents["line"]
+        or "winners >=+5% · ~€305.39" in cents["line"]
+    )
+    assert "~€305 ·" not in cents["line"]
+    assert len(cents["line"]) <= STALE_ROTATION_LINE_CHARS
 
 
 def test_stale_rotation_glance_refuses_bool_ref_eur() -> None:

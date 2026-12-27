@@ -4895,6 +4895,7 @@ def load_chart_payload(
         build_earnings_blackout_glance,
         build_equity_hours_glance,
         build_exit_policy_glance,
+        glance_next_buy_ref_eur,
         build_junk_filter_glance,
         build_loss_rotation_glance,
         build_stale_rotation_glance,
@@ -4964,6 +4965,7 @@ def load_chart_payload(
     )
     unrealized_rows = build_unrealized_curve(ledger, shared_dir=root)
     next_buy_g = _next_buy_glance_from_portfolio(root, portfolio)
+    exit_ref_eur = glance_next_buy_ref_eur(next_buy_g)
     payload = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "account": aid,
@@ -5022,11 +5024,9 @@ def load_chart_payload(
         "promote_ab_glance": _promote_ab_glance_from_data(root),
         "crypto_policy_glance": _crypto_policy_glance_from_portfolio(
             portfolio,
-            ref_eur=next_buy_g.get("eur") if isinstance(next_buy_g, dict) else None,
+            ref_eur=exit_ref_eur,
         ),
-        "exit_policy_glance": build_exit_policy_glance(
-            ref_eur=next_buy_g.get("eur") if isinstance(next_buy_g, dict) else None
-        ),
+        "exit_policy_glance": build_exit_policy_glance(ref_eur=exit_ref_eur),
         "earnings_blackout_glance": build_earnings_blackout_glance(),
         "ai_mode_glance": _ai_mode_glance_from_config(root),
         "ai_roles_glance": _ai_roles_glance_from_config(root),
@@ -5036,12 +5036,8 @@ def load_chart_payload(
         "session_glance": build_session_glance(),
         "equity_hours_glance": build_equity_hours_glance(),
         "breakout_guard_glance": build_breakout_guard_glance(),
-        "loss_rotation_glance": build_loss_rotation_glance(
-            ref_eur=next_buy_g.get("eur") if isinstance(next_buy_g, dict) else None
-        ),
-        "stale_rotation_glance": build_stale_rotation_glance(
-            ref_eur=next_buy_g.get("eur") if isinstance(next_buy_g, dict) else None
-        ),
+        "loss_rotation_glance": build_loss_rotation_glance(ref_eur=exit_ref_eur),
+        "stale_rotation_glance": build_stale_rotation_glance(ref_eur=exit_ref_eur),
         "book_posture_glance": _book_posture_glance_from_data(
             ledger, shared_dir=root
         ),

@@ -29913,7 +29913,10 @@ def build_exit_policy_glance(
     TP/SL (8:5 → 1.6) — staskh RV-ratio docs adapted: state what the ratio is.
     When ``ref_eur`` is a readable next-buy notional, also speak TP/SL/rotate €
     so bare % bands do not hide payoff/risk/hurdle depth after next-buy €·% cash
-    (portfolio AI count≠€ / speak-both-sides). Crypto uses wider bands (see
+    (portfolio AI count≠€ / speak-both-sides). Book-full would euros count as
+    that notional so ``eur=0`` cannot hide the sizer next-buy already named.
+    Exit euros keep cents so would ``€6,107.87`` cannot print whole ``~€489``.
+    Exact whole euros stay compact (``~€800``). Crypto uses wider bands (see
     crypto_policy glance). Not ATR stops; not a new entry gate.
     """
     from stock_checker.exit_policy import (
@@ -29941,14 +29944,14 @@ def build_exit_policy_glance(
     sl_eur = round(ref * sl / 100.0, 2) if ref is not None else None
     rot_eur = round(ref * rot / 100.0, 2) if ref is not None else None
     if rot_eur is not None:
-        rot_bit = f"rotate ≥+{rot:g}% · ~€{rot_eur:,.0f}"
+        rot_bit = f"rotate ≥+{rot:g}% · {_fmt_approx_unsigned_euro(rot_eur)}"
     else:
         rot_bit = f"rotate ≥+{rot:g}%"
     if designed_rr is not None:
         if tp_eur is not None and sl_eur is not None:
             line = (
-                f"stocks TP +{tp:g}% · ~€{tp_eur:,.0f} · "
-                f"SL −{sl:g}% · ~€{sl_eur:,.0f} · "
+                f"stocks TP +{tp:g}% · {_fmt_approx_unsigned_euro(tp_eur)} · "
+                f"SL −{sl:g}% · {_fmt_approx_unsigned_euro(sl_eur)} · "
                 f"designed RR {designed_rr:g} · {rot_bit}"
             )
         else:
@@ -29958,8 +29961,8 @@ def build_exit_policy_glance(
             )
     elif tp_eur is not None and sl_eur is not None:
         line = (
-            f"stocks TP +{tp:g}% · ~€{tp_eur:,.0f} · "
-            f"SL −{sl:g}% · ~€{sl_eur:,.0f} · {rot_bit}"
+            f"stocks TP +{tp:g}% · {_fmt_approx_unsigned_euro(tp_eur)} · "
+            f"SL −{sl:g}% · {_fmt_approx_unsigned_euro(sl_eur)} · {rot_bit}"
         )
     else:
         line = f"stocks TP +{tp:g}% · SL −{sl:g}% · {rot_bit}"
@@ -31056,6 +31059,33 @@ def build_scan_log_stuck_capital_glance(
             "stuck-capital marks missing", line_n=line_n
         )
     return build_stuck_capital_glance(stuck, line_n=line_n)
+
+
+def scan_log_policy_glance_without_live_sizer(
+    day: object,
+    live_glance: object,
+    builder: Callable[[], dict[str, Any]],
+    *,
+    now: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """Older scan-log days keep policy bands and drop today's sizer euros.
+
+    Today's UTC scan-log keeps the live glance. A missing/bool day speaks the
+    percent-only policy line and does not invent today's would euros.
+    """
+    from stock_checker.risk_halts import utc_day_key
+
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=timezone.utc)
+    want = "" if isinstance(day, bool) else str(day or "").strip()
+    if (
+        want == utc_day_key(clock)
+        and isinstance(live_glance, Mapping)
+        and live_glance.get("ready")
+    ):
+        return dict(live_glance)
+    return builder()
 
 
 def _scan_log_crypto_quiet_glance(
@@ -33395,7 +33425,9 @@ def build_loss_rotation_glance(
             ref = raw_ref
     rot_eur = round(ref * rot / 100.0, 2) if ref is not None else None
     if rot_eur is not None:
-        rot_bit = f"rotate winners ≥+{rot:g}% · ~€{rot_eur:,.0f}"
+        rot_bit = (
+            f"rotate winners ≥+{rot:g}% · {_fmt_approx_unsigned_euro(rot_eur)}"
+        )
     else:
         rot_bit = f"rotate winners ≥+{rot:g}%"
     # No-loss-rotation ≠ freeze: speak TP/SL live early so "losers stay"
@@ -33507,7 +33539,7 @@ def build_stale_rotation_glance(
             ref = raw_ref
     rot_eur = round(ref * rot / 100.0, 2) if ref is not None else None
     if rot_eur is not None:
-        win_bit = f"winners ≥+{rot:g}% · ~€{rot_eur:,.0f}"
+        win_bit = f"winners ≥+{rot:g}% · {_fmt_approx_unsigned_euro(rot_eur)}"
     else:
         win_bit = f"winners ≥+{rot:g}%"
     # Stale-only ≠ freeze: speak TP/SL live early so winners-only rotate
@@ -41175,7 +41207,8 @@ def build_crypto_policy_glance(
     max one crypto slot, wider ±10% exits (designed RR 1.0 — staskh ratio docs).
     When ``ref_eur`` is a readable next-buy notional, also speak exit € so bare
     ±10% does not hide payoff/risk depth after stock TP/SL €·% (portfolio AI
-    count≠€ / speak-both-sides). When the crypto slot is full or over-cap,
+    count≠€ / speak-both-sides). Book-full would euros count as that notional.
+    Exit euros keep cents. When the crypto slot is full or over-cap,
     also speak ``TP/SL live`` so buy-slot block cannot hide that ±10% exits
     still fire (tradermonty preserve-defensive-when-capping; Conc / posture /
     Book risk peer). Slot-open stays calm (no cap-speak). Not a new entry gate.
@@ -41260,13 +41293,13 @@ def build_crypto_policy_glance(
         defensive_exits_live = True
     if tp == sl:
         if tp_eur is not None:
-            exits = f"exits ±{tp:g}% · ~€{tp_eur:,.0f}"
+            exits = f"exits ±{tp:g}% · {_fmt_approx_unsigned_euro(tp_eur)}"
         else:
             exits = f"exits ±{tp:g}%"
     elif tp_eur is not None and sl_eur is not None:
         exits = (
-            f"exits +{tp:g}% · ~€{tp_eur:,.0f}/"
-            f"−{sl:g}% · ~€{sl_eur:,.0f}"
+            f"exits +{tp:g}% · {_fmt_approx_unsigned_euro(tp_eur)}/"
+            f"−{sl:g}% · {_fmt_approx_unsigned_euro(sl_eur)}"
         )
     else:
         exits = f"exits +{tp:g}%/−{sl:g}%"
@@ -46130,6 +46163,33 @@ def _clip_next_buy_line(text: object, n: object = None) -> str:
     if ceiling <= 1:
         return "…"[:ceiling]
     return s[: ceiling - 1] + "…"
+
+
+def glance_next_buy_ref_eur(glance: object) -> float | None:
+    """Next-buy notional, or book-full would euros, for exit € depth.
+
+    Book-full ``eur=0`` must not hide the would sizer next-buy already named.
+    Bool / gap / ≤0 stay silent. Display only; not a gate.
+    """
+    if not isinstance(glance, Mapping):
+        return None
+    from stock_checker.technical_indicators import _finite_signed
+
+    for key in ("eur", "would_eur"):
+        raw = glance.get(key)
+        if raw is None or isinstance(raw, bool) or not _finite_signed(raw):
+            continue
+        val = float(raw)  # type: ignore[arg-type]
+        if val > 0:
+            return val
+    return None
+
+
+def _fmt_approx_unsigned_euro(amount: float) -> str:
+    """Approx exit euros keep cents so would ``€6,107.87`` cannot print ``~€489``."""
+    from stock_checker.risk_halts import format_unsigned_euro
+
+    return f"~{format_unsigned_euro(amount)}"
 
 
 def build_next_buy_glance(
@@ -55425,6 +55485,8 @@ def load_desk_snapshot(
     leaderboard_missing = leaderboard_missing_share(leaderboard_rows)
     desk_pin = shared_desk_pin(root, viewing=account_id)
     ops_own = ops_shared_ownership(viewing=account_id)
+    next_buy_glance = build_next_buy_glance(entry_size)
+    exit_ref_eur = glance_next_buy_ref_eur(next_buy_glance)
 
     snap = {
         "brand": "AI Stock Checker",
@@ -55517,7 +55579,7 @@ def load_desk_snapshot(
         "pretrade_notes": pretrade_notes,
         "pretrade_glance": build_pretrade_glance(pretrade_level, pretrade_notes),
         "entry_size": entry_size,
-        "next_buy_glance": build_next_buy_glance(entry_size),
+        "next_buy_glance": next_buy_glance,
         "book_risk": book_risk,
         "book_risk_glance": build_book_risk_glance(book_risk),
         "concentration_glance": concentration_glance,
@@ -55536,11 +55598,9 @@ def load_desk_snapshot(
         ),
         "crypto_policy_glance": build_crypto_policy_glance(
             rows,
-            ref_eur=entry_size.get("eur") if isinstance(entry_size, dict) else None,
+            ref_eur=exit_ref_eur,
         ),
-        "exit_policy_glance": build_exit_policy_glance(
-            ref_eur=entry_size.get("eur") if isinstance(entry_size, dict) else None
-        ),
+        "exit_policy_glance": build_exit_policy_glance(ref_eur=exit_ref_eur),
         "earnings_blackout_glance": build_earnings_blackout_glance(),
         "ai_mode_glance": build_ai_mode_glance(runtime),
         "ai_roles_glance": build_ai_roles_glance(runtime),
@@ -55559,12 +55619,8 @@ def load_desk_snapshot(
         "session_glance": build_session_glance(weekend=weekend),
         "equity_hours_glance": build_equity_hours_glance(),
         "breakout_guard_glance": build_breakout_guard_glance(),
-        "loss_rotation_glance": build_loss_rotation_glance(
-            ref_eur=entry_size.get("eur") if isinstance(entry_size, dict) else None
-        ),
-        "stale_rotation_glance": build_stale_rotation_glance(
-            ref_eur=entry_size.get("eur") if isinstance(entry_size, dict) else None
-        ),
+        "loss_rotation_glance": build_loss_rotation_glance(ref_eur=exit_ref_eur),
+        "stale_rotation_glance": build_stale_rotation_glance(ref_eur=exit_ref_eur),
         "book_posture_glance": build_book_posture_glance(
             rows,
             max_positions=max_pos,

@@ -56,6 +56,11 @@ def test_crypto_policy_glance_speaks_euro_beside_pct() -> None:
     assert g["stop_loss_eur"] == 1_000.0
     assert "exits ±10% · ~€1,000" in g["line"]
     assert "RR 1" in g["line"]
+    cents = build_crypto_policy_glance([{"symbol": "ETH-USD"}], ref_eur=6107.87)
+    assert cents["take_profit_eur"] == 610.79
+    assert "exits ±10% · ~€610.79" in cents["line"]
+    assert "~€611" not in cents["line"]
+    assert len(cents["line"]) <= CRYPTO_POLICY_LINE_CHARS
 
 
 def test_crypto_policy_glance_refuses_bool_ref_eur() -> None:
