@@ -29915,7 +29915,7 @@ def build_exit_policy_glance(
 ) -> dict[str, Any]:
     """Compact stock exit asymmetry line (portfolio AI / exit_policy; display only).
 
-    Live stock exits are TP +8% / SL −5% / rotate ≥+5%. Designed reward:risk is
+    Live stock exits are TP +8% / SL -5% / rotate ≥+5%. Designed reward:risk is
     TP/SL (8:5 → 1.6) — staskh RV-ratio docs adapted: state what the ratio is.
     When ``ref_eur`` is a readable next-buy notional, also speak TP/SL/rotate €
     so bare % bands do not hide payoff/risk/hurdle depth after next-buy €·% cash
@@ -29957,21 +29957,21 @@ def build_exit_policy_glance(
         if tp_eur is not None and sl_eur is not None:
             line = (
                 f"stocks TP +{tp:g}% · {_fmt_approx_unsigned_euro(tp_eur)} · "
-                f"SL −{sl:g}% · {_fmt_approx_unsigned_euro(sl_eur)} · "
+                f"SL -{sl:g}% · {_fmt_approx_unsigned_euro(sl_eur)} · "
                 f"designed RR {designed_rr:g} · {rot_bit}"
             )
         else:
             line = (
-                f"stocks TP +{tp:g}% · SL −{sl:g}% · "
+                f"stocks TP +{tp:g}% · SL -{sl:g}% · "
                 f"designed RR {designed_rr:g} · {rot_bit}"
             )
     elif tp_eur is not None and sl_eur is not None:
         line = (
             f"stocks TP +{tp:g}% · {_fmt_approx_unsigned_euro(tp_eur)} · "
-            f"SL −{sl:g}% · {_fmt_approx_unsigned_euro(sl_eur)} · {rot_bit}"
+            f"SL -{sl:g}% · {_fmt_approx_unsigned_euro(sl_eur)} · {rot_bit}"
         )
     else:
-        line = f"stocks TP +{tp:g}% · SL −{sl:g}% · {rot_bit}"
+        line = f"stocks TP +{tp:g}% · SL -{sl:g}% · {rot_bit}"
     # True→1 must not invent a one-char Exits strip via line[:True]
     # (calm-streak / listed-fund peers — truncate was still bare [:95]+…).
     line = _clip_exit_policy_line(line, line_n)
@@ -36261,13 +36261,13 @@ def build_atr_display_glance(
         )
         core = (
             f"ATR ~{mult:g}× · {mid} · "
-            f"live TP +{tp:g}% / SL −{sl:g}% (not ATR)"
+            f"live TP +{tp:g}% / SL -{sl:g}% (not ATR)"
         )
         tone = "warn" if missing > 0 else "display"
     else:
         core = (
             f"Screener ATR ~{mult:g}× notes · display only · "
-            f"live TP +{tp:g}% / SL −{sl:g}% (not ATR)"
+            f"live TP +{tp:g}% / SL -{sl:g}% (not ATR)"
         )
         tone = "display"
     # ATR notes / soft n/a ≠ freeze: speak TP/SL live early so display-only

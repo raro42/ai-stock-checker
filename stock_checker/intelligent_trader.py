@@ -424,7 +424,7 @@ class IntelligentTrader:
         print(f"   Breadth gate: {'on' if self._breadth_enabled else 'off'} "
               f"(scan-list A/D)")
         print(f"   Crypto live: BTC/ETH only · max {self.max_crypto_positions} slot · "
-              f"TP/SL ±10% (stocks TP +8% / SL −5%)")
+              f"TP/SL ±10% (stocks TP +8% / SL -5%)")
         print(f"   Promote champion filter: off (hot-reload from Ops)")
         print(f"   AI Mode: {ai_mode}")
         if ai_mode != "off":

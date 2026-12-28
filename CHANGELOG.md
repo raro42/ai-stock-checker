@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Stock exit glances, ATR coverage, and desk copy speak the from-high / ATR ASCII minus (`SL -5%` / `live TP +8% / SL -5%`). ATR stop risk already printed `(-2.44%)` while the same Overview strip still stamped unicode `SL −5%`. Not a buy gate.
 - Ideas, Screener, Overview, and scan-log ATR stop risk speak the from-high ASCII minus (`stop atr €133.50 (-2.03%)`). Rec from-high / 24h already printed `-4.12%` / `+0.96%` while the same chip still stamped unicode `−2.95%`. Older archives rewrite on display. The parser still reads archived unicode notes. Not a buy gate.
 - Workspace `/portfolio_markdown` Approx equity vs-start speaks the Overview hero euro (`€+705.15 · +0.71% vs start`). Overview already printed that signed euro while Workspace still stamped percent-only `(+0.71%)`. Exact whole euros stay compact (`€+10,000`). Cost-only stays `n/a`. A live cent leftover keeps cents. Not a buy gate.
 - Learn vs-start speaks the Overview hero euro (`€+716.68 · +0.72% vs start`). Overview already printed that signed euro while the Learn strip, lessons, and Workspace Learn line still stamped percent-only `+0.72% vs start`. Exact whole euros stay compact (`€+10,000`). Exact zero stays `€0`. Cost-only stays `vs start n/a`. Holdings chips stay the Book print (`€227.03` / `€-228.10`). Not a buy gate.

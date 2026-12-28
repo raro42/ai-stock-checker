@@ -75,7 +75,8 @@ def test_atr_display_glance_ready() -> None:
     assert "not ATR" in g["line"]
     assert f"~{DEFAULT_ATR_MULT:g}×" in g["line"]
     assert f"+{DEFAULT_TAKE_PROFIT_PCT:g}%" in g["line"]
-    assert f"−{DEFAULT_STOP_LOSS_PCT:g}%" in g["line"]
+    assert f"-{DEFAULT_STOP_LOSS_PCT:g}%" in g["line"]
+    assert f"−{DEFAULT_STOP_LOSS_PCT:g}%" not in g["line"]
 
 
 def test_atr_display_glance_preserve_defensive() -> None:

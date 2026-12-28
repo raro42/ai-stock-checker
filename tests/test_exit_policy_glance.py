@@ -30,7 +30,8 @@ def test_exit_policy_glance_stock_bands() -> None:
     assert g["stop_loss_eur"] is None
     assert g["rotate_min_eur"] is None
     assert "TP +8%" in g["line"]
-    assert "SL −5%" in g["line"] or "SL -5%" in g["line"]
+    assert "SL -5%" in g["line"]
+    assert "SL −5%" not in g["line"]
     assert "designed RR 1.6" in g["line"]
     assert "rotate ≥+5%" in g["line"] or "rotate >=+5%" in g["line"]
     assert "~€" not in g["line"]
@@ -44,7 +45,8 @@ def test_exit_policy_glance_speaks_euro_beside_pct() -> None:
     assert g["stop_loss_eur"] == 500.0
     assert g["rotate_min_eur"] == 500.0
     assert "TP +8% · ~€800" in g["line"]
-    assert "SL −5% · ~€500" in g["line"] or "SL -5% · ~€500" in g["line"]
+    assert "SL -5% · ~€500" in g["line"]
+    assert "SL −5%" not in g["line"]
     assert "designed RR 1.6" in g["line"]
     assert (
         "rotate ≥+5% · ~€500" in g["line"] or "rotate >=+5% · ~€500" in g["line"]
@@ -59,7 +61,8 @@ def test_exit_policy_glance_keeps_would_sizer_cents() -> None:
     assert g["stop_loss_eur"] == 305.39
     assert g["rotate_min_eur"] == 305.39
     assert "TP +8% · ~€488.63" in g["line"]
-    assert "SL −5% · ~€305.39" in g["line"] or "SL -5% · ~€305.39" in g["line"]
+    assert "SL -5% · ~€305.39" in g["line"]
+    assert "SL −5%" not in g["line"]
     assert "~€489" not in g["line"]
     assert "~€305 ·" not in g["line"]
     tiny = build_exit_policy_glance(ref_eur=0.35)
