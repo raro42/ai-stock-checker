@@ -43308,8 +43308,10 @@ def build_fee_burn_glance(
     WARN. When high (≥threshold start or fees > realized), also speak
     ``TP/SL live`` so fee-drag warn cannot hide that defensive exits still
     fire (tradermonty preserve-defensive-when-capping; Conc / daily-loss /
-    posture peer). Quiet / n/a stay calm (no cap-speak). When some sells
-    lack finite P&L, append
+    posture peer). Realized vs P&L speaks the Overview ``€+`` / ``€-``
+    print (``vs €+2,200.03 P&L``) so unsigned ``€2,200.03`` cannot sit
+    beside Overview Realized ``€+2,200.03``. Quiet / n/a stay calm
+    (no cap-speak). When some sells lack finite P&L, append
     `` · thin · K unreadable[ · hot|quiet · P%][ · vs N readable …][ · lean]``
     on the vs bit (Overview Realized / OpenBB markdown peer — partial € sum
     ≠ calm full closed book; absolute K alone hid ownership; unreadable%
@@ -43551,8 +43553,10 @@ def build_fee_burn_glance(
         headroom_pp = 0.0
     else:
         status = "quiet"
+    # Overview Realized / last-exit / Learn already speak ``€+2,200.03``.
+    # Unsigned ``vs €2,200.03 P&L`` hid that sibling print on the same strip.
     vs_bit = (
-        f" · vs €{realized_v:,.2f} P&L{thin_sfx}"
+        f" · vs €{realized_v:+,.2f} P&L{thin_sfx}"
         if realized_v is not None
         else ""
     )

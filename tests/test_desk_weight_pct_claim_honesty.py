@@ -816,7 +816,8 @@ def test_realized_thin_when_some_sell_pnl_unreadable(tmp_path: Path) -> None:
     # 0pp thin → no lead → size silent.
     assert fb.get("realized_unreadable_vs_readable_delta_lead_size") is None
     line = str(fb.get("line") or "")
-    assert "vs €5.50 P&L" in line
+    assert "vs €+5.50 P&L" in line
+    assert "vs €5.50 P&L" not in line
     assert "thin · 1 unreadable" in line
     assert "fees>P&L" in line
     assert "TP/SL live" in line

@@ -133,7 +133,7 @@ def main() -> None:
     print(f"  Period: {period}")
     print(f"  Trades: {s['trades']} (buys={s['buys']}, sells={s['sells']})")
     print(f"  Fees paid: €{s['fees']:,.2f}")
-    print(f"  Realized P&L (sells): €{s['realized_pnl']:,.2f}")
+    print(f"  Realized P&L (sells): €{s['realized_pnl']:+,.2f}")
     print(f"  Net after sell fees: €{s['net_after_sell_fees']:,.2f}")
     print(f"  Net after all fees: €{s['net_after_all_fees']:,.2f}")
     print(f"  Wins/Losses: {s['wins']}/{s['losses']}")

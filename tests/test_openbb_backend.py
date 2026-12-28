@@ -370,7 +370,7 @@ def test_portfolio_widgets_skip_zero_lots_keep_good(tmp_path: Path, monkeypatch)
     assert "**Positions:** 1" in md
     # Partial unreadable sell P&L → thin + vs readable + lean + Δ.
     assert (
-        "**Realized P&L (sells):** €5.50 · thin · 1 unreadable · hot · 50%"
+        "**Realized P&L (sells):** €+5.50 · thin · 1 unreadable · hot · 50%"
         " · vs 1 readable · 50%"
         " · unreadable vs readable clash · unreadable hot · readable ok"
         " · Δ thin · 0pp · lean vs Δ align · thin"
@@ -5299,7 +5299,8 @@ def test_openbb_widgets_thin_trades_shard_honesty(
     )
     thin_md = client.get("/portfolio_markdown").text
     assert "**Trades logged:** 2 · thin · 1 bad line" in thin_md
-    assert "**Realized P&L (sells):** €9.00" in thin_md
+    assert "**Realized P&L (sells):** €+9.00" in thin_md
+    assert "**Realized P&L (sells):** €9.00" not in thin_md
     thin_trades = client.get("/trades_table").json()
     # Thin-shards + thin-trades warn + last-exit + Learn + usable fills.
     assert len(thin_trades) == 6

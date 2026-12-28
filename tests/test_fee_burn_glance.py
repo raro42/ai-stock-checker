@@ -242,7 +242,8 @@ def test_fee_burn_glance_vs_realized_quiet() -> None:
     assert g["fees_gt_realized"] is False
     assert g["realized"] == 120.0
     assert g["headroom_eur"] == 150.0
-    assert "vs €120.00 P&L" in g["line"]
+    assert "vs €+120.00 P&L" in g["line"]
+    assert "vs €120.00 P&L" not in g["line"]
     assert "warn €200 · 2%" in g["line"]
     assert "quiet" in g["line"]
     assert "TP/SL" not in g["line"]
@@ -260,7 +261,8 @@ def test_fee_burn_glance_fees_eat_realized() -> None:
     assert g["headroom_eur"] == 120.0
     assert g["headroom_pp"] == 1.2
     assert "fees>P&L" in g["line"]
-    assert "vs €40.00 P&L" in g["line"]
+    assert "vs €+40.00 P&L" in g["line"]
+    assert "vs €40.00 P&L" not in g["line"]
     assert "warn €200 · 2%" in g["line"]
     assert "€120" in g["line"]
     assert g["line"].startswith("€80.00 fees · fees>P&L · TP/SL live")
@@ -279,6 +281,19 @@ def test_fee_burn_glance_fees_vs_zero_realized_after_sells() -> None:
     assert "fees>P&L" in g["line"]
     assert "TP/SL live" in g["line"]
     assert g["headroom_eur"] == 150.0
+    assert "vs €+0.00 P&L" in g["line"]
+
+
+def test_fee_burn_glance_vs_realized_speaks_overview_euro() -> None:
+    """Overview Realized ``€+2,200.03`` cannot sit beside unsigned ``vs €2,200.03``."""
+    live = build_fee_burn_glance(1_901.83, 100_000.0, realized_pnl=2_200.03)
+    assert "vs €+2,200.03 P&L" in live["line"]
+    assert "vs €2,200.03 P&L" not in live["line"]
+    assert not live["line"].endswith("…")
+    assert len(live["line"]) <= FEE_BURN_LINE_CHARS
+    loss = build_fee_burn_glance(50.0, 10_000.0, realized_pnl=-40.0)
+    assert "vs €-40.00 P&L" in loss["line"]
+    assert "fees>P&L" in loss["line"]
 
 
 def test_fee_burn_glance_realized_thin_unreadable() -> None:
@@ -320,7 +335,8 @@ def test_fee_burn_glance_realized_thin_unreadable() -> None:
     assert (
         g["realized_unreadable_vs_readable_delta_lead_size_quieter_pct"] is None
     )
-    assert "vs €5.50 P&L" in g["line"]
+    assert "vs €+5.50 P&L" in g["line"]
+    assert "vs €5.50 P&L" not in g["line"]
     assert "thin · 1 unreadable" in g["line"]
     assert g["defensive_exits_live"] is True
     assert "fees>P&L" in g["line"]

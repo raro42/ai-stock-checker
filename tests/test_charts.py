@@ -1721,7 +1721,8 @@ def test_chart_fee_burn_glance_realized_thin_unreadable(
     )
     assert glance["realized_unreadable_vs_readable_delta_lead"] == ""
     assert glance["realized_unreadable_vs_readable_delta_lead_size"] is None
-    assert "vs €5.50 P&L" in glance["line"]
+    assert "vs €+5.50 P&L" in glance["line"]
+    assert "vs €5.50 P&L" not in glance["line"]
     assert "thin · 1 unreadable" in glance["line"]
     assert "fees>P&L" in glance["line"]
     assert "TP/SL live" in glance["line"]

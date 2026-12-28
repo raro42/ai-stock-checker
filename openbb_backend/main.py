@@ -2349,8 +2349,10 @@ def portfolio_markdown(
     elif not sells:
         realized_s = "€0.00"
     elif realized_parts:
+        # Overview Realized / last-exit already speak ``€+2,200.03``.
+        # Unsigned markdown ``€2,200.03`` hid that sibling print.
         realized_s = (
-            f"€{sum(realized_parts):,.2f}"
+            f"€{sum(realized_parts):+,.2f}"
             + realized_unreadable_suffix(len(sells), len(realized_parts))
         )
     else:

@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Fee-burn vs P&L and Workspace realized speak the Overview Realized euro print (`vs €+2,200.03 P&L` / `€+2,200.03`). Overview Realized and last-exit already printed `€+2,200.03` / `€+340.25` while fee-burn and `/portfolio_markdown` still stamped unsigned `€2,200.03`. No-sells markdown stays `€0.00`. Not a buy gate.
 - Learn leftover, realized, and close P&L speak the Overview / Book fill euro print (`€+298.20` / `€+2,200.03` / `€-1,018.41`). Overview Realized and last-exit already printed `€+2,200.03` / `€+340.25` while Learn still stamped `+€298.20` / `+€2,200.03`. Window A net and tagged SL stay on the glance print (`−€156.93` / `−€4,162.13`). Not a buy gate.
 - Charts Unrealized hover and the Overview spark title speak the Overview hero euro print (`€+364.38`). The Unrealized `now` tip and allocation pie already printed that Overview bit while hover and the spark still stamped `+€364.38`. Negative stays `€-23.29`. Not a buy gate.
 - Charts relative-price legends keep two-decimal window percents (`SXR8.DE +2.35%`). JSON already stored `2.35` and hover already printed `+2.35%` while the from-buy Book one-decimal path rounded the same window move to `+2.4%`. From-buy lots still speak the Book chip (`€220.56 · +3.2%`). Cost-shadow stays `n/a`. Not a buy gate.
