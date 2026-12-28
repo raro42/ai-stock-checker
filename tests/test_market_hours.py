@@ -269,6 +269,66 @@ def test_honest_scan_report_speaks_breakout_24h_from_json():
     assert "from 52w high · +1.80%" not in silent
 
 
+def test_honest_scan_report_speaks_breakout_score_from_json():
+    """Archived VZ table hid rec ``39.2`` beside stored from-high JSON."""
+    old = (
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-28T04:01:33Z\n"
+        "TOP RECOMMENDATIONS (Ranked by Opportunity Score)\n"
+        "2      VZ           stock      breakout         39.2  €     51.29  "
+        "STRONG breakout, -0.75% from 52w high · +0.85% 24h\n"
+        "STOCK BREAKOUTS (Near 52-Week Highs)\n"
+        "Symbol     Sector               Price        24h%       From High    Strength\n"
+        "VZ         telecom              €     51.29     +0.85%      -0.75% STRONG\n"
+        "PG         consumer             €    176.49     +0.78%      -0.98% STRONG\n"
+        "AMC        yahoo_mover          €      3.91     +3.71%      -1.51% MODERATE\n"
+        "End of Report\n"
+    )
+    live = honest_scan_report_body(
+        old,
+        scan_doc={
+            "recommendations": [
+                {
+                    "symbol": "VZ",
+                    "asset_class": "stock",
+                    "strategy": "breakout",
+                    "score": 39.2453560371517,
+                }
+            ],
+            "stock_breakouts": [
+                {
+                    "symbol": "VZ",
+                    "pct_from_high": -0.7546439628482983,
+                    "daily_change_pct": 0.8454581203303179,
+                },
+                {
+                    "symbol": "PG",
+                    "pct_from_high": -0.9818222621184919,
+                    "daily_change_pct": 0.7765659795580504,
+                    "score": 39.01817773788151,
+                },
+                {
+                    "symbol": "AMC",
+                    "pct_from_high": -1.5113350125944598,
+                    "daily_change_pct": 3.713527851458889,
+                    "score": True,
+                },
+            ],
+        },
+    )
+    stocks = live.split("STOCK BREAKOUTS", 1)[1]
+    assert "Score" in stocks
+    vz = next(line for line in stocks.splitlines() if line.startswith("VZ"))
+    pg = next(line for line in stocks.splitlines() if line.startswith("PG"))
+    amc = next(line for line in stocks.splitlines() if line.startswith("AMC"))
+    assert "39.2" in vz
+    assert "39.0" in pg
+    assert "n/a" in amc
+    assert "38.5" not in amc
+    silent = honest_scan_report_body(old)
+    assert "Score" not in silent.split("STOCK BREAKOUTS", 1)[1]
+
+
 def test_honest_scan_report_speaks_crypto_atr_from_json():
     """Archived ETH rec why hid the Ideas chip stop beside stored JSON."""
     stop = "stop atr €1,474.99 (−6.52%) · tgt +20% · R:R 3.1 (ok)"

@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Overview, Ideas, Screener, and scan-log stock-breakout chips / table speak rec one decimal scores (`VZ · score 39.2` / `39.2`). Rec cards already named `stock · breakout · score 39.2` while breakout chips and the scan-log table stayed Strength-only beside listed-fund `score 28.4`. Older archives rewrite from stored score or `40 + pct_from_high`. A bool score stays `n/a`. Not a buy gate.
 - Overview, Ideas, Screener, and scan-log listed-fund chips speak rec / scan-report one decimal scores (`SXR8.DE · score 28.4`). Rec cards already named `etf · fund · score 28.4` and the scan-log table already printed `28.4` while fund chips stayed score-hidden. A bool score stays `n/a`. Not a buy gate.
 - Overview ranked recs speak the Ideas / Screener strategy bit (`etf · fund · score 28.4` / `crypto · momentum · score 10.7` / `stock · breakout · score 40.0`). Ideas already named strategy while Overview Scan pulse still printed `etf · score 28.4`. Not a buy gate.
 - Listed-fund ranked-rec why speaks the Screener / chip risk note (`US equity fund · +0.70% 24h · -1.67% from 52w high · risk n/a (stop ≥ entry)`). JSON already stored that note while Overview / Ideas rec cards and the scan-log rec line stayed from-high-only beside Screener `risk n/a`. Older archives rewrite from the rec or sleeve JSON. Empty notes stay omitted. Screener recs do not print the same note twice. Not a buy gate.

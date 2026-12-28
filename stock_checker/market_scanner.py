@@ -686,6 +686,27 @@ def _stock_breakout_day_chg(row: Mapping[str, object] | None) -> Optional[float]
     return None
 
 
+def stock_breakout_score(pct_from_high: object) -> Optional[float]:
+    """Near-high score band: ``40 + pct_from_high``. Bool/gap stay unread."""
+    pct = coerce_signed_pct(pct_from_high)
+    if pct is None:
+        return None
+    return float(STOCK_BREAKOUT_SCORE_BASE) + pct
+
+
+def readable_stock_breakout_score(row: Mapping[str, object] | None) -> Optional[float]:
+    """Stored breakout score, or the documented band when older JSON omitted it.
+
+    Rec cards already print ``score 39.2`` while the sleeve JSON hid the
+    band. A stored bool stays unread rather than inventing from from-high.
+    """
+    if not isinstance(row, Mapping):
+        return None
+    if "score" in row:
+        return coerce_score(row.get("score"))
+    return stock_breakout_score(row.get("pct_from_high"))
+
+
 def stock_breakout_reasoning(
     strength: object,
     pct_from_high: object,
@@ -1013,6 +1034,94 @@ def heal_scan_report_breakout_24h(body: object, scan_doc: object = None) -> str:
                     f"{match.group('pre').rstrip()} {chg_bit} "
                     f"{high_bit}{match.group('rest')}"
                 )
+        out.append(line)
+    rebuilt = "\n".join(out)
+    if text.endswith("\n"):
+        rebuilt += "\n"
+    return rebuilt
+
+
+def stock_breakout_score_map(scan_doc: object) -> dict[str, Optional[float]]:
+    """Symbol → readable breakout score from a scan JSON twin."""
+    if not isinstance(scan_doc, Mapping):
+        return {}
+    out: dict[str, Optional[float]] = {}
+    rows = scan_doc.get("stock_breakouts")
+    if isinstance(rows, list):
+        for row in rows:
+            if not isinstance(row, Mapping):
+                continue
+            sym = str(row.get("symbol") or "").strip().upper()
+            if not sym:
+                continue
+            out.setdefault(sym, readable_stock_breakout_score(row))
+    recs = scan_doc.get("recommendations")
+    if isinstance(recs, list):
+        for row in recs:
+            if not isinstance(row, Mapping):
+                continue
+            klass = str(row.get("asset_class") or "").strip().casefold()
+            strategy = str(row.get("strategy") or "").strip().casefold()
+            if klass not in {"stock", "equity"} and strategy != "breakout":
+                continue
+            sym = str(row.get("symbol") or "").strip().upper()
+            if not sym or sym in out:
+                continue
+            out[sym] = coerce_score(row.get("score"))
+    return out
+
+
+def heal_scan_report_breakout_score(body: object, scan_doc: object = None) -> str:
+    """Speak rec / JSON breakout scores on an archived stock table.
+
+    Rec cards already print ``score 39.2`` while the stock table stayed
+    Strength-only beside listed-fund ``28.4``. Display only — disk
+    archives stay as written.
+    """
+    if isinstance(body, bool) or body is None:
+        return ""
+    text = str(body)
+    score_map = stock_breakout_score_map(scan_doc)
+    if not score_map:
+        return text
+    out: list[str] = []
+    in_stocks = False
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if stripped.startswith("STOCK BREAKOUTS"):
+            in_stocks = True
+            out.append(raw_line)
+            continue
+        if stripped.startswith(
+            ("TOP CRYPTO", "LISTED ", "End of Report", "SUMMARY", "TOP RECOMMENDATIONS")
+        ):
+            in_stocks = False
+        line = raw_line
+        if in_stocks and stripped.startswith("Symbol") and "Score" not in stripped:
+            line = (
+                f"{'Symbol':<10} {'Sector':<20} {'Price':<12} {'24h%':<10} "
+                f"{'From High':<12} {'Strength':<10} {'Score'}"
+            )
+        elif in_stocks and stripped and not stripped.startswith(("-", "=", "Symbol")):
+            match = _BREAKOUT_TABLE_ROW.match(line)
+            if match:
+                sym = stripped.split()[0].upper()
+                if sym in score_map:
+                    sc = score_map[sym]
+                    score_bit = f"{sc:>8.1f}" if sc is not None else f"{'n/a':>8}"
+                    rest = match.group("rest").strip()
+                    tokens = rest.split()
+                    strength = tokens[0] if tokens else ""
+                    high = match.group("high")
+                    high_bit = f"{high:>11}"
+                    chg = match.group("chg")
+                    chg_bit = (
+                        f"{chg:>10}" if chg is not None else f"{'n/a':>10}"
+                    )
+                    line = (
+                        f"{match.group('pre').rstrip()} {chg_bit} "
+                        f"{high_bit} {strength:<10} {score_bit}"
+                    )
         out.append(line)
     rebuilt = "\n".join(out)
     if text.endswith("\n"):
@@ -1982,6 +2091,7 @@ class MarketScanner:
                         'pct_from_high': pct_from_high,
                         'strength': 'STRONG' if pct_from_high >= -1 else 'MODERATE',
                         'daily_change_pct': day_chg,
+                        'score': stock_breakout_score(pct_from_high),
                         'risk_note': risk.get("summary") or "risk n/a",
                         'risk_rr': risk.get("rr"),
                         'risk_rr_ok': risk.get("rr_ok"),
@@ -2182,7 +2292,7 @@ class MarketScanner:
             lines.append(f"{'='*80}")
             lines.append(
                 f"{'Symbol':<10} {'Sector':<20} {'Price':<12} {'24h%':<10} "
-                f"{'From High':<12} {'Strength'}"
+                f"{'From High':<12} {'Strength':<10} {'Score'}"
             )
             lines.append(f"{'-'*80}")
             
@@ -2197,10 +2307,12 @@ class MarketScanner:
                     if _finite_signed(from_high)
                     else f"{'n/a':>11}"
                 )
+                sc = readable_stock_breakout_score(stock)
+                score_bit = f"{sc:>8.1f}" if sc is not None else f"{'n/a':>8}"
                 lines.append(
                     f"{stock['symbol']:<10} {stock.get('sector', 'N/A'):<20} "
                     f"{price_bit} {chg_bit} {high_bit} "
-                    f"{stock['strength']}"
+                    f"{str(stock.get('strength') or ''):<10} {score_bit}"
                 )
             lines.append("")
 
@@ -2572,7 +2684,7 @@ class MarketScanner:
                 'asset_class': 'stock',
                 'strategy': 'breakout',
                 # Map [-5, 0] near-high into ~[35, 40] so sort slots aren't crypto-only.
-                'score': STOCK_BREAKOUT_SCORE_BASE + pct,
+                'score': stock_breakout_score(pct),
                 'price': coerce_scan_price(stock.get('price')),
                 'pct_from_high': pct,
                 'change_24h': stock.get('daily_change_pct'),

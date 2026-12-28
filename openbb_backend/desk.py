@@ -53901,6 +53901,15 @@ def _coerce_desk_score(value: object) -> Optional[float]:
     return coerce_score(value)
 
 
+def _desk_stock_breakout_score(row: object) -> Optional[float]:
+    """Speak rec ``40 + pct_from_high`` when the sleeve JSON omitted score."""
+    from stock_checker.market_scanner import readable_stock_breakout_score
+
+    if not isinstance(row, dict):
+        return None
+    return readable_stock_breakout_score(row)
+
+
 def _coerce_entry_ts(value: object) -> Optional[float]:
     """Refuse bool/gap/NaN entry stamps so hold age cannot invent ~1970 unlock."""
     from stock_checker.technical_indicators import coerce_unix_ts
@@ -54846,6 +54855,7 @@ def load_desk_snapshot(
                     else r.get("change_24h")
                 ),
                 "strength": r.get("strength") or "",
+                "score": _desk_stock_breakout_score(r),
                 "risk_note": heal_atr_risk_pct(
                     r.get("risk_note") or "",
                     entry=r.get("price"),

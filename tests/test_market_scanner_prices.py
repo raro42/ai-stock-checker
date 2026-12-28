@@ -25,7 +25,9 @@ from stock_checker.market_scanner import (
     rec_with_crypto_vol,
     rec_with_listed_fund_risk,
     crypto_leader_risk_map,
+    readable_stock_breakout_score,
     stock_breakout_reasoning,
+    stock_breakout_score,
     crypto_macd_hist_display,
     crypto_rsi_display,
     day_range_pct,
@@ -592,6 +594,19 @@ def test_finalize_crypto_momentum_score_refuses_bool_bonuses():
     assert finalize_crypto_momentum_score({"rsi": -5.0}) is None
 
 
+def test_stock_breakout_score_matches_rec_band() -> None:
+    """Rec ``40 + pct_from_high`` cannot hide on the sleeve JSON."""
+    assert stock_breakout_score(-0.7546439628482983) == pytest.approx(
+        39.2453560371517
+    )
+    assert stock_breakout_score(True) is None
+    assert readable_stock_breakout_score(
+        {"pct_from_high": -0.7546439628482983}
+    ) == pytest.approx(39.2453560371517)
+    assert readable_stock_breakout_score({"score": True, "pct_from_high": -0.75}) is None
+    assert readable_stock_breakout_score({"score": 39.0}) == pytest.approx(39.0)
+
+
 def test_scan_report_tables_sign_24h_and_from_high_like_rec_notes() -> None:
     """Scan tables printed unsigned ``1.29%`` beside rec ``+1.29% 24h momentum``."""
     scanner = object.__new__(MarketScanner)
@@ -659,3 +674,5 @@ def test_scan_report_tables_sign_24h_and_from_high_like_rec_notes() -> None:
     assert "+0.70%" in funds
     assert "-1.67%" in funds
     assert "0.70%" not in funds.replace("+0.70%", "")
+    assert "Score" in stocks
+    assert "40.0" in stocks

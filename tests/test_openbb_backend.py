@@ -2286,6 +2286,100 @@ def test_desk_listed_fund_score_keeps_rec_one_decimal(
     assert "n/a score" in log.text
 
 
+def test_desk_stock_breakout_score_keeps_rec_one_decimal(
+    tmp_path: Path, monkeypatch
+):
+    """Live VZ rec ``score 39.2`` cannot sit beside a score-hidden breakout chip."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-28T04:01:33Z",
+                "crypto_leaders": [],
+                "listed_funds": [],
+                "stock_breakouts": [
+                    {
+                        "symbol": "VZ",
+                        "sector": "telecom",
+                        "price": 51.29,
+                        "pct_from_high": -0.7546439628482983,
+                        "daily_change_pct": 0.8454581203303179,
+                        "strength": "STRONG",
+                    },
+                    {
+                        "symbol": "PG",
+                        "sector": "consumer",
+                        "price": 176.49,
+                        "pct_from_high": -0.9818222621184919,
+                        "daily_change_pct": 0.7765659795580504,
+                        "strength": "STRONG",
+                        "score": 39.01817773788151,
+                    },
+                    {
+                        "symbol": "AMC",
+                        "sector": "yahoo_mover",
+                        "price": 3.91,
+                        "pct_from_high": -1.5113350125944598,
+                        "daily_change_pct": 3.713527851458889,
+                        "strength": "MODERATE",
+                        "score": True,
+                    },
+                ],
+                "recommendations": [
+                    {
+                        "rank": 2,
+                        "symbol": "VZ",
+                        "asset_class": "stock",
+                        "strategy": "breakout",
+                        "price": 51.29,
+                        "score": 39.2453560371517,
+                        "reasoning": "STRONG breakout, -0.75% from 52w high · +0.85% 24h",
+                    }
+                ],
+            }
+        )
+    )
+    report = (
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-28T04:01:33Z\n"
+        "TOP RECOMMENDATIONS (Ranked by Opportunity Score)\n"
+        "2      VZ           stock      breakout         39.2  €     51.29  "
+        "STRONG breakout, -0.75% from 52w high · +0.85% 24h\n"
+        "STOCK BREAKOUTS (Near 52-Week Highs)\n"
+        "Symbol     Sector               Price        24h%       From High    Strength\n"
+        "VZ         telecom              €     51.29     +0.85%      -0.75% STRONG\n"
+        "End of Report\n"
+    )
+    (arch / "opportunities_latest.txt").write_text(report, encoding="utf-8")
+    dated_json = (arch / "opportunities_latest.json").read_text(encoding="utf-8")
+    (arch / "opportunities_20261228_040133.json").write_text(
+        dated_json, encoding="utf-8"
+    )
+    (arch / "opportunities_20261228_040133.txt").write_text(
+        report, encoding="utf-8"
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        leftover = html.replace("score 39.2", "").replace("score 39.0", "")
+        assert html.count("score 39.2") >= 2
+        assert "score 39" not in leftover
+        assert "score 39.0" in html
+        assert "n/a score" in html
+        assert "score 1<" not in leftover
+    log = client.get("/desk/scan-log/2026-12-28")
+    assert log.status_code == 200
+    assert "39.2" in log.text
+    assert "Score" in log.text.split("STOCK BREAKOUTS", 1)[1]
+
+
 def test_overview_holdings_last_keeps_book_thousands_separator(
     tmp_path: Path, monkeypatch
 ):

@@ -292,6 +292,7 @@ def honest_scan_report_body(
     )
     from stock_checker.market_scanner import (
         heal_scan_report_breakout_24h,
+        heal_scan_report_breakout_score,
         heal_scan_report_crypto_atr,
         heal_scan_report_crypto_vol,
         heal_scan_report_listed_fund_risk,
@@ -299,12 +300,17 @@ def honest_scan_report_body(
 
     text = heal_scan_report_listed_fund_risk(
         heal_scan_report_crypto_atr(
-            heal_scan_report_breakout_24h(
-                heal_scan_report_crypto_vol(
-                    heal_scan_report_atr_risk_pct(
-                        heal_atr_stop_thousands(
-                            heal_scan_report_signed_table_pcts(stamp_paper_scan_eur(body))
-                        )
+            heal_scan_report_breakout_score(
+                heal_scan_report_breakout_24h(
+                    heal_scan_report_crypto_vol(
+                        heal_scan_report_atr_risk_pct(
+                            heal_atr_stop_thousands(
+                                heal_scan_report_signed_table_pcts(
+                                    stamp_paper_scan_eur(body)
+                                )
+                            )
+                        ),
+                        scan_doc,
                     ),
                     scan_doc,
                 ),
