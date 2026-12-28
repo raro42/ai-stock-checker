@@ -797,10 +797,12 @@ def format_from_high_pct(pct: float) -> str:
 
 
 def format_sleeve_signed_pct(pct: float) -> str:
-    """Book sleeve / tenure mark percent — unicode minus, extra digits when needed."""
-    digits = mark_pct_decimals(pct)
-    sign = "+" if pct >= 0 else "−"
-    return f"{sign}{abs(pct):.{digits}f}%"
+    """Book sleeve / tenure mark percent — chip ASCII minus, extra digits when needed.
+
+    Holdings chips already print ``-3.4%`` while sleeve marks still stamped
+    unicode ``lose −3.4%``. Marks speak that same ASCII minus.
+    """
+    return format_ascii_signed_pct(pct)
 
 
 def _format_mark_pct(

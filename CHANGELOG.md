@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Book sleeve, tenure, and Group Matrix marks speak the holdings-chip ASCII minus (`lose -3.4%` / `deep -3.4%×1` / `sm -1.4%×2`). Holdings chips already printed `-10.3%` while the same Book page still stamped unicode `lose −3.4%`. Not a buy gate.
 - Book stop-loss fill notes speak the fill ASCII minus (`Stop loss -10.4% (thr -10%)`). The fill percent already printed `-10.4%` while the threshold still stamped unicode `thr −10%`. Older ledger rows rewrite on display. Book Near / Move titles speak that same ASCII minus (`≥-5%` / `≤-4%`) so chips `-4.36% from high` cannot sit beside title `≥−5%`. Not a buy gate.
 - Stock exit glances, ATR coverage, and desk copy speak the from-high / ATR ASCII minus (`SL -5%` / `live TP +8% / SL -5%`). ATR stop risk already printed `(-2.44%)` while the same Overview strip still stamped unicode `SL −5%`. Not a buy gate.
 - Ideas, Screener, Overview, and scan-log ATR stop risk speak the from-high ASCII minus (`stop atr €133.50 (-2.03%)`). Rec from-high / 24h already printed `-4.12%` / `+0.96%` while the same chip still stamped unicode `−2.95%`. Older archives rewrite on display. The parser still reads archived unicode notes. Not a buy gate.

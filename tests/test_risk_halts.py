@@ -538,17 +538,17 @@ def test_book_risk_report_sleeve_marks_weighted() -> None:
     marks = sleeve_mark_returns(holds)
     # (10k*10 + 30k*-10) / 40k = -5.0
     assert marks["equity_mark_pct"] == -5.0
-    assert marks["equity_mark_label"] == "−5.0%×2"
+    assert marks["equity_mark_label"] == "-5.0%×2"
     assert marks["crypto_mark_label"] == "—×1"
     assert marks["crypto_mark_pct"] is None
     assert marks["equity_marked"] == 2
-    assert "marks eq −5.0%×2 / cr —×1" in marks["sleeve_marks_bit"]
+    assert "marks eq -5.0%×2 / cr —×1" in marks["sleeve_marks_bit"]
 
     out = book_risk_report(
         cash=10_000, equity=53_000, holdings=holds, max_positions=5
     )
     assert out["equity_mark_pct"] == -5.0
-    assert "marks eq −5.0%×2 / cr —×1" in out["note"]
+    assert "marks eq -5.0%×2 / cr —×1" in out["note"]
     # No hold ages → tenure strip empty (not in glance note)
     assert out["tenure_marks_ready"] is False
     assert out["tenure_marks_bit"] == ""
@@ -583,6 +583,19 @@ def test_from_high_pct_keeps_tiny_nonzero() -> None:
     assert format_pp(0.004) == "0.004"
 
 
+def test_sleeve_signed_pct_speaks_chip_ascii_minus() -> None:
+    """Live chips ``-3.4%`` cannot sit beside sleeve marks ``lose −3.4%``."""
+    from stock_checker.risk_halts import (
+        format_ascii_signed_pct,
+        format_sleeve_signed_pct,
+    )
+
+    assert format_sleeve_signed_pct(-3.4) == format_ascii_signed_pct(-3.4)
+    assert format_sleeve_signed_pct(-3.4) == "-3.4%"
+    assert "−" not in format_sleeve_signed_pct(-3.4)
+    assert format_sleeve_signed_pct(2.1) == "+2.1%"
+
+
 def test_sleeve_mark_label_keeps_tiny_nonzero_pct() -> None:
     """Book Marks ``cr −0.0%×1`` hid the same live ETH ``€-3`` lot."""
     from stock_checker.risk_halts import sleeve_mark_returns
@@ -599,7 +612,7 @@ def test_sleeve_mark_label_keeps_tiny_nonzero_pct() -> None:
             }
         ]
     )
-    assert marks["crypto_mark_label"] == "−0.05%×1"
+    assert marks["crypto_mark_label"] == "-0.05%×1"
     assert "+0.0%" not in marks["crypto_mark_label"]
 
 
@@ -823,7 +836,7 @@ def test_tenure_mark_returns_week_month_buckets() -> None:
     assert tenure["tenure_ge_30d_pct"] == 8.0
     assert tenure["tenure_unknown_lots"] == 1
     # FLAT has age but unmarked — does not dilute NEW's marked %
-    assert "tenure <7d +4.0%×1 · 7–30d −2.0%×1 · ≥30d +8.0%×1" in tenure["tenure_marks_bit"]
+    assert "tenure <7d +4.0%×1 · 7–30d -2.0%×1 · ≥30d +8.0%×1" in tenure["tenure_marks_bit"]
 
     out = book_risk_report(cash=5_000, equity=43_000, holdings=holds, max_positions=5)
     assert out["tenure_marks_ready"] is True
@@ -876,12 +889,12 @@ def test_polarity_mark_returns_win_lose() -> None:
     assert pol["polarity_win_pct"] == 6.25
     assert pol["polarity_win_label"] == "+6.2%×2"
     assert pol["polarity_lose_pct"] == -8.0
-    assert pol["polarity_lose_label"] == "−8.0%×1"
+    assert pol["polarity_lose_label"] == "-8.0%×1"
     assert pol["polarity_win_lots"] == 2
     assert pol["polarity_lose_lots"] == 1
     assert pol["polarity_flat_lots"] == 1
     assert pol["polarity_unmarked_lots"] == 1
-    assert "polarity win +6.2%×2 · lose −8.0%×1" in pol["polarity_marks_bit"]
+    assert "polarity win +6.2%×2 · lose -8.0%×1" in pol["polarity_marks_bit"]
 
     out = book_risk_report(cash=10_000, equity=70_000, holdings=holds, max_positions=5)
     assert out["polarity_marks_ready"] is True
@@ -931,9 +944,9 @@ def test_size_mark_returns_median_split() -> None:
     assert size["size_small_lots"] == 2
     # large: (20k*-4 + 30k*2) / 50k = -0.4
     assert size["size_large_pct"] == -0.4
-    assert size["size_large_label"] == "−0.4%×2"
+    assert size["size_large_label"] == "-0.4%×2"
     assert size["size_large_lots"] == 2
-    assert "size lg −0.4%×2 · sm +10.0%×1" in size["size_marks_bit"]
+    assert "size lg -0.4%×2 · sm +10.0%×1" in size["size_marks_bit"]
 
     alone = size_mark_returns(
         [
@@ -990,14 +1003,14 @@ def test_leader_mark_returns_top_vs_rest() -> None:
     leader = leader_mark_returns(holds)
     assert leader["leader_symbol"] == "BIG"
     assert leader["leader_mark_pct"] == -5.0
-    assert leader["leader_mark_label"] == "−5.0%×1"
+    assert leader["leader_mark_label"] == "-5.0%×1"
     # rest: (10k*10 + 20k*4) / 30k = 6.0 — DARK unmarked does not dilute
     assert leader["leader_rest_pct"] == 6.0
     assert leader["leader_rest_label"] == "+6.0%×2"
     assert leader["leader_lots"] == 1
     assert leader["leader_rest_lots"] == 3
     assert leader["leader_cost_share"] == round(40_000 / 75_000 * 100.0, 1)
-    assert "leader top BIG −5.0%×1 · rest +6.0%×2" in leader["leader_marks_bit"]
+    assert "leader top BIG -5.0%×1 · rest +6.0%×2" in leader["leader_marks_bit"]
 
     alone = leader_mark_returns(
         [
@@ -1056,16 +1069,16 @@ def test_venue_mark_returns_us_xetra_crypto() -> None:
     assert venue["venue_us_pct"] == 10.0
     assert venue["venue_us_label"] == "+10.0%×1"
     assert venue["venue_xetra_pct"] == -5.0
-    assert venue["venue_xetra_label"] == "−5.0%×1"
+    assert venue["venue_xetra_label"] == "-5.0%×1"
     assert venue["venue_xetra_lots"] == 2
     assert venue["venue_crypto_pct"] == 8.0
     assert venue["venue_crypto_label"] == "+8.0%×1"
     assert venue["venue_marks_ready"] is True
-    assert "venue us +10.0%×1 · de −5.0%×1 · cr +8.0%×1" in venue["venue_marks_bit"]
+    assert "venue us +10.0%×1 · de -5.0%×1 · cr +8.0%×1" in venue["venue_marks_bit"]
 
     out = book_risk_report(cash=5_000, equity=80_000, holdings=holds, max_positions=5)
     assert out["venue_marks_ready"] is True
-    assert out["venue_xetra_label"] == "−5.0%×1"
+    assert out["venue_xetra_label"] == "-5.0%×1"
     # Venue stays off the glance note (Book strip only)
     assert "venue " not in out["note"]
 
@@ -1117,10 +1130,10 @@ def test_exit_band_mark_returns_tp_mid_sl() -> None:
     assert band["exit_band_mid_pct"] == 2.0
     assert band["exit_band_mid_label"] == "+2.0%×1"
     assert band["exit_band_sl_pct"] == -4.0
-    assert band["exit_band_sl_label"] == "−4.0%×1"
+    assert band["exit_band_sl_label"] == "-4.0%×1"
     assert band["exit_band_unmarked_lots"] == 1
     assert band["exit_band_marks_ready"] is True
-    assert "exit tp +7.4%×2 · mid +2.0%×1 · sl −4.0%×1" in band["exit_band_marks_bit"]
+    assert "exit tp +7.4%×2 · mid +2.0%×1 · sl -4.0%×1" in band["exit_band_marks_bit"]
 
     out = book_risk_report(cash=5_000, equity=80_000, holdings=holds, max_positions=5)
     assert out["exit_band_marks_ready"] is True
@@ -1257,7 +1270,7 @@ def test_entry_hours_mark_returns_open_closed_crypto() -> None:
     assert hm["entry_hours_open_label"] == "+4.0%×1"
     assert hm["entry_hours_open_lots"] == 1
     assert hm["entry_hours_closed_pct"] == -0.5
-    assert hm["entry_hours_closed_label"] == "−0.5%×2"
+    assert hm["entry_hours_closed_label"] == "-0.5%×2"
     assert hm["entry_hours_closed_lots"] == 2
     assert hm["entry_hours_cr_pct"] == 6.0
     assert hm["entry_hours_cr_label"] == "+6.0%×1"
@@ -1265,7 +1278,7 @@ def test_entry_hours_mark_returns_open_closed_crypto() -> None:
     assert hm["entry_hours_unknown_lots"] == 1
     assert hm["entry_hours_marks_ready"] is True
     assert "open +4.0%×1" in hm["entry_hours_marks_bit"]
-    assert "closed −0.5%×2" in hm["entry_hours_marks_bit"]
+    assert "closed -0.5%×2" in hm["entry_hours_marks_bit"]
     assert "cr +6.0%×1" in hm["entry_hours_marks_bit"]
 
     empty = entry_hours_mark_returns([])
@@ -1346,7 +1359,7 @@ def test_entry_rebuy_mark_returns_prior_sell_vs_fresh() -> None:
     ]
     rm = entry_rebuy_mark_returns(holds, trades)
     assert rm["entry_rebuy_rebuy_pct"] == -1.5
-    assert rm["entry_rebuy_rebuy_label"] == "−1.5%×1"
+    assert rm["entry_rebuy_rebuy_label"] == "-1.5%×1"
     assert rm["entry_rebuy_rebuy_lots"] == 1
     assert rm["entry_rebuy_fresh_pct"] == round(
         (8_000 * 3.0 + 5_000 * 2.0) / 13_000, 2
@@ -1355,7 +1368,7 @@ def test_entry_rebuy_mark_returns_prior_sell_vs_fresh() -> None:
     assert rm["entry_rebuy_fresh_lots"] == 2
     assert rm["entry_rebuy_unknown_lots"] == 1
     assert rm["entry_rebuy_marks_ready"] is True
-    assert "rebuy −1.5%×1" in rm["entry_rebuy_marks_bit"]
+    assert "rebuy -1.5%×1" in rm["entry_rebuy_marks_bit"]
     assert "fresh +2.6%×2" in rm["entry_rebuy_marks_bit"]
 
     empty = entry_rebuy_mark_returns([], [])
@@ -1469,7 +1482,7 @@ def test_entry_rebuy_gap_mark_returns_fast_vs_cool_vs_fresh() -> None:
     gm = entry_rebuy_gap_mark_returns(holds, trades)
     assert gm["entry_rebuy_gap_cooldown_sec"] == float(DEFAULT_REBUY_COOLDOWN_SEC)
     assert gm["entry_rebuy_gap_fast_pct"] == -1.5
-    assert gm["entry_rebuy_gap_fast_label"] == "−1.5%×1"
+    assert gm["entry_rebuy_gap_fast_label"] == "-1.5%×1"
     assert gm["entry_rebuy_gap_fast_lots"] == 1
     assert gm["entry_rebuy_gap_cool_pct"] == 2.0
     assert gm["entry_rebuy_gap_cool_label"] == "+2.0%×1"
@@ -1479,7 +1492,7 @@ def test_entry_rebuy_gap_mark_returns_fast_vs_cool_vs_fresh() -> None:
     assert gm["entry_rebuy_gap_fresh_lots"] == 1
     assert gm["entry_rebuy_gap_unknown_lots"] == 1
     assert gm["entry_rebuy_gap_marks_ready"] is True
-    assert "fast −1.5%×1" in gm["entry_rebuy_gap_marks_bit"]
+    assert "fast -1.5%×1" in gm["entry_rebuy_gap_marks_bit"]
     assert "cool +2.0%×1" in gm["entry_rebuy_gap_marks_bit"]
     assert "fresh +3.0%×1" in gm["entry_rebuy_gap_marks_bit"]
 
@@ -1598,7 +1611,7 @@ def test_entry_post_sl_mark_returns_sl_vs_oth_vs_fresh() -> None:
     ]
     pm = entry_post_sl_mark_returns(holds, trades)
     assert pm["entry_post_sl_sl_pct"] == -2.0
-    assert pm["entry_post_sl_sl_label"] == "−2.0%×1"
+    assert pm["entry_post_sl_sl_label"] == "-2.0%×1"
     assert pm["entry_post_sl_sl_lots"] == 1
     assert pm["entry_post_sl_oth_pct"] == 1.5
     assert pm["entry_post_sl_oth_label"] == "+1.5%×1"
@@ -1608,7 +1621,7 @@ def test_entry_post_sl_mark_returns_sl_vs_oth_vs_fresh() -> None:
     assert pm["entry_post_sl_fresh_lots"] == 1
     assert pm["entry_post_sl_unknown_lots"] == 1
     assert pm["entry_post_sl_marks_ready"] is True
-    assert "sl −2.0%×1" in pm["entry_post_sl_marks_bit"]
+    assert "sl -2.0%×1" in pm["entry_post_sl_marks_bit"]
     assert "oth +1.5%×1" in pm["entry_post_sl_marks_bit"]
     assert "fresh +3.0%×1" in pm["entry_post_sl_marks_bit"]
 
@@ -1718,7 +1731,7 @@ def test_entry_post_tp_mark_returns_tp_vs_oth_vs_fresh() -> None:
     ]
     pm = entry_post_tp_mark_returns(holds, trades)
     assert pm["entry_post_tp_tp_pct"] == -1.0
-    assert pm["entry_post_tp_tp_label"] == "−1.0%×1"
+    assert pm["entry_post_tp_tp_label"] == "-1.0%×1"
     assert pm["entry_post_tp_tp_lots"] == 1
     assert pm["entry_post_tp_oth_pct"] == 2.0
     assert pm["entry_post_tp_oth_label"] == "+2.0%×1"
@@ -1728,7 +1741,7 @@ def test_entry_post_tp_mark_returns_tp_vs_oth_vs_fresh() -> None:
     assert pm["entry_post_tp_fresh_lots"] == 1
     assert pm["entry_post_tp_unknown_lots"] == 1
     assert pm["entry_post_tp_marks_ready"] is True
-    assert "tp −1.0%×1" in pm["entry_post_tp_marks_bit"]
+    assert "tp -1.0%×1" in pm["entry_post_tp_marks_bit"]
     assert "oth +2.0%×1" in pm["entry_post_tp_marks_bit"]
     assert "fresh +3.5%×1" in pm["entry_post_tp_marks_bit"]
 
@@ -1838,7 +1851,7 @@ def test_entry_post_rotation_mark_returns_rot_vs_oth_vs_fresh() -> None:
     ]
     pm = entry_post_rotation_mark_returns(holds, trades)
     assert pm["entry_post_rot_rot_pct"] == -1.2
-    assert pm["entry_post_rot_rot_label"] == "−1.2%×1"
+    assert pm["entry_post_rot_rot_label"] == "-1.2%×1"
     assert pm["entry_post_rot_rot_lots"] == 1
     assert pm["entry_post_rot_oth_pct"] == 2.0
     assert pm["entry_post_rot_oth_label"] == "+2.0%×1"
@@ -1848,7 +1861,7 @@ def test_entry_post_rotation_mark_returns_rot_vs_oth_vs_fresh() -> None:
     assert pm["entry_post_rot_fresh_lots"] == 1
     assert pm["entry_post_rot_unknown_lots"] == 1
     assert pm["entry_post_rot_marks_ready"] is True
-    assert "rot −1.2%×1" in pm["entry_post_rot_marks_bit"]
+    assert "rot -1.2%×1" in pm["entry_post_rot_marks_bit"]
     assert "oth +2.0%×1" in pm["entry_post_rot_marks_bit"]
     assert "fresh +3.5%×1" in pm["entry_post_rot_marks_bit"]
 
@@ -1958,7 +1971,7 @@ def test_entry_post_trim_mark_returns_trim_vs_oth_vs_fresh() -> None:
     ]
     pm = entry_post_trim_mark_returns(holds, trades)
     assert pm["entry_post_trim_trim_pct"] == -0.8
-    assert pm["entry_post_trim_trim_label"] == "−0.8%×1"
+    assert pm["entry_post_trim_trim_label"] == "-0.8%×1"
     assert pm["entry_post_trim_trim_lots"] == 1
     assert pm["entry_post_trim_oth_pct"] == 2.0
     assert pm["entry_post_trim_oth_label"] == "+2.0%×1"
@@ -1968,7 +1981,7 @@ def test_entry_post_trim_mark_returns_trim_vs_oth_vs_fresh() -> None:
     assert pm["entry_post_trim_fresh_lots"] == 1
     assert pm["entry_post_trim_unknown_lots"] == 1
     assert pm["entry_post_trim_marks_ready"] is True
-    assert "trim −0.8%×1" in pm["entry_post_trim_marks_bit"]
+    assert "trim -0.8%×1" in pm["entry_post_trim_marks_bit"]
     assert "oth +2.0%×1" in pm["entry_post_trim_marks_bit"]
     assert "fresh +3.5%×1" in pm["entry_post_trim_marks_bit"]
 
@@ -2079,14 +2092,14 @@ def test_entry_buy_fee_mark_returns_free_vs_paid() -> None:
     ]
     pm = entry_buy_fee_mark_returns(holds, trades)
     assert pm["entry_buy_fee_free_pct"] == -0.5
-    assert pm["entry_buy_fee_free_label"] == "−0.5%×1"
+    assert pm["entry_buy_fee_free_label"] == "-0.5%×1"
     assert pm["entry_buy_fee_free_lots"] == 1
     assert pm["entry_buy_fee_paid_pct"] == 2.5
     assert pm["entry_buy_fee_paid_label"] == "+2.5%×1"
     assert pm["entry_buy_fee_paid_lots"] == 1
     assert pm["entry_buy_fee_unknown_lots"] == 2
     assert pm["entry_buy_fee_marks_ready"] is True
-    assert "free −0.5%×1" in pm["entry_buy_fee_marks_bit"]
+    assert "free -0.5%×1" in pm["entry_buy_fee_marks_bit"]
     assert "paid +2.5%×1" in pm["entry_buy_fee_marks_bit"]
 
     empty = entry_buy_fee_mark_returns([], [])
@@ -2203,7 +2216,7 @@ def test_entry_buy_confidence_mark_returns_hi_med_lo_none() -> None:
     ]
     pm = entry_buy_confidence_mark_returns(holds, trades)
     assert pm["entry_buy_conf_hi_pct"] == -0.5
-    assert pm["entry_buy_conf_hi_label"] == "−0.5%×1"
+    assert pm["entry_buy_conf_hi_label"] == "-0.5%×1"
     assert pm["entry_buy_conf_hi_lots"] == 1
     assert pm["entry_buy_conf_med_pct"] == 2.5
     assert pm["entry_buy_conf_med_label"] == "+2.5%×1"
@@ -2213,7 +2226,7 @@ def test_entry_buy_confidence_mark_returns_hi_med_lo_none() -> None:
     assert pm["entry_buy_conf_none_label"] == "+0.5%×1"
     assert pm["entry_buy_conf_unknown_lots"] == 1
     assert pm["entry_buy_conf_marks_ready"] is True
-    assert "hi −0.5%×1" in pm["entry_buy_conf_marks_bit"]
+    assert "hi -0.5%×1" in pm["entry_buy_conf_marks_bit"]
     assert "med +2.5%×1" in pm["entry_buy_conf_marks_bit"]
     assert "lo +1.0%×1" in pm["entry_buy_conf_marks_bit"]
     assert "none +0.5%×1" in pm["entry_buy_conf_marks_bit"]
@@ -2332,7 +2345,7 @@ def test_entry_buy_source_mark_returns_scan_rebal_other_none() -> None:
     ]
     pm = entry_buy_source_mark_returns(holds, trades)
     assert pm["entry_buy_src_scan_pct"] == -0.5
-    assert pm["entry_buy_src_scan_label"] == "−0.5%×1"
+    assert pm["entry_buy_src_scan_label"] == "-0.5%×1"
     assert pm["entry_buy_src_scan_lots"] == 1
     assert pm["entry_buy_src_rebal_pct"] == 2.5
     assert pm["entry_buy_src_rebal_label"] == "+2.5%×1"
@@ -2344,7 +2357,7 @@ def test_entry_buy_source_mark_returns_scan_rebal_other_none() -> None:
     assert pm["entry_buy_src_none_label"] == "+0.5%×1"
     assert pm["entry_buy_src_unknown_lots"] == 1
     assert pm["entry_buy_src_marks_ready"] is True
-    assert "scan −0.5%×1" in pm["entry_buy_src_marks_bit"]
+    assert "scan -0.5%×1" in pm["entry_buy_src_marks_bit"]
     assert "rebal +2.5%×1" in pm["entry_buy_src_marks_bit"]
     assert "other +1.0%×1" in pm["entry_buy_src_marks_bit"]
     assert "none +0.5%×1" in pm["entry_buy_src_marks_bit"]
@@ -2476,7 +2489,7 @@ def test_entry_buy_score_mark_returns_hi_mid_lo_none() -> None:
     ]
     pm = entry_buy_score_mark_returns(holds, trades)
     assert pm["entry_buy_score_hi_pct"] == -0.5
-    assert pm["entry_buy_score_hi_label"] == "−0.5%×1"
+    assert pm["entry_buy_score_hi_label"] == "-0.5%×1"
     assert pm["entry_buy_score_hi_lots"] == 1
     assert pm["entry_buy_score_mid_pct"] == 2.5
     assert pm["entry_buy_score_mid_label"] == "+2.5%×1"
@@ -2489,7 +2502,7 @@ def test_entry_buy_score_mark_returns_hi_mid_lo_none() -> None:
     assert pm["entry_buy_score_none_lots"] == 1
     assert pm["entry_buy_score_unknown_lots"] == 1
     assert pm["entry_buy_score_marks_ready"] is True
-    assert "hi −0.5%×1" in pm["entry_buy_score_marks_bit"]
+    assert "hi -0.5%×1" in pm["entry_buy_score_marks_bit"]
     assert "mid +2.5%×1" in pm["entry_buy_score_marks_bit"]
     assert "lo +1.0%×1" in pm["entry_buy_score_marks_bit"]
     assert "none +0.5%×1" in pm["entry_buy_score_marks_bit"]
@@ -2611,7 +2624,7 @@ def test_entry_buy_strategy_mark_returns_brk_mom_oth_none() -> None:
     ]
     pm = entry_buy_strategy_mark_returns(holds, trades)
     assert pm["entry_buy_strat_brk_pct"] == -0.5
-    assert pm["entry_buy_strat_brk_label"] == "−0.5%×1"
+    assert pm["entry_buy_strat_brk_label"] == "-0.5%×1"
     assert pm["entry_buy_strat_brk_lots"] == 1
     assert pm["entry_buy_strat_mom_pct"] == 2.5
     assert pm["entry_buy_strat_mom_label"] == "+2.5%×1"
@@ -2624,7 +2637,7 @@ def test_entry_buy_strategy_mark_returns_brk_mom_oth_none() -> None:
     assert pm["entry_buy_strat_none_lots"] == 1
     assert pm["entry_buy_strat_unknown_lots"] == 1
     assert pm["entry_buy_strat_marks_ready"] is True
-    assert "brk −0.5%×1" in pm["entry_buy_strat_marks_bit"]
+    assert "brk -0.5%×1" in pm["entry_buy_strat_marks_bit"]
     assert "mom +2.5%×1" in pm["entry_buy_strat_marks_bit"]
     assert "oth +1.0%×1" in pm["entry_buy_strat_marks_bit"]
     assert "none +0.5%×1" in pm["entry_buy_strat_marks_bit"]
@@ -2742,7 +2755,7 @@ def test_entry_buy_size_mark_returns_fat_ok_thin_none() -> None:
     ]
     pm = entry_buy_size_mark_returns(holds, trades)
     assert pm["entry_buy_size_fat_pct"] == -0.5
-    assert pm["entry_buy_size_fat_label"] == "−0.5%×1"
+    assert pm["entry_buy_size_fat_label"] == "-0.5%×1"
     assert pm["entry_buy_size_fat_lots"] == 1
     assert pm["entry_buy_size_ok_pct"] == 2.5
     assert pm["entry_buy_size_ok_label"] == "+2.5%×1"
@@ -2756,7 +2769,7 @@ def test_entry_buy_size_mark_returns_fat_ok_thin_none() -> None:
     assert pm["entry_buy_size_unknown_lots"] == 1
     assert pm["entry_buy_size_marks_ready"] is True
     assert pm["entry_buy_size_default_frac"] == 0.10
-    assert "fat −0.5%×1" in pm["entry_buy_size_marks_bit"]
+    assert "fat -0.5%×1" in pm["entry_buy_size_marks_bit"]
     assert "ok +2.5%×1" in pm["entry_buy_size_marks_bit"]
     assert "thin +1.0%×1" in pm["entry_buy_size_marks_bit"]
     assert "none +0.5%×1" in pm["entry_buy_size_marks_bit"]
@@ -2921,14 +2934,14 @@ def test_entry_concentration_mark_returns_at_vs_under() -> None:
     # Equity 100k → AAPL 40% at-cap; MSFT 10% + GOOG 5% under. BAD skipped (no basis).
     cm = entry_concentration_mark_returns(holds, equity=100_000, max_name_pct=30.0)
     assert cm["entry_conc_at_pct"] == -2.0
-    assert cm["entry_conc_at_label"] == "−2.0%×1"
+    assert cm["entry_conc_at_label"] == "-2.0%×1"
     assert cm["entry_conc_at_lots"] == 1
     assert cm["entry_conc_under_pct"] == round((10_000 * 3.0 + 5_000 * 1.5) / 15_000, 2)
     assert cm["entry_conc_under_lots"] == 2
     assert cm["entry_conc_unknown_lots"] == 0
     assert cm["entry_conc_cap_pct"] == 30.0
     assert cm["entry_conc_marks_ready"] is True
-    assert "at −2.0%×1" in cm["entry_conc_marks_bit"]
+    assert "at -2.0%×1" in cm["entry_conc_marks_bit"]
     assert "under" in cm["entry_conc_marks_bit"]
 
     empty = entry_concentration_mark_returns([], equity=100_000)
@@ -3051,14 +3064,14 @@ def test_min_hold_mark_returns_lock_vs_free() -> None:
     mh = min_hold_mark_returns(holds, min_hold_seconds=day)
     # lock: MSFT 20k@−1 + SAP 5k@1 → (−20k+5k)/25k = −0.6
     assert mh["min_hold_lock_pct"] == -0.6
-    assert mh["min_hold_lock_label"] == "−0.6%×2"
+    assert mh["min_hold_lock_label"] == "-0.6%×2"
     assert mh["min_hold_lock_lots"] == 2
     assert mh["min_hold_free_pct"] == 3.0
     assert mh["min_hold_free_label"] == "+3.0%×1"
     assert mh["min_hold_free_lots"] == 2  # AAPL marked + ETH unmarked lot
     assert mh["min_hold_unknown_lots"] == 1
     assert mh["min_hold_marks_ready"] is True
-    assert "hold lock −0.6%×2 · free +3.0%×1" in mh["min_hold_marks_bit"]
+    assert "hold lock -0.6%×2 · free +3.0%×1" in mh["min_hold_marks_bit"]
 
     # Without past_min_hold flags, fall back to min_hold_seconds vs held
     computed = min_hold_mark_returns(
@@ -3091,7 +3104,7 @@ def test_min_hold_mark_returns_lock_vs_free() -> None:
         min_hold_seconds=day,
     )
     assert out["min_hold_marks_ready"] is True
-    assert out["min_hold_lock_label"] == "−0.6%×2"
+    assert out["min_hold_lock_label"] == "-0.6%×2"
     # Min-hold marks stay off the glance note (Book strip only)
     assert "hold " not in out["note"]
 
@@ -3143,10 +3156,10 @@ def test_scan_mark_returns_on_vs_off() -> None:
     assert sm["scan_on_lots"] == 2
     # off: MSFT 20k@−2 + SAP 5k@1 → (−40k+5k)/25k = −1.4; ETH unmarked lot
     assert sm["scan_off_pct"] == -1.4
-    assert sm["scan_off_label"] == "−1.4%×2"
+    assert sm["scan_off_label"] == "-1.4%×2"
     assert sm["scan_off_lots"] == 3
     assert sm["scan_marks_ready"] is True
-    assert "scan on +4.9%×2 · off −1.4%×2" in sm["scan_marks_bit"]
+    assert "scan on +4.9%×2 · off -1.4%×2" in sm["scan_marks_bit"]
 
     empty = scan_mark_returns(holds, None)
     assert empty["scan_marks_ready"] is False
@@ -3162,7 +3175,7 @@ def test_scan_mark_returns_on_vs_off() -> None:
     )
     assert out["scan_marks_ready"] is True
     assert out["scan_on_label"] == "+4.9%×2"
-    assert out["scan_off_label"] == "−1.4%×2"
+    assert out["scan_off_label"] == "-1.4%×2"
     # Scan marks stay off the glance note (Book strip only)
     assert "scan " not in out["note"]
 
@@ -3218,13 +3231,13 @@ def test_scan_list_mark_returns_lead_brk_rec_off() -> None:
     assert lm["scan_list_brk_pct"] == 2.0
     assert lm["scan_list_brk_label"] == "+2.0%×1"
     assert lm["scan_list_rec_pct"] == -1.0
-    assert lm["scan_list_rec_label"] == "−1.0%×1"
+    assert lm["scan_list_rec_label"] == "-1.0%×1"
     assert lm["scan_list_off_pct"] == 3.0
     assert lm["scan_list_off_label"] == "+3.0%×1"
     assert lm["scan_list_off_lots"] == 2  # MSFT marked + ETH unmarked
     assert lm["scan_list_marks_ready"] is True
     assert (
-        "list lead +5.0%×1 · brk +2.0%×1 · rec −1.0%×1 · off +3.0%×1"
+        "list lead +5.0%×1 · brk +2.0%×1 · rec -1.0%×1 · off +3.0%×1"
         in lm["scan_list_marks_bit"]
     )
     assert lm["scan_list_fund_lots"] == 0
@@ -3356,13 +3369,13 @@ def test_scan_score_mark_returns_hi_mid_lo_off() -> None:
     assert sm["scan_score_mid_pct"] == 1.0
     assert sm["scan_score_mid_label"] == "+1.0%×1"
     assert sm["scan_score_lo_pct"] == -2.0
-    assert sm["scan_score_lo_label"] == "−2.0%×1"
+    assert sm["scan_score_lo_label"] == "-2.0%×1"
     assert sm["scan_score_off_pct"] == 6.0
     assert sm["scan_score_off_label"] == "+6.0%×1"
     assert sm["scan_score_off_lots"] == 2  # BTC marked + ETH unmarked
     assert sm["scan_score_marks_ready"] is True
     assert (
-        "score hi +4.0%×1 · mid +1.0%×1 · lo −2.0%×1 · off +6.0%×1"
+        "score hi +4.0%×1 · mid +1.0%×1 · lo -2.0%×1 · off +6.0%×1"
         in sm["scan_score_marks_bit"]
     )
 
@@ -3475,13 +3488,13 @@ def test_scan_near_high_mark_returns_near_mid_deep_off() -> None:
     assert nh["scan_near_high_mid_pct"] == 1.0
     assert nh["scan_near_high_mid_label"] == "+1.0%×1"
     assert nh["scan_near_high_deep_pct"] == -2.0
-    assert nh["scan_near_high_deep_label"] == "−2.0%×1"
+    assert nh["scan_near_high_deep_label"] == "-2.0%×1"
     assert nh["scan_near_high_off_pct"] == 6.0
     assert nh["scan_near_high_off_label"] == "+6.0%×1"
     assert nh["scan_near_high_off_lots"] == 2
     assert nh["scan_near_high_marks_ready"] is True
     assert (
-        "high near +4.0%×1 · mid +1.0%×1 · deep −2.0%×1 · off +6.0%×1"
+        "high near +4.0%×1 · mid +1.0%×1 · deep -2.0%×1 · off +6.0%×1"
         in nh["scan_near_high_marks_bit"]
     )
 
@@ -3578,13 +3591,13 @@ def test_scan_mover_mark_returns_hot_cold_quiet_off() -> None:
     assert mv["scan_mover_cold_pct"] == 1.0
     assert mv["scan_mover_cold_label"] == "+1.0%×1"
     assert mv["scan_mover_quiet_pct"] == -2.0
-    assert mv["scan_mover_quiet_label"] == "−2.0%×1"
+    assert mv["scan_mover_quiet_label"] == "-2.0%×1"
     assert mv["scan_mover_off_pct"] == 6.0
     assert mv["scan_mover_off_label"] == "+6.0%×1"
     assert mv["scan_mover_off_lots"] == 2
     assert mv["scan_mover_marks_ready"] is True
     assert (
-        "move hot +4.0%×1 · cold +1.0%×1 · quiet −2.0%×1 · off +6.0%×1"
+        "move hot +4.0%×1 · cold +1.0%×1 · quiet -2.0%×1 · off +6.0%×1"
         in mv["scan_mover_marks_bit"]
     )
 
@@ -3669,7 +3682,7 @@ def test_ai_debate_mark_returns_buy_hold_sell_none() -> None:
     assert am["ai_debate_buy_pct"] == 4.0
     assert am["ai_debate_buy_label"] == "+4.0%×1"
     assert am["ai_debate_hold_pct"] == -2.0
-    assert am["ai_debate_hold_label"] == "−2.0%×1"
+    assert am["ai_debate_hold_label"] == "-2.0%×1"
     assert am["ai_debate_sell_pct"] == 6.0
     assert am["ai_debate_sell_label"] == "+6.0%×1"
     # none: SAP 5k@1 marked + ETH unmarked lot
@@ -3677,7 +3690,7 @@ def test_ai_debate_mark_returns_buy_hold_sell_none() -> None:
     assert am["ai_debate_none_label"] == "+1.0%×1"
     assert am["ai_debate_none_lots"] == 2
     assert am["ai_debate_marks_ready"] is True
-    assert "ai buy +4.0%×1 · hold −2.0%×1 · sell +6.0%×1 · none +1.0%×1" in am[
+    assert "ai buy +4.0%×1 · hold -2.0%×1 · sell +6.0%×1 · none +1.0%×1" in am[
         "ai_debate_marks_bit"
     ]
 
@@ -3748,14 +3761,14 @@ def test_ai_confidence_mark_returns_hi_med_lo_none() -> None:
     assert cm["ai_conf_high_pct"] == 4.0
     assert cm["ai_conf_high_label"] == "+4.0%×1"
     assert cm["ai_conf_med_pct"] == -2.0
-    assert cm["ai_conf_med_label"] == "−2.0%×1"
+    assert cm["ai_conf_med_label"] == "-2.0%×1"
     assert cm["ai_conf_low_pct"] == 6.0
     assert cm["ai_conf_low_label"] == "+6.0%×1"
     assert cm["ai_conf_none_pct"] == 1.0
     assert cm["ai_conf_none_label"] == "+1.0%×1"
     assert cm["ai_conf_none_lots"] == 2
     assert cm["ai_conf_marks_ready"] is True
-    assert "conf hi +4.0%×1 · med −2.0%×1 · lo +6.0%×1 · none +1.0%×1" in cm[
+    assert "conf hi +4.0%×1 · med -2.0%×1 · lo +6.0%×1 · none +1.0%×1" in cm[
         "ai_conf_marks_bit"
     ]
 
