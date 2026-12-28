@@ -5054,7 +5054,8 @@ def test_charts_js_from_buy_move_label_speaks_euro() -> None:
     """Legend / hold-spark must speak €·% after €-magnitude sort (count≠€).
 
     % alone on the strip hid fat mild sleeves that already own sort order.
-    Relative-price panels (no unrealized) stay pctLabel-only via coerceEuro null.
+    Relative-price panels (no unrealized) stay two-decimal pctLabel so JSON
+    ``2.35`` cannot print ``+2.4%`` beside hover ``+2.35%``.
     """
     src = (
         Path(__file__).resolve().parents[1]
@@ -5070,6 +5071,8 @@ def test_charts_js_from_buy_move_label_speaks_euro() -> None:
     assert "fromBuyMoveLabel(p)" in src
     assert "fromBuyMoveLabel(panel)" in src
     assert "The now tip marks the latest scan last." in src
+    assert "return pctLabel(panel && panel.change_pct);" in src
+    assert "JSON ``2.35`` cannot print ``+2.4%``" in src
     # Must not leave legend / spark titles on bare pctLabel alone for from-buy.
     assert 'label.textContent = p.symbol + " " + pctLabel(p.change_pct)' not in src
     assert "pctLabel(panel.change_pct) +\n          \" vs avg cost (100)\"" not in src

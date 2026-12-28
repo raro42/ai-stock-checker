@@ -758,15 +758,19 @@
   function fromBuyMoveLabel(panel) {
     // Prefer the Book chip bit so Charts cannot stamp ``+€220.56 · +3.25%``
     // beside Book ``€220.56 · +3.2%``. Relative-price panels (no unrealized)
-    // stay % only. Cost-shadow / bool/gap refuse invent via coerceEuro null.
+    // stay two-decimal window percents so JSON ``2.35`` cannot print ``+2.4%``
+    // beside hover ``+2.35%``. Cost-shadow / bool/gap refuse invent via
+    // coerceEuro null.
     if (panel && panel.unrealized_move != null && panel.unrealized_move !== "") {
       return String(panel.unrealized_move);
     }
     var eur = coerceEuro(panel && panel.unrealized);
-    var pctSrc =
-      panel && panel.unrealized_pct != null
-        ? panel.unrealized_pct
-        : panel && panel.change_pct;
+    var hasLotPct =
+      panel && panel.unrealized_pct != null && panel.unrealized_pct !== "";
+    if (eur == null && !hasLotPct) {
+      return pctLabel(panel && panel.change_pct);
+    }
+    var pctSrc = hasLotPct ? panel.unrealized_pct : panel && panel.change_pct;
     var pct = lotPctLabel(pctSrc);
     if (eur != null) return bookLotEuroLabel(eur) + " · " + pct;
     return pct;

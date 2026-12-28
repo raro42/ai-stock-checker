@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Charts relative-price legends keep two-decimal window percents (`SXR8.DE +2.35%`). JSON already stored `2.35` and hover already printed `+2.35%` while the from-buy Book one-decimal path rounded the same window move to `+2.4%`. From-buy lots still speak the Book chip (`€220.56 · +3.2%`). Cost-shadow stays `n/a`. Not a buy gate.
 - Charts Unrealized `now` equals displayed market value minus displayed cost (`€+356.31`). Overview Unrealized and the allocation pie already printed that displayed total while the scan `now` tip still rounded the unrounded book to `€+356.30`. Daily-close path stays the history. Not a buy gate.
 - Older scan-log listed-fund fallback chips speak the same rec / live-chip risk notes (`risk n/a (stop ≥ entry)`). Live fund chips and scan-log tables already printed those JSON notes while a text report that omitted `LISTED FUNDS` still rendered stop-hidden fallback chips. Empty notes stay omitted. Not a buy gate.
 - Scan-log crypto, stock-breakout, and listed-fund tables speak rec / chip risk notes (`stop atr €1,424.11 (−8.51%)` / `stop swing €128.73 (−3.38%)` / `risk n/a (stop ≥ entry)`). Rec cards and chips already printed those JSON notes while the sleeve tables stayed score-only. Bare crypto/breakout `risk n/a` stays omitted. Older archives rewrite on display. Not a buy gate.
