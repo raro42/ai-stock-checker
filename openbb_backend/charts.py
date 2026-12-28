@@ -4135,7 +4135,13 @@ def _unrealized_scan_now_point(
     lots: dict[str, dict[str, float]],
     marks: dict[str, float],
 ) -> dict[str, Any] | None:
-    """Scan-mark open P&L tip. Unmarked lots drop; never invent calm €0."""
+    """Scan-mark open P&L tip. Unmarked lots drop; never invent calm €0.
+
+    Lot € equals displayed market value minus displayed cost so Charts
+    ``now`` cannot print ``€+356.30`` beside Overview ``€+356.31``.
+    """
+    from stock_checker.risk_halts import displayed_lot_unrealized
+
     if not lots:
         return None
     cost = 0.0
@@ -4153,8 +4159,9 @@ def _unrealized_scan_now_point(
             market_value += basis
             continue
         marked_cost += basis
-        marked_unreal += qty * px - basis
-        market_value += qty * px
+        mv = qty * px
+        marked_unreal += displayed_lot_unrealized(mv, basis)
+        market_value += mv
     if marked_cost <= 0.0:
         return None
     return {

@@ -883,6 +883,33 @@ def test_unrealized_curve_now_uses_scan_mark_not_daily_close(
     assert unrealized_now_bit(pts) == "€+500.00 · +50.00%"
 
 
+def test_unrealized_now_uses_displayed_lot_pnl() -> None:
+    """Now tip must match Overview displayed MV minus displayed cost.
+
+    Rounding the unrounded book printed live ``€+356.30`` beside Overview
+    ``€+356.31``. One lot ``7.777 × €12.34`` vs cost ``€12`` is the same
+    1-cent gap: unrounded ``2.644`` rounds to ``€2.64`` while displayed
+    ``€95.97 − €93.32`` is ``€2.65``.
+    """
+    from openbb_backend.charts import _unrealized_scan_now_point, unrealized_now_bit
+    from stock_checker.risk_halts import displayed_lot_unrealized
+
+    qty = 7.777
+    px = 12.34
+    buy = 12.0
+    cost = qty * buy
+    mv = qty * px
+    assert round(mv - cost, 2) == 2.64
+    assert displayed_lot_unrealized(mv, cost) == 2.65
+    now = _unrealized_scan_now_point(
+        {"AAPL": {"qty": qty, "cost": cost}},
+        {"AAPL": px},
+    )
+    assert now is not None
+    assert now["unrealized"] == 2.65
+    assert unrealized_now_bit([now]) == "€+2.65 · +2.84%"
+
+
 def test_unrealized_curve_now_refuses_bool_scan_mark(tmp_path: Path, monkeypatch):
     """Bool scan price must not invent True→€1 into the Unrealized ``now`` tip."""
     from openbb_backend.charts import build_unrealized_curve

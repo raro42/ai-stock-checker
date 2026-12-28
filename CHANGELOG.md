@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Charts Unrealized `now` equals displayed market value minus displayed cost (`€+356.31`). Overview Unrealized and the allocation pie already printed that displayed total while the scan `now` tip still rounded the unrounded book to `€+356.30`. Daily-close path stays the history. Not a buy gate.
 - Older scan-log listed-fund fallback chips speak the same rec / live-chip risk notes (`risk n/a (stop ≥ entry)`). Live fund chips and scan-log tables already printed those JSON notes while a text report that omitted `LISTED FUNDS` still rendered stop-hidden fallback chips. Empty notes stay omitted. Not a buy gate.
 - Scan-log crypto, stock-breakout, and listed-fund tables speak rec / chip risk notes (`stop atr €1,424.11 (−8.51%)` / `stop swing €128.73 (−3.38%)` / `risk n/a (stop ≥ entry)`). Rec cards and chips already printed those JSON notes while the sleeve tables stayed score-only. Bare crypto/breakout `risk n/a` stays omitted. Older archives rewrite on display. Not a buy gate.
 - Overview, Ideas, and Screener crypto-leader chips speak rec / scan-log volatility (`ETH-USD · -1.44% 24h · 4.24% volatility · score 10.7`). Rec cards already named `4.24% volatility` and the scan-log table already printed `4.24%` while leader chips stayed vol-hidden. A bool or missing vol stays `vol n/a`. Not a buy gate.
