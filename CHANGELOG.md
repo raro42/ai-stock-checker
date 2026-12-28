@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Overview ranked recs speak the Ideas / Screener strategy bit (`etf · fund · score 28.4` / `crypto · momentum · score 10.7` / `stock · breakout · score 40.0`). Ideas already named strategy while Overview Scan pulse still printed `etf · score 28.4`. Not a buy gate.
 - Listed-fund ranked-rec why speaks the Screener / chip risk note (`US equity fund · +0.70% 24h · -1.67% from 52w high · risk n/a (stop ≥ entry)`). JSON already stored that note while Overview / Ideas rec cards and the scan-log rec line stayed from-high-only beside Screener `risk n/a`. Older archives rewrite from the rec or sleeve JSON. Empty notes stay omitted. Screener recs do not print the same note twice. Not a buy gate.
 - Overview Scan pulse chips speak the Ideas / Screener risk notes (`stop atr €1,471.65 (−6.52%)` / `stop swing €33.47 (−3.18%)` / `risk n/a (stop ≥ entry)`). JSON already stored those notes while Overview crypto, breakout, and listed-fund chips stayed stop-only-on-Ideas. Empty notes stay omitted. Not a buy gate.
 - Crypto ranked-rec why speaks the stored ATR stop Ideas chips already printed (`+0.42% 24h momentum, 3.26% volatility · stop atr €1,474.99 (−6.52%)`). JSON already stored that stop on the ETH leader while Overview / Ideas / scan-log recs stayed vol-only. Older archives rewrite from the leader JSON. `risk n/a` stays omitted. Screener recs do not print the same stop twice. Not a buy gate.

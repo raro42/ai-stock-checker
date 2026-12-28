@@ -509,7 +509,7 @@
     <li>
       <span class="rank">#{{ r.rank }}</span>
       {{ ticker(r.symbol, r.name) }}
-      <span class="meta">{{ r.asset_class }} · {% if r.score is none %}n/a score{% else %}score {{ "%.1f"|format(r.score) }}{% endif %}</span>
+      <span class="meta">{{ r.asset_class }} · {{ r.strategy }} · {% if r.score is none %}n/a score{% else %}score {{ "%.1f"|format(r.score) }}{% endif %}</span>
       <span class="amt">{% if r.price is none %}n/a{% else %}€{{ r.price|px }}{% endif %}</span>
       <span class="why">{{ r.reasoning }}</span>
     </li>

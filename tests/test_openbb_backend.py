@@ -2056,6 +2056,83 @@ def test_desk_listed_fund_rec_why_speaks_screener_risk_note(
     assert spoken in md
 
 
+def test_desk_overview_ranked_recs_speak_ideas_strategy(
+    tmp_path: Path, monkeypatch
+):
+    """Ideas already named ``etf · fund`` while Overview hid strategy."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-28T01:53:44Z",
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+                "listed_funds": [],
+                "recommendations": [
+                    {
+                        "rank": 1,
+                        "symbol": "ETH-USD",
+                        "asset_class": "crypto",
+                        "strategy": "momentum",
+                        "price": 1563.11,
+                        "score": 10.7,
+                        "reasoning": "+0.42% 24h momentum",
+                    },
+                    {
+                        "rank": 2,
+                        "symbol": "MA",
+                        "asset_class": "stock",
+                        "strategy": "breakout",
+                        "price": 512.4,
+                        "score": 40.0,
+                        "reasoning": "STRONG breakout",
+                    },
+                    {
+                        "rank": 5,
+                        "symbol": "SXR8.DE",
+                        "asset_class": "etf",
+                        "strategy": "fund",
+                        "price": 742.7,
+                        "score": 28.4,
+                        "reasoning": "US equity fund",
+                    },
+                ],
+            }
+        )
+    )
+    (arch / "opportunities_latest.txt").write_text(
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-28T01:53:44Z\n"
+        "End of Report\n",
+        encoding="utf-8",
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    spoken = (
+        "crypto · momentum · score 10.7",
+        "stock · breakout · score 40.0",
+        "etf · fund · score 28.4",
+    )
+    hidden = (
+        "crypto · score 10.7",
+        "stock · score 40.0",
+        "etf · score 28.4",
+    )
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        recs = html.split('class="recs"', 1)[1].split("</ul>", 1)[0]
+        for bit in spoken:
+            assert bit in recs
+        for bit in hidden:
+            assert bit not in recs
+
+
 def test_desk_crypto_leader_score_keeps_rec_one_decimal(
     tmp_path: Path, monkeypatch
 ):
