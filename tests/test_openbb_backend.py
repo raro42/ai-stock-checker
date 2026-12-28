@@ -554,7 +554,8 @@ def test_portfolio_markdown_refuses_cost_shadow_ret(tmp_path: Path, monkeypatch)
     (cash_only / "trades.jsonl").write_text("")
     monkeypatch.setattr(backend, "DATA_DIR", cash_only)
     md_cash = backend.portfolio_markdown().body.decode()
-    assert "**Approx equity:** €110,000.00 (+10.00%)" in md_cash
+    assert "**Approx equity:** €110,000.00 (€+10,000 · +10.00% vs start)" in md_cash
+    assert "(+10.00%)" not in md_cash
 
 
 def test_portfolio_markdown_equity_uses_scan_marks_not_cost(
@@ -590,7 +591,8 @@ def test_portfolio_markdown_equity_uses_scan_marks_not_cost(
     monkeypatch.setattr(backend, "DATA_DIR", data)
     md = backend.portfolio_markdown().body.decode()
     # cash 50k + 10 * 4900 = 99,000; cost book would still speak 100,000 n/a.
-    assert "**Approx equity:** €99,000.00 (-1.00%)" in md
+    assert "**Approx equity:** €99,000.00 (€-1,000 · -1.00% vs start)" in md
+    assert "(-1.00%)" not in md
     assert "**Holdings (scan marks):** €49,000.00 · cost €50,000.00" in md
     assert "**Holdings (cost basis):**" not in md
     assert "€100,000.00 (n/a)" not in md
@@ -598,6 +600,56 @@ def test_portfolio_markdown_equity_uses_scan_marks_not_cost(
     # Empty fills stay Learn-quiet; leftover needs a ledger.
     assert "**Learn:**" not in md
     assert "**Last exit:**" not in md
+
+
+def test_portfolio_markdown_approx_equity_speaks_overview_vs_start_euro(
+    tmp_path: Path, monkeypatch
+):
+    """Overview already printed ``€+705.15 · +0.71% vs start``.
+
+    Workspace Approx equity still stamped percent-only ``(+0.71%)``.
+    Exact whole euros stay compact (``€+10,000``). Cost-only stays
+    ``n/a``. A live cent leftover keeps cents.
+    """
+    monkeypatch.setattr(backend, "API_KEY", "")
+    data = tmp_path / "vs_start"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 100_000,
+                "cash": 50_000,
+                "holdings": {"AAPL": 10},
+                "avg_buy_price": {"AAPL": 5000.0},
+                "total_fees_paid": 0,
+                "last_updated": "2026-12-28T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "recommendations": [
+                    {"symbol": "AAPL", "price": 5070.515, "score": 40}
+                ]
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    md = backend.portfolio_markdown().body.decode()
+    # cash 50k + 10 * 5070.515 = 100,705.15; Overview euro is €+705.15.
+    assert "**Approx equity:** €100,705.15 (€+705.15 · +0.71% vs start)" in md
+    assert "(+0.71%)" not in md
+    cost = tmp_path / "cost_only"
+    cost.mkdir()
+    (cost / "portfolio.json").write_text((data / "portfolio.json").read_text())
+    (cost / "trades.jsonl").write_text("")
+    monkeypatch.setattr(backend, "DATA_DIR", cost)
+    cost_md = backend.portfolio_markdown().body.decode()
+    assert "**Approx equity:** €100,000.00 (n/a)" in cost_md
+    assert "€100,705.15" not in cost_md
 
 
 def test_portfolio_markdown_speaks_learn_leftover(
@@ -800,7 +852,8 @@ def test_portfolio_markdown_mode_a_uses_shared_scan_marks(
     md = backend.portfolio_markdown(account="anna").body.decode()
     assert "**Book:** account anna" in md
     # Shared scan 105, not fill cost 100 → 90,000 + 1,050.
-    assert "**Approx equity:** €91,050.00 (-8.95%)" in md
+    assert "**Approx equity:** €91,050.00 (€-8,950 · -8.95% vs start)" in md
+    assert "(-8.95%)" not in md
     assert "**Holdings (scan marks):** €1,050.00 · cost €1,000.00" in md
     # Ledger-only archive miss would keep cost 91,000 n/a.
     (tmp_path / "archive" / "opportunities_latest.json").write_text("{}")
@@ -844,7 +897,8 @@ def test_portfolio_markdown_mixed_marks_speak_coverage(
     # AAPL 10*110 + MSFT cost 10*200 = 3,100; cash 50k → equity 53,100.
     assert "**Holdings (scan marks):** €3,100.00 · cost €3,000.00" in md
     assert "1/2 marked · 1 unmarked" in md
-    assert "**Approx equity:** €53,100.00 (-46.90%)" in md
+    assert "**Approx equity:** €53,100.00 (€-46,900 · -46.90% vs start)" in md
+    assert "(-46.90%)" not in md
     assert "**Holdings (cost basis):**" not in md
 
 
