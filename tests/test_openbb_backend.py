@@ -2197,6 +2197,95 @@ def test_desk_crypto_leader_score_keeps_rec_one_decimal(
         assert "score 1<" not in leftover.replace("score 11.0", "")
 
 
+def test_desk_listed_fund_score_keeps_rec_one_decimal(
+    tmp_path: Path, monkeypatch
+):
+    """Live SXR8 rec ``score 28.4`` cannot sit beside a score-hidden fund chip."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-28T02:49:32Z",
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+                "listed_funds": [
+                    {
+                        "symbol": "SXR8.DE",
+                        "theme": "us_equity",
+                        "price": 742.7,
+                        "pct_from_high": -1.6682113067655115,
+                        "daily_change_pct": 0.6968924562069663,
+                        "score": 28.363250194853865,
+                    },
+                    {
+                        "symbol": "VWCE.DE",
+                        "theme": "world_equity",
+                        "price": 170.36,
+                        "pct_from_high": -2.07,
+                        "daily_change_pct": None,
+                        "score": 28.3,
+                    },
+                    {
+                        "symbol": "SLV",
+                        "theme": "silver",
+                        "price": 38.3,
+                        "pct_from_high": -65.13,
+                        "daily_change_pct": 1.16,
+                        "score": True,
+                    },
+                ],
+                "recommendations": [
+                    {
+                        "rank": 5,
+                        "symbol": "SXR8.DE",
+                        "asset_class": "etf",
+                        "strategy": "fund",
+                        "price": 742.7,
+                        "score": 28.363250194853865,
+                        "reasoning": "US equity fund · +0.70% 24h · -1.67% from 52w high",
+                    }
+                ],
+            }
+        )
+    )
+    report = (
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-28T02:49:32Z\n"
+        "TOP RECOMMENDATIONS (Ranked by Opportunity Score)\n"
+        "5      SXR8.DE      etf        fund             28.4  €    742.70  "
+        "US equity fund · +0.70% 24h · -1.67% from 52w high\n"
+        "End of Report\n"
+    )
+    (arch / "opportunities_latest.txt").write_text(report, encoding="utf-8")
+    dated_json = (arch / "opportunities_latest.json").read_text(encoding="utf-8")
+    (arch / "opportunities_20261228_024932.json").write_text(
+        dated_json, encoding="utf-8"
+    )
+    (arch / "opportunities_20261228_024932.txt").write_text(
+        report, encoding="utf-8"
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        leftover = html.replace("score 28.4", "").replace("score 28.3", "")
+        assert html.count("score 28.4") >= 2
+        assert "score 28" not in leftover
+        assert "score 28.3" in html
+        assert "n/a score" in html
+        assert "score 1<" not in leftover
+    log = client.get("/desk/scan-log/2026-12-28")
+    assert log.status_code == 200
+    assert "score 28.4" in log.text
+    assert "n/a score" in log.text
+
+
 def test_overview_holdings_last_keeps_book_thousands_separator(
     tmp_path: Path, monkeypatch
 ):
