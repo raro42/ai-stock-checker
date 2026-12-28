@@ -3987,7 +3987,7 @@
     var sub = document.createElement("p");
     sub.className = "sub";
     sub.textContent =
-      "UTC-day realized vs −2% halt beside charts — headroom before FAIL. Soft buy block only.";
+      "UTC-day realized vs -2% halt beside charts — headroom before FAIL. Soft buy block only.";
     wrap.appendChild(sub);
     appendGlance(wrap);
   }

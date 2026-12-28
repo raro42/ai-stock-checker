@@ -41557,12 +41557,14 @@ def build_daily_loss_glance(
     Exact remaining ``0pp`` stays ``0``. Halt ceiling and remaining euros
     keep cents so a UTC-day ``€-0.37`` close cannot print remaining
     ``€2,000`` beside stored ``1999.63``. Exact whole euros stay compact
-    (``€2,000``). A tiny nonzero remainder cannot print ``€0``. Not a
-    new gate.
+    (``€2,000``). A tiny nonzero remainder cannot print ``€0``. Halt
+    ceiling speaks that UTC-day signed euro (``halt €-2,000``) so
+    ``€-0.37`` cannot sit beside ``halt −€2,000``. Not a new gate.
     """
     from stock_checker.risk_halts import (
         DEFAULT_DAILY_LOSS_PCT,
         format_pp,
+        format_signed_euro_ascii,
         format_unsigned_euro,
         format_unsigned_pct,
     )
@@ -41663,7 +41665,8 @@ def build_daily_loss_glance(
     loss_pct = max(0.0, -ratio * 100.0)
     headroom_pp = max(0.0, thr - loss_pct)
     headroom_eur = max(0.0, limit_eur - max(0.0, -pnl_v))
-    halt_bit = f"−{format_unsigned_euro(limit_eur)} · −{thr:g}%"
+    # UTC-day P&L already speaks €-0.37. A halt −€2,000 hid that print.
+    halt_bit = f"{format_signed_euro_ascii(-limit_eur)} · -{thr:g}%"
     defensive_exits_live = False
     if halted:
         tone = "halt"

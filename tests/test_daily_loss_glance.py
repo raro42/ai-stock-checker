@@ -58,8 +58,10 @@ def test_daily_loss_glance_refuses_bool_pnl_capital_threshold() -> None:
     assert g["tone"] == "clear"
     assert g["threshold_pct"] == 2.0
     assert g["limit_eur"] == 2_000.0
-    assert "−€2,000" in g["line"] or "-€2,000" in g["line"]
-    assert "−2%" in g["line"] or "-2%" in g["line"]
+    assert "€-2,000" in g["line"]
+    assert "−€2,000" not in g["line"]
+    assert "-2%" in g["line"]
+    assert "−2%" not in g["line"]
 
 
 def test_daily_loss_glance_warn_when_pnl_unreadable() -> None:
@@ -122,9 +124,11 @@ def test_daily_loss_glance_clear() -> None:
     assert g["headroom_eur"] == 2_000.0
     assert g["headroom_pp"] == 2.0
     assert "clear" in g["line"]
-    assert "−€2,000" in g["line"] or "-€2,000" in g["line"]
+    assert "halt €-2,000" in g["line"]
+    assert "−€2,000" not in g["line"]
     assert "€2,000 · 2pp left" in g["line"]
-    assert "−2%" in g["line"] or "-2%" in g["line"]
+    assert "-2%" in g["line"]
+    assert "−2%" not in g["line"]
 
 
 def test_daily_loss_glance_warn_under_halt() -> None:
@@ -137,7 +141,8 @@ def test_daily_loss_glance_warn_under_halt() -> None:
     assert g["headroom_pp"] == 1.2
     assert "UTC day" in g["line"]
     assert "halt" in g["line"]
-    assert "−€2,000" in g["line"] or "-€2,000" in g["line"]
+    assert "halt €-2,000" in g["line"]
+    assert "−€2,000" not in g["line"]
     assert "€1,200 · 1.2pp left" in g["line"]
     assert "0.8% of start" in g["line"]
 
@@ -149,6 +154,8 @@ def test_daily_loss_glance_keeps_tiny_nonzero_pct() -> None:
     assert g["tone"] == "warn"
     assert g["halted"] is False
     assert "€-0.37" in g["line"]
+    assert "halt €-2,000" in g["line"]
+    assert "−€2,000" not in g["line"]
     assert "0.0004% of start" in g["line"]
     assert "0.0% of start" not in g["line"]
     # Remaining already stored 1999.63; whole €2,000 hid the 37-cent close.
@@ -176,9 +183,10 @@ def test_daily_loss_glance_keeps_headroom_cents() -> None:
     start = build_daily_loss_glance(0.0, 100_000.37)
     assert start["limit_eur"] == 2000.01
     assert start["headroom_eur"] == 2000.01
-    assert "−€2,000.01" in start["line"] or "-€2,000.01" in start["line"]
+    assert "€-2,000.01" in start["line"]
+    assert "−€2,000.01" not in start["line"]
     assert "€2,000.01 · 2pp left" in start["line"]
-    assert "−€2,000 ·" not in start["line"]
+    assert "€-2,000 ·" not in start["line"]
     whole = build_daily_loss_glance(0.0, 100_000.0)
     assert "€2,000 · 2pp left" in whole["line"]
     assert len(lost["line"]) <= DAILY_LOSS_LINE_CHARS
@@ -198,7 +206,8 @@ def test_daily_loss_glance_halted() -> None:
     assert "HALT" in g["line"]
     assert "buys blocked" in g["line"]
     assert "TP/SL live" in g["line"]
-    assert "−€2,000" in g["line"] or "-€2,000" in g["line"]
+    assert "≤ €-2,000" in g["line"]
+    assert "−€2,000" not in g["line"]
 
 
 def test_daily_loss_glance_clear_stays_calm_on_exits() -> None:
@@ -233,7 +242,8 @@ def test_daily_loss_glance_in_snapshot(tmp_path) -> None:
     assert g["ready"] is True
     assert g["tone"] == "clear"
     assert "halt" in g["line"]
-    assert "−€2,000" in g["line"] or "-€2,000" in g["line"]
+    assert "€-2,000" in g["line"]
+    assert "−€2,000" not in g["line"]
     assert g["limit_eur"] == 2_000.0
 
 
@@ -249,7 +259,8 @@ def test_daily_loss_glance_in_chart_payload(tmp_path) -> None:
     assert g["ready"] is True
     assert g["tone"] == "clear"
     assert "halt" in g["line"]
-    assert "−€2,000" in g["line"] or "-€2,000" in g["line"]
+    assert "€-2,000" in g["line"]
+    assert "−€2,000" not in g["line"]
 
 
 def test_clip_daily_loss_line_refuses_bool_ceiling() -> None:
@@ -337,7 +348,7 @@ def test_scan_log_daily_loss_keeps_live_glance_on_today(tmp_path: Path) -> None:
     live = {
         "ready": True,
         "tone": "clear",
-        "line": "UTC day €0.00 · halt −€2,000 · −2% of start · €2,000 · 2pp left · clear",
+        "line": "UTC day €0.00 · halt €-2,000 · -2% of start · €2,000 · 2pp left · clear",
         "pnl": 0.0,
     }
     got = build_scan_log_daily_loss_glance(

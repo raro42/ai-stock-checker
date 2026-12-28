@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Day-loss halt ceiling speaks the UTC-day signed euro (`halt €-2,000` / `≤ €-2,000`). UTC-day P&L already printed `€-0.37` / `€-778.24` while the halt still stamped `−€2,000`. Exact whole euros stay compact (`€-2,000`). A cent start still keeps cents (`€-2,000.01`). Not a buy gate.
 - Learn Window A net, tagged SL, and Window A glance meters speak the Overview Realized euro print (`Window A €-156.93` / `SL €-4,162.13` / `€1,178.35 fees · €-156.93 net` / `A med · €+181.60`). Leftover already printed `€+298.20` while Learn and the glance still stamped `−€156.93` / `+€181.60`. Exact whole euros stay compact (`€+12`). Not a buy gate.
 - Fee-burn vs P&L and Workspace realized speak the Overview Realized euro print (`vs €+2,200.03 P&L` / `€+2,200.03`). Overview Realized and last-exit already printed `€+2,200.03` / `€+340.25` while fee-burn and `/portfolio_markdown` still stamped unsigned `€2,200.03`. No-sells markdown stays `€0.00`. Not a buy gate.
 - Learn leftover, realized, and close P&L speak the Overview / Book fill euro print (`€+298.20` / `€+2,200.03` / `€-1,018.41`). Overview Realized and last-exit already printed `€+2,200.03` / `€+340.25` while Learn still stamped `+€298.20` / `+€2,200.03`. Window A net and tagged SL stay on the glance print (`−€156.93` / `−€4,162.13`). Not a buy gate.
