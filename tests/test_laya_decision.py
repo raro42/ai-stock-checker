@@ -56,7 +56,7 @@ def test_build_state_includes_symbol() -> None:
     assert "anti-churn" in text or "min hold" in text.lower() or "24h" in text
     taught = build_paper_entry_state(
         {"symbol": "AAPL", "current_price": 200, "previous_close": 198},
-        lesson="Ledger lesson (paper, not a gate): 31W/20L · SL −€4,162.13.",
+        lesson="Ledger lesson (paper, not a gate): 31W/20L · SL €-4,162.13.",
     )
     assert "Ledger lesson" in taught
     assert "31W/20L" in taught

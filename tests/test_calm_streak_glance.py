@@ -607,7 +607,7 @@ def test_calm_streak_glance_promote_off_paused_sample_meter() -> None:
     assert g["window_a_sells"] == 1
     assert g["window_a_target_sells"] == WINDOW_A_TARGET_SELLS
     assert g["window_a_sample_status"] == "building sample"
-    assert g["window_a_fee_net_bit"] == "€5 fees · −€3 net"
+    assert g["window_a_fee_net_bit"] == "€5 fees · €-3 net"
     assert g["window_a_fee_mood_bit"] == "drag heavy"
     assert g["window_a_fee_drag"] is True
     assert g["window_a_fee_drag_severity"] == "heavy"
@@ -619,7 +619,7 @@ def test_calm_streak_glance_promote_off_paused_sample_meter() -> None:
     assert f"A {a_days}/{WINDOW_A_TARGET_TRADING_DAYS}" in g["line"]
     assert "building sample" in g["line"]
     assert "€5" in g["line"]
-    assert "−€3" in g["line"]
+    assert "€-3" in g["line"]
     assert "drag heavy" in g["line"]
     # Mood + compact € before meters — clip may drop fill counts.
     assert len(g["line"]) <= 96
@@ -654,7 +654,7 @@ def test_calm_streak_glance_promote_off_paused_sample_ready() -> None:
     )
     assert g["promote_off_paused"] is True
     assert g["window_a_sample_status"] == "sample ready"
-    assert g["window_a_fee_net_bit"] == "€8 fees · +€12 net"
+    assert g["window_a_fee_net_bit"] == "€8 fees · €+12 net"
     assert g["window_a_fee_mood_bit"] == "fees ok"
     assert g["window_a_fee_drag"] is False
     assert g["window_a_fees_ok_severity"] == "ok"
@@ -667,7 +667,7 @@ def test_calm_streak_glance_promote_off_paused_sample_ready() -> None:
     assert g["window_a_closes_payoff_thin"] is False
     assert g["window_a_closes_payoff_ratio"] == 2.0
     # 0.6·8 − 0.4·4 = 3.2 → strong vs avg_loss
-    assert g["window_a_closes_expectancy_bit"] == "exp strong · +€3.20"
+    assert g["window_a_closes_expectancy_bit"] == "exp strong · €+3.20"
     assert g["window_a_closes_expectancy"] == 3.2
     assert g["window_a_closes_expectancy_severity"] == "strong"
     assert g["window_a_closes_expectancy_thin"] is False
@@ -691,7 +691,7 @@ def test_calm_streak_glance_promote_off_paused_sample_ready() -> None:
     assert g["window_a_closes_wr_edge_thin"] is False
     assert g["window_a_closes_wr_below_be"] is False
     # net 12÷5 = 2.4 → strong vs avg_loss (gross exp ≠ fee-adjusted)
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · +€2.40"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · €+2.40"
     assert g["window_a_closes_net_expectancy"] == 2.4
     assert g["window_a_closes_net_expectancy_severity"] == "strong"
     assert g["window_a_closes_net_expectancy_thin"] is False
@@ -774,7 +774,7 @@ def test_calm_streak_glance_promote_off_paused_sample_ready() -> None:
     assert "sample ready" not in g["line"]
     assert "pay strong" not in g["line"]
     assert "€8" not in g["line"]  # compact € stays in fields when K-sample spoke
-    assert "+€12" not in g["line"]
+    assert "€+12" not in g["line"]
     assert "fees ok" in g["line"]
     assert "3w/2l" not in g["line"]  # polarity stays in fields
     assert f" · {g['window_a_closes_expectancy_bit']}" not in g["line"]
@@ -823,7 +823,7 @@ def test_calm_streak_glance_promote_off_paused_building_closes() -> None:
         window_stats=stats,
     )
     assert g["window_a_sample_status"] == "building closes"
-    assert g["window_a_fee_net_bit"] == "€8 fees · −€6 net"
+    assert g["window_a_fee_net_bit"] == "€8 fees · €-6 net"
     assert g["window_a_fee_mood_bit"] == "drag heavy"
     assert g["window_a_fee_drag"] is True
     assert g["window_a_fee_drag_severity"] == "heavy"
@@ -860,7 +860,7 @@ def test_calm_streak_glance_promote_off_paused_fee_net() -> None:
         window_stats=stats,
     )
     assert g["window_a_sample_status"] == "sample ready"
-    assert g["window_a_fee_net_bit"] == "€15 fees · −€5 net"
+    assert g["window_a_fee_net_bit"] == "€15 fees · €-5 net"
     assert g["window_a_fee_mood_bit"] == "drag mild"
     assert g["window_a_fee_drag"] is True
     assert g["window_a_fee_drag_severity"] == "mild"
@@ -870,7 +870,7 @@ def test_calm_streak_glance_promote_off_paused_fee_net() -> None:
     assert g["window_a_closes_payoff_bit"] == "pay strong · 2×"
     assert g["window_a_closes_payoff_severity"] == "strong"
     # 0.4·8 − 0.6·4 = 0.8 → thin vs avg_loss (payoff strong ≠ €/close strong)
-    assert g["window_a_closes_expectancy_bit"] == "exp thin · +€0.80"
+    assert g["window_a_closes_expectancy_bit"] == "exp thin · €+0.80"
     assert g["window_a_closes_expectancy"] == 0.8
     assert g["window_a_closes_expectancy_thin"] is True
     # gross 16÷12 ≈ 1.3× mid PF
@@ -886,7 +886,7 @@ def test_calm_streak_glance_promote_off_paused_fee_net() -> None:
     assert g["window_a_closes_wr_edge_pp"] == 6.7
     assert g["window_a_closes_wr_edge_thin"] is False
     # net −5÷5 = −1; gross exp +0.8 → fees eat edge
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp −€1 · fees eat"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp €-1 · fees eat"
     assert g["window_a_closes_net_expectancy"] == -1.0
     assert g["window_a_closes_net_expectancy_neg"] is True
     assert g["window_a_closes_net_expectancy_eats_edge"] is True
@@ -940,7 +940,7 @@ def test_calm_streak_glance_promote_off_paused_fee_net() -> None:
     assert " · PF" not in g["line"]  # gross PF stays in fields
     assert "WR · 40%" not in g["line"]  # WR% stays in fields
     assert "WR above BE · +6.7pp" not in g["line"]  # WR/BE stays in fields
-    assert "net exp −€1" not in g["line"]  # net stays in fields
+    assert "net exp €-1" not in g["line"]  # net stays in fields
     assert "fees eat" not in g["line"]
     assert "fee take thin · €1.80" not in g["line"]  # fee take stays in fields
     assert "net/fee" not in g["line"]
@@ -994,7 +994,7 @@ def test_calm_streak_glance_promote_off_paused_fee_mood_comfortable() -> None:
         as_of=as_of,
         window_stats=stats,
     )
-    assert g["window_a_fee_net_bit"] == "€2 fees · +€18 net"
+    assert g["window_a_fee_net_bit"] == "€2 fees · €+18 net"
     # Line uses "fees calm" (clip); field keeps the band token.
     assert g["window_a_fee_mood_bit"] == "fees calm"
     assert g["window_a_fees_ok_severity"] == "comfortable"
@@ -1005,7 +1005,7 @@ def test_calm_streak_glance_promote_off_paused_fee_mood_comfortable() -> None:
     assert g["window_a_closes_payoff_severity"] == ""
     assert g["window_a_closes_payoff_thin"] is False
     # 0.8·6 − 0.2·4 = 4.0 → strong vs avg_loss
-    assert g["window_a_closes_expectancy_bit"] == "exp strong · +€4"
+    assert g["window_a_closes_expectancy_bit"] == "exp strong · €+4"
     assert g["window_a_closes_expectancy"] == 4.0
     assert g["window_a_closes_expectancy_severity"] == "strong"
     # gross 24÷4 = 6× → strong PF
@@ -1022,7 +1022,7 @@ def test_calm_streak_glance_promote_off_paused_fee_mood_comfortable() -> None:
     assert g["window_a_closes_wr_edge_pp"] == 40.0
     assert g["window_a_closes_wr_edge_severity"] == "strong"
     # net 18÷5 = 3.6 → strong vs avg_loss
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · +€3.60"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · €+3.60"
     assert g["window_a_closes_net_expectancy"] == 3.6
     assert g["window_a_closes_net_expectancy_severity"] == "strong"
     assert g["window_a_closes_net_expectancy_neg"] is False
@@ -1136,7 +1136,7 @@ def test_calm_streak_glance_promote_off_paused_closes_payoff_thin() -> None:
     assert g["window_a_closes_payoff_thin"] is True
     assert g["window_a_closes_payoff_ratio"] == 0.5
     # 0.75·20 − 0.25·40 = 5.0 → thin vs avg_loss (5/40 < 0.25)
-    assert g["window_a_closes_expectancy_bit"] == "exp thin · +€5"
+    assert g["window_a_closes_expectancy_bit"] == "exp thin · €+5"
     assert g["window_a_closes_expectancy"] == 5.0
     assert g["window_a_closes_expectancy_thin"] is True
     # gross 60÷40 = 1.5× mid PF
@@ -1151,11 +1151,11 @@ def test_calm_streak_glance_promote_off_paused_closes_payoff_thin() -> None:
     assert g["window_a_closes_wr_vs_be"] == "above"
     assert g["window_a_closes_wr_edge_pp"] == 8.3
     # net 35÷4 = 8.75 → thin vs avg_loss 40 (8.75/40 < 0.25)
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp thin · +€8.75"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp thin · €+8.75"
     assert g["window_a_closes_net_expectancy"] == 8.75
     assert g["window_a_closes_net_expectancy_thin"] is True
-    # take 5−8.75 = −3.75 → signed −€4 (net > gross; fee take in fields)
-    assert g["window_a_closes_fee_take_bit"] == "fee take −€3.75"
+    # take 5−8.75 = −3.75 → signed €-4 (net > gross; fee take in fields)
+    assert g["window_a_closes_fee_take_bit"] == "fee take €-3.75"
     assert g["window_a_closes_fee_take"] == -3.75
     assert g["window_a_closes_fee_take_thin"] is False
     # net wins 60−5=55 ÷ losses 40 → net PF 1.375 → mid · 1.4×
@@ -1188,7 +1188,7 @@ def test_calm_streak_glance_promote_off_paused_closes_payoff_thin() -> None:
     assert "WR strong · 75%" not in g["line"]  # WR% stays in fields
     assert "WR above BE · +8.3pp" not in g["line"]  # WR/BE stays in fields
     assert "net exp thin" not in g["line"]  # net stays in fields
-    assert "fee take −€3.75" not in g["line"]  # fee take stays in fields
+    assert "fee take €-3.75" not in g["line"]  # fee take stays in fields
     assert "net PF · 1.4×" not in g["line"]  # net PF stays in fields
     assert "Kelly strong · 25%" not in g["line"]  # Kelly stays in fields
     assert "half-K/sizer match · 12.5% vs 10%" not in g["line"]
@@ -1233,7 +1233,7 @@ def test_calm_streak_glance_promote_off_paused_closes_expectancy_neg() -> None:
     )
     # 0.2·10 − 0.8·20 = −14 → neg (payoff thin 0.5× also)
     assert g["window_a_closes_payoff_bit"] == "pay thin · 0.5×"
-    assert g["window_a_closes_expectancy_bit"] == "exp −€14"
+    assert g["window_a_closes_expectancy_bit"] == "exp €-14"
     assert g["window_a_closes_expectancy"] == -14.0
     assert g["window_a_closes_expectancy_neg"] is True
     assert g["window_a_closes_expectancy_thin"] is False
@@ -1251,11 +1251,11 @@ def test_calm_streak_glance_promote_off_paused_closes_expectancy_neg() -> None:
     assert g["window_a_closes_wr_below_be"] is True
     assert g["window_a_closes_wr_edge_thin"] is True
     # net 18÷5 = 3.6 → thin vs avg_loss 20 (gross− / net+ still speaks)
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp thin · +€3.60"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp thin · €+3.60"
     assert g["window_a_closes_net_expectancy"] == 3.6
     assert g["window_a_closes_net_expectancy_thin"] is True
-    # take −14−3.6 = −17.6 → signed −€17.60 (gross−; fee take in fields)
-    assert g["window_a_closes_fee_take_bit"] == "fee take −€17.60"
+    # take −14−3.6 = −17.6 → signed €-17.60 (gross−; fee take in fields)
+    assert g["window_a_closes_fee_take_bit"] == "fee take €-17.60"
     assert g["window_a_closes_fee_take"] == -17.6
     assert g["window_a_closes_fee_take_thin"] is False
     # net wins 10−2=8 ÷ losses 80 → net PF 0.1× thin
@@ -1274,11 +1274,11 @@ def test_calm_streak_glance_promote_off_paused_closes_expectancy_neg() -> None:
     assert "WR below BE · -46.7pp" not in g["line"]  # WR/BE stays in fields
     assert "WR thin · 20%" not in g["line"]  # WR% stays in fields
     assert " · PF" not in g["line"]  # gross PF stays in fields
-    assert "exp −€14" not in g["line"]
+    assert "exp €-14" not in g["line"]
     assert "pay thin" not in g["line"]
     assert "sample ready" not in g["line"]
     assert "net exp thin" not in g["line"]  # net stays in fields
-    assert "fee take −€17.60" not in g["line"]  # fee take stays in fields
+    assert "fee take €-17.60" not in g["line"]  # fee take stays in fields
     assert "net PF thin · 0.1×" not in g["line"]  # net PF stays in fields
     assert "Kelly neg · −140%" not in g["line"]  # Kelly stays in fields
     assert "half-K/sizer under · −70% vs 10%" not in g["line"]
@@ -1337,11 +1337,11 @@ def test_calm_streak_glance_promote_off_paused_closes_profit_factor_thin() -> No
     assert g["window_a_closes_wr_vs_be"] == "below"
     assert g["window_a_closes_wr_below_be"] is True
     # net 18÷5 = 3.6 → mid vs avg_loss 10 (0.36; not thin <0.25)
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp · +€3.60"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp · €+3.60"
     assert g["window_a_closes_net_expectancy"] == 3.6
     assert g["window_a_closes_net_expectancy_thin"] is False
-    # take −4.4−3.6 = −8 → signed −€8 (gross−; fee take in fields)
-    assert g["window_a_closes_fee_take_bit"] == "fee take −€8"
+    # take −4.4−3.6 = −8 → signed €-8 (gross−; fee take in fields)
+    assert g["window_a_closes_fee_take_bit"] == "fee take €-8"
     assert g["window_a_closes_fee_take"] == -8.0
     assert g["window_a_closes_fee_take_thin"] is False
     # net wins 8−2=6 ÷ losses 30 → net PF 0.2× thin
@@ -1362,8 +1362,8 @@ def test_calm_streak_glance_promote_off_paused_closes_profit_factor_thin() -> No
     assert " · PF" not in g["line"]  # gross PF stays in fields
     assert "exp −" not in g["line"]  # gross expectancy stays in fields
     assert "pay thin" not in g["line"]
-    assert "net exp · +€3.60" not in g["line"]  # net stays in fields
-    assert "fee take −€8" not in g["line"]  # fee take stays in fields
+    assert "net exp · €+3.60" not in g["line"]  # net stays in fields
+    assert "fee take €-8" not in g["line"]  # fee take stays in fields
     assert "net PF thin · 0.2×" not in g["line"]  # net PF stays in fields
     assert "Kelly neg · −110%" not in g["line"]  # Kelly stays in fields
     assert "half-K/sizer under · −55% vs 10%" not in g["line"]
@@ -1421,11 +1421,11 @@ def test_calm_streak_glance_promote_off_paused_closes_win_rate_thin() -> None:
     assert g["window_a_closes_wr_edge_severity"] == "strong"
     assert g["window_a_closes_wr_below_be"] is False
     # net 38÷4 = 9.5 → strong vs avg_loss 5
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · +€9.50"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · €+9.50"
     assert g["window_a_closes_net_expectancy"] == 9.5
     assert g["window_a_closes_net_expectancy_severity"] == "strong"
-    # exp = 0.25·40 − 0.75·5 = 6.25; take 6.25−9.5 = −3.25 → −€3.25
-    assert g["window_a_closes_fee_take_bit"] == "fee take −€3.25"
+    # exp = 0.25·40 − 0.75·5 = 6.25; take 6.25−9.5 = −3.25 → €-3.25
+    assert g["window_a_closes_fee_take_bit"] == "fee take €-3.25"
     assert g["window_a_closes_fee_take"] == -3.25
     assert g["window_a_closes_fee_take_thin"] is False
     # net wins 40−2=38 ÷ losses 15 → net PF ≈2.53× strong
@@ -1449,7 +1449,7 @@ def test_calm_streak_glance_promote_off_paused_closes_win_rate_thin() -> None:
     assert "pay strong" not in g["line"]
     assert "sample ready" not in g["line"]
     assert "net exp strong" not in g["line"]  # net stays in fields
-    assert "fee take −€3.25" not in g["line"]  # fee take stays in fields
+    assert "fee take €-3.25" not in g["line"]  # fee take stays in fields
     assert "net PF strong · 2.5×" not in g["line"]  # net PF stays in fields
     assert "Kelly · 15.6%" not in g["line"]  # Kelly stays in fields
     assert "half-K/sizer match · 7.8% vs 10%" not in g["line"]
@@ -1503,11 +1503,11 @@ def test_calm_streak_glance_promote_off_paused_closes_wr_below_be() -> None:
     assert g["window_a_closes_wr_below_be"] is True
     assert g["window_a_closes_wr_edge_thin"] is True
     # net 18÷5 = 3.6 → mid vs avg_loss 10 (WR/BE ≠ fee-adjusted €/close)
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp · +€3.60"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp · €+3.60"
     assert g["window_a_closes_net_expectancy"] == 3.6
     assert g["window_a_closes_net_expectancy_thin"] is False
-    # exp = 0.6·2 − 0.4·10 = −2.8; take −2.8−3.6 = −6.4 → −€6.40
-    assert g["window_a_closes_fee_take_bit"] == "fee take −€6.40"
+    # exp = 0.6·2 − 0.4·10 = −2.8; take −2.8−3.6 = −6.4 → €-6.40
+    assert g["window_a_closes_fee_take_bit"] == "fee take €-6.40"
     assert g["window_a_closes_fee_take"] == -6.4
     assert g["window_a_closes_fee_take_thin"] is False
     # net wins 6−2=4 ÷ losses 20 → net PF 0.2× thin
@@ -1527,8 +1527,8 @@ def test_calm_streak_glance_promote_off_paused_closes_wr_below_be() -> None:
     assert "WR strong · 60%" not in g["line"]
     assert "pay thin" not in g["line"]
     assert "sample ready" not in g["line"]
-    assert "net exp · +€3.60" not in g["line"]  # net stays in fields
-    assert "fee take −€6.40" not in g["line"]  # fee take stays in fields
+    assert "net exp · €+3.60" not in g["line"]  # net stays in fields
+    assert "fee take €-6.40" not in g["line"]  # fee take stays in fields
     assert "net PF thin · 0.2×" not in g["line"]  # net PF stays in fields
     assert "Kelly neg · −140%" not in g["line"]  # Kelly stays in fields
     assert "half-K/sizer under · −70% vs 10%" not in g["line"]
@@ -1581,7 +1581,7 @@ def test_calm_streak_glance_promote_off_paused_closes_polarity_all_loss() -> Non
     assert g["window_a_closes_profit_factor_thin"] is False
     # all-loss → expectancy = −avg_loss; WR 0% thin; no payoff → WR vs BE
     # silent; net 18÷5 = 3.6 → strong owns the clip (gross− ≠ fee-adj net)
-    assert g["window_a_closes_expectancy_bit"] == "exp −€4"
+    assert g["window_a_closes_expectancy_bit"] == "exp €-4"
     assert g["window_a_closes_expectancy"] == -4.0
     assert g["window_a_closes_expectancy_neg"] is True
     assert g["window_a_closes_win_rate_bit"] == "WR thin · 0%"
@@ -1590,12 +1590,12 @@ def test_calm_streak_glance_promote_off_paused_closes_polarity_all_loss() -> Non
     assert g["window_a_closes_wr_vs_be_bit"] == ""
     assert g["window_a_closes_wr_vs_be"] == ""
     assert g["window_a_closes_wr_below_be"] is False
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · +€3.60"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp strong · €+3.60"
     assert g["window_a_closes_net_expectancy"] == 3.6
     assert g["window_a_closes_net_expectancy_severity"] == "strong"
-    # take −4−3.6 = −7.6 → signed −€7.60 (gross−; fee take owns clip —
+    # take −4−3.6 = −7.6 → signed €-7.60 (gross−; fee take owns clip —
     # net PF silent when wins side is empty)
-    assert g["window_a_closes_fee_take_bit"] == "fee take −€7.60"
+    assert g["window_a_closes_fee_take_bit"] == "fee take €-7.60"
     assert g["window_a_closes_fee_take"] == -7.6
     assert g["window_a_closes_fee_take_thin"] is False
     assert g["window_a_closes_net_profit_factor_bit"] == ""
@@ -1612,9 +1612,9 @@ def test_calm_streak_glance_promote_off_paused_closes_polarity_all_loss() -> Non
     assert "WR thin · 0%" not in g["line"]  # WR% stays in fields
     assert "WR above BE" not in g["line"]
     assert "WR below BE" not in g["line"]
-    assert "exp −€4" not in g["line"]
+    assert "exp €-4" not in g["line"]
     assert "net exp strong" not in g["line"]  # net stays in fields
-    assert "fee take −€7.60" in g["line"]
+    assert "fee take €-7.60" in g["line"]
     assert "net PF" not in g["line"]
     assert "Kelly" not in g["line"]
     assert "sample ready" not in g["line"]
@@ -1647,7 +1647,7 @@ def test_calm_streak_glance_promote_off_paused_closes_fee_take_thin() -> None:
         window_stats=stats,
     )
     # gross 50, net 2.5 → take 47.5 thin (0.95 ≥ 0.5)
-    assert g["window_a_closes_net_expectancy_bit"] == "net exp thin · +€2.50"
+    assert g["window_a_closes_net_expectancy_bit"] == "net exp thin · €+2.50"
     assert g["window_a_closes_net_expectancy"] == 2.5
     assert g["window_a_closes_fee_take_bit"] == "fee take thin · €47.50"
     assert g["window_a_closes_fee_take"] == 47.5
@@ -6346,7 +6346,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_lead_hot() -> No
     assert g["window_a_closes_exit_euro_lead"] == "sl"
     assert g["window_a_closes_exit_euro_pnl"] == -80.0
     assert g["window_a_closes_exit_euro_lead_hot"] is True
-    assert g["window_a_closes_exit_euro_lead_bit"] == "€ lead sl · −€80"
+    assert g["window_a_closes_exit_euro_lead_bit"] == "€ lead sl · €-80"
     assert g["window_a_closes_exit_euro_gap_bit"] == ""
     assert g["window_a_closes_exit_euro_gap_hot"] is False
     # |sl| 80 / 130 ≈ 61.5% → hot conc + fat size; clash owns clip.
@@ -6367,13 +6367,13 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_lead_hot() -> No
     assert g["window_a_closes_exit_euro_size_sign_pnl"] == -80.0
     assert g["window_a_closes_exit_euro_size_sign_loss"] is True
     assert g["window_a_closes_exit_euro_size_sign_bit"] == (
-        "€ size sign loss · sl · −€80"
+        "€ size sign loss · sl · €-80"
     )
     assert g["window_a_closes_exit_euro_size_rest_sign"] == "win"
     assert g["window_a_closes_exit_euro_size_rest_sign_pnl"] == 50.0
     assert g["window_a_closes_exit_euro_size_rest_sign_loss"] is False
     assert g["window_a_closes_exit_euro_size_rest_sign_bit"] == (
-        "€ size rest sign win · +€50"
+        "€ size rest sign win · €+50"
     )
     assert g["window_a_closes_exit_euro_size_sign_clash"] == "clash"
     assert g["window_a_closes_exit_euro_size_sign_clash_loss"] is True
@@ -6385,12 +6385,12 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_lead_hot() -> No
     assert "€ lead" not in without["line"]
     assert "€ gap" not in g["line"]
     assert "trim share quiet · 0%" not in g["line"]  # trim stays in fields
-    assert "€ lead sl · −€80" not in g["line"]  # lead stays in fields
+    assert "€ lead sl · €-80" not in g["line"]  # lead stays in fields
     assert "€ conc hot · sl · 61.5%" not in g["line"]  # conc stays in fields
     assert "€ size fat hot · sl · 4.8×" not in g["line"]  # size stays in fields
     assert "€ size n thin · sl · 1 closes <3" not in g["line"]  # size-n stays in fields
-    assert "€ size sign loss · sl · −€80" not in g["line"]  # size-sign stays in fields
-    assert "€ size rest sign win · +€50" not in g["line"]  # rest-sign stays in fields
+    assert "€ size sign loss · sl · €-80" not in g["line"]  # size-sign stays in fields
+    assert "€ size rest sign win · €+50" not in g["line"]  # rest-sign stays in fields
     assert (
         "€ size clash · lead loss" in g["line"]
         or "€ size clash net" in g["line"]
@@ -6458,7 +6458,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_lead_tp() -> Non
     assert g["window_a_closes_exit_euro_lead"] == "tp"
     assert g["window_a_closes_exit_euro_pnl"] == 90.0
     assert g["window_a_closes_exit_euro_lead_hot"] is False
-    assert g["window_a_closes_exit_euro_lead_bit"] == "€ lead tp · +€90"
+    assert g["window_a_closes_exit_euro_lead_bit"] == "€ lead tp · €+90"
     assert g["window_a_closes_exit_euro_gap_bit"] == ""
     assert g["window_a_closes_exit_euro_gap_hot"] is False
     # |tp| 90 / 140 ≈ 64.3% → strong conc + fat size; size-n thin owns clip.
@@ -6483,7 +6483,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_lead_tp() -> Non
     assert g["window_a_closes_exit_euro_size_sign_pnl"] == 90.0
     assert g["window_a_closes_exit_euro_size_sign_loss"] is False
     assert g["window_a_closes_exit_euro_size_sign_bit"] == (
-        "€ size sign win · tp · +€90"
+        "€ size sign win · tp · €+90"
     )
     assert g["window_a_closes_exit_trim_share_bit"] == "trim share quiet · 0%"
     # SL share hot (75%) + size-n thin warn; € lead / size / sign win quiet alone.
@@ -6492,12 +6492,12 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_lead_tp() -> Non
     assert "€ lead" not in without["line"]
     assert "€ gap" not in g["line"]
     assert "trim share quiet · 0%" not in g["line"]
-    assert "€ lead tp · +€90" not in g["line"]  # lead stays in fields
+    assert "€ lead tp · €+90" not in g["line"]  # lead stays in fields
     assert "€ conc strong · tp · 64.3%" not in g["line"]  # conc stays in fields
     assert "€ size fat quiet · tp · 5.4×" not in g["line"]  # size stays in fields
     assert "€ size n thin · tp · 1 closes <3" not in g["line"]  # size-n stays in fields
-    assert "€ size sign win · tp · +€90" not in g["line"]  # size-sign stays in fields
-    assert "€ size rest sign loss · −€50" not in g["line"]  # rest-sign stays in fields
+    assert "€ size sign win · tp · €+90" not in g["line"]  # size-sign stays in fields
+    assert "€ size rest sign loss · €-50" not in g["line"]  # rest-sign stays in fields
     assert (
         "€ size clash · lead win" in g["line"]
         or "€ size clash net" in g["line"]
@@ -6647,7 +6647,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_offset_hot() -> 
     assert g["window_a_closes_exit_euro_offset_ratio"] == 0.6
     assert g["window_a_closes_exit_euro_offset_hot"] is True
     assert g["window_a_closes_exit_euro_offset_bit"] == (
-        "€ offset hot · sl −€60 · 0.6×"
+        "€ offset hot · sl €-60 · 0.6×"
     )
     # |tp| 100 / 160 = 62.5% → strong conc owns the clip; offset stays in fields.
     assert g["window_a_closes_exit_euro_conc"] == "tp"
@@ -6660,7 +6660,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_offset_hot() -> 
     assert g["tone"] == "warn"
     assert "€ offset" not in without["line"]
     assert "trim share quiet · 0%" not in g["line"]  # trim stays in fields
-    assert "€ offset hot · sl −€60 · 0.6×" not in g["line"]  # offset in fields
+    assert "€ offset hot · sl €-60 · 0.6×" not in g["line"]  # offset in fields
     assert "€ conc strong · tp · 62.5%" in g["line"]
     assert len(g["line"]) <= 96
 
@@ -6736,7 +6736,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_offset_quiet() -
     assert g["window_a_closes_exit_euro_offset"] == "tp"
     assert g["window_a_closes_exit_euro_offset_hot"] is False
     assert g["window_a_closes_exit_euro_offset_bit"] == (
-        "€ offset quiet · tp +€60 · 0.6×"
+        "€ offset quiet · tp €+60 · 0.6×"
     )
     assert g["window_a_closes_exit_euro_gap_bit"] == ""
     # |sl| 100 / 160 = 62.5% → hot conc owns the clip; offset stays in fields.
@@ -6749,7 +6749,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_offset_quiet() -
     assert g["tone"] == "warn"
     assert "€ offset" not in without["line"]
     assert "€ gap" not in g["line"]
-    assert "€ offset quiet · tp +€60 · 0.6×" not in g["line"]  # offset in fields
+    assert "€ offset quiet · tp €+60 · 0.6×" not in g["line"]  # offset in fields
     assert "€ conc hot · sl · 62.5%" in g["line"]
     assert len(g["line"]) <= 96
 
@@ -6811,7 +6811,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_gap_hot() -> Non
         },
     )
     assert g["window_a_closes_exit_euro_lead"] == "sl"
-    assert g["window_a_closes_exit_euro_lead_bit"] == "€ lead sl · −€200"
+    assert g["window_a_closes_exit_euro_lead_bit"] == "€ lead sl · €-200"
     assert g["window_a_closes_exit_euro_lead_hot"] is True
     assert g["window_a_closes_exit_euro_offset_bit"] == ""
     assert g["window_a_closes_exit_euro_gap_ratio"] == 16.67
@@ -6836,17 +6836,17 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_gap_hot() -> Non
     assert g["window_a_closes_exit_euro_size_sign_pnl"] == -200.0
     assert g["window_a_closes_exit_euro_size_sign_loss"] is True
     assert g["window_a_closes_exit_euro_size_sign_bit"] == (
-        "€ size sign loss · sl · −€200"
+        "€ size sign loss · sl · €-200"
     )
     assert g["tone"] == "warn"
     assert "€ gap" not in without["line"]
-    assert "€ lead sl · −€200" not in g["line"]  # lead stays in fields
+    assert "€ lead sl · €-200" not in g["line"]  # lead stays in fields
     assert "€ gap hot · 16.7× vs tp" not in g["line"]  # gap stays in fields
     assert "€ conc hot · sl · 94.3%" not in g["line"]  # conc stays in fields
     assert "€ size fat hot · sl · 50×" not in g["line"]  # size stays in fields
     assert "€ size n thin · sl · 1 closes <3" not in g["line"]  # size-n stays in fields
-    assert "€ size sign loss · sl · −€200" not in g["line"]  # size-sign stays in fields
-    assert "€ size rest sign win · +€12" not in g["line"]  # rest-sign stays in fields
+    assert "€ size sign loss · sl · €-200" not in g["line"]  # size-sign stays in fields
+    assert "€ size rest sign win · €+12" not in g["line"]  # rest-sign stays in fields
     assert (
         "€ size clash · lead loss" in g["line"]
         or "€ size clash net" in g["line"]
@@ -6950,19 +6950,19 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_gap_quiet() -> N
     assert g["window_a_closes_exit_euro_size_sign_pnl"] == 90.0
     assert g["window_a_closes_exit_euro_size_sign_loss"] is False
     assert g["window_a_closes_exit_euro_size_sign_bit"] == (
-        "€ size sign win · tp · +€90"
+        "€ size sign win · tp · €+90"
     )
     # SL share hot (75%) + size-n thin warn; gap/size/sign win quiet alone.
     assert g["window_a_closes_exit_sl_share_hot"] is True
     assert g["tone"] == "warn"
     assert "€ gap" not in without["line"]
-    assert "€ lead tp · +€90" not in g["line"]  # lead stays in fields
+    assert "€ lead tp · €+90" not in g["line"]  # lead stays in fields
     assert "€ gap quiet · 11.2× vs sl" not in g["line"]  # gap stays in fields
     assert "€ conc strong · tp · 91.8%" not in g["line"]  # conc stays in fields
     assert "€ size fat quiet · tp · 33.8×" not in g["line"]  # size stays in fields
     assert "€ size n thin · tp · 1 closes <3" not in g["line"]  # size-n stays in fields
-    assert "€ size sign win · tp · +€90" not in g["line"]  # size-sign stays in fields
-    assert "€ size rest sign loss · −€8" not in g["line"]  # rest-sign stays in fields
+    assert "€ size sign win · tp · €+90" not in g["line"]  # size-sign stays in fields
+    assert "€ size rest sign loss · €-8" not in g["line"]  # rest-sign stays in fields
     assert (
         "€ size clash · lead win" in g["line"]
         or "€ size clash net" in g["line"]
@@ -7053,7 +7053,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_conc_hot() -> No
     assert g["window_a_closes_exit_euro_size_sign_pnl"] == -200.0
     assert g["window_a_closes_exit_euro_size_sign_loss"] is True
     assert g["window_a_closes_exit_euro_size_sign_bit"] == (
-        "€ size sign loss · sl · −€200"
+        "€ size sign loss · sl · €-200"
     )
     assert g["tone"] == "warn"
     assert "€ size" not in without["line"]
@@ -7061,8 +7061,8 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_conc_hot() -> No
     assert "€ conc hot · sl · 94.3%" not in g["line"]  # conc stays in fields
     assert "€ size fat hot · sl · 50×" not in g["line"]  # size stays in fields
     assert "€ size n thin · sl · 1 closes <3" not in g["line"]  # size-n stays in fields
-    assert "€ size sign loss · sl · −€200" not in g["line"]  # size-sign stays in fields
-    assert "€ size rest sign win · +€12" not in g["line"]  # rest-sign stays in fields
+    assert "€ size sign loss · sl · €-200" not in g["line"]  # size-sign stays in fields
+    assert "€ size rest sign win · €+12" not in g["line"]  # rest-sign stays in fields
     assert (
         "€ size clash · lead loss" in g["line"]
         or "€ size clash net" in g["line"]
@@ -7211,15 +7211,15 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_count_skew_quiet
     assert g["window_a_closes_exit_euro_size_sign_pnl"] == 100.0
     assert g["window_a_closes_exit_euro_size_sign_loss"] is False
     assert g["window_a_closes_exit_euro_size_sign_bit"] == (
-        "€ size sign win · tp · +€100"
+        "€ size sign win · tp · €+100"
     )
     assert "€ size" not in without["line"]  # mid size silent
     assert "€ skew" not in g["line"]  # skew stays in fields
     assert "€ conc" not in g["line"]  # conc stays in fields
     assert "€ size fat quiet · tp · 6.7×" not in g["line"]  # size stays in fields
     assert "€ size n ok · tp · 6 closes" not in g["line"]  # size-n stays in fields
-    assert "€ size sign win · tp · +€100" not in g["line"]  # size-sign stays in fields
-    assert "€ size rest sign loss · −€5" not in g["line"]  # rest-sign stays in fields
+    assert "€ size sign win · tp · €+100" not in g["line"]  # size-sign stays in fields
+    assert "€ size rest sign loss · €-5" not in g["line"]  # rest-sign stays in fields
     assert (
         "€ size clash · lead win" in g["line"]
         or "€ size clash net" in g["line"]
@@ -7319,7 +7319,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_count_skew_hot()
     assert g["window_a_closes_exit_euro_size_sign_pnl"] == -200.0
     assert g["window_a_closes_exit_euro_size_sign_loss"] is True
     assert g["window_a_closes_exit_euro_size_sign_bit"] == (
-        "€ size sign loss · sl · −€200"
+        "€ size sign loss · sl · €-200"
     )
     assert g["tone"] == "warn"
     assert "€ size" not in without["line"]  # mid size silent
@@ -7327,8 +7327,8 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_count_skew_hot()
     assert "€ conc" not in g["line"]  # conc stays in fields
     assert "€ size fat hot · sl · 6.7×" not in g["line"]  # size stays in fields
     assert "€ size n ok · sl · 6 closes" not in g["line"]  # size-n stays in fields
-    assert "€ size sign loss · sl · −€200" not in g["line"]  # size-sign stays in fields
-    assert "€ size rest sign win · +€10" not in g["line"]  # rest-sign stays in fields
+    assert "€ size sign loss · sl · €-200" not in g["line"]  # size-sign stays in fields
+    assert "€ size rest sign win · €+10" not in g["line"]  # rest-sign stays in fields
     assert (
         "€ size clash · lead loss" in g["line"]
         or "€ size clash net" in g["line"]
@@ -7421,7 +7421,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_quiet() -> 
     assert g["window_a_closes_exit_euro_size_sign_pnl"] == 100.0
     assert g["window_a_closes_exit_euro_size_sign_loss"] is False
     assert g["window_a_closes_exit_euro_size_sign_bit"] == (
-        "€ size sign win · tp · +€100"
+        "€ size sign win · tp · €+100"
     )
     assert g["window_a_closes_exit_euro_count_skew_bit"] == (
         "€ skew quiet · tp · n 75% · € 95.2%"
@@ -7430,8 +7430,8 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_quiet() -> 
     assert "€ skew" not in g["line"]  # skew stays in fields
     assert "€ size fat quiet · tp · 6.7×" not in g["line"]  # size stays in fields
     assert "€ size n ok · tp · 6 closes" not in g["line"]  # size-n stays in fields
-    assert "€ size sign win · tp · +€100" not in g["line"]  # size-sign stays in fields
-    assert "€ size rest sign loss · −€5" not in g["line"]  # rest-sign stays in fields
+    assert "€ size sign win · tp · €+100" not in g["line"]  # size-sign stays in fields
+    assert "€ size rest sign loss · €-5" not in g["line"]  # rest-sign stays in fields
     assert (
         "€ size clash · lead win" in g["line"]
         or "€ size clash net" in g["line"]
@@ -7524,15 +7524,15 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_hot() -> No
     assert g["window_a_closes_exit_euro_size_sign_pnl"] == -200.0
     assert g["window_a_closes_exit_euro_size_sign_loss"] is True
     assert g["window_a_closes_exit_euro_size_sign_bit"] == (
-        "€ size sign loss · sl · −€200"
+        "€ size sign loss · sl · €-200"
     )
     assert g["tone"] == "warn"
     assert "€ size" not in without["line"]  # mid size silent
     assert "€ skew" not in g["line"]  # skew stays in fields
     assert "€ size fat hot · sl · 6.7×" not in g["line"]  # size stays in fields
     assert "€ size n ok · sl · 6 closes" not in g["line"]  # size-n stays in fields
-    assert "€ size sign loss · sl · −€200" not in g["line"]  # size-sign stays in fields
-    assert "€ size rest sign win · +€10" not in g["line"]  # rest-sign stays in fields
+    assert "€ size sign loss · sl · €-200" not in g["line"]  # size-sign stays in fields
+    assert "€ size rest sign win · €+10" not in g["line"]  # rest-sign stays in fields
     assert (
         "€ size clash · lead loss" in g["line"]
         or "€ size clash net" in g["line"]
@@ -7595,13 +7595,13 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_n_thin() ->
     assert g["window_a_closes_exit_euro_size_sign_pnl"] == 100.0
     assert g["window_a_closes_exit_euro_size_sign_loss"] is False
     assert g["window_a_closes_exit_euro_size_sign_bit"] == (
-        "€ size sign win · tp · +€100"
+        "€ size sign win · tp · €+100"
     )
     assert g["tone"] == "warn"
     assert "€ size fat quiet · tp · 50×" not in g["line"]  # size stays in fields
     assert "€ size n thin · tp · 1 closes <3" not in g["line"]  # size-n stays in fields
-    assert "€ size sign win · tp · +€100" not in g["line"]  # size-sign stays in fields
-    assert "€ size rest sign loss · −€14" not in g["line"]  # rest-sign stays in fields
+    assert "€ size sign win · tp · €+100" not in g["line"]  # size-sign stays in fields
+    assert "€ size rest sign loss · €-14" not in g["line"]  # rest-sign stays in fields
     assert (
         "€ size clash · lead win" in g["line"]
         or "€ size clash net" in g["line"]
@@ -7682,19 +7682,19 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_sign_loss()
     assert g["window_a_closes_exit_euro_size_sign_pnl"] == -200.0
     assert g["window_a_closes_exit_euro_size_sign_loss"] is True
     assert g["window_a_closes_exit_euro_size_sign_bit"] == (
-        "€ size sign loss · sl · −€200"
+        "€ size sign loss · sl · €-200"
     )
     assert g["window_a_closes_exit_euro_size_rest_sign"] == "win"
     assert g["window_a_closes_exit_euro_size_rest_sign_pnl"] == 10.0
     assert g["window_a_closes_exit_euro_size_rest_sign_loss"] is False
     assert g["window_a_closes_exit_euro_size_rest_sign_bit"] == (
-        "€ size rest sign win · +€10"
+        "€ size rest sign win · €+10"
     )
     assert g["tone"] == "warn"
     assert "€ size sign" not in without["line"]  # mid size silent → no sign
     assert "€ size n ok · sl · 6 closes" not in g["line"]
-    assert "€ size sign loss · sl · −€200" not in g["line"]  # size-sign stays in fields
-    assert "€ size rest sign win · +€10" not in g["line"]  # rest-sign stays in fields
+    assert "€ size sign loss · sl · €-200" not in g["line"]  # size-sign stays in fields
+    assert "€ size rest sign win · €+10" not in g["line"]  # rest-sign stays in fields
     assert (
         "€ size clash · lead loss" in g["line"]
         or "€ size clash net" in g["line"]
@@ -7777,13 +7777,13 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_rest_sign_l
     assert g["window_a_closes_exit_euro_size_sign_pnl"] == 100.0
     assert g["window_a_closes_exit_euro_size_sign_loss"] is False
     assert g["window_a_closes_exit_euro_size_sign_bit"] == (
-        "€ size sign win · tp · +€100"
+        "€ size sign win · tp · €+100"
     )
     assert g["window_a_closes_exit_euro_size_rest_sign"] == "loss"
     assert g["window_a_closes_exit_euro_size_rest_sign_pnl"] == -5.0
     assert g["window_a_closes_exit_euro_size_rest_sign_loss"] is True
     assert g["window_a_closes_exit_euro_size_rest_sign_bit"] == (
-        "€ size rest sign loss · −€5"
+        "€ size rest sign loss · €-5"
     )
     assert g["window_a_closes_exit_euro_size_sign_clash"] == "clash"
     assert g["window_a_closes_exit_euro_size_sign_clash_loss"] is False
@@ -7793,8 +7793,8 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_rest_sign_l
     assert g["tone"] == "warn"
     assert "€ size rest sign" not in mid["line"]  # mid size silent → no rest
     assert "€ size clash" not in mid["line"]
-    assert "€ size sign win · tp · +€100" not in g["line"]  # size-sign stays in fields
-    assert "€ size rest sign loss · −€5" not in g["line"]  # rest-sign stays in fields
+    assert "€ size sign win · tp · €+100" not in g["line"]  # size-sign stays in fields
+    assert "€ size rest sign loss · €-5" not in g["line"]  # rest-sign stays in fields
     assert (
         "€ size clash · lead win" in g["line"]
         or "€ size clash net" in g["line"]
@@ -7875,7 +7875,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_rest_sign_w
     assert flat_rest["window_a_closes_exit_euro_size_rest_sign_bit"] == ""
     assert flat_rest["window_a_closes_exit_euro_size_sign_clash_bit"] == ""
     assert flat_rest["window_a_closes_exit_euro_size_sign"] == "win"
-    assert "€ size sign win · tp · +€300" in flat_rest["line"]
+    assert "€ size sign win · tp · €+300" in flat_rest["line"]
     assert "€ size rest sign" not in flat_rest["line"]
     assert "€ size clash" not in flat_rest["line"]
     assert g["window_a_closes_exit_euro_size_sign"] == "loss"
@@ -7885,7 +7885,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_rest_sign_w
     assert g["window_a_closes_exit_euro_size_rest_sign_pnl"] == 10.0
     assert g["window_a_closes_exit_euro_size_rest_sign_loss"] is False
     assert g["window_a_closes_exit_euro_size_rest_sign_bit"] == (
-        "€ size rest sign win · +€10"
+        "€ size rest sign win · €+10"
     )
     assert g["window_a_closes_exit_euro_size_sign_clash"] == "clash"
     assert g["window_a_closes_exit_euro_size_sign_clash_loss"] is True
@@ -7893,8 +7893,8 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_rest_sign_w
         "€ size clash · lead loss · rest win"
     )
     assert g["tone"] == "warn"
-    assert "€ size sign loss · sl · −€200" not in g["line"]
-    assert "€ size rest sign win · +€10" not in g["line"]  # rest-sign stays in fields
+    assert "€ size sign loss · sl · €-200" not in g["line"]
+    assert "€ size rest sign win · €+10" not in g["line"]  # rest-sign stays in fields
     assert (
         "€ size clash · lead loss" in g["line"]
         or "€ size clash net" in g["line"]
@@ -7977,7 +7977,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_sign_clash(
     assert same["window_a_closes_exit_euro_size_sign"] == "win"
     assert same["window_a_closes_exit_euro_size_rest_sign"] == "win"
     assert same["window_a_closes_exit_euro_size_rest_sign_bit"] == (
-        "€ size rest sign win · +€5"
+        "€ size rest sign win · €+5"
     )
     assert same["window_a_closes_exit_euro_size_sign_clash_bit"] == ""
     assert same["window_a_closes_exit_euro_size_sign_clash"] is None
@@ -7993,7 +7993,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_sign_clash(
     assert g["window_a_closes_exit_euro_size_sign_clash_net_pnl"] == -190.0
     assert g["window_a_closes_exit_euro_size_sign_clash_net_loss"] is True
     assert g["window_a_closes_exit_euro_size_sign_clash_net_bit"] == (
-        "€ size clash net loss · −€190"
+        "€ size clash net loss · €-190"
     )
     assert g["window_a_closes_exit_euro_size_sign_clash_keep"] == "strong"
     assert g["window_a_closes_exit_euro_size_sign_clash_keep_ratio"] == 0.9
@@ -8002,9 +8002,9 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_sign_clash(
         "€ size clash keep strong · 0.9×"
     )
     assert g["tone"] == "warn"
-    assert "€ size rest sign win · +€10" not in g["line"]
+    assert "€ size rest sign win · €+10" not in g["line"]
     assert "€ size clash · lead loss" not in g["line"]  # clash stays in fields
-    assert "€ size clash net loss · −€190" not in g["line"]  # net stays in fields
+    assert "€ size clash net loss · €-190" not in g["line"]  # net stays in fields
     assert "€ size clash keep strong · 0.9×" in g["line"]
     assert len(g["line"]) <= 96
     assert len(same["line"]) <= 96
@@ -8113,11 +8113,11 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_sign_clash_
     assert mid_keep["window_a_closes_exit_euro_size_sign_clash"] == "clash"
     assert mid_keep["window_a_closes_exit_euro_size_sign_clash_net"] == "win"
     assert mid_keep["window_a_closes_exit_euro_size_sign_clash_net_bit"] == (
-        "€ size clash net win · +€80"
+        "€ size clash net win · €+80"
     )
     assert mid_keep["window_a_closes_exit_euro_size_sign_clash_keep_bit"] == ""
     assert mid_keep["window_a_closes_exit_euro_size_sign_clash_keep"] is None
-    assert "€ size clash net win · +€80" in mid_keep["line"]
+    assert "€ size clash net win · €+80" in mid_keep["line"]
     assert "€ size clash keep" not in mid_keep["line"]
 
     assert win["window_a_closes_exit_euro_size_sign_clash"] == "clash"
@@ -8125,7 +8125,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_sign_clash_
     assert win["window_a_closes_exit_euro_size_sign_clash_net_pnl"] == 190.0
     assert win["window_a_closes_exit_euro_size_sign_clash_net_loss"] is False
     assert win["window_a_closes_exit_euro_size_sign_clash_net_bit"] == (
-        "€ size clash net win · +€190"
+        "€ size clash net win · €+190"
     )
     assert win["window_a_closes_exit_euro_size_sign_clash_keep"] == "strong"
     assert win["window_a_closes_exit_euro_size_sign_clash_keep_ratio"] == 0.9
@@ -8134,14 +8134,14 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_sign_clash_
         "€ size clash keep strong · 0.9×"
     )
     assert "€ size clash · lead win" not in win["line"]  # clash stays in fields
-    assert "€ size clash net win · +€190" not in win["line"]  # net stays in fields
+    assert "€ size clash net win · €+190" not in win["line"]  # net stays in fields
     assert "€ size clash keep strong · 0.9×" in win["line"]
 
     assert loss["window_a_closes_exit_euro_size_sign_clash_net"] == "loss"
     assert loss["window_a_closes_exit_euro_size_sign_clash_net_pnl"] == -190.0
     assert loss["window_a_closes_exit_euro_size_sign_clash_net_loss"] is True
     assert loss["window_a_closes_exit_euro_size_sign_clash_net_bit"] == (
-        "€ size clash net loss · −€190"
+        "€ size clash net loss · €-190"
     )
     assert loss["window_a_closes_exit_euro_size_sign_clash_keep"] == "strong"
     assert loss["window_a_closes_exit_euro_size_sign_clash_keep_bit"] == (
@@ -8149,7 +8149,7 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_sign_clash_
     )
     assert loss["tone"] == "warn"
     assert "€ size clash · lead loss" not in loss["line"]
-    assert "€ size clash net loss · −€190" not in loss["line"]
+    assert "€ size clash net loss · €-190" not in loss["line"]
     assert "€ size clash keep strong · 0.9×" in loss["line"]
     assert len(mid_keep["line"]) <= 96
     assert len(win["line"]) <= 96
@@ -8275,15 +8275,15 @@ def test_calm_streak_glance_promote_off_paused_closes_exit_euro_size_sign_clash_
         "€ size clash keep strong · 0.9×"
     )
     assert strong["window_a_closes_exit_euro_size_sign_clash_net_bit"] == (
-        "€ size clash net win · +€190"
+        "€ size clash net win · €+190"
     )
-    assert "€ size clash net win · +€190" not in strong["line"]
+    assert "€ size clash net win · €+190" not in strong["line"]
     assert "€ size clash keep strong · 0.9×" in strong["line"]
 
     assert mid["window_a_closes_exit_euro_size_sign_clash_keep_bit"] == ""
     assert mid["window_a_closes_exit_euro_size_sign_clash_keep"] is None
     assert mid["window_a_closes_exit_euro_size_sign_clash_net"] == "win"
-    assert "€ size clash net win · +€80" in mid["line"]
+    assert "€ size clash net win · €+80" in mid["line"]
     assert "€ size clash keep" not in mid["line"]
     assert len(cancel["line"]) <= 96
     assert len(strong["line"]) <= 96

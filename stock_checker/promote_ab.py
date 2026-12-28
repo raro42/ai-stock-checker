@@ -717,11 +717,19 @@ def _fmt_window_unsigned_money(amount: float, *, thousands_k: bool = False) -> s
 def _fmt_window_signed_money(
     amount: float, *, thousands_k: bool = False, plus_zero: bool = False
 ) -> str:
+    """Signed Overview euro for Window A meters.
+
+    Learn leftover and Overview Realized already speak ``€+2,200.03`` /
+    ``€-1,018.41``. ``+€181.60`` / ``−€156.93`` hid that print beside leftover.
+    Whole euros stay compact (``€+12``). Exact zero stays unsigned unless
+    ``plus_zero``.
+    """
     body = _fmt_window_unsigned_money(amount, thousands_k=thousands_k)
+    digits = body[1:] if body.startswith("€") else body
     if amount < 0:
-        return f"−{body}"
+        return f"€-{digits}"
     if amount > 0 or plus_zero:
-        return f"+{body}"
+        return f"€+{digits}"
     return body
 
 
@@ -6217,7 +6225,10 @@ def window_a_sample_readiness(
         if abs(closes_fee_take) >= 0.005:
             body = _fmt_window_unsigned_money(closes_fee_take, thousands_k=True)
             if closes_fee_take < 0:
-                closes_fee_take_bit = f"A fee take −{body}/close"
+                signed = _fmt_window_signed_money(
+                    closes_fee_take, thousands_k=True
+                )
+                closes_fee_take_bit = f"A fee take {signed}/close"
             elif closes_expectancy > 0:
                 closes_fee_take_ratio = round(
                     closes_fee_take / closes_expectancy, 3

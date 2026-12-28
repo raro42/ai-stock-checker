@@ -259,7 +259,7 @@ def test_promote_honesty_fold_meta_names_fees_severity() -> None:
     assert promote_honesty_fold_meta() == {}
     assert (
         promote_honesty_fold_meta(
-            fees_line="A fees thin · net +€20 · fees 0.8×",
+            fees_line="A fees thin · net €+20 · fees 0.8×",
             fees_ok_severity="thin",
             honesty_warns=["fees"],
         )["fees"]
@@ -267,7 +267,7 @@ def test_promote_honesty_fold_meta_names_fees_severity() -> None:
     )
     assert (
         promote_honesty_fold_meta(
-            fees_line="A fee drag heavy · net −€60 · fees 4×",
+            fees_line="A fee drag heavy · net €-60 · fees 4×",
             fee_drag_severity="heavy",
             honesty_warns=["fees"],
         )["fees"]
@@ -276,8 +276,8 @@ def test_promote_honesty_fold_meta_names_fees_severity() -> None:
     assert (
         promote_honesty_fold_meta(
             fees_line=(
-                "A fee drag mild · net −€1 · fees 2× · "
-                "A fees thin · net +€20 · fees 0.8×"
+                "A fee drag mild · net €-1 · fees 2× · "
+                "A fees thin · net €+20 · fees 0.8×"
             ),
             fee_drag_severity="mild",
             honesty_warns=["fees"],
@@ -286,7 +286,7 @@ def test_promote_honesty_fold_meta_names_fees_severity() -> None:
     )
     assert (
         promote_honesty_fold_meta(
-            fees_line="A fees comfortable · net +€40 · fees 0.1×",
+            fees_line="A fees comfortable · net €+40 · fees 0.1×",
             fees_ok_severity="comfortable",
         )["fees"]
         == "comfortable"
@@ -312,7 +312,7 @@ def test_promote_honesty_hot_chips_append_spoken_stages() -> None:
     """Hot severity alone must not hide which ladder bits spoke (Yahoo hot)."""
     edge = promote_honesty_fold_meta(
         edge_line=(
-            "A payoff thin · 0.5× · A expectancy · −€2 · A PF · 0.8× · "
+            "A payoff thin · 0.5× · A expectancy · €-2 · A PF · 0.8× · "
             "A win rate · 35% · A WR below BE · −8pp"
         ),
         closes_payoff_thin=True,
@@ -339,7 +339,7 @@ def test_promote_honesty_hot_chips_append_spoken_stages() -> None:
     euros = promote_honesty_fold_meta(
         exit_euro_line=(
             "A exits € size clash · lead loss · rest win · "
-            "A exits € lead sl · −€40"
+            "A exits € lead sl · €-40"
         ),
         honesty_warns=["exit euros"],
     )["exit euros"]
@@ -383,13 +383,13 @@ def test_promote_honesty_quiet_chips_name_spoken_bits() -> None:
     assert edge == "quiet · 1 fold · payoff"
     many = promote_honesty_fold_meta(
         edge_line=(
-            "A payoff · 2× · A expectancy · +€1 · A PF · 1.5× · "
+            "A payoff · 2× · A expectancy · €+1 · A PF · 1.5× · "
             "A win rate · 55% · A WR above BE · +5pp"
         ),
     )["edge"]
     assert many == "quiet · 5 folds · payoff · exp · PF · WR · +1"
     med_span = promote_honesty_fold_meta(
-        edge_line="A med · +€4 · A span · 2026-08-14→2026-09-11 · 28d",
+        edge_line="A med · €+4 · A span · 2026-08-14→2026-09-11 · 28d",
     )["edge"]
     assert med_span == "quiet · 2 folds · med · span"
     mix = promote_honesty_fold_meta(
@@ -405,12 +405,12 @@ def test_promote_honesty_quiet_chips_name_spoken_bits() -> None:
     )["Kelly"]
     assert kelly == "quiet · 1 fold · Kelly"
     euros = promote_honesty_fold_meta(
-        exit_euro_line="A exits € lead sl · −€40",
+        exit_euro_line="A exits € lead sl · €-40",
     )["exit euros"]
     assert euros == "quiet · 1 fold · lead"
     many_euro = promote_honesty_fold_meta(
         exit_euro_line=(
-            "A exits € lead sl · −€40 · A exits € offset quiet · tp +€10 · "
+            "A exits € lead sl · €-40 · A exits € offset quiet · tp €+10 · "
             "A exits € gap quiet · 1.2× · A exits € conc quiet · sl · 40% · "
             "A exits € skew quiet · sl · n 40% · € 20%"
         ),
@@ -446,7 +446,7 @@ def test_promote_honesty_quiet_chips_name_spoken_bits() -> None:
 def test_promote_honesty_unclassified_fees_polarity_name_the_bit() -> None:
     """A fees or polarity line without severity must not invent a mood."""
     fees = promote_honesty_fold_meta(
-        fees_line="A fee drag mild · net −€1 · fees 2×",
+        fees_line="A fee drag mild · net €-1 · fees 2×",
     )["fees"]
     assert fees == "quiet · 1 fold · drag"
     polarity = promote_honesty_fold_meta(
@@ -512,7 +512,7 @@ def test_promote_ab_glance_building_sample_while_running() -> None:
     assert "running" not in g["line"]
     assert "sample ready" not in g["line"]
     assert "€15 fees" in g["line"]
-    assert "+€25 net" in g["line"]
+    assert "€+25 net" in g["line"]
     # Dual progress owns the fill count — fees bit omits trailing "N fills".
     assert " · 3 fills" not in g["line"]
     assert "A thin" not in g["line"]  # thin bit only after day target
@@ -542,7 +542,7 @@ def test_promote_ab_glance_sample_ready_while_days_short() -> None:
     assert "running" not in g["line"]
     assert "ready for B" not in g["line"]
     assert "€40 fees" in g["line"]
-    assert "+€160 net" in g["line"]
+    assert "€+160 net" in g["line"]
 
 
 def test_promote_ab_glance_building_closes_while_days_short() -> None:
@@ -1479,7 +1479,7 @@ def test_summarize_window_trades_filters_and_fees() -> None:
     assert s["flat_closes"] == 0
     bit = format_window_stats_bit(s)
     assert "€18 fees" in bit
-    assert "+€82 net" in bit
+    assert "€+82 net" in bit
     assert "3 fills" in bit
 
 
@@ -1570,9 +1570,9 @@ def test_format_window_stats_bit_prefers_net_after_all_fees() -> None:
         }
     )
     assert "€50 fees" in bit
-    assert "+€150 net" in bit
+    assert "€+150 net" in bit
     assert "4 fills" in bit
-    assert "+€200" not in bit
+    assert "€+200" not in bit
 
 
 def test_format_window_stats_bit_fallback_without_net_field() -> None:
@@ -1580,12 +1580,12 @@ def test_format_window_stats_bit_fallback_without_net_field() -> None:
         {"trades": 2, "fees": 20.0, "realized_pnl": 250.0}
     )
     assert "€20 fees" in bit
-    assert "+€230 net" in bit
+    assert "€+230 net" in bit
     assert "2 fills" in bit
 
 
 def test_format_window_stats_bit_keeps_live_cents() -> None:
-    """Learn already prints Window A −€156.93; glance must not round to −€157."""
+    """Learn already prints Window A €-156.93; glance must not round to €-157."""
     bit = format_window_stats_bit(
         {
             "trades": 67,
@@ -1595,17 +1595,17 @@ def test_format_window_stats_bit_keeps_live_cents() -> None:
         },
         include_fills=False,
     )
-    assert bit == "€1,178.35 fees · −€156.93 net"
+    assert bit == "€1,178.35 fees · €-156.93 net"
     tiny = format_window_stats_bit(
         {"trades": 1, "fees": 0.35, "realized_pnl": 0.0, "net_after_all_fees": -0.35},
         include_fills=False,
     )
-    assert tiny == "€0.35 fees · −€0.35 net"
+    assert tiny == "€0.35 fees · €-0.35 net"
     whole = format_window_stats_bit(
         {"trades": 2, "fees": 20.0, "realized_pnl": 250.0, "net_after_all_fees": 230.0},
         include_fills=False,
     )
-    assert whole == "€20 fees · +€230 net"
+    assert whole == "€20 fees · €+230 net"
 
 
 def test_window_a_fee_drag_keeps_live_cents() -> None:
@@ -1624,8 +1624,8 @@ def test_window_a_fee_drag_keeps_live_cents() -> None:
         as_of=date(2026, 12, 20),
     )
     assert ready["fee_drag"] is True
-    assert "−€156.93" in ready["fee_drag_bit"]
-    assert "−€157" not in ready["fee_drag_bit"]
+    assert "€-156.93" in ready["fee_drag_bit"]
+    assert "€-157" not in ready["fee_drag_bit"]
 
 
 def test_window_a_close_euro_meters_keep_live_cents() -> None:
@@ -1649,11 +1649,11 @@ def test_window_a_close_euro_meters_keep_live_cents() -> None:
         as_of=date(2026, 12, 20),
     )
     assert ready["closes_median"] == 181.6
-    assert ready["closes_median_bit"] == "A med · +€181.60"
+    assert ready["closes_median_bit"] == "A med · €+181.60"
     assert ready["closes_expectancy"] == 31.92
-    assert ready["closes_expectancy_bit"] == "A expectancy thin · +€31.92"
+    assert ready["closes_expectancy_bit"] == "A expectancy thin · €+31.92"
     assert ready["closes_net_expectancy"] == -4.9
-    assert ready["closes_net_expectancy_bit"] == "A net expect −€4.90 · fees eat edge"
+    assert ready["closes_net_expectancy_bit"] == "A net expect €-4.90 · fees eat edge"
     assert ready["closes_fee_take"] == 36.82
     assert ready["closes_fee_take_bit"] == "A fee take thin · €36.82/close"
     tiny = window_a_sample_readiness(
@@ -1673,7 +1673,7 @@ def test_window_a_close_euro_meters_keep_live_cents() -> None:
         },
         as_of=date(2026, 9, 14),
     )
-    assert tiny["closes_median_bit"] == "A med · +€0.35"
+    assert tiny["closes_median_bit"] == "A med · €+0.35"
     assert tiny["closes_median_bit"] != "A med · €0"
     whole = window_a_sample_readiness(
         {
@@ -1691,7 +1691,7 @@ def test_window_a_close_euro_meters_keep_live_cents() -> None:
         },
         as_of=date(2026, 9, 14),
     )
-    assert whole["closes_median_bit"] == "A med · +€12"
+    assert whole["closes_median_bit"] == "A med · €+12"
 
 
 def test_window_a_exit_euro_meters_keep_live_cents() -> None:
@@ -1720,7 +1720,7 @@ def test_window_a_exit_euro_meters_keep_live_cents() -> None:
     )
     assert ready["closes_exit_euro_lead"] == "sl"
     assert ready["closes_exit_euro_pnl"] == -4162.13
-    assert ready["closes_exit_euro_lead_bit"] == "A exits € lead sl · −€4,162.13"
+    assert ready["closes_exit_euro_lead_bit"] == "A exits € lead sl · €-4,162.13"
     assert "€4.2k" not in ready["closes_exit_euro_lead_bit"]
 
     offset = window_a_sample_readiness(
@@ -1744,7 +1744,7 @@ def test_window_a_exit_euro_meters_keep_live_cents() -> None:
     )
     assert offset["closes_exit_euro_lead"] is None
     assert offset["closes_exit_euro_offset_bit"] == (
-        "A exits € offset hot · sl −€60.25 · 0.6×"
+        "A exits € offset hot · sl €-60.25 · 0.6×"
     )
 
     sign = window_a_sample_readiness(
@@ -1767,10 +1767,10 @@ def test_window_a_exit_euro_meters_keep_live_cents() -> None:
         as_of=date(2026, 9, 14),
     )
     assert sign["closes_exit_euro_size_sign_bit"] == (
-        "A exits € size sign win · tp · +€100.50"
+        "A exits € size sign win · tp · €+100.50"
     )
     assert sign["closes_exit_euro_size_rest_sign_bit"] == (
-        "A exits € size rest sign loss · −€5.25"
+        "A exits € size rest sign loss · €-5.25"
     )
 
     whole = window_a_sample_readiness(
@@ -1794,7 +1794,7 @@ def test_window_a_exit_euro_meters_keep_live_cents() -> None:
         },
         as_of=date(2026, 9, 14),
     )
-    assert whole["closes_exit_euro_lead_bit"] == "A exits € lead sl · −€200"
+    assert whole["closes_exit_euro_lead_bit"] == "A exits € lead sl · €-200"
 
 
 def test_promote_ab_glance_includes_window_stats(tmp_path: Path) -> None:
@@ -1823,7 +1823,7 @@ def test_promote_ab_glance_includes_window_stats(tmp_path: Path) -> None:
     assert g["tone"] == "warn"
     assert g["window_stats"]["trades"] == 2
     assert "€20 fees" in g["line"]
-    assert "+€230 net" in g["line"]  # 250 realized − 20 all fees
+    assert "€+230 net" in g["line"]  # 250 realized − 20 all fees
     assert "2/10 fills" in g["line"]
     assert "1/3 sells" in g["line"]
     assert "A thin" in g["line"]
@@ -2022,7 +2022,7 @@ def test_window_a_sample_readiness_fill_floor() -> None:
     assert drag["fee_drag_net"] == -60.0
     assert drag["fee_drag_ratio"] == 4.0
     assert drag["fee_drag_severity"] == "heavy"
-    assert drag["fee_drag_bit"] == "A fee drag heavy · net −€60 · fees 4×"
+    assert drag["fee_drag_bit"] == "A fee drag heavy · net €-60 · fees 4×"
     assert format_window_a_fee_drag_bit(drag) == drag["fee_drag_bit"]
 
     # Fallback when net is missing / non-negative but fees still > realized.
@@ -2059,7 +2059,7 @@ def test_window_a_sample_readiness_fill_floor() -> None:
     assert drag_frac["fee_drag"] is True
     assert drag_frac["fee_drag_ratio"] == 2.5
     assert drag_frac["fee_drag_severity"] == "heavy"
-    assert drag_frac["fee_drag_bit"] == "A fee drag heavy · net −€30 · fees 2.5×"
+    assert drag_frac["fee_drag_bit"] == "A fee drag heavy · net €-30 · fees 2.5×"
 
     # mild <2× · severe ≥5× · total when realized ≤0.
     drag_mild = window_a_sample_readiness(
@@ -2075,7 +2075,7 @@ def test_window_a_sample_readiness_fill_floor() -> None:
         as_of=date(2026, 9, 14),
     )
     assert drag_mild["fee_drag_severity"] == "mild"
-    assert drag_mild["fee_drag_bit"] == "A fee drag mild · net −€10 · fees 1.5×"
+    assert drag_mild["fee_drag_bit"] == "A fee drag mild · net €-10 · fees 1.5×"
 
     drag_severe = window_a_sample_readiness(
         {
@@ -2090,7 +2090,7 @@ def test_window_a_sample_readiness_fill_floor() -> None:
         as_of=date(2026, 9, 14),
     )
     assert drag_severe["fee_drag_severity"] == "severe"
-    assert drag_severe["fee_drag_bit"] == "A fee drag severe · net −€80 · fees 5×"
+    assert drag_severe["fee_drag_bit"] == "A fee drag severe · net €-80 · fees 5×"
 
     drag_total = window_a_sample_readiness(
         {
@@ -2107,7 +2107,7 @@ def test_window_a_sample_readiness_fill_floor() -> None:
     assert drag_total["fee_drag"] is True
     assert drag_total["fee_drag_ratio"] is None
     assert drag_total["fee_drag_severity"] == "total"
-    assert drag_total["fee_drag_bit"] == "A fee drag total · net −€50"
+    assert drag_total["fee_drag_bit"] == "A fee drag total · net €-50"
 
     no_drag = window_a_sample_readiness(
         {
@@ -2129,7 +2129,7 @@ def test_window_a_sample_readiness_fill_floor() -> None:
     assert no_drag["fees_ok_net"] == 160.0
     assert no_drag["fees_ok_ratio"] == 0.2
     assert no_drag["fees_ok_severity"] == "comfortable"
-    assert no_drag["fees_ok_bit"] == "A fees comfortable · net +€160 · fees 0.2×"
+    assert no_drag["fees_ok_bit"] == "A fees comfortable · net €+160 · fees 0.2×"
     assert format_window_a_fees_ok_bit(no_drag) == no_drag["fees_ok_bit"]
 
     mid_fees = window_a_sample_readiness(
@@ -2148,7 +2148,7 @@ def test_window_a_sample_readiness_fill_floor() -> None:
     assert mid_fees["fee_drag"] is False
     assert mid_fees["fees_ok_ratio"] == 0.4
     assert mid_fees["fees_ok_severity"] == "ok"
-    assert mid_fees["fees_ok_bit"] == "A fees ok · net +€120 · fees 0.4×"
+    assert mid_fees["fees_ok_bit"] == "A fees ok · net €+120 · fees 0.4×"
     assert format_window_a_fees_ok_bit(mid_fees) == mid_fees["fees_ok_bit"]
 
     thin_fees = window_a_sample_readiness(
@@ -2167,7 +2167,7 @@ def test_window_a_sample_readiness_fill_floor() -> None:
     assert thin_fees["fee_drag"] is False
     assert thin_fees["fees_ok_ratio"] == 0.8
     assert thin_fees["fees_ok_severity"] == "thin"
-    assert thin_fees["fees_ok_bit"] == "A fees thin · net +€20 · fees 0.8×"
+    assert thin_fees["fees_ok_bit"] == "A fees thin · net €+20 · fees 0.8×"
     assert format_window_a_fees_ok_bit(thin_fees) == thin_fees["fees_ok_bit"]
 
     open_fees = window_a_sample_readiness(
@@ -2225,7 +2225,7 @@ def test_promote_ab_glance_fee_drag_warns_but_ready_for_b() -> None:
     assert g["fee_drag_severity"] == "heavy"
     assert g["sample_fees_ok"] is False
     assert g["sample_fresh_closes"] is True
-    assert "A fee drag heavy · net −€60 · fees 4×" in g["line"]
+    assert "A fee drag heavy · net €-60 · fees 4×" in g["line"]
     assert "A fees ok" not in g["line"]
     assert "A fresh closes" in g["line"]
     assert "ready for B" in g["line"]
@@ -2270,7 +2270,7 @@ def test_promote_ab_glance_fees_ok_ready_for_b() -> None:
     assert g["sample_fees_ok"] is True
     assert g["fees_ok_severity"] == "ok"
     assert g["sample_fresh_closes"] is True
-    assert "A fees ok · net +€120 · fees 0.4×" in g["line"]
+    assert "A fees ok · net €+120 · fees 0.4×" in g["line"]
     assert "A fees comfortable" not in g["line"]
     assert "A fees thin" not in g["line"]
     assert "A fee drag" not in g["line"]
@@ -2279,7 +2279,7 @@ def test_promote_ab_glance_fees_ok_ready_for_b() -> None:
     assert "A fees ok" not in g["summary_line"]
     assert "A fresh closes" in g["summary_line"]
     assert "ready for B" in g["summary_line"]
-    assert "A fees ok · net +€120 · fees 0.4×" in g["honesty_line"]
+    assert "A fees ok · net €+120 · fees 0.4×" in g["honesty_line"]
     assert "ready for B" not in g["honesty_line"]
     assert g["b_ready"] is True
 
@@ -2321,7 +2321,7 @@ def test_promote_ab_glance_fees_comfortable_ready_for_b() -> None:
     assert g["sample_fees_ok"] is True
     assert g["fees_ok_severity"] == "comfortable"
     assert g["sample_fresh_closes"] is True
-    assert "A fees comfortable · net +€160 · fees 0.2×" in g["line"]
+    assert "A fees comfortable · net €+160 · fees 0.2×" in g["line"]
     assert "A fees ok" not in g["line"]
     assert "A fees thin" not in g["line"]
     assert "A fee drag" not in g["line"]
@@ -2399,7 +2399,7 @@ def test_promote_ab_glance_fees_thin_warns_but_ready_for_b() -> None:
     assert g["sample_fees_ok"] is True
     assert g["fees_ok_severity"] == "thin"
     assert g["sample_fresh_closes"] is True
-    assert "A fees thin · net +€20 · fees 0.8×" in g["line"]
+    assert "A fees thin · net €+20 · fees 0.8×" in g["line"]
     assert "fees" in g["honesty_warns"]
     assert g["honesty_warn_count"] == len(g["honesty_warns"])
     assert g["honesty_warn_count"] >= 1
@@ -2718,7 +2718,7 @@ def test_window_a_closes_expectancy() -> None:
     assert pos["closes_expectancy_thin"] is False
     assert pos["closes_expectancy_ratio"] == 1.25
     assert pos["closes_expectancy_ratio"] >= WINDOW_A_EXPECTANCY_STRONG_RATIO
-    assert pos["closes_expectancy_bit"] == "A expectancy strong · +€50"
+    assert pos["closes_expectancy_bit"] == "A expectancy strong · €+50"
     assert format_window_a_closes_expectancy_bit(pos) == pos["closes_expectancy_bit"]
 
     mid = window_a_sample_readiness(
@@ -2742,7 +2742,7 @@ def test_window_a_closes_expectancy() -> None:
     assert mid["closes_expectancy_thin"] is False
     assert mid["closes_expectancy_ratio"] == 0.312
     assert WINDOW_A_EXPECTANCY_THIN_RATIO <= mid["closes_expectancy_ratio"] < WINDOW_A_EXPECTANCY_STRONG_RATIO
-    assert mid["closes_expectancy_bit"] == "A expectancy · +€12.50"
+    assert mid["closes_expectancy_bit"] == "A expectancy · €+12.50"
 
     thin = window_a_sample_readiness(
         {
@@ -2765,7 +2765,7 @@ def test_window_a_closes_expectancy() -> None:
     assert thin["closes_expectancy_thin"] is True
     assert thin["closes_expectancy_ratio"] == 0.031
     assert thin["closes_expectancy_ratio"] < WINDOW_A_EXPECTANCY_THIN_RATIO
-    assert thin["closes_expectancy_bit"] == "A expectancy thin · +€1.25"
+    assert thin["closes_expectancy_bit"] == "A expectancy thin · €+1.25"
     assert thin["ready"] is True  # warn only
 
     neg = window_a_sample_readiness(
@@ -2788,7 +2788,7 @@ def test_window_a_closes_expectancy() -> None:
     assert neg["closes_expectancy_neg"] is True
     assert neg["closes_expectancy_severity"] == ""
     assert neg["closes_expectancy_thin"] is False
-    assert neg["closes_expectancy_bit"] == "A expectancy −€25"
+    assert neg["closes_expectancy_bit"] == "A expectancy €-25"
     assert neg["ready"] is True  # warn only
 
     all_win = window_a_sample_readiness(
@@ -2808,7 +2808,7 @@ def test_window_a_closes_expectancy() -> None:
     # No avg_loss → signed € only (fail-open severity)
     assert all_win["closes_expectancy"] == 50.0
     assert all_win["closes_expectancy_severity"] == ""
-    assert all_win["closes_expectancy_bit"] == "A expectancy +€50"
+    assert all_win["closes_expectancy_bit"] == "A expectancy €+50"
 
     all_loss = window_a_sample_readiness(
         {
@@ -2826,7 +2826,7 @@ def test_window_a_closes_expectancy() -> None:
     )
     assert all_loss["closes_expectancy"] == -30.0
     assert all_loss["closes_expectancy_neg"] is True
-    assert all_loss["closes_expectancy_bit"] == "A expectancy −€30"
+    assert all_loss["closes_expectancy_bit"] == "A expectancy €-30"
 
     from_key = window_a_sample_readiness(
         {
@@ -2844,7 +2844,7 @@ def test_window_a_closes_expectancy() -> None:
     )
     assert from_key["closes_expectancy"] == 12.5
     assert from_key["closes_expectancy_severity"] == ""
-    assert from_key["closes_expectancy_bit"] == "A expectancy +€12.50"
+    assert from_key["closes_expectancy_bit"] == "A expectancy €+12.50"
 
 
 def test_window_a_closes_median_and_span() -> None:
@@ -2906,7 +2906,7 @@ def test_window_a_closes_median_and_span() -> None:
     assert pos["closes_median"] == 12.5
     assert pos["closes_median_neg"] is False
     assert pos["closes_median_outlier"] is False
-    assert pos["closes_median_bit"] == "A med · +€12.50"
+    assert pos["closes_median_bit"] == "A med · €+12.50"
     assert pos["closes_span_days"] == 28
     assert pos["closes_span_bit"] == "A span · 2026-08-14→2026-09-11 · 28d"
     assert format_window_a_closes_median_bit(pos) == pos["closes_median_bit"]
@@ -2953,7 +2953,7 @@ def test_window_a_closes_median_and_span() -> None:
     assert neg["closes_expectancy"] == -25.0
     assert neg["closes_median_neg"] is True
     assert neg["closes_median_outlier"] is False
-    assert neg["closes_median_bit"] == "A med neg · −€15"
+    assert neg["closes_median_bit"] == "A med neg · €-15"
     assert neg["ready"] is True  # warn only
 
     outlier = window_a_sample_readiness(
@@ -2974,12 +2974,12 @@ def test_window_a_closes_median_and_span() -> None:
         },
         as_of=date(2026, 9, 14),
     )
-    # Mean expectancy stays green (+€50) while the typical close is red.
+    # Mean expectancy stays green (€+50) while the typical close is red.
     assert outlier["closes_expectancy"] == 50.0
     assert outlier["closes_median"] == -8.0
     assert outlier["closes_median_outlier"] is True
     assert outlier["closes_median_neg"] is True
-    assert outlier["closes_median_bit"] == "A med outlier · −€8"
+    assert outlier["closes_median_bit"] == "A med outlier · €-8"
     assert outlier["ready"] is True  # warn only; does not block B
 
     flat_outlier = window_a_sample_readiness(
@@ -3073,11 +3073,11 @@ def test_promote_ab_glance_median_span_on_summary() -> None:
             "last_sell": "2026-09-11T15:00:00+00:00",
         },
     )
-    assert g["a_closes_median_bit"] == "A med outlier · −€8"
+    assert g["a_closes_median_bit"] == "A med outlier · €-8"
     assert g["a_closes_span_bit"] == "A span · 2026-08-20→2026-09-11 · 22d"
-    assert "A med outlier · −€8" in g["summary_line"]
+    assert "A med outlier · €-8" in g["summary_line"]
     assert "A span · 2026-08-20→2026-09-11 · 22d" in g["summary_line"]
-    assert "A med outlier · −€8" in g["honesty_line"]
+    assert "A med outlier · €-8" in g["honesty_line"]
     assert "A span · 2026-08-20→2026-09-11 · 22d" in g["edge_line"]
     assert "ready for B" in g["summary_line"]
     assert g["tone"] == "warn"
@@ -3646,7 +3646,7 @@ def test_window_a_closes_net_expectancy_triad() -> None:
     assert strong["closes_net_expectancy_ratio"] == 1.125
     assert strong["closes_net_expectancy_ratio"] >= WINDOW_A_EXPECTANCY_STRONG_RATIO
     assert strong["closes_net_expectancy_eats_edge"] is False
-    assert strong["closes_net_expectancy_bit"] == "A net expect strong · +€45"
+    assert strong["closes_net_expectancy_bit"] == "A net expect strong · €+45"
     assert format_window_a_closes_net_expectancy_bit(strong) == strong[
         "closes_net_expectancy_bit"
     ]
@@ -3672,7 +3672,7 @@ def test_window_a_closes_net_expectancy_triad() -> None:
     assert thin["closes_net_expectancy_thin"] is True
     assert thin["closes_net_expectancy_ratio"] == 0.062
     assert thin["closes_net_expectancy_ratio"] < WINDOW_A_EXPECTANCY_THIN_RATIO
-    assert thin["closes_net_expectancy_bit"] == "A net expect thin · +€2.50"
+    assert thin["closes_net_expectancy_bit"] == "A net expect thin · €+2.50"
     assert thin["ready"] is True
 
     eats = window_a_sample_readiness(
@@ -3697,7 +3697,7 @@ def test_window_a_closes_net_expectancy_triad() -> None:
     assert eats["closes_net_expectancy_neg"] is True
     assert eats["closes_net_expectancy_eats_edge"] is True
     assert eats["closes_net_expectancy_bit"] == (
-        "A net expect −€5 · fees eat edge"
+        "A net expect €-5 · fees eat edge"
     )
     assert eats["ready"] is True
 
@@ -3718,7 +3718,7 @@ def test_window_a_closes_net_expectancy_triad() -> None:
     )
     assert from_fees["closes_net_expectancy"] == 12.0
     assert from_fees["closes_net_expectancy_severity"] == ""
-    assert from_fees["closes_net_expectancy_bit"] == "A net expect · +€12"
+    assert from_fees["closes_net_expectancy_bit"] == "A net expect · €+12"
 
 
 def test_window_a_closes_fee_take_triad() -> None:
@@ -5373,7 +5373,7 @@ def test_promote_ab_glance_closes_net_expectancy_eats_edge_warns_but_ready() -> 
     assert g["closes_net_expectancy"] == -5.0
     assert g["closes_net_expectancy_neg"] is True
     assert g["closes_net_expectancy_eats_edge"] is True
-    assert "A net expect −€5 · fees eat edge" in g["line"]
+    assert "A net expect €-5 · fees eat edge" in g["line"]
     assert "ready for B" in g["line"]
     assert g["b_ready"] is True
 
@@ -5501,7 +5501,7 @@ def test_promote_ab_glance_closes_expectancy_neg_warns_but_ready_for_b() -> None
     assert g["closes_expectancy"] == -25.0
     assert g["closes_expectancy_neg"] is True
     assert g["closes_expectancy_thin"] is False
-    assert "A expectancy −€25" in g["line"]
+    assert "A expectancy €-25" in g["line"]
     assert "A mixed · mostly losses" in g["line"]
     assert "ready for B" in g["line"]
     assert "keep Window A" not in g["line"]
@@ -5546,7 +5546,7 @@ def test_promote_ab_glance_closes_expectancy_thin_warns_but_ready_for_b() -> Non
     assert g["closes_expectancy_neg"] is False
     assert g["closes_expectancy_thin"] is True
     assert g["closes_expectancy_severity"] == "thin"
-    assert "A expectancy thin · +€1.25" in g["line"]
+    assert "A expectancy thin · €+1.25" in g["line"]
     assert "ready for B" in g["line"]
     assert "keep Window A" not in g["line"]
     assert g["b_ready"] is True
@@ -5648,7 +5648,7 @@ def test_promote_ab_glance_closes_payoff_strong_ready_for_b() -> None:
     assert g["closes_expectancy_severity"] == "strong"
     assert "A payoff strong · 2×" in g["line"]
     assert "A payoff strong · 2×" in g["edge_line"]
-    assert "A expectancy strong · +€50" in g["edge_line"]
+    assert "A expectancy strong · €+50" in g["edge_line"]
     assert "A PF strong · 6×" in g["edge_line"]
     assert "A payoff" not in g["honesty_core"]
     assert "A expectancy" not in g["honesty_core"]
@@ -5656,7 +5656,7 @@ def test_promote_ab_glance_closes_payoff_strong_ready_for_b() -> None:
     assert "A mixed · mostly wins · 3w/1l" not in g["honesty_core"]
     assert "A fees comfortable" in g["fees_line"]
     assert "A mixed · mostly wins · 3w/1l" in g["polarity_line"]
-    assert "A expectancy strong · +€50" in g["line"]
+    assert "A expectancy strong · €+50" in g["line"]
     assert "A PF strong · 6×" in g["line"]
     assert g["closes_profit_factor"] == 6.0
     assert g["closes_profit_factor_severity"] == "strong"
@@ -5796,7 +5796,7 @@ def test_promote_ab_glance_closes_mixed_with_fees_comfortable() -> None:
     assert g["closes_all_loss"] is False
     assert g["fees_ok_severity"] == "comfortable"
     assert "A mixed · mostly wins · 3w/1l" in g["line"]
-    assert "A fees comfortable · net +€160 · fees 0.2×" in g["line"]
+    assert "A fees comfortable · net €+160 · fees 0.2×" in g["line"]
     assert "A fresh closes" in g["line"]
     assert "ready for B" in g["line"]
     assert g["b_ready"] is True
@@ -5840,7 +5840,7 @@ def test_promote_ab_glance_aging_closes_warns_but_ready_for_b() -> None:
     assert g["sample_fees_ok"] is True
     assert g["closes_freshness"] == "aging"
     assert "A aging closes" in g["line"]
-    assert "A fees comfortable · net +€160 · fees 0.2×" in g["line"]
+    assert "A fees comfortable · net €+160 · fees 0.2×" in g["line"]
     assert "ready for B" in g["line"]
     assert "keep Window A" not in g["line"]
     assert g["b_ready"] is True
@@ -6429,7 +6429,7 @@ def test_window_a_sample_refuses_bool_counts() -> None:
 
     bit = format_window_stats_bit({"trades": True, "fees": 10.0, "realized_pnl": 5.0})
     assert "1 fills" not in bit
-    assert bit == "€10 fees · +€5 net · 0 fills" or "0 fills" in bit
+    assert bit == "€10 fees · €+5 net · 0 fills" or "0 fills" in bit
 
 
 def test_window_a_exit_mix_and_flats_refuse_bool_counts() -> None:
@@ -6583,7 +6583,7 @@ def test_window_a_fee_money_refuse_bool() -> None:
     )
     assert real["fee_drag"] is True
     assert real["fee_drag_severity"] == "heavy"
-    assert real["fee_drag_bit"] == "A fee drag heavy · net −€60 · fees 4×"
+    assert real["fee_drag_bit"] == "A fee drag heavy · net €-60 · fees 4×"
     assert real["closes_net_expectancy"] == -15.0
     assert "net expect" in real["closes_net_expectancy_bit"]
 
@@ -6705,7 +6705,7 @@ def test_window_a_exit_euro_refuse_bool() -> None:
     )
     assert real["closes_exit_euro_lead"] == "sl"
     assert real["closes_exit_euro_pnl"] == -200.0
-    assert real["closes_exit_euro_lead_bit"] == "A exits € lead sl · −€200"
+    assert real["closes_exit_euro_lead_bit"] == "A exits € lead sl · €-200"
 
 
 def test_window_a_fill_progress_refuses_bool_counts() -> None:
@@ -12166,10 +12166,10 @@ def test_window_a_exit_euro_lead_speaks_when_count_differs() -> None:
     assert disagree["closes_exit_euro_lead"] == "sl"
     assert disagree["closes_exit_euro_pnl"] == -200.0
     assert disagree["closes_exit_euro_lead_hot"] is True
-    assert disagree["closes_exit_euro_lead_bit"] == "A exits € lead sl · −€200"
+    assert disagree["closes_exit_euro_lead_bit"] == "A exits € lead sl · €-200"
     assert (
         format_window_a_closes_exit_euro_lead_bit(disagree)
-        == "A exits € lead sl · −€200"
+        == "A exits € lead sl · €-200"
     )
     assert disagree["ready"] is True
 
@@ -12212,8 +12212,8 @@ def test_window_a_exit_euro_lead_speaks_when_count_differs() -> None:
     )
     assert glance["tone"] == "warn"
     assert glance["b_ready"] is True
-    assert "A exits € lead sl · −€200" in glance["line"]
-    assert "A exits € lead sl · −€200" in glance["honesty_line"]
+    assert "A exits € lead sl · €-200" in glance["line"]
+    assert "A exits € lead sl · €-200" in glance["honesty_line"]
     assert "A exits € lead" not in glance["summary_line"]
     assert "ready for B" in glance["line"]
     assert "ready for B" in glance["summary_line"]
@@ -12238,7 +12238,7 @@ def test_window_a_exit_euro_lead_speaks_when_count_differs() -> None:
     assert speak["closes_exit_lead"] == "sl"
     assert speak["closes_exit_euro_lead"] == "tp"
     assert speak["closes_exit_euro_lead_hot"] is False
-    assert speak["closes_exit_euro_lead_bit"] == "A exits € lead tp · +€90"
+    assert speak["closes_exit_euro_lead_bit"] == "A exits € lead tp · €+90"
 
     tied = window_a_sample_readiness(
         {
@@ -12333,7 +12333,7 @@ def test_window_a_exit_euro_offset_speaks_when_lead_matches() -> None:
     assert hot["closes_exit_euro_offset_pnl"] == -60.0
     assert hot["closes_exit_euro_offset_ratio"] == 0.6
     assert hot["closes_exit_euro_offset_hot"] is True
-    bit = 'A exits € offset hot · sl −€60 · 0.6×'
+    bit = 'A exits € offset hot · sl €-60 · 0.6×'
     assert hot["closes_exit_euro_offset_bit"] == bit
     assert format_window_a_closes_exit_euro_offset_bit(hot) == bit
     assert hot["ready"] is True
@@ -12358,7 +12358,7 @@ def test_window_a_exit_euro_offset_speaks_when_lead_matches() -> None:
     assert quiet["closes_exit_lead"] == "sl"
     assert quiet["closes_exit_euro_offset"] == "tp"
     assert quiet["closes_exit_euro_offset_hot"] is False
-    qbit = 'A exits € offset quiet · tp +€60 · 0.6×'
+    qbit = 'A exits € offset quiet · tp €+60 · 0.6×'
     assert quiet["closes_exit_euro_offset_bit"] == qbit
 
     disagree = window_a_sample_readiness(
@@ -13307,13 +13307,13 @@ def test_window_a_exit_euro_size_speaks_fat_thin() -> None:
     assert quiet["closes_exit_euro_size_sign"] == "win"
     assert quiet["closes_exit_euro_size_sign_pnl"] == 100.0
     assert quiet["closes_exit_euro_size_sign_loss"] is False
-    qsign = "A exits € size sign win · tp · +€100"
+    qsign = "A exits € size sign win · tp · €+100"
     assert quiet["closes_exit_euro_size_sign_bit"] == qsign
     assert format_window_a_closes_exit_euro_size_sign_bit(quiet) == qsign
     assert quiet["closes_exit_euro_size_rest_sign"] == "loss"
     assert quiet["closes_exit_euro_size_rest_sign_pnl"] == -5.0
     assert quiet["closes_exit_euro_size_rest_sign_loss"] is True
-    qrest = "A exits € size rest sign loss · −€5"
+    qrest = "A exits € size rest sign loss · €-5"
     assert quiet["closes_exit_euro_size_rest_sign_bit"] == qrest
     assert format_window_a_closes_exit_euro_size_rest_sign_bit(quiet) == qrest
     qclash = "A exits € size clash · lead win · rest loss"
@@ -13321,7 +13321,7 @@ def test_window_a_exit_euro_size_speaks_fat_thin() -> None:
     assert quiet["closes_exit_euro_size_sign_clash_bit"] == qclash
     assert quiet["closes_exit_euro_size_sign_clash_loss"] is False
     assert format_window_a_closes_exit_euro_size_sign_clash_bit(quiet) == qclash
-    qnet = "A exits € size clash net win · +€95"
+    qnet = "A exits € size clash net win · €+95"
     assert quiet["closes_exit_euro_size_sign_clash_net"] == "win"
     assert quiet["closes_exit_euro_size_sign_clash_net_pnl"] == 95.0
     assert quiet["closes_exit_euro_size_sign_clash_net_loss"] is False
@@ -13369,14 +13369,14 @@ def test_window_a_exit_euro_size_speaks_fat_thin() -> None:
     assert both_ok["closes_exit_euro_size_rest_sign"] == "loss"
     assert both_ok["closes_exit_euro_size_rest_sign_pnl"] == -15.0
     assert both_ok["closes_exit_euro_size_rest_sign_bit"] == (
-        "A exits € size rest sign loss · −€15"
+        "A exits € size rest sign loss · €-15"
     )
     assert both_ok["closes_exit_euro_size_sign_clash_bit"] == (
         "A exits € size clash · lead win · rest loss"
     )
     assert both_ok["closes_exit_euro_size_sign_clash_loss"] is False
     assert both_ok["closes_exit_euro_size_sign_clash_net_bit"] == (
-        "A exits € size clash net win · +€85"
+        "A exits € size clash net win · €+85"
     )
     assert both_ok["closes_exit_euro_size_sign_clash_net_loss"] is False
     assert both_ok["closes_exit_euro_size_sign_clash_keep"] == "strong"
@@ -13424,20 +13424,20 @@ def test_window_a_exit_euro_size_speaks_fat_thin() -> None:
     assert hot["closes_exit_euro_size_sign"] == "loss"
     assert hot["closes_exit_euro_size_sign_pnl"] == -200.0
     assert hot["closes_exit_euro_size_sign_loss"] is True
-    hsign = "A exits € size sign loss · sl · −€200"
+    hsign = "A exits € size sign loss · sl · €-200"
     assert hot["closes_exit_euro_size_sign_bit"] == hsign
     assert format_window_a_closes_exit_euro_size_sign_bit(hot) == hsign
     assert hot["closes_exit_euro_size_rest_sign"] == "win"
     assert hot["closes_exit_euro_size_rest_sign_pnl"] == 10.0
     assert hot["closes_exit_euro_size_rest_sign_loss"] is False
-    hrest = "A exits € size rest sign win · +€10"
+    hrest = "A exits € size rest sign win · €+10"
     assert hot["closes_exit_euro_size_rest_sign_bit"] == hrest
     hclash = "A exits € size clash · lead loss · rest win"
     assert hot["closes_exit_euro_size_sign_clash"] == "clash"
     assert hot["closes_exit_euro_size_sign_clash_bit"] == hclash
     assert hot["closes_exit_euro_size_sign_clash_loss"] is True
     assert format_window_a_closes_exit_euro_size_sign_clash_bit(hot) == hclash
-    hnet = "A exits € size clash net loss · −€190"
+    hnet = "A exits € size clash net loss · €-190"
     assert hot["closes_exit_euro_size_sign_clash_net"] == "loss"
     assert hot["closes_exit_euro_size_sign_clash_net_pnl"] == -190.0
     assert hot["closes_exit_euro_size_sign_clash_net_loss"] is True
@@ -13591,7 +13591,7 @@ def test_window_a_exit_euro_size_speaks_fat_thin() -> None:
     assert rot_win["closes_exit_euro_size_sign_pnl"] == 80.0
     assert rot_win["closes_exit_euro_size_sign_loss"] is False
     assert rot_win["closes_exit_euro_size_sign_bit"] == (
-        "A exits € size sign win · rot · +€80"
+        "A exits € size sign win · rot · €+80"
     )
     assert rot_win["closes_exit_euro_size_rest_sign"] == "win"
     assert rot_win["closes_exit_euro_size_rest_sign_pnl"] == 20.0
@@ -13663,7 +13663,7 @@ def test_window_a_exit_euro_size_speaks_fat_thin() -> None:
     assert net_loss["closes_exit_euro_size_sign_clash_net_pnl"] == -50.0
     assert net_loss["closes_exit_euro_size_sign_clash_net_loss"] is True
     assert net_loss["closes_exit_euro_size_sign_clash_net_bit"] == (
-        "A exits € size clash net loss · −€50"
+        "A exits € size clash net loss · €-50"
     )
     assert net_loss["closes_exit_euro_size_sign_clash_keep"] == "thin"
     assert net_loss["closes_exit_euro_size_sign_clash_keep_ratio"] == 0.2
@@ -16162,16 +16162,16 @@ def test_window_a_exit_euro_size_speaks_fat_thin() -> None:
     assert sn in glance_thin_n["honesty_line"]
     assert sn in glance_thin_n["line"]
     assert "A exits € size rest n ok · 7 closes" in glance_thin_n["honesty_line"]
-    assert "A exits € size sign win · tp · +€100" in glance_thin_n["honesty_line"]
+    assert "A exits € size sign win · tp · €+100" in glance_thin_n["honesty_line"]
     assert (
-        "A exits € size rest sign loss · −€14" in glance_thin_n["honesty_line"]
+        "A exits € size rest sign loss · €-14" in glance_thin_n["honesty_line"]
     )
     assert (
         "A exits € size clash · lead win · rest loss"
         in glance_thin_n["honesty_line"]
     )
     assert (
-        "A exits € size clash net win · +€86" in glance_thin_n["honesty_line"]
+        "A exits € size clash net win · €+86" in glance_thin_n["honesty_line"]
     )
     assert (
         "A exits € size clash keep strong · 0.8×" in glance_thin_n["honesty_line"]

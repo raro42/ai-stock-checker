@@ -93,8 +93,8 @@ def test_book_learn_leftover_speaks_overview_hero_euro() -> None:
     """Learn leftover must speak Overview Realized ``€+2,200.03``.
 
     Overview Realized and last-exit already printed ``€+2,200.03`` /
-    ``€+340.25`` while Learn still stamped ``+€298.20``. Window A / SL stay
-    on the glance print ``−€156.93``.
+    ``€+340.25`` while Learn still stamped ``+€298.20``. Window A / SL now
+    speak that same Overview euro ``€-156.93`` / ``€-10.00``.
     """
     trades = [
         _buy("2026-07-26 10:00:00", "SPY", 100.0),
@@ -117,8 +117,11 @@ def test_book_learn_leftover_speaks_overview_hero_euro() -> None:
     )
     assert "leftover €-30.00" in loss["line"]
     assert "leftover −€30.00" not in loss["line"]
-    assert "SL −€10.00" in loss["line"]
+    assert "SL €-10.00" in loss["line"]
+    assert "SL −€10.00" not in loss["line"]
     assert "Window A" in loss["line"]
+    assert "Tagged stops 1 · €-10.00" in loss["lessons"]
+    assert "Tagged stops 1 · −€10.00" not in loss["lessons"]
 
 
 def test_book_learn_fees_and_window_a_warn() -> None:
@@ -143,7 +146,13 @@ def test_book_learn_fees_and_window_a_warn() -> None:
     assert s["untagged_n"] == 1
     assert s["tone"] == "warn"
     assert "Window A" in s["line"]
-    assert "SL" in s["line"]
+    assert "Window A €-" in s["line"]
+    assert "Window A −€" not in s["line"]
+    assert "Window A +€" not in s["line"]
+    assert "SL €-10.00" in s["line"]
+    assert "SL −€10.00" not in s["line"]
+    assert "Window A (promote off) net €-" in s["lessons"]
+    assert "Window A (promote off) net −€" not in s["lessons"]
     assert "new buy rule" in s["lessons"]
     g = build_book_learn_glance(trades, equity=10_020.0, initial=10_000.0)
     assert g["ready"] is True
