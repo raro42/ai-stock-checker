@@ -2365,6 +2365,79 @@ def test_desk_listed_fund_score_keeps_rec_one_decimal(
     assert "n/a score" in log.text
 
 
+def test_scan_log_listed_fund_fallback_chips_speak_risk_notes(
+    tmp_path: Path, monkeypatch
+):
+    """JSON stored SXR8 ``risk n/a`` while older scan-log fallback chips hid it."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    note = "risk n/a (stop ≥ entry)"
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "scan_time": "2026-12-21T08:12:00Z",
+        "crypto_leaders": [],
+        "stock_breakouts": [],
+        "listed_funds": [
+            {
+                "symbol": "SXR8.DE",
+                "theme": "us_equity",
+                "price": 742.7,
+                "pct_from_high": -1.6682113067655115,
+                "daily_change_pct": 0.6968924562069663,
+                "score": 28.4,
+                "risk_note": note,
+            },
+            {
+                "symbol": "VWCE.DE",
+                "theme": "world_equity",
+                "price": 170.36,
+                "pct_from_high": -2.07,
+                "daily_change_pct": None,
+                "score": 28.3,
+            },
+        ],
+        "recommendations": [],
+    }
+    report = (
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-21T08:12:00Z\n"
+        "TOP RECOMMENDATIONS (Ranked by Opportunity Score)\n"
+        "End of Report\n"
+    )
+    (arch / "opportunities_20261221_081200.json").write_text(
+        json.dumps(payload), encoding="utf-8"
+    )
+    (arch / "opportunities_20261221_081200.txt").write_text(
+        report, encoding="utf-8"
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    log = client.get("/desk/scan-log/2026-12-21")
+    assert log.status_code == 200
+    assert 'id="scan-log-funds-h"' in log.text
+    funds = log.text.split('id="scan-log-funds-h"', 1)[1]
+    assert note in funds
+    sxr8 = funds.split("SXR8.DE", 1)[1].split("VWCE.DE", 1)[0]
+    assert note in sxr8
+    vwce = funds.split("VWCE.DE", 1)[1]
+    assert note not in vwce
+    assert "score 28.4" in funds
+    headed = report.replace(
+        "End of Report\n",
+        "LISTED FUNDS (ETF / metal ETC)\nEnd of Report\n",
+    )
+    (arch / "opportunities_20261221_081200.txt").write_text(
+        headed, encoding="utf-8"
+    )
+    headed_log = client.get("/desk/scan-log/2026-12-21")
+    assert headed_log.status_code == 200
+    assert 'id="scan-log-funds-h"' not in headed_log.text
+
+
 def test_desk_stock_breakout_score_keeps_rec_one_decimal(
     tmp_path: Path, monkeypatch
 ):

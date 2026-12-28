@@ -2571,6 +2571,7 @@ def scan_day_listed_funds(json_path: Path) -> dict[str, Any]:
     doc, _meta = load_json_checked(json_path, {})
     if not isinstance(doc, dict):
         return empty
+    from stock_checker.atr_risk import heal_atr_risk_pct
     from stock_checker.listed_funds import (
         clean_opportunity_sleeves,
         listed_fund_theme_label,
@@ -2599,6 +2600,11 @@ def scan_day_listed_funds(json_path: Path) -> dict[str, Any]:
                         else row.get("change_24h")
                     ),
                     "score": _coerce_desk_score(row.get("score")),
+                    "risk_note": heal_atr_risk_pct(
+                        row.get("risk_note") or "",
+                        entry=row.get("price"),
+                        risk_pct=row.get("risk_pct"),
+                    ),
                 }
             )
     return {"listed_funds": rows, "listed_funds_present": present}
