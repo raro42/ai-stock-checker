@@ -43800,19 +43800,24 @@ def ret_vs_start_bit(
     Empty when both unreadable (template speaks ``n/a vs start``). Never
     invent calm ±€0 / ±0%. Percent keeps two decimals so a live ``+0.74%``
     cannot print ``+0.7%`` beside Workspace markdown. Euros keep cents so
-    equity ``€100,720.44`` cannot print vs-start ``€720``. Display only;
+    equity ``€100,720.44`` cannot print vs-start ``€720``. Positive euros
+    speak the Overview Unrealized / Realized print (``€+687.92``) so
+    unsigned ``€687.92`` cannot sit beside ``€+389.72``. Display only;
     not a gate.
     """
     if holdings_unrealized_move_bit({"unrealized": eur, "unrealized_pct": pct}) == "n/a":
         return ""
-    from stock_checker.risk_halts import format_signed_euro_ascii, format_vs_start_pct
+    from stock_checker.risk_halts import (
+        format_plus_signed_euro_ascii,
+        format_vs_start_pct,
+    )
 
     e = _fill_signed(eur)
     p = _coerce_desk_signed_pct(pct)
     if e is not None and p is not None:
-        return f"{format_signed_euro_ascii(e)} · {format_vs_start_pct(p)} vs start"
+        return f"{format_plus_signed_euro_ascii(e)} · {format_vs_start_pct(p)} vs start"
     if e is not None:
-        return f"{format_signed_euro_ascii(e)} vs start"
+        return f"{format_plus_signed_euro_ascii(e)} vs start"
     if p is not None:
         return f"{format_vs_start_pct(p)} vs start"
     return ""

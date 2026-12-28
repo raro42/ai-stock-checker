@@ -746,14 +746,31 @@ def format_unsigned_euro(amount: float) -> str:
 
 
 def format_signed_euro_ascii(amount: float) -> str:
-    """Signed Overview vs-start euros — ``€-48,500.12`` keeps the ASCII minus.
+    """Signed lot / halt euros — ``€-48,500.12`` keeps the ASCII minus.
 
-    Whole euros stay compact (``€-48,500``). Leftover cents cannot round
-    ``720.44`` to ``€720`` beside equity ``€100,720.44``.
+    Positive lots stay unsigned (``€220.56``). Whole euros stay compact
+    (``€-48,500``). Leftover cents cannot round ``720.44`` to ``€720``.
     """
     unsigned = format_unsigned_euro(amount)
     if float(amount) < 0.0:
         return "€-" + unsigned[1:]
+    return unsigned
+
+
+def format_plus_signed_euro_ascii(amount: float) -> str:
+    """Overview book P&L euros — ``€+687.92`` / ``€-48,500.12``.
+
+    Unrealized and Realized already speak ``€+389.72`` / ``€+2,200.03``.
+    Unsigned vs-start ``€687.92`` hid that print beside them. Lot chips
+    stay on ``format_signed_euro_ascii``. Whole euros stay compact
+    (``€+10,000``). Exact zero stays unsigned.
+    """
+    unsigned = format_unsigned_euro(amount)
+    value = float(amount)
+    if value < 0.0:
+        return "€-" + unsigned[1:]
+    if value > 0.0:
+        return "€+" + unsigned[1:]
     return unsigned
 
 
