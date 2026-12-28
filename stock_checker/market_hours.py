@@ -276,17 +276,19 @@ def honest_scan_report_body(
     heading does not hide whether Xetra was open. A missing clock does not
     invent today's session over an existing stamp. Leftover ``$`` scan
     lasts rewrite to ``€`` so Workspace/scan-log cannot dollar-stamp a
-    book the desk already marks in euros.     Unsigned scan-table 24h /
-    from-high prints rewrite to the rec-note sign.     Ungrouped stop
+    book the desk already marks in euros. Unsigned scan-table 24h /
+    from-high prints rewrite to the rec-note sign. Ungrouped stop
     euros rewrite to scan-last thousands so ``€47277.76`` cannot sit
     beside ``€49,845.79``. Stop risk rewrites from the line last and
-    stop euro so ``−2.0%`` cannot sit beside stored ``2.033``. Crypto
-    volatility rewrites from stored leader JSON so ``3.3%`` cannot sit
-    beside ``+1.84% 24h``.
+    stop euro so ``-2.0%`` cannot sit beside stored ``2.033``. Stop
+    risk speaks the from-high ASCII minus. Crypto volatility rewrites
+    from stored leader JSON so ``3.3%`` cannot sit beside ``+1.84% 24h``.
     """
     if isinstance(body, bool) or body is None:
         return ""
     from stock_checker.atr_risk import (
+        ascii_scan_doc_stop_signs,
+        ascii_stop_risk_sign,
         heal_atr_stop_thousands,
         heal_scan_report_atr_risk_pct,
     )
@@ -299,30 +301,33 @@ def honest_scan_report_body(
         heal_scan_report_sleeve_table_risk,
     )
 
-    text = heal_scan_report_listed_fund_risk(
-        heal_scan_report_crypto_atr(
-            heal_scan_report_breakout_score(
-                heal_scan_report_breakout_24h(
-                    heal_scan_report_crypto_vol(
-                        heal_scan_report_atr_risk_pct(
-                            heal_atr_stop_thousands(
+    scan_doc = ascii_scan_doc_stop_signs(scan_doc)
+    text = heal_scan_report_atr_risk_pct(
+        heal_atr_stop_thousands(
+            heal_scan_report_listed_fund_risk(
+                heal_scan_report_crypto_atr(
+                    heal_scan_report_breakout_score(
+                        heal_scan_report_breakout_24h(
+                            heal_scan_report_crypto_vol(
                                 heal_scan_report_sleeve_table_risk(
                                     heal_scan_report_signed_table_pcts(
-                                        stamp_paper_scan_eur(body)
+                                        stamp_paper_scan_eur(
+                                            ascii_stop_risk_sign(str(body))
+                                        )
                                     ),
                                     scan_doc,
-                                )
-                            )
+                                ),
+                                scan_doc,
+                            ),
+                            scan_doc,
                         ),
                         scan_doc,
                     ),
                     scan_doc,
                 ),
                 scan_doc,
-            ),
-            scan_doc,
-        ),
-        scan_doc,
+            )
+        )
     )
     when = resolve_scan_report_clock(scan_time, text)
     heading = PAPER_SCAN_REPORT_HEADING

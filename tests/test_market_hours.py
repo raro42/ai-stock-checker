@@ -331,7 +331,8 @@ def test_honest_scan_report_speaks_breakout_score_from_json():
 
 def test_honest_scan_report_speaks_crypto_atr_from_json():
     """Archived ETH rec why hid the Ideas chip stop beside stored JSON."""
-    stop = "stop atr €1,474.99 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
+    archived = "stop atr €1,474.99 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
+    stop = "stop atr €1,474.99 (-6.52%) · tgt +20% · R:R 3.1 (ok)"
     old = (
         "PAPER SCAN OPPORTUNITY LIST\n"
         "Generated: 2026-12-27T22:39:56Z\n"
@@ -358,7 +359,7 @@ def test_honest_scan_report_speaks_crypto_atr_from_json():
             "crypto_leaders": [
                 {
                     "symbol": "ETH-USD",
-                    "risk_note": stop,
+                    "risk_note": archived,
                     "volatility": 3.2592602047328474,
                 }
             ],
@@ -415,15 +416,17 @@ def test_honest_scan_report_speaks_listed_fund_risk_from_json():
 
 def test_honest_scan_report_speaks_sleeve_table_risk_from_json():
     """Archived scan tables hid rec/chip stops beside stored JSON."""
-    stop = "stop atr €1,474.99 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
-    swing = "stop swing €128.73 (−3.38%) · tgt +20% · R:R 5.9 (ok)"
+    archived_stop = "stop atr €1,474.99 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
+    archived_swing = "stop swing €128.73 (−3.38%) · tgt +20% · R:R 5.9 (ok)"
+    stop = "stop atr €1,474.99 (-6.52%) · tgt +20% · R:R 3.1 (ok)"
+    swing = "stop swing €128.73 (-3.38%) · tgt +20% · R:R 5.9 (ok)"
     fund = "risk n/a (stop ≥ entry)"
     old = (
         "PAPER SCAN OPPORTUNITY LIST\n"
         "Generated: 2026-12-28T06:11:05Z\n"
         "TOP RECOMMENDATIONS (Ranked by Opportunity Score)\n"
         "1      ETH-USD      crypto     momentum         12.1  €  1,577.84  "
-        "+0.42% 24h momentum, 3.26% volatility · " + stop + "\n"
+        "+0.42% 24h momentum, 3.26% volatility · " + archived_stop + "\n"
         "TOP CRYPTO MOMENTUM LEADERS\n"
         "Symbol       Price           24h%       Volatility   Score\n"
         "ETH-USD      €    1,577.84    +0.42%       3.26%     12.1\n"
@@ -439,13 +442,13 @@ def test_honest_scan_report_speaks_sleeve_table_risk_from_json():
         old,
         scan_doc={
             "crypto_leaders": [
-                {"symbol": "ETH-USD", "score": 12.1, "risk_note": stop}
+                {"symbol": "ETH-USD", "score": 12.1, "risk_note": archived_stop}
             ],
             "stock_breakouts": [
                 {
                     "symbol": "CSCO",
                     "score": 39.447637530790466,
-                    "risk_note": swing,
+                    "risk_note": archived_swing,
                 }
             ],
             "listed_funds": [
@@ -466,13 +469,13 @@ def test_honest_scan_report_speaks_sleeve_table_risk_from_json():
         live,
         scan_doc={
             "crypto_leaders": [
-                {"symbol": "ETH-USD", "score": 12.1, "risk_note": stop}
+                {"symbol": "ETH-USD", "score": 12.1, "risk_note": archived_stop}
             ],
             "stock_breakouts": [
                 {
                     "symbol": "CSCO",
                     "score": 39.447637530790466,
-                    "risk_note": swing,
+                    "risk_note": archived_swing,
                 }
             ],
             "listed_funds": [
@@ -500,9 +503,11 @@ def test_honest_scan_report_groups_ungrouped_stop_euros():
     leftover = got.replace("€47,277.76", "")
     assert "€47277.76" not in leftover
     assert "stop atr €469.40" in got
-    assert "−2.74%" in got
+    assert "(-2.74%)" in got
+    assert "−2.74%" not in got
     assert "−2.7%" not in got
-    assert "−5.15%" in got
+    assert "(-5.15%)" in got
+    assert "−5.15%" not in got
     assert "−5.2%" not in got
 
 

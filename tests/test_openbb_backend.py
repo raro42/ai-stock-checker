@@ -1901,7 +1901,8 @@ def test_desk_crypto_rec_why_speaks_leader_atr_stop(
     monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
     monkeypatch.setenv("DESK_LIVE_MARKS", "0")
     monkeypatch.setattr(backend, "API_KEY", "")
-    stop = "stop atr €1,474.99 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
+    archived = "stop atr €1,474.99 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
+    stop = "stop atr €1,474.99 (-6.52%) · tgt +20% · R:R 3.1 (ok)"
     arch = tmp_path / "archive"
     arch.mkdir(parents=True, exist_ok=True)
     (arch / "opportunities_latest.json").write_text(
@@ -1915,7 +1916,7 @@ def test_desk_crypto_rec_why_speaks_leader_atr_stop(
                         "change_24h": 0.4238852327549902,
                         "volatility": 3.2592602047328474,
                         "score": 12.1,
-                        "risk_note": stop,
+                        "risk_note": archived,
                         "risk_rr": 3.1,
                         "risk_rr_ok": True,
                     }
@@ -1968,8 +1969,10 @@ def test_overview_scan_pulse_chips_speak_ideas_risk_notes(
     monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
     monkeypatch.setenv("DESK_LIVE_MARKS", "0")
     monkeypatch.setattr(backend, "API_KEY", "")
-    crypto_stop = "stop atr €1,471.65 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
-    breakout_stop = "stop swing €33.47 (−3.18%) · tgt +20% · R:R 6.3 (ok)"
+    crypto_archived = "stop atr €1,471.65 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
+    breakout_archived = "stop swing €33.47 (−3.18%) · tgt +20% · R:R 6.3 (ok)"
+    crypto_stop = "stop atr €1,471.65 (-6.52%) · tgt +20% · R:R 3.1 (ok)"
+    breakout_stop = "stop swing €33.47 (-3.18%) · tgt +20% · R:R 6.3 (ok)"
     fund_note = "risk n/a (stop ≥ entry)"
     arch = tmp_path / "archive"
     arch.mkdir(parents=True, exist_ok=True)
@@ -1984,7 +1987,7 @@ def test_overview_scan_pulse_chips_speak_ideas_risk_notes(
                         "change_24h": -0.3153395599176836,
                         "volatility": 3.2592602047328474,
                         "score": 11.3,
-                        "risk_note": crypto_stop,
+                        "risk_note": crypto_archived,
                         "risk_pct": 6.518576864197367,
                     }
                 ],
@@ -1996,7 +1999,7 @@ def test_overview_scan_pulse_chips_speak_ideas_risk_notes(
                         "pct_from_high": -1.2567837760639753,
                         "daily_change_pct": 0.7284382284382284,
                         "strength": "MODERATE",
-                        "risk_note": breakout_stop,
+                        "risk_note": breakout_archived,
                         "risk_pct": 3.18194966734163,
                     }
                 ],
@@ -2673,8 +2676,10 @@ def test_desk_crypto_stop_notes_keep_scan_last_thousands(
         leftover = html.replace("€1,518.02", "").replace("€47,277.76", "")
         assert "€1518.02" not in leftover
         assert "€47277.76" not in leftover
-        assert "−4.80%" in html
-        assert "−5.15%" in html
+        assert "(-4.80%)" in html
+        assert "(-5.15%)" in html
+        assert "−4.80%" not in html
+        assert "−5.15%" not in html
         assert "−4.8%" not in html
         assert "−5.2%" not in html
 
@@ -3478,7 +3483,8 @@ def test_desk_snapshot_rich(tmp_path: Path):
     assert sb["stock_batch_priced_bit"] == ""
     assert sb["crypto_scan_n"] == 3
     assert "crypto 3" in sb["sleeve_coverage_bit"]
-    assert "−4.76%" in str(snap["stock_breakouts"][0]["risk_note"])
+    assert "(-4.76%)" in str(snap["stock_breakouts"][0]["risk_note"])
+    assert "−4.76%" not in str(snap["stock_breakouts"][0]["risk_note"])
     assert "−4.8%" not in str(snap["stock_breakouts"][0]["risk_note"])
     assert snap["scan_breadth_history"]
     assert snap["scan_breadth_history"][-1]["crypto_up"] == 1

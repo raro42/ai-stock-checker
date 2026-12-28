@@ -3,6 +3,8 @@
 import pytest
 
 from stock_checker.atr_risk import (
+    ascii_scan_doc_stop_signs,
+    ascii_stop_risk_sign,
     atr_vol_coverage,
     average_true_range,
     format_atr_risk_pct,
@@ -99,7 +101,8 @@ def test_risk_reward_uses_reported_cent_stop():
     assert note["stop"] == 4.96
     assert note["risk_pct"] == pytest.approx(0.8, rel=1e-9)
     assert "€4.96" in str(note["summary"])
-    assert "−0.80%" in str(note["summary"])
+    assert "(-0.80%)" in str(note["summary"])
+    assert "−0.80%" not in str(note["summary"])
     assert "−0.8%" not in str(note["summary"])
 
 
@@ -121,7 +124,8 @@ def test_risk_reward_stop_pct_keeps_from_high_two_decimals():
     note = risk_reward_note(entry=136.27, atr=1.385, atr_mult=2.0)
     assert note["stop"] == 133.50
     assert note["risk_pct"] == pytest.approx(2.0327291406766053, rel=1e-9)
-    assert "−2.03%" in str(note["summary"])
+    assert "(-2.03%)" in str(note["summary"])
+    assert "−2.03%" not in str(note["summary"])
     assert "−2.0%" not in str(note["summary"])
 
 
@@ -136,15 +140,24 @@ def test_format_atr_risk_pct_refuses_bool_and_keeps_tiny():
 def test_heal_atr_risk_pct_rewrites_archived_one_decimal():
     archived = "STRONG breakout, -0.27% from 52w high · stop atr €133.50 (−2.0%)"
     got = heal_atr_risk_pct(archived, entry=136.27, risk_pct=2.0327291406766053)
-    assert "−2.03%" in got
+    assert "(-2.03%)" in got
+    assert "−2.03%" not in got
     assert "−2.0%" not in got
     assert heal_atr_risk_pct(got, entry=136.27, risk_pct=2.0327291406766053) == got
     recomputed = heal_atr_risk_pct(
         "stop atr €1,504.27 (−6.5%) · tgt +20% · R:R 3.1 (ok)",
         entry=1609.16,
     )
-    assert "−6.52%" in recomputed
+    assert "(-6.52%)" in recomputed
+    assert "−6.52%" not in recomputed
     assert "−6.5%" not in recomputed
+    already = heal_atr_risk_pct(
+        "stop atr €133.50 (−2.03%) · tgt +20% · R:R 3.1 (ok)",
+        entry=136.27,
+        risk_pct=2.0327291406766053,
+    )
+    assert "(-2.03%)" in already
+    assert "−2.03%" not in already
     assert heal_atr_risk_pct("risk n/a (stop ≥ entry)") == "risk n/a (stop ≥ entry)"
 
 
@@ -154,8 +167,35 @@ def test_heal_scan_report_atr_risk_pct_from_line_last():
         "STRONG breakout, -0.27% from 52w high · stop atr €133.50 (−2.0%)\n"
     )
     got = heal_scan_report_atr_risk_pct(old)
-    assert "−2.03%" in got
+    assert "(-2.03%)" in got
+    assert "−2.03%" not in got
     assert "−2.0%" not in got
+
+
+def test_ascii_stop_risk_sign_matches_from_high():
+    """Live from-high ``-4.12%`` cannot sit beside stop ``−2.95%``."""
+    archived = "MMM · -4.12% from high · stop atr €183.22 (−2.95%)"
+    got = ascii_stop_risk_sign(archived)
+    assert "(-2.95%)" in got
+    assert "−2.95%" not in got
+    assert ascii_stop_risk_sign(got) == got
+    assert ascii_stop_risk_sign("risk n/a (stop ≥ entry)") == (
+        "risk n/a (stop ≥ entry)"
+    )
+    doc = ascii_scan_doc_stop_signs(
+        {
+            "recommendations": [
+                {
+                    "symbol": "ETH-USD",
+                    "reasoning": "stop atr €1,474.99 (−6.52%)",
+                    "risk_note": "stop atr €1,474.99 (−6.52%)",
+                }
+            ]
+        }
+    )
+    rec = doc["recommendations"][0]
+    assert rec["reasoning"] == "stop atr €1,474.99 (-6.52%)"
+    assert rec["risk_note"] == "stop atr €1,474.99 (-6.52%)"
 
 
 def test_heal_atr_stop_thousands_rewrites_archived_ungrouped_euros():

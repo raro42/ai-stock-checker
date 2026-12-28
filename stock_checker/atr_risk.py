@@ -45,11 +45,54 @@ def heal_atr_stop_thousands(text: object) -> str:
 
 
 # Archived notes stamped ``−2.0%`` beside stored DIS ``2.033`` and from-high ``-0.27%``.
+# Rec from-high / 24h already speak ASCII ``-``; stop risk must use that same sign.
 _STOP_EURO = re.compile(r"stop (?:atr|swing) €([\d,]+\.\d{2})")
 _STOP_RISK_PCT = re.compile(
     r"(stop (?:atr|swing) €[\d,]+\.\d{2} \()([−-])(\d+(?:\.\d+)?)(%)"
 )
+_STOP_RISK_UNICODE = re.compile(
+    r"(stop (?:atr|swing)(?: €[\d,]+(?:\.\d+)?)? \()−"
+)
 _LINE_EURO = re.compile(r"€\s*([\d,]+\.\d+)")
+
+
+def ascii_stop_risk_sign(text: object) -> str:
+    """Rewrite stop-risk unicode minus to the rec from-high ASCII sign."""
+    if not isinstance(text, str) or not text:
+        return text if isinstance(text, str) else ""
+    return _STOP_RISK_UNICODE.sub(r"\1-", text)
+
+
+def ascii_scan_doc_stop_signs(doc: object) -> object:
+    """Copy a scan JSON twin with stop-risk signs matching rec from-high.
+
+    Display joiners match archived why against JSON ``reasoning``. A
+    unicode ``−6.52%`` on disk cannot miss an ASCII ``-6.52%`` line.
+    """
+    if not isinstance(doc, Mapping):
+        return doc
+    out = dict(doc)
+    for key in (
+        "recommendations",
+        "crypto_leaders",
+        "stock_breakouts",
+        "listed_funds",
+    ):
+        rows = out.get(key)
+        if not isinstance(rows, list):
+            continue
+        rewritten: list[Any] = []
+        for row in rows:
+            if not isinstance(row, Mapping):
+                rewritten.append(row)
+                continue
+            item = dict(row)
+            for field in ("reasoning", "risk_note"):
+                if field in item:
+                    item[field] = ascii_stop_risk_sign(item.get(field))
+            rewritten.append(item)
+        out[key] = rewritten
+    return out
 
 
 def format_atr_risk_pct(value: object) -> Optional[str]:
@@ -92,10 +135,11 @@ def heal_atr_risk_pct(
 ) -> str:
     """Rewrite archived one-decimal stop risk from stored JSON or scan lasts.
 
-    Rec from-high already kept two decimals while the same line still
-    printed ``−2.0%`` beside stored DIS ``2.033``. Display only — disk
-    archives stay as written. Prefer stored ``risk_pct``; else recompute
-    from the scan last and the reported stop euro.
+    Rec from-high already kept two decimals and ASCII ``-0.27%`` while
+    the same line still printed unicode ``−2.0%`` beside stored DIS
+    ``2.033``. Display only — disk archives stay as written. Prefer
+    stored ``risk_pct``; else recompute from the scan last and the
+    reported stop euro. Stop risk speaks the from-high ASCII minus.
     """
     grouped = heal_atr_stop_thousands(text)
     if not grouped or "stop " not in grouped:
@@ -109,13 +153,13 @@ def heal_atr_risk_pct(
         pct = risk_pct_from_entry_stop(entry, stop)
     fmt = format_atr_risk_pct(pct)
     if fmt is None:
-        return grouped
+        return ascii_stop_risk_sign(grouped)
     body = fmt[:-1]
 
     def _rewrite(match: re.Match[str]) -> str:
-        return f"{match.group(1)}{match.group(2)}{body}{match.group(4)}"
+        return f"{match.group(1)}-{body}{match.group(4)}"
 
-    return _STOP_RISK_PCT.sub(_rewrite, grouped, count=1)
+    return ascii_stop_risk_sign(_STOP_RISK_PCT.sub(_rewrite, grouped, count=1))
 
 
 def heal_scan_report_atr_risk_pct(body: object) -> str:
@@ -245,7 +289,7 @@ def risk_reward_note(
     stop_euro = format_atr_stop_euro(reported)
     risk_fmt = format_atr_risk_pct(risk_pct * 100.0) or "0.00%"
     out["summary"] = (
-        f"stop {stop_type} {stop_euro} (−{risk_fmt}) · "
+        f"stop {stop_type} {stop_euro} (-{risk_fmt}) · "
         f"tgt +{target_pct*100:.0f}% · R:R {rr:.1f} ({flag})"
         if rr is not None
         else f"stop {stop_type} {stop_euro}"

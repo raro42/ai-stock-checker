@@ -2704,11 +2704,13 @@ def _opportunity_markdown_row(
     score_s = f"{score:g}" if score is not None else "n/a"
     px = _rec_display_price(row, sleeve_prices or {})
     price_s = f"€{_format_px(px)}" if px is not None else "n/a"
+    from stock_checker.atr_risk import heal_atr_risk_pct
     from stock_checker.market_scanner import heal_rec_reasoning
 
     return (
         f"- **{row.get('symbol')}** ({row.get('asset_class')}) "
-        f"score={score_s} · {price_s} — {heal_rec_reasoning(row)}"
+        f"score={score_s} · {price_s} — "
+        f"{heal_atr_risk_pct(heal_rec_reasoning(row), entry=row.get('price'), risk_pct=row.get('risk_pct'))}"
     )
 
 

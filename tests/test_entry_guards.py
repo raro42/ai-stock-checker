@@ -119,6 +119,7 @@ def test_scan_risk_and_size_refuse_bool_stop() -> None:
 
 def test_parse_risk_pct_from_note() -> None:
     assert parse_risk_pct_from_note("stop swing (−5.1%) · tgt +20%") == 5.1
+    assert parse_risk_pct_from_note("stop swing (-5.1%) · tgt +20%") == 5.1
 
 
 def test_scan_entry_guards_caci_like_blocked() -> None:
