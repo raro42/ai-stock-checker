@@ -136,7 +136,9 @@ def sell_note_from_exit(
     if reason == "tp" and pct is not None and thr is not None:
         note = f"Profit target {pct:+.1f}% (thr +{thr:g}%)"
     elif reason == "sl" and pct is not None and thr is not None:
-        note = f"Stop loss {pct:+.1f}% (thr −{thr:g}%)"
+        # ``pct:+.1f`` already prints ASCII ``-10.4%``; keep the threshold on
+        # that same fill sign so Book cannot sit ``-10.4%`` beside ``thr −10%``.
+        note = f"Stop loss {pct:+.1f}% (thr -{thr:g}%)"
     elif reason == "rotation":
         note = detail or "Scan rotation (winner past hurdle)"
     elif reason == "trim":
@@ -152,3 +154,14 @@ def sell_note_from_exit(
     if note.strip():
         ctx["note"] = _clip(note)
     return ctx
+
+
+def ascii_stop_thr_note(note: object) -> object:
+    """Rewrite archived SL ``thr −N%`` to the fill ASCII minus.
+
+    Display only. Older ledger rows stay on disk; Book fills and closed
+    rounds speak ``thr -10%`` beside ``Stop loss -10.4%``.
+    """
+    if not isinstance(note, str) or not note:
+        return note
+    return note.replace("(thr −", "(thr -")

@@ -150,6 +150,10 @@ def test_book_matrix_honesty_details() -> None:
         assert needle in body, f"{needle} should be inside details"
         assert needle not in above, f"{needle} must not stay above fold"
     assert "Screener &amp; AI marks" in body
+    assert "near (≥-5%, breakout band)" in text
+    assert "≥−5%" not in text
+    assert "cold (≤-4%)" in text
+    assert "≤−4%" not in text
     # Static full inventory hid thin subsets — meta chip speaks ready only.
     assert (
         "Session · Hours · Rebuy · Gap · Post-SL · Post-TP · Post-rot · "

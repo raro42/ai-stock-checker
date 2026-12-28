@@ -16,7 +16,7 @@ from typing import Any, Deque, Mapping, Optional
 
 from .portfolio import fill_price_ok, long_only_quantity_ok
 from .technical_indicators import coerce_nonneg_int
-from .trade_context import EXIT_REASON_MAX, _clip_field
+from .trade_context import EXIT_REASON_MAX, _clip_field, ascii_stop_thr_note
 
 QTY_EPS = 1e-9
 DEFAULT_LIMIT = 12
@@ -200,7 +200,7 @@ def closed_rounds(
         exit_reason = _clip_exit_reason(
             raw.get("exit_reason") or "", reason_ceil
         )
-        sell_note = str(raw.get("note") or "")
+        sell_note = str(ascii_stop_thr_note(raw.get("note") or "") or "")
         remaining = qty
 
         while remaining > QTY_EPS and opens[sym]:

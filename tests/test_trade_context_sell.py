@@ -1,4 +1,4 @@
-from stock_checker.trade_context import sell_note_from_exit
+from stock_checker.trade_context import ascii_stop_thr_note, sell_note_from_exit
 
 
 def test_sell_note_refuses_bool_profit_pct() -> None:
@@ -19,8 +19,8 @@ def test_sell_note_stop_loss() -> None:
         exit_reason="sl", profit_pct=-6.1, threshold=5.0
     )
     assert ctx["exit_reason"] == "sl"
-    assert "Stop loss" in ctx["note"]
-    assert "−5" in ctx["note"] or "-5" in ctx["note"]
+    assert ctx["note"] == "Stop loss -6.1% (thr -5%)"
+    assert "−" not in ctx["note"]
 
 
 def test_sell_note_trim_detail() -> None:
@@ -30,3 +30,16 @@ def test_sell_note_trim_detail() -> None:
         detail="trim overweight (worst mark -3.00%)",
     )
     assert "trim overweight" in ctx["note"]
+
+
+def test_ascii_stop_thr_note_rewrites_archived_unicode() -> None:
+    """Fill already printed ASCII ``-10.4%``; archived ``thr −10%`` must match."""
+    assert (
+        ascii_stop_thr_note("Stop loss -10.4% (thr −10%)")
+        == "Stop loss -10.4% (thr -10%)"
+    )
+    assert ascii_stop_thr_note("Stop loss -6.1% (thr -5%)") == (
+        "Stop loss -6.1% (thr -5%)"
+    )
+    assert ascii_stop_thr_note(None) is None
+    assert ascii_stop_thr_note("") == ""

@@ -29,6 +29,23 @@ def test_serialize_trade_row_includes_exit_reason() -> None:
     )
     assert row["exit_reason"] == "sl"
     assert row["note"] == "Stop loss -6.1%"
+    archived = _serialize_trade_row(
+        {
+            "timestamp": "t",
+            "type": "SELL",
+            "symbol": "CACI",
+            "quantity": 1,
+            "price": 100,
+            "commission": 1,
+            "exit_reason": "sl",
+            "note": "Stop loss -10.4% (thr −10%)",
+            "profit_loss": -10.4,
+            "profit_loss_pct": -10.4,
+        },
+        {},
+    )
+    assert archived["note"] == "Stop loss -10.4% (thr -10%)"
+    assert "−" not in archived["note"]
     assert row["fill_ok"] is True
     assert row["quantity"] == 1.0
     assert row["price"] == 100.0

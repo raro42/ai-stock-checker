@@ -476,6 +476,13 @@ def _coerce_positive_hours(value: object, *, default: float) -> float:
     return h if h > 0.0 else float(default)
 
 
+def _desk_fill_note(note: object) -> object:
+    """Book fill notes speak the fill ASCII minus on archived SL thresholds."""
+    from stock_checker.trade_context import ascii_stop_thr_note
+
+    return ascii_stop_thr_note(note)
+
+
 def _serialize_trade_row(t: dict, names: dict[str, str]) -> dict[str, Any]:
     """Desk fill row — parity with Charts equity-curve refuse (tradermonty #700/#655).
 
@@ -504,7 +511,7 @@ def _serialize_trade_row(t: dict, names: dict[str, str]) -> dict[str, Any]:
         "profit_loss": _fill_signed(t.get("profit_loss")),
         "profit_loss_pct": _fill_signed(t.get("profit_loss_pct")),
         "strategy": t.get("strategy"),
-        "note": t.get("note"),
+        "note": _desk_fill_note(t.get("note")),
         "score": _coerce_desk_score(t.get("score")),
         "confidence": t.get("confidence"),
         "source": t.get("source"),

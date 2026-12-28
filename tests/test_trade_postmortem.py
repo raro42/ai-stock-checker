@@ -51,6 +51,32 @@ def test_closed_rounds_pairs_buy_then_sell() -> None:
     assert r["profit_loss_pct"] == 8.0
 
 
+def test_closed_rounds_rewrite_archived_stop_thr_unicode() -> None:
+    """Closed-round Out notes speak the fill ASCII minus on archived SL thr."""
+    trades = [
+        {
+            "type": "BUY",
+            "symbol": "AAPL",
+            "quantity": 1,
+            "price": 100,
+            "timestamp": "2026-09-01T10:00:00+00:00",
+        },
+        {
+            "type": "SELL",
+            "symbol": "AAPL",
+            "quantity": 1,
+            "price": 89.6,
+            "timestamp": "2026-09-02T10:00:00+00:00",
+            "exit_reason": "sl",
+            "note": "Stop loss -10.4% (thr −10%)",
+        },
+    ]
+    rounds = closed_rounds(trades)
+    assert len(rounds) == 1
+    assert rounds[0]["exit_note"] == "Stop loss -10.4% (thr -10%)"
+    assert "−" not in rounds[0]["exit_note"]
+
+
 def test_closed_rounds_fifo_partial_and_newest_first() -> None:
     trades = [
         {

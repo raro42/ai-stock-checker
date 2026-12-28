@@ -1475,7 +1475,7 @@ class IntelligentTrader:
                         self._arm_post_stop_cooldown()
                         print(
                             f"   🛑 {symbol}: Stop loss triggered ({profit_pct:.2f}% "
-                            f"/ thr −{sl_thr:g}%) - SOLD €{result['transaction']['profit_loss']:+,.2f}"
+                            f"/ thr -{sl_thr:g}%) - SOLD €{result['transaction']['profit_loss']:+,.2f}"
                         )
                         print(
                             f"   ⏸️  Post-SL buy cooldown "
