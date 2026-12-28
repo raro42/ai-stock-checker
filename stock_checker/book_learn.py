@@ -18,11 +18,15 @@ from stock_checker.promote_ab import (
     WINDOW_A_START_UTC,
     summarize_window_trades,
 )
-from stock_checker.risk_halts import format_pp, format_vs_start_pct
+from stock_checker.risk_halts import (
+    format_plus_signed_euro_ascii,
+    format_pp,
+    format_vs_start_pct,
+)
 from stock_checker.technical_indicators import _finite_signed
 from stock_checker.trade_postmortem import closed_rounds
 
-LEARN_LINE_CHARS = 120
+LEARN_LINE_CHARS = 140
 LAYA_LESSON_CHARS = 220
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 _TAGGED_EXITS = frozenset({"tp", "sl", "rotation", "trim"})
@@ -62,6 +66,31 @@ def _pct_vs_start(equity: object, initial: object) -> float | None:
     if eq is None or start is None or start <= 0:
         return None
     return (eq - start) / start * 100.0
+
+
+def _eur_vs_start(equity: object, initial: object) -> float | None:
+    eq = _finite_money(equity)
+    start = _finite_money(initial)
+    if eq is None or start is None or start <= 0:
+        return None
+    return eq - start
+
+
+def _vs_start_bit(equity: object, initial: object) -> str:
+    """Learn vs-start — Overview hero euro when both readable.
+
+    Overview already prints ``€+716.68 · +0.72% vs start`` while Learn
+    still stamped percent-only ``+0.72% vs start``. Cost-only / bool
+    equity stays ``vs start n/a``.
+    """
+    ret_pct = _pct_vs_start(equity, initial)
+    if ret_pct is None:
+        return "vs start n/a"
+    ret_eur = _eur_vs_start(equity, initial)
+    pct = format_vs_start_pct(ret_pct)
+    if ret_eur is None:
+        return f"{pct} vs start"
+    return f"{format_plus_signed_euro_ascii(ret_eur)} · {pct} vs start"
 
 
 def _trade_list(trades: Iterable[Mapping[str, Any]] | None) -> list[dict[str, Any]]:
@@ -211,6 +240,7 @@ def build_book_learn_summary(
         "window_a_net": None,
         "window_a_fees": None,
         "ret_pct": None,
+        "ret_eur": None,
         "equity": _finite_money(equity),
         "initial": _finite_money(initial),
         "cash": _finite_money(cash),
@@ -248,16 +278,13 @@ def build_book_learn_summary(
     realized = float(full["realized_pnl"])
     window_a_net = float(window_a["net_after_all_fees"]) if window_a["trades"] else None
     ret_pct = _pct_vs_start(equity, initial)
+    ret_eur = _eur_vs_start(equity, initial)
     cash_pct = _cash_share_pct(cash, equity)
     fund_n, fund_pnl = _open_fund_marks(holdings)
     sl = buckets["tagged"]["sl"]
     tp = buckets["tagged"]["tp"]
 
-    parts: list[str] = []
-    if ret_pct is None:
-        parts.append("vs start n/a")
-    else:
-        parts.append(f"{format_vs_start_pct(ret_pct)} vs start")
+    parts: list[str] = [_vs_start_bit(equity, initial)]
     parts.append(f"leftover {_eur(leftover, signed=True)}")
     parts.append(f"fees {_eur(fees)}")
     if window_a_net is None:
@@ -281,8 +308,9 @@ def build_book_learn_summary(
         )
     ]
     if ret_pct is not None:
+        marked = _vs_start_bit(equity, initial)
         lessons.append(
-            f"Marked book is {format_vs_start_pct(ret_pct)} vs start after fees and open marks."
+            f"Marked book is {marked} after fees and open marks."
         )
     first_day = _first_trade_day(rows)
     if first_day:
@@ -365,6 +393,7 @@ def build_book_learn_summary(
         "window_a_net": window_a_net,
         "window_a_fees": float(window_a["fees"]) if window_a["trades"] else None,
         "ret_pct": ret_pct,
+        "ret_eur": ret_eur,
         "equity": _finite_money(equity),
         "initial": _finite_money(initial),
         "cash": _finite_money(cash),
@@ -501,6 +530,7 @@ def build_book_learn_glance(
         "leftover": summary["leftover"] if summary["ready"] else None,
         "window_a_net": summary["window_a_net"],
         "ret_pct": summary["ret_pct"],
+        "ret_eur": summary["ret_eur"],
         "fees": summary["fees"] if summary["ready"] else None,
         "untagged_n": summary["untagged_n"],
         "sl_n": summary["sl_n"],

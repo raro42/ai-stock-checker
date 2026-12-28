@@ -64,9 +64,9 @@ def test_book_learn_bool_equity_does_not_invent_vs_start() -> None:
     s = build_book_learn_summary(trades, equity=True, initial=10_000.0)
     assert s["ready"] is True
     assert s["ret_pct"] is None
+    assert s["ret_eur"] is None
     assert "vs start n/a" in s["line"]
     assert "+0.0%" not in s["line"]
-    assert s["ret_pct"] is None
     assert s["equity"] is None
 
 
@@ -78,15 +78,53 @@ def test_book_learn_keeps_tiny_nonzero_vs_start() -> None:
     ]
     s = build_book_learn_summary(trades, equity=99_996.26, initial=100_000.0)
     assert s["ret_pct"] is not None
+    assert s["ret_eur"] is not None
+    assert abs(float(s["ret_eur"]) + 3.74) < 1e-9
+    assert "€-3.74 · -0.004% vs start" in s["line"]
     assert "-0.004% vs start" in s["line"]
     assert "-0.0%" not in s["line"]
-    assert "Marked book is -0.004%" in s["lessons"]
+    assert "Marked book is €-3.74 · -0.004%" in s["lessons"]
     exact = build_book_learn_summary(trades, equity=100_000.0, initial=100_000.0)
+    assert "€0 · +0.00% vs start" in exact["line"]
     assert "+0.00% vs start" in exact["line"]
     live = build_book_learn_summary(trades, equity=100_744.15, initial=100_000.0)
+    assert "€+744.15 · +0.74% vs start" in live["line"]
     assert "+0.74% vs start" in live["line"]
     assert "+0.7% vs start" not in live["line"]
-    assert "Marked book is +0.74%" in live["lessons"]
+    assert "Marked book is €+744.15 · +0.74%" in live["lessons"]
+
+
+def test_book_learn_vs_start_speaks_overview_hero_euro() -> None:
+    """Overview already printed ``€+716.68 · +0.72% vs start``.
+
+    Learn leftover already spoke ``€+298.20`` while the strip still
+    stamped percent-only ``+0.72% vs start``. Exact whole euros stay
+    compact (``€+10,000``). Cost-only stays ``vs start n/a``.
+    """
+    trades = [
+        _buy("2026-07-26 10:00:00", "SPY", 100.0),
+        _sell("2026-07-28 10:00:00", "SPY", 110.0, 10.0, reason="tp"),
+    ]
+    s = build_book_learn_summary(trades, equity=10_020.0, initial=10_000.0)
+    assert "€+20 · +0.20% vs start" in s["line"]
+    assert s["line"].startswith("+0.20% vs start") is False
+    whole = build_book_learn_summary(trades, equity=20_000.0, initial=10_000.0)
+    assert "€+10,000 · +100.00% vs start" in whole["line"]
+    assert "€+10,000.00" not in whole["line"]
+    loss = build_book_learn_summary(trades, equity=9_970.0, initial=10_000.0)
+    assert "€-30 · -0.30% vs start" in loss["line"]
+    cost_only = build_book_learn_from_open_book(
+        [_buy("2026-07-26 10:00:00", "SPY", 100.0)],
+        cash=9_000.0,
+        initial=10_000.0,
+        holdings={"SPY": 10.0},
+        avg_buy={"SPY": 100.0},
+        marks={},
+    )
+    assert "vs start n/a" in cost_only["line"]
+    assert "€+20" not in cost_only["line"]
+    assert len(s["line"]) <= 140
+    assert "…" not in s["line"]
 
 
 def test_book_learn_leftover_speaks_overview_hero_euro() -> None:
