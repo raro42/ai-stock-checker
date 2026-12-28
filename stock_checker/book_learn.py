@@ -36,13 +36,29 @@ def _finite_money(value: object) -> float | None:
 
 
 def _eur(amount: float, *, signed: bool = False) -> str:
+    """Unsigned fees stay ``€1,901.83``. Signed leftover / close P&L speak
+    Overview Realized, last-exit, and Book fills (``€+2,200.03`` /
+    ``€-1,018.41``). ``+€298.20`` hid that print beside Overview
+    ``€+2,200.03``.
+    """
     if signed:
-        if amount < 0:
-            return f"−€{abs(amount):,.2f}"
-        return f"+€{amount:,.2f}"
+        return f"€{amount:+,.2f}"
     if amount < 0:
         return f"−€{abs(amount):,.2f}"
     return f"€{amount:,.2f}"
+
+
+def _eur_glance(amount: float) -> str:
+    """Window A net and tagged SL keep the promote glance print.
+
+    Live Overview already names ``−€156.93 net`` / ``A exits € lead sl ·
+    −€4,162.13``. Learn leftover now speaks Overview ``€+``, but Window A
+    still has to match that glance so one strip cannot print two Window A
+    nets.
+    """
+    if amount < 0:
+        return f"−€{abs(amount):,.2f}"
+    return f"+€{amount:,.2f}"
 
 
 def _clip(text: str, ceiling: int = LEARN_LINE_CHARS) -> str:
@@ -260,9 +276,9 @@ def build_book_learn_summary(
     if window_a_net is None:
         parts.append("Window A n/a")
     else:
-        parts.append(f"Window A {_eur(window_a_net, signed=True)}")
+        parts.append(f"Window A {_eur_glance(window_a_net)}")
     if int(sl["n"]) > 0:
-        parts.append(f"SL {_eur(float(sl['pnl']), signed=True)}")
+        parts.append(f"SL {_eur_glance(float(sl['pnl']))}")
     elif int(buckets["untagged_n"]) > 0:
         parts.append(f"{int(buckets['untagged_n'])} untagged exits")
     if cash_pct is not None:
@@ -303,7 +319,7 @@ def build_book_learn_summary(
         )
     if window_a_net is not None:
         lessons.append(
-            f"Window A (promote off) net {_eur(window_a_net, signed=True)} after "
+            f"Window A (promote off) net {_eur_glance(window_a_net)} after "
             f"fees {_eur(float(window_a['fees']))}."
         )
     if int(buckets["wins_n"]) or int(buckets["losses_n"]):
@@ -322,7 +338,7 @@ def build_book_learn_summary(
         )
     if int(sl["n"]) > 0 or int(tp["n"]) > 0:
         lessons.append(
-            f"Tagged stops {int(sl['n'])} · {_eur(float(sl['pnl']), signed=True)}; "
+            f"Tagged stops {int(sl['n'])} · {_eur_glance(float(sl['pnl']))}; "
             f"tagged takes {int(tp['n'])} · {_eur(float(tp['pnl']), signed=True)}."
         )
     if int(buckets["untagged_n"]) > 0:
@@ -409,7 +425,7 @@ def build_laya_ledger_lesson(summary: Mapping[str, Any] | None) -> str:
     sl_n = int(summary.get("sl_n") or 0)
     sl_pnl = _finite_money(summary.get("sl_pnl"))
     if sl_n and sl_pnl is not None:
-        bits.append(f"SL {_eur(sl_pnl, signed=True)}")
+        bits.append(f"SL {_eur_glance(sl_pnl)}")
     cash_pct = summary.get("cash_pct")
     if cash_pct is not None and _finite_signed(cash_pct):
         bits.append(f"cash {format_pp(float(cash_pct))}%")

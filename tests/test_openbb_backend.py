@@ -652,26 +652,27 @@ def test_portfolio_markdown_speaks_learn_leftover(
     assert "Last exit · SPY" in md
     assert "sold 2026-07-28" in md
     assert "**Learn:**" in md
-    assert "leftover −€10.00" in md
+    assert "leftover €-10.00" in md
+    assert "leftover −€10.00" not in md
     opp = backend.opportunities_markdown().body.decode()
     assert "**Last exit:**" in opp
     assert "Last exit · SPY" in opp
     assert "**Learn:**" in opp
-    assert "leftover −€10.00" in opp
+    assert "leftover €-10.00" in opp
     hold = backend.portfolio_table()
     fills = backend.trades_table()
     assert str(hold[0]["symbol"]).startswith("Last exit ·")
     assert "sold 2026-07-28" in str(hold[0]["symbol"])
     assert str(hold[1]["symbol"]).startswith("Learn ·")
-    assert "leftover −€10.00" in str(hold[1]["symbol"])
+    assert "leftover €-10.00" in str(hold[1]["symbol"])
     assert hold[1]["quantity"] is None
     assert str(fills[0]["symbol"]).startswith("Last exit ·")
     assert str(fills[1]["symbol"]).startswith("Learn ·")
-    assert "leftover −€10.00" in str(fills[1]["symbol"])
+    assert "leftover €-10.00" in str(fills[1]["symbol"])
     assert fills[1]["fill_ok"] is False
     h = backend.health()
     assert h["learn_ready"] is True
-    assert "leftover −€10.00" in h["learn"]
+    assert "leftover €-10.00" in h["learn"]
     assert h["last_exit_ready"] is True
     assert "Last exit · SPY" in h["last_exit"]
 

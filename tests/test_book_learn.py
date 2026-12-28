@@ -89,6 +89,38 @@ def test_book_learn_keeps_tiny_nonzero_vs_start() -> None:
     assert "Marked book is +0.74%" in live["lessons"]
 
 
+def test_book_learn_leftover_speaks_overview_hero_euro() -> None:
+    """Learn leftover must speak Overview Realized ``€+2,200.03``.
+
+    Overview Realized and last-exit already printed ``€+2,200.03`` /
+    ``€+340.25`` while Learn still stamped ``+€298.20``. Window A / SL stay
+    on the glance print ``−€156.93``.
+    """
+    trades = [
+        _buy("2026-07-26 10:00:00", "SPY", 100.0),
+        _sell("2026-07-28 10:00:00", "SPY", 130.0, 30.0, reason="tp"),
+    ]
+    s = build_book_learn_summary(trades, equity=10_020.0, initial=10_000.0)
+    assert s["leftover"] == 10.0
+    assert "leftover €+10.00" in s["line"]
+    assert "leftover +€10.00" not in s["line"]
+    assert "Gross realized €+30.00" in s["lessons"]
+    assert "Gross realized +€30.00" not in s["lessons"]
+    assert "leaves €+10.00" in s["lessons"]
+    loss = build_book_learn_summary(
+        [
+            _buy("2026-07-26 10:00:00", "SPY", 100.0, fee=10.0),
+            _sell("2026-07-28 10:00:00", "SPY", 90.0, -10.0, fee=10.0, reason="sl"),
+        ],
+        equity=9_970.0,
+        initial=10_000.0,
+    )
+    assert "leftover €-30.00" in loss["line"]
+    assert "leftover −€30.00" not in loss["line"]
+    assert "SL −€10.00" in loss["line"]
+    assert "Window A" in loss["line"]
+
+
 def test_book_learn_fees_and_window_a_warn() -> None:
     trades = [
         _buy("2026-07-26 10:00:00", "BTC-USD", 100.0, fee=20.0),
@@ -309,7 +341,9 @@ def test_scan_log_learn_uses_that_scan_fills_not_live(tmp_path: Path) -> None:
     )
     assert day["ready"] is True
     assert day["leftover"] == -10.0
-    assert "leftover −€10.00" in day["line"]
+    assert "leftover €-10.00" in day["line"]
+    assert "leftover €+20.00" not in day["line"]
+    assert "leftover −€10.00" not in day["line"]
     assert "leftover +€20.00" not in day["line"]
     assert day["wins_n"] == 0
     assert "cash " in day["line"]
