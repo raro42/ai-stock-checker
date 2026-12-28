@@ -7396,7 +7396,7 @@ def build_soft_allow_glance(
     ownership and how far ahead (counts ≠ share ≠ margin) without
     parsing the glance line.     Ops runner inventory speaks
     ``Runner · gate ×K · band · P%`` on its own line when ahead already
-    spoke; when margin spoke it also shows ``behind … · −K`` (same K,
+    spoke; when margin spoke it also shows ``behind … · -K`` (same K,
     speak-both-sides; not a lead÷runner ratio; not buried in Lead).
     Generation-clash sleeves (soft≠scan/gap/cash/memory) and the RS
     anchor-gap cascade sit in ``soft_lean`` under a desk fold;
