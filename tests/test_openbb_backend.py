@@ -1987,6 +1987,75 @@ def test_overview_scan_pulse_chips_speak_ideas_risk_notes(
     assert fund_note in ideas_funds
 
 
+def test_desk_listed_fund_rec_why_speaks_screener_risk_note(
+    tmp_path: Path, monkeypatch
+):
+    """JSON stored SXR8 ``risk n/a`` while Overview / Ideas rec why hid it."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    note = "risk n/a (stop ≥ entry)"
+    why = "US equity fund · +0.70% 24h · -1.67% from 52w high"
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-28T00:39:45Z",
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+                "listed_funds": [
+                    {
+                        "symbol": "SXR8.DE",
+                        "theme": "us_equity",
+                        "price": 742.7,
+                        "pct_from_high": -1.6682113067655115,
+                        "daily_change_pct": 0.6968924562069663,
+                        "score": 28.4,
+                        "risk_note": note,
+                    }
+                ],
+                "recommendations": [
+                    {
+                        "rank": 5,
+                        "symbol": "SXR8.DE",
+                        "asset_class": "etf",
+                        "strategy": "fund",
+                        "price": 742.7,
+                        "score": 28.4,
+                        "reasoning": why,
+                        "risk_note": note,
+                    }
+                ],
+            }
+        )
+    )
+    (arch / "opportunities_latest.txt").write_text(
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-28T00:39:45Z\n"
+        "TOP RECOMMENDATIONS (Ranked by Opportunity Score)\n"
+        "5      SXR8.DE      etf        fund             28.4  €    742.70  "
+        + why
+        + "\n"
+        "End of Report\n",
+        encoding="utf-8",
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    spoken = why + " · " + note
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        assert spoken in html
+    screener = client.get("/desk/screener").text
+    recs = screener.split('id="rec-h"', 1)[1].split("Crypto leaders", 1)[0]
+    assert recs.count(spoken) == 1
+    assert recs.count(note) == 1
+    md = client.get("/opportunities_markdown").text
+    assert spoken in md
+
+
 def test_desk_crypto_leader_score_keeps_rec_one_decimal(
     tmp_path: Path, monkeypatch
 ):

@@ -567,6 +567,61 @@ def rec_with_crypto_vol(
     return out
 
 
+def listed_fund_risk_map(doc: object) -> dict[str, dict[str, object]]:
+    """Stored listed-fund risk notes keyed by symbol. Older recs omit them."""
+    out: dict[str, dict[str, object]] = {}
+    if not isinstance(doc, Mapping):
+        return out
+    rows = doc.get("listed_funds")
+    if not isinstance(rows, list):
+        return out
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        sym = str(row.get("symbol") or "").strip()
+        note = str(row.get("risk_note") or "").strip()
+        if not sym or not note:
+            continue
+        out[sym] = {
+            "risk_note": note,
+            "risk_rr": row.get("risk_rr"),
+            "risk_rr_ok": row.get("risk_rr_ok"),
+            "risk_pct": row.get("risk_pct"),
+        }
+    return out
+
+
+def rec_with_listed_fund_risk(
+    row: Mapping[str, object] | None,
+    risk_by_symbol: Mapping[str, Mapping[str, object]] | None,
+) -> dict[str, object]:
+    """Copy sleeve risk notes onto a listed-fund rec so heal can speak them."""
+    if not isinstance(row, Mapping):
+        return {}
+    out = dict(row)
+    if str(out.get("risk_note") or "").strip():
+        return out
+    klass = str(out.get("asset_class") or "").strip().casefold()
+    strategy = str(out.get("strategy") or "").strip().casefold()
+    if klass not in {"etf", "metal", "fund"} and strategy != "fund":
+        return out
+    sym = str(out.get("symbol") or "").strip()
+    stored = risk_by_symbol.get(sym) if risk_by_symbol and sym else None
+    if not isinstance(stored, Mapping):
+        return out
+    note = str(stored.get("risk_note") or "").strip()
+    if not note:
+        return out
+    out["risk_note"] = note
+    if out.get("risk_rr") is None:
+        out["risk_rr"] = stored.get("risk_rr")
+    if out.get("risk_rr_ok") is None:
+        out["risk_rr_ok"] = stored.get("risk_rr_ok")
+    if out.get("risk_pct") is None:
+        out["risk_pct"] = stored.get("risk_pct")
+    return out
+
+
 def rec_with_crypto_risk(
     row: Mapping[str, object] | None,
     risk_by_symbol: Mapping[str, Mapping[str, object]] | None,
@@ -656,6 +711,59 @@ def stock_breakout_reasoning(
     return text
 
 
+def listed_fund_reasoning(
+    theme_label: object,
+    change_24h: object = None,
+    pct_from_high: object = None,
+    risk_note: object = None,
+) -> str:
+    """Listed-fund rec why — 24h / from-high plus the stored risk note.
+
+    Screener recs and listed-fund chips already print
+    ``risk n/a (stop ≥ entry)`` while Overview / Ideas rec why hid it.
+    Empty notes stay omitted. Not a gate.
+    """
+    label = str(theme_label or "").strip() or "listed"
+    chg = coerce_signed_pct(change_24h)
+    pct = coerce_signed_pct(pct_from_high)
+    chg_bit = f"{chg:+.2f}% 24h" if chg is not None else "chg n/a"
+    pct_bit = f"{pct:+.2f}% from 52w high" if pct is not None else "high n/a"
+    text = f"{label} fund · {chg_bit} · {pct_bit}"
+    risk_bit = str(risk_note or "").strip()
+    if risk_bit:
+        text = f"{text} · {risk_bit}"
+    return text
+
+
+def _is_listed_fund_rec(row: Mapping[str, object] | None) -> bool:
+    if not isinstance(row, Mapping):
+        return False
+    klass = str(row.get("asset_class") or "").strip().casefold()
+    strategy = str(row.get("strategy") or "").strip().casefold()
+    return klass in {"etf", "metal", "fund"} or strategy == "fund"
+
+
+def heal_listed_fund_rec_reasoning(row: Mapping[str, object] | None) -> str:
+    """Append stored listed-fund risk notes onto archived rec why.
+
+    Screener recs and listed-fund chips already printed
+    ``risk n/a (stop ≥ entry)`` while ranked SXR8 why stayed
+    ``US equity fund · +0.70% 24h · -1.67% from 52w high``. Crypto and
+    breakout rows stay on their own healers. Not a gate.
+    """
+    if not isinstance(row, Mapping):
+        return ""
+    reasoning = str(row.get("reasoning") or "")
+    if not _is_listed_fund_rec(row):
+        return reasoning
+    note = str(row.get("risk_note") or "").strip()
+    if not note or note in reasoning:
+        return reasoning
+    if reasoning:
+        return f"{reasoning} · {note}"
+    return note
+
+
 _BREAKOUT_FROM_HIGH = re.compile(
     r"(breakout,\s+[+-]?\d+(?:\.\d+)?%\s+from 52w high)"
 )
@@ -694,12 +802,13 @@ def heal_breakout_rec_reasoning(row: Mapping[str, object] | None) -> str:
 
 
 def heal_rec_reasoning(row: Mapping[str, object] | None) -> str:
-    """Heal crypto sign/vol and stock-breakout 24h on one rec row."""
+    """Heal crypto sign/vol, stock-breakout 24h, and listed-fund risk notes."""
     if not isinstance(row, Mapping):
         return ""
     healed = dict(row)
     healed["reasoning"] = heal_crypto_rec_reasoning(row)
-    return heal_breakout_rec_reasoning(healed)
+    healed["reasoning"] = heal_breakout_rec_reasoning(healed)
+    return heal_listed_fund_rec_reasoning(healed)
 
 
 def heal_crypto_rec_reasoning(row: Mapping[str, object] | None) -> str:
@@ -962,6 +1071,57 @@ def heal_scan_report_crypto_atr(body: object, scan_doc: object = None) -> str:
                         )
                         if vol_why in line and healed.startswith(vol_why):
                             line = line.replace(vol_why, healed, 1)
+        out.append(line)
+    rebuilt = "\n".join(out)
+    if text.endswith("\n"):
+        rebuilt += "\n"
+    return rebuilt
+
+
+def heal_scan_report_listed_fund_risk(
+    body: object, scan_doc: object = None
+) -> str:
+    """Speak stored listed-fund risk notes on archived rec why.
+
+    Screener recs and listed-fund chips already printed
+    ``risk n/a (stop ≥ entry)`` while ranked SXR8 why hid the note.
+    Display only — disk archives stay as written.
+    """
+    if isinstance(body, bool) or body is None:
+        return ""
+    text = str(body)
+    risk_map = listed_fund_risk_map(scan_doc)
+    rec_rows: dict[str, Mapping[str, object]] = {}
+    if isinstance(scan_doc, Mapping) and isinstance(
+        scan_doc.get("recommendations"), list
+    ):
+        for row in scan_doc["recommendations"]:
+            if isinstance(row, Mapping) and row.get("symbol"):
+                rec_rows[str(row.get("symbol")).strip().upper()] = row
+    out: list[str] = []
+    in_recs = False
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if stripped.startswith("TOP RECOMMENDATIONS"):
+            in_recs = True
+            out.append(raw_line)
+            continue
+        if stripped.startswith(
+            ("TOP CRYPTO", "STOCK BREAKOUTS", "LISTED ", "End of Report", "SUMMARY")
+        ):
+            in_recs = False
+        line = raw_line
+        if in_recs and stripped and not stripped.startswith(("Rank", "-", "=")):
+            parts = stripped.split()
+            sym = parts[1].upper() if len(parts) > 1 else ""
+            row = rec_rows.get(sym)
+            if row is not None:
+                healed_row = rec_with_listed_fund_risk(row, risk_map)
+                if _is_listed_fund_rec(healed_row):
+                    healed = heal_listed_fund_rec_reasoning(healed_row)
+                    old = str(row.get("reasoning") or "")
+                    if old and old in line and healed != old:
+                        line = line.replace(old, healed, 1)
         out.append(line)
     rebuilt = "\n".join(out)
     if text.endswith("\n"):
@@ -1625,8 +1785,6 @@ class MarketScanner:
             if pct is not None:
                 score += max(-5.0, min(0.0, float(pct))) * 0.2
             theme_label = listed_fund_theme_label(theme) or theme or sector
-            chg_bit = f"{chg:+.2f}% 24h" if chg is not None else "chg n/a"
-            pct_bit = f"{pct:+.2f}% from 52w high" if pct is not None else "high n/a"
             row = {
                 "symbol": symbol,
                 "name": data.get("name") or symbol,
@@ -1637,7 +1795,6 @@ class MarketScanner:
                 "pct_from_high": pct,
                 "daily_change_pct": chg,
                 "score": score,
-                "reasoning": f"{theme_label} fund · {chg_bit} · {pct_bit}",
             }
             from stock_checker.atr_risk import note_from_day_range
 
@@ -1647,6 +1804,9 @@ class MarketScanner:
             row["risk_rr"] = risk.get("rr")
             row["risk_rr_ok"] = risk.get("rr_ok")
             row["risk_pct"] = risk.get("risk_pct")
+            row["reasoning"] = listed_fund_reasoning(
+                theme_label, chg, pct, row["risk_note"]
+            )
             # xang1234 d29437f: never keep a Stock-typed / off-allowlist row
             # on the fund sleeve.
             if not keep_listed_fund_row(row):
@@ -2436,7 +2596,14 @@ class MarketScanner:
                 "price": coerce_scan_price(fund.get("price")),
                 "pct_from_high": fund.get("pct_from_high"),
                 "change_24h": fund.get("daily_change_pct"),
-                "reasoning": fund.get("reasoning") or "listed fund",
+                "reasoning": heal_listed_fund_rec_reasoning(
+                    {
+                        "asset_class": fund.get("asset_class") or "fund",
+                        "strategy": "fund",
+                        "reasoning": fund.get("reasoning") or "listed fund",
+                        "risk_note": fund.get("risk_note") or "",
+                    }
+                ),
                 "risk_note": fund.get("risk_note") or "",
                 "risk_rr": fund.get("risk_rr"),
                 "risk_rr_ok": fund.get("risk_rr_ok"),

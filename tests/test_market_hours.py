@@ -310,6 +310,49 @@ def test_honest_scan_report_speaks_crypto_atr_from_json():
     assert stop not in silent
 
 
+def test_honest_scan_report_speaks_listed_fund_risk_from_json():
+    """Archived SXR8 rec why hid the Screener ``risk n/a`` beside stored JSON."""
+    note = "risk n/a (stop ≥ entry)"
+    old = (
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-28T00:39:45Z\n"
+        "TOP RECOMMENDATIONS (Ranked by Opportunity Score)\n"
+        "5      SXR8.DE      etf        fund             28.4  €    742.70  "
+        "US equity fund · +0.70% 24h · -1.67% from 52w high\n"
+        "LISTED FUNDS / METALS\n"
+        "SXR8.DE    US equity        €    742.70    +0.70%     -1.67%     28.4\n"
+        "End of Report\n"
+    )
+    live = honest_scan_report_body(
+        old,
+        scan_doc={
+            "recommendations": [
+                {
+                    "symbol": "SXR8.DE",
+                    "asset_class": "etf",
+                    "strategy": "fund",
+                    "reasoning": (
+                        "US equity fund · +0.70% 24h · -1.67% from 52w high"
+                    ),
+                    "risk_note": note,
+                }
+            ],
+            "listed_funds": [
+                {
+                    "symbol": "SXR8.DE",
+                    "risk_note": note,
+                }
+            ],
+        },
+    )
+    recs = live.split("TOP RECOMMENDATIONS", 1)[1].split("LISTED FUNDS", 1)[0]
+    assert (
+        "US equity fund · +0.70% 24h · -1.67% from 52w high · " + note
+    ) in recs
+    silent = honest_scan_report_body(old)
+    assert note not in silent
+
+
 def test_honest_scan_report_groups_ungrouped_stop_euros():
     """Archived rec stops printed ``€47277.76`` beside scan last ``€49,845.79``."""
     old = (

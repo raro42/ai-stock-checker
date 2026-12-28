@@ -2920,12 +2920,15 @@ def _opportunities_markdown_body(
         from stock_checker.market_scanner import (
             crypto_leader_risk_map,
             crypto_leader_vol_map,
+            listed_fund_risk_map,
             rec_with_crypto_risk,
             rec_with_crypto_vol,
+            rec_with_listed_fund_risk,
         )
 
         crypto_vols = crypto_leader_vol_map(data)
         crypto_risks = crypto_leader_risk_map(data)
+        fund_risks = listed_fund_risk_map(data)
         for key, _label in _OPPORTUNITY_MARKDOWN_SLEEVES:
             rows = data.get(key)
             if not isinstance(rows, list):
@@ -2934,8 +2937,11 @@ def _opportunities_markdown_body(
                 if shown >= recs_cap:
                     break
                 if key == "recommendations":
-                    row = rec_with_crypto_risk(
-                        rec_with_crypto_vol(row, crypto_vols), crypto_risks
+                    row = rec_with_listed_fund_risk(
+                        rec_with_crypto_risk(
+                            rec_with_crypto_vol(row, crypto_vols), crypto_risks
+                        ),
+                        fund_risks,
                     )
                 bullet = _opportunity_markdown_row(row, sleeve_prices)
                 if bullet is None:

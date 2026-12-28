@@ -54765,16 +54765,22 @@ def load_desk_snapshot(
         crypto_leader_risk_map,
         crypto_leader_vol_map,
         heal_rec_reasoning,
+        listed_fund_risk_map,
         rec_with_crypto_risk,
         rec_with_crypto_vol,
+        rec_with_listed_fund_risk,
     )
 
     crypto_doc = {"crypto_leaders": crypto_raw_all}
     crypto_vols = crypto_leader_vol_map(crypto_doc)
     crypto_risks = crypto_leader_risk_map(crypto_doc)
+    fund_risks = listed_fund_risk_map({"listed_funds": fund_raw_all})
     for r in recs_raw:
-        rec = rec_with_crypto_risk(
-            rec_with_crypto_vol(r, crypto_vols), crypto_risks
+        rec = rec_with_listed_fund_risk(
+            rec_with_crypto_risk(
+                rec_with_crypto_vol(r, crypto_vols), crypto_risks
+            ),
+            fund_risks,
         )
         sym = rec.get("symbol")
         rec_price = _rec_display_price(rec, sleeve_prices)

@@ -17,9 +17,13 @@ from stock_checker.market_scanner import (
     format_scan_vol_pct,
     heal_breakout_rec_reasoning,
     heal_crypto_rec_reasoning,
+    heal_listed_fund_rec_reasoning,
     heal_rec_reasoning,
+    listed_fund_reasoning,
+    listed_fund_risk_map,
     rec_with_crypto_risk,
     rec_with_crypto_vol,
+    rec_with_listed_fund_risk,
     crypto_leader_risk_map,
     stock_breakout_reasoning,
     crypto_macd_hist_display,
@@ -214,6 +218,57 @@ def test_heal_breakout_rec_reasoning_inserts_archived_24h():
         "reasoning": "+0.70% 24h momentum, 3.26% volatility",
     }
     assert heal_breakout_rec_reasoning(crypto) == crypto["reasoning"]
+
+
+def test_listed_fund_rec_why_speaks_stored_risk_note():
+    """Screener recs already print SXR8 ``risk n/a`` while rec why hid it."""
+    note = "risk n/a (stop ≥ entry)"
+    assert listed_fund_reasoning(
+        "US equity", 0.6968924562069663, -1.6682113067655115, note
+    ) == (
+        "US equity fund · +0.70% 24h · -1.67% from 52w high · " + note
+    )
+    assert listed_fund_reasoning("US equity", 0.70, -1.67) == (
+        "US equity fund · +0.70% 24h · -1.67% from 52w high"
+    )
+    archived = {
+        "symbol": "SXR8.DE",
+        "asset_class": "etf",
+        "strategy": "fund",
+        "reasoning": "US equity fund · +0.70% 24h · -1.67% from 52w high",
+        "risk_note": note,
+    }
+    assert heal_listed_fund_rec_reasoning(archived) == (
+        archived["reasoning"] + " · " + note
+    )
+    assert heal_rec_reasoning(archived) == heal_listed_fund_rec_reasoning(archived)
+    already = dict(archived)
+    already["reasoning"] = heal_listed_fund_rec_reasoning(archived)
+    assert heal_listed_fund_rec_reasoning(already) == already["reasoning"]
+    missing_note = {
+        "symbol": "SXR8.DE",
+        "asset_class": "etf",
+        "strategy": "fund",
+        "reasoning": archived["reasoning"],
+    }
+    sleeve = {
+        "listed_funds": [{"symbol": "SXR8.DE", "risk_note": note}]
+    }
+    joined = rec_with_listed_fund_risk(
+        missing_note, listed_fund_risk_map(sleeve)
+    )
+    assert heal_listed_fund_rec_reasoning(joined) == (
+        archived["reasoning"] + " · " + note
+    )
+    assert heal_listed_fund_rec_reasoning(missing_note) == missing_note["reasoning"]
+    crypto = {
+        "asset_class": "crypto",
+        "strategy": "momentum",
+        "reasoning": "+0.42% 24h momentum, 3.26% volatility",
+        "risk_note": "stop atr €1,474.99 (−6.52%)",
+    }
+    assert heal_listed_fund_rec_reasoning(crypto) == crypto["reasoning"]
+    assert rec_with_listed_fund_risk(crypto, listed_fund_risk_map(sleeve)) == crypto
 
 
 def test_stock_near_high_uses_breakout_band_not_tautology():
