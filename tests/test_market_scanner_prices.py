@@ -676,3 +676,73 @@ def test_scan_report_tables_sign_24h_and_from_high_like_rec_notes() -> None:
     assert "0.70%" not in funds.replace("+0.70%", "")
     assert "Score" in stocks
     assert "40.0" in stocks
+
+
+def test_scan_report_tables_speak_stored_risk_notes() -> None:
+    """Rec/chip stops cannot hide on risk-silent scan tables."""
+    stop = "stop atr €1,424.11 (−8.51%) · tgt +20% · R:R 2.3 (ok)"
+    swing = "stop swing €128.73 (−3.38%) · tgt +20% · R:R 5.9 (ok)"
+    fund = "risk n/a (stop ≥ entry)"
+    scanner = object.__new__(MarketScanner)
+    report = scanner._format_opportunities_report(
+        {
+            "scan_time": "2026-12-28T06:11:05Z",
+            "crypto_leaders": [
+                {
+                    "symbol": "ETH-USD",
+                    "price": 1556.63,
+                    "change_24h": -1.3773703250821914,
+                    "volatility": 4.256635286385336,
+                    "score": 10.750947318110477,
+                    "risk_note": stop,
+                },
+                {
+                    "symbol": "BTC-USD",
+                    "price": 48409.88,
+                    "change_24h": -1.7,
+                    "volatility": 4.53,
+                    "score": 10.6,
+                    "risk_note": "risk n/a",
+                },
+            ],
+            "stock_breakouts": [
+                {
+                    "symbol": "CSCO",
+                    "sector": "technology",
+                    "price": 133.23,
+                    "pct_from_high": -0.5523624692095312,
+                    "daily_change_pct": 1.6324662445647924,
+                    "strength": "STRONG",
+                    "score": 39.447637530790466,
+                    "risk_note": swing,
+                }
+            ],
+            "listed_funds": [
+                {
+                    "symbol": "SXR8.DE",
+                    "theme": "us_equity",
+                    "asset_class": "etf",
+                    "price": 742.7,
+                    "daily_change_pct": 0.6968924562069663,
+                    "pct_from_high": -1.6682113067655115,
+                    "score": 28.363250194853865,
+                    "risk_note": fund,
+                }
+            ],
+            "recommendations": [],
+        }
+    )
+    crypto = report.split("TOP CRYPTO MOMENTUM LEADERS", 1)[1].split(
+        "STOCK BREAKOUTS", 1
+    )[0]
+    stocks = report.split("STOCK BREAKOUTS", 1)[1].split("LISTED FUNDS", 1)[0]
+    funds = report.split("LISTED FUNDS", 1)[1]
+    eth = next(line for line in crypto.splitlines() if line.startswith("ETH-USD"))
+    btc = next(line for line in crypto.splitlines() if line.startswith("BTC-USD"))
+    csco = next(line for line in stocks.splitlines() if line.startswith("CSCO"))
+    sxr8 = next(line for line in funds.splitlines() if line.startswith("SXR8.DE"))
+    assert "Risk" in crypto
+    assert stop in eth
+    assert "risk n/a" not in btc
+    assert swing in csco
+    assert fund in sxr8

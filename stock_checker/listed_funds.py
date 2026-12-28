@@ -219,6 +219,20 @@ def _report_score(value: object) -> str:
     return f"{score:>8.1f}"
 
 
+def report_risk_note(note: object, *, listed_fund: bool = False) -> str:
+    """Stored sleeve risk note for a scan-table row.
+
+    Rec cards and chips already print ``stop atr`` / ``risk n/a (stop ≥ entry)``.
+    Bare crypto/breakout ``risk n/a`` stays omitted, matching rec why.
+    """
+    text = str(note or "").strip()
+    if not text:
+        return ""
+    if not listed_fund and text == "risk n/a":
+        return ""
+    return text
+
+
 def listed_funds_report_lines(results: object) -> list[str]:
     """Human report block for the listed-fund sleeve.
 
@@ -246,7 +260,7 @@ def listed_funds_report_lines(results: object) -> list[str]:
         return lines
     lines.append(
         f"{'Symbol':<10} {'Theme':<16} {'Price':<12} {'24h%':<10} "
-        f"{'From High':<12} {'Score'}"
+        f"{'From High':<12} {'Score':<10} {'Risk'}"
     )
     lines.append("-" * 80)
     for row in rows:
@@ -256,10 +270,13 @@ def listed_funds_report_lines(results: object) -> list[str]:
         chg = row.get("daily_change_pct")
         if chg is None:
             chg = row.get("change_24h")
+        risk = report_risk_note(row.get("risk_note"), listed_fund=True)
+        risk_bit = f"  {risk}" if risk else ""
         lines.append(
             f"{str(row.get('symbol') or ''):<10} {theme:<16} "
             f"{_report_price(row.get('price'))} {_report_pct(chg)} "
             f"{_report_pct(row.get('pct_from_high'))} {_report_score(row.get('score'))}"
+            f"{risk_bit}"
         )
     lines.append("")
     return lines

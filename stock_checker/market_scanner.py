@@ -1112,6 +1112,16 @@ def heal_scan_report_breakout_score(body: object, scan_doc: object = None) -> st
                     rest = match.group("rest").strip()
                     tokens = rest.split()
                     strength = tokens[0] if tokens else ""
+                    # Keep a trailing Risk note the score rewrite would drop.
+                    tail = ""
+                    if len(tokens) >= 2:
+                        score_tok = tokens[1]
+                        if score_tok.replace(".", "", 1).isdigit() or score_tok == "n/a":
+                            extra = tokens[2:]
+                        else:
+                            extra = tokens[1:]
+                        if extra:
+                            tail = "  " + " ".join(extra)
                     high = match.group("high")
                     high_bit = f"{high:>11}"
                     chg = match.group("chg")
@@ -1120,7 +1130,7 @@ def heal_scan_report_breakout_score(body: object, scan_doc: object = None) -> st
                     )
                     line = (
                         f"{match.group('pre').rstrip()} {chg_bit} "
-                        f"{high_bit} {strength:<10} {score_bit}"
+                        f"{high_bit} {strength:<10} {score_bit}{tail}"
                     )
         out.append(line)
     rebuilt = "\n".join(out)
@@ -1231,6 +1241,108 @@ def heal_scan_report_listed_fund_risk(
                     old = str(row.get("reasoning") or "")
                     if old and old in line and healed != old:
                         line = line.replace(old, healed, 1)
+        out.append(line)
+    rebuilt = "\n".join(out)
+    if text.endswith("\n"):
+        rebuilt += "\n"
+    return rebuilt
+
+
+def stock_breakout_risk_map(doc: object) -> dict[str, str]:
+    """Stored breakout risk notes keyed by symbol. Older rows omit them."""
+    from stock_checker.listed_funds import report_risk_note
+
+    out: dict[str, str] = {}
+    if not isinstance(doc, Mapping):
+        return out
+    for key in ("stock_breakouts", "recommendations"):
+        rows = doc.get(key)
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, Mapping):
+                continue
+            klass = str(row.get("asset_class") or "").strip().casefold()
+            strategy = str(row.get("strategy") or "").strip().casefold()
+            if key == "recommendations" and klass not in {
+                "stock",
+                "equity",
+            } and strategy != "breakout":
+                continue
+            sym = str(row.get("symbol") or "").strip().upper()
+            note = report_risk_note(row.get("risk_note"))
+            if not sym or not note or sym in out:
+                continue
+            out[sym] = note
+    return out
+
+
+def heal_scan_report_sleeve_table_risk(
+    body: object, scan_doc: object = None
+) -> str:
+    """Speak stored sleeve risk notes on archived scan tables.
+
+    Rec cards and chips already printed ``stop atr €1,424.11`` /
+    ``risk n/a (stop ≥ entry)`` while crypto, breakout, and listed-fund
+    tables hid those JSON notes. Display only — disk archives stay as
+    written.
+    """
+    if isinstance(body, bool) or body is None:
+        return ""
+    text = str(body)
+    from stock_checker.listed_funds import report_risk_note
+
+    crypto_notes = {
+        sym: report_risk_note(row.get("risk_note"))
+        for sym, row in crypto_leader_risk_map(scan_doc).items()
+    }
+    crypto_notes = {sym: note for sym, note in crypto_notes.items() if note}
+    fund_notes = {
+        sym: report_risk_note(row.get("risk_note"), listed_fund=True)
+        for sym, row in listed_fund_risk_map(scan_doc).items()
+    }
+    fund_notes = {sym: note for sym, note in fund_notes.items() if note}
+    stock_notes = stock_breakout_risk_map(scan_doc)
+    if not crypto_notes and not fund_notes and not stock_notes:
+        return text
+    out: list[str] = []
+    section = ""
+    notes: dict[str, str] = {}
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if stripped.startswith("TOP CRYPTO"):
+            section = "crypto"
+            notes = crypto_notes
+            out.append(raw_line)
+            continue
+        if stripped.startswith("STOCK BREAKOUTS"):
+            section = "stocks"
+            notes = stock_notes
+            out.append(raw_line)
+            continue
+        if stripped.startswith("LISTED "):
+            section = "funds"
+            notes = fund_notes
+            out.append(raw_line)
+            continue
+        if stripped.startswith(
+            ("TOP ", "STOCK ", "LISTED ", "End of Report", "SUMMARY")
+        ):
+            section = ""
+            notes = {}
+        line = raw_line
+        if section and notes and stripped.startswith("Symbol") and "Risk" not in stripped:
+            line = f"{raw_line.rstrip()}  Risk"
+        elif (
+            section
+            and notes
+            and stripped
+            and not stripped.startswith(("-", "=", "Symbol"))
+        ):
+            sym = stripped.split()[0].upper()
+            note = notes.get(sym, "")
+            if note and note not in line:
+                line = f"{line.rstrip()}  {note}"
         out.append(line)
     rebuilt = "\n".join(out)
     if text.endswith("\n"):
@@ -2265,7 +2377,12 @@ class MarketScanner:
             lines.append(f"{'='*80}")
             lines.append("TOP CRYPTO MOMENTUM LEADERS")
             lines.append(f"{'='*80}")
-            lines.append(f"{'Symbol':<12} {'Price':<15} {'24h%':<10} {'Volatility':<12} {'Score':<10}")
+            from stock_checker.listed_funds import report_risk_note
+
+            lines.append(
+                f"{'Symbol':<12} {'Price':<15} {'24h%':<10} {'Volatility':<12} "
+                f"{'Score':<10} {'Risk'}"
+            )
             lines.append(f"{'-'*80}")
             
             for crypto in results['crypto_leaders'][:10]:
@@ -2278,10 +2395,12 @@ class MarketScanner:
                 chg_bit = f"{chg:>+8.2f}%" if chg is not None else f"{'n/a':>9}"
                 vol_fmt = format_scan_vol_pct(crypto.get("volatility"))
                 vol_bit = f"{vol_fmt:>11}" if vol_fmt is not None else f"{'n/a':>11}"
+                risk = report_risk_note(crypto.get("risk_note"))
+                risk_bit = f"  {risk}" if risk else ""
                 lines.append(
                     f"{crypto['symbol']:<12} {price_bit} "
                     f"{chg_bit} {vol_bit} "
-                    f"{score_bit}"
+                    f"{score_bit}{risk_bit}"
                 )
             lines.append("")
         
@@ -2290,9 +2409,11 @@ class MarketScanner:
             lines.append(f"{'='*80}")
             lines.append("STOCK BREAKOUTS (Near 52-Week Highs)")
             lines.append(f"{'='*80}")
+            from stock_checker.listed_funds import report_risk_note
+
             lines.append(
                 f"{'Symbol':<10} {'Sector':<20} {'Price':<12} {'24h%':<10} "
-                f"{'From High':<12} {'Strength':<10} {'Score'}"
+                f"{'From High':<12} {'Strength':<10} {'Score':<10} {'Risk'}"
             )
             lines.append(f"{'-'*80}")
             
@@ -2309,10 +2430,12 @@ class MarketScanner:
                 )
                 sc = readable_stock_breakout_score(stock)
                 score_bit = f"{sc:>8.1f}" if sc is not None else f"{'n/a':>8}"
+                risk = report_risk_note(stock.get("risk_note"))
+                risk_bit = f"  {risk}" if risk else ""
                 lines.append(
                     f"{stock['symbol']:<10} {stock.get('sector', 'N/A'):<20} "
                     f"{price_bit} {chg_bit} {high_bit} "
-                    f"{str(stock.get('strength') or ''):<10} {score_bit}"
+                    f"{str(stock.get('strength') or ''):<10} {score_bit}{risk_bit}"
                 )
             lines.append("")
 

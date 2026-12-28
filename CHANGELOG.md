@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Scan-log crypto, stock-breakout, and listed-fund tables speak rec / chip risk notes (`stop atr €1,424.11 (−8.51%)` / `stop swing €128.73 (−3.38%)` / `risk n/a (stop ≥ entry)`). Rec cards and chips already printed those JSON notes while the sleeve tables stayed score-only. Bare crypto/breakout `risk n/a` stays omitted. Older archives rewrite on display. Not a buy gate.
 - Overview, Ideas, and Screener crypto-leader chips speak rec / scan-log volatility (`ETH-USD · -1.44% 24h · 4.24% volatility · score 10.7`). Rec cards already named `4.24% volatility` and the scan-log table already printed `4.24%` while leader chips stayed vol-hidden. A bool or missing vol stays `vol n/a`. Not a buy gate.
 - Overview, Ideas, Screener, and scan-log stock-breakout chips / table speak rec one decimal scores (`VZ · score 39.2` / `39.2`). Rec cards already named `stock · breakout · score 39.2` while breakout chips and the scan-log table stayed Strength-only beside listed-fund `score 28.4`. Older archives rewrite from stored score or `40 + pct_from_high`. A bool score stays `n/a`. Not a buy gate.
 - Overview, Ideas, Screener, and scan-log listed-fund chips speak rec / scan-report one decimal scores (`SXR8.DE · score 28.4`). Rec cards already named `etf · fund · score 28.4` and the scan-log table already printed `28.4` while fund chips stayed score-hidden. A bool score stays `n/a`. Not a buy gate.

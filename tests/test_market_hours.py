@@ -413,6 +413,76 @@ def test_honest_scan_report_speaks_listed_fund_risk_from_json():
     assert note not in silent
 
 
+def test_honest_scan_report_speaks_sleeve_table_risk_from_json():
+    """Archived scan tables hid rec/chip stops beside stored JSON."""
+    stop = "stop atr €1,474.99 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
+    swing = "stop swing €128.73 (−3.38%) · tgt +20% · R:R 5.9 (ok)"
+    fund = "risk n/a (stop ≥ entry)"
+    old = (
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-28T06:11:05Z\n"
+        "TOP RECOMMENDATIONS (Ranked by Opportunity Score)\n"
+        "1      ETH-USD      crypto     momentum         12.1  €  1,577.84  "
+        "+0.42% 24h momentum, 3.26% volatility · " + stop + "\n"
+        "TOP CRYPTO MOMENTUM LEADERS\n"
+        "Symbol       Price           24h%       Volatility   Score\n"
+        "ETH-USD      €    1,577.84    +0.42%       3.26%     12.1\n"
+        "STOCK BREAKOUTS (Near 52-Week Highs)\n"
+        "Symbol     Sector               Price        24h%       From High    Strength     Score\n"
+        "CSCO       technology           €    133.23     +1.63%      -0.55% STRONG         39.4\n"
+        "LISTED FUNDS (ETF / metal ETC)\n"
+        "Symbol     Theme            Price        24h%       From High    Score\n"
+        "SXR8.DE    US equity        €    742.70    +0.70%     -1.67%     28.4\n"
+        "End of Report\n"
+    )
+    live = honest_scan_report_body(
+        old,
+        scan_doc={
+            "crypto_leaders": [
+                {"symbol": "ETH-USD", "score": 12.1, "risk_note": stop}
+            ],
+            "stock_breakouts": [
+                {
+                    "symbol": "CSCO",
+                    "score": 39.447637530790466,
+                    "risk_note": swing,
+                }
+            ],
+            "listed_funds": [
+                {"symbol": "SXR8.DE", "score": 28.4, "risk_note": fund}
+            ],
+        },
+    )
+    crypto = live.split("TOP CRYPTO", 1)[1].split("STOCK BREAKOUTS", 1)[0]
+    stocks = live.split("STOCK BREAKOUTS", 1)[1].split("LISTED FUNDS", 1)[0]
+    funds = live.split("LISTED FUNDS", 1)[1]
+    assert stop in crypto
+    assert swing in stocks
+    assert fund in funds
+    assert "39.4" in stocks
+    silent = honest_scan_report_body(old)
+    assert stop not in silent.split("TOP CRYPTO", 1)[1]
+    already = honest_scan_report_body(
+        live,
+        scan_doc={
+            "crypto_leaders": [
+                {"symbol": "ETH-USD", "score": 12.1, "risk_note": stop}
+            ],
+            "stock_breakouts": [
+                {
+                    "symbol": "CSCO",
+                    "score": 39.447637530790466,
+                    "risk_note": swing,
+                }
+            ],
+            "listed_funds": [
+                {"symbol": "SXR8.DE", "score": 28.4, "risk_note": fund}
+            ],
+        },
+    )
+    assert already.count(stop) == live.count(stop)
+
+
 def test_honest_scan_report_groups_ungrouped_stop_euros():
     """Archived rec stops printed ``€47277.76`` beside scan last ``€49,845.79``."""
     old = (
