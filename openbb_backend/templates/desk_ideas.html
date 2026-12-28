@@ -401,11 +401,12 @@
     {% for c in snap.crypto_leaders %}
     <li>
       {{ ticker(c.symbol, c.name) }}
+      {% set vol_print = "vol n/a" if c.volatility is none else (c.volatility|scan_vol_pct ~ " volatility") %}
       {% if c.change_24h is none %}
-      <span class="meta">n/a 24h · {% if c.score is none %}n/a score{% else %}score {{ "%.1f"|format(c.score) }}{% endif %}</span>
+      <span class="meta">n/a 24h · {{ vol_print }} · {% if c.score is none %}n/a score{% else %}score {{ "%.1f"|format(c.score) }}{% endif %}</span>
       {% else %}
       <span class="meta {% if c.change_24h >= 0 %}up{% else %}down{% endif %}">
-        {{ c.change_24h|chg_24h_pct }} 24h · {% if c.score is none %}n/a score{% else %}score {{ "%.1f"|format(c.score) }}{% endif %}
+        {{ c.change_24h|chg_24h_pct }} 24h · {{ vol_print }} · {% if c.score is none %}n/a score{% else %}score {{ "%.1f"|format(c.score) }}{% endif %}
       </span>
       {% endif %}
       {% if c.risk_note %}<span class="meta risk">{{ c.risk_note }}</span>{% endif %}

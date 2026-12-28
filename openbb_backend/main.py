@@ -304,6 +304,17 @@ def _format_chg_24h_pct(value: Any) -> str:
 templates.env.filters["chg_24h_pct"] = _format_chg_24h_pct
 
 
+def _format_scan_vol_pct(value: Any) -> str:
+    """Desk crypto volatility — unsigned two decimals matching rec notes."""
+    from stock_checker.market_scanner import format_scan_vol_pct
+
+    shown = format_scan_vol_pct(value)
+    return shown if shown is not None else "n/a"
+
+
+templates.env.filters["scan_vol_pct"] = _format_scan_vol_pct
+
+
 def _format_from_high_pct(value: Any) -> str:
     """Desk from-high percent — signed two decimals matching rec notes."""
     from stock_checker.risk_halts import format_from_high_pct

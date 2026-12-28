@@ -2192,9 +2192,88 @@ def test_desk_crypto_leader_score_keeps_rec_one_decimal(
         assert html.count("score 12.4") >= 2
         assert "score 12" not in leftover
         assert "score 11.0" in html
-        assert "n/a 24h · score 11.0" in html
+        assert "n/a 24h · vol n/a · score 11.0" in html
         assert "n/a score" in html
         assert "score 1<" not in leftover.replace("score 11.0", "")
+
+
+def test_desk_scan_vol_pct_filter_keeps_rec_two_decimals():
+    """Rec notes already named ETH ``3.26% volatility`` while chips hid it."""
+    fmt = backend.templates.env.filters["scan_vol_pct"]
+    assert fmt(3.2592602047328474) == "3.26%"
+    assert fmt(4.240514892054346) == "4.24%"
+    assert fmt(0.006) == "0.01%"
+    assert fmt(0.0) == "0.00%"
+    assert fmt(True) == "n/a"
+    assert fmt(None) == "n/a"
+
+
+def test_desk_crypto_leader_chips_speak_rec_volatility(
+    tmp_path: Path, monkeypatch
+):
+    """Live ETH rec ``4.24% volatility`` cannot sit beside a vol-hidden chip."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": "2026-12-28T05:03:44Z",
+                "crypto_leaders": [
+                    {
+                        "symbol": "ETH-USD",
+                        "price": 1556.89,
+                        "change_24h": -1.4414494258258093,
+                        "volatility": 4.240514892054346,
+                        "score": 10.678808020201364,
+                    },
+                    {
+                        "symbol": "BTC-USD",
+                        "price": 48318.39,
+                        "change_24h": None,
+                        "volatility": True,
+                        "score": 10.4,
+                    },
+                    {
+                        "symbol": "SOL-USD",
+                        "price": 150.0,
+                        "change_24h": 0.5,
+                        "score": 11.0,
+                    },
+                ],
+                "listed_funds": [],
+                "recommendations": [
+                    {
+                        "rank": 1,
+                        "symbol": "ETH-USD",
+                        "asset_class": "crypto",
+                        "strategy": "momentum",
+                        "price": 1556.89,
+                        "score": 10.678808020201364,
+                        "change_24h": -1.4414494258258093,
+                        "volatility": 4.240514892054346,
+                        "reasoning": "-1.44% 24h momentum, 4.24% volatility",
+                    }
+                ],
+                "stock_breakouts": [],
+            }
+        )
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        assert "-1.44% 24h · 4.24% volatility · score 10.7" in html
+        assert "n/a 24h · vol n/a · score 10.4" in html
+        assert "+0.50% 24h · vol n/a · score 11.0" in html
+        assert "-1.44% 24h momentum, 4.24% volatility" in html
+        leftover = html.replace("4.24% volatility", "")
+        assert "4.24%" not in leftover
+        assert "1.00% volatility" not in html
 
 
 def test_desk_listed_fund_score_keeps_rec_one_decimal(
@@ -2954,6 +3033,7 @@ def test_desk_snapshot_refuses_invalid_opportunity_price_score(
     assert btc["price"] is None
     assert btc["score"] is None
     assert btc["volume_surge_pct"] is None
+    assert btc["volatility"] is None
     assert eth["price"] == 3000.0
     assert eth["score"] == 40.0
     assert eth["volume_surge_pct"] == 12.5

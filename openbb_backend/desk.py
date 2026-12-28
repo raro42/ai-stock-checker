@@ -54826,6 +54826,7 @@ def load_desk_snapshot(
                 "name": display_name(str(sym or ""), names),
                 "price": _coerce_desk_mark(r.get("price")),
                 "change_24h": _coerce_desk_signed_pct(r.get("change_24h")),
+                "volatility": _coerce_desk_signed_pct(r.get("volatility")),
                 "score": _coerce_desk_score(r.get("score")),
                 "volume_surge_pct": _coerce_desk_signed_pct(r.get("volume_surge_pct")),
                 "tradeable": bool(r.get("tradeable", True)),
