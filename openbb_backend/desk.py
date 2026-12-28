@@ -43763,8 +43763,9 @@ def open_book_unrealized_move_bit(row: Mapping[str, Any] | object) -> str:
     """Book-level open P&L — Overview hero cents.
 
     Charts Unrealized ``now`` / allocation pie used a rounded holdings chip
-    (``€-23 · -0.1%``) while Overview Unrealized and the Charts hover
-    already spoke ``€-23.29`` / ``-0.06%``. Holdings chips now keep the
+    (``€-23 · -0.1%``) while Overview Unrealized already spoke
+    ``€-23.29`` / ``-0.06%``. Hover now speaks that same Overview euro
+    (``€+364.38``, not ``+€364.38``). Holdings chips now keep the
     same cents. Cost-shadow / bool/gap → ``n/a`` (never invent ±€0 /
     ±0%). Display only; not a gate.
     """

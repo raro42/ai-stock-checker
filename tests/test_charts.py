@@ -5080,6 +5080,26 @@ def test_charts_js_from_buy_move_label_speaks_euro() -> None:
     assert 'pctLabel(tipPct) +\n            " vs buy"' not in src
 
 
+def test_charts_js_unrealized_hover_speaks_overview_hero_euro() -> None:
+    """Unrealized hover / spark must speak Overview ``€+364.38``.
+
+    The now tip and allocation pie already printed ``€+364.38`` while
+    ``euroLabel`` still stamped ``+€364.38`` on hover and the Overview spark.
+    """
+    src = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text()
+    assert "function euroLabel(value)" in src
+    assert 'return "€" + d3.format("+,.2f")(n);' in src
+    assert '(n >= 0 ? "+" : "") + "€"' not in src
+    assert "euroLabel(d.unrealized)" in src
+    assert "Unrealized \" + euroLabel(last.v)" in src
+    assert "Overview Unrealized hero: ``€+364.38``" in src
+
+
 def test_from_buy_panel_scan_mark_still_computes_change_pct(
     tmp_path: Path, monkeypatch
 ) -> None:

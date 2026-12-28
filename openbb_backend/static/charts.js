@@ -308,11 +308,13 @@
   }
 
   function euroLabel(value) {
-    // Refuse null/"" — +null → 0 invents calm +€0.00 (cost-shadow).
+    // Overview Unrealized hero: ``€+364.38`` / ``€-23.29``. ``+€`` hid that
+    // print beside the now tip ``€+364.38``. Refuse null/"" — +null → 0
+    // invents calm €+0.00 (cost-shadow).
     if (value == null || value === "") return "n/a";
     var n = +value;
     if (!isFinite(n)) return "n/a";
-    return (n >= 0 ? "+" : "") + "€" + d3.format(",.2f")(n);
+    return "€" + d3.format("+,.2f")(n);
   }
 
   /** Unsigned chart euros matching Overview cash: leftover cents stay. */
@@ -747,7 +749,7 @@
   }
 
   function bookLotEuroLabel(value) {
-    // Book chips: ``€220.56`` / ``€-222.66``. euroLabel's ``+€`` hid that print.
+    // Book chips: ``€220.56`` / ``€-222.66``. A plus on the euro hid that print.
     var eur = coerceEuro(value);
     if (eur == null) return "n/a";
     var unsigned = fmtChartUnsignedEuro(Math.abs(eur));
