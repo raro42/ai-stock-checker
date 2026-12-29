@@ -104,7 +104,9 @@ def test_risk_reward_uses_reported_cent_stop():
     assert "€4.96" in str(note["summary"])
     assert "(-0.80%)" in str(note["summary"])
     assert "research tgt +20%" in str(note["summary"])
+    assert "research R:R " in str(note["summary"])
     assert " · tgt +20%" not in str(note["summary"])
+    assert " · R:R " not in str(note["summary"])
     assert "−0.80%" not in str(note["summary"])
     assert "−0.8%" not in str(note["summary"])
 
@@ -153,7 +155,9 @@ def test_heal_atr_risk_pct_rewrites_archived_one_decimal():
     )
     assert "(-6.52%)" in recomputed
     assert "research tgt +20%" in recomputed
+    assert "research R:R 3.1" in recomputed
     assert " · tgt +20%" not in recomputed
+    assert " · R:R " not in recomputed
     assert "−6.52%" not in recomputed
     assert "−6.5%" not in recomputed
     already = heal_atr_risk_pct(
@@ -163,16 +167,23 @@ def test_heal_atr_risk_pct_rewrites_archived_one_decimal():
     )
     assert "(-2.03%)" in already
     assert "research tgt +20%" in already
+    assert "research R:R 3.1" in already
     assert "−2.03%" not in already
     assert heal_atr_risk_pct("risk n/a (stop ≥ entry)") == "risk n/a (stop ≥ entry)"
 
 
 def test_speak_research_atr_target_matches_live_tp_glance():
-    """Live TP +8% cannot sit beside unlabeled ATR ``tgt +20%``."""
+    """Live TP +8% / designed RR 1.6 cannot sit beside unlabeled ATR prints."""
     archived = "stop atr €742.92 (-0.90%) · tgt +20% · R:R 22.3 (ok)"
     got = speak_research_atr_target(archived)
-    assert got == "stop atr €742.92 (-0.90%) · research tgt +20% · R:R 22.3 (ok)"
+    assert got == (
+        "stop atr €742.92 (-0.90%) · research tgt +20% · research R:R 22.3 (ok)"
+    )
     assert speak_research_atr_target(got) == got
+    assert speak_research_atr_target(
+        "stop atr €742.92 (-0.90%) · research tgt +20% · R:R 22.3 (ok)"
+    ) == got
+    assert speak_research_atr_target("designed RR 1.6") == "designed RR 1.6"
     assert speak_research_atr_target("risk n/a") == "risk n/a"
     assert speak_research_atr_target(None) == ""
 

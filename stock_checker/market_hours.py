@@ -282,8 +282,9 @@ def honest_scan_report_body(
     beside ``€49,845.79``. Stop risk rewrites from the line last and
     stop euro so ``-2.0%`` cannot sit beside stored ``2.033``. Stop
     risk speaks the from-high ASCII minus. ATR notes speak
-    ``research tgt +20%`` so live ``TP +8%`` cannot sit beside unlabeled
-    ``tgt +20%``. Crypto volatility rewrites
+    ``research tgt +20%`` and ``research R:R`` so live ``TP +8%`` /
+    ``designed RR 1.6`` cannot sit beside unlabeled ``tgt +20%`` /
+    ``R:R 22.3``. Crypto volatility rewrites
     from stored leader JSON so ``3.3%`` cannot sit beside ``+1.84% 24h``.
     """
     if isinstance(body, bool) or body is None:

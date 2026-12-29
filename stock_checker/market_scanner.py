@@ -735,9 +735,9 @@ def stock_breakout_reasoning(
 def risk_note_spoken_in(note: object, text: object) -> bool:
     """True when a stored risk note, or its display rewrite, is already on the line.
 
-    Display heal speaks ``research tgt +20%`` while JSON still stores
-    unlabeled ``tgt +20%``. A second scan-log pass must not append the
-    archived note beside the rewritten one.
+    Display heal speaks ``research tgt +20%`` / ``research R:R`` while
+    JSON still stores unlabeled ``tgt +20%`` / ``R:R``. A second scan-log
+    pass must not append the archived note beside the rewritten one.
     """
     bit = str(note or "").strip()
     hay = str(text or "")

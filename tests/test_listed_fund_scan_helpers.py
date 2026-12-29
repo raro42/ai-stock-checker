@@ -1094,6 +1094,7 @@ def test_listed_fund_scan_prices_day_range_not_missing_vol(tmp_path: Path) -> No
         note = str(row.get("risk_note") or "")
         assert note.startswith("stop "), note
         assert "research tgt +20%" in note
+        assert "research R:R " in note
         assert "stop ≥ entry" not in note
 
 

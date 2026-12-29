@@ -27,17 +27,22 @@ DEFAULT_ATR_MIN_RR = 2.0
 _UNGROUPED_STOP_EURO = re.compile(r"(stop (?:atr|swing) €)(\d{4,})(\.\d+)?")
 # Glance already names live TP +8%; a bare ``tgt +20%`` looked like that exit.
 _BARE_ATR_TGT = re.compile(r"(?<!research )tgt \+(\d+(?:\.\d+)?)%")
+# Glance already names designed RR 1.6 / crypto RR 1; a bare ``R:R 22.3``
+# looked like that live ratio.
+_BARE_ATR_RR = re.compile(r"(?<!research )R:R (\d+(?:\.\d+)?)")
 
 
 def speak_research_atr_target(text: object) -> str:
-    """Name the Screener +20% target as research.
+    """Name the Screener +20% target and R:R as research.
 
-    Overview already prints ``live TP +8% / SL -5%`` while chips stamped
-    unlabeled ``tgt +20%``. Display only — disk archives stay as written.
+    Overview already prints ``live TP +8% / SL -5%`` and ``designed RR 1.6``
+    while chips stamped unlabeled ``tgt +20%`` / ``R:R 22.3``. Display only
+    — disk archives stay as written.
     """
     if not isinstance(text, str) or not text:
         return text if isinstance(text, str) else ""
-    return _BARE_ATR_TGT.sub(r"research tgt +\1%", text)
+    spoken = _BARE_ATR_TGT.sub(r"research tgt +\1%", text)
+    return _BARE_ATR_RR.sub(r"research R:R \1", spoken)
 
 
 def format_atr_stop_euro(amount: float) -> str:
@@ -308,7 +313,7 @@ def risk_reward_note(
     risk_fmt = format_atr_risk_pct(risk_pct * 100.0) or "0.00%"
     out["summary"] = (
         f"stop {stop_type} {stop_euro} (-{risk_fmt}) · "
-        f"research tgt +{target_pct*100:.0f}% · R:R {rr:.1f} ({flag})"
+        f"research tgt +{target_pct*100:.0f}% · research R:R {rr:.1f} ({flag})"
         if rr is not None
         else f"stop {stop_type} {stop_euro}"
     )
