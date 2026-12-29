@@ -674,7 +674,7 @@
         <span class="meta">
           {{ "%.4f"|format(h.quantity) }} · avg €{{ h.avg_buy|px }}
           · {% if h.marked %}last €{{ h.last|px }}{% else %}last n/a · cost €{{ h.avg_buy|px }}{% endif %}
-          · held {{ h.held }}{% if h.min_hold_note %} · {{ h.min_hold_note }}{% endif %} · {{ h.kind }}
+          · held {{ h.held }}{% if h.min_hold_note %} · {{ h.min_hold_note }}{% endif %} · {{ h.kind }}{% if h.live_rr_bit %} · {{ h.live_rr_bit }}{% endif %}
         </span>
         <span class="amt {% if h.unrealized is none %}{% elif h.unrealized >= 0 %}up{% else %}down{% endif %}">
           €{{ "{:,.2f}".format(h.market_value) }}

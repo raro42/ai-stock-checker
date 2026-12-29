@@ -2640,6 +2640,23 @@ def held_live_rr_bands_from_holdings(hold_rows: object) -> dict[str, str]:
     return out
 
 
+def held_live_rr_bit(row: object) -> str:
+    """Speak Book remaining live RR on a marked holding chip.
+
+    Screener held chips already print ``live RR thin`` while Overview / Book
+    holdings still hid that band beside ``+2.8%``. Unmarked lots stay silent.
+    Display only; not a gate.
+    """
+    from stock_checker.risk_halts import _live_rr_bucket
+
+    if not isinstance(row, Mapping):
+        return ""
+    band = _live_rr_bucket(dict(row))
+    if band in {"ok", "thin", "hit"}:
+        return f"live RR {band}"
+    return ""
+
+
 def held_live_rr_bands_for_data_dir(data_dir: Path | str) -> dict[str, str]:
     """Live Book RR bands from the current ledger and scan marks.
 
@@ -54441,6 +54458,8 @@ def load_desk_snapshot(
         }
         # Preformat under-MV chip so templates cannot invent %-only / True→€1.
         hold_row["unrealized_move"] = holdings_unrealized_move_bit(hold_row)
+        # Screener held chips already speak this Book band; holdings must match.
+        hold_row["live_rr_bit"] = held_live_rr_bit(hold_row)
         rows.append(hold_row)
 
     # xang1234 #772 + OpenBB portfolio_markdown: bool/gap cash → never invent

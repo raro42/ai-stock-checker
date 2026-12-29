@@ -2195,6 +2195,51 @@ def test_held_screener_chips_speak_book_live_rr(
     assert gold_note in log.text
     assert "live RR thin" not in log.text
     assert "live RR ok" not in log.text
+    overview = client.get("/desk").text
+    overview_holds = overview.split('id="hold-h"', 1)[1].split("</section>", 1)[0]
+    book = client.get("/desk/book").text
+    book_holds = book.split('id="hold-h"', 1)[1].split("</section>", 1)[0]
+    assert "live RR thin" in overview_holds
+    assert "live RR ok" in overview_holds
+    assert "live RR thin" in book_holds
+    assert "live RR ok" in book_holds
+    assert "MSFT" not in overview_holds
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    bands = {
+        str(row.get("symbol")): row.get("live_rr_bit")
+        for row in snap.get("holdings") or []
+    }
+    assert bands.get("SXR8.DE") == "live RR thin"
+    assert bands.get("4GLD.DE") == "live RR ok"
+
+
+def test_held_live_rr_bit_stays_silent_when_unmarked():
+    """A cost-only holding must not invent live RR thin beside last n/a."""
+    from openbb_backend.desk import held_live_rr_bit
+
+    assert (
+        held_live_rr_bit(
+            {
+                "symbol": "SXR8.DE",
+                "marked": True,
+                "unrealized_pct": 3.45,
+                "kind": "stock",
+            }
+        )
+        == "live RR thin"
+    )
+    assert (
+        held_live_rr_bit(
+            {
+                "symbol": "SXR8.DE",
+                "marked": False,
+                "unrealized_pct": None,
+                "kind": "stock",
+            }
+        )
+        == ""
+    )
+    assert held_live_rr_bit(None) == ""
 
 
 def test_desk_listed_fund_rec_why_speaks_screener_risk_note(
