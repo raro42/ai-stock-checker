@@ -2695,7 +2695,9 @@ def _opportunity_markdown_zero_result(data: object) -> str:
 
 
 def _opportunity_markdown_row(
-    row: object, sleeve_prices: dict[str, float] | None = None
+    row: object,
+    sleeve_prices: dict[str, float] | None = None,
+    live_rr_bands: dict[str, str] | None = None,
 ) -> str | None:
     """One markdown bullet; bool/gap score → ``n/a`` (never ``True→1``)."""
     if not isinstance(row, dict):
@@ -2704,13 +2706,22 @@ def _opportunity_markdown_row(
     score_s = f"{score:g}" if score is not None else "n/a"
     px = _rec_display_price(row, sleeve_prices or {})
     price_s = f"€{_format_px(px)}" if px is not None else "n/a"
-    from stock_checker.atr_risk import heal_atr_risk_pct
+    from stock_checker.atr_risk import heal_atr_risk_pct, speak_held_live_rr
     from stock_checker.market_scanner import heal_rec_reasoning
 
+    note = heal_atr_risk_pct(
+        heal_rec_reasoning(row),
+        entry=row.get("price"),
+        risk_pct=row.get("risk_pct"),
+        symbol=row.get("symbol"),
+    )
+    bands = live_rr_bands or {}
+    band = bands.get(str(row.get("symbol") or "").strip().upper())
+    note = speak_held_live_rr(note, band)
     return (
         f"- **{row.get('symbol')}** ({row.get('asset_class')}) "
         f"score={score_s} · {price_s} — "
-        f"{heal_atr_risk_pct(heal_rec_reasoning(row), entry=row.get('price'), risk_pct=row.get('risk_pct'), symbol=row.get('symbol'))}"
+        f"{note}"
     )
 
 
@@ -2898,6 +2909,12 @@ def _opportunities_markdown_body(
             body = clipped.rstrip() + "\n\n" + extra + "\n"
         else:
             body = clipped
+        from stock_checker.atr_risk import speak_held_live_rr_in_text
+        from openbb_backend.desk import held_live_rr_bands_for_data_dir
+
+        body = speak_held_live_rr_in_text(
+            body, held_live_rr_bands_for_data_dir(data_dir)
+        )
         return _finish(body)
 
     if path.is_file():
@@ -2947,6 +2964,9 @@ def _opportunities_markdown_body(
         crypto_vols = crypto_leader_vol_map(data)
         crypto_risks = crypto_leader_risk_map(data)
         fund_risks = listed_fund_risk_map(data)
+        from openbb_backend.desk import held_live_rr_bands_for_data_dir
+
+        live_rr_bands = held_live_rr_bands_for_data_dir(data_dir)
         for key, _label in _OPPORTUNITY_MARKDOWN_SLEEVES:
             rows = data.get(key)
             if not isinstance(rows, list):
@@ -2961,7 +2981,9 @@ def _opportunities_markdown_body(
                         ),
                         fund_risks,
                     )
-                bullet = _opportunity_markdown_row(row, sleeve_prices)
+                bullet = _opportunity_markdown_row(
+                    row, sleeve_prices, live_rr_bands
+                )
                 if bullet is None:
                     continue
                 lines.append(bullet)
@@ -2972,6 +2994,12 @@ def _opportunities_markdown_body(
             body = "\n".join(lines)
         else:
             body = _opportunity_markdown_zero_result(data)
+        from stock_checker.atr_risk import speak_held_live_rr_in_text
+        from openbb_backend.desk import held_live_rr_bands_for_data_dir
+
+        body = speak_held_live_rr_in_text(
+            body, held_live_rr_bands_for_data_dir(data_dir)
+        )
         return _finish(body)
 
     # No pin — nothing published to age (AI last-known still speaks).

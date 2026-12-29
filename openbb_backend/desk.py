@@ -2623,6 +2623,74 @@ def scan_day_listed_funds(json_path: Path) -> dict[str, Any]:
     return {"listed_funds": rows, "listed_funds_present": present}
 
 
+def held_live_rr_bands_from_holdings(hold_rows: object) -> dict[str, str]:
+    """Book remaining live RR band per marked holding (display only)."""
+    from stock_checker.risk_halts import _live_rr_bucket
+
+    out: dict[str, str] = {}
+    if not isinstance(hold_rows, list):
+        return out
+    for row in hold_rows:
+        if not isinstance(row, Mapping):
+            continue
+        sym = str(row.get("symbol") or "").strip().upper()
+        band = _live_rr_bucket(dict(row))
+        if sym and band in {"ok", "thin", "hit"}:
+            out[sym] = band
+    return out
+
+
+def held_live_rr_bands_for_data_dir(data_dir: Path | str) -> dict[str, str]:
+    """Live Book RR bands from the current ledger and scan marks.
+
+    Opportunities markdown uses this so a held SXR8 chip cannot stamp
+    research ``(ok)`` while Book already printed ``thin``. Scan-log stays
+    scan-state and does not call this.
+    """
+    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
+
+    root = Path(data_dir)
+    portfolio = _load_json(root / "portfolio.json", {})
+    if not isinstance(portfolio, dict):
+        return {}
+    holdings = portfolio.get("holdings") or {}
+    avg = portfolio.get("avg_buy_price") or {}
+    if not isinstance(holdings, dict) or not isinstance(avg, dict):
+        return {}
+    archive_res = resolve_opportunities_archive(root)
+    opp_path = Path(archive_res["path"])
+    opportunities = _load_json(opp_path, {})
+    from stock_checker.listed_funds import clean_opportunity_sleeves
+
+    cleaned = clean_opportunity_sleeves(opportunities)
+    if isinstance(cleaned, dict):
+        opportunities = cleaned
+    marks = _prices_from_scan(opportunities if isinstance(opportunities, dict) else {})
+    marks_upper = {str(sym).upper(): px for sym, px in marks.items()}
+    rows: list[dict[str, Any]] = []
+    for symbol, qty in holdings.items():
+        if not long_only_quantity_ok(qty):
+            continue
+        buy_raw = avg.get(symbol)
+        if not fill_price_ok(buy_raw):
+            continue
+        buy = float(buy_raw)
+        mark = marks.get(str(symbol))
+        if mark is None:
+            mark = marks_upper.get(str(symbol).upper())
+        marked = mark is not None and float(mark) > 0
+        pct = ((float(mark) - buy) / buy) * 100.0 if marked and buy else None
+        rows.append(
+            {
+                "symbol": str(symbol),
+                "unrealized_pct": pct,
+                "marked": marked,
+                "kind": "crypto" if "-USD" in str(symbol) else "stock",
+            }
+        )
+    return held_live_rr_bands_from_holdings(rows)
+
+
 def scan_list_junk_count(raw: Any) -> int:
     """Count non-object slots inside a scan list (display honesty).
 
@@ -54805,6 +54873,7 @@ def load_desk_snapshot(
         heal_atr_risk_pct,
         heal_listed_fund_missing_range_note,
         heal_listed_fund_missing_range_text,
+        speak_held_live_rr,
     )
     from stock_checker.market_scanner import (
         crypto_leader_risk_map,
@@ -54950,6 +55019,25 @@ def load_desk_snapshot(
                 ),
             }
         )
+
+    live_rr_bands = held_live_rr_bands_from_holdings(rows)
+
+    def _speak_held_note(note: object, symbol: object) -> str:
+        band = live_rr_bands.get(str(symbol or "").strip().upper())
+        return speak_held_live_rr(note, band)
+
+    for rec in recs:
+        rec["risk_note"] = _speak_held_note(rec.get("risk_note"), rec.get("symbol"))
+        rec["reasoning"] = _speak_held_note(rec.get("reasoning"), rec.get("symbol"))
+    for sleeve in (crypto_leaders, stock_breakouts, listed_funds):
+        for item in sleeve:
+            item["risk_note"] = _speak_held_note(
+                item.get("risk_note"), item.get("symbol")
+            )
+            if "reasoning" in item:
+                item["reasoning"] = _speak_held_note(
+                    item.get("reasoning"), item.get("symbol")
+                )
 
     scanned_count = len(scanned) if isinstance(scanned, dict) else 0
     from stock_checker.stock_universe_manager import (

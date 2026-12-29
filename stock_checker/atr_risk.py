@@ -239,6 +239,65 @@ def speak_designed_rr(
     return body[: live.end()] + bit + body[live.end() :]
 
 
+# Book already names remaining live RR ok/thin/hit; a held screener chip
+# that only stamps research R:R (ok) hid that sibling band.
+_HELD_LIVE_RR = re.compile(r" · live RR (?:ok|thin|hit)\b")
+_HELD_LIVE_RR_BANDS = frozenset({"ok", "thin", "hit"})
+
+
+def speak_held_live_rr(text: object, band: object = None) -> str:
+    """Name Book remaining live RR on a held screener ATR note.
+
+    Book Group Matrix already prints ``thin`` for a held lot whose
+    remaining reward:risk sits below designed RR, while Screener still
+    stamped ``research R:R 23.8 (ok)`` on that same name. Unheld names
+    and a missing band stay silent. Scan-log archives stay scan-state.
+    Display only — disk archives stay as written.
+    """
+    body = text if isinstance(text, str) else ("" if text is None else str(text))
+    if not body or "stop " not in body:
+        return body
+    mood = str(band or "").strip().casefold()
+    if mood not in _HELD_LIVE_RR_BANDS:
+        return body
+    if _HELD_LIVE_RR.search(body):
+        return body
+    return f"{body} · live RR {mood}"
+
+
+def speak_held_live_rr_in_text(text: object, bands: object = None) -> str:
+    """Rewrite held-name ATR lines with Book live RR. Scan-log stays off."""
+    body = text if isinstance(text, str) else ("" if text is None else str(text))
+    if not body or not isinstance(bands, Mapping) or not bands:
+        return body
+    cleaned: dict[str, str] = {}
+    for raw_sym, raw_band in bands.items():
+        sym = str(raw_sym or "").strip().upper()
+        mood = str(raw_band or "").strip().casefold()
+        if sym and mood in _HELD_LIVE_RR_BANDS:
+            cleaned[sym] = mood
+    if not cleaned:
+        return body
+    symbols = sorted(cleaned, key=len, reverse=True)
+    out: list[str] = []
+    for line in body.splitlines():
+        spoken = line
+        if "stop " in line:
+            upper = line.upper()
+            for sym in symbols:
+                if re.search(
+                    rf"(?<![A-Z0-9.-]){re.escape(sym)}(?![A-Z0-9.-])",
+                    upper,
+                ):
+                    spoken = speak_held_live_rr(line, cleaned[sym])
+                    break
+        out.append(spoken)
+    rewritten = "\n".join(out)
+    if body.endswith("\n"):
+        rewritten += "\n"
+    return rewritten
+
+
 # Older listed-fund scans skipped the day tape and stamped a missing
 # stop as a computed stop sitting at entry.
 _FUND_MISSING_RANGE_STOP = "risk n/a (stop ≥ entry)"

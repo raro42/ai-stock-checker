@@ -2060,6 +2060,143 @@ def test_overview_scan_pulse_chips_speak_ideas_risk_notes(
     assert fund_note in ideas_funds
 
 
+def test_held_screener_chips_speak_book_live_rr(
+    tmp_path: Path, monkeypatch
+):
+    """Book RR thin cannot sit beside Screener research (ok) on a held fund."""
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setattr(backend, "API_KEY", "")
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {"SXR8.DE": 1, "4GLD.DE": 1},
+                "avg_buy_price": {"SXR8.DE": 726.28, "4GLD.DE": 111.79},
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-29T00:00:00",
+            }
+        )
+    )
+    (tmp_path / "entry_times.json").write_text(
+        json.dumps({"SXR8.DE": 1700000000.0, "4GLD.DE": 1700000000.0})
+    )
+    from stock_checker.atr_risk import heal_atr_risk_pct
+
+    sxr8_archived = "stop atr €726.20 (−0.84%) · tgt +20% · R:R 23.8 (ok)"
+    gold_archived = "stop atr €106.10 (−1.28%) · tgt +20% · R:R 15.6 (ok)"
+    msft_archived = "stop swing €390.00 (−2.50%) · tgt +20% · R:R 8.0 (ok)"
+    sxr8_note = heal_atr_risk_pct(
+        sxr8_archived, entry=751.32, symbol="SXR8.DE"
+    )
+    gold_note = heal_atr_risk_pct(
+        gold_archived, entry=107.48, symbol="4GLD.DE"
+    )
+    msft_note = heal_atr_risk_pct(msft_archived, entry=400.0, symbol="MSFT")
+    arch = tmp_path / "archive"
+    arch.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "scan_time": "2026-12-29T18:20:00Z",
+        "crypto_leaders": [],
+        "stock_breakouts": [
+            {
+                "symbol": "MSFT",
+                "sector": "tech",
+                "price": 400.0,
+                "pct_from_high": -1.2,
+                "strength": "MODERATE",
+                "risk_note": msft_archived,
+                "risk_pct": 2.5,
+            }
+        ],
+        "listed_funds": [
+            {
+                "symbol": "SXR8.DE",
+                "theme": "us_equity",
+                "price": 751.32,
+                "pct_from_high": -0.4,
+                "daily_change_pct": 0.3,
+                "score": 28.4,
+                "risk_note": sxr8_archived,
+                "risk_pct": 0.84,
+            },
+            {
+                "symbol": "4GLD.DE",
+                "theme": "metal",
+                "price": 107.48,
+                "pct_from_high": -1.1,
+                "daily_change_pct": -0.2,
+                "score": 22.1,
+                "risk_note": gold_archived,
+                "risk_pct": 1.28,
+            },
+        ],
+        "recommendations": [
+            {
+                "rank": 1,
+                "symbol": "SXR8.DE",
+                "asset_class": "etf",
+                "strategy": "fund",
+                "price": 751.32,
+                "score": 28.4,
+                "reasoning": "US equity fund",
+                "risk_note": sxr8_archived,
+                "risk_pct": 0.84,
+            }
+        ],
+    }
+    (arch / "opportunities_latest.json").write_text(json.dumps(payload))
+    report = (
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        "Generated: 2026-12-29T18:20:00Z\n"
+        "TOP RECOMMENDATIONS (Ranked by Opportunity Score)\n"
+        "1      SXR8.DE      etf        fund             28.4  €    751.32  "
+        "US equity fund · " + sxr8_archived + "\n"
+        "LISTED FUNDS (ETF / metal ETC)\n"
+        "SXR8.DE    US equity        €    751.32    +0.30%     -0.40%     28.4  "
+        + sxr8_archived
+        + "\n"
+        "4GLD.DE    metal            €    107.48    -0.20%     -1.10%     22.1  "
+        + gold_archived
+        + "\n"
+        "STOCK BREAKOUTS (Near 52-Week Highs)\n"
+        "MSFT       tech             €    400.00     +0.10%      -1.20% MODERATE         40.0  "
+        + msft_archived
+        + "\n"
+        "End of Report\n"
+    )
+    (arch / "opportunities_latest.txt").write_text(report, encoding="utf-8")
+    (arch / "opportunities_20261229_182000.json").write_text(
+        json.dumps(payload), encoding="utf-8"
+    )
+    (arch / "opportunities_20261229_182000.txt").write_text(
+        report, encoding="utf-8"
+    )
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    held_sxr8 = sxr8_note + " · live RR thin"
+    held_gold = gold_note + " · live RR ok"
+    for path in ("/desk", "/desk/ideas", "/desk/screener"):
+        html = client.get(path).text
+        assert held_sxr8 in html
+        assert held_gold in html
+        assert msft_note in html
+        assert msft_note + " · live RR" not in html
+    md = client.get("/opportunities_markdown").text
+    assert held_sxr8 in md
+    assert held_gold in md
+    assert msft_note in md
+    log = client.get("/desk/scan-log/2026-12-29")
+    assert log.status_code == 200
+    assert sxr8_note in log.text
+    assert gold_note in log.text
+    assert "live RR thin" not in log.text
+    assert "live RR ok" not in log.text
+
+
 def test_desk_listed_fund_rec_why_speaks_screener_risk_note(
     tmp_path: Path, monkeypatch
 ):

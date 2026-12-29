@@ -16,6 +16,8 @@ from stock_checker.atr_risk import (
     heal_scan_report_atr_risk_pct,
     speak_inside_live_stop,
     speak_designed_rr,
+    speak_held_live_rr,
+    speak_held_live_rr_in_text,
     speak_live_tp_rr,
     speak_research_atr_target,
     speak_research_rr_from_risk,
@@ -325,6 +327,35 @@ def test_speak_designed_rr_names_paper_ratio_beside_live_tp():
         entry=100.0, atr=2.0, live_sl_pct=10.0, live_tp_pct=10.0
     )
     assert " · RR 1" in str(generated["summary"])
+
+
+def test_speak_held_live_rr_names_book_band_beside_research_ok():
+    """Book RR thin cannot sit beside Screener research R:R (ok) on a held name."""
+    held = (
+        "stop atr €742.92 (-0.84%) · research tgt +20% · "
+        "research R:R 23.8 (ok) · vs live TP +8% R:R 9.5 (ok) · "
+        "designed RR 1.6 · inside live SL -5%"
+    )
+    got = speak_held_live_rr(held, "thin")
+    assert got.endswith(" · live RR thin")
+    assert speak_held_live_rr(got, "thin") == got
+    assert speak_held_live_rr(held, "ok").endswith(" · live RR ok")
+    assert speak_held_live_rr(held, "hit").endswith(" · live RR hit")
+    assert speak_held_live_rr(held, None) == held
+    assert speak_held_live_rr(held, "") == held
+    assert speak_held_live_rr(held, "wide") == held
+    assert speak_held_live_rr("risk n/a", "thin") == "risk n/a"
+    text = (
+        "1 SXR8.DE etf fund 28.4 €751.32 " + held + "\n"
+        "2 SPY etf fund 28.0 €735.97 " + held + "\n"
+        "3 MSFT " + held + "\n"
+    )
+    spoken = speak_held_live_rr_in_text(text, {"SXR8.DE": "thin", "SPY": "ok"})
+    lines = spoken.splitlines()
+    assert lines[0].endswith(" · live RR thin")
+    assert lines[1].endswith(" · live RR ok")
+    assert "live RR" not in lines[2]
+    assert speak_held_live_rr_in_text(text, {}) == text
 
 
 def test_heal_listed_fund_missing_range_note_rewrites_archived_lie():
