@@ -171,6 +171,9 @@ def test_portfolio_endpoints_direct(tmp_path: Path, monkeypatch):
     assert "sold 2026-07-28" in md
     assert "**Learn:**" in md
     assert "leftover" in md
+    # Realized Δ already speaks ASCII; unicode unreadable%−readable% hid that sibling.
+    assert "unreadable%-readable%" in md
+    assert "unreadable%−readable%" not in md
     trades = backend.trades_table(limit=10)
     assert str(trades[0]["symbol"]).startswith("Last exit ·")
     assert str(trades[1]["symbol"]).startswith("Learn ·")
@@ -5618,6 +5621,36 @@ def test_desk_ops_soft_allow_lead_row_tag(tmp_path: Path, monkeypatch):
     assert "Runner · gate ×K · band · P%" in resp.text
     assert "behind · -K" in resp.text
     assert "behind · −K" not in resp.text
+
+
+def test_desk_help_copy_speaks_glance_ascii_minus(tmp_path: Path, monkeypatch):
+    """Lead/Δ already speak ASCII; help copy cannot keep unicode subtraction."""
+    _seed_portfolio(tmp_path)
+    monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    ops = client.get("/desk/ops")
+    assert ops.status_code == 200
+    assert "lead-#2" in ops.text
+    assert "lead−#2" not in ops.text
+    ideas = client.get("/desk/ideas")
+    assert ideas.status_code == 200
+    assert "unique%-dup%" in ideas.text
+    assert "unique%−dup%" not in ideas.text
+    api = client.get("/desk/api")
+    assert api.status_code == 200
+    assert "unique%-dup%" in api.text
+    assert "unique%−dup%" not in api.text
+    macros = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "templates"
+        / "macros.html"
+    ).read_text(encoding="utf-8")
+    assert "keep%-rest%" in macros
+    assert "keep%−rest%" not in macros
 
 
 def test_desk_ops_soft_allow_lead_inventory_sole(tmp_path: Path, monkeypatch):

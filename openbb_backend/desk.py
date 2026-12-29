@@ -55237,7 +55237,7 @@ def load_desk_snapshot(
         {
             "title": "Screener opportunity unique vs dup Δ",
             "from": "xang1234/stock-screener + portfolio AI (share Δ after lean)",
-            "note": "When unique vs dup lean already spoke, weight also speaks Δ wide|thin · ±Npp (unique%−dup%; wide ≥20pp · thin <10pp; mid silent).",
+            "note": "When unique vs dup lean already spoke, weight also speaks Δ wide|thin · ±Npp (unique%-dup%; wide ≥20pp · thin <10pp; mid silent).",
         },
         {
             "title": "Screener opportunity unique vs dup lean vs Δ",
