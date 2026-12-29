@@ -10063,8 +10063,9 @@ def build_book_risk_glance(
 
 
 # Concentration glance line ceiling — bare ``line[:95]+…`` lied when bool
-# (book-risk / pretrade notes clip peers).
-CONCENTRATION_LINE_CHARS = 96
+# (book-risk / pretrade notes clip peers). 112 so the largest name can keep
+# Book live RR after holdings already printed that band.
+CONCENTRATION_LINE_CHARS = 112
 
 
 def _coerce_concentration_line_chars(
@@ -10098,11 +10099,34 @@ def _clip_concentration_line(text: object, n: object = None) -> str:
     return s[: ceiling - 1] + "…"
 
 
+def _concentration_live_rr_suffix(holdings: object, symbol: str) -> str:
+    """Book live RR for the named Conc lot when that row is explicitly marked.
+
+    Top holdings already print ``live RR thin`` for VWCE while Conc still
+    stamped ``VWCE.DE €9,395.43 · 9.3%``. Unmarked / omitted holdings stay
+    silent so scan-log archives cannot inherit today's band.
+    """
+    if not symbol or not isinstance(holdings, list):
+        return ""
+    want = str(symbol).strip().upper()
+    for row in holdings:
+        if not isinstance(row, Mapping):
+            continue
+        if str(row.get("symbol") or "").strip().upper() != want:
+            continue
+        if row.get("marked") is not True:
+            return ""
+        bit = held_live_rr_bit(row)
+        return f" · {bit}" if bit else ""
+    return ""
+
+
 def build_concentration_glance(
     book_risk: dict[str, Any] | None,
     *,
     max_name_pct: float | None = None,
     line_n: object = None,
+    holdings: object = None,
 ) -> dict[str, Any]:
     """Largest name vs entry concentration cap (staskh / portfolio AI; display only).
 
@@ -10115,7 +10139,10 @@ def build_concentration_glance(
     beside remaining ``20.8pp``. Remaining headroom keeps extra ``pp``
     digits when a whole number would print ``0``. Name / cap / headroom
     euros keep cents so stored ``9297.19`` cannot print ``€9,297`` beside
-    holdings and Largest cents. Exact whole euros stay compact. Not a new gate.
+    holdings and Largest cents. Exact whole euros stay compact. Live marked
+    holdings also speak Book ``live RR thin`` / ``ok`` / ``hit`` so Top
+    holdings cannot print that band beside a silent largest-name chip. The
+    glance ceiling is 112 so that band survives. Not a new gate.
     """
     from stock_checker.risk_halts import (
         DEFAULT_MAX_NAME_PCT,
@@ -10260,17 +10287,18 @@ def build_concentration_glance(
             "warn": False,
             "defensive_exits_live": False,
         }
+    rr_suffix = _concentration_live_rr_suffix(holdings, sym)
     if pct is None:
         # Book largest_bit peer — speak sleeve € when % denom is missing
         # (portfolio AI count≠€ / speak-both-sides).
         if eur is not None:
             line = _clip_concentration_line(
-                f"{sym} {format_unsigned_euro(eur)} · n/a · {cap_bit} · pct unreadable",
+                f"{sym} {format_unsigned_euro(eur)}{rr_suffix} · n/a · {cap_bit} · pct unreadable",
                 line_n,
             )
         else:
             line = _clip_concentration_line(
-                f"{sym} n/a · {cap_bit} · pct unreadable", line_n
+                f"{sym} n/a{rr_suffix} · {cap_bit} · pct unreadable", line_n
             )
         return {
             "ready": True,
@@ -10295,9 +10323,9 @@ def build_concentration_glance(
     )
     name_pct = format_pp(pct)
     name_bit = (
-        f"{sym} {format_unsigned_euro(eur)} · {name_pct}%"
+        f"{sym} {format_unsigned_euro(eur)} · {name_pct}%{rr_suffix}"
         if eur is not None
-        else f"{sym} {name_pct}%"
+        else f"{sym} {name_pct}%{rr_suffix}"
     )
     defensive_exits_live = False
     if warn:
@@ -55720,7 +55748,7 @@ def load_desk_snapshot(
     )
     mark_coverage = build_mark_coverage(rows)
     ledger_health = build_ledger_health(ledger)
-    concentration_glance = build_concentration_glance(book_risk)
+    concentration_glance = build_concentration_glance(book_risk, holdings=rows)
     conc_tone = str(concentration_glance.get("tone") or "")
     listed_fund_conc_warn: bool | None = (
         bool(concentration_glance.get("warn"))

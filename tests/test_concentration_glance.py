@@ -86,6 +86,46 @@ def test_concentration_glance_headroom() -> None:
     assert "€" not in g["line"]
 
 
+def test_concentration_glance_speaks_live_rr_when_marked() -> None:
+    """Top holdings already print live RR; Conc cannot hide that band."""
+    risk = {
+        "largest_symbol": "VWCE.DE",
+        "largest_eur": 9_395.43,
+        "largest_pct": 9.3,
+        "book_eur": 100_677.90,
+        "concentration_warn": False,
+    }
+    marked = [
+        {
+            "symbol": "VWCE.DE",
+            "marked": True,
+            "unrealized_pct": 2.8,
+            "kind": "stock",
+        }
+    ]
+    g = build_concentration_glance(risk, holdings=marked)
+    assert "VWCE.DE €9,395.43 · 9.3% · live RR thin" in g["line"]
+    assert "live RR thin" in g["line"]
+    silent = build_concentration_glance(risk)
+    assert "live RR" not in silent["line"]
+    unmarked = build_concentration_glance(
+        risk,
+        holdings=[{**marked[0], "marked": False}],
+    )
+    assert "live RR" not in unmarked["line"]
+    inferred = build_concentration_glance(
+        risk,
+        holdings=[
+            {
+                "symbol": "VWCE.DE",
+                "unrealized_pct": 2.8,
+                "kind": "stock",
+            }
+        ],
+    )
+    assert "live RR" not in inferred["line"]
+
+
 def test_concentration_glance_keeps_live_tenth_and_tiny_headroom() -> None:
     """Live 9.2% / 20.8pp must not print whole 9% / 21pp; 0.4pp must not print 0."""
     live = build_concentration_glance(
@@ -526,6 +566,7 @@ def test_scan_log_conc_uses_cash_plus_marks_not_book_only_pct(tmp_path) -> None:
     assert day.get("largest_pct") is not None
     assert float(day["largest_pct"]) < 20.0
     assert "pct unreadable" not in str(day.get("line") or "")
+    assert "live RR" not in str(day.get("line") or "")
     assert day.get("book_eur") is not None
     assert float(day["book_eur"]) > 60_803.73
 

@@ -4288,6 +4288,39 @@ def _ledger_health_from_data(data_dir: Path) -> dict[str, Any]:
     return build_ledger_health(data_dir)
 
 
+def _chart_concentration_holdings(
+    data_dir: Path, portfolio: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Marked lots for Conc live RR. Cost fallback is unmarked — stay silent."""
+    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
+
+    holdings_raw = portfolio.get("holdings") or {}
+    avg = portfolio.get("avg_buy_price") or {}
+    marks = _chart_scan_marks(data_dir)
+    rows: list[dict[str, Any]] = []
+    if not isinstance(holdings_raw, dict):
+        return rows
+    for sym, qty in holdings_raw.items():
+        if not long_only_quantity_ok(qty):
+            continue
+        px_raw = avg.get(sym) if isinstance(avg, dict) else None
+        if not fill_price_ok(px_raw):
+            continue
+        buy = float(px_raw)  # type: ignore[arg-type]
+        mark = _chart_scan_mark(sym, marks)
+        marked = mark is not None and mark > 0 and buy > 0
+        pct = ((float(mark) - buy) / buy) * 100.0 if marked else None
+        rows.append(
+            {
+                "symbol": str(sym),
+                "marked": marked,
+                "unrealized_pct": pct,
+                "kind": "crypto" if "-USD" in str(sym) else "stock",
+            }
+        )
+    return rows
+
+
 def _concentration_glance_from_portfolio(
     data_dir: Path, portfolio: dict[str, Any]
 ) -> dict[str, Any]:
@@ -4295,7 +4328,8 @@ def _concentration_glance_from_portfolio(
     from openbb_backend.desk import build_concentration_glance
 
     return build_concentration_glance(
-        _book_risk_report_from_portfolio(data_dir, portfolio)
+        _book_risk_report_from_portfolio(data_dir, portfolio),
+        holdings=_chart_concentration_holdings(data_dir, portfolio),
     )
 
 

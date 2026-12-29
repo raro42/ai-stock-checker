@@ -2232,6 +2232,11 @@ def test_held_screener_chips_speak_book_live_rr(
     glance = client.get("/desk/api/charts").json()["stuck_capital_glance"]["line"]
     assert "4GLD.DE" in glance
     assert "live RR ok" in glance
+    conc = client.get("/desk/api/charts").json()["concentration_glance"]["line"]
+    assert "SXR8.DE" in conc or "4GLD.DE" in conc
+    assert "live RR" in conc
+    overview_conc = overview.split("Concentration", 1)[1].split("Listed fund", 1)[0]
+    assert "live RR" in overview_conc
     assert "live RR ok" in log.text
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     bands = {

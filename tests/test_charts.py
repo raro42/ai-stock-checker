@@ -750,6 +750,8 @@ def test_chart_book_risk_uses_scan_mark_not_avg_cost(tmp_path: Path):
     assert risk.get("book_eur") == 11500.0
     conc = _concentration_glance_from_portfolio(tmp_path, portfolio)
     assert conc.get("largest_eur") == 1500.0
+    # +50% vs avg is already past stock TP +8% → live RR hit.
+    assert "live RR hit" in str(conc.get("line") or "")
     next_buy = _next_buy_glance_from_portfolio(tmp_path, portfolio)
     # 10% of €10,000 cash; marked equity must not fall back to €11,000 cost.
     assert float(next_buy.get("eur") or 0) == 1000.0
