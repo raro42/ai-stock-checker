@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Screener ATR notes speak `wider than live SL -5%` / `wider than live SL -10%` when the research stop sits past the live paper stop. Overview already printed `SL -5%` while a swing chip stamped `(-5.65%) · research R:R 3.5 (ok)`. A stop as wide as the live SL stays silent. Older archives rewrite on display. Display only; live exits stay TP/SL. Not a buy gate.
 - Screener ATR notes speak `inside live SL -5%` / `inside live SL -10%` when the research stop sits inside the live paper stop. Overview already printed `SL -5%` while fund chips stamped `research R:R 124.1 (ok)` on a `-0.16%` day-range stop. Older archives rewrite on display. Display only; live exits stay TP/SL. Not a buy gate.
 - Older scan-log listed-fund rows rewrite archived `risk n/a (stop ≥ entry)` to `risk n/a` when the scan stored no day range. Live funds already stay `risk n/a` when the tape is missing; yesterday's scan-log still claimed a computed stop at entry. A stored day range keeps a genuine stop that rounded to the entry. Display only; live exits stay TP/SL. Not a buy gate.
 - Screener ATR notes speak `research R:R`. Overview already printed `designed RR 1.6` and crypto `RR 1` while chips stamped unlabeled `R:R 22.3 (ok)`, which read like the paper exit ratio. The ratio still uses the research +20% target. Older archives rewrite on display. Display only; live exits stay TP/SL. Not a buy gate.

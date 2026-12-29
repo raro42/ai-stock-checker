@@ -32,8 +32,9 @@ _BARE_ATR_TGT = re.compile(r"(?<!research )tgt \+(\d+(?:\.\d+)?)%")
 _BARE_ATR_RR = re.compile(r"(?<!research )R:R (\d+(?:\.\d+)?)")
 # Overview already prints live SL -5% / crypto ±10%; a day-range stop
 # inside that band still stamped research R:R (ok) as if the paper book
-# would use that stop.
+# would use that stop. A swing stop past that band is the other side.
 _INSIDE_LIVE_SL = re.compile(r" · inside live SL -\d+(?:\.\d+)?%")
+_WIDER_LIVE_SL = re.compile(r" · wider than live SL -\d+(?:\.\d+)?%")
 _CRYPTO_LINE_SYM = re.compile(r"\b[A-Z0-9]{2,}-USD\b")
 
 
@@ -79,14 +80,21 @@ def speak_inside_live_stop(
     risk_pct: object = None,
     live_sl_pct: object = None,
 ) -> str:
-    """Name when a research ATR stop sits inside the live paper SL.
+    """Name when a research ATR stop sits inside or past the live paper SL.
 
     Overview already prints ``SL -5%`` while fund chips stamped
-    ``research R:R 124.1 (ok)`` on a ``-0.16%`` day-range stop.
-    Display only — disk archives stay as written.
+    ``research R:R 124.1 (ok)`` on a ``-0.16%`` day-range stop, and
+    while a swing chip stamped ``(-5.65%) · research R:R 3.5 (ok)``.
+    A stop as wide as the live SL stays silent. Display only — disk
+    archives stay as written.
     """
     body = text if isinstance(text, str) else ("" if text is None else str(text))
-    if not body or "stop " not in body or _INSIDE_LIVE_SL.search(body):
+    if (
+        not body
+        or "stop " not in body
+        or _INSIDE_LIVE_SL.search(body)
+        or _WIDER_LIVE_SL.search(body)
+    ):
         return body
     pct: Optional[float] = None
     if _finite_signed(risk_pct) and float(risk_pct) > 0:
@@ -105,9 +113,11 @@ def speak_inside_live_stop(
         sl = abs(float(live_sl_pct))
     else:
         sl = live_stop_loss_pct(symbol, body)
-    if pct + 1e-9 >= sl:
+    if abs(pct - sl) <= 1e-9:
         return body
-    return f"{body} · inside live SL -{sl:g}%"
+    if pct < sl:
+        return f"{body} · inside live SL -{sl:g}%"
+    return f"{body} · wider than live SL -{sl:g}%"
 
 
 # Older listed-fund scans skipped the day tape and stamped a missing

@@ -180,6 +180,8 @@ def test_heal_atr_risk_pct_rewrites_archived_one_decimal():
         risk_pct=6.52,
     )
     assert "inside live SL" not in wide
+    assert wide.endswith("wider than live SL -5%")
+    assert heal_atr_risk_pct(wide, symbol="AAPL", risk_pct=6.52) == wide
     crypto = heal_atr_risk_pct(
         "stop atr €1,474.99 (-6.52%) · tgt +20% · R:R 3.1 (ok)",
         symbol="ETH-USD",
@@ -202,6 +204,25 @@ def test_speak_inside_live_stop_names_tight_research_stops():
         symbol="AAPL",
         risk_pct=10.0,
     )
+    swing = (
+        "stop swing €144.91 (-5.65%) · research tgt +20% · research R:R 3.5 (ok)"
+    )
+    wider = speak_inside_live_stop(swing, symbol="CSCO", risk_pct=5.65)
+    assert wider.endswith("wider than live SL -5%")
+    assert speak_inside_live_stop(wider, symbol="CSCO", risk_pct=5.65) == wider
+    equal = speak_inside_live_stop(
+        "stop atr €95.00 (-5.00%) · research tgt +20% · research R:R 4.0 (ok)",
+        symbol="AAPL",
+        risk_pct=5.0,
+    )
+    assert "inside live SL" not in equal
+    assert "wider than live SL" not in equal
+    crypto_wide = speak_inside_live_stop(
+        "stop atr €40,000.00 (-12.00%) · research tgt +20% · research R:R 1.7 (thin)",
+        symbol="BTC-USD",
+        risk_pct=12.0,
+    )
+    assert crypto_wide.endswith("wider than live SL -10%")
     bool_got = speak_inside_live_stop(
         fund, symbol="XAD6.DE", risk_pct=True  # type: ignore[arg-type]
     )
@@ -213,6 +234,7 @@ def test_speak_inside_live_stop_names_tight_research_stops():
     assert "inside live SL -5%" in str(generated["summary"])
     wide = risk_reward_note(entry=100.0, atr=4.0, live_sl_pct=5.0)
     assert "inside live SL" not in str(wide["summary"])
+    assert "wider than live SL -5%" in str(wide["summary"])
 
 
 def test_speak_research_atr_target_matches_live_tp_glance():
