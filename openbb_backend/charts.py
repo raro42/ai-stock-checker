@@ -485,6 +485,7 @@ def build_allocation(
                 "unrealized": eur,
                 "unrealized_pct": pct,
                 "unrealized_move": holdings_unrealized_move_bit(move_src),
+                "live_rr_bit": str(h.get("live_rr_bit") or ""),
             }
         )
     # xang1234 refuse-shadow + tradermonty #655/#916: bool/gap cash must not
@@ -517,6 +518,7 @@ def build_allocation(
                 "unrealized": None,
                 "unrealized_pct": None,
                 "unrealized_move": "n/a",
+                "live_rr_bit": "",
             }
         )
         equity = cash + invested
@@ -3757,6 +3759,17 @@ def build_from_buy_panels(
         # Book chip % is unrounded last/buy, not two-decimal change_pct.
         panel["unrealized_pct"] = from_buy_unrealized_pct(panel)
         panel["unrealized_move"] = holdings_unrealized_move_bit(panel)
+        # Book live RR follows the scan mark, not a history-only last.
+        if had_scan_mark and buy_price:
+            from openbb_backend.desk import widget_holding_live_rr_bit
+
+            panel["live_rr_bit"] = widget_holding_live_rr_bit(
+                symbol=sym,
+                marked=True,
+                unrealized_pct=((mark - buy_price) / buy_price) * 100.0,
+            )
+        else:
+            panel["live_rr_bit"] = ""
         panels.append(panel)
     # Largest |€| first; % fallback; cost-shadow / bool last (stuck €-worst
     # peer). Bare abs(change_pct) hid fat mild sleeves past the panel cap.

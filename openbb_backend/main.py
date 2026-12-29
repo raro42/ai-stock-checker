@@ -1179,6 +1179,7 @@ def _widget_portfolio_sentinel_row(symbol: str) -> Dict:
         "last": None,
         "market_value": None,
         "unrealized": None,
+        "live_rr": None,
     }
 
 
@@ -2152,6 +2153,9 @@ def portfolio_table(
     Fill cost fills MV only when that scan has no print; ``last`` stays
     ``n/a`` so avg cannot look like a live print. A bool scan price does
     not invent ``€1``. Mode A reads scan marks from the shared root.
+    Marked lots also speak Book ``live RR thin`` / ``ok`` / ``hit`` so
+    Overview cannot print that band beside a silent Workspace row.
+    Unmarked lots stay silent.
     """
     _check_key(x_api_key)
     aid = _normalize_widget_account(account)
@@ -2171,6 +2175,7 @@ def portfolio_table(
         avg = {}
     marks = _widget_scan_marks()
     from stock_checker.risk_halts import displayed_lot_unrealized
+    from openbb_backend.desk import widget_holding_live_rr_bit
 
     rows = []
     for symbol, qty in holdings.items():
@@ -2185,6 +2190,10 @@ def portfolio_table(
         last = _chart_scan_mark(symbol, marks)
         if last is not None:
             mv = round(q * last, 2)
+            unreal_pct = ((mv - basis) / basis) * 100 if basis else None
+            live_rr = widget_holding_live_rr_bit(
+                symbol=symbol, marked=True, unrealized_pct=unreal_pct
+            )
             rows.append(
                 {
                     "symbol": symbol,
@@ -2194,6 +2203,7 @@ def portfolio_table(
                     "last": round(last, 4),
                     "market_value": mv,
                     "unrealized": displayed_lot_unrealized(mv, basis),
+                    "live_rr": live_rr or None,
                     "marked": True,
                 }
             )
@@ -2208,6 +2218,7 @@ def portfolio_table(
                     "last": None,
                     "market_value": basis,
                     "unrealized": None,
+                    "live_rr": None,
                     "marked": False,
                 }
             )

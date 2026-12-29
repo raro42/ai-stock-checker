@@ -1040,6 +1040,7 @@ def test_portfolio_table_last_mv_uses_scan_marks_not_cost(
     assert msft["last"] is None
     assert msft["market_value"] == 5000.0
     assert msft["unrealized"] is None
+    assert msft["live_rr"] is None
     # Marked sleeve ranks ahead of a fatter unmarked cost shadow.
     assert rows[0]["symbol"] == "AAPL"
 
@@ -2066,6 +2067,7 @@ def test_held_screener_chips_speak_book_live_rr(
     """Book RR thin cannot sit beside Screener research (ok) on a held fund."""
     monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
     monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
     monkeypatch.setattr(backend, "API_KEY", "")
     (tmp_path / "portfolio.json").write_text(
         json.dumps(
@@ -2211,6 +2213,17 @@ def test_held_screener_chips_speak_book_live_rr(
     }
     assert bands.get("SXR8.DE") == "live RR thin"
     assert bands.get("4GLD.DE") == "live RR ok"
+    table = {row.get("symbol"): row for row in client.get("/portfolio_table").json()}
+    assert table["SXR8.DE"]["live_rr"] == "live RR thin"
+    assert table["4GLD.DE"]["live_rr"] == "live RR ok"
+    charts = client.get("/desk/api/charts").json()
+    alloc = {row.get("symbol"): row for row in charts.get("allocation") or []}
+    assert alloc["SXR8.DE"]["live_rr_bit"] == "live RR thin"
+    assert alloc["4GLD.DE"]["live_rr_bit"] == "live RR ok"
+    assert alloc["CASH"]["live_rr_bit"] == ""
+    from_buy = {row.get("symbol"): row for row in charts.get("from_buy") or []}
+    assert from_buy["SXR8.DE"]["live_rr_bit"] == "live RR thin"
+    assert from_buy["4GLD.DE"]["live_rr_bit"] == "live RR ok"
 
 
 def test_held_live_rr_bit_stays_silent_when_unmarked():

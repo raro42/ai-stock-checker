@@ -171,7 +171,9 @@ def test_allocation_honest_zero_cash_still_charts(tmp_path: Path, monkeypatch):
     # Cost-shadow → move n/a (never invent calm ±€0 beside weight).
     assert by_sym["AAPL"]["unrealized"] is None
     assert by_sym["AAPL"]["unrealized_move"] == "n/a"
+    assert by_sym["AAPL"]["live_rr_bit"] == ""
     assert by_sym["CASH"]["unrealized_move"] == "n/a"
+    assert by_sym["CASH"]["live_rr_bit"] == ""
 
 
 def test_allocation_weight_matches_book_one_decimal(tmp_path: Path, monkeypatch):
@@ -263,8 +265,11 @@ def test_allocation_speaks_unrealized_euro_beside_pct(tmp_path: Path, monkeypatc
     assert by_sym["MSFT"]["unrealized_pct"] == -2.0
     assert by_sym["MSFT"]["unrealized_move"] == "€-400 · -2.0%"
     assert by_sym["AAPL"]["unrealized_move"] == "€100 · +10.0%"
+    assert by_sym["AAPL"]["live_rr_bit"] == "live RR hit"
+    assert by_sym["MSFT"]["live_rr_bit"] == "live RR ok"
     assert by_sym["CASH"]["unrealized"] is None
     assert by_sym["CASH"]["unrealized_move"] == "n/a"
+    assert by_sym["CASH"]["live_rr_bit"] == ""
 
 
 def test_allocation_open_pnl_eur_sums_and_refuses_bool() -> None:
@@ -4822,6 +4827,7 @@ def test_from_buy_panel_speaks_book_lot_print_not_rounded_change_pct(
     assert eth["unrealized_move"] == bit
     assert "+3.25%" not in eth["unrealized_move"]
     assert "+3.3%" not in eth["unrealized_move"]
+    assert eth["live_rr_bit"] == "live RR thin"
 
 
 def test_from_buy_panel_offline(tmp_path: Path, monkeypatch):
@@ -4885,6 +4891,7 @@ def test_from_buy_panel_refuses_cost_shadow_change_pct(
     assert len(aapl["points"]) >= 1
     assert aapl["change_pct"] is None
     assert aapl["last"] is None
+    assert aapl["live_rr_bit"] == ""
     assert aapl["unrealized"] is None
     assert aapl["unrealized_pct"] is None
     assert aapl["unrealized_move"] == "n/a"
@@ -5044,6 +5051,8 @@ def test_charts_js_allocation_weight_matches_book_one_decimal() -> None:
         / "charts.js"
     ).read_text()
     assert "function allocWeightLabel(rowOrValue)" in src
+    assert "function allocLiveRrLabel(row)" in src
+    assert "row.live_rr_bit" in src
     assert "rowOrValue.weight_bit" in src
     assert "allocWeightLabel(d.data)" in src
     assert "allocWeightLabel(d)" in src

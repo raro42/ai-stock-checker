@@ -2657,6 +2657,23 @@ def held_live_rr_bit(row: object) -> str:
     return ""
 
 
+def widget_holding_live_rr_bit(
+    *,
+    symbol: object,
+    marked: bool,
+    unrealized_pct: object,
+) -> str:
+    """Speak Book remaining live RR on a Workspace / Charts holding row."""
+    return held_live_rr_bit(
+        {
+            "symbol": str(symbol or ""),
+            "marked": marked,
+            "unrealized_pct": unrealized_pct,
+            "kind": "crypto" if "-USD" in str(symbol or "") else "stock",
+        }
+    )
+
+
 def held_live_rr_bands_for_data_dir(data_dir: Path | str) -> dict[str, str]:
     """Live Book RR bands from the current ledger and scan marks.
 

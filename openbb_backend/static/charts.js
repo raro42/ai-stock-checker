@@ -624,8 +624,10 @@
         " (" +
         w +
         ")";
+      var liveRr = allocLiveRrLabel(d.data);
       // Weight alone hid fat mild open P&L vs tiny deep % (holdings / from-buy peer).
-      return move && move !== "n/a" ? base + " · " + move : base;
+      var sliceLine = move && move !== "n/a" ? base + " · " + move : base;
+      return liveRr ? sliceLine + " · " + liveRr : sliceLine;
     });
 
     paths
@@ -682,9 +684,11 @@
         if (label.length > 22) label = label.slice(0, 21) + "…";
         var line = label + "  " + allocWeightLabel(d);
         var move = allocMoveLabel(d);
+        var liveRr = allocLiveRrLabel(d);
         // Weight-only legend hid fat mild sleeves vs tiny deep % (portfolio AI
         // count≠€ / holdings + from-buy €·% peer). Cash / cost-shadow stay quiet.
         if (move && move !== "n/a") line += " · " + move;
+        if (liveRr) line += " · " + liveRr;
         return line;
       });
   }
@@ -707,6 +711,13 @@
       digits += 1;
     }
     return n.toFixed(digits) + "%";
+  }
+
+  function allocLiveRrLabel(row) {
+    // Book holdings already speak live RR thin/ok/hit. Charts allocation
+    // must not sit a silent € · % beside that sibling print.
+    if (row && row.live_rr_bit) return String(row.live_rr_bit);
+    return "";
   }
 
   function allocMoveLabel(row) {
@@ -845,9 +856,11 @@
       li.tabIndex = 0;
       li.setAttribute("role", "button");
       var moveBit = fromBuyMoveLabel(p);
+      var liveRr = allocLiveRrLabel(p);
+      var moveSpeak = liveRr ? moveBit + ", " + liveRr : moveBit;
       li.setAttribute(
         "aria-label",
-        "Highlight " + p.symbol + ", " + moveBit
+        "Highlight " + p.symbol + ", " + moveSpeak
       );
       var swatch = document.createElement("span");
       swatch.className = "chart-legend-swatch";
@@ -861,7 +874,8 @@
       if (p.bar_freshness === "stale" || p.bar_freshness === "aging") {
         barBit = " · bars " + p.bar_freshness;
       }
-      label.textContent = p.symbol + " " + moveBit + barBit;
+      label.textContent =
+        p.symbol + " " + moveBit + (liveRr ? " · " + liveRr : "") + barBit;
       var barTitle = "";
       if (p.last_bar) {
         barTitle =
@@ -870,11 +884,22 @@
           (p.bar_age_label ? " · " + p.bar_age_label : "") +
           (p.bar_freshness ? " · " + p.bar_freshness : "");
       }
-      label.title = p.symbol + nameBit + " · " + moveBit + barTitle;
+      label.title =
+        p.symbol +
+        nameBit +
+        " · " +
+        moveBit +
+        (liveRr ? " · " + liveRr : "") +
+        barTitle;
       if (barBit) {
         li.setAttribute(
           "aria-label",
-          "Highlight " + p.symbol + ", " + moveBit + ", bars " + p.bar_freshness
+          "Highlight " +
+            p.symbol +
+            ", " +
+            moveSpeak +
+            ", bars " +
+            p.bar_freshness
         );
       }
       li.appendChild(swatch);
@@ -1282,6 +1307,7 @@
           range +
           " · " +
           fromBuyMoveLabel(panel) +
+          (allocLiveRrLabel(panel) ? " · " + allocLiveRrLabel(panel) : "") +
           " vs avg cost (100)";
         el.title = tipLine;
         el.setAttribute(

@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Paper Holdings `/portfolio_table`, Charts allocation, and Charts since-buy legends speak Book `live RR thin` / `ok` / `hit`. Overview and Book holdings already printed `live RR thin` for SXR8 / VWCE / SPY while Workspace rows still hid that band beside unrealized, and Charts still stamped `€256.50 · +2.8%` without it. Unmarked lots stay silent. Display only; live exits stay TP/SL. Not a buy gate.
 - Overview Top holdings and Book holdings chips speak Book `live RR thin` / `ok` / `hit`. Screener held chips already printed `live RR thin` for SXR8 / VWCE / SPY while those holding chips still hid the band beside `+2.8%`. Unmarked lots stay silent. Display only; live exits stay TP/SL. Not a buy gate.
 - Live held Screener ATR notes speak Book `live RR thin` / `ok` / `hit`. Book already printed `RR thin` for held SXR8 / VWCE / SPY while those chips still stamped research `R:R (ok)`. Unheld names stay silent. Scan-log archives stay scan-state and do not inherit today's live RR. Display only; live exits stay TP/SL. Not a buy gate.
 - Screener ATR notes speak `designed RR 1.6` / crypto `RR 1` beside `vs live TP R:R`. Overview already printed `designed RR 1.6` and crypto `RR 1` while chips stamped `vs live TP +8% R:R 5.8 (ok)` from the research stop, which read like the paper exit ratio. Older archives rewrite on display. Display only; live exits stay TP/SL. Not a buy gate.
