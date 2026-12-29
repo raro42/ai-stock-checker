@@ -29,12 +29,20 @@ _UNGROUPED_STOP_EURO = re.compile(r"(stop (?:atr|swing) €)(\d{4,})(\.\d+)?")
 _BARE_ATR_TGT = re.compile(r"(?<!research )tgt \+(\d+(?:\.\d+)?)%")
 # Glance already names designed RR 1.6 / crypto RR 1; a bare ``R:R 22.3``
 # looked like that live ratio.
-_BARE_ATR_RR = re.compile(r"(?<!research )R:R (\d+(?:\.\d+)?)")
+_BARE_ATR_RR = re.compile(
+    r"(?<!research )(?<!TP \+8% )(?<!TP \+10% )R:R (\d+(?:\.\d+)?)"
+)
 # Overview already prints live SL -5% / crypto ±10%; a day-range stop
 # inside that band still stamped research R:R (ok) as if the paper book
 # would use that stop. A swing stop past that band is the other side.
 _INSIDE_LIVE_SL = re.compile(r" · inside live SL -\d+(?:\.\d+)?%")
 _WIDER_LIVE_SL = re.compile(r" · wider than live SL -\d+(?:\.\d+)?%")
+# Glance already prints live TP +8% / crypto ±10%; research R:R (ok)
+# used the +20% target, so a -6.52% crypto stop could stamp (ok) while
+# the same stop vs live TP +10% is thin.
+_LIVE_TP_RR = re.compile(
+    r" · vs live TP \+\d+(?:\.\d+)?% R:R \d+(?:\.\d+)? \((?:ok|thin)\)"
+)
 _CRYPTO_LINE_SYM = re.compile(r"\b[A-Z0-9]{2,}-USD\b")
 
 
@@ -51,26 +59,52 @@ def speak_research_atr_target(text: object) -> str:
     return _BARE_ATR_RR.sub(r"research R:R \1", spoken)
 
 
+def _crypto_sleeve(symbol: object = None, text: object = None) -> bool:
+    from stock_checker.crypto_policy import is_crypto_symbol
+
+    if symbol is not None and str(symbol).strip():
+        return bool(is_crypto_symbol(str(symbol)))
+    body = str(text or "")
+    return bool(
+        _CRYPTO_LINE_SYM.search(body.upper())
+        or re.search(r"\bcrypto\b", body, re.I)
+    )
+
+
 def live_stop_loss_pct(
     symbol: object = None, text: object = None
 ) -> float:
     """Paper SL magnitude for the note's sleeve — stocks/funds 5, crypto 10."""
-    from stock_checker.crypto_policy import (
-        CRYPTO_STOP_LOSS_PCT,
-        is_crypto_symbol,
-    )
+    from stock_checker.crypto_policy import CRYPTO_STOP_LOSS_PCT
     from stock_checker.exit_policy import DEFAULT_STOP_LOSS_PCT
 
-    if symbol is not None and str(symbol).strip():
-        if is_crypto_symbol(str(symbol)):
-            return float(CRYPTO_STOP_LOSS_PCT)
-        return float(DEFAULT_STOP_LOSS_PCT)
-    body = str(text or "")
-    if _CRYPTO_LINE_SYM.search(body.upper()) or re.search(
-        r"\bcrypto\b", body, re.I
-    ):
+    if _crypto_sleeve(symbol, text):
         return float(CRYPTO_STOP_LOSS_PCT)
     return float(DEFAULT_STOP_LOSS_PCT)
+
+
+def live_take_profit_pct(
+    symbol: object = None, text: object = None
+) -> float:
+    """Paper TP magnitude for the note's sleeve — stocks/funds 8, crypto 10."""
+    from stock_checker.crypto_policy import CRYPTO_TAKE_PROFIT_PCT
+    from stock_checker.exit_policy import DEFAULT_TAKE_PROFIT_PCT
+
+    if _crypto_sleeve(symbol, text):
+        return float(CRYPTO_TAKE_PROFIT_PCT)
+    return float(DEFAULT_TAKE_PROFIT_PCT)
+
+
+def _note_risk_pct(body: str, risk_pct: object) -> Optional[float]:
+    if _finite_signed(risk_pct) and float(risk_pct) > 0:
+        return abs(float(risk_pct))
+    match = _STOP_RISK_PCT.search(body)
+    if not match:
+        return None
+    try:
+        return abs(float(match.group(3)))
+    except (TypeError, ValueError):
+        return None
 
 
 def speak_inside_live_stop(
@@ -96,16 +130,7 @@ def speak_inside_live_stop(
         or _WIDER_LIVE_SL.search(body)
     ):
         return body
-    pct: Optional[float] = None
-    if _finite_signed(risk_pct) and float(risk_pct) > 0:
-        pct = abs(float(risk_pct))
-    else:
-        match = _STOP_RISK_PCT.search(body)
-        if match:
-            try:
-                pct = abs(float(match.group(3)))
-            except (TypeError, ValueError):
-                pct = None
+    pct = _note_risk_pct(body, risk_pct)
     if pct is None:
         return body
     sl = None
@@ -118,6 +143,46 @@ def speak_inside_live_stop(
     if pct < sl:
         return f"{body} · inside live SL -{sl:g}%"
     return f"{body} · wider than live SL -{sl:g}%"
+
+
+def speak_live_tp_rr(
+    text: object,
+    *,
+    symbol: object = None,
+    risk_pct: object = None,
+    live_tp_pct: object = None,
+) -> str:
+    """Name R:R vs the live paper take-profit beside research R:R.
+
+    Overview already prints ``live TP +8%`` and crypto ``±10%`` while
+    chips stamped ``research R:R 3.1 (ok)`` from the +20% research
+    target. A -6.52% crypto stop is thin against live TP +10%. Display
+    only — disk archives stay as written.
+    """
+    body = text if isinstance(text, str) else ("" if text is None else str(text))
+    if (
+        not body
+        or "stop " not in body
+        or "research R:R" not in body
+        or _LIVE_TP_RR.search(body)
+    ):
+        return body
+    pct = _note_risk_pct(body, risk_pct)
+    if pct is None or pct <= 0:
+        return body
+    tp = None
+    if _finite_signed(live_tp_pct) and float(live_tp_pct) > 0:
+        tp = abs(float(live_tp_pct))
+    else:
+        tp = live_take_profit_pct(symbol, body)
+    live_rr = tp / pct
+    flag = "ok" if live_rr >= float(DEFAULT_ATR_MIN_RR) else "thin"
+    bit = f" · vs live TP +{tp:g}% R:R {live_rr:.1f} ({flag})"
+    for rx in (_INSIDE_LIVE_SL, _WIDER_LIVE_SL):
+        match = rx.search(body)
+        if match:
+            return body[: match.start()] + bit + body[match.start() :]
+    return f"{body}{bit}"
 
 
 # Older listed-fund scans skipped the day tape and stamped a missing
@@ -302,8 +367,11 @@ def heal_atr_risk_pct(
         spoken = speak_research_atr_target(
             ascii_stop_risk_sign(_STOP_RISK_PCT.sub(_rewrite, grouped, count=1))
         )
+    held = pct if pct is not None else risk_pct
     return speak_inside_live_stop(
-        spoken, symbol=symbol, risk_pct=pct if pct is not None else risk_pct
+        speak_live_tp_rr(spoken, symbol=symbol, risk_pct=held),
+        symbol=symbol,
+        risk_pct=held,
     )
 
 
@@ -362,6 +430,7 @@ def risk_reward_note(
     target_pct: float = DEFAULT_ATR_TARGET_PCT,
     min_rr: float = DEFAULT_ATR_MIN_RR,
     live_sl_pct: Optional[float] = None,
+    live_tp_pct: Optional[float] = None,
 ) -> dict[str, Any]:
     """
     Build a soft risk note for UI.
@@ -442,6 +511,25 @@ def risk_reward_note(
         if rr is not None
         else f"stop {stop_type} {stop_euro}"
     )
+    if live_sl_pct is not None or live_tp_pct is not None:
+        tp = live_tp_pct
+        if tp is None and live_sl_pct is not None:
+            from stock_checker.crypto_policy import (
+                CRYPTO_STOP_LOSS_PCT,
+                CRYPTO_TAKE_PROFIT_PCT,
+            )
+            from stock_checker.exit_policy import DEFAULT_TAKE_PROFIT_PCT
+
+            tp = (
+                CRYPTO_TAKE_PROFIT_PCT
+                if abs(float(live_sl_pct)) == float(CRYPTO_STOP_LOSS_PCT)
+                else DEFAULT_TAKE_PROFIT_PCT
+            )
+        out["summary"] = speak_live_tp_rr(
+            out["summary"],
+            risk_pct=out["risk_pct"],
+            live_tp_pct=tp,
+        )
     if live_sl_pct is not None:
         out["summary"] = speak_inside_live_stop(
             out["summary"],
@@ -498,6 +586,7 @@ def note_from_day_range(
     day_low: Optional[float] = None,
     volatility_pct: Optional[float] = None,
     live_sl_pct: Optional[float] = None,
+    live_tp_pct: Optional[float] = None,
 ) -> dict[str, Any]:
     """
     Soft risk note when we only have a day range or a volatility %.
@@ -508,7 +597,9 @@ def note_from_day_range(
     atr = None
     swing = None
     if not _valid_close(entry):
-        return risk_reward_note(entry=0.0, atr=None, live_sl_pct=live_sl_pct)
+        return risk_reward_note(
+            entry=0.0, atr=None, live_sl_pct=live_sl_pct, live_tp_pct=live_tp_pct
+        )
     e = float(entry)
     day_ok = False
     if day_high is not None and day_low is not None:
@@ -531,7 +622,11 @@ def note_from_day_range(
         if _valid_close(day_low):
             swing = float(day_low)
     return risk_reward_note(
-        entry=e, atr=atr, swing_low=swing, live_sl_pct=live_sl_pct
+        entry=e,
+        atr=atr,
+        swing_low=swing,
+        live_sl_pct=live_sl_pct,
+        live_tp_pct=live_tp_pct,
     )
 
 

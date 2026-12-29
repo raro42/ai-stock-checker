@@ -14,6 +14,7 @@ from stock_checker.atr_risk import (
     heal_listed_fund_missing_range_text,
     heal_scan_report_atr_risk_pct,
     speak_inside_live_stop,
+    speak_live_tp_rr,
     speak_research_atr_target,
     note_from_day_range,
     note_from_ohlc_rows,
@@ -171,6 +172,7 @@ def test_heal_atr_risk_pct_rewrites_archived_one_decimal():
     assert "(-2.03%)" in already
     assert "research tgt +20%" in already
     assert "research R:R 3.1" in already
+    assert "vs live TP +8% R:R 3.9 (ok)" in already
     assert "inside live SL -5%" in already
     assert "−2.03%" not in already
     assert heal_atr_risk_pct("risk n/a (stop ≥ entry)") == "risk n/a (stop ≥ entry)"
@@ -187,6 +189,7 @@ def test_heal_atr_risk_pct_rewrites_archived_one_decimal():
         symbol="ETH-USD",
         risk_pct=6.52,
     )
+    assert "vs live TP +10% R:R 1.5 (thin)" in crypto
     assert crypto.endswith("inside live SL -10%")
     assert heal_atr_risk_pct(crypto, symbol="ETH-USD", risk_pct=6.52) == crypto
 
@@ -231,10 +234,33 @@ def test_speak_inside_live_stop_names_tight_research_stops():
     generated = risk_reward_note(
         entry=372.16, atr=0.30, live_sl_pct=5.0
     )
+    assert "vs live TP +8% R:R" in str(generated["summary"])
     assert "inside live SL -5%" in str(generated["summary"])
     wide = risk_reward_note(entry=100.0, atr=4.0, live_sl_pct=5.0)
     assert "inside live SL" not in str(wide["summary"])
+    assert "vs live TP +8% R:R 1.0 (thin)" in str(wide["summary"])
     assert "wider than live SL -5%" in str(wide["summary"])
+
+
+def test_speak_live_tp_rr_names_research_ok_vs_live_thin():
+    """Live TP +10% cannot sit beside research R:R 3.1 (ok) on a -6.52% stop."""
+    crypto = (
+        "stop atr €1,474.99 (-6.52%) · research tgt +20% · research R:R 3.1 (ok)"
+    )
+    got = speak_live_tp_rr(crypto, symbol="ETH-USD", risk_pct=6.52)
+    assert got.endswith("vs live TP +10% R:R 1.5 (thin)")
+    assert speak_live_tp_rr(got, symbol="ETH-USD", risk_pct=6.52) == got
+    stock = (
+        "stop swing €33.47 (-3.18%) · research tgt +20% · research R:R 6.3 (ok)"
+        " · inside live SL -5%"
+    )
+    spoken = speak_live_tp_rr(stock, symbol="CSCO", risk_pct=3.18)
+    assert "vs live TP +8% R:R 2.5 (ok) · inside live SL -5%" in spoken
+    assert speak_live_tp_rr(spoken, symbol="CSCO", risk_pct=3.18) == spoken
+    assert speak_live_tp_rr("risk n/a") == "risk n/a"
+    assert speak_live_tp_rr(
+        crypto, symbol="ETH-USD", risk_pct=True  # type: ignore[arg-type]
+    ).endswith("vs live TP +10% R:R 1.5 (thin)")
 
 
 def test_speak_research_atr_target_matches_live_tp_glance():
@@ -249,6 +275,11 @@ def test_speak_research_atr_target_matches_live_tp_glance():
         "stop atr €742.92 (-0.90%) · research tgt +20% · R:R 22.3 (ok)"
     ) == got
     assert speak_research_atr_target("designed RR 1.6") == "designed RR 1.6"
+    live_tp = (
+        "stop atr €1,474.99 (-6.52%) · research tgt +20% · "
+        "research R:R 3.1 (ok) · vs live TP +10% R:R 1.5 (thin)"
+    )
+    assert speak_research_atr_target(live_tp) == live_tp
     assert speak_research_atr_target("risk n/a") == "risk n/a"
     assert speak_research_atr_target(None) == ""
 
