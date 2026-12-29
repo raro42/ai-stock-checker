@@ -2,7 +2,8 @@
 ATR-based stop / rough R:R notes for desk screener (display only).
 
 Does not place trades. Inspired by external screener risk framing:
-stop ≈ entry − 2×ATR (or swing low), target ≈ +20% for a simple R:R check.
+stop ≈ entry − 2×ATR (or swing low), research target ≈ +20% for a simple
+R:R check. Live paper exits stay stock TP +8% / SL -5% and crypto ±10%.
 """
 
 from __future__ import annotations
@@ -24,6 +25,19 @@ DEFAULT_ATR_MIN_RR = 2.0
 
 # Archived notes stamped ``€1518.02`` beside scan lasts ``€1,594.50``.
 _UNGROUPED_STOP_EURO = re.compile(r"(stop (?:atr|swing) €)(\d{4,})(\.\d+)?")
+# Glance already names live TP +8%; a bare ``tgt +20%`` looked like that exit.
+_BARE_ATR_TGT = re.compile(r"(?<!research )tgt \+(\d+(?:\.\d+)?)%")
+
+
+def speak_research_atr_target(text: object) -> str:
+    """Name the Screener +20% target as research.
+
+    Overview already prints ``live TP +8% / SL -5%`` while chips stamped
+    unlabeled ``tgt +20%``. Display only — disk archives stay as written.
+    """
+    if not isinstance(text, str) or not text:
+        return text if isinstance(text, str) else ""
+    return _BARE_ATR_TGT.sub(r"research tgt +\1%", text)
 
 
 def format_atr_stop_euro(amount: float) -> str:
@@ -143,7 +157,7 @@ def heal_atr_risk_pct(
     """
     grouped = heal_atr_stop_thousands(text)
     if not grouped or "stop " not in grouped:
-        return grouped
+        return speak_research_atr_target(grouped)
     pct: Optional[float] = None
     if _finite_signed(risk_pct) and float(risk_pct) > 0:
         pct = abs(float(risk_pct))
@@ -153,13 +167,15 @@ def heal_atr_risk_pct(
         pct = risk_pct_from_entry_stop(entry, stop)
     fmt = format_atr_risk_pct(pct)
     if fmt is None:
-        return ascii_stop_risk_sign(grouped)
+        return speak_research_atr_target(ascii_stop_risk_sign(grouped))
     body = fmt[:-1]
 
     def _rewrite(match: re.Match[str]) -> str:
         return f"{match.group(1)}-{body}{match.group(4)}"
 
-    return ascii_stop_risk_sign(_STOP_RISK_PCT.sub(_rewrite, grouped, count=1))
+    return speak_research_atr_target(
+        ascii_stop_risk_sign(_STOP_RISK_PCT.sub(_rewrite, grouped, count=1))
+    )
 
 
 def heal_scan_report_atr_risk_pct(body: object) -> str:
@@ -292,7 +308,7 @@ def risk_reward_note(
     risk_fmt = format_atr_risk_pct(risk_pct * 100.0) or "0.00%"
     out["summary"] = (
         f"stop {stop_type} {stop_euro} (-{risk_fmt}) · "
-        f"tgt +{target_pct*100:.0f}% · R:R {rr:.1f} ({flag})"
+        f"research tgt +{target_pct*100:.0f}% · R:R {rr:.1f} ({flag})"
         if rr is not None
         else f"stop {stop_type} {stop_euro}"
     )

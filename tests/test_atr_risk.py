@@ -11,6 +11,7 @@ from stock_checker.atr_risk import (
     heal_atr_risk_pct,
     heal_atr_stop_thousands,
     heal_scan_report_atr_risk_pct,
+    speak_research_atr_target,
     note_from_day_range,
     note_from_ohlc_rows,
     risk_note_has_vol,
@@ -102,6 +103,8 @@ def test_risk_reward_uses_reported_cent_stop():
     assert note["risk_pct"] == pytest.approx(0.8, rel=1e-9)
     assert "€4.96" in str(note["summary"])
     assert "(-0.80%)" in str(note["summary"])
+    assert "research tgt +20%" in str(note["summary"])
+    assert " · tgt +20%" not in str(note["summary"])
     assert "−0.80%" not in str(note["summary"])
     assert "−0.8%" not in str(note["summary"])
 
@@ -149,6 +152,8 @@ def test_heal_atr_risk_pct_rewrites_archived_one_decimal():
         entry=1609.16,
     )
     assert "(-6.52%)" in recomputed
+    assert "research tgt +20%" in recomputed
+    assert " · tgt +20%" not in recomputed
     assert "−6.52%" not in recomputed
     assert "−6.5%" not in recomputed
     already = heal_atr_risk_pct(
@@ -157,8 +162,19 @@ def test_heal_atr_risk_pct_rewrites_archived_one_decimal():
         risk_pct=2.0327291406766053,
     )
     assert "(-2.03%)" in already
+    assert "research tgt +20%" in already
     assert "−2.03%" not in already
     assert heal_atr_risk_pct("risk n/a (stop ≥ entry)") == "risk n/a (stop ≥ entry)"
+
+
+def test_speak_research_atr_target_matches_live_tp_glance():
+    """Live TP +8% cannot sit beside unlabeled ATR ``tgt +20%``."""
+    archived = "stop atr €742.92 (-0.90%) · tgt +20% · R:R 22.3 (ok)"
+    got = speak_research_atr_target(archived)
+    assert got == "stop atr €742.92 (-0.90%) · research tgt +20% · R:R 22.3 (ok)"
+    assert speak_research_atr_target(got) == got
+    assert speak_research_atr_target("risk n/a") == "risk n/a"
+    assert speak_research_atr_target(None) == ""
 
 
 def test_heal_scan_report_atr_risk_pct_from_line_last():

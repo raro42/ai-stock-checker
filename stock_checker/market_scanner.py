@@ -732,6 +732,25 @@ def stock_breakout_reasoning(
     return text
 
 
+def risk_note_spoken_in(note: object, text: object) -> bool:
+    """True when a stored risk note, or its display rewrite, is already on the line.
+
+    Display heal speaks ``research tgt +20%`` while JSON still stores
+    unlabeled ``tgt +20%``. A second scan-log pass must not append the
+    archived note beside the rewritten one.
+    """
+    bit = str(note or "").strip()
+    hay = str(text or "")
+    if not bit:
+        return True
+    if bit in hay:
+        return True
+    from stock_checker.atr_risk import heal_atr_risk_pct
+
+    spoken = heal_atr_risk_pct(bit).strip()
+    return bool(spoken) and spoken in hay
+
+
 def listed_fund_reasoning(
     theme_label: object,
     change_24h: object = None,
@@ -778,7 +797,7 @@ def heal_listed_fund_rec_reasoning(row: Mapping[str, object] | None) -> str:
     if not _is_listed_fund_rec(row):
         return reasoning
     note = str(row.get("risk_note") or "").strip()
-    if not note or note in reasoning:
+    if not note or risk_note_spoken_in(note, reasoning):
         return reasoning
     if reasoning:
         return f"{reasoning} · {note}"
@@ -1341,7 +1360,7 @@ def heal_scan_report_sleeve_table_risk(
         ):
             sym = stripped.split()[0].upper()
             note = notes.get(sym, "")
-            if note and note not in line:
+            if note and not risk_note_spoken_in(note, line):
                 line = f"{line.rstrip()}  {note}"
         out.append(line)
     rebuilt = "\n".join(out)

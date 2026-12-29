@@ -1905,7 +1905,7 @@ def test_desk_crypto_rec_why_speaks_leader_atr_stop(
     monkeypatch.setenv("DESK_LIVE_MARKS", "0")
     monkeypatch.setattr(backend, "API_KEY", "")
     archived = "stop atr €1,474.99 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
-    stop = "stop atr €1,474.99 (-6.52%) · tgt +20% · R:R 3.1 (ok)"
+    stop = "stop atr €1,474.99 (-6.52%) · research tgt +20% · R:R 3.1 (ok)"
     arch = tmp_path / "archive"
     arch.mkdir(parents=True, exist_ok=True)
     (arch / "opportunities_latest.json").write_text(
@@ -1974,8 +1974,8 @@ def test_overview_scan_pulse_chips_speak_ideas_risk_notes(
     monkeypatch.setattr(backend, "API_KEY", "")
     crypto_archived = "stop atr €1,471.65 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
     breakout_archived = "stop swing €33.47 (−3.18%) · tgt +20% · R:R 6.3 (ok)"
-    crypto_stop = "stop atr €1,471.65 (-6.52%) · tgt +20% · R:R 3.1 (ok)"
-    breakout_stop = "stop swing €33.47 (-3.18%) · tgt +20% · R:R 6.3 (ok)"
+    crypto_stop = "stop atr €1,471.65 (-6.52%) · research tgt +20% · R:R 3.1 (ok)"
+    breakout_stop = "stop swing €33.47 (-3.18%) · research tgt +20% · R:R 6.3 (ok)"
     fund_note = "risk n/a (stop ≥ entry)"
     arch = tmp_path / "archive"
     arch.mkdir(parents=True, exist_ok=True)
