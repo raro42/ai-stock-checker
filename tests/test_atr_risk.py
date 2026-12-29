@@ -13,6 +13,7 @@ from stock_checker.atr_risk import (
     heal_listed_fund_missing_range_note,
     heal_listed_fund_missing_range_text,
     heal_scan_report_atr_risk_pct,
+    speak_inside_live_stop,
     speak_research_atr_target,
     note_from_day_range,
     note_from_ohlc_rows,
@@ -170,8 +171,48 @@ def test_heal_atr_risk_pct_rewrites_archived_one_decimal():
     assert "(-2.03%)" in already
     assert "research tgt +20%" in already
     assert "research R:R 3.1" in already
+    assert "inside live SL -5%" in already
     assert "−2.03%" not in already
     assert heal_atr_risk_pct("risk n/a (stop ≥ entry)") == "risk n/a (stop ≥ entry)"
+    wide = heal_atr_risk_pct(
+        "stop atr €1,504.27 (-6.52%) · research tgt +20% · research R:R 3.1 (ok)",
+        symbol="AAPL",
+        risk_pct=6.52,
+    )
+    assert "inside live SL" not in wide
+    crypto = heal_atr_risk_pct(
+        "stop atr €1,474.99 (-6.52%) · tgt +20% · R:R 3.1 (ok)",
+        symbol="ETH-USD",
+        risk_pct=6.52,
+    )
+    assert crypto.endswith("inside live SL -10%")
+    assert heal_atr_risk_pct(crypto, symbol="ETH-USD", risk_pct=6.52) == crypto
+
+
+def test_speak_inside_live_stop_names_tight_research_stops():
+    """Live SL -5% cannot sit beside a -0.16% fund stop stamped (ok)."""
+    fund = (
+        "stop atr €371.56 (-0.16%) · research tgt +20% · research R:R 124.1 (ok)"
+    )
+    got = speak_inside_live_stop(fund, symbol="XAD6.DE", risk_pct=0.16)
+    assert got.endswith("inside live SL -5%")
+    assert speak_inside_live_stop(got, symbol="XAD6.DE", risk_pct=0.16) == got
+    assert "inside live SL" not in speak_inside_live_stop(
+        "stop atr €90.00 (-10.00%) · research tgt +20% · research R:R 2.0 (ok)",
+        symbol="AAPL",
+        risk_pct=10.0,
+    )
+    bool_got = speak_inside_live_stop(
+        fund, symbol="XAD6.DE", risk_pct=True  # type: ignore[arg-type]
+    )
+    assert "inside live SL -5%" in bool_got
+    assert "(-1" not in bool_got
+    generated = risk_reward_note(
+        entry=372.16, atr=0.30, live_sl_pct=5.0
+    )
+    assert "inside live SL -5%" in str(generated["summary"])
+    wide = risk_reward_note(entry=100.0, atr=4.0, live_sl_pct=5.0)
+    assert "inside live SL" not in str(wide["summary"])
 
 
 def test_speak_research_atr_target_matches_live_tp_glance():

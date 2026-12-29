@@ -2616,6 +2616,7 @@ def scan_day_listed_funds(json_path: Path) -> dict[str, Any]:
                         ),
                         entry=row.get("price"),
                         risk_pct=row.get("risk_pct"),
+                        symbol=row.get("symbol"),
                     ),
                 }
             )
@@ -54841,6 +54842,7 @@ def load_desk_snapshot(
                     heal_rec_reasoning(rec),
                     entry=rec.get("price"),
                     risk_pct=rec.get("risk_pct"),
+                    symbol=sym,
                 ),
                 "risk_note": heal_atr_risk_pct(
                     heal_listed_fund_missing_range_note(
@@ -54852,6 +54854,7 @@ def load_desk_snapshot(
                     else (rec.get("risk_note") or ""),
                     entry=rec.get("price"),
                     risk_pct=rec.get("risk_pct"),
+                    symbol=sym,
                 ),
                 "risk_rr": rec.get("risk_rr"),
                 "risk_rr_ok": rec.get("risk_rr_ok"),
@@ -54875,6 +54878,7 @@ def load_desk_snapshot(
                     r.get("risk_note") or "",
                     entry=r.get("price"),
                     risk_pct=r.get("risk_pct"),
+                    symbol=sym,
                 ),
                 "risk_rr": r.get("risk_rr"),
                 "risk_rr_ok": r.get("risk_rr_ok"),
@@ -54902,6 +54906,7 @@ def load_desk_snapshot(
                     r.get("risk_note") or "",
                     entry=r.get("price"),
                     risk_pct=r.get("risk_pct"),
+                    symbol=sym,
                 ),
                 "risk_rr": r.get("risk_rr"),
                 "risk_rr_ok": r.get("risk_rr_ok"),
@@ -54933,6 +54938,7 @@ def load_desk_snapshot(
                     ),
                     entry=r.get("price"),
                     risk_pct=r.get("risk_pct"),
+                    symbol=sym,
                 ),
                 "risk_note": heal_atr_risk_pct(
                     heal_listed_fund_missing_range_note(
@@ -54940,6 +54946,7 @@ def load_desk_snapshot(
                     ),
                     entry=r.get("price"),
                     risk_pct=r.get("risk_pct"),
+                    symbol=sym,
                 ),
             }
         )

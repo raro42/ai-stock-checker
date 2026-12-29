@@ -759,10 +759,18 @@ def risk_note_spoken_in(note: object, text: object) -> bool:
         return True
     if bit in hay:
         return True
-    from stock_checker.atr_risk import heal_atr_risk_pct
+    from stock_checker.atr_risk import heal_atr_risk_pct, live_stop_loss_pct
 
     spoken = heal_atr_risk_pct(bit).strip()
-    return bool(spoken) and spoken in hay
+    if spoken and spoken in hay:
+        return True
+    # Crypto notes need the live ±10% band; scan-log lines name ETH-USD.
+    if live_stop_loss_pct(text=hay) != live_stop_loss_pct(text=bit):
+        crypto_spoken = heal_atr_risk_pct(
+            bit, symbol="ETH-USD"
+        ).strip()
+        return bool(crypto_spoken) and crypto_spoken in hay
+    return False
 
 
 def listed_fund_reasoning(
@@ -2127,11 +2135,14 @@ class MarketScanner:
             # Breakouts already price the Yahoo/Finnhub day tape. Funds
             # used to skip that range and stamp stop ≥ entry from a
             # missing volatility field get_stock_info never returns.
+            from stock_checker.exit_policy import DEFAULT_STOP_LOSS_PCT
+
             risk = note_from_day_range(
                 entry=price,
                 day_high=data.get("day_high"),
                 day_low=data.get("day_low"),
                 volatility_pct=vol,
+                live_sl_pct=DEFAULT_STOP_LOSS_PCT,
             )
             row["risk_note"] = risk.get("summary") or ""
             row["risk_rr"] = risk.get("rr")
@@ -2312,10 +2323,13 @@ class MarketScanner:
                     sys.stdout.flush()
                     from stock_checker.atr_risk import note_from_day_range
 
+                    from stock_checker.exit_policy import DEFAULT_STOP_LOSS_PCT
+
                     risk = note_from_day_range(
                         entry=price,
                         day_high=data.get("day_high"),
                         day_low=data.get("day_low"),
+                        live_sl_pct=DEFAULT_STOP_LOSS_PCT,
                     )
                     breakouts.append({
                         'symbol': symbol,
@@ -2875,7 +2889,13 @@ class MarketScanner:
                 continue
             # Unavailable vol → None (never invent flat 0% ATR% risk note)
             vol = coerce_signed_pct(crypto.get("volatility"))
-            risk = note_from_day_range(entry=px, volatility_pct=vol)
+            from stock_checker.crypto_policy import CRYPTO_STOP_LOSS_PCT
+
+            risk = note_from_day_range(
+                entry=px,
+                volatility_pct=vol,
+                live_sl_pct=CRYPTO_STOP_LOSS_PCT,
+            )
             crypto["risk_note"] = risk.get("summary") or "risk n/a"
             crypto["risk_rr"] = risk.get("rr")
             crypto["risk_rr_ok"] = risk.get("rr_ok")

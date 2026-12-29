@@ -1905,7 +1905,10 @@ def test_desk_crypto_rec_why_speaks_leader_atr_stop(
     monkeypatch.setenv("DESK_LIVE_MARKS", "0")
     monkeypatch.setattr(backend, "API_KEY", "")
     archived = "stop atr €1,474.99 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
-    stop = "stop atr €1,474.99 (-6.52%) · research tgt +20% · research R:R 3.1 (ok)"
+    stop = (
+        "stop atr €1,474.99 (-6.52%) · research tgt +20% · "
+        "research R:R 3.1 (ok) · inside live SL -10%"
+    )
     arch = tmp_path / "archive"
     arch.mkdir(parents=True, exist_ok=True)
     (arch / "opportunities_latest.json").write_text(
@@ -1974,8 +1977,14 @@ def test_overview_scan_pulse_chips_speak_ideas_risk_notes(
     monkeypatch.setattr(backend, "API_KEY", "")
     crypto_archived = "stop atr €1,471.65 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
     breakout_archived = "stop swing €33.47 (−3.18%) · tgt +20% · R:R 6.3 (ok)"
-    crypto_stop = "stop atr €1,471.65 (-6.52%) · research tgt +20% · research R:R 3.1 (ok)"
-    breakout_stop = "stop swing €33.47 (-3.18%) · research tgt +20% · research R:R 6.3 (ok)"
+    crypto_stop = (
+        "stop atr €1,471.65 (-6.52%) · research tgt +20% · "
+        "research R:R 3.1 (ok) · inside live SL -10%"
+    )
+    breakout_stop = (
+        "stop swing €33.47 (-3.18%) · research tgt +20% · "
+        "research R:R 6.3 (ok) · inside live SL -5%"
+    )
     fund_note = "risk n/a"
     arch = tmp_path / "archive"
     arch.mkdir(parents=True, exist_ok=True)
@@ -2482,7 +2491,7 @@ def test_scan_log_listed_fund_fallback_chips_speak_risk_notes(
     log = client.get("/desk/scan-log/2026-12-21")
     assert log.status_code == 200
     assert 'id="scan-log-funds-h"' in log.text
-    funds = log.text.split('id="scan-log-funds-h"', 1)[1]
+    funds = log.text.split('id="scan-log-funds-h"', 1)[1].split("</section>", 1)[0]
     assert note in funds
     sxr8 = funds.split("SXR8.DE", 1)[1].split("VWCE.DE", 1)[0]
     assert note in sxr8

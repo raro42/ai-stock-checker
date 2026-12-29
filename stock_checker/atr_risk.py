@@ -30,6 +30,11 @@ _BARE_ATR_TGT = re.compile(r"(?<!research )tgt \+(\d+(?:\.\d+)?)%")
 # Glance already names designed RR 1.6 / crypto RR 1; a bare ``R:R 22.3``
 # looked like that live ratio.
 _BARE_ATR_RR = re.compile(r"(?<!research )R:R (\d+(?:\.\d+)?)")
+# Overview already prints live SL -5% / crypto ±10%; a day-range stop
+# inside that band still stamped research R:R (ok) as if the paper book
+# would use that stop.
+_INSIDE_LIVE_SL = re.compile(r" · inside live SL -\d+(?:\.\d+)?%")
+_CRYPTO_LINE_SYM = re.compile(r"\b[A-Z0-9]{2,}-USD\b")
 
 
 def speak_research_atr_target(text: object) -> str:
@@ -43,6 +48,66 @@ def speak_research_atr_target(text: object) -> str:
         return text if isinstance(text, str) else ""
     spoken = _BARE_ATR_TGT.sub(r"research tgt +\1%", text)
     return _BARE_ATR_RR.sub(r"research R:R \1", spoken)
+
+
+def live_stop_loss_pct(
+    symbol: object = None, text: object = None
+) -> float:
+    """Paper SL magnitude for the note's sleeve — stocks/funds 5, crypto 10."""
+    from stock_checker.crypto_policy import (
+        CRYPTO_STOP_LOSS_PCT,
+        is_crypto_symbol,
+    )
+    from stock_checker.exit_policy import DEFAULT_STOP_LOSS_PCT
+
+    if symbol is not None and str(symbol).strip():
+        if is_crypto_symbol(str(symbol)):
+            return float(CRYPTO_STOP_LOSS_PCT)
+        return float(DEFAULT_STOP_LOSS_PCT)
+    body = str(text or "")
+    if _CRYPTO_LINE_SYM.search(body.upper()) or re.search(
+        r"\bcrypto\b", body, re.I
+    ):
+        return float(CRYPTO_STOP_LOSS_PCT)
+    return float(DEFAULT_STOP_LOSS_PCT)
+
+
+def speak_inside_live_stop(
+    text: object,
+    *,
+    symbol: object = None,
+    risk_pct: object = None,
+    live_sl_pct: object = None,
+) -> str:
+    """Name when a research ATR stop sits inside the live paper SL.
+
+    Overview already prints ``SL -5%`` while fund chips stamped
+    ``research R:R 124.1 (ok)`` on a ``-0.16%`` day-range stop.
+    Display only — disk archives stay as written.
+    """
+    body = text if isinstance(text, str) else ("" if text is None else str(text))
+    if not body or "stop " not in body or _INSIDE_LIVE_SL.search(body):
+        return body
+    pct: Optional[float] = None
+    if _finite_signed(risk_pct) and float(risk_pct) > 0:
+        pct = abs(float(risk_pct))
+    else:
+        match = _STOP_RISK_PCT.search(body)
+        if match:
+            try:
+                pct = abs(float(match.group(3)))
+            except (TypeError, ValueError):
+                pct = None
+    if pct is None:
+        return body
+    sl = None
+    if _finite_signed(live_sl_pct) and float(live_sl_pct) > 0:
+        sl = abs(float(live_sl_pct))
+    else:
+        sl = live_stop_loss_pct(symbol, body)
+    if pct + 1e-9 >= sl:
+        return body
+    return f"{body} · inside live SL -{sl:g}%"
 
 
 # Older listed-fund scans skipped the day tape and stamped a missing
@@ -191,7 +256,11 @@ def risk_pct_from_entry_stop(entry: object, stop: object) -> Optional[float]:
 
 
 def heal_atr_risk_pct(
-    text: object, *, entry: object = None, risk_pct: object = None
+    text: object,
+    *,
+    entry: object = None,
+    risk_pct: object = None,
+    symbol: object = None,
 ) -> str:
     """Rewrite archived one-decimal stop risk from stored JSON or scan lasts.
 
@@ -213,14 +282,18 @@ def heal_atr_risk_pct(
         pct = risk_pct_from_entry_stop(entry, stop)
     fmt = format_atr_risk_pct(pct)
     if fmt is None:
-        return speak_research_atr_target(ascii_stop_risk_sign(grouped))
-    body = fmt[:-1]
+        spoken = speak_research_atr_target(ascii_stop_risk_sign(grouped))
+    else:
+        body = fmt[:-1]
 
-    def _rewrite(match: re.Match[str]) -> str:
-        return f"{match.group(1)}-{body}{match.group(4)}"
+        def _rewrite(match: re.Match[str]) -> str:
+            return f"{match.group(1)}-{body}{match.group(4)}"
 
-    return speak_research_atr_target(
-        ascii_stop_risk_sign(_STOP_RISK_PCT.sub(_rewrite, grouped, count=1))
+        spoken = speak_research_atr_target(
+            ascii_stop_risk_sign(_STOP_RISK_PCT.sub(_rewrite, grouped, count=1))
+        )
+    return speak_inside_live_stop(
+        spoken, symbol=symbol, risk_pct=pct if pct is not None else risk_pct
     )
 
 
@@ -234,7 +307,7 @@ def heal_scan_report_atr_risk_pct(body: object) -> str:
         if "stop atr" in raw_line or "stop swing" in raw_line:
             euros = _LINE_EURO.findall(raw_line)
             entry = _parse_euro_amount(euros[0]) if euros else None
-            out.append(heal_atr_risk_pct(raw_line, entry=entry))
+            out.append(heal_atr_risk_pct(raw_line, entry=entry, symbol=None))
         else:
             out.append(raw_line)
     rewritten = "\n".join(out)
@@ -278,6 +351,7 @@ def risk_reward_note(
     atr_mult: float = DEFAULT_ATR_MULT,
     target_pct: float = DEFAULT_ATR_TARGET_PCT,
     min_rr: float = DEFAULT_ATR_MIN_RR,
+    live_sl_pct: Optional[float] = None,
 ) -> dict[str, Any]:
     """
     Build a soft risk note for UI.
@@ -358,6 +432,12 @@ def risk_reward_note(
         if rr is not None
         else f"stop {stop_type} {stop_euro}"
     )
+    if live_sl_pct is not None:
+        out["summary"] = speak_inside_live_stop(
+            out["summary"],
+            risk_pct=out["risk_pct"],
+            live_sl_pct=live_sl_pct,
+        )
     return out
 
 
@@ -407,6 +487,7 @@ def note_from_day_range(
     day_high: Optional[float] = None,
     day_low: Optional[float] = None,
     volatility_pct: Optional[float] = None,
+    live_sl_pct: Optional[float] = None,
 ) -> dict[str, Any]:
     """
     Soft risk note when we only have a day range or a volatility %.
@@ -417,7 +498,7 @@ def note_from_day_range(
     atr = None
     swing = None
     if not _valid_close(entry):
-        return risk_reward_note(entry=0.0, atr=None)
+        return risk_reward_note(entry=0.0, atr=None, live_sl_pct=live_sl_pct)
     e = float(entry)
     day_ok = False
     if day_high is not None and day_low is not None:
@@ -439,7 +520,9 @@ def note_from_day_range(
     if swing is None and not day_ok and day_low is not None and day_high is None:
         if _valid_close(day_low):
             swing = float(day_low)
-    return risk_reward_note(entry=e, atr=atr, swing_low=swing)
+    return risk_reward_note(
+        entry=e, atr=atr, swing_low=swing, live_sl_pct=live_sl_pct
+    )
 
 
 def note_from_ohlc_rows(

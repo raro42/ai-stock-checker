@@ -332,7 +332,10 @@ def test_honest_scan_report_speaks_breakout_score_from_json():
 def test_honest_scan_report_speaks_crypto_atr_from_json():
     """Archived ETH rec why hid the Ideas chip stop beside stored JSON."""
     archived = "stop atr €1,474.99 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
-    stop = "stop atr €1,474.99 (-6.52%) · research tgt +20% · research R:R 3.1 (ok)"
+    stop = (
+        "stop atr €1,474.99 (-6.52%) · research tgt +20% · "
+        "research R:R 3.1 (ok) · inside live SL -10%"
+    )
     old = (
         "PAPER SCAN OPPORTUNITY LIST\n"
         "Generated: 2026-12-27T22:39:56Z\n"
@@ -443,8 +446,14 @@ def test_honest_scan_report_speaks_sleeve_table_risk_from_json():
     """Archived scan tables hid rec/chip stops beside stored JSON."""
     archived_stop = "stop atr €1,474.99 (−6.52%) · tgt +20% · R:R 3.1 (ok)"
     archived_swing = "stop swing €128.73 (−3.38%) · tgt +20% · R:R 5.9 (ok)"
-    stop = "stop atr €1,474.99 (-6.52%) · research tgt +20% · research R:R 3.1 (ok)"
-    swing = "stop swing €128.73 (-3.38%) · research tgt +20% · research R:R 5.9 (ok)"
+    stop = (
+        "stop atr €1,474.99 (-6.52%) · research tgt +20% · "
+        "research R:R 3.1 (ok) · inside live SL -10%"
+    )
+    swing = (
+        "stop swing €128.73 (-3.38%) · research tgt +20% · "
+        "research R:R 5.9 (ok) · inside live SL -5%"
+    )
     fund = "risk n/a (stop ≥ entry)"
     old = (
         "PAPER SCAN OPPORTUNITY LIST\n"

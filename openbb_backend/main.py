@@ -2710,7 +2710,7 @@ def _opportunity_markdown_row(
     return (
         f"- **{row.get('symbol')}** ({row.get('asset_class')}) "
         f"score={score_s} · {price_s} — "
-        f"{heal_atr_risk_pct(heal_rec_reasoning(row), entry=row.get('price'), risk_pct=row.get('risk_pct'))}"
+        f"{heal_atr_risk_pct(heal_rec_reasoning(row), entry=row.get('price'), risk_pct=row.get('risk_pct'), symbol=row.get('symbol'))}"
     )
 
 
