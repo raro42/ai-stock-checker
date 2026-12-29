@@ -2961,6 +2961,8 @@ def test_price_panels_speak_stale_last_bar(tmp_path: Path, monkeypatch):
     assert panels[0]["bar_age_label"]
     # Missing scan print keeps the daily-close last.
     assert panels[0]["last"] == 105
+    # History-only last is not a Book remaining-reward mark.
+    assert panels[0]["live_rr_bit"] == ""
 
 
 def _seed_price_panel_scan_book(data: Path, *, price: object) -> None:
@@ -3012,6 +3014,9 @@ def test_price_panels_now_uses_scan_mark_not_daily_close(
     assert panel["change_pct"] == 50.0
     assert panel["points"][-1]["close"] == 150.0
     assert panel["points"][-2]["close"] == 105
+    # Scan mark vs avg buy is already past stock TP +8%, so remaining RR hit.
+    # Window +50% is not that Book band by itself.
+    assert panel["live_rr_bit"] == "live RR hit"
     # Scan tip must not silence last daily-bar aging.
     assert panel["last_bar"] == "2026-10-02"
     assert panel["bar_freshness"] == "stale"
@@ -5053,6 +5058,7 @@ def test_charts_js_allocation_weight_matches_book_one_decimal() -> None:
     assert "function allocWeightLabel(rowOrValue)" in src
     assert "function allocLiveRrLabel(row)" in src
     assert "row.live_rr_bit" in src
+    assert "relative-price legends" in src
     assert "rowOrValue.weight_bit" in src
     assert "allocWeightLabel(d.data)" in src
     assert "allocWeightLabel(d)" in src
@@ -5080,6 +5086,8 @@ def test_charts_js_from_buy_move_label_speaks_euro() -> None:
     assert "bookLotEuroLabel(eur) + \" · \" + pct" in src
     assert "fromBuyMoveLabel(p)" in src
     assert "fromBuyMoveLabel(panel)" in src
+    assert "var liveRr = allocLiveRrLabel(panel);" in src
+    assert '(liveRr ? " · " + escapeHtml(liveRr) : "")' in src
     assert "The now tip marks the latest scan last." in src
     assert "return pctLabel(panel && panel.change_pct);" in src
     assert "JSON ``2.35`` cannot print ``+2.4%``" in src

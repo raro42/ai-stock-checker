@@ -3438,6 +3438,9 @@ def build_price_panels(
     names = resolve_symbol_names(symbols, shared, live=False)
     # Mode A: scan marks stay on the shared root (from-buy / allocation peer).
     marks = _chart_scan_marks(shared)
+    avg_map = (
+        portfolio.get("avg_buy_price") if isinstance(portfolio, dict) else {}
+    )
     panels = []
     for sym in symbols:
         pts = fetch_price_history(
@@ -3466,8 +3469,9 @@ def build_price_panels(
         # edge / legend last follow the scan print so relative prices
         # cannot sit a quieter daily close beside from-buy / Overview.
         bar_meta = chart_last_bar_meta(indexed)
+        scan_mark = _chart_scan_mark(sym, marks)
         indexed = _attach_price_panel_scan_now(
-            indexed, _chart_scan_mark(sym, marks), base=base
+            indexed, scan_mark, base=base
         )
         last = indexed[-1]
         # xang1234 #847/#849: empty-live stamp on chart_bars → panel flag
@@ -3485,6 +3489,11 @@ def build_price_panels(
                 "change_pct": round(last["rebased"] - 100, 2),
                 "empty_live_kept": kept,
                 **bar_meta,
+                # Window % is not remaining live RR. Held lots speak the
+                # Book band from the scan mark vs avg buy (from-buy peer).
+                "live_rr_bit": _held_price_panel_live_rr_bit(
+                    sym, held=held, avg_map=avg_map, mark=scan_mark
+                ),
             }
         )
     return panels
@@ -4142,6 +4151,40 @@ def _chart_scan_mark(sym: object, marks: dict[str, float]) -> float | None:
     if mark is None:
         mark = _coerce_desk_mark(marks.get(key.upper()))
     return float(mark) if mark is not None else None
+
+
+def _held_price_panel_live_rr_bit(
+    sym: object,
+    *,
+    held: set[str],
+    avg_map: object,
+    mark: float | None,
+) -> str:
+    """Book remaining live RR for a held relative-price legend.
+
+    Allocation and since-buy already speak this band. Window ``+2.95%`` is
+    not that since-buy remaining reward. Unheld extras, missing scan marks,
+    and bool/gap avg stay silent.
+    """
+    from stock_checker.portfolio import fill_price_ok
+    from openbb_backend.desk import widget_holding_live_rr_bit
+
+    key = str(sym or "")
+    if key not in held or mark is None:
+        return ""
+    buy_raw: object = None
+    if isinstance(avg_map, dict):
+        buy_raw = avg_map.get(key)
+        if buy_raw is None:
+            buy_raw = avg_map.get(key.upper())
+    if not fill_price_ok(buy_raw):
+        return ""
+    buy = float(buy_raw)  # type: ignore[arg-type]
+    return widget_holding_live_rr_bit(
+        symbol=key,
+        marked=True,
+        unrealized_pct=((float(mark) - buy) / buy) * 100.0,
+    )
 
 
 def _unrealized_scan_now_point(

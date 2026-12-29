@@ -714,8 +714,9 @@
   }
 
   function allocLiveRrLabel(row) {
-    // Book holdings already speak live RR thin/ok/hit. Charts allocation
-    // must not sit a silent € · % beside that sibling print.
+    // Book holdings already speak live RR thin/ok/hit. Charts allocation,
+    // since-buy, and relative-price legends must not sit a silent € · %
+    // or window % beside that sibling print.
     if (row && row.live_rr_bit) return String(row.live_rr_bit);
     return "";
   }
@@ -1120,6 +1121,7 @@
         .attr("stroke", color(panel.symbol));
 
       var fromPar = pt.rebased - 100;
+      var liveRr = allocLiveRrLabel(panel);
       tip.hidden = false;
       tip.innerHTML =
         "<strong>" +
@@ -1137,7 +1139,9 @@
         (+pt.rebased).toFixed(2) +
         " <em>(" +
         pctLabel(fromPar) +
-        " vs start)</em></span>";
+        " vs start)" +
+        (liveRr ? " · " + escapeHtml(liveRr) : "") +
+        "</em></span>";
 
       var svgNode = svg.node();
       var mountRect = mount.getBoundingClientRect();

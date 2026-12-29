@@ -2176,6 +2176,26 @@ def test_held_screener_chips_speak_book_live_rr(
     (arch / "opportunities_20261229_182000.txt").write_text(
         report, encoding="utf-8"
     )
+    cache = tmp_path / "chart_bars"
+    cache.mkdir(exist_ok=True)
+    for sym, closes in (
+        ("SXR8.DE", (726.28, 740.0)),
+        ("4GLD.DE", (111.79, 109.0)),
+        ("MSFT", (390.0, 400.0)),
+    ):
+        (cache / f"{sym}.json").write_text(
+            json.dumps(
+                {
+                    "symbol": sym,
+                    "interval": "1d",
+                    "fetched_at": 9e12,
+                    "points": [
+                        {"t": "2026-12-27T00:00:00Z", "close": closes[0]},
+                        {"t": "2026-12-28T00:00:00Z", "close": closes[1]},
+                    ],
+                }
+            )
+        )
     from starlette.testclient import TestClient
 
     client = TestClient(backend.app)
@@ -2224,6 +2244,10 @@ def test_held_screener_chips_speak_book_live_rr(
     from_buy = {row.get("symbol"): row for row in charts.get("from_buy") or []}
     assert from_buy["SXR8.DE"]["live_rr_bit"] == "live RR thin"
     assert from_buy["4GLD.DE"]["live_rr_bit"] == "live RR ok"
+    prices = {row.get("symbol"): row for row in charts.get("prices") or []}
+    assert prices["SXR8.DE"]["live_rr_bit"] == "live RR thin"
+    assert prices["4GLD.DE"]["live_rr_bit"] == "live RR ok"
+    assert prices["MSFT"]["live_rr_bit"] == ""
 
 
 def test_held_live_rr_bit_stays_silent_when_unmarked():
