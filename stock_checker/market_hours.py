@@ -280,7 +280,9 @@ def honest_scan_report_body(
     from-high prints rewrite to the rec-note sign. Ungrouped stop
     euros rewrite to scan-last thousands so ``€47277.76`` cannot sit
     beside ``€49,845.79``. Stop risk rewrites from the line last and
-    stop euro so ``-2.0%`` cannot sit beside stored ``2.033``. Stop
+    stop euro so ``-2.0%`` cannot sit beside stored ``2.033``. Displayed
+    cent last wins over unrounded tape so SLV ``€37.59`` / ``€36.81``
+    cannot sit beside ``(-2.06%)``. Stop
     risk speaks the from-high ASCII minus. ATR notes speak
     ``research tgt +20%`` and ``research R:R`` so live ``TP +8%`` /
     ``designed RR 1.6`` cannot sit beside unlabeled ``tgt +20%`` /

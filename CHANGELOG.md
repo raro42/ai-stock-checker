@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Screener ATR stop risk follows the displayed cent last and cent stop. Live SLV last `€37.59` and stop `€36.81` imply `(-2.08%)` while Ideas chips still stamped unrounded `(-2.06%)` and `research R:R 9.7` from tape `37.585`. Scan-log already recomputed from the printed last. Research R:R follows that same displayed risk (`9.6`). Older archives rewrite on display. Display only; live exits stay TP/SL. Not a buy gate.
 - Screener ATR notes speak `vs live TP +8% R:R` / `vs live TP +10% R:R` beside research R:R. Overview already printed `live TP +8%` and crypto `±10%` while chips stamped `research R:R 3.1 (ok)` from the +20% research target. A `-6.52%` crypto stop is thin against live TP +10%. Older archives rewrite on display. Display only; live exits stay TP/SL. Not a buy gate.
 - Screener ATR notes speak `wider than live SL -5%` / `wider than live SL -10%` when the research stop sits past the live paper stop. Overview already printed `SL -5%` while a swing chip stamped `(-5.65%) · research R:R 3.5 (ok)`. A stop as wide as the live SL stays silent. Older archives rewrite on display. Display only; live exits stay TP/SL. Not a buy gate.
 - Screener ATR notes speak `inside live SL -5%` / `inside live SL -10%` when the research stop sits inside the live paper stop. Overview already printed `SL -5%` while fund chips stamped `research R:R 124.1 (ok)` on a `-0.16%` day-range stop. Older archives rewrite on display. Display only; live exits stay TP/SL. Not a buy gate.

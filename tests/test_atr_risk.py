@@ -7,6 +7,7 @@ from stock_checker.atr_risk import (
     ascii_stop_risk_sign,
     atr_vol_coverage,
     average_true_range,
+    displayed_scan_last,
     format_atr_risk_pct,
     heal_atr_risk_pct,
     heal_atr_stop_thousands,
@@ -16,6 +17,7 @@ from stock_checker.atr_risk import (
     speak_inside_live_stop,
     speak_live_tp_rr,
     speak_research_atr_target,
+    speak_research_rr_from_risk,
     note_from_day_range,
     note_from_ohlc_rows,
     risk_note_has_vol,
@@ -171,7 +173,8 @@ def test_heal_atr_risk_pct_rewrites_archived_one_decimal():
     )
     assert "(-2.03%)" in already
     assert "research tgt +20%" in already
-    assert "research R:R 3.1" in already
+    assert "research R:R 9.8" in already
+    assert "research R:R 3.1" not in already
     assert "vs live TP +8% R:R 3.9 (ok)" in already
     assert "inside live SL -5%" in already
     assert "−2.03%" not in already
@@ -300,6 +303,56 @@ def test_heal_listed_fund_missing_range_note_rewrites_archived_lie():
     assert heal_listed_fund_missing_range_text(why).endswith("· risk n/a")
     assert "stop ≥ entry" not in heal_listed_fund_missing_range_text(why)
     assert heal_listed_fund_missing_range_text(why, kept) == why
+
+
+def test_heal_atr_risk_pct_uses_displayed_cent_last():
+    """SLV ``€37.59`` / ``€36.81`` cannot sit beside unrounded ``(-2.06%)``."""
+    assert displayed_scan_last(37.585) == 37.59
+    assert displayed_scan_last(True) is None
+    archived = (
+        "stop swing €36.81 (-2.06%) · research tgt +20% · research R:R 9.7 (ok)"
+    )
+    got = heal_atr_risk_pct(
+        archived,
+        entry=37.585,
+        risk_pct=2.061992816283088,
+        symbol="SLV",
+    )
+    assert "(-2.08%)" in got
+    assert "(-2.06%)" not in got
+    assert "research R:R 9.6 (ok)" in got
+    assert "research R:R 9.7" not in got
+    assert "vs live TP +8% R:R 3.9 (ok)" in got
+    assert got.endswith("inside live SL -5%")
+    assert (
+        heal_atr_risk_pct(
+            got,
+            entry=37.585,
+            risk_pct=2.061992816283088,
+            symbol="SLV",
+        )
+        == got
+    )
+    report = heal_scan_report_atr_risk_pct(
+        "SLV        silver           €     37.59     -0.36%    -65.78%     "
+        "26.6  stop swing €36.81 (-2.06%) · research tgt +20% · "
+        "research R:R 9.7 (ok)\n"
+    )
+    assert "(-2.08%)" in report
+    assert "research R:R 9.6 (ok)" in report
+    generated = risk_reward_note(
+        entry=37.585, atr=None, swing_low=37.56122448979592
+    )
+    assert generated["stop"] == 36.81
+    assert generated["risk_pct"] == pytest.approx(
+        (37.59 - 36.81) / 37.59 * 100.0
+    )
+    assert generated["rr"] == pytest.approx(20.0 / generated["risk_pct"])
+    assert "(-2.08%)" in str(generated["summary"])
+    assert "research R:R 9.6" in str(generated["summary"])
+    assert speak_research_rr_from_risk(archived, 2.075019952114927).endswith(
+        "research R:R 9.6 (ok)"
+    )
 
 
 def test_heal_scan_report_atr_risk_pct_from_line_last():

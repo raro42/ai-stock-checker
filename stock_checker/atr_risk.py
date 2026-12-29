@@ -43,6 +43,9 @@ _WIDER_LIVE_SL = re.compile(r" · wider than live SL -\d+(?:\.\d+)?%")
 _LIVE_TP_RR = re.compile(
     r" · vs live TP \+\d+(?:\.\d+)?% R:R \d+(?:\.\d+)? \((?:ok|thin)\)"
 )
+_RESEARCH_RR_BIT = re.compile(
+    r"research R:R \d+(?:\.\d+)? \((?:ok|thin)\)"
+)
 _CRYPTO_LINE_SYM = re.compile(r"\b[A-Z0-9]{2,}-USD\b")
 
 
@@ -226,6 +229,22 @@ def heal_listed_fund_missing_range_text(
     return body.replace(_FUND_MISSING_RANGE_STOP, spoken)
 
 
+def displayed_scan_last(value: object) -> Optional[float]:
+    """Scan last as the desk prints it — cents, or five decimals under €1.
+
+    SLV last ``37.585`` prints ``€37.59``. Risk from the unrounded tape
+    stamped ``(-2.06%)`` beside that cent last and stop ``€36.81``.
+    """
+    if not _valid_close(value):
+        return None
+    raw = float(value)
+    shown = f"{raw:.5f}" if abs(raw) < 1 else f"{raw:.2f}"
+    try:
+        return float(shown)
+    except ValueError:
+        return None
+
+
 def format_atr_stop_euro(amount: float) -> str:
     """Screener stop euro — thousands match scan last / Book ``|px``."""
     return f"€{float(amount):,.2f}"
@@ -330,6 +349,24 @@ def risk_pct_from_entry_stop(entry: object, stop: object) -> Optional[float]:
     return (e - s) / e * 100.0
 
 
+def speak_research_rr_from_risk(text: object, risk_pct: object) -> str:
+    """Rewrite research R:R from the displayed stop risk.
+
+    SLV last ``€37.59`` and stop ``€36.81`` imply ``(-2.08%)`` while the
+    chip still stamped ``research R:R 9.7`` from unrounded ``2.06%``.
+    """
+    body = text if isinstance(text, str) else ("" if text is None else str(text))
+    if not body or "research R:R" not in body:
+        return body
+    if not _finite_signed(risk_pct) or float(risk_pct) <= 0:
+        return body
+    rr = (float(DEFAULT_ATR_TARGET_PCT) * 100.0) / float(risk_pct)
+    flag = "ok" if rr >= float(DEFAULT_ATR_MIN_RR) else "thin"
+    return _RESEARCH_RR_BIT.sub(
+        f"research R:R {rr:.1f} ({flag})", body, count=1
+    )
+
+
 def heal_atr_risk_pct(
     text: object,
     *,
@@ -341,20 +378,21 @@ def heal_atr_risk_pct(
 
     Rec from-high already kept two decimals and ASCII ``-0.27%`` while
     the same line still printed unicode ``−2.0%`` beside stored DIS
-    ``2.033``. Display only — disk archives stay as written. Prefer
-    stored ``risk_pct``; else recompute from the scan last and the
-    reported stop euro. Stop risk speaks the from-high ASCII minus.
+    ``2.033``. Display only — disk archives stay as written. Prefer the
+    displayed cent last and cent stop so ``€37.59`` / ``€36.81`` cannot
+    sit beside unrounded ``(-2.06%)``. Stored ``risk_pct`` stays the
+    fallback when the last is missing. Stop risk speaks the from-high
+    ASCII minus. Research R:R follows that same displayed risk.
     """
     grouped = heal_atr_stop_thousands(text)
     if not grouped or "stop " not in grouped:
         return speak_research_atr_target(grouped)
-    pct: Optional[float] = None
-    if _finite_signed(risk_pct) and float(risk_pct) > 0:
+    stop_m = _STOP_EURO.search(grouped)
+    stop = _parse_euro_amount(stop_m.group(1)) if stop_m else None
+    shown = displayed_scan_last(entry)
+    pct = risk_pct_from_entry_stop(shown, stop)
+    if pct is None and _finite_signed(risk_pct) and float(risk_pct) > 0:
         pct = abs(float(risk_pct))
-    else:
-        stop_m = _STOP_EURO.search(grouped)
-        stop = _parse_euro_amount(stop_m.group(1)) if stop_m else None
-        pct = risk_pct_from_entry_stop(entry, stop)
     fmt = format_atr_risk_pct(pct)
     if fmt is None:
         spoken = speak_research_atr_target(ascii_stop_risk_sign(grouped))
@@ -368,6 +406,7 @@ def heal_atr_risk_pct(
             ascii_stop_risk_sign(_STOP_RISK_PCT.sub(_rewrite, grouped, count=1))
         )
     held = pct if pct is not None else risk_pct
+    spoken = speak_research_rr_from_risk(spoken, held)
     return speak_inside_live_stop(
         speak_live_tp_rr(spoken, symbol=symbol, risk_pct=held),
         symbol=symbol,
@@ -488,14 +527,19 @@ def risk_reward_note(
 
     # tradermonty #813: report risk against the monetized (cent) stop, not
     # raw atr×mult — display stop and −risk% must agree with €stop.2f.
+    # The desk last is also monetized, so SLV ``37.585`` → ``€37.59``
+    # cannot keep a ``(-2.06%)`` print from the unrounded tape.
     reported = round(float(stop), 2)
-    if not (0.0 < reported < e):
+    shown = displayed_scan_last(e) or e
+    if not (0.0 < reported < shown):
         out["summary"] = "risk n/a (stop ≥ entry)"
         return out
 
-    risk = e - reported
-    risk_pct = risk / e
-    reward = out["target"] - e
+    risk = shown - reported
+    risk_pct = risk / shown
+    # Reward follows the printed last too, so research R:R cannot keep
+    # the unrounded tape while the chip already speaks displayed risk.
+    reward = shown * float(target_pct)
     rr = reward / risk if risk > 0 else None
     out["stop"] = reported
     out["stop_type"] = stop_type
