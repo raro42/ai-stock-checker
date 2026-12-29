@@ -2,17 +2,72 @@
 """Offline tests for desk repo footer metadata."""
 
 import json
+import subprocess
 from pathlib import Path
+
+import pytest
 
 from openbb_backend.repo_meta import (
     BUILD_INFO_SHORT_SHA_CHARS,
     REPO_SHORT_SHA_CHARS,
     _clip_repo_short_sha,
     _coerce_repo_short_sha_chars,
+    _git_log,
     _parse_git_date,
     load_repo_meta,
     write_build_info,
 )
+
+
+def _git(repo: Path, *args: str) -> str:
+    proc = subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=desk-test",
+            "-c",
+            "user.email=desk-test@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "init.defaultBranch=main",
+            *args,
+        ],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return proc.stdout.strip()
+
+
+def _init_repo(tmp_path: Path) -> Path:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init")
+    (repo / "note.txt").write_text("product\n", encoding="utf-8")
+    _git(repo, "add", "note.txt")
+    _git(repo, "commit", "-m", "Speak desk help copy with glance ASCII minus.")
+    return repo
+
+
+def _commit(repo: Path, body: str, message: str) -> str:
+    (repo / "note.txt").write_text(body, encoding="utf-8")
+    _git(repo, "add", "note.txt")
+    _git(repo, "commit", "-m", message)
+    return _git(repo, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def git_available() -> None:
+    try:
+        subprocess.run(
+            ["git", "--version"],
+            capture_output=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("git is required for footer SHA honesty tests")
 
 
 def test_parse_git_date_utc():
@@ -150,3 +205,59 @@ def test_from_build_info_reads_utf8_and_refuses_undecodable(
     monkeypatch.setattr(rm, "_git_log", lambda **_k: None)
     meta = load_repo_meta()
     assert meta["available"] is False
+
+
+def test_git_log_skips_unpublished_exp_sha(
+    tmp_path: Path, git_available: None
+) -> None:
+    """Overnight exp HEAD must not stamp a SHA GitHub origin/main never published."""
+    repo = _init_repo(tmp_path)
+    product = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "update-ref", "refs/remotes/origin/main", product)
+    exp = _commit(repo, "experiment\n", "exp: Removed the hard volatility cap")
+    assert exp != product
+    got = _git_log(str(repo / ".git"))
+    assert got is not None
+    assert got["sha"] == product
+    assert not got["message"].startswith("exp:")
+
+
+def test_git_log_keeps_published_exp_sha(
+    tmp_path: Path, git_available: None
+) -> None:
+    """A kept experiment that already matches origin/main may still show."""
+    repo = _init_repo(tmp_path)
+    exp = _commit(repo, "kept\n", "exp: keep the milder volume floor")
+    _git(repo, "update-ref", "refs/remotes/origin/main", exp)
+    got = _git_log(str(repo / ".git"))
+    assert got is not None
+    assert got["sha"] == exp
+    assert got["message"].startswith("exp:")
+
+
+def test_git_log_keeps_unpublished_product_sha(
+    tmp_path: Path, git_available: None
+) -> None:
+    """Product HEAD stays even when it is ahead of origin/main."""
+    repo = _init_repo(tmp_path)
+    published = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "update-ref", "refs/remotes/origin/main", published)
+    product = _commit(
+        repo, "ship\n", "Skip unpublished overnight exp SHA on the desk footer."
+    )
+    got = _git_log(str(repo / ".git"))
+    assert got is not None
+    assert got["sha"] == product
+    assert got["sha"] != published
+
+
+def test_git_log_keeps_exp_sha_without_origin(
+    tmp_path: Path, git_available: None
+) -> None:
+    """No origin/main means the footer cannot name a GitHub sibling."""
+    repo = _init_repo(tmp_path)
+    exp = _commit(repo, "local-only\n", "exp: local keep without a remote")
+    got = _git_log(str(repo / ".git"))
+    assert got is not None
+    assert got["sha"] == exp
+    assert got["message"].startswith("exp:")

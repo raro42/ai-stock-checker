@@ -82,6 +82,75 @@ def _candidate_git_dirs() -> list[str]:
     return out
 
 
+def _git_stdout(git_dir: Optional[str], args: list[str]) -> Optional[str]:
+    cmd = ["git"]
+    if git_dir:
+        cmd.extend(["--git-dir", git_dir])
+    cmd.extend(args)
+    try:
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0:
+        return None
+    out = proc.stdout.strip()
+    return out or None
+
+
+def _parse_git_commit_log(raw: str) -> Optional[dict[str, str]]:
+    lines = (raw or "").strip().split("\n")
+    if len(lines) < 4:
+        return None
+    sha, short, date_raw = lines[0], lines[1], lines[2]
+    subject = "\n".join(lines[3:]).strip()
+    iso, display = _parse_git_date(date_raw)
+    return {
+        "sha": sha.strip(),
+        "short_sha": short.strip(),
+        "message": subject,
+        "committed_at": iso,
+        "committed_at_display": display,
+    }
+
+
+def _git_commit_at(
+    git_dir: Optional[str], rev: str = "HEAD"
+) -> Optional[dict[str, str]]:
+    raw = _git_stdout(
+        git_dir, ["log", "-1", "--format=%H%n%h%n%cI%n%s", rev]
+    )
+    if not raw:
+        return None
+    return _parse_git_commit_log(raw)
+
+
+def _published_sibling_for_exp(
+    git_dir: Optional[str], head: dict[str, str]
+) -> Optional[dict[str, str]]:
+    """GitHub footer cannot stamp an unpublished overnight ``exp:`` SHA.
+
+    Kept experiments that already match ``origin/main`` stay visible.
+    Product commits stay on HEAD even when they are ahead of origin.
+    Missing origin keeps HEAD.
+    """
+    subject = str(head.get("message") or "").strip()
+    if not subject.startswith("exp:"):
+        return None
+    origin = _git_stdout(git_dir, ["rev-parse", "--verify", "origin/main"])
+    if not origin:
+        return None
+    head_sha = str(head.get("sha") or "").strip()
+    if origin == head_sha:
+        return None
+    return _git_commit_at(git_dir, "origin/main")
+
+
 def _git_log(git_dir: Optional[str] = None) -> Optional[dict[str, str]]:
     dirs = [git_dir] if git_dir else _candidate_git_dirs()
     if not dirs and git_dir is None:
@@ -89,35 +158,11 @@ def _git_log(git_dir: Optional[str] = None) -> Optional[dict[str, str]]:
         dirs = [None]  # type: ignore[list-item]
 
     for gdir in dirs:
-        cmd = ["git"]
-        if gdir:
-            cmd.extend(["--git-dir", gdir])
-        cmd.extend(["log", "-1", "--format=%H%n%h%n%cI%n%s"])
-        try:
-            proc = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=2,
-                check=False,
-            )
-        except (OSError, subprocess.TimeoutExpired):
+        head = _git_commit_at(gdir)
+        if not head:
             continue
-        if proc.returncode != 0 or not proc.stdout.strip():
-            continue
-        lines = proc.stdout.strip().split("\n")
-        if len(lines) < 4:
-            continue
-        sha, short, date_raw = lines[0], lines[1], lines[2]
-        subject = "\n".join(lines[3:]).strip()
-        iso, display = _parse_git_date(date_raw)
-        return {
-            "sha": sha.strip(),
-            "short_sha": short.strip(),
-            "message": subject,
-            "committed_at": iso,
-            "committed_at_display": display,
-        }
+        published = _published_sibling_for_exp(gdir, head)
+        return published or head
     return None
 
 

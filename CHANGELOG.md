@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Desk footer GitHub SHA follows published `origin/main` when overnight autoresearch has an unpublished `exp:` HEAD. Charts briefly stamped a discarded experiment SHA while GitHub still had the product commit. A kept experiment that already matches `origin/main` may still show. Not a buy gate.
 - Ops Config source title, Ideas unique-vs-dup note, Yahoo keep-prior subtitle, and Workspace markdown realized footnote speak the glance ASCII minus (`lead-#2` / `unique%-dup%` / `keep%-rest%` / `unreadable%-readable%`). Lead already printed `ahead wide · +4` and Δ already printed `-66.6pp` while those help lines still stamped unicode `lead−#2` / `unique%−dup%` / `keep%−rest%` / `unreadable%−readable%`. Not a buy gate.
 - Breadth Crypto A/D spark caption speaks the glance ASCII minus (`up - down`). Latest already printed `+0` while the caption still stamped unicode `up − down`. Daily-loss halt reason speaks that same ASCII minus (`≤ -2%`). Glance already printed `-2% of start` while the halt still stamped unicode `≤ −2%`. Not a buy gate.
 - Ops soft-allow Runner behind speaks the Lead ASCII minus (`behind wide · -6`). Lead already printed `ahead wide · +6` while Runner still stamped unicode `behind wide · −6`. Not a buy gate.
