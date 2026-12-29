@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Breadth Crypto A/D spark caption speaks the glance ASCII minus (`up - down`). Latest already printed `+0` while the caption still stamped unicode `up − down`. Daily-loss halt reason speaks that same ASCII minus (`≤ -2%`). Glance already printed `-2% of start` while the halt still stamped unicode `≤ −2%`. Not a buy gate.
 - Ops soft-allow Runner behind speaks the Lead ASCII minus (`behind wide · -6`). Lead already printed `ahead wide · +6` while Runner still stamped unicode `behind wide · −6`. Not a buy gate.
 - Book sleeve, tenure, and Group Matrix marks speak the holdings-chip ASCII minus (`lose -3.4%` / `deep -3.4%×1` / `sm -1.4%×2`). Holdings chips already printed `-10.3%` while the same Book page still stamped unicode `lose −3.4%`. Not a buy gate.
 - Book stop-loss fill notes speak the fill ASCII minus (`Stop loss -10.4% (thr -10%)`). The fill percent already printed `-10.4%` while the threshold still stamped unicode `thr −10%`. Older ledger rows rewrite on display. Book Near / Move titles speak that same ASCII minus (`≥-5%` / `≤-4%`) so chips `-4.36% from high` cannot sit beside title `≥−5%`. Not a buy gate.

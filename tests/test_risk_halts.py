@@ -105,6 +105,9 @@ def test_daily_loss_halt_triggers(tmp_path: Path) -> None:
     assert block is True
     assert pnl == -2100.0
     assert "daily loss halt" in why
+    # Glance already speaks ASCII -2% of start; unicode ≤ −2% hid that sibling.
+    assert "≤ -2%" in why
+    assert "≤ −2%" not in why
 
 
 def test_daily_loss_halt_allows_small_loss(tmp_path: Path) -> None:

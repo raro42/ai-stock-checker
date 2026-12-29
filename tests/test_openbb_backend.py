@@ -5868,6 +5868,9 @@ def test_desk_html_screens(tmp_path: Path, monkeypatch):
     assert f"/desk/scan-log/{day}" in breadth2.text
     assert 'id="breadth-ad-spark"' in breadth2.text
     assert "Crypto A/D net" in breadth2.text
+    # Glance already speaks ASCII (+0); unicode up − down hid that sibling print.
+    assert "up - down" in breadth2.text
+    assert "up − down" not in breadth2.text
     assert "breadth-ad-spark-svg" in breadth2.text
     assert "stock A/D" in breadth2.text
     # Seed stock batch A/D history → second spark appears after ≥2 days.

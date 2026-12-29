@@ -632,7 +632,7 @@ def daily_loss_halt(
     if pnl <= limit:
         return (
             True,
-            f"daily loss halt (realized €{pnl:,.2f} ≤ −{thr:g}% of capital)",
+            f"daily loss halt (realized €{pnl:,.2f} ≤ -{thr:g}% of capital)",
             pnl,
         )
     return False, "ok", pnl
