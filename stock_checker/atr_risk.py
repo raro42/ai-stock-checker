@@ -266,7 +266,9 @@ def risk_reward_note(
         stop, stop_type = swing_stop, "swing"
 
     if stop is None:
-        out["summary"] = "risk n/a (stop ≥ entry)"
+        # Missing ATR/swing is not a computed stop sitting at entry
+        # (staskh no-bid: do not stamp a priced print from a missing side).
+        out["summary"] = "risk n/a"
         return out
 
     # tradermonty #813: report risk against the monetized (cent) stop, not

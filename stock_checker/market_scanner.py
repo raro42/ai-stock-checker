@@ -2020,7 +2020,15 @@ class MarketScanner:
             from stock_checker.atr_risk import note_from_day_range
 
             vol = coerce_signed_pct(data.get("volatility"))
-            risk = note_from_day_range(entry=price, volatility_pct=vol)
+            # Breakouts already price the Yahoo/Finnhub day tape. Funds
+            # used to skip that range and stamp stop ≥ entry from a
+            # missing volatility field get_stock_info never returns.
+            risk = note_from_day_range(
+                entry=price,
+                day_high=data.get("day_high"),
+                day_low=data.get("day_low"),
+                volatility_pct=vol,
+            )
             row["risk_note"] = risk.get("summary") or ""
             row["risk_rr"] = risk.get("rr")
             row["risk_rr_ok"] = risk.get("rr_ok")

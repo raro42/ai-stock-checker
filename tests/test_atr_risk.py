@@ -227,7 +227,8 @@ def test_note_from_day_range_entry_outside_range_unavailable():
     """Day-range ATR proxy must not invent vol when entry is outside OHLC."""
     bad = note_from_day_range(entry=60.0, day_high=52.0, day_low=48.0)
     assert bad["stop"] is None
-    assert str(bad["summary"]).startswith("risk n/a")
+    assert bad["summary"] == "risk n/a"
+    assert "stop ≥ entry" not in str(bad["summary"])
 
 
 def test_note_from_ohlc_rows_refuses_bad_bar_without_compress():
@@ -254,6 +255,28 @@ def test_note_from_day_range_refuses_bool_marks():
     assert bad["stop"] is None
     bad_hi = note_from_day_range(entry=50.0, day_high=True, day_low=48.0)  # type: ignore[arg-type]
     assert bad_hi["stop"] is None
+
+
+def test_missing_atr_is_risk_na_not_stop_at_entry():
+    """A missing day range is not a computed stop sitting at entry."""
+    missing = risk_reward_note(entry=100.0, atr=None, swing_low=None)
+    assert missing["stop"] is None
+    assert missing["summary"] == "risk n/a"
+    assert "stop ≥ entry" not in str(missing["summary"])
+
+    no_range = note_from_day_range(entry=749.64)
+    assert no_range["summary"] == "risk n/a"
+
+    day = note_from_day_range(entry=100.0, day_high=101.0, day_low=99.0)
+    assert str(day["summary"]).startswith("stop ")
+    assert "risk n/a" not in str(day["summary"])
+
+
+def test_computed_stop_at_entry_still_speaks_stop_ge_entry():
+    """A rounded stop that lands on entry stays the genuine n/a print."""
+    note = risk_reward_note(entry=100.0, atr=0.001)
+    assert note["stop"] is None
+    assert note["summary"] == "risk n/a (stop ≥ entry)"
 
 
 def test_risk_note_has_vol_and_coverage():

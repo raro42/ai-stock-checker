@@ -17,6 +17,7 @@ from stock_checker.listed_funds import (
     keep_stock_breakout_row,
     listed_fund_scan_ad,
 )
+from stock_checker.market_scanner import MarketScanner
 
 
 def test_metals_and_etfs_seeded() -> None:
@@ -1070,3 +1071,45 @@ def test_listed_fund_scan_ad_skips_unreadable_change() -> None:
     }
     assert listed_fund_scan_ad(True) is None
     assert listed_fund_scan_ad([{"symbol": "SPY"}]) is None
+
+
+def test_listed_fund_scan_prices_day_range_not_missing_vol(tmp_path: Path) -> None:
+    """Funds used to stamp stop ≥ entry because get_stock_info has no volatility."""
+    scanner = MarketScanner(data_dir=str(tmp_path))
+
+    def _info(symbol: str) -> dict:
+        return {
+            "name": symbol,
+            "current_price": 100.0,
+            "52_week_high": 101.0,
+            "daily_change_pct": 0.4,
+            "day_high": 101.0,
+            "day_low": 99.0,
+        }
+
+    scanner.stock_fetcher.get_stock_info = _info  # type: ignore[method-assign]
+    rows = scanner.scan_listed_funds()
+    assert len(rows) == len(LISTED_FUND_SEED)
+    for row in rows:
+        note = str(row.get("risk_note") or "")
+        assert note.startswith("stop "), note
+        assert "stop ≥ entry" not in note
+
+
+def test_listed_fund_scan_missing_day_range_stays_risk_na(tmp_path: Path) -> None:
+    scanner = MarketScanner(data_dir=str(tmp_path))
+
+    def _info(symbol: str) -> dict:
+        return {
+            "name": symbol,
+            "current_price": 100.0,
+            "52_week_high": 101.0,
+            "daily_change_pct": 0.4,
+        }
+
+    scanner.stock_fetcher.get_stock_info = _info  # type: ignore[method-assign]
+    rows = scanner.scan_listed_funds()
+    assert rows
+    for row in rows:
+        assert row.get("risk_note") == "risk n/a"
+        assert "stop ≥ entry" not in str(row.get("risk_note"))

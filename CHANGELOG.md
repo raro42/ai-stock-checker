@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Listed funds price Screener ATR from the same Yahoo/Finnhub day range as stock breakouts. The fund scan used to skip that tape, read a `volatility` field `get_stock_info` never returns, and stamp `risk n/a (stop ≥ entry)` on every fund. A missing day range now stays `risk n/a`. `stop ≥ entry` remains only when a computed stop rounds to the entry. Display only; live exits stay TP/SL. Not a buy gate.
 - Desk footer GitHub SHA follows published `origin/main` when overnight autoresearch has an unpublished `exp:` HEAD. Charts briefly stamped a discarded experiment SHA while GitHub still had the product commit. A kept experiment that already matches `origin/main` may still show. Not a buy gate.
 - Ops Config source title, Ideas unique-vs-dup note, Yahoo keep-prior subtitle, and Workspace markdown realized footnote speak the glance ASCII minus (`lead-#2` / `unique%-dup%` / `keep%-rest%` / `unreadable%-readable%`). Lead already printed `ahead wide · +4` and Δ already printed `-66.6pp` while those help lines still stamped unicode `lead−#2` / `unique%−dup%` / `keep%−rest%` / `unreadable%−readable%`. Not a buy gate.
 - Breadth Crypto A/D spark caption speaks the glance ASCII minus (`up - down`). Latest already printed `+0` while the caption still stamped unicode `up − down`. Daily-loss halt reason speaks that same ASCII minus (`≤ -2%`). Glance already printed `-2% of start` while the halt still stamped unicode `≤ −2%`. Not a buy gate.
