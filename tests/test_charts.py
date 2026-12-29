@@ -1786,6 +1786,8 @@ def test_chart_payload_stuck_capital_glance(tmp_path: Path, monkeypatch):
     assert glance["count"] == 1
     assert "EXPE" in glance["line"]
     assert "past min-hold underwater" in glance["line"]
+    # EXPE 92 vs 100 is -8% — at/past live SL, so Book speaks hit.
+    assert "live RR hit" in glance["line"]
 
 
 def test_chart_payload_min_hold_lock_glance(tmp_path: Path, monkeypatch):

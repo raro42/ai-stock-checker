@@ -4876,6 +4876,8 @@ def _stuck_capital_glance_from_data(
                     "unrealized_pct": unreal_pct,
                     "held": _fmt_hold(held_s),
                     "held_seconds": held_s,
+                    "marked": True,
+                    "kind": "crypto" if "-USD" in str(sym) else "stock",
                 }
             )
     return build_stuck_capital_glance(stuck)

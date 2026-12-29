@@ -50,6 +50,7 @@ def test_stuck_capital_glance_one() -> None:
     assert "1 past min-hold underwater · TP/SL live · €-420" in g["line"]
     assert g["line"].count("TP/SL live") == 1
     assert "EXPE €-420 · -3.2%" in g["line"]
+    assert "live RR" not in g["line"]
 
 
 def test_stuck_capital_bit_keeps_tiny_nonzero_pct() -> None:
@@ -90,6 +91,29 @@ def test_stuck_capital_bit_keeps_live_cents() -> None:
     )
     assert "€-222.65" in note
     assert "€-223" not in note
+
+
+def test_stuck_capital_bit_speaks_live_rr_when_marked() -> None:
+    """Top holdings already print live RR; stuck chips cannot hide that band."""
+    marked = {
+        "symbol": "4GLD.DE",
+        "unrealized": -260.77,
+        "unrealized_pct": -3.8554432417926483,
+        "marked": True,
+        "kind": "stock",
+    }
+    assert _stuck_capital_bit(marked) == "4GLD.DE €-260.77 · -3.9% · live RR ok"
+    silent = dict(marked)
+    silent.pop("marked")
+    assert _stuck_capital_bit(silent) == "4GLD.DE €-260.77 · -3.9%"
+    unmarked = dict(marked)
+    unmarked["marked"] = False
+    assert "live RR" not in _stuck_capital_bit(unmarked)
+    g = build_stuck_capital_glance([marked])
+    assert "live RR ok" in g["line"]
+    assert "4GLD.DE" in g["line"]
+    chip = _stuck_capital_list_chip({**marked, "held": "19.3d"})
+    assert chip.endswith(" · live RR ok (19.3d)")
 
 
 def test_stuck_capital_glance_speaks_tpsl_live() -> None:
@@ -210,11 +234,11 @@ def test_stuck_capital_sort_euro_before_pct() -> None:
     assert "6 past min-hold underwater · TP/SL live · €-2,815" in g["line"]
     assert g["defensive_exits_live"] is True
     assert g["line"].count("TP/SL live") == 1
-    # TP/SL live early eats one name-chip slot vs prior FAT+MID fit.
+    # 112-char ceiling keeps FAT and MID; TINY still drops behind ``+N more``.
     assert "FAT €-2,400" in g["line"]
-    assert "MID €-400" not in g["line"]
+    assert "MID €-400" in g["line"]
     assert "TINY" not in g["line"]
-    assert "+5 more" in g["line"]
+    assert "+4 more" in g["line"]
 
 
 def test_stuck_capital_total_eur_refuses_bool_and_sums() -> None:
@@ -365,27 +389,26 @@ def test_stuck_capital_glance_refuses_bool_name_cap() -> None:
     assert "TP/SL live" in g_true["line"]
     assert "€-1,500" in g_true["line"]
     assert "S4 €-500" in g_true["line"]
-    # TP/SL live early: second name chip drops; keep ``+N more`` (was S3/+3).
-    assert "S3 €-400" not in g_true["line"]
+    # 112-char ceiling keeps the second name; S2 still drops behind ``+N more``.
+    assert "S3 €-400" in g_true["line"]
     assert "S2 €-300" not in g_true["line"]
-    assert "+4 more" in g_true["line"]
+    assert "+3 more" in g_true["line"]
     assert "S0" not in g_true["line"]
-    # Without refuse, bit_n=True → rows[:1] alone — still one chip + "+4 more".
+    # Without refuse, bit_n=True → rows[:1] alone — still not a one-chip wipe.
     assert "+5 more" not in g_true["line"]
 
     g_false = build_stuck_capital_glance(stuck, bit_n=False, symbols_n=False)
     assert len(g_false["symbols"]) == STUCK_CAPITAL_GLANCE_SYMBOLS_CAP
     assert "S4 €-500" in g_false["line"]
-    assert "+4 more" in g_false["line"]
+    assert "+3 more" in g_false["line"]
 
     g_short = build_stuck_capital_glance(stuck, bit_n=2, symbols_n=2)
     assert g_short["symbols"] == ["S4", "S3"]
     assert "TP/SL live" in g_short["line"]
     assert "S4 €-500" in g_short["line"]
-    # Ceiling still drops S3 after TP/SL live eats head room.
-    assert "S3 €-400" not in g_short["line"]
+    assert "S3 €-400" in g_short["line"]
     assert "S2" not in g_short["line"]
-    assert "+4 more" in g_short["line"]
+    assert "+3 more" in g_short["line"]
 
 
 def test_stuck_capital_glance_truncates_extra() -> None:
@@ -405,12 +428,12 @@ def test_stuck_capital_glance_truncates_extra() -> None:
     assert "TP/SL live" in g["line"]
     assert "€-1,500" in g["line"]
     assert "S4 €-500" in g["line"]
-    # TP/SL live + book total: keep ``+N more`` over a second name (was S3/+3).
-    assert "S3 €-400" not in g["line"]
+    # 112-char ceiling keeps S3; S2 still drops behind ``+N more``.
+    assert "S3 €-400" in g["line"]
     assert "S2 €-300" not in g["line"]
-    assert "+4 more" in g["line"]
+    assert "+3 more" in g["line"]
     assert "S0" not in g["line"]
-    assert len(g["line"]) <= 96
+    assert len(g["line"]) <= STUCK_CAPITAL_LINE_CHARS
 
 
 def test_stuck_capital_glance_line_cap() -> None:
@@ -579,6 +602,7 @@ def test_scan_log_stuck_uses_that_scan_clock_not_live_eth(tmp_path) -> None:
     assert "BTC-USD" not in (day.get("symbols") or [])
     assert "ETH-USD" not in str(day.get("line") or "")
     assert "past min-hold underwater" in str(day.get("line") or "")
+    assert "live RR" not in str(day.get("line") or "")
 
 
 def test_scan_log_stuck_keeps_live_glance_on_today(tmp_path) -> None:

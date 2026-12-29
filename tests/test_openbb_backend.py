@@ -2215,8 +2215,8 @@ def test_held_screener_chips_speak_book_live_rr(
     assert log.status_code == 200
     assert sxr8_note in log.text
     assert gold_note in log.text
-    assert "live RR thin" not in log.text
-    assert "live RR ok" not in log.text
+    assert sxr8_note + " · live RR" not in log.text
+    assert gold_note + " · live RR" not in log.text
     overview = client.get("/desk").text
     overview_holds = overview.split('id="hold-h"', 1)[1].split("</section>", 1)[0]
     book = client.get("/desk/book").text
@@ -2226,6 +2226,13 @@ def test_held_screener_chips_speak_book_live_rr(
     assert "live RR thin" in book_holds
     assert "live RR ok" in book_holds
     assert "MSFT" not in overview_holds
+    stuck = overview.split('class="marks stuck"', 1)[1].split("</p>", 1)[0]
+    assert "4GLD.DE" in stuck
+    assert "live RR ok" in stuck
+    glance = client.get("/desk/api/charts").json()["stuck_capital_glance"]["line"]
+    assert "4GLD.DE" in glance
+    assert "live RR ok" in glance
+    assert "live RR ok" in log.text
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     bands = {
         str(row.get("symbol")): row.get("live_rr_bit")

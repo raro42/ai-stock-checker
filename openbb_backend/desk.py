@@ -43783,8 +43783,9 @@ STUCK_CAPITAL_GLANCE_BIT_CAP = 3
 STUCK_CAPITAL_GLANCE_SYMBOLS_CAP = 5
 
 # Stuck-capital glance line ceiling — bare ``line[:95]+…`` lied when bool
-# (fee-allowance / fee-burn clip peers).
-STUCK_CAPITAL_LINE_CHARS = 96
+# (fee-allowance / fee-burn clip peers). 112 keeps the first name plus Book
+# live RR so a 96-char clip cannot drop ``4GLD.DE`` to hide that band.
+STUCK_CAPITAL_LINE_CHARS = 112
 
 
 def _coerce_stuck_capital_name_cap(
@@ -44481,6 +44482,9 @@ def _stuck_capital_bit(row: Mapping[str, Any]) -> str:
     round to ``±0.0%`` keeps extra digits so a live ``€-3.21`` ETH lot cannot
     look flat. Euros keep cents so market value ``€6,541.03`` cannot print
     stuck ``€-223``. Exact whole euros stay compact (``€-420``).
+    Live marked rows also speak Book ``live RR thin`` / ``ok`` / ``hit`` so
+    Top holdings cannot print that band beside a silent stuck chip. Scan-log
+    rows omit ``marked`` and stay scan-state.
     """
     sym = str(row.get("symbol") or "").strip()
     eur = _fill_signed(row.get("unrealized"))
@@ -44491,12 +44495,20 @@ def _stuck_capital_bit(row: Mapping[str, Any]) -> str:
     )
 
     if eur is not None and pct is not None:
-        return f"{sym} {format_signed_euro_ascii(eur)} · {format_ascii_signed_pct(pct)}"
-    if eur is not None:
-        return f"{sym} {format_signed_euro_ascii(eur)}"
-    if pct is None:
-        return f"{sym} n/a"
-    return f"{sym} {format_ascii_signed_pct(pct)}"
+        bit = f"{sym} {format_signed_euro_ascii(eur)} · {format_ascii_signed_pct(pct)}"
+    elif eur is not None:
+        bit = f"{sym} {format_signed_euro_ascii(eur)}"
+    elif pct is None:
+        bit = f"{sym} n/a"
+    else:
+        bit = f"{sym} {format_ascii_signed_pct(pct)}"
+    # Explicit marked only — inferred unrealized_pct would stamp live RR on
+    # scan-log archives and older unit rows that never carried the flag.
+    if row.get("marked") is True:
+        rr = held_live_rr_bit(row)
+        if rr:
+            bit = f"{bit} · {rr}"
+    return bit
 
 
 def _stuck_capital_list_chip(row: Mapping[str, Any]) -> str:
@@ -44602,7 +44614,7 @@ def build_stuck_capital_glance(
     symbols = [str(r.get("symbol") or "").strip() for r in rows][:sym_cap]
     bits = [_stuck_capital_bit(r) for r in rows[:bit_cap]]
     # Capital trap ≠ freeze: speak TP/SL live early (right after count) so
-    # 96-char / thin clip keeps it before total € / name chips (equity-hours
+    # 112-char / thin clip keeps it before total € / name chips (equity-hours
     # / min-hold peer).
     head = f"{count} past min-hold underwater · TP/SL live"
     total_bit = _stuck_capital_total_bit(total_eur)
@@ -44610,7 +44622,7 @@ def build_stuck_capital_glance(
         # Book total before name chips — +N more hid fat sleeves past bit_cap.
         head = f"{head} · {total_bit}"
     # Prefer keeping head (count·TP/SL·€) + ``+N more`` over trailing name chips
-    # when the 96-char ceiling bites — bare join+clip used to eat ``+N more``
+    # when the 112-char ceiling bites — bare join+clip used to eat ``+N more``
     # after total € grew the line (portfolio AI count≠€ honesty).
     # ``+N`` counts names not shown (space-dropped bits count as more).
     ceiling = _coerce_stuck_capital_line_chars(
@@ -54609,6 +54621,9 @@ def load_desk_snapshot(
             "unrealized_pct": pct,
             "held": r["held"],
             "held_seconds": held_ok,
+            "marked": True,
+            "kind": r.get("kind")
+            or ("crypto" if "-USD" in str(r.get("symbol") or "") else "stock"),
         }
         # Preformat chip so Overview cannot invent %-only / True→1% mid-strip.
         stuck_row["chip"] = _stuck_capital_list_chip(stuck_row)
