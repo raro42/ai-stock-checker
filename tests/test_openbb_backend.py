@@ -1976,7 +1976,7 @@ def test_overview_scan_pulse_chips_speak_ideas_risk_notes(
     breakout_archived = "stop swing €33.47 (−3.18%) · tgt +20% · R:R 6.3 (ok)"
     crypto_stop = "stop atr €1,471.65 (-6.52%) · research tgt +20% · research R:R 3.1 (ok)"
     breakout_stop = "stop swing €33.47 (-3.18%) · research tgt +20% · research R:R 6.3 (ok)"
-    fund_note = "risk n/a (stop ≥ entry)"
+    fund_note = "risk n/a"
     arch = tmp_path / "archive"
     arch.mkdir(parents=True, exist_ok=True)
     (arch / "opportunities_latest.json").write_text(
@@ -2014,7 +2014,7 @@ def test_overview_scan_pulse_chips_speak_ideas_risk_notes(
                         "pct_from_high": -1.6682113067655115,
                         "daily_change_pct": 0.6968924562069663,
                         "score": 28.4,
-                        "risk_note": fund_note,
+                        "risk_note": "risk n/a (stop ≥ entry)",
                     }
                 ],
                 "recommendations": [],
@@ -2056,7 +2056,8 @@ def test_desk_listed_fund_rec_why_speaks_screener_risk_note(
     monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
     monkeypatch.setenv("DESK_LIVE_MARKS", "0")
     monkeypatch.setattr(backend, "API_KEY", "")
-    note = "risk n/a (stop ≥ entry)"
+    archived = "risk n/a (stop ≥ entry)"
+    note = "risk n/a"
     why = "US equity fund · +0.70% 24h · -1.67% from 52w high"
     arch = tmp_path / "archive"
     arch.mkdir(parents=True, exist_ok=True)
@@ -2074,7 +2075,7 @@ def test_desk_listed_fund_rec_why_speaks_screener_risk_note(
                         "pct_from_high": -1.6682113067655115,
                         "daily_change_pct": 0.6968924562069663,
                         "score": 28.4,
-                        "risk_note": note,
+                        "risk_note": archived,
                     }
                 ],
                 "recommendations": [
@@ -2086,7 +2087,7 @@ def test_desk_listed_fund_rec_why_speaks_screener_risk_note(
                         "price": 742.7,
                         "score": 28.4,
                         "reasoning": why,
-                        "risk_note": note,
+                        "risk_note": archived,
                     }
                 ],
             }
@@ -2434,7 +2435,8 @@ def test_scan_log_listed_fund_fallback_chips_speak_risk_notes(
     monkeypatch.setattr(backend, "DATA_DIR", tmp_path)
     monkeypatch.setenv("DESK_LIVE_MARKS", "0")
     monkeypatch.setattr(backend, "API_KEY", "")
-    note = "risk n/a (stop ≥ entry)"
+    archived = "risk n/a (stop ≥ entry)"
+    note = "risk n/a"
     arch = tmp_path / "archive"
     arch.mkdir(parents=True, exist_ok=True)
     payload = {
@@ -2449,7 +2451,7 @@ def test_scan_log_listed_fund_fallback_chips_speak_risk_notes(
                 "pct_from_high": -1.6682113067655115,
                 "daily_change_pct": 0.6968924562069663,
                 "score": 28.4,
-                "risk_note": note,
+                "risk_note": archived,
             },
             {
                 "symbol": "VWCE.DE",

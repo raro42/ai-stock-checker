@@ -575,19 +575,26 @@ def listed_fund_risk_map(doc: object) -> dict[str, dict[str, object]]:
     rows = doc.get("listed_funds")
     if not isinstance(rows, list):
         return out
+    from stock_checker.atr_risk import heal_listed_fund_missing_range_note
+
     for row in rows:
         if not isinstance(row, Mapping):
             continue
         sym = str(row.get("symbol") or "").strip()
-        note = str(row.get("risk_note") or "").strip()
+        note = heal_listed_fund_missing_range_note(row.get("risk_note"), row).strip()
         if not sym or not note:
             continue
-        out[sym] = {
+        stored = {
             "risk_note": note,
             "risk_rr": row.get("risk_rr"),
             "risk_rr_ok": row.get("risk_rr_ok"),
             "risk_pct": row.get("risk_pct"),
         }
+        if row.get("day_high") is not None:
+            stored["day_high"] = row.get("day_high")
+        if row.get("day_low") is not None:
+            stored["day_low"] = row.get("day_low")
+        out[sym] = stored
     return out
 
 
@@ -599,26 +606,33 @@ def rec_with_listed_fund_risk(
     if not isinstance(row, Mapping):
         return {}
     out = dict(row)
-    if str(out.get("risk_note") or "").strip():
-        return out
     klass = str(out.get("asset_class") or "").strip().casefold()
     strategy = str(out.get("strategy") or "").strip().casefold()
     if klass not in {"etf", "metal", "fund"} and strategy != "fund":
         return out
+    from stock_checker.atr_risk import heal_listed_fund_missing_range_note
+
     sym = str(out.get("symbol") or "").strip()
     stored = risk_by_symbol.get(sym) if risk_by_symbol and sym else None
-    if not isinstance(stored, Mapping):
-        return out
-    note = str(stored.get("risk_note") or "").strip()
-    if not note:
-        return out
-    out["risk_note"] = note
-    if out.get("risk_rr") is None:
-        out["risk_rr"] = stored.get("risk_rr")
-    if out.get("risk_rr_ok") is None:
-        out["risk_rr_ok"] = stored.get("risk_rr_ok")
-    if out.get("risk_pct") is None:
-        out["risk_pct"] = stored.get("risk_pct")
+    if isinstance(stored, Mapping):
+        if out.get("day_high") is None and stored.get("day_high") is not None:
+            out["day_high"] = stored.get("day_high")
+        if out.get("day_low") is None and stored.get("day_low") is not None:
+            out["day_low"] = stored.get("day_low")
+        if not str(out.get("risk_note") or "").strip():
+            note = str(stored.get("risk_note") or "").strip()
+            if note:
+                out["risk_note"] = note
+                if out.get("risk_rr") is None:
+                    out["risk_rr"] = stored.get("risk_rr")
+                if out.get("risk_rr_ok") is None:
+                    out["risk_rr_ok"] = stored.get("risk_rr_ok")
+                if out.get("risk_pct") is None:
+                    out["risk_pct"] = stored.get("risk_pct")
+    if str(out.get("risk_note") or "").strip():
+        out["risk_note"] = heal_listed_fund_missing_range_note(
+            out.get("risk_note"), out
+        )
     return out
 
 
@@ -796,7 +810,13 @@ def heal_listed_fund_rec_reasoning(row: Mapping[str, object] | None) -> str:
     reasoning = str(row.get("reasoning") or "")
     if not _is_listed_fund_rec(row):
         return reasoning
-    note = str(row.get("risk_note") or "").strip()
+    from stock_checker.atr_risk import (
+        heal_listed_fund_missing_range_note,
+        heal_listed_fund_missing_range_text,
+    )
+
+    reasoning = heal_listed_fund_missing_range_text(reasoning, row)
+    note = heal_listed_fund_missing_range_note(row.get("risk_note"), row).strip()
     if not note or risk_note_spoken_in(note, reasoning):
         return reasoning
     if reasoning:
@@ -1362,6 +1382,71 @@ def heal_scan_report_sleeve_table_risk(
             note = notes.get(sym, "")
             if note and not risk_note_spoken_in(note, line):
                 line = f"{line.rstrip()}  {note}"
+        out.append(line)
+    rebuilt = "\n".join(out)
+    if text.endswith("\n"):
+        rebuilt += "\n"
+    return rebuilt
+
+
+def heal_scan_report_listed_fund_missing_range(
+    body: object, scan_doc: object = None
+) -> str:
+    """Rewrite archived fund ``stop ≥ entry`` notes that had no day tape.
+
+    Live listed funds already stay ``risk n/a`` when the day range is
+    missing. Older scan-log reports still stamp ``stop ≥ entry`` from
+    that missing side. A stored day range keeps a computed stop at entry.
+    Display only — disk archives stay as written.
+    """
+    if isinstance(body, bool) or body is None:
+        return ""
+    text = str(body)
+    from stock_checker.atr_risk import heal_listed_fund_missing_range_text
+
+    rows: dict[str, Mapping[str, object]] = {}
+    if isinstance(scan_doc, Mapping):
+        for key in ("listed_funds", "recommendations"):
+            raw_rows = scan_doc.get(key)
+            if not isinstance(raw_rows, list):
+                continue
+            for row in raw_rows:
+                if not isinstance(row, Mapping) or not row.get("symbol"):
+                    continue
+                if key == "recommendations" and not _is_listed_fund_rec(row):
+                    continue
+                sym = str(row.get("symbol")).strip().upper()
+                if sym and sym not in rows:
+                    rows[sym] = row
+    out: list[str] = []
+    section = ""
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if stripped.startswith("TOP RECOMMENDATIONS"):
+            section = "recs"
+            out.append(raw_line)
+            continue
+        if stripped.startswith("LISTED "):
+            section = "funds"
+            out.append(raw_line)
+            continue
+        if stripped.startswith(
+            ("TOP CRYPTO", "STOCK BREAKOUTS", "LISTED ", "End of Report", "SUMMARY")
+        ):
+            section = ""
+        line = raw_line
+        if section and stripped and not stripped.startswith(("Rank", "-", "=", "Symbol")):
+            parts = stripped.split()
+            sym = ""
+            if section == "recs" and len(parts) > 1:
+                klass = parts[2].casefold() if len(parts) > 2 else ""
+                strategy = parts[3].casefold() if len(parts) > 3 else ""
+                if klass in {"etf", "metal", "fund"} or strategy == "fund":
+                    sym = parts[1].upper()
+            elif section == "funds":
+                sym = parts[0].upper()
+            if sym:
+                line = heal_listed_fund_missing_range_text(line, rows.get(sym))
         out.append(line)
     rebuilt = "\n".join(out)
     if text.endswith("\n"):
@@ -2052,6 +2137,15 @@ class MarketScanner:
             row["risk_rr"] = risk.get("rr")
             row["risk_rr_ok"] = risk.get("rr_ok")
             row["risk_pct"] = risk.get("risk_pct")
+            from stock_checker.technical_indicators import _valid_close
+
+            # Display heal needs the tape so a later computed stop ≥ entry
+            # cannot look like the old missing-range lie.
+            if _valid_close(data.get("day_high")) and _valid_close(
+                data.get("day_low")
+            ):
+                row["day_high"] = float(data.get("day_high"))
+                row["day_low"] = float(data.get("day_low"))
             row["reasoning"] = listed_fund_reasoning(
                 theme_label, chg, pct, row["risk_note"]
             )

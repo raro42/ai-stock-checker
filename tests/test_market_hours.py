@@ -408,10 +408,35 @@ def test_honest_scan_report_speaks_listed_fund_risk_from_json():
     )
     recs = live.split("TOP RECOMMENDATIONS", 1)[1].split("LISTED FUNDS", 1)[0]
     assert (
-        "US equity fund · +0.70% 24h · -1.67% from 52w high · " + note
+        "US equity fund · +0.70% 24h · -1.67% from 52w high · risk n/a"
     ) in recs
+    assert note not in recs
     silent = honest_scan_report_body(old)
     assert note not in silent
+    lying = old.replace(
+        "US equity fund · +0.70% 24h · -1.67% from 52w high",
+        "US equity fund · +0.70% 24h · -1.67% from 52w high · " + note,
+    )
+    healed = honest_scan_report_body(
+        lying,
+        scan_doc={
+            "recommendations": [
+                {
+                    "symbol": "SXR8.DE",
+                    "asset_class": "etf",
+                    "strategy": "fund",
+                    "reasoning": (
+                        "US equity fund · +0.70% 24h · -1.67% from 52w high · "
+                        + note
+                    ),
+                    "risk_note": note,
+                }
+            ],
+            "listed_funds": [{"symbol": "SXR8.DE", "risk_note": note}],
+        },
+    )
+    assert "stop ≥ entry" not in healed
+    assert "risk n/a" in healed
 
 
 def test_honest_scan_report_speaks_sleeve_table_risk_from_json():
@@ -461,7 +486,8 @@ def test_honest_scan_report_speaks_sleeve_table_risk_from_json():
     funds = live.split("LISTED FUNDS", 1)[1]
     assert stop in crypto
     assert swing in stocks
-    assert fund in funds
+    assert "risk n/a" in funds
+    assert fund not in funds
     assert "39.4" in stocks
     silent = honest_scan_report_body(old)
     assert stop not in silent.split("TOP CRYPTO", 1)[1]

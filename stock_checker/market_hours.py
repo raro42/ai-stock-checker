@@ -300,6 +300,7 @@ def honest_scan_report_body(
         heal_scan_report_breakout_score,
         heal_scan_report_crypto_atr,
         heal_scan_report_crypto_vol,
+        heal_scan_report_listed_fund_missing_range,
         heal_scan_report_listed_fund_risk,
         heal_scan_report_sleeve_table_risk,
     )
@@ -307,7 +308,8 @@ def honest_scan_report_body(
     scan_doc = ascii_scan_doc_stop_signs(scan_doc)
     text = heal_scan_report_atr_risk_pct(
         heal_atr_stop_thousands(
-            heal_scan_report_listed_fund_risk(
+                heal_scan_report_listed_fund_missing_range(
+                heal_scan_report_listed_fund_risk(
                 heal_scan_report_crypto_atr(
                     heal_scan_report_breakout_score(
                         heal_scan_report_breakout_24h(
@@ -327,6 +329,8 @@ def honest_scan_report_body(
                         scan_doc,
                     ),
                     scan_doc,
+                ),
+                scan_doc,
                 ),
                 scan_doc,
             )

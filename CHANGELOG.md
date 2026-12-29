@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Older scan-log listed-fund rows rewrite archived `risk n/a (stop ≥ entry)` to `risk n/a` when the scan stored no day range. Live funds already stay `risk n/a` when the tape is missing; yesterday's scan-log still claimed a computed stop at entry. A stored day range keeps a genuine stop that rounded to the entry. Display only; live exits stay TP/SL. Not a buy gate.
 - Screener ATR notes speak `research R:R`. Overview already printed `designed RR 1.6` and crypto `RR 1` while chips stamped unlabeled `R:R 22.3 (ok)`, which read like the paper exit ratio. The ratio still uses the research +20% target. Older archives rewrite on display. Display only; live exits stay TP/SL. Not a buy gate.
 - Screener ATR notes speak `research tgt +20%`. Overview already printed `live TP +8% / SL -5%` while chips stamped unlabeled `tgt +20%`, which read like the paper exit. R:R still uses the research target. Older archives rewrite on display. Display only; live exits stay TP/SL. Not a buy gate.
 - Listed funds price Screener ATR from the same Yahoo/Finnhub day range as stock breakouts. The fund scan used to skip that tape, read a `volatility` field `get_stock_info` never returns, and stamp `risk n/a (stop ≥ entry)` on every fund. A missing day range now stays `risk n/a`. `stop ≥ entry` remains only when a computed stop rounds to the entry. Display only; live exits stay TP/SL. Not a buy gate.

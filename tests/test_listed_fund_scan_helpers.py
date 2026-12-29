@@ -1096,6 +1096,8 @@ def test_listed_fund_scan_prices_day_range_not_missing_vol(tmp_path: Path) -> No
         assert "research tgt +20%" in note
         assert "research R:R " in note
         assert "stop ≥ entry" not in note
+        assert row.get("day_high") == 101.0
+        assert row.get("day_low") == 99.0
 
 
 def test_listed_fund_scan_missing_day_range_stays_risk_na(tmp_path: Path) -> None:

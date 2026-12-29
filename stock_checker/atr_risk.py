@@ -45,6 +45,47 @@ def speak_research_atr_target(text: object) -> str:
     return _BARE_ATR_RR.sub(r"research R:R \1", spoken)
 
 
+# Older listed-fund scans skipped the day tape and stamped a missing
+# stop as a computed stop sitting at entry.
+_FUND_MISSING_RANGE_STOP = "risk n/a (stop ≥ entry)"
+
+
+def listed_fund_has_day_range(row: object) -> bool:
+    """True when a listed-fund row stored a readable day high/low."""
+    if not isinstance(row, Mapping):
+        return False
+    return _valid_close(row.get("day_high")) and _valid_close(row.get("day_low"))
+
+
+def heal_listed_fund_missing_range_note(
+    note: object, row: object = None
+) -> str:
+    """Speak ``risk n/a`` when a fund claimed ``stop ≥ entry`` with no day tape.
+
+    Live funds already stay ``risk n/a`` when the day range is missing.
+    Older archives still stamp ``stop ≥ entry`` from that missing side.
+    A stored day range keeps a computed stop that rounded to the entry.
+    Display only — disk archives stay as written.
+    """
+    text = note if isinstance(note, str) else ("" if note is None else str(note))
+    if text.strip() != _FUND_MISSING_RANGE_STOP:
+        return text
+    if listed_fund_has_day_range(row):
+        return _FUND_MISSING_RANGE_STOP
+    return "risk n/a"
+
+
+def heal_listed_fund_missing_range_text(
+    text: object, row: object = None
+) -> str:
+    """Rewrite the missing-range fund lie inside rec why or a scan-log line."""
+    body = text if isinstance(text, str) else ("" if text is None else str(text))
+    spoken = heal_listed_fund_missing_range_note(_FUND_MISSING_RANGE_STOP, row)
+    if spoken == _FUND_MISSING_RANGE_STOP:
+        return body
+    return body.replace(_FUND_MISSING_RANGE_STOP, spoken)
+
+
 def format_atr_stop_euro(amount: float) -> str:
     """Screener stop euro — thousands match scan last / Book ``|px``."""
     return f"€{float(amount):,.2f}"

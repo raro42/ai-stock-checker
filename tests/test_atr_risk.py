@@ -10,6 +10,8 @@ from stock_checker.atr_risk import (
     format_atr_risk_pct,
     heal_atr_risk_pct,
     heal_atr_stop_thousands,
+    heal_listed_fund_missing_range_note,
+    heal_listed_fund_missing_range_text,
     heal_scan_report_atr_risk_pct,
     speak_research_atr_target,
     note_from_day_range,
@@ -186,6 +188,24 @@ def test_speak_research_atr_target_matches_live_tp_glance():
     assert speak_research_atr_target("designed RR 1.6") == "designed RR 1.6"
     assert speak_research_atr_target("risk n/a") == "risk n/a"
     assert speak_research_atr_target(None) == ""
+
+
+def test_heal_listed_fund_missing_range_note_rewrites_archived_lie():
+    """Older fund scans stamped stop ≥ entry when the day tape was missing."""
+    lie = "risk n/a (stop ≥ entry)"
+    assert heal_listed_fund_missing_range_note(lie) == "risk n/a"
+    assert heal_listed_fund_missing_range_note(lie, {"symbol": "SXR8.DE"}) == "risk n/a"
+    kept = {
+        "symbol": "SXR8.DE",
+        "day_high": 751.0,
+        "day_low": 748.0,
+    }
+    assert heal_listed_fund_missing_range_note(lie, kept) == lie
+    assert heal_listed_fund_missing_range_note("risk n/a") == "risk n/a"
+    why = "US equity fund · +0.70% 24h · -1.67% from 52w high · " + lie
+    assert heal_listed_fund_missing_range_text(why).endswith("· risk n/a")
+    assert "stop ≥ entry" not in heal_listed_fund_missing_range_text(why)
+    assert heal_listed_fund_missing_range_text(why, kept) == why
 
 
 def test_heal_scan_report_atr_risk_pct_from_line_last():

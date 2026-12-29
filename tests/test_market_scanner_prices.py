@@ -240,13 +240,25 @@ def test_listed_fund_rec_why_speaks_stored_risk_note():
         "reasoning": "US equity fund · +0.70% 24h · -1.67% from 52w high",
         "risk_note": note,
     }
+    spoken = "risk n/a"
     assert heal_listed_fund_rec_reasoning(archived) == (
-        archived["reasoning"] + " · " + note
+        archived["reasoning"] + " · " + spoken
     )
     assert heal_rec_reasoning(archived) == heal_listed_fund_rec_reasoning(archived)
     already = dict(archived)
     already["reasoning"] = heal_listed_fund_rec_reasoning(archived)
     assert heal_listed_fund_rec_reasoning(already) == already["reasoning"]
+    lying_why = dict(archived)
+    lying_why["reasoning"] = archived["reasoning"] + " · " + note
+    assert heal_listed_fund_rec_reasoning(lying_why) == (
+        archived["reasoning"] + " · " + spoken
+    )
+    computed = dict(archived)
+    computed["day_high"] = 751.0
+    computed["day_low"] = 748.0
+    assert heal_listed_fund_rec_reasoning(computed) == (
+        archived["reasoning"] + " · " + note
+    )
     missing_note = {
         "symbol": "SXR8.DE",
         "asset_class": "etf",
@@ -260,7 +272,7 @@ def test_listed_fund_rec_why_speaks_stored_risk_note():
         missing_note, listed_fund_risk_map(sleeve)
     )
     assert heal_listed_fund_rec_reasoning(joined) == (
-        archived["reasoning"] + " · " + note
+        archived["reasoning"] + " · risk n/a"
     )
     assert heal_listed_fund_rec_reasoning(missing_note) == missing_note["reasoning"]
     crypto = {

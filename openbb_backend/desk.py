@@ -2578,7 +2578,10 @@ def scan_day_listed_funds(json_path: Path) -> dict[str, Any]:
     doc, _meta = load_json_checked(json_path, {})
     if not isinstance(doc, dict):
         return empty
-    from stock_checker.atr_risk import heal_atr_risk_pct
+    from stock_checker.atr_risk import (
+        heal_atr_risk_pct,
+        heal_listed_fund_missing_range_note,
+    )
     from stock_checker.listed_funds import (
         clean_opportunity_sleeves,
         listed_fund_theme_label,
@@ -2608,7 +2611,9 @@ def scan_day_listed_funds(json_path: Path) -> dict[str, Any]:
                     ),
                     "score": _coerce_desk_score(row.get("score")),
                     "risk_note": heal_atr_risk_pct(
-                        row.get("risk_note") or "",
+                        heal_listed_fund_missing_range_note(
+                            row.get("risk_note") or "", row
+                        ),
                         entry=row.get("price"),
                         risk_pct=row.get("risk_pct"),
                     ),
@@ -54795,7 +54800,11 @@ def load_desk_snapshot(
         crypto_raw_all, stock_raw_all, fund_raw_all
     )
     recs = []
-    from stock_checker.atr_risk import heal_atr_risk_pct
+    from stock_checker.atr_risk import (
+        heal_atr_risk_pct,
+        heal_listed_fund_missing_range_note,
+        heal_listed_fund_missing_range_text,
+    )
     from stock_checker.market_scanner import (
         crypto_leader_risk_map,
         crypto_leader_vol_map,
@@ -54834,7 +54843,13 @@ def load_desk_snapshot(
                     risk_pct=rec.get("risk_pct"),
                 ),
                 "risk_note": heal_atr_risk_pct(
-                    rec.get("risk_note") or "",
+                    heal_listed_fund_missing_range_note(
+                        rec.get("risk_note") or "", rec
+                    )
+                    if str(rec.get("strategy") or "").strip().casefold() == "fund"
+                    or str(rec.get("asset_class") or "").strip().casefold()
+                    in {"etf", "metal", "fund"}
+                    else (rec.get("risk_note") or ""),
                     entry=rec.get("price"),
                     risk_pct=rec.get("risk_pct"),
                 ),
@@ -54913,12 +54928,16 @@ def load_desk_snapshot(
                 ),
                 "score": _coerce_desk_score(r.get("score")),
                 "reasoning": heal_atr_risk_pct(
-                    r.get("reasoning") or "",
+                    heal_listed_fund_missing_range_text(
+                        r.get("reasoning") or "", r
+                    ),
                     entry=r.get("price"),
                     risk_pct=r.get("risk_pct"),
                 ),
                 "risk_note": heal_atr_risk_pct(
-                    r.get("risk_note") or "",
+                    heal_listed_fund_missing_range_note(
+                        r.get("risk_note") or "", r
+                    ),
                     entry=r.get("price"),
                     risk_pct=r.get("risk_pct"),
                 ),
