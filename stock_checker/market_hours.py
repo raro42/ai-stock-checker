@@ -286,7 +286,9 @@ def honest_scan_report_body(
     risk speaks the from-high ASCII minus. ATR notes speak
     ``research tgt +20%`` and ``research R:R`` so live ``TP +8%`` /
     ``designed RR 1.6`` cannot sit beside unlabeled ``tgt +20%`` /
-    ``R:R 22.3``. Crypto volatility rewrites
+    ``R:R 22.3``. Notes also speak ``designed RR 1.6`` / crypto
+    ``RR 1`` so glance ``designed RR 1.6`` cannot sit beside
+    ``vs live TP +8% R:R 5.8 (ok)`` from the research stop. Crypto volatility rewrites
     from stored leader JSON so ``3.3%`` cannot sit beside ``+1.84% 24h``.
     """
     if isinstance(body, bool) or body is None:

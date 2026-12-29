@@ -43,6 +43,10 @@ _WIDER_LIVE_SL = re.compile(r" · wider than live SL -\d+(?:\.\d+)?%")
 _LIVE_TP_RR = re.compile(
     r" · vs live TP \+\d+(?:\.\d+)?% R:R \d+(?:\.\d+)? \((?:ok|thin)\)"
 )
+# Glance already prints designed RR 1.6 / crypto RR 1; a research-stop
+# live-TP ratio of 5.8 (ok) looked like that paper exit ratio.
+_DESIGNED_RR_STOCK = re.compile(r" · designed RR \d+(?:\.\d+)?")
+_DESIGNED_RR_CRYPTO = re.compile(r" · RR \d+(?:\.\d+)?")
 _RESEARCH_RR_BIT = re.compile(
     r"research R:R \d+(?:\.\d+)? \((?:ok|thin)\)"
 )
@@ -186,6 +190,53 @@ def speak_live_tp_rr(
         if match:
             return body[: match.start()] + bit + body[match.start() :]
     return f"{body}{bit}"
+
+
+def speak_designed_rr(
+    text: object,
+    *,
+    symbol: object = None,
+    live_tp_pct: object = None,
+    live_sl_pct: object = None,
+) -> str:
+    """Name the paper designed RR beside a research-stop live-TP ratio.
+
+    Overview already prints ``designed RR 1.6`` and crypto ``RR 1`` while
+    chips stamped ``vs live TP +8% R:R 5.8 (ok)`` from the research stop.
+    That live-TP ratio is not the paper exit ratio. Display only — disk
+    archives stay as written.
+    """
+    body = text if isinstance(text, str) else ("" if text is None else str(text))
+    live = _LIVE_TP_RR.search(body)
+    if not body or "stop " not in body or live is None:
+        return body
+    crypto = _crypto_sleeve(symbol, body)
+    if _finite_signed(live_sl_pct) and abs(float(live_sl_pct)) > 0:
+        from stock_checker.crypto_policy import CRYPTO_STOP_LOSS_PCT
+
+        crypto = abs(float(live_sl_pct)) == float(CRYPTO_STOP_LOSS_PCT)
+    elif _finite_signed(live_tp_pct) and abs(float(live_tp_pct)) > 0:
+        from stock_checker.crypto_policy import CRYPTO_TAKE_PROFIT_PCT
+
+        crypto = abs(float(live_tp_pct)) == float(CRYPTO_TAKE_PROFIT_PCT)
+    already = _DESIGNED_RR_CRYPTO if crypto else _DESIGNED_RR_STOCK
+    if already.search(body):
+        return body
+    tp = None
+    sl = None
+    if _finite_signed(live_tp_pct) and float(live_tp_pct) > 0:
+        tp = abs(float(live_tp_pct))
+    if _finite_signed(live_sl_pct) and float(live_sl_pct) > 0:
+        sl = abs(float(live_sl_pct))
+    if tp is None:
+        tp = live_take_profit_pct("ETH-USD" if crypto else symbol, body)
+    if sl is None:
+        sl = live_stop_loss_pct("ETH-USD" if crypto else symbol, body)
+    if sl <= 0:
+        return body
+    rr = tp / sl
+    bit = f" · RR {rr:g}" if crypto else f" · designed RR {rr:g}"
+    return body[: live.end()] + bit + body[live.end() :]
 
 
 # Older listed-fund scans skipped the day tape and stamped a missing
@@ -408,7 +459,10 @@ def heal_atr_risk_pct(
     held = pct if pct is not None else risk_pct
     spoken = speak_research_rr_from_risk(spoken, held)
     return speak_inside_live_stop(
-        speak_live_tp_rr(spoken, symbol=symbol, risk_pct=held),
+        speak_designed_rr(
+            speak_live_tp_rr(spoken, symbol=symbol, risk_pct=held),
+            symbol=symbol,
+        ),
         symbol=symbol,
         risk_pct=held,
     )
@@ -569,10 +623,14 @@ def risk_reward_note(
                 if abs(float(live_sl_pct)) == float(CRYPTO_STOP_LOSS_PCT)
                 else DEFAULT_TAKE_PROFIT_PCT
             )
-        out["summary"] = speak_live_tp_rr(
-            out["summary"],
-            risk_pct=out["risk_pct"],
+        out["summary"] = speak_designed_rr(
+            speak_live_tp_rr(
+                out["summary"],
+                risk_pct=out["risk_pct"],
+                live_tp_pct=tp,
+            ),
             live_tp_pct=tp,
+            live_sl_pct=live_sl_pct,
         )
     if live_sl_pct is not None:
         out["summary"] = speak_inside_live_stop(

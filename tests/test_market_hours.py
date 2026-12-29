@@ -335,7 +335,7 @@ def test_honest_scan_report_speaks_crypto_atr_from_json():
     stop = (
         "stop atr €1,474.99 (-6.52%) · research tgt +20% · "
         "research R:R 3.1 (ok) · vs live TP +10% R:R 1.5 (thin) · "
-        "inside live SL -10%"
+        "RR 1 · inside live SL -10%"
     )
     old = (
         "PAPER SCAN OPPORTUNITY LIST\n"
@@ -450,12 +450,12 @@ def test_honest_scan_report_speaks_sleeve_table_risk_from_json():
     stop = (
         "stop atr €1,474.99 (-6.52%) · research tgt +20% · "
         "research R:R 3.1 (ok) · vs live TP +10% R:R 1.5 (thin) · "
-        "inside live SL -10%"
+        "RR 1 · inside live SL -10%"
     )
     swing = (
         "stop swing €128.73 (-3.38%) · research tgt +20% · "
         "research R:R 5.9 (ok) · vs live TP +8% R:R 2.4 (ok) · "
-        "inside live SL -5%"
+        "designed RR 1.6 · inside live SL -5%"
     )
     fund = "risk n/a (stop ≥ entry)"
     old = (

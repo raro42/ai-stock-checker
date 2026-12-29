@@ -1908,7 +1908,7 @@ def test_desk_crypto_rec_why_speaks_leader_atr_stop(
     stop = (
         "stop atr €1,474.99 (-6.52%) · research tgt +20% · "
         "research R:R 3.1 (ok) · vs live TP +10% R:R 1.5 (thin) · "
-        "inside live SL -10%"
+        "RR 1 · inside live SL -10%"
     )
     arch = tmp_path / "archive"
     arch.mkdir(parents=True, exist_ok=True)
@@ -1981,12 +1981,12 @@ def test_overview_scan_pulse_chips_speak_ideas_risk_notes(
     crypto_stop = (
         "stop atr €1,471.65 (-6.52%) · research tgt +20% · "
         "research R:R 3.1 (ok) · vs live TP +10% R:R 1.5 (thin) · "
-        "inside live SL -10%"
+        "RR 1 · inside live SL -10%"
     )
     breakout_stop = (
         "stop swing €33.47 (-3.18%) · research tgt +20% · "
         "research R:R 6.3 (ok) · vs live TP +8% R:R 2.5 (ok) · "
-        "inside live SL -5%"
+        "designed RR 1.6 · inside live SL -5%"
     )
     fund_note = "risk n/a"
     arch = tmp_path / "archive"

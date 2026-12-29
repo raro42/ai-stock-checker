@@ -15,6 +15,7 @@ from stock_checker.atr_risk import (
     heal_listed_fund_missing_range_text,
     heal_scan_report_atr_risk_pct,
     speak_inside_live_stop,
+    speak_designed_rr,
     speak_live_tp_rr,
     speak_research_atr_target,
     speak_research_rr_from_risk,
@@ -193,6 +194,7 @@ def test_heal_atr_risk_pct_rewrites_archived_one_decimal():
         risk_pct=6.52,
     )
     assert "vs live TP +10% R:R 1.5 (thin)" in crypto
+    assert " · RR 1 · " in crypto
     assert crypto.endswith("inside live SL -10%")
     assert heal_atr_risk_pct(crypto, symbol="ETH-USD", risk_pct=6.52) == crypto
 
@@ -239,9 +241,11 @@ def test_speak_inside_live_stop_names_tight_research_stops():
     )
     assert "vs live TP +8% R:R" in str(generated["summary"])
     assert "inside live SL -5%" in str(generated["summary"])
+    assert "designed RR 1.6" in str(generated["summary"])
     wide = risk_reward_note(entry=100.0, atr=4.0, live_sl_pct=5.0)
     assert "inside live SL" not in str(wide["summary"])
     assert "vs live TP +8% R:R 1.0 (thin)" in str(wide["summary"])
+    assert "designed RR 1.6" in str(wide["summary"])
     assert "wider than live SL -5%" in str(wide["summary"])
 
 
@@ -285,6 +289,42 @@ def test_speak_research_atr_target_matches_live_tp_glance():
     assert speak_research_atr_target(live_tp) == live_tp
     assert speak_research_atr_target("risk n/a") == "risk n/a"
     assert speak_research_atr_target(None) == ""
+
+
+def test_speak_designed_rr_names_paper_ratio_beside_live_tp():
+    """Glance designed RR 1.6 cannot sit beside vs live TP R:R 5.8 (ok)."""
+    stock = (
+        "stop atr €716.62 (-1.37%) · research tgt +20% · "
+        "research R:R 14.6 (ok) · vs live TP +8% R:R 5.8 (ok) · "
+        "inside live SL -5%"
+    )
+    got = speak_designed_rr(stock, symbol="DIS")
+    assert (
+        "vs live TP +8% R:R 5.8 (ok) · designed RR 1.6 · inside live SL -5%"
+        in got
+    )
+    assert speak_designed_rr(got, symbol="DIS") == got
+    crypto = (
+        "stop atr €1,435.44 (-6.99%) · research tgt +20% · "
+        "research R:R 2.9 (ok) · vs live TP +10% R:R 1.4 (thin) · "
+        "inside live SL -10%"
+    )
+    spoken = speak_designed_rr(crypto, symbol="BTC-USD")
+    assert (
+        "vs live TP +10% R:R 1.4 (thin) · RR 1 · inside live SL -10%"
+        in spoken
+    )
+    assert speak_designed_rr(spoken, symbol="BTC-USD") == spoken
+    assert speak_designed_rr("risk n/a") == "risk n/a"
+    assert speak_designed_rr(
+        "stop atr €716.62 (-1.37%) · research tgt +20% · research R:R 14.6 (ok)"
+    ) == (
+        "stop atr €716.62 (-1.37%) · research tgt +20% · research R:R 14.6 (ok)"
+    )
+    generated = risk_reward_note(
+        entry=100.0, atr=2.0, live_sl_pct=10.0, live_tp_pct=10.0
+    )
+    assert " · RR 1" in str(generated["summary"])
 
 
 def test_heal_listed_fund_missing_range_note_rewrites_archived_lie():
