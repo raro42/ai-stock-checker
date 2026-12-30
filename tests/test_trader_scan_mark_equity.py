@@ -126,6 +126,43 @@ def test_scan_equity_summary_hides_live_when_clocks_agree() -> None:
     assert "live €" not in line
 
 
+class _FakeStockFetcher:
+    def get_stock_info(self, symbol):
+        prices = {"SXR8.DE": 760.0, "4GLD.DE": 108.0, "MSFT": 410.0}
+        return {"current_price": prices.get(symbol, 100.0)}
+
+
+def test_trader_positions_table_speaks_book_live_rr(monkeypatch, capsys) -> None:
+    """Summary already printed live RR thin. Positions table cannot stay silent."""
+    monkeypatch.setattr("stock_checker.fetcher.StockFetcher", _FakeStockFetcher)
+    p = Portfolio(
+        initial_cash=10_000.0,
+        commission_rate=0.0,
+        commission_min_eur=0.0,
+        fee_preset="binance_like",
+        enable_risk_management=False,
+    )
+    p.buy("SXR8.DE", price=726.28, quantity=1, timestamp="t1")
+    p.buy("4GLD.DE", price=111.79, quantity=1, timestamp="t2")
+    p.buy("MSFT", price=400.0, quantity=1, timestamp="t3")
+    t = _trader(p)
+    t.position_entry_times = {}
+    t._last_scan_results = {
+        "listed_funds": [
+            {"symbol": "SXR8.DE", "price": 751.32},
+            {"symbol": "4GLD.DE", "price": 107.48},
+        ]
+    }
+    t.display_position_details()
+    out = capsys.readouterr().out
+    assert "Live RR (scan marks): SXR8.DE · live RR thin · 4GLD.DE · live RR ok" in out
+    assert "MSFT · live RR" not in out
+    t._last_scan_results = {}
+    t.display_position_details()
+    quiet = capsys.readouterr().out
+    assert "Live RR" not in quiet
+
+
 def test_trader_summary_speaks_book_live_rr() -> None:
     """/health already printed live RR thin. Trader summary cannot stay silent."""
     p = Portfolio(

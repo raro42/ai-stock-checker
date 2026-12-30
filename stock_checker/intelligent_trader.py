@@ -1397,6 +1397,10 @@ class IntelligentTrader:
         print(f"{'TOTAL POSITIONS VALUE:':<75} €{total_position_value:>12,.2f}")
         print(f"{'CASH:':<75} €{self.portfolio.cash:>12,.2f}")
         print(f"{'PORTFOLIO TOTAL (live marks):':<75} €{live_total:>12,.2f}")
+        # Live RR is Book remaining reward vs scan lasts, not this live tape.
+        live_rr = self._book_live_rr_line()
+        if live_rr:
+            print(f"Live RR (scan marks): {live_rr}")
         print(f"{'='*90}")
 
         # API Reference section
