@@ -4,9 +4,14 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
-from stock_checker.paper_accounts import (
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from stock_checker.paper_accounts import (  # noqa: E402
     _coerce_ledger_money,
     _coerce_race_count,
     build_leaderboard,

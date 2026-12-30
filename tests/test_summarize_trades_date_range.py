@@ -50,3 +50,29 @@ def test_require_ordered_range_partial_ok() -> None:
     _MOD._require_ordered_range(day, None)
     _MOD._require_ordered_range(None, day)
     _MOD._require_ordered_range(None, None)
+
+
+def test_documented_scripts_run_without_pythonpath() -> None:
+    """FRIENDS / MULTI_ACCOUNT run these as scripts; cwd is not on sys.path."""
+    import os
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    env = os.environ.copy()
+    env.pop("PYTHONPATH", None)
+    for script in (
+        "scripts/summarize_trades.py",
+        "scripts/paper_leaderboard.py",
+        "scripts/seed_trader_personalities.py",
+    ):
+        proc = subprocess.run(
+            [sys.executable, script, "--help"],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr
+        assert "ModuleNotFoundError" not in proc.stderr

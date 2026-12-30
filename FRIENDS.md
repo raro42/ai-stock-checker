@@ -56,8 +56,8 @@ Paper desk UI: shared [https://stock.zeitfenster.de/desk](https://stock.zeitfens
 ## 4. Useful commands
 
 ```bash
-# Portfolio / fee summary (host). Also prints Learn leftover after fees, cash idle, and win/loss closes.
-python3 scripts/summarize_trades.py --trades data/trades.jsonl
+# Portfolio / fee summary. Also prints Learn leftover after fees, cash idle, and win/loss closes.
+docker run --rm -v "$PWD/data:/app/data:ro" ai-stock-checker python3 scripts/summarize_trades.py --trades data/trades.jsonl
 # Listed-fund paper-start vs YTD, leftover cash after the 10% sizer, and a 24h idle-cash replay.
 # GitHub #10: stay with that leftover cash. Deployed near 40% is not a target.
 python3 scripts/benchmark_listed_funds.py

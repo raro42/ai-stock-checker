@@ -5,11 +5,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from stock_checker.book_learn import build_book_learn_summary
-from stock_checker.promote_ab import (
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from stock_checker.book_learn import build_book_learn_summary  # noqa: E402
+from stock_checker.promote_ab import (  # noqa: E402
     WINDOW_A_START_UTC,
     load_trades_jsonl,
     summarize_window_trades,

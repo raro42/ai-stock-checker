@@ -42,10 +42,10 @@ python3 scripts/reset_paper_portfolio.py --account anna --capital 100000
 python3 scripts/reset_paper_portfolio.py --account desk --capital 100000
 
 # Summarize one book
-python3 scripts/summarize_trades.py --account anna
+docker run --rm -v "$PWD/data:/app/data:ro" ai-stock-checker python3 scripts/summarize_trades.py --account anna
 
 # Offline leaderboard (cost-basis equity · fees shown)
-python3 scripts/paper_leaderboard.py
+docker run --rm -v "$PWD/data:/app/data:ro" ai-stock-checker python3 scripts/paper_leaderboard.py
 ```
 
 Desk: [local](http://127.0.0.1:7779/desk) · [shared](https://stock.zeitfenster.de/desk) — label reads `paper · account anna` / `paper · legacy root`. Leaderboard equity is **cost-basis** until that book is open on the desk with marks.
@@ -68,14 +68,14 @@ Separate ledgers + **one lead scanner**. Challengers follow the shared archive.
 
 ```bash
 # Seed €100k ledgers + personality trader_config.json
-python3 scripts/seed_trader_personalities.py --data-dir data
+docker run --rm -v "$PWD/data:/app/data" ai-stock-checker python3 scripts/seed_trader_personalities.py --data-dir data
 
 # Lead (already default) + challengers
 docker compose up -d --build intelligent-trader openbb-backend
 docker compose --profile personalities up -d --build trader-momentum trader-defensive
 
 # Race board
-python3 scripts/paper_leaderboard.py
+docker run --rm -v "$PWD/data:/app/data:ro" ai-stock-checker python3 scripts/paper_leaderboard.py
 # Desk: /desk?account=momentum  ·  /desk?account=defensive
 ```
 

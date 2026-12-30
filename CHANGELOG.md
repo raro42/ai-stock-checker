@@ -18,6 +18,10 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 - House amvara3 can tunnel amvara8 ollaya (`scripts/install_laya_tunnel_amvara8.sh`) and opt in to LAYA advisory with `LAYA_MODEL=laya:en`. Compose default stays off. Advisory is fail-open and not a buy gate ([GitHub #7](https://github.com/raro42/ai-stock-checker/issues/7)).
 - amvara2 can use the same amvara8 LAYA/Ollama SSH tunnel. Run the installer on that host; do not open `:11435`. Live paper desk stays amvara3 ([GitHub #7](https://github.com/raro42/ai-stock-checker/issues/7)).
 
+### Fixed
+
+- Documented `scripts/summarize_trades.py`, `paper_leaderboard.py`, and `seed_trader_personalities.py` put the repo root on `sys.path` so `docker run … python3 scripts/summarize_trades.py` cannot crash with `ModuleNotFoundError: stock_checker`. FRIENDS / MULTI_ACCOUNT now use that Docker path. Not a buy gate.
+
 ### Changed
 
 - Recent Paper Trades `/trades_table` speaks Book `live RR thin` / `ok` / `hit` for marked lots. Paper Holdings already printed `live RR thin` for SXR8 while the fills table still listed those names without that band. Fill rows stay ledger history. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
