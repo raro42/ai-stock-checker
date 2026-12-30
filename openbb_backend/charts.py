@@ -5273,4 +5273,11 @@ def load_chart_payload(
     meta, warn = policy_honesty_fold_meta(payload)
     payload["policy_honesty_meta"] = meta
     payload["policy_honesty_warn"] = warn
+    # /desk/api already speaks this Book line. Charts JSON cannot stay silent
+    # beside allocation live_rr_bit or /health live RR thin.
+    from openbb_backend.desk import desk_holdings_live_rr_line
+
+    live_rr = desk_holdings_live_rr_line(allocation_rows)
+    payload["live_rr"] = live_rr
+    payload["live_rr_ready"] = bool(live_rr)
     return payload

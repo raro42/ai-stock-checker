@@ -2644,8 +2644,10 @@ def desk_holdings_live_rr_line(holdings: object) -> str:
     """Speak Book remaining live RR for the desk JSON snapshot.
 
     Holdings chips already print ``live RR thin`` while ``/desk/api`` still
-    returned those lots without a health-style ``live_rr`` line. Unmarked
-    lots stay silent. Display only; not a gate.
+    returned those lots without a health-style ``live_rr`` line. Charts JSON
+    allocation already prints that band per sleeve while ``/desk/api/charts``
+    still omitted the snapshot line. Unmarked lots stay silent. Display only;
+    not a gate.
     """
     if not isinstance(holdings, list):
         return ""

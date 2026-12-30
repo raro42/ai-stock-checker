@@ -1710,6 +1710,8 @@ def paper_desk_charts(request: Request):
 
     Mode A: ``?account=`` selects the ledger for book series; opportunities
     and ``chart_bars`` stay on the shared data root (desk snapshot peer).
+    Speaks Book remaining live RR (``live_rr`` / ``live_rr_ready``) so
+    ``/desk/api`` cannot print ``live RR thin`` beside silent charts JSON.
     """
     return load_chart_payload(DATA_DIR, account=_desk_account_id(request))
 
