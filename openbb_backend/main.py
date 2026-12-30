@@ -1384,14 +1384,21 @@ def paper_desk_api(account: str = Query(default="")):
 
 @app.get("/desk/api/leaderboard")
 def paper_desk_leaderboard():
-    """Offline Mode A leaderboard (cost-basis equity; fees shown)."""
+    """Offline Mode A leaderboard (cost-basis equity; fees shown).
+
+    Speaks Book remaining live RR on each ready row so ``/desk/api`` cannot
+    print ``live RR thin`` beside a silent race board. Missing / damaged /
+    unmarked / cost-only books stay quiet.
+    """
     from stock_checker.paper_accounts import (
         build_leaderboard,
         leaderboard_missing_share,
         shared_desk_pin,
     )
 
-    rows = build_leaderboard(DATA_DIR)
+    from openbb_backend.desk import attach_leaderboard_live_rr
+
+    rows = attach_leaderboard_live_rr(build_leaderboard(DATA_DIR), DATA_DIR)
     return {
         "rows": rows,
         "missing": leaderboard_missing_share(rows),

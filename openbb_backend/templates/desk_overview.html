@@ -8,7 +8,7 @@
 {% if snap.leaderboard and snap.leaderboard|length > 1 %}
 <section class="leaderboard" aria-labelledby="lb-h">
   <h2 id="lb-h">Leaderboard</h2>
-  <p class="leaderboard-note">Cost-basis equity · fees shown · missing/damaged ledger ≠ €0 loser · shared scan is not a fill</p>
+  <p class="leaderboard-note">Cost-basis equity · fees shown · live RR when marked · missing/damaged ledger ≠ €0 loser · shared scan is not a fill</p>
   {% if snap.leaderboard_missing_bit %}
   <p class="leaderboard-note{% if snap.leaderboard_missing_warn %} is-missing{% endif %}"
      title="Named-account missing share — absolute N missing ≠ most of the race board. Display only.">
@@ -50,7 +50,12 @@
         <td>€{{ "{:,.2f}".format(row.cash) }}</td>
         <td>€{{ "{:,.2f}".format(row.fees) }}</td>
         <td>{{ row.open_positions }}</td>
-        <td>{{ row.last_trade_age or "—" }}</td>
+        <td>
+          {{ row.last_trade_age or "—" }}
+          {% if row.live_rr_ready and row.live_rr %}
+          <div class="meta">{{ row.live_rr }}</div>
+          {% endif %}
+        </td>
         {% endif %}
       </tr>
       {% endfor %}

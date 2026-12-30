@@ -124,7 +124,7 @@ not invent buy confidence from a crowd median. Honest write-up:
 
 ## Competing paper books (Mode A)
 
-Friends can keep separate paper ledgers and a leaderboard ([GitHub #4](https://github.com/raro42/ai-stock-checker/issues/4) · [docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md)).
+Friends can keep separate paper ledgers and a leaderboard ([GitHub #4](https://github.com/raro42/ai-stock-checker/issues/4) · [docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md)). Ready marked books speak Book `live RR thin` / `ok` / `hit` on that race board so cost-basis rank cannot hide a thin lot.
 
 ```bash
 docker run --rm -v "$PWD/data:/app/data" -v "$PWD/docs/history:/app/docs/history" ai-stock-checker python3 scripts/reset_paper_portfolio.py --account anna --capital 100000

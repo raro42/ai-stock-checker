@@ -2640,6 +2640,115 @@ def held_live_rr_bands_from_holdings(hold_rows: object) -> dict[str, str]:
     return out
 
 
+def _scan_marks_for_live_rr(scan_root: Path | str) -> dict[str, float]:
+    """Shared scan lasts for Book remaining live RR. Display only."""
+    archive_res = resolve_opportunities_archive(scan_root)
+    opp_path = Path(archive_res["path"])
+    opportunities = _load_json(opp_path, {})
+    from stock_checker.listed_funds import clean_opportunity_sleeves
+
+    cleaned = clean_opportunity_sleeves(opportunities)
+    if isinstance(cleaned, dict):
+        opportunities = cleaned
+    return _prices_from_scan(opportunities if isinstance(opportunities, dict) else {})
+
+
+def ledger_portfolio_live_rr_line(
+    portfolio: object,
+    marks: object,
+) -> str:
+    """Speak Book remaining live RR for one ledger vs shared scan marks.
+
+    ``/health`` already prints that band in market-value order. Unmarked lots
+    stay silent. Display only; not a gate.
+    """
+    from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
+
+    if not isinstance(portfolio, Mapping) or not isinstance(marks, Mapping):
+        return ""
+    holdings = portfolio.get("holdings") or {}
+    avg = portfolio.get("avg_buy_price") or {}
+    if not isinstance(holdings, dict) or not isinstance(avg, dict):
+        return ""
+    marks_upper = {str(sym).upper(): px for sym, px in marks.items()}
+    rows: list[dict[str, Any]] = []
+    for symbol, qty in holdings.items():
+        if not long_only_quantity_ok(qty):
+            continue
+        buy_raw = avg.get(symbol)
+        if not fill_price_ok(buy_raw):
+            continue
+        buy = float(buy_raw)
+        mark = marks.get(str(symbol))
+        if mark is None:
+            mark = marks_upper.get(str(symbol).upper())
+        try:
+            last = float(mark) if mark is not None else 0.0
+        except (TypeError, ValueError):
+            last = 0.0
+        marked = last > 0
+        pct = ((last - buy) / buy) * 100.0 if marked and buy else None
+        bit = held_live_rr_bit(
+            {
+                "symbol": str(symbol),
+                "unrealized_pct": pct,
+                "marked": marked,
+                "kind": "crypto" if "-USD" in str(symbol) else "stock",
+            }
+        )
+        if not bit:
+            continue
+        q = float(qty)
+        rows.append(
+            {
+                "symbol": str(symbol),
+                "market_value": round(q * last, 2),
+                "live_rr_bit": bit,
+            }
+        )
+    if not rows:
+        return ""
+    rows.sort(key=holdings_market_value_sort_key)
+    return desk_holdings_live_rr_line(rows)
+
+
+def attach_leaderboard_live_rr(
+    rows: object,
+    data_dir: Path | str,
+) -> list[dict[str, Any]]:
+    """Speak Book remaining live RR on each Mode A race-board row.
+
+    ``/desk/api`` already prints ``live RR thin`` while ``/desk/api/leaderboard``
+    still ranked that book by cost equity without the band. Scan marks stay
+    on the shared archive. Missing / damaged / unmarked / cost-only books stay
+    quiet. Display only; not a gate.
+    """
+    from stock_checker.paper_accounts import ledger_dir
+
+    if not isinstance(rows, list):
+        return []
+    root = Path(data_dir)
+    marks = _scan_marks_for_live_rr(root)
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        item = dict(row)
+        if item.get("missing"):
+            item["live_rr"] = ""
+            item["live_rr_ready"] = False
+            out.append(item)
+            continue
+        aid = str(item.get("account_id") or "")
+        ledger = ledger_dir(root, aid)
+        portfolio = _load_json(ledger / "portfolio.json", {})
+        line = ledger_portfolio_live_rr_line(portfolio, marks)
+        item["live_rr"] = line
+        item["live_rr_ready"] = bool(line)
+        out.append(item)
+    return out
+
+
 def desk_holdings_live_rr_line(holdings: object) -> str:
     """Speak Book remaining live RR for the desk JSON snapshot.
 
@@ -2714,15 +2823,7 @@ def held_live_rr_bands_for_data_dir(data_dir: Path | str) -> dict[str, str]:
     avg = portfolio.get("avg_buy_price") or {}
     if not isinstance(holdings, dict) or not isinstance(avg, dict):
         return {}
-    archive_res = resolve_opportunities_archive(root)
-    opp_path = Path(archive_res["path"])
-    opportunities = _load_json(opp_path, {})
-    from stock_checker.listed_funds import clean_opportunity_sleeves
-
-    cleaned = clean_opportunity_sleeves(opportunities)
-    if isinstance(cleaned, dict):
-        opportunities = cleaned
-    marks = _prices_from_scan(opportunities if isinstance(opportunities, dict) else {})
+    marks = _scan_marks_for_live_rr(root)
     marks_upper = {str(sym).upper(): px for sym, px in marks.items()}
     rows: list[dict[str, Any]] = []
     for symbol, qty in holdings.items():
@@ -55982,7 +56083,7 @@ def load_desk_snapshot(
         mark_coverage.get("bit_core") or mark_coverage.get("bit") or ""
     )
     mark_note = f"{mark_base} {cov_bit}." if mark_base and cov_bit else mark_base
-    leaderboard_rows = build_leaderboard(root)
+    leaderboard_rows = attach_leaderboard_live_rr(build_leaderboard(root), root)
     leaderboard_missing = leaderboard_missing_share(leaderboard_rows)
     desk_pin = shared_desk_pin(root, viewing=account_id)
     ops_own = ops_shared_ownership(viewing=account_id)

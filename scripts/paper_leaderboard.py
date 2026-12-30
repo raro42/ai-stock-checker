@@ -11,6 +11,7 @@ _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+from openbb_backend.desk import attach_leaderboard_live_rr  # noqa: E402
 from stock_checker.paper_accounts import (  # noqa: E402
     _coerce_ledger_money,
     _coerce_race_count,
@@ -27,11 +28,14 @@ def main() -> None:
     parser.add_argument("--data-dir", default="data", help="Data directory")
     args = parser.parse_args()
     root = Path(args.data_dir)
-    rows = build_leaderboard(root)
+    rows = attach_leaderboard_live_rr(build_leaderboard(root), root)
     if not rows:
         print("No paper books found.")
         return
-    print("Paper leaderboard (cost-basis equity · fees shown · not live marks)")
+    print(
+        "Paper leaderboard (cost-basis equity · fees shown · not live marks"
+        " · live RR when marked)"
+    )
     pin = shared_desk_pin(root)
     pin_bit = str(pin.get("bit") or "")
     if pin_bit:
@@ -63,6 +67,9 @@ def main() -> None:
             f"{pos:>3}  "
             f"{row.get('last_trade_age') or '—'}"
         )
+        live_rr = str(row.get("live_rr") or "").strip()
+        if row.get("live_rr_ready") is True and live_rr:
+            print(f"    {live_rr}")
     share = leaderboard_missing_share(rows)
     bit = str(share.get("bit") or "")
     if bit:

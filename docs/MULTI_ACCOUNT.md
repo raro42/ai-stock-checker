@@ -14,7 +14,7 @@ Goal: friends compete with separate paper portfolios and see how books evolve, w
 | Legacy book (default) | `data/portfolio.json` + `data/trades.jsonl` |
 | Named books | `data/accounts/<id>/portfolio.json` + `trades.jsonl` |
 | Desk switcher | `?account=<id>` on `/desk` (nav preserves query) |
-| Leaderboard | Overview strip + `GET /desk/api/leaderboard` + `scripts/paper_leaderboard.py` |
+| Leaderboard | Overview strip + `GET /desk/api/leaderboard` + `scripts/paper_leaderboard.py`. Ready marked books speak Book `live RR thin` / `ok` / `hit` so `/desk/api` cannot print that band beside a silent race row. Missing / damaged / unmarked / cost-only books stay quiet |
 | Missing ledger | Named `?account=` without `portfolio.json` speaks `missing ledger` on Overview, switcher, leaderboard, and CLI (not a fake €0 reset / race loser) |
 | Damaged ledger | Named book with unreadable / non-object `portfolio.json` speaks `damaged ledger` the same places (xang1234 tolerate-missing + empty-vs-missing; still sorts last / counts as not-ready) |
 | Damaged vs missing mix | Race-board share bit speaks `N damaged` when all unusable books are corrupt, or `N missing · M damaged` when both kinds exist — so unusable% alone does not hide empty-shell vs corrupt |

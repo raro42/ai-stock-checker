@@ -2955,6 +2955,92 @@ def test_desk_charts_page_speaks_snapshot_live_rr(tmp_path: Path, monkeypatch):
     assert "live RR thin" not in cost_page
 
 
+def test_leaderboard_speaks_book_live_rr(tmp_path: Path, monkeypatch):
+    """/desk/api already printed live RR thin. Leaderboard cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {"SXR8.DE": 1, "4GLD.DE": 1, "MSFT": 1},
+                "avg_buy_price": {
+                    "SXR8.DE": 726.28,
+                    "4GLD.DE": 111.79,
+                    "MSFT": 400.0,
+                },
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    anna = data / "accounts" / "anna"
+    anna.mkdir(parents=True)
+    (anna / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 8000,
+                "holdings": {"4GLD.DE": 1},
+                "avg_buy_price": {"4GLD.DE": 111.79},
+                "total_fees_paid": 1.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (anna / "trades.jsonl").write_text("")
+    missing = data / "accounts" / "ben"
+    missing.mkdir(parents=True)
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "listed_funds": [
+                    {"symbol": "SXR8.DE", "price": 751.32, "score": 28.4},
+                    {"symbol": "4GLD.DE", "price": 107.48, "score": 22.1},
+                ],
+                "stock_breakouts": [],
+                "recommendations": [],
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    snap = client.get("/desk/api").json()
+    board = client.get("/desk/api/leaderboard").json()
+    rows = {str(row.get("account_id") or ""): row for row in board["rows"]}
+    assert snap["live_rr"] == "SXR8.DE · live RR thin · 4GLD.DE · live RR ok"
+    assert rows[""]["live_rr_ready"] is True
+    assert rows[""]["live_rr"] == snap["live_rr"]
+    assert "MSFT · live RR" not in rows[""]["live_rr"]
+    assert rows["anna"]["live_rr_ready"] is True
+    assert rows["anna"]["live_rr"] == "4GLD.DE · live RR ok"
+    assert rows["ben"]["missing"] is True
+    assert rows["ben"]["live_rr_ready"] is False
+    assert rows["ben"]["live_rr"] == ""
+    page = client.get("/desk").text
+    assert "SXR8.DE · live RR thin · 4GLD.DE · live RR ok" in page
+    assert "4GLD.DE · live RR ok" in page
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    cost_board = client.get("/desk/api/leaderboard").json()
+    cost_rows = {
+        str(row.get("account_id") or ""): row for row in cost_board["rows"]
+    }
+    assert cost_rows[""]["live_rr_ready"] is False
+    assert cost_rows[""]["live_rr"] == ""
+    assert cost_rows["anna"]["live_rr_ready"] is False
+    assert cost_rows["anna"]["live_rr"] == ""
+
+
 def test_desk_listed_fund_rec_why_speaks_screener_risk_note(
     tmp_path: Path, monkeypatch
 ):
