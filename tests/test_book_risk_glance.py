@@ -12,6 +12,7 @@ from openbb_backend.desk import (
     _coerce_book_risk_line_chars,
     build_book_risk_glance,
     build_scan_log_book_risk_glance,
+    speak_book_risk_strip_live_rr,
 )
 
 NOW = datetime(2026, 12, 21, 15, 0, tzinfo=timezone.utc)
@@ -125,6 +126,47 @@ def test_book_risk_glance_speaks_live_rr_when_marked() -> None:
         ],
     )
     assert "live RR" not in inferred["line"]
+
+
+def test_book_risk_strip_speaks_live_rr_when_marked() -> None:
+    """Overview glance already prints live RR; Book Largest cannot hide it."""
+    risk = {
+        "largest_symbol": "VWCE.DE",
+        "largest_bit": "VWCE.DE €9,395.43 · 9.3%",
+        "note": (
+            "5/5 slots · at_cap · TP/SL live · largest VWCE.DE €9,395.43 · "
+            "9.3% · cash €61,078.71 · 60.7%"
+        ),
+    }
+    marked = [
+        {
+            "symbol": "VWCE.DE",
+            "marked": True,
+            "unrealized_pct": 2.8,
+            "kind": "stock",
+        }
+    ]
+    speak_book_risk_strip_live_rr(risk, marked)
+    assert risk["largest_bit"] == "VWCE.DE €9,395.43 · 9.3% · live RR thin"
+    assert "largest VWCE.DE €9,395.43 · 9.3% · live RR thin" in risk["note"]
+    silent = {
+        "largest_symbol": "VWCE.DE",
+        "largest_bit": "VWCE.DE €9,395.43 · 9.3%",
+        "note": "largest VWCE.DE €9,395.43 · 9.3%",
+    }
+    speak_book_risk_strip_live_rr(silent, [{**marked[0], "marked": False}])
+    assert silent["largest_bit"] == "VWCE.DE €9,395.43 · 9.3%"
+    assert "live RR" not in silent["note"]
+    inferred = {
+        "largest_symbol": "VWCE.DE",
+        "largest_bit": "VWCE.DE €9,395.43 · 9.3%",
+        "note": "largest VWCE.DE €9,395.43 · 9.3%",
+    }
+    speak_book_risk_strip_live_rr(
+        inferred,
+        [{"symbol": "VWCE.DE", "unrealized_pct": 2.8, "kind": "stock"}],
+    )
+    assert "live RR" not in inferred["largest_bit"]
 
 
 def test_book_risk_glance_open_stays_calm_on_exits() -> None:

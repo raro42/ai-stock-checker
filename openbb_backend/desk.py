@@ -10152,6 +10152,34 @@ def _concentration_live_rr_suffix(holdings: object, symbol: str) -> str:
     return ""
 
 
+def speak_book_risk_strip_live_rr(
+    book_risk: dict[str, Any] | None,
+    holdings: object,
+) -> None:
+    """Book Largest / risk note speak the glance live RR band.
+
+    Overview Book risk already prints ``live RR thin`` for VWCE while the
+    Book strip still stamped ``largest VWCE.DE €9,395.43 · 9.3%``. Unmarked
+    lots stay silent. Display only; not a gate.
+    """
+    if not isinstance(book_risk, dict):
+        return
+    suffix = _concentration_live_rr_suffix(
+        holdings, str(book_risk.get("largest_symbol") or "")
+    )
+    if not suffix:
+        return
+    bit = str(book_risk.get("largest_bit") or "").strip()
+    if not bit:
+        return
+    if suffix not in bit:
+        book_risk["largest_bit"] = bit + suffix
+    note = str(book_risk.get("note") or "")
+    needle = f"largest {bit}"
+    if needle in note and suffix not in note:
+        book_risk["note"] = note.replace(needle, f"{needle}{suffix}", 1)
+
+
 def build_concentration_glance(
     book_risk: dict[str, Any] | None,
     *,
@@ -55754,6 +55782,8 @@ def load_desk_snapshot(
     matrix_meta, matrix_warn = book_matrix_fold_meta(book_risk)
     book_risk["matrix_meta"] = matrix_meta
     book_risk["matrix_warn"] = matrix_warn
+    # Overview glance already speaks this band; Book Largest cannot stay silent.
+    speak_book_risk_strip_live_rr(book_risk, rows)
     runtime = _trader_runtime_view(viewing=account_id)
     # tradermonty #700/#655: refuse bool — True→1m invents fake scan freshness.
     scan_interval_sec = _coerce_scan_interval_min_to_sec(
