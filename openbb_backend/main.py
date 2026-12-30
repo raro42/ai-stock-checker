@@ -523,18 +523,12 @@ def _widget_holdings_markdown_line(
     return line
 
 
-def _widget_live_rr_markdown_line(
+def _widget_live_rr_spoken(
     holdings: dict,
     avg: dict,
     marks: dict,
 ) -> str:
-    """Speak Book remaining live RR on the Workspace portfolio summary.
-
-    Paper Holdings already prints ``live RR thin`` for marked lots while
-    ``/portfolio_markdown`` still stamped scan MV without that band.
-    Unmarked lots stay silent. Empty / cost-only books stay quiet.
-    Display only; not a gate.
-    """
+    """Book remaining live RR names for marked lots, market-value order."""
     from openbb_backend.desk import widget_holding_live_rr_bit
 
     rows: list[dict[str, Any]] = []
@@ -567,10 +561,69 @@ def _widget_live_rr_markdown_line(
     if not rows:
         return ""
     rows.sort(key=holdings_market_value_sort_key)
-    spoken = " · ".join(
-        f"{row['symbol']} · {row['live_rr']}" for row in rows
-    )
+    return " · ".join(f"{row['symbol']} · {row['live_rr']}" for row in rows)
+
+
+def _widget_live_rr_markdown_line(
+    holdings: dict,
+    avg: dict,
+    marks: dict,
+) -> str:
+    """Speak Book remaining live RR on the Workspace portfolio summary.
+
+    Paper Holdings already prints ``live RR thin`` for marked lots while
+    ``/portfolio_markdown`` still stamped scan MV without that band.
+    Unmarked lots stay silent. Empty / cost-only books stay quiet.
+    Display only; not a gate.
+    """
+    spoken = _widget_live_rr_spoken(holdings, avg, marks)
+    if not spoken:
+        return ""
     return f"- **Live RR:** {spoken}\n"
+
+
+def _widget_live_rr_line(*, account: object = "") -> str:
+    """Book remaining live RR line for a Workspace ledger.
+
+    Mode A uses the named book. Scan marks stay on the shared archive.
+    Missing or damaged ledgers stay quiet. Display only.
+    """
+    aid = _normalize_widget_account(account)
+    if _widget_unusable_ledger_label(aid):
+        return ""
+    ledger = _widget_ledger_dir(aid)
+    portfolio = _load_json(ledger / "portfolio.json", {})
+    if not isinstance(portfolio, dict):
+        return ""
+    holdings = portfolio.get("holdings") or {}
+    avg = portfolio.get("avg_buy_price") or {}
+    if not isinstance(holdings, dict) or not isinstance(avg, dict):
+        return ""
+    return _widget_live_rr_spoken(holdings, avg, _widget_scan_marks())
+
+
+def _widget_live_rr_sentinel_label(account: object = "") -> str | None:
+    """Fills-table Live RR sentinel. Unmarked / cost-only books stay quiet."""
+    line = _widget_live_rr_line(account=account)
+    if not line:
+        return None
+    return f"Live RR · {line}"
+
+
+def _with_table_live_rr_row(
+    out: List[Dict], *, row_fn, account: object = ""
+) -> List[Dict]:
+    """Speak Book remaining live RR on the fills table.
+
+    Paper Holdings already prints ``live RR thin`` while Recent Paper
+    Trades still listed those names without that band. Fill rows stay
+    ledger history. Honesty sentinels still prepend after this row so
+    they stay first. Display only.
+    """
+    label = _widget_live_rr_sentinel_label(account)
+    if not label:
+        return out
+    return [row_fn(label), *out]
 
 
 def _widget_ledger_file_status(account_id: str) -> str:
@@ -2593,9 +2646,12 @@ def trades_table(
     the lesson markdown already named. Empty books stay quiet.
     Also speak the Overview last-exit line so a calm fills table
     cannot hide the newest closed round. Buy-only books stay quiet.
+    Also speak Book ``live RR thin`` / ``ok`` / ``hit`` for marked lots
+    so Paper Holdings cannot print that band beside a silent fills table.
+    Fill rows stay ledger history. Unmarked / cost-only books stay quiet.
     Fill rows keep the ledger UTC stamp and name ``session_ny`` when
     that stamp is still the prior America/New_York session.
-    Honesty sentinels still sit above last-exit / Learn.
+    Honesty sentinels still sit above last-exit / Learn / Live RR.
     tradermonty short-income + portfolio AI: also prepend
     ``realized · thin · K unreadable · …`` when some sell P&Ls are
     unreadable (markdown Realized / holdings-table peer) so a calm fills
@@ -2638,6 +2694,9 @@ def trades_table(
             }
         )
     out = list(rows)
+    out = _with_table_live_rr_row(
+        out, row_fn=_widget_trades_sentinel_row, account=aid
+    )
     out = _with_table_learn_row(
         out, row_fn=_widget_trades_sentinel_row, account=aid
     )
