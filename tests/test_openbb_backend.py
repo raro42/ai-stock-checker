@@ -2262,6 +2262,11 @@ def test_held_screener_chips_speak_book_live_rr(
                 'id="scan-log-fund-overlap-h"', 1
             )[1].split("</section>", 1)[0]
             assert "live RR" not in log_funds
+        if 'id="scan-log-crypto-h"' in log.text:
+            log_crypto = log.text.split(
+                'id="scan-log-crypto-h"', 1
+            )[1].split("</section>", 1)[0]
+            assert "live RR" not in log_crypto
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     bands = {
         str(row.get("symbol")): row.get("live_rr_bit")

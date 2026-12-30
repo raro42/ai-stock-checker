@@ -4631,14 +4631,30 @@ def _crypto_policy_glance_from_portfolio(
     portfolio: dict[str, Any],
     *,
     ref_eur: object = None,
+    data_dir: Path | str | None = None,
 ) -> dict[str, Any]:
-    """Live crypto slot line from portfolio holdings (display only)."""
+    """Live crypto slot line from portfolio holdings (display only).
+
+    Marked scan lots also speak Book live RR so Charts cannot stamp a silent
+    ``ETH-USD`` while allocation already printed ``live RR thin``.
+    """
     from openbb_backend.desk import build_crypto_policy_glance
 
     # Usable qty·avg only — bare keys invent crypto slot full from bool/gap
     # lots (open-slot / listed-fund / Overview peer).
-    rows = [{"symbol": sym} for sym in _usable_open_symbols(portfolio)]
-    return build_crypto_policy_glance(rows, ref_eur=ref_eur)
+    symbols = _usable_open_symbols(portfolio)
+    holdings_arg: list[Any] = [{"symbol": sym} for sym in symbols]
+    if data_dir is not None:
+        marked = {
+            str(row.get("symbol") or "").strip().upper(): row
+            for row in _chart_concentration_holdings(Path(data_dir), portfolio)
+            if isinstance(row, dict)
+        }
+        holdings_arg = [
+            marked.get(str(sym).strip().upper(), {"symbol": str(sym)})
+            for sym in symbols
+        ]
+    return build_crypto_policy_glance(holdings_arg, ref_eur=ref_eur)
 
 
 def _book_limits_glance_from_config(data_dir: Path) -> dict[str, Any]:
@@ -5196,6 +5212,7 @@ def load_chart_payload(
         "crypto_policy_glance": _crypto_policy_glance_from_portfolio(
             portfolio,
             ref_eur=exit_ref_eur,
+            data_dir=data_dir,
         ),
         "exit_policy_glance": build_exit_policy_glance(ref_eur=exit_ref_eur),
         "earnings_blackout_glance": build_earnings_blackout_glance(),

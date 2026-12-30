@@ -232,7 +232,7 @@ def test_crypto_policy_glance_from_portfolio_refuses_bool_avg() -> None:
 
 def test_clip_crypto_policy_line_refuses_bool_ceiling() -> None:
     """True→1 must not invent line[:True]; False must not wipe via [:False]."""
-    long = "x" * 120
+    long = "x" * (CRYPTO_POLICY_LINE_CHARS + 24)
     assert len(long) > CRYPTO_POLICY_LINE_CHARS
     default = _clip_crypto_policy_line(long)
     assert len(default) == CRYPTO_POLICY_LINE_CHARS
@@ -369,4 +369,96 @@ def test_scan_log_crypto_missing_clock_does_not_invent_live_slot(
     )
     assert "missing" in str(missing_day.get("line") or "")
     assert "ETH-USD" not in str(missing_day.get("line") or "")
+
+
+def test_crypto_policy_glance_speaks_live_rr_when_marked() -> None:
+    """Holdings already print live RR; Crypto cannot hide that band."""
+    marked = [
+        {
+            "symbol": "ETH-USD",
+            "marked": True,
+            "unrealized_pct": 0.2,
+            "kind": "crypto",
+        }
+    ]
+    g = build_crypto_policy_glance(marked, ref_eur=6107.87)
+    assert g["ready"] is True
+    assert "ETH-USD · live RR thin" in g["line"]
+    assert len(g["line"]) <= CRYPTO_POLICY_LINE_CHARS
+    silent = build_crypto_policy_glance([{"symbol": "ETH-USD"}])
+    assert "live RR" not in silent["line"]
+    unmarked = build_crypto_policy_glance(
+        [{**marked[0], "marked": False, "unrealized_pct": None}]
+    )
+    assert "live RR" not in unmarked["line"]
+    inferred = build_crypto_policy_glance(
+        [{"symbol": "ETH-USD", "unrealized_pct": 0.2, "kind": "crypto"}]
+    )
+    assert "live RR" not in inferred["line"]
+
+
+def test_crypto_policy_live_marks_speak_on_desk_and_charts(
+    tmp_path: Path,
+) -> None:
+    """Scan-marked ETH crypto glance must speak Book live RR."""
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "cash": 5000,
+                "initial_cash": 10000,
+                "holdings": {"ETH-USD": 1},
+                "avg_buy_price": {"ETH-USD": 1546.25},
+                "total_fees_paid": 0,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    payload = {
+        "scan_time": "2026-12-30T02:00:00Z",
+        "listed_funds": [],
+        "recommendations": [],
+        "crypto_leaders": [{"symbol": "ETH-USD", "price": 1548.65}],
+        "stock_breakouts": [],
+    }
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(payload), encoding="utf-8"
+    )
+    from openbb_backend.desk import load_desk_snapshot
+
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    g = snap["crypto_policy_glance"]
+    assert g["ready"] is True
+    assert "ETH-USD · live RR thin" in g["line"]
+    from openbb_backend.charts import load_chart_payload
+
+    charts = load_chart_payload(tmp_path)["crypto_policy_glance"]
+    assert "ETH-USD · live RR thin" in charts["line"]
+
+
+def test_scan_log_crypto_older_day_stays_silent_on_live_rr(tmp_path) -> None:
+    """Older scan-log crypto must not inherit today's live RR band."""
+    _write_dec16_crypto_book(tmp_path)
+    live = build_crypto_policy_glance(
+        [
+            {
+                "symbol": "ETH-USD",
+                "marked": True,
+                "unrealized_pct": 0.2,
+                "kind": "crypto",
+            }
+        ]
+    )
+    day = build_scan_log_crypto_policy_glance(
+        tmp_path,
+        "2026-12-16",
+        scan_time="2026-12-16T23:46:39Z",
+        live_glance=live,
+        now=NOW,
+    )
+    assert "ETH-USD · live RR thin" in str(live.get("line") or "")
+    assert "BTC-USD" in str(day.get("line") or "")
+    assert "live RR" not in str(day.get("line") or "")
 

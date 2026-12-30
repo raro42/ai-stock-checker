@@ -31360,9 +31360,10 @@ def build_scan_log_crypto_policy_glance(
     A Friday log viewed later must not inherit today's ``slot full · ETH-USD``
     when that Friday still held ``BTC-USD`` after the same-day buy. Today's
     UTC scan-log keeps the live glance. Older days omit live next-buy euros
-    so today's sizer cannot stamp a reconstructed book. A missing day or
-    clock speaks missing; it does not invent today's slot. Display only;
-    not a gate.
+    so today's sizer cannot stamp a reconstructed book. Older reconstructed
+    lots omit ``marked``, so they stay scan-state and do not inherit today's
+    live RR. A missing day or clock speaks missing; it does not invent
+    today's slot. Display only; not a gate.
     """
     from stock_checker.market_hours import resolve_scan_report_clock
     from stock_checker.paper_accounts import ledger_dir, normalize_account_id
@@ -41388,8 +41389,9 @@ def build_book_limits_glance(
 CRYPTO_POLICY_GLANCE_SYMBOLS_CAP = 3
 
 # Crypto-policy glance line ceiling — bare ``line[:95]+…`` lied when bool
-# (book-limits / rebuy-cooldown clip peers).
-CRYPTO_POLICY_LINE_CHARS = 96
+# (book-limits / rebuy-cooldown clip peers). Live RR on the held name needs
+# 128 so ``ETH-USD · live RR thin`` survives the old 96-char clip.
+CRYPTO_POLICY_LINE_CHARS = 128
 
 
 def _coerce_crypto_policy_name_cap(
@@ -41435,6 +41437,24 @@ def _clip_crypto_policy_line(text: object, n: object = None) -> str:
     return s[: ceiling - 1] + "…"
 
 
+def _crypto_policy_spoken_name(
+    sym: str, rows_by_sym: Mapping[str, Mapping[str, Any]]
+) -> str:
+    """Speak Book live RR after a marked held crypto name.
+
+    Holdings already print ``live RR thin`` for ETH-USD while Crypto still
+    stamped ``ETH-USD``. Unmarked / omitted rows stay silent so scan-log
+    archives cannot inherit today's band.
+    """
+    row = rows_by_sym.get(str(sym).strip().upper())
+    if not isinstance(row, Mapping) or row.get("marked") is not True:
+        return str(sym)
+    bit = held_live_rr_bit(row)
+    if not bit:
+        return str(sym)
+    return f"{sym} · {bit}"
+
+
 def build_crypto_policy_glance(
     holdings: list[Any] | None,
     *,
@@ -41450,10 +41470,14 @@ def build_crypto_policy_glance(
     When ``ref_eur`` is a readable next-buy notional, also speak exit € so bare
     ±10% does not hide payoff/risk depth after stock TP/SL €·% (portfolio AI
     count≠€ / speak-both-sides). Book-full would euros count as that notional.
-    Exit euros keep cents. When the crypto slot is full or over-cap,
+    Exit euros keep cents.     When the crypto slot is full or over-cap,
     also speak ``TP/SL live`` so buy-slot block cannot hide that ±10% exits
     still fire (tradermonty preserve-defensive-when-capping; Conc / posture /
-    Book risk peer). Slot-open stays calm (no cap-speak). Not a new entry gate.
+    Book risk peer). Slot-open stays calm (no cap-speak). Live marked held
+    crypto also speaks Book ``live RR thin`` / ``ok`` / ``hit`` so holdings
+    cannot print that band beside a silent ``ETH-USD``. Unmarked lots stay
+    silent. The glance ceiling is 128 so that band survives. Not a new
+    entry gate.
     """
     from stock_checker.crypto_policy import (
         CRYPTO_STOP_LOSS_PCT,
@@ -41481,13 +41505,17 @@ def build_crypto_policy_glance(
     if holdings is None or not isinstance(holdings, list):
         return empty
     symbols: list[str] = []
+    rows_by_sym: dict[str, Mapping[str, Any]] = {}
     for row in holdings:
         if isinstance(row, dict):
             sym = str(row.get("symbol") or "").strip()
         else:
             sym = str(row or "").strip()
-        if sym:
-            symbols.append(sym)
+        if not sym:
+            continue
+        symbols.append(sym)
+        if isinstance(row, dict):
+            rows_by_sym[sym.upper()] = row
     # tradermonty #700/#655: refuse bool — False→0 invents over-cap / True→1 fake.
     if max_crypto is None or not _finite_signed(max_crypto):
         cap = int(DEFAULT_MAX_CRYPTO_POSITIONS)
@@ -41549,7 +41577,10 @@ def build_crypto_policy_glance(
     rr_bit = f" · RR {designed_rr:g}" if designed_rr is not None else ""
     line = f"{status} · BTC/ETH only · {exits}{rr_bit}"
     if held:
-        line = f"{line} · {', '.join(held)}"
+        spoken = [
+            _crypto_policy_spoken_name(sym, rows_by_sym) for sym in held
+        ]
+        line = f"{line} · {', '.join(spoken)}"
     # FinRobot + tradermonty #700/#655: refuse bool line clip —
     # True→1 invents a one-char strip; False→0 must not wipe
     # (book-limits / rebuy-cooldown peers — truncate was still bare [:95]+…).
