@@ -82,6 +82,51 @@ def test_book_risk_glance_at_cap_speaks_tp_sl_live() -> None:
     assert spoken["line"].count("TP/SL live") == 1
 
 
+def test_book_risk_glance_speaks_live_rr_when_marked() -> None:
+    """Conc already prints live RR; Book risk cannot hide that band."""
+    risk = {
+        "slots": "5/5",
+        "posture": "at_cap",
+        "note": (
+            "5/5 slots · at_cap · TP/SL live · largest VWCE.DE €9,395.43 · "
+            "9.3% · cash €61,078.71 · 60.7% · deployed €39,609.24 · 39.3%"
+        ),
+        "largest_symbol": "VWCE.DE",
+        "largest_bit": "VWCE.DE €9,395.43 · 9.3%",
+        "concentration_warn": False,
+    }
+    marked = [
+        {
+            "symbol": "VWCE.DE",
+            "marked": True,
+            "unrealized_pct": 2.8,
+            "kind": "stock",
+        }
+    ]
+    g = build_book_risk_glance(risk, holdings=marked)
+    assert "largest VWCE.DE €9,395.43 · 9.3% · live RR thin" in g["line"]
+    assert "live RR thin" in g["line"]
+    assert len(g["line"]) <= BOOK_RISK_LINE_CHARS
+    silent = build_book_risk_glance(risk)
+    assert "live RR" not in silent["line"]
+    unmarked = build_book_risk_glance(
+        risk,
+        holdings=[{**marked[0], "marked": False}],
+    )
+    assert "live RR" not in unmarked["line"]
+    inferred = build_book_risk_glance(
+        risk,
+        holdings=[
+            {
+                "symbol": "VWCE.DE",
+                "unrealized_pct": 2.8,
+                "kind": "stock",
+            }
+        ],
+    )
+    assert "live RR" not in inferred["line"]
+
+
 def test_book_risk_glance_open_stays_calm_on_exits() -> None:
     g = build_book_risk_glance(
         {
@@ -249,6 +294,7 @@ def test_scan_log_book_risk_uses_that_scan_book_not_live_open(
     assert "€40,000" not in str(day.get("line") or "")
     # Fixture fills omit cash_remaining — cash stays n/a, never today's wallet.
     assert "cash n/a" in str(day.get("line") or "")
+    assert "live RR" not in str(day.get("line") or "")
 
 
 def test_scan_log_book_risk_uses_that_fill_cash_not_live_wallet(
@@ -292,6 +338,7 @@ def test_scan_log_book_risk_uses_that_fill_cash_not_live_wallet(
     assert "€60,804" in line or "€60,803" in line
     assert "€61,079" not in line
     assert "cash n/a" not in line
+    assert "live RR" not in line
 
 
 def test_scan_log_book_risk_keeps_live_glance_on_today(tmp_path: Path) -> None:

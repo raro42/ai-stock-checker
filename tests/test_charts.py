@@ -722,6 +722,7 @@ def test_chart_book_risk_readable_cash_still_speaks_pct(tmp_path: Path):
 def test_chart_book_risk_uses_scan_mark_not_avg_cost(tmp_path: Path):
     """Charts Book risk / Conc must follow scan MTM, not a quieter cost basis."""
     from openbb_backend.charts import (
+        _book_risk_glance_from_portfolio,
         _book_risk_report_from_portfolio,
         _concentration_glance_from_portfolio,
         _next_buy_glance_from_portfolio,
@@ -752,6 +753,8 @@ def test_chart_book_risk_uses_scan_mark_not_avg_cost(tmp_path: Path):
     assert conc.get("largest_eur") == 1500.0
     # +50% vs avg is already past stock TP +8% → live RR hit.
     assert "live RR hit" in str(conc.get("line") or "")
+    book_risk = _book_risk_glance_from_portfolio(tmp_path, portfolio)
+    assert "live RR hit" in str(book_risk.get("line") or "")
     next_buy = _next_buy_glance_from_portfolio(tmp_path, portfolio)
     # 10% of €10,000 cash; marked equity must not fall back to €11,000 cost.
     assert float(next_buy.get("eur") or 0) == 1000.0

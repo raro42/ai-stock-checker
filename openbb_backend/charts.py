@@ -4258,7 +4258,10 @@ def _book_risk_glance_from_portfolio(data_dir: Path, portfolio: dict[str, Any]) 
     """Slots/posture glance from scan marks (display only; Book has full strip)."""
     from openbb_backend.desk import build_book_risk_glance
 
-    return build_book_risk_glance(_book_risk_report_from_portfolio(data_dir, portfolio))
+    return build_book_risk_glance(
+        _book_risk_report_from_portfolio(data_dir, portfolio),
+        holdings=_chart_concentration_holdings(data_dir, portfolio),
+    )
 
 
 def _mark_coverage_from_data(

@@ -2237,7 +2237,22 @@ def test_held_screener_chips_speak_book_live_rr(
     assert "live RR" in conc
     overview_conc = overview.split("Concentration", 1)[1].split("Listed fund", 1)[0]
     assert "live RR" in overview_conc
-    assert "live RR ok" in log.text
+    overview_risk = overview.split("Book risk", 1)[1].split("Full book", 1)[0]
+    assert "live RR" in overview_risk
+    charts_risk = client.get("/desk/api/charts").json()["book_risk_glance"]["line"]
+    assert "live RR" in charts_risk
+    # Today's UTC scan-log keeps live glance RR. An older day stays scan-state.
+    if datetime.now(timezone.utc).strftime("%Y-%m-%d") == "2026-12-29":
+        assert "live RR ok" in log.text
+    else:
+        log_risk = log.text.split('id="scan-log-book-risk-h"', 1)[1].split(
+            "</section>", 1
+        )[0]
+        log_conc = log.text.split('id="scan-log-conc-h"', 1)[1].split(
+            "</section>", 1
+        )[0]
+        assert "live RR" not in log_risk
+        assert "live RR" not in log_conc
     snap = load_desk_snapshot(tmp_path, live_marks=False)
     bands = {
         str(row.get("symbol")): row.get("live_rr_bit")

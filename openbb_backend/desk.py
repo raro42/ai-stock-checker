@@ -9974,8 +9974,9 @@ def policy_honesty_fold_meta(
 
 
 # Book-risk glance line ceiling — bare ``line[:95]+…`` lied when bool
-# (pretrade notes / Ops precedence clip peers).
-BOOK_RISK_LINE_CHARS = 96
+# (pretrade notes / Ops precedence clip peers). 112 so the largest name
+# can keep Book live RR after Conc already printed that band.
+BOOK_RISK_LINE_CHARS = 112
 
 
 def _coerce_book_risk_line_chars(
@@ -10009,10 +10010,36 @@ def _clip_book_risk_line(text: object, n: object = None) -> str:
     return s[: ceiling - 1] + "…"
 
 
+def _book_risk_line_with_live_rr(
+    line: str,
+    book_risk: Mapping[str, Any],
+    holdings: object,
+) -> str:
+    """Speak Book live RR after the largest-name bit when that lot is marked.
+
+    Conc already prints ``live RR thin`` for VWCE while Book risk still
+    stamped ``largest VWCE.DE €9,395.43 · 9.3%``. Unmarked / omitted
+    holdings stay silent so scan-log archives cannot inherit today's band.
+    """
+    suffix = _concentration_live_rr_suffix(
+        holdings, str(book_risk.get("largest_symbol") or "")
+    )
+    if not suffix or suffix in line:
+        return line
+    bit = str(book_risk.get("largest_bit") or "").strip()
+    if not bit:
+        return line
+    needle = f"largest {bit}"
+    if needle not in line:
+        return line
+    return line.replace(needle, f"{needle}{suffix}", 1)
+
+
 def build_book_risk_glance(
     book_risk: dict[str, Any] | None,
     *,
     line_n: object = None,
+    holdings: object = None,
 ) -> dict[str, Any]:
     """Compact slots/posture line (staskh + portfolio AI; display only).
 
@@ -10021,6 +10048,9 @@ def build_book_risk_glance(
     When adds are capped, the strip speaks ``TP/SL live`` so bare at_cap /
     overweight cannot hide that defensive exits still fire (tradermonty
     preserve-defensive-when-capping; book posture glance peer).
+    Live marked holdings also speak Book ``live RR thin`` / ``ok`` / ``hit``
+    so Conc cannot print that band beside a silent largest-name glance.
+    The glance ceiling is 112 so that band survives. Not a new gate.
     """
     empty = {
         "ready": False,
@@ -10043,6 +10073,7 @@ def build_book_risk_glance(
     # Overview/Screener/Ideas cannot hide exits-still-live (posture peer).
     if posture in {"at_cap", "overweight"} and "TP/SL" not in line:
         line = f"{line} · TP/SL live"
+    line = _book_risk_line_with_live_rr(line, book_risk, holdings)
     # True→1 must not invent a one-char strip via line[:True]
     # (pretrade notes / Ops precedence peers — truncate was still bare [:95]+…).
     line = _clip_book_risk_line(line, line_n)
@@ -55872,7 +55903,7 @@ def load_desk_snapshot(
         "entry_size": entry_size,
         "next_buy_glance": next_buy_glance,
         "book_risk": book_risk,
-        "book_risk_glance": build_book_risk_glance(book_risk),
+        "book_risk_glance": build_book_risk_glance(book_risk, holdings=rows),
         "concentration_glance": concentration_glance,
         "listed_fund_overlap_glance": listed_fund_overlap_glance,
         "soft_allows": soft_allows,
