@@ -4340,8 +4340,13 @@ def _listed_fund_overlap_glance_from_portfolio(
     portfolio: dict[str, Any],
     *,
     concentration_glance: dict[str, Any] | None = None,
+    data_dir: Path | str | None = None,
 ) -> dict[str, Any]:
-    """Same-theme ETF/ETC doubles from open holdings (display only)."""
+    """Same-theme ETF/ETC doubles from open holdings (display only).
+
+    Marked scan lots also speak Book live RR so Charts cannot stamp a silent
+    ``SXR8.DE · SPY`` while allocation already printed ``live RR thin``.
+    """
     from openbb_backend.desk import build_listed_fund_overlap_glance
 
     from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
@@ -4379,8 +4384,19 @@ def _listed_fund_overlap_glance_from_portfolio(
         if conc.get("ready") and conc_tone in {"clear", "warn"}
         else None
     )
+    holdings_arg: list[Any] = list(symbols)
+    if data_dir is not None:
+        marked = {
+            str(row.get("symbol") or "").strip().upper(): row
+            for row in _chart_concentration_holdings(Path(data_dir), portfolio)
+            if isinstance(row, dict)
+        }
+        holdings_arg = [
+            marked.get(str(sym).strip().upper(), {"symbol": str(sym)})
+            for sym in symbols
+        ]
     return build_listed_fund_overlap_glance(
-        symbols, concentration_warn=conc_warn
+        holdings_arg, concentration_warn=conc_warn
     )
 
 
@@ -5098,7 +5114,7 @@ def load_chart_payload(
     # Concentration / next-buy / book-risk: portfolio from ledger, Ops on root.
     concentration_glance = _concentration_glance_from_portfolio(root, portfolio)
     listed_fund_overlap_glance = _listed_fund_overlap_glance_from_portfolio(
-        portfolio, concentration_glance=concentration_glance
+        portfolio, concentration_glance=concentration_glance, data_dir=root
     )
     from openbb_backend.desk import attach_concentration_funds_lean
 

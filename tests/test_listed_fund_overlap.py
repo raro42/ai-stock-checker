@@ -195,6 +195,7 @@ def test_listed_fund_overlap_glance_warn() -> None:
     assert g["share_pct"] == 40
     assert g["share_severity"] == ""
     assert "40%" in g["line"]
+    assert "live RR" not in g["line"]
     # Strip keeps theme + share; vs-other / lead sit in lean fold.
     assert "vs 3 other" not in g["line"]
     assert g["bit_core"] == g["line"]
@@ -315,7 +316,7 @@ def test_coerce_listed_fund_overlap_line_chars_refuses_bool() -> None:
 
 def test_clip_listed_fund_overlap_line_refuses_bool_ceiling() -> None:
     """True→1 must not invent bit_core[:True]; False must not wipe via [:False]."""
-    long = "x" * 120
+    long = "x" * 160
     assert len(long) > LISTED_FUND_OVERLAP_LINE_CHARS
     default = _clip_listed_fund_overlap_line(long)
     assert len(default) == LISTED_FUND_OVERLAP_LINE_CHARS
@@ -452,6 +453,92 @@ def test_listed_fund_overlap_glance_multi_theme() -> None:
     assert g["vs_other_sample_gap"] == ""
 
 
+def test_listed_fund_overlap_glance_speaks_live_rr_when_marked() -> None:
+    """Holdings already print live RR; Funds cannot hide that band."""
+    marked = [
+        {
+            "symbol": "SPY",
+            "marked": True,
+            "unrealized_pct": 1.8,
+            "kind": "stock",
+        },
+        {
+            "symbol": "SXR8.DE",
+            "marked": True,
+            "unrealized_pct": 2.8,
+            "kind": "stock",
+        },
+        {"symbol": "VWCE.DE", "marked": True, "unrealized_pct": 2.8, "kind": "stock"},
+        {"symbol": "4GLD.DE", "marked": True, "unrealized_pct": -3.9, "kind": "stock"},
+        {"symbol": "ETH-USD", "marked": True, "unrealized_pct": -0.4, "kind": "crypto"},
+    ]
+    g = build_listed_fund_overlap_glance(marked)
+    assert g["ready"] is True
+    assert "SXR8.DE · live RR thin" in g["line"]
+    assert "SPY · live RR thin" in g["line"]
+    assert len(g["line"]) <= LISTED_FUND_OVERLAP_LINE_CHARS
+    silent = build_listed_fund_overlap_glance(
+        [{"symbol": "SPY"}, {"symbol": "SXR8.DE"}, {"symbol": "VWCE.DE"}]
+    )
+    assert "live RR" not in silent["line"]
+    unmarked = build_listed_fund_overlap_glance(
+        [{**row, "marked": False} for row in marked]
+    )
+    assert "live RR" not in unmarked["line"]
+    inferred = build_listed_fund_overlap_glance(
+        [
+            {"symbol": "SPY", "unrealized_pct": 1.8, "kind": "stock"},
+            {"symbol": "SXR8.DE", "unrealized_pct": 2.8, "kind": "stock"},
+        ]
+    )
+    assert "live RR" not in inferred["line"]
+
+
+def test_listed_fund_overlap_live_marks_speak_on_desk_and_charts(
+    tmp_path: Path,
+) -> None:
+    """Scan-marked SPY/SXR8 Funds glance must speak Book live RR."""
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "cash": 5000,
+                "initial_cash": 10000,
+                "holdings": {"SPY": 1, "SXR8.DE": 1, "VWCE.DE": 1},
+                "avg_buy_price": {"SPY": 723.6, "SXR8.DE": 726.28, "VWCE.DE": 167.46},
+                "total_fees_paid": 0,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "trades.jsonl").write_text("", encoding="utf-8")
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    payload = {
+        "scan_time": "2026-12-30T02:00:00Z",
+        "listed_funds": [
+            {"symbol": "SPY", "price": 736.27, "theme": "us_equity"},
+            {"symbol": "SXR8.DE", "price": 751.32, "theme": "us_equity"},
+            {"symbol": "VWCE.DE", "price": 172.16, "theme": "world_equity"},
+        ],
+        "recommendations": [],
+        "crypto_leaders": [],
+        "stock_breakouts": [],
+    }
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(payload), encoding="utf-8"
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    g = snap["listed_fund_overlap_glance"]
+    assert g["ready"] is True
+    assert "SPY · live RR thin" in g["line"]
+    assert "SXR8.DE · live RR thin" in g["line"]
+    from openbb_backend.charts import load_chart_payload
+
+    charts = load_chart_payload(tmp_path)["listed_fund_overlap_glance"]
+    assert "SPY · live RR thin" in charts["line"]
+    assert "SXR8.DE · live RR thin" in charts["line"]
+
+
 def test_listed_fund_overlap_in_snapshot(tmp_path) -> None:
     (tmp_path / "portfolio.json").write_text(
         '{"cash": 50000, "initial_cash": 100000, "holdings": '
@@ -465,6 +552,8 @@ def test_listed_fund_overlap_in_snapshot(tmp_path) -> None:
     assert g["ready"] is True
     assert g["theme"] == "gold"
     assert "GLD" in g["line"]
+    # Cost-only snapshot has no scan mark — do not invent live RR.
+    assert "live RR" not in g["line"]
     # Hot theme share + Conc clear (small lots vs cash) → clash under lean.
     assert g["share_severity"] == "hot"
     conc = snap["concentration_glance"]
@@ -494,6 +583,7 @@ def test_listed_fund_overlap_in_chart_payload(tmp_path) -> None:
     assert g["ready"] is True
     assert g["theme"] == "us_equity"
     assert "US equity" in g["line"]
+    assert "live RR" not in g["line"]
     assert g["share_severity"] == "hot"
     conc = payload["concentration_glance"]
     assert conc["warn"] is False
@@ -578,6 +668,7 @@ def test_scan_log_fund_overlap_uses_that_scan_book_not_live(
     assert "SPY" in str(day.get("line") or "")
     assert "SXR8.DE" in str(day.get("line") or "")
     assert "US equity" in str(day.get("line") or "")
+    assert "live RR" not in str(day.get("line") or "")
 
 
 def test_scan_log_fund_overlap_keeps_live_glance_on_today(

@@ -10610,8 +10610,9 @@ _LISTED_FUND_OVERLAP_LEAN_NAME_CAP = 4
 # Theme-overlap glance name ceiling — bare ``syms[:3]`` lied when bool.
 LISTED_FUND_OVERLAP_NAME_CAP = 3
 # Theme-overlap glance line ceiling — bare ``bit_core[:95]+…`` lied when bool
-# (concentration / book-risk clip peers).
-LISTED_FUND_OVERLAP_LINE_CHARS = 96
+# (concentration / book-risk clip peers). 128 so marked overlap names can keep
+# Book live RR after holdings already printed that band.
+LISTED_FUND_OVERLAP_LINE_CHARS = 128
 _LISTED_FUND_OVERLAP_LEAN_STAGE_RES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"^vs \d+ other\b"), "vs other"),
     (re.compile(r"^overlap/other tied\b"), "tied"),
@@ -10695,6 +10696,24 @@ def listed_fund_overlap_lean_meta(lean: str, *, warn: bool = False) -> str:
     )
 
 
+def _listed_fund_overlap_spoken_name(
+    sym: str, rows_by_sym: Mapping[str, Mapping[str, Any]]
+) -> str:
+    """Speak Book live RR after a marked overlap name.
+
+    Holdings already print ``live RR thin`` for SXR8 / SPY while Funds still
+    stamped ``SXR8.DE · SPY · 40%``. Unmarked / omitted rows stay silent so
+    scan-log archives cannot inherit today's band.
+    """
+    row = rows_by_sym.get(str(sym).strip().upper())
+    if not isinstance(row, Mapping) or row.get("marked") is not True:
+        return str(sym)
+    bit = held_live_rr_bit(row)
+    if not bit:
+        return str(sym)
+    return f"{sym} · {bit}"
+
+
 def build_listed_fund_overlap_glance(
     holdings: list[Any] | None,
     *,
@@ -10727,8 +10746,11 @@ def build_listed_fund_overlap_glance(
     on the primary strip; vs-other / ownership / Conc sit under a Funds
     lean fold (MonsterDeveloper Charts bars lean parity); ``lean_meta``
     names spoken stages. Full ``bit`` stays joined for tests. Share
-    keeps one decimal so ``2/3`` cannot print whole ``67%``. Zero /
-    sole-theme stays silent. Not a new entry gate.
+    keeps one decimal so ``2/3`` cannot print whole ``67%``. Live marked
+    overlap names also speak Book ``live RR thin`` / ``ok`` / ``hit`` so
+    holdings cannot print that band beside a silent ``SXR8.DE · SPY``.
+    The glance ceiling is 128 so those bands survive. Zero / sole-theme
+    stays silent. Not a new entry gate.
     """
     from stock_checker.listed_funds import (
         listed_fund_theme_label,
@@ -10768,6 +10790,7 @@ def build_listed_fund_overlap_glance(
         return empty
     symbols: list[str] = []
     seen_book: set[str] = set()
+    rows_by_sym: dict[str, Mapping[str, Any]] = {}
     for row in holdings:
         if isinstance(row, dict):
             sym = str(row.get("symbol") or "").strip()
@@ -10780,6 +10803,8 @@ def build_listed_fund_overlap_glance(
             continue
         seen_book.add(key)
         symbols.append(sym)
+        if isinstance(row, dict):
+            rows_by_sym[key] = row
     overlaps = listed_fund_theme_overlaps(symbols)
     if not overlaps:
         return empty
@@ -10796,7 +10821,9 @@ def build_listed_fund_overlap_glance(
         label = listed_fund_theme_label(theme)
         theme_bits.append(theme)
         all_syms.extend(syms)
-        shown = " · ".join(syms[:sym_cap])
+        shown = " · ".join(
+            _listed_fund_overlap_spoken_name(s, rows_by_sym) for s in syms[:sym_cap]
+        )
         if len(syms) > sym_cap:
             shown = f"{shown} · +{len(syms) - sym_cap}"
         core_bits.append(f"{len(syms)} {label} · {shown}")
