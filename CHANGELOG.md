@@ -26,6 +26,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Desk JSON `/desk/api` speaks Book `live RR thin` / `ok` / `hit` for marked lots. `/health` already printed `live RR thin` for SXR8 while the friends snapshot still listed those lots without that band. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - OpenBB `/opportunities_markdown` speaks Book `live RR thin` / `ok` / `hit` for marked lots as a `Live RR:` header. Paper Portfolio Summary and `/health` already printed `live RR thin` for SXR8 while Latest Opportunities still hid that band when a held name dropped off today's recs. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - OpenBB `/health` speaks Book `live RR thin` / `ok` / `hit` for marked lots. Paper Holdings and `/portfolio_markdown` already printed `live RR thin` for SXR8 while Workspace liveness still returned `ok: true` without that band. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - Recent Paper Trades `/trades_table` speaks Book `live RR thin` / `ok` / `hit` for marked lots. Paper Holdings already printed `live RR thin` for SXR8 while the fills table still listed those names without that band. Fill rows stay ledger history. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.

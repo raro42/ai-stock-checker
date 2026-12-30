@@ -146,6 +146,7 @@ check "/opportunities_markdown" "Last exit:"
 check "/portfolio_markdown" "Live RR:"
 check "/opportunities_markdown" "Live RR:"
 check "/health" "live_rr"
+check "/desk/api" "live_rr"
 check "/portfolio_table" "Learn ·"
 check "/portfolio_table" "Last exit ·"
 check "/trades_table" "Learn ·"
@@ -166,10 +167,10 @@ check "/desk/static/desk.js" "ops-config"
 # JSON field presence
 api_json="$(mktemp)"
 if curl -sf --max-time 20 "${BASE}/desk/api" -o "$api_json" \
-  && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert "scan_breadth" in d and "holdings" in d' "$api_json"; then
+  && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert "scan_breadth" in d and "holdings" in d and "live_rr" in d and "live_rr_ready" in d' "$api_json"; then
   echo "OK   /desk/api fields"
 else
-  echo "FAIL /desk/api missing scan_breadth or holdings"
+  echo "FAIL /desk/api missing scan_breadth, holdings, or live_rr"
   fail=1
 fi
 rm -f "$api_json"

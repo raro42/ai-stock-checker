@@ -1368,7 +1368,11 @@ def root(request: Request):
 
 @app.get("/desk/api")
 def paper_desk_api(account: str = Query(default="")):
-    """Same desk snapshot as JSON for scripts / friends tooling."""
+    """Same desk snapshot as JSON for scripts / friends tooling.
+
+    Speaks Book remaining live RR (``live_rr`` / ``live_rr_ready``) so
+    ``/health`` cannot print ``live RR thin`` beside a silent desk snapshot.
+    """
     from stock_checker.paper_accounts import AccountIdError, normalize_account_id
 
     try:

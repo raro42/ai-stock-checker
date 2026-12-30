@@ -2640,6 +2640,26 @@ def held_live_rr_bands_from_holdings(hold_rows: object) -> dict[str, str]:
     return out
 
 
+def desk_holdings_live_rr_line(holdings: object) -> str:
+    """Speak Book remaining live RR for the desk JSON snapshot.
+
+    Holdings chips already print ``live RR thin`` while ``/desk/api`` still
+    returned those lots without a health-style ``live_rr`` line. Unmarked
+    lots stay silent. Display only; not a gate.
+    """
+    if not isinstance(holdings, list):
+        return ""
+    bits: list[str] = []
+    for row in holdings:
+        if not isinstance(row, Mapping):
+            continue
+        bit = str(row.get("live_rr_bit") or "").strip()
+        sym = str(row.get("symbol") or "").strip()
+        if bit and sym:
+            bits.append(f"{sym} · {bit}")
+    return " · ".join(bits)
+
+
 def held_live_rr_bit(row: object) -> str:
     """Speak Book remaining live RR on a marked holding chip.
 
@@ -55910,6 +55930,7 @@ def load_desk_snapshot(
     book_risk["matrix_warn"] = matrix_warn
     # Overview glance already speaks this band; Book Largest / Leader cannot stay silent.
     speak_book_risk_strip_live_rr(book_risk, rows)
+    live_rr = desk_holdings_live_rr_line(rows)
     runtime = _trader_runtime_view(viewing=account_id)
     # tradermonty #700/#655: refuse bool — True→1m invents fake scan freshness.
     scan_interval_sec = _coerce_scan_interval_min_to_sec(
@@ -56051,6 +56072,8 @@ def load_desk_snapshot(
             len(rows), holdings_skipped
         ),
         "holdings": rows,
+        "live_rr": live_rr,
+        "live_rr_ready": bool(live_rr),
         "stuck_underwater": stuck,
         "stuck_note": build_stuck_capital_note(stuck),
         "pretrade_level": pretrade_level,
