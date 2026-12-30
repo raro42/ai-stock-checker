@@ -1522,6 +1522,26 @@
     );
   }
 
+  function renderLiveRrGlance(payload) {
+    // Charts JSON already speaks snapshot live_rr. The Charts page cannot
+    // stay silent beside /desk/api/charts live RR thin. Unmarked stays quiet.
+    var el = document.getElementById("charts-live-rr");
+    if (!el) return;
+    var line =
+      payload &&
+      payload.live_rr_ready &&
+      typeof payload.live_rr === "string"
+        ? payload.live_rr.trim()
+        : "";
+    if (!line) {
+      el.hidden = true;
+      el.textContent = "";
+      return;
+    }
+    el.hidden = false;
+    el.textContent = "Live RR · " + line;
+  }
+
   function renderScanCoverage(payload) {
     var lineText =
       payload && typeof payload.scan_report_coverage === "string"
@@ -4708,6 +4728,7 @@
   function renderChartsPage(payload) {
     root.innerHTML = "";
     glanceMount = null;
+    renderLiveRrGlance(payload);
     renderScanFreshness(payload);
     renderScanCoverage(payload);
     renderScreenerCountsGlance(payload);

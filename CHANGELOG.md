@@ -26,6 +26,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Charts page `/desk/charts` speaks Book `live RR thin` / `ok` / `hit` for marked lots. `/desk/api/charts` already printed `live RR thin` for SXR8 while the Charts HTML still loaded without that snapshot band. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - Charts JSON `/desk/api/charts` speaks Book `live RR thin` / `ok` / `hit` for marked lots. `/desk/api` already printed `live RR thin` for SXR8 while charts JSON still listed those sleeves without that snapshot band. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - Desk JSON `/desk/api` speaks Book `live RR thin` / `ok` / `hit` for marked lots. `/health` already printed `live RR thin` for SXR8 while the friends snapshot still listed those lots without that band. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - OpenBB `/opportunities_markdown` speaks Book `live RR thin` / `ok` / `hit` for marked lots as a `Live RR:` header. Paper Portfolio Summary and `/health` already printed `live RR thin` for SXR8 while Latest Opportunities still hid that band when a held name dropped off today's recs. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
