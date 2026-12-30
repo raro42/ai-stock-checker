@@ -2,8 +2,8 @@
 # Live HTTP smoke for the paper desk. Exit 0 only if every route returns 200
 # and key payloads include expected fields. Run after desk/backend changes.
 # FinRobot / portfolio AI / xang1234: HTTP 200 on /health alone cannot hide
-# ledger damage, thin trades/holdings, last-known LLM, Debate unavailable, or
-# thin realized that healthcheck/watchdog/Connections already speak via
+# ledger damage, thin trades/holdings, last-known LLM, Debate unavailable,
+# thin realized, or Book live RR thin that healthcheck/watchdog/Connections already speak via
 # openbb_health_honesty (watch quiet + xang1234 #909 history-gap ≠ no-change).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

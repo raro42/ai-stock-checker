@@ -18,7 +18,7 @@ if command -v docker >/dev/null 2>&1; then
 fi
 
 # FinRobot / portfolio AI / xang1234: calm compose-up + loop pids alone cannot hide
-# /health ledger·LLM·Debate·realized·thin shards that healthcheck/watchdog/smoke/
+# /health ledger·LLM·Debate·realized·thin shards·live RR thin that healthcheck/watchdog/smoke/
 # morning already speak via openbb_health_honesty (keep-alive peer; speak-only).
 _obb_base="${OPENBB_BACKEND_URL:-http://127.0.0.1:7779}"
 _health_body="$(mktemp)"

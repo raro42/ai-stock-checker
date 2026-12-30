@@ -4,8 +4,8 @@ Covers ledger FAIL, thin trades/holdings (+ skipped vs usable lean +
 share Δ / lean vs Δ / Δ lead / Δ lead size) / shards, LLM, Debate
 (+ unavailable lean / share Δ / lean vs Δ / Δ lead / Δ lead size),
 realized (+ unreadable lean / share Δ / lean vs Δ / Δ lead / Δ lead
-size). Used by healthcheck, watchdog, Connections, desk smoke,
-morning briefing, overnight keep-alive.
+size), Book live RR thin. Used by healthcheck, watchdog, Connections,
+desk smoke, morning briefing, overnight keep-alive.
 """
 
 from __future__ import annotations
@@ -979,3 +979,66 @@ def test_non_dict_body_warns() -> None:
     assert format_openbb_health_honesty(None) == [
         ("WARN", "openbb /health body unreadable")
     ]
+
+
+def test_live_rr_thin_warns() -> None:
+    """/health already named live RR thin. Host honesty cannot print quiet."""
+    lines = format_openbb_health_honesty(
+        {
+            "ok": True,
+            "ledger_status": "ok",
+            "trades_status": "ok",
+            "holdings_status": "ok",
+            "live_rr_ready": True,
+            "live_rr": "SXR8.DE · live RR thin · 4GLD.DE · live RR ok",
+        }
+    )
+    assert lines == [
+        ("WARN", "openbb SXR8.DE · live RR thin · 4GLD.DE · live RR ok")
+    ]
+
+
+def test_live_rr_ok_or_unmarked_stays_quiet() -> None:
+    assert (
+        format_openbb_health_honesty(
+            {
+                "ledger_status": "ok",
+                "live_rr_ready": True,
+                "live_rr": "4GLD.DE · live RR ok · ETH-USD · live RR hit",
+            }
+        )
+        == []
+    )
+    assert (
+        format_openbb_health_honesty(
+            {
+                "ledger_status": "ok",
+                "live_rr_ready": False,
+                "live_rr": "",
+            }
+        )
+        == []
+    )
+
+
+def test_bool_live_rr_ready_refused() -> None:
+    assert (
+        format_openbb_health_honesty(
+            {
+                "ledger_status": "ok",
+                "live_rr_ready": 1,
+                "live_rr": "SXR8.DE · live RR thin",
+            }
+        )
+        == []
+    )
+    assert (
+        format_openbb_health_honesty(
+            {
+                "ledger_status": "ok",
+                "live_rr_ready": True,
+                "live_rr": True,
+            }
+        )
+        == []
+    )

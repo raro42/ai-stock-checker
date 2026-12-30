@@ -8,11 +8,12 @@ death, Debate unavailable ownership (+ lean / share Δ / lean vs Δ /
 Δ lead / Δ lead size when the clipped glance line hid them — shared
 ``debate_honesty_cascade_parts`` / ``append_debate_honesty_cascade`` also
 feed the desk Debate fold and OpenBB ``Debate:`` widgets),
-or thin realized closes (+ lean / share Δ / lean vs Δ / Δ lead / Δ lead
+thin realized closes (+ lean / share Δ / lean vs Δ / Δ lead / Δ lead
 size when the glance line hid them — shared
 ``append_realized_honesty_cascade`` also feeds OpenBB realized table
-sentinels) that ``/health`` already names (FinRobot / portfolio AI /
-xang1234 claim honesty).
+sentinels), or Book ``live RR thin`` that ``/health`` already names
+(FinRobot / portfolio AI / xang1234 claim honesty). All-ok / hit /
+unmarked / cost-only books stay quiet.
 
 Used by ``scripts/healthcheck.sh``, ``scripts/watchdog.sh``,
 ``scripts/openbb_connection_check.sh``, ``scripts/smoke_desk_http.sh``,
@@ -644,9 +645,10 @@ def format_openbb_health_honesty(
     """Return ``(WARN|FAIL, message)`` lines from an OpenBB ``/health`` body.
 
     FAIL only for unusable ledger shells. Thin trades/holdings / realized /
-    dead LLM / Debate unavailable stay WARN so overnight ``HEALTH OK``
-    still means the stack is up — while friends see the honesty ``/health``
-    already stamped. Refuse bool invent on counts.
+    dead LLM / Debate unavailable / Book live RR thin stay WARN so overnight
+    ``HEALTH OK`` still means the stack is up — while friends see the honesty
+    ``/health`` already stamped. All-ok / hit live RR stays quiet. Refuse
+    bool invent on counts and ``live_rr_ready``.
     """
     if not isinstance(h, dict):
         return [("WARN", "openbb /health body unreadable")]
@@ -757,7 +759,29 @@ def format_openbb_health_honesty(
         # (OpenBB realized table peer via append_realized_honesty_cascade).
         out.append(("WARN", append_realized_honesty_cascade(bit, h)))
 
+    live_rr_warn = _live_rr_thin_warn(h)
+    if live_rr_warn:
+        out.append(("WARN", live_rr_warn))
+
     return out
+
+
+def _live_rr_thin_warn(h: dict[str, Any]) -> str:
+    """WARN the Book live RR line when ``/health`` already named a thin lot.
+
+    Host scripts used to print ``quiet`` while ``/health`` already stamped
+    ``live RR thin``. All-ok / hit / unmarked / cost-only stay quiet. Bool
+    ``live_rr_ready`` invent is refused. Display/ops only; not a gate.
+    """
+    if h.get("live_rr_ready") is not True:
+        return ""
+    raw = h.get("live_rr")
+    if not isinstance(raw, str):
+        return ""
+    bit = raw.strip()
+    if not bit or "live RR thin" not in bit:
+        return ""
+    return _clip(f"openbb {bit}", n=240)
 
 
 def main(argv: list[str] | None = None) -> int:

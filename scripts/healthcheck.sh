@@ -36,7 +36,7 @@ fi
 
 # FinRobot / portfolio AI / xang1234: HTTP 200 alone cannot hide /health
 # honesty (ledger damage, thin trades/holdings, last-known LLM, Debate
-# unavailable, thin realized).
+# unavailable, thin realized, Book live RR thin).
 _health_json="$(curl -sf --max-time 3 http://127.0.0.1:7779/health 2>/dev/null || true)"
 if [[ -n "${_health_json}" ]]; then
   ok "openbb HTTP :7779/health"

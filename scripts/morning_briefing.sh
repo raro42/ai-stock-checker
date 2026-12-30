@@ -51,7 +51,7 @@ mkdir -p "$ROOT/docs/history"
   fi
   echo
   # FinRobot / portfolio AI / xang1234: calm HTTP alone cannot hide /health
-  # ledger·LLM·Debate·realized·thin shards that healthcheck/watchdog/smoke
+  # ledger·LLM·Debate·realized·thin shards·live RR thin that healthcheck/watchdog/smoke
   # already speak via openbb_health_honesty (peer; morning review surface).
   echo "## OpenBB /health honesty"
   echo

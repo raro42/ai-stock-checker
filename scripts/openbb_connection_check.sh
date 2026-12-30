@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Verify OpenBB custom backend is reachable for Connections UI.
 # FinRobot / portfolio AI / xang1234: HTTP 200 on /health alone cannot hide
-# ledger damage, thin trades/holdings, last-known LLM, Debate unavailable, or
-# thin realized that healthcheck/watchdog already speak via openbb_health_honesty.
+# ledger damage, thin trades/holdings, last-known LLM, Debate unavailable,
+# thin realized, or Book live RR thin that healthcheck/watchdog already speak via openbb_health_honesty.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"

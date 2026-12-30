@@ -26,6 +26,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Host `/health` honesty WARNs Book `live RR thin` when `/health` already named that band. Morning briefing, healthcheck, watchdog, Connections, desk smoke, and keep-alive used to print `quiet` beside a thin lot. All-ok / hit / unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - Charts page `/desk/charts` speaks Book `live RR thin` / `ok` / `hit` for marked lots. `/desk/api/charts` already printed `live RR thin` for SXR8 while the Charts HTML still loaded without that snapshot band. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - Charts JSON `/desk/api/charts` speaks Book `live RR thin` / `ok` / `hit` for marked lots. `/desk/api` already printed `live RR thin` for SXR8 while charts JSON still listed those sleeves without that snapshot band. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - Desk JSON `/desk/api` speaks Book `live RR thin` / `ok` / `hit` for marked lots. `/health` already printed `live RR thin` for SXR8 while the friends snapshot still listed those lots without that band. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.

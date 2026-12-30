@@ -82,7 +82,7 @@ docker run --rm --network host --add-host=host.docker.internal:host-gateway --en
 # + share Δ / lean vs Δ / Δ lead / Δ lead size), thin-shards (+ lean /
 # share Δ / lean vs Δ / Δ lead), thin realized (+ lean / share Δ / lean vs Δ / Δ lead / Δ lead size),
 # Debate unavailable (+ lean / share Δ / lean vs Δ / Δ lead / Δ lead size),
-# last-known LLM, damaged
+# last-known LLM, Book live RR thin, damaged
 # ledger — HTTP 200 alone is not enough)
 ./scripts/healthcheck.sh
 ./scripts/openbb_connection_check.sh
