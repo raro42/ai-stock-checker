@@ -2712,6 +2712,20 @@ def ledger_portfolio_live_rr_line(
     return desk_holdings_live_rr_line(rows)
 
 
+def ledger_file_live_rr_line(
+    portfolio: object,
+    scan_root: Path | str,
+) -> str:
+    """Speak Book remaining live RR for one ledger vs the shared scan archive.
+
+    ``/health`` and ``paper_leaderboard.py`` already print that band.
+    Unmarked / cost-only books stay quiet. Display only; not a gate.
+    """
+    return ledger_portfolio_live_rr_line(
+        portfolio, _scan_marks_for_live_rr(scan_root)
+    )
+
+
 def attach_leaderboard_live_rr(
     rows: object,
     data_dir: Path | str,

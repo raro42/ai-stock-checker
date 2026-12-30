@@ -41,7 +41,7 @@ Goal: friends compete with separate paper portfolios and see how books evolve, w
 docker run --rm -v "$PWD/data:/app/data" -v "$PWD/docs/history:/app/docs/history" ai-stock-checker python3 scripts/reset_paper_portfolio.py --account anna --capital 100000
 docker run --rm -v "$PWD/data:/app/data" -v "$PWD/docs/history:/app/docs/history" ai-stock-checker python3 scripts/reset_paper_portfolio.py --account desk --capital 100000
 
-# Summarize one book
+# Summarize one book (Learn leftover + Book live RR when lots are marked)
 docker run --rm -v "$PWD/data:/app/data:ro" ai-stock-checker python3 scripts/summarize_trades.py --account anna
 
 # Offline leaderboard (cost-basis equity · fees shown)

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Summarize paper-trading fees vs realized P&L from trades.jsonl."""
+"""Summarize paper-trading fees vs realized P&L from trades.jsonl.
+
+Also prints Learn leftover and Book remaining live RR when lots are marked.
+"""
 
 from __future__ import annotations
 
@@ -151,7 +154,9 @@ def main() -> None:
     equity = None
     initial = None
     cash = None
+    live_rr = ""
     portfolio_path = path.parent / "portfolio.json"
+    raw = None
     if portfolio_path.exists():
         try:
             raw = json.loads(portfolio_path.read_text(encoding="utf-8"))
@@ -182,6 +187,11 @@ def main() -> None:
                             break
             else:
                 cash = None
+            from openbb_backend.desk import ledger_file_live_rr_line
+
+            # Live RR is current remaining reward, not a --since window.
+            # Scan marks stay on the shared data-dir archive.
+            live_rr = ledger_file_live_rr_line(raw, args.data_dir)
     learn = build_book_learn_summary(
         trades, equity=equity, initial=initial, cash=cash
     )
@@ -189,6 +199,8 @@ def main() -> None:
         print("  Learn (full ledger, not a gate)")
         print(f"    {learn['line']}")
         print(f"    {learn['lessons']}")
+    if live_rr:
+        print(f"  Live RR: {live_rr}")
 
 
 if __name__ == "__main__":
