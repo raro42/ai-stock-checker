@@ -169,6 +169,46 @@ def test_book_risk_strip_speaks_live_rr_when_marked() -> None:
     assert "live RR" not in inferred["largest_bit"]
 
 
+def test_book_leader_strip_speaks_live_rr_when_marked() -> None:
+    """Largest already prints live RR; Book Leader cannot hide that band."""
+    marked = [
+        {
+            "symbol": "VWCE.DE",
+            "marked": True,
+            "unrealized_pct": 2.8,
+            "kind": "stock",
+        }
+    ]
+    risk = {
+        "largest_symbol": "VWCE.DE",
+        "largest_bit": "VWCE.DE €9,395.43 · 9.3%",
+        "note": "largest VWCE.DE €9,395.43 · 9.3%",
+        "leader_symbol": "VWCE.DE",
+        "leader_mark_label": "+2.8%×1",
+    }
+    speak_book_risk_strip_live_rr(risk, marked)
+    assert risk["leader_live_rr_bit"] == "live RR thin"
+    silent = {
+        "largest_symbol": "VWCE.DE",
+        "largest_bit": "VWCE.DE €9,395.43 · 9.3%",
+        "note": "largest VWCE.DE €9,395.43 · 9.3%",
+        "leader_symbol": "VWCE.DE",
+    }
+    speak_book_risk_strip_live_rr(silent, [{**marked[0], "marked": False}])
+    assert silent.get("leader_live_rr_bit") == ""
+    inferred = {
+        "largest_symbol": "VWCE.DE",
+        "largest_bit": "VWCE.DE €9,395.43 · 9.3%",
+        "note": "largest VWCE.DE €9,395.43 · 9.3%",
+        "leader_symbol": "VWCE.DE",
+    }
+    speak_book_risk_strip_live_rr(
+        inferred,
+        [{"symbol": "VWCE.DE", "unrealized_pct": 2.8, "kind": "stock"}],
+    )
+    assert inferred.get("leader_live_rr_bit") == ""
+
+
 def test_book_risk_glance_open_stays_calm_on_exits() -> None:
     g = build_book_risk_glance(
         {

@@ -90,7 +90,7 @@
       <span class="v" title="Cost-weighted since-buy mark % for the largest cost lot vs the rest — ×N marked names in rest; Group Matrix + portfolio AI concentration cluster; missing mark ≠ 0; not a gate">
         {% if snap.book_risk.leader_marks_ready %}
         {% if snap.book_risk.leader_mark_label %}
-        {% if snap.book_risk.leader_symbol %}{{ snap.book_risk.leader_symbol }} {% endif %}{{ snap.book_risk.leader_mark_label }}
+        {% if snap.book_risk.leader_symbol %}{{ snap.book_risk.leader_symbol }} {% endif %}{{ snap.book_risk.leader_mark_label }}{% if snap.book_risk.leader_live_rr_bit %} · {{ snap.book_risk.leader_live_rr_bit }}{% endif %}
         {% endif %}
         {% if snap.book_risk.leader_mark_label and snap.book_risk.leader_rest_label %} · {% endif %}
         {% if snap.book_risk.leader_rest_label %}rest {{ snap.book_risk.leader_rest_label }}{% endif %}

@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Book Leader speaks Book `live RR thin` / `ok` / `hit` for the marked cost-leader lot. Largest already printed `live RR thin` for VWCE while Leader still stamped `VWCE.DE +2.8%×1` without that band. Unmarked lots stay silent. Display only; live exits stay TP/SL. Not a buy gate.
 - Crypto policy glances speak Book `live RR thin` / `ok` / `hit` for marked held crypto. Holdings already printed `live RR thin` for ETH while Crypto still stamped `ETH-USD` without that band. The glance ceiling is 128 so that band survives. Unmarked lots stay silent. Older scan-log days stay scan-state. Display only; live exits stay TP/SL. Not a buy gate.
 - Listed-fund overlap glances speak Book `live RR thin` / `ok` / `hit` for marked overlap names. Holdings already printed `live RR thin` for SXR8 / SPY while Funds still stamped `2 US equity · SXR8.DE · SPY · 40%` without that band. The glance ceiling is 128 so those bands survive. Unmarked lots stay silent. Older scan-log days stay scan-state. Display only; live exits stay TP/SL. Not a buy gate.
 - Book Largest and the risk note speak Book `live RR thin` / `ok` / `hit` for the largest name. Overview Book risk already printed `live RR thin` for VWCE while the Book strip still stamped `largest VWCE.DE €9,395.43 · 9.3%` without that band. Unmarked lots stay silent. Display only; live exits stay TP/SL. Not a buy gate.

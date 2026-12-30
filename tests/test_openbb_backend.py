@@ -2245,6 +2245,8 @@ def test_held_screener_chips_speak_book_live_rr(
     assert "live RR" in book_risk_note
     book_largest = book.split(">Largest<", 1)[1].split("</li>", 1)[0]
     assert "live RR" in book_largest
+    book_leader = book.split(">Leader<", 1)[1].split("</li>", 1)[0]
+    assert "live RR" in book_leader
     # Today's UTC scan-log keeps live glance RR. An older day stays scan-state.
     if datetime.now(timezone.utc).strftime("%Y-%m-%d") == "2026-12-29":
         assert "live RR ok" in log.text
