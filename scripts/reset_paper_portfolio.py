@@ -6,9 +6,22 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from stock_checker.paper_accounts import (  # noqa: E402
+    DEFAULT_STARTING_CAPITAL,
+    AccountIdError,
+    ensure_account_ledger,
+    ledger_dir,
+    normalize_account_id,
+)
 
 
 def _summarize_trades(trades_path: Path) -> Dict:
@@ -118,14 +131,6 @@ def write_history_markdown(
 
 
 def main() -> None:
-    from stock_checker.paper_accounts import (
-        DEFAULT_STARTING_CAPITAL,
-        AccountIdError,
-        ensure_account_ledger,
-        ledger_dir,
-        normalize_account_id,
-    )
-
     parser = argparse.ArgumentParser(description="Reset paper trading data directory")
     parser.add_argument("--data-dir", default="data", help="Data directory (default: data)")
     parser.add_argument(

@@ -15,10 +15,15 @@ for s in ${KEEP}; do
   keep_args+=(--keep "$s")
 done
 
-python3 "$ROOT/scripts/reset_paper_portfolio.py" --capital "$CAPITAL" "${keep_args[@]}"
+docker run --rm \
+  -v "$ROOT/data:/app/data" \
+  -v "$ROOT/docs/history:/app/docs/history" \
+  ai-stock-checker \
+  python3 scripts/reset_paper_portfolio.py --capital "$CAPITAL" "${keep_args[@]}"
 
 echo "Starting intelligent-trader..."
 docker compose up -d intelligent-trader
 
 echo "Done. Portfolio:"
-python3 -c 'import json;print(json.dumps(json.load(open("data/portfolio.json")),indent=2))'
+docker run --rm -v "$ROOT/data:/app/data:ro" ai-stock-checker \
+  python3 -c 'import json;print(json.dumps(json.load(open("data/portfolio.json")),indent=2))'

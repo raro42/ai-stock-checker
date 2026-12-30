@@ -65,6 +65,7 @@ def test_documented_scripts_run_without_pythonpath() -> None:
         "scripts/summarize_trades.py",
         "scripts/paper_leaderboard.py",
         "scripts/seed_trader_personalities.py",
+        "scripts/reset_paper_portfolio.py",
     ):
         proc = subprocess.run(
             [sys.executable, script, "--help"],

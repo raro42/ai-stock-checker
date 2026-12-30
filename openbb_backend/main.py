@@ -2428,7 +2428,7 @@ def portfolio_markdown(
             book_bit = f"account {aid} · {unusable}"
             hint = (
                 f"Named Mode A book is unusable — not a €0 reset. Create/reset with\n"
-                f"> `python3 scripts/reset_paper_portfolio.py --account {aid}` "
+                f"> `docker run --rm -v \"$PWD/data:/app/data\" -v \"$PWD/docs/history:/app/docs/history\" ai-stock-checker python3 scripts/reset_paper_portfolio.py --account {aid}` "
                 f"(or fix corrupt\n"
                 f"> `data/accounts/{aid}/portfolio.json`). Desk Overview speaks "
                 f"the same status."
@@ -2437,7 +2437,7 @@ def portfolio_markdown(
             book_bit = f"legacy · {unusable}"
             hint = (
                 "Legacy root book is unusable — not a €0 reset. Create/reset with\n"
-                "> `python3 scripts/reset_paper_portfolio.py` (or fix corrupt\n"
+                "> `docker run --rm -v \"$PWD/data:/app/data\" -v \"$PWD/docs/history:/app/docs/history\" ai-stock-checker python3 scripts/reset_paper_portfolio.py` (or fix corrupt\n"
                 "> `data/portfolio.json`). Desk pin speaks the same status."
             )
         ai_line = str(_widget_ai_health(DATA_DIR).get("ai") or "").strip()

@@ -38,8 +38,8 @@ Goal: friends compete with separate paper portfolios and see how books evolve, w
 
 ```bash
 # Create / reset a named book (€100k default)
-python3 scripts/reset_paper_portfolio.py --account anna --capital 100000
-python3 scripts/reset_paper_portfolio.py --account desk --capital 100000
+docker run --rm -v "$PWD/data:/app/data" -v "$PWD/docs/history:/app/docs/history" ai-stock-checker python3 scripts/reset_paper_portfolio.py --account anna --capital 100000
+docker run --rm -v "$PWD/data:/app/data" -v "$PWD/docs/history:/app/docs/history" ai-stock-checker python3 scripts/reset_paper_portfolio.py --account desk --capital 100000
 
 # Summarize one book
 docker run --rm -v "$PWD/data:/app/data:ro" ai-stock-checker python3 scripts/summarize_trades.py --account anna

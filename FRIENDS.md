@@ -14,7 +14,7 @@ Default with no query is the **legacy root** book (`data/portfolio.json`) — th
 
 Header `named desk unset · open is legacy` means only the optional signed `accounts/desk/`
 ledger has not been reset yet. It is **not** an error and **not** a login prompt. Ops can
-create it with `python3 scripts/reset_paper_portfolio.py --account desk --capital 100000`
+create it with `docker run --rm -v "$PWD/data:/app/data" -v "$PWD/docs/history:/app/docs/history" ai-stock-checker python3 scripts/reset_paper_portfolio.py --account desk --capital 100000`
 when the group wants that race id ([docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md)).
 
 Self-host below if you want your own book on your machine.
@@ -60,10 +60,10 @@ Paper desk UI: shared [https://stock.zeitfenster.de/desk](https://stock.zeitfens
 docker run --rm -v "$PWD/data:/app/data:ro" ai-stock-checker python3 scripts/summarize_trades.py --trades data/trades.jsonl
 # Listed-fund paper-start vs YTD, leftover cash after the 10% sizer, and a 24h idle-cash replay.
 # GitHub #10: stay with that leftover cash. Deployed near 40% is not a target.
-python3 scripts/benchmark_listed_funds.py
+docker run --rm --network host -v "$PWD/data:/app/data:ro" ai-stock-checker python3 scripts/benchmark_listed_funds.py
 
 # Fresh start (€10k) — use when startup warns about fee burn
-python3 scripts/reset_paper_portfolio.py --capital 10000
+docker run --rm -v "$PWD/data:/app/data" -v "$PWD/docs/history:/app/docs/history" ai-stock-checker python3 scripts/reset_paper_portfolio.py --capital 10000
 
 # Strategy vs buy-and-hold (offline; do not trust until it beats SPY)
 ./scripts/run_benchmark_buy_hold.sh
@@ -96,7 +96,7 @@ docker run --rm --network host --add-host=host.docker.internal:host-gateway --en
 On startup you may see `High fee burn: …`. That means the old paper book churned too hard.
 
 1. Stop: `docker compose stop intelligent-trader`
-2. Reset: `python3 scripts/reset_paper_portfolio.py --capital 10000`
+2. Reset: `docker run --rm -v "$PWD/data:/app/data" -v "$PWD/docs/history:/app/docs/history" ai-stock-checker python3 scripts/reset_paper_portfolio.py --capital 10000`
 3. Start again: `docker compose up -d intelligent-trader`
 4. Keep the **24h min hold** — do not “fix” fees by trading faster.
 
@@ -126,10 +126,10 @@ not invent buy confidence from a crowd median. Honest write-up:
 Friends can keep separate paper ledgers and a leaderboard ([GitHub #4](https://github.com/raro42/ai-stock-checker/issues/4) · [docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md)).
 
 ```bash
-python3 scripts/reset_paper_portfolio.py --account anna --capital 100000
+docker run --rm -v "$PWD/data:/app/data" -v "$PWD/docs/history:/app/docs/history" ai-stock-checker python3 scripts/reset_paper_portfolio.py --account anna --capital 100000
 # Shared named desk (signoff) — create when ops wants the race id:
-python3 scripts/reset_paper_portfolio.py --account desk --capital 100000
-python3 scripts/paper_leaderboard.py
+docker run --rm -v "$PWD/data:/app/data" -v "$PWD/docs/history:/app/docs/history" ai-stock-checker python3 scripts/reset_paper_portfolio.py --account desk --capital 100000
+docker run --rm -v "$PWD/data:/app/data:ro" ai-stock-checker python3 scripts/paper_leaderboard.py
 ```
 
 Desk: `?account=anna` (or `desk`) · Overview shows the board. Header speaks `named desk unset` (and `· open is legacy|<id>` on desk pages) until `accounts/desk/` has a portfolio — not a login error; when desk is ready but you are on legacy/`anna`, it speaks `desk ready · viewing legacy|anna` so the pin does not imply the open book is the signed desk; if the open named **or legacy** book itself is missing/damaged, the pin adds `· missing` / `· damaged` (and warns) so `viewing anna` / `viewing legacy` is not a calm ready-looking open ledger; if signed desk warns but the open book is usable, it adds `· ok` so unset/damaged does not look like the open book is broken too; when that open-ledger bit spoke, it also speaks `desk vs open clash|align` so pin↔open agreement is not hidden. Scan archives stay shared; only portfolio/trades are per account. Default with no query is still the legacy `data/portfolio.json` book. Autopaper Mode B (one trader per account) is optional later.
