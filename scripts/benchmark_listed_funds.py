@@ -2,8 +2,9 @@
 """Print fee-aware listed-fund buy-hold vs a paper start (GitHub #9).
 
 Also prints leftover cash after five 10%-of-remaining-cash fills,
-whether held listed funds have 30% room for that idle cash, and a
-24h-hold fee-aware replay that parks idle cash into held listed funds.
+whether held listed funds have 30% room for that idle cash, Book
+remaining live RR when lots are marked, and a 24h-hold fee-aware
+replay that parks idle cash into held listed funds.
 
 Network: Yahoo daily closes. Offline pytest does not call this.
 Does not change the live buy path.
@@ -31,6 +32,14 @@ from stock_checker.fund_benchmark import (  # noqa: E402
 from stock_checker.promote_ab import load_trades_jsonl  # noqa: E402
 
 DEFAULT_SYMBOLS = ("VWCE.DE", "SXR8.DE", "SPY", "4GLD.DE")
+
+
+def _shared_scan_root(portfolio: Path) -> Path:
+    """Shared scan archive sits on the data root, not a named ledger."""
+    ledger = portfolio.resolve().parent
+    if ledger.parent.name == "accounts":
+        return ledger.parent.parent
+    return ledger
 
 
 def _finite_closes(symbol: str, start: str, end: str) -> list[tuple[str, float]]:
@@ -134,6 +143,12 @@ def main() -> int:
                         "  Same-price park pays fees and does not reprint past "
                         "fund gains. Not a live buy rule."
                     )
+            from openbb_backend.desk import ledger_file_live_rr_line
+
+            # Live RR is current remaining reward vs scan lasts, not cost marks.
+            live_rr = ledger_file_live_rr_line(raw, _shared_scan_root(port_path))
+            if live_rr:
+                print(f"Live RR: {live_rr}")
 
     print(
         "Fee-aware listed-fund buy-hold "

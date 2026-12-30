@@ -165,3 +165,86 @@ def test_replay_open_slot_does_not_park_idle_cash() -> None:
     assert row is not None
     assert row["add_n"] == 0
     assert abs(row["delta"]) < 1e-6
+
+
+def test_listed_fund_benchmark_speaks_book_live_rr(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    """Summarize already printed live RR thin. Listed-fund park cannot stay silent."""
+    import json
+    import sys
+    from importlib.util import module_from_spec, spec_from_file_location
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    script = root / "scripts" / "benchmark_listed_funds.py"
+    spec = spec_from_file_location("benchmark_listed_funds_under_test", script)
+    assert spec and spec.loader
+    mod = module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "accounts" / "anna").mkdir(parents=True)
+    book = {
+        "initial_cash": 10000,
+        "cash": 5000,
+        "holdings": {"SXR8.DE": 1, "4GLD.DE": 1, "MSFT": 1},
+        "avg_buy_price": {"SXR8.DE": 726.28, "4GLD.DE": 111.79, "MSFT": 400.0},
+        "total_fees_paid": 2.0,
+        "commission_rate": 0.0025,
+        "last_updated": "2026-12-30T00:00:00",
+    }
+    (data / "portfolio.json").write_text(json.dumps(book), encoding="utf-8")
+    (data / "accounts" / "anna" / "portfolio.json").write_text(
+        json.dumps(
+            {
+                **book,
+                "holdings": {"4GLD.DE": 1},
+                "avg_buy_price": {"4GLD.DE": 111.79},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (data / "trades.jsonl").write_text("", encoding="utf-8")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "listed_funds": [
+                    {"symbol": "SXR8.DE", "price": 751.32, "score": 28.4},
+                    {"symbol": "4GLD.DE", "price": 107.48, "score": 22.1},
+                ],
+                "stock_breakouts": [],
+                "recommendations": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(mod, "_finite_closes", lambda *a, **k: [])
+
+    def _run(portfolio: Path) -> str:
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "benchmark_listed_funds.py",
+                "--portfolio",
+                str(portfolio),
+                "--trades",
+                str(data / "trades.jsonl"),
+            ],
+        )
+        assert mod.main() == 0
+        return capsys.readouterr().out
+
+    marked = _run(data / "portfolio.json")
+    assert "Live RR: SXR8.DE · live RR thin · 4GLD.DE · live RR ok" in marked
+    assert "MSFT · live RR" not in marked
+    named = _run(data / "accounts" / "anna" / "portfolio.json")
+    assert "Live RR: 4GLD.DE · live RR ok" in named
+    assert "SXR8.DE · live RR" not in named
+    (data / "archive" / "opportunities_latest.json").write_text("{}", encoding="utf-8")
+    cost = _run(data / "portfolio.json")
+    assert "Live RR:" not in cost
+    assert "live RR thin" not in cost
