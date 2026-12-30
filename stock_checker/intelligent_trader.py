@@ -15,7 +15,7 @@ import time
 import traceback
 from datetime import datetime, timezone
 from .market_scanner import MarketScanner
-from .portfolio import Portfolio
+from .portfolio import Portfolio, fill_price_ok
 from .persistence import DataPersistence
 from .symbol_filters import is_tradeable_symbol
 from .earnings_guard import is_in_earnings_blackout
@@ -595,6 +595,38 @@ class IntelligentTrader:
         if not marked_any:
             return cost, cost, False
         return float(self.portfolio.get_total_value(prices)), cost, True
+
+    def _book_live_rr_line(self) -> str:
+        """Book remaining live RR vs scan lasts. Unmarked lots stay quiet."""
+        from .risk_halts import book_live_rr_line
+
+        prices = self._scan_mark_prices()
+        rows: List[Dict] = []
+        for symbol in self.portfolio.usable_open_symbols():
+            buy = self.portfolio.avg_buy_price.get(symbol)
+            qty = self.portfolio.holdings.get(symbol)
+            px = prices.get(symbol)
+            marked = bool(mark_price_ok(px) and fill_price_ok(buy))
+            pct = None
+            mv = 0.0
+            if marked:
+                last = float(px)
+                avg = float(buy)
+                pct = ((last - avg) / avg) * 100.0 if avg else None
+                try:
+                    mv = float(qty) * last
+                except (TypeError, ValueError):
+                    mv = 0.0
+            rows.append(
+                {
+                    "symbol": str(symbol),
+                    "unrealized_pct": pct,
+                    "marked": marked,
+                    "market_value": mv,
+                    "kind": "crypto" if is_crypto_symbol(str(symbol)) else "stock",
+                }
+            )
+        return book_live_rr_line(rows)
 
     def _concentration_ok(self, *, notional: float) -> Tuple[bool, str]:
         from .risk_halts import concentration_allows
@@ -2253,6 +2285,9 @@ class IntelligentTrader:
             print(f"   Version: {__version__}")
             print(f"   Cash: €{self.portfolio.cash:,.2f}")
             print(f"   Holdings: {open_n} positions")
+            live_rr = self._book_live_rr_line()
+            if live_rr:
+                print(f"   Live RR: {live_rr}")
             print(
                 scan_equity_summary_line(
                     marked=marked,

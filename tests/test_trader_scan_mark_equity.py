@@ -126,6 +126,32 @@ def test_scan_equity_summary_hides_live_when_clocks_agree() -> None:
     assert "live €" not in line
 
 
+def test_trader_summary_speaks_book_live_rr() -> None:
+    """/health already printed live RR thin. Trader summary cannot stay silent."""
+    p = Portfolio(
+        initial_cash=10_000.0,
+        commission_rate=0.0,
+        commission_min_eur=0.0,
+        fee_preset="binance_like",
+        enable_risk_management=False,
+    )
+    p.buy("SXR8.DE", price=726.28, quantity=1, timestamp="t1")
+    p.buy("4GLD.DE", price=111.79, quantity=1, timestamp="t2")
+    p.buy("MSFT", price=400.0, quantity=1, timestamp="t3")
+    t = _trader(p)
+    t._last_scan_results = {
+        "listed_funds": [
+            {"symbol": "SXR8.DE", "price": 751.32},
+            {"symbol": "4GLD.DE", "price": 107.48},
+        ]
+    }
+    line = t._book_live_rr_line()
+    assert line == "SXR8.DE · live RR thin · 4GLD.DE · live RR ok"
+    assert "MSFT · live RR" not in line
+    t._last_scan_results = {}
+    assert t._book_live_rr_line() == ""
+
+
 def test_scan_equity_summary_refuses_bool_live_equity() -> None:
     line = scan_equity_summary_line(
         marked=True,

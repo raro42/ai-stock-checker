@@ -1482,6 +1482,33 @@ def _live_rr_bucket(h: dict[str, Any]) -> str | None:
     return "thin"
 
 
+def book_live_rr_line(holdings: object) -> str:
+    """Speak Book remaining live RR for marked lots in market-value order.
+
+    ``/health`` already prints that band. Unmarked lots stay silent.
+    Display only; not a gate. Trader cannot import ``openbb_backend``.
+    """
+    from stock_checker.technical_indicators import _finite_signed
+
+    if not isinstance(holdings, list):
+        return ""
+    rows: list[tuple[float, str, str]] = []
+    for row in holdings:
+        if not isinstance(row, dict):
+            continue
+        band = _live_rr_bucket(row)
+        if band not in {"ok", "thin", "hit"}:
+            continue
+        sym = str(row.get("symbol") or "").strip()
+        if not sym:
+            continue
+        mv_raw = row.get("market_value")
+        mv = float(mv_raw) if _finite_signed(mv_raw) else 0.0
+        rows.append((mv, sym, f"{sym} · live RR {band}"))
+    rows.sort(key=lambda item: (-item[0], item[1]))
+    return " · ".join(item[2] for item in rows)
+
+
 def live_rr_mark_returns(holdings: list[dict[str, Any]]) -> dict[str, Any]:
     """Cost-weighted since-buy mark % by live remaining R:R (display only).
 
