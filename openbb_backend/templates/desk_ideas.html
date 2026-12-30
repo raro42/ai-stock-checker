@@ -473,7 +473,7 @@
         <summary>
           <span class="meta{% if d.parse_mode == 'unavailable' %} warn{% endif %}">
             {{ d.at[:16] if d.at else "—" }}
-            · {{ d.symbol }}
+            · {{ d.symbol }}{% if d.live_rr_bit %} · {{ d.live_rr_bit }}{% endif %}
             {% if d.parse_mode == 'unavailable' %}
             · unreachable{% if d.llm_unreachable %} · {{ d.llm_unreachable }}{% endif %}
             {% else %}

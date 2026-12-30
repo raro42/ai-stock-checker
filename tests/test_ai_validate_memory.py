@@ -13,6 +13,7 @@ from openbb_backend.desk import (
     _coerce_ai_debate_line_chars,
     build_ai_debate_glance,
     load_desk_snapshot,
+    speak_ai_debates_live_rr,
 )
 from stock_checker.ai_multi_role import consensus_from_multi_role
 from stock_checker.ai_validate_memory import (
@@ -808,6 +809,110 @@ def test_ai_debates_in_desk_snapshot(tmp_path: Path) -> None:
     assert glance["gated"] == 1
     assert "NVDA" in glance["line"]
     assert glance["tone"] == "gated"
+    assert row.get("live_rr_bit") == ""
+
+
+def test_ideas_debates_speak_live_rr_when_held_marked() -> None:
+    """Ideas rec chips already print live RR; debate rows cannot hide that band."""
+    debates = [
+        {"symbol": "SXR8.DE", "action": "HOLD"},
+        {"symbol": "MSFT", "action": "HOLD"},
+        {"symbol": "ETH-USD", "action": "BUY"},
+    ]
+    holdings = [
+        {
+            "symbol": "SXR8.DE",
+            "marked": True,
+            "unrealized_pct": 3.45,
+            "kind": "stock",
+        },
+        {
+            "symbol": "ETH-USD",
+            "marked": True,
+            "unrealized_pct": 1.3,
+            "kind": "crypto",
+        },
+    ]
+    speak_ai_debates_live_rr(debates, holdings)
+    assert debates[0]["live_rr_bit"] == "live RR thin"
+    assert debates[1]["live_rr_bit"] == ""
+    assert debates[2]["live_rr_bit"] == "live RR thin"
+    silent = [{"symbol": "SXR8.DE", "action": "HOLD"}]
+    speak_ai_debates_live_rr(
+        silent, [{**holdings[0], "marked": False}]
+    )
+    assert silent[0]["live_rr_bit"] == ""
+    inferred = [{"symbol": "SXR8.DE", "action": "HOLD"}]
+    speak_ai_debates_live_rr(
+        inferred,
+        [{"symbol": "SXR8.DE", "unrealized_pct": 3.45, "kind": "stock"}],
+    )
+    assert inferred[0]["live_rr_bit"] == ""
+
+
+def test_ideas_snapshot_debates_speak_held_live_rr(tmp_path: Path) -> None:
+    (tmp_path / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {"SXR8.DE": 1},
+                "avg_buy_price": {"SXR8.DE": 726.28},
+                "total_fees_paid": 2.0,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "entry_times.json").write_text(
+        json.dumps({"SXR8.DE": 1700000000.0}), encoding="utf-8"
+    )
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    payload = {
+        "scan_time": "2026-12-29T18:20:00Z",
+        "listed_funds": [
+            {
+                "symbol": "SXR8.DE",
+                "theme": "us_equity",
+                "price": 751.32,
+                "pct_from_high": -0.4,
+                "score": 28.4,
+            }
+        ],
+        "recommendations": [],
+        "crypto_leaders": [],
+        "stock_breakouts": [],
+    }
+    (arch / "opportunities_latest.json").write_text(
+        json.dumps(payload), encoding="utf-8"
+    )
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "confidence": "MEDIUM",
+            "score": 10,
+            "reasons": ["held fund"],
+        },
+        symbol="SXR8.DE",
+    )
+    record_ai_validate(
+        tmp_path,
+        {
+            "action": "HOLD",
+            "confidence": "MEDIUM",
+            "score": 10,
+            "reasons": ["unheld"],
+        },
+        symbol="MSFT",
+    )
+    snap = load_desk_snapshot(tmp_path, live_marks=False)
+    by_sym = {
+        str(row.get("symbol")): row.get("live_rr_bit")
+        for row in snap.get("ai_debates") or []
+    }
+    assert by_sym.get("SXR8.DE") == "live RR thin"
+    assert by_sym.get("MSFT") == ""
 
 
 def test_build_ai_debate_glance_empty(tmp_path: Path) -> None:
@@ -2679,6 +2784,7 @@ def test_ideas_template_has_ai_debates_section() -> None:
     assert "ai_debates" in text
     assert 'id="debate-h"' in text
     assert 'class="ai-debate"' in text
+    assert "live_rr_bit" in text
     assert "debate-json" in text
     assert "tojson" in text
     assert "ai_debate_glance" in text

@@ -10152,6 +10152,24 @@ def _concentration_live_rr_suffix(holdings: object, symbol: str) -> str:
     return ""
 
 
+def speak_ai_debates_live_rr(debates: object, holdings: object) -> None:
+    """Ideas Last AI debates speak Book live RR for held marked lots.
+
+    Ideas ranked-rec chips already print ``live RR thin`` for SXR8 / ETH
+    while Last AI debates still stamped those symbols without that band.
+    Unmarked / unheld rows stay silent. Display only; not a gate.
+    """
+    if not isinstance(debates, list):
+        return
+    for row in debates:
+        if not isinstance(row, dict):
+            continue
+        suffix = _concentration_live_rr_suffix(
+            holdings, str(row.get("symbol") or "")
+        )
+        row["live_rr_bit"] = suffix[3:] if suffix.startswith(" · ") else ""
+
+
 def speak_book_risk_strip_live_rr(
     book_risk: dict[str, Any] | None,
     holdings: object,
@@ -55713,7 +55731,11 @@ def load_desk_snapshot(
     )
 
     soft_allows = enrich_soft_allows(recent_soft_allows(root, limit=12))
-    ai_debates = recent_ai_debates(root, limit=8)
+    ai_debates = [
+        dict(row) if isinstance(row, dict) else row
+        for row in recent_ai_debates(root, limit=8)
+    ]
+    speak_ai_debates_live_rr(ai_debates, rows)
     ai_actions = latest_ai_actions(root)
     ai_confidences = latest_ai_confidences(root)
     ai_gated = latest_ai_gated(root)
