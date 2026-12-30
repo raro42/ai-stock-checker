@@ -2497,6 +2497,67 @@ def test_held_live_rr_bit_stays_silent_when_unmarked():
     assert held_live_rr_bit(None) == ""
 
 
+def test_portfolio_markdown_speaks_book_live_rr(
+    tmp_path: Path, monkeypatch
+):
+    """Paper Holdings already printed live RR thin. Summary cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {"SXR8.DE": 1, "4GLD.DE": 1, "MSFT": 1},
+                "avg_buy_price": {
+                    "SXR8.DE": 726.28,
+                    "4GLD.DE": 111.79,
+                    "MSFT": 400.0,
+                },
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "listed_funds": [
+                    {"symbol": "SXR8.DE", "price": 751.32, "score": 28.4},
+                    {"symbol": "4GLD.DE", "price": 107.48, "score": 22.1},
+                ],
+                "stock_breakouts": [],
+                "recommendations": [],
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    md = client.get("/portfolio_markdown").text
+    table = {
+        row.get("symbol"): row for row in client.get("/portfolio_table").json()
+    }
+    assert table["SXR8.DE"]["live_rr"] == "live RR thin"
+    assert table["4GLD.DE"]["live_rr"] == "live RR ok"
+    assert table["MSFT"]["live_rr"] is None
+    assert (
+        "**Live RR:** SXR8.DE · live RR thin · 4GLD.DE · live RR ok" in md
+    )
+    assert "MSFT · live RR" not in md
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    cost_md = client.get("/portfolio_markdown").text
+    assert "**Live RR:**" not in cost_md
+    assert "**Holdings (cost basis):**" in cost_md
+
+
 def test_desk_listed_fund_rec_why_speaks_screener_risk_note(
     tmp_path: Path, monkeypatch
 ):

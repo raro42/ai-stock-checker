@@ -523,6 +523,56 @@ def _widget_holdings_markdown_line(
     return line
 
 
+def _widget_live_rr_markdown_line(
+    holdings: dict,
+    avg: dict,
+    marks: dict,
+) -> str:
+    """Speak Book remaining live RR on the Workspace portfolio summary.
+
+    Paper Holdings already prints ``live RR thin`` for marked lots while
+    ``/portfolio_markdown`` still stamped scan MV without that band.
+    Unmarked lots stay silent. Empty / cost-only books stay quiet.
+    Display only; not a gate.
+    """
+    from openbb_backend.desk import widget_holding_live_rr_bit
+
+    rows: list[dict[str, Any]] = []
+    for symbol, qty in holdings.items():
+        if not long_only_quantity_ok(qty):
+            continue
+        buy_raw = avg.get(symbol)
+        if not fill_price_ok(buy_raw):
+            continue
+        last = _chart_scan_mark(symbol, marks)
+        if last is None:
+            continue
+        buy = float(buy_raw)
+        q = float(qty)
+        basis = round(q * buy, 2)
+        mv = round(q * last, 2)
+        unreal_pct = ((mv - basis) / basis) * 100 if basis else None
+        bit = widget_holding_live_rr_bit(
+            symbol=symbol, marked=True, unrealized_pct=unreal_pct
+        )
+        if not bit:
+            continue
+        rows.append(
+            {
+                "symbol": str(symbol),
+                "market_value": mv,
+                "live_rr": bit,
+            }
+        )
+    if not rows:
+        return ""
+    rows.sort(key=holdings_market_value_sort_key)
+    spoken = " · ".join(
+        f"{row['symbol']} · {row['live_rr']}" for row in rows
+    )
+    return f"- **Live RR:** {spoken}\n"
+
+
 def _widget_ledger_file_status(account_id: str) -> str:
     """Widget ledger ``portfolio.json`` status: ``ok`` / ``missing`` / ``damaged``.
 
@@ -2301,6 +2351,10 @@ def portfolio_markdown(
     Empty books stay quiet. Mode A uses the named ledger.
     Also speaks the Overview last-exit line as ``Last exit:`` so Workspace
     cannot hide the newest closed round. Buy-only books stay quiet.
+    Also speaks Book ``live RR thin`` / ``ok`` / ``hit`` for marked lots
+    so Paper Holdings cannot print that band beside a silent summary.
+    Unmarked lots stay silent. Empty / cost-only books stay quiet.
+    Mode A uses the named ledger and shared scan marks.
     Approx equity marks open lots at the latest scan sleeve prices (fill
     cost only when that scan has no print) so Workspace cannot sit a
     cost-basis book beside desk Overview scan MTM. A readable vs-start
@@ -2478,6 +2532,7 @@ def portfolio_markdown(
         n_marked=n_marked,
         n_unmarked=n_unmarked,
     )
+    live_rr_md = _widget_live_rr_markdown_line(holdings, avg, marks)
     ledger_clock = _widget_ledger_clock(portfolio)
     clocks_md = f"- **Ledger:** {ledger_clock}\n"
     if any_marked:
@@ -2490,13 +2545,13 @@ def portfolio_markdown(
 {book_line}- **Initial capital:** {initial_s}
 - **Cash:** {cash_s}
 {holdings_line}
-- **Approx equity:** {approx_line}
+{live_rr_md}- **Approx equity:** {approx_line}
 - **Positions:** {positions_s}
 {shards_line}- **Fees paid:** {fees_s}
 - **Realized P&L (sells):** {realized_s}
 - **Trades logged:** {trades_logged_s}
 {ai_md}{laya_md}{debate_md}{last_exit_md}{learn_md}{clocks_md}
-> Approx equity and Holdings mark open lots at the latest scan sleeve prices (fill cost only when that scan has no print; cost stays named beside scan MV). A mixed book speaks marked/total so a partial sleeve cannot look complete. Ledger is the last-fill stamp; Scan is the mark clock when any lot is scan-marked (missing clock speaks stamp missing — last fill must not look like today's marks). A readable vs-start speaks the Overview hero euro (`€+705.15 · +0.71% vs start`); % vs start is n/a while every open lot is cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%-readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory); LAYA speaks shared desk advisory glance (``/health`` peer — off still names no URL; scan clock matches Overview); Debate speaks shared Ideas ring (``/health`` / opportunities peer — dead-LLM unavailable ownership; empty ring quiet); Last exit speaks the newest closed round (Overview / Book / Charts peer — buy-only books stay quiet; Mode A uses the named ledger); Learn speaks leftover after fees (Overview / Charts peer — empty books stay quiet; Mode A uses the named ledger).
+> Approx equity and Holdings mark open lots at the latest scan sleeve prices (fill cost only when that scan has no print; cost stays named beside scan MV). A mixed book speaks marked/total so a partial sleeve cannot look complete. Ledger is the last-fill stamp; Scan is the mark clock when any lot is scan-marked (missing clock speaks stamp missing — last fill must not look like today's marks). A readable vs-start speaks the Overview hero euro (`€+705.15 · +0.71% vs start`); % vs start is n/a while every open lot is cost-only; cash/equity n/a when cash is unreadable; fees n/a when the fee field is unreadable; realized n/a when every sell P&L is unreadable or the trades shard is missing/damaged; realized ``€N · thin · K unreadable · hot|quiet · P% · vs N readable · … · lean · Δ …`` when some sells lack readable P&L (tradermonty short-income unresolved — partial close evidence ≠ calm full book; share labels alone ≠ severity agreement; lean alone ≠ unreadable%-readable% spread); Positions ``N · K skipped · hot|quiet · P%`` when ghost open-lot keys (null qty) sit beside readable lots (absolute K ≠ ownership of usable+skipped); Ledger shards speak trades↔holdings thin mood + share cascade when either shard is partial (``/health`` peer — sole ``thin`` on Trades or Positions alone hid dual vs sole); AI speaks shared last-known LLM class (``/health`` peer — not a live probe; Mode A does not fork AI memory); LAYA speaks shared desk advisory glance (``/health`` peer — off still names no URL; scan clock matches Overview); Debate speaks shared Ideas ring (``/health`` / opportunities peer — dead-LLM unavailable ownership; empty ring quiet); Last exit speaks the newest closed round (Overview / Book / Charts peer — buy-only books stay quiet; Mode A uses the named ledger); Learn speaks leftover after fees (Overview / Charts peer — empty books stay quiet; Mode A uses the named ledger); Live RR speaks Book remaining reward for marked lots (Paper Holdings peer — unmarked / cost-only books stay quiet; Mode A uses the named ledger).
 """
     return PlainTextResponse(md)
 
