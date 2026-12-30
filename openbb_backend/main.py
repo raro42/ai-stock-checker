@@ -443,7 +443,7 @@ def _widget_ledger_dir(account: object = "") -> Path:
     return ledger_dir(DATA_DIR, _normalize_widget_account(account))
 
 
-def _widget_scan_marks() -> dict[str, float]:
+def _widget_scan_marks(data_dir: Path | None = None) -> dict[str, float]:
     """Shared scan sleeve prices for OpenBB portfolio widgets (no live Yahoo).
 
     ``resolve_opportunities_archive`` is pin metadata — prices live in the
@@ -454,7 +454,8 @@ def _widget_scan_marks() -> dict[str, float]:
     from openbb_backend.charts import _load_opportunities
     from openbb_backend.desk import _prices_from_scan
 
-    opp, _pin = _load_opportunities(DATA_DIR)
+    root = data_dir if data_dir is not None else DATA_DIR
+    opp, _pin = _load_opportunities(root)
     return _prices_from_scan(opp if isinstance(opp, dict) else {})
 
 
@@ -582,16 +583,22 @@ def _widget_live_rr_markdown_line(
     return f"- **Live RR:** {spoken}\n"
 
 
-def _widget_live_rr_line(*, account: object = "") -> str:
+def _widget_live_rr_line(
+    *, account: object = "", data_dir: Path | None = None
+) -> str:
     """Book remaining live RR line for a Workspace ledger.
 
     Mode A uses the named book. Scan marks stay on the shared archive.
-    Missing or damaged ledgers stay quiet. Display only.
+    Opportunities stay on the shared host book. Missing or damaged
+    ledgers stay quiet. Display only.
     """
+    from stock_checker.paper_accounts import ledger_dir
+
+    root = data_dir if data_dir is not None else DATA_DIR
     aid = _normalize_widget_account(account)
-    if _widget_unusable_ledger_label(aid):
+    if root == DATA_DIR and _widget_unusable_ledger_label(aid):
         return ""
-    ledger = _widget_ledger_dir(aid)
+    ledger = ledger_dir(root, aid)
     portfolio = _load_json(ledger / "portfolio.json", {})
     if not isinstance(portfolio, dict):
         return ""
@@ -599,7 +606,7 @@ def _widget_live_rr_line(*, account: object = "") -> str:
     avg = portfolio.get("avg_buy_price") or {}
     if not isinstance(holdings, dict) or not isinstance(avg, dict):
         return ""
-    return _widget_live_rr_spoken(holdings, avg, _widget_scan_marks())
+    return _widget_live_rr_spoken(holdings, avg, _widget_scan_marks(root))
 
 
 def _widget_live_rr_sentinel_label(account: object = "") -> str | None:
@@ -2935,9 +2942,13 @@ def _opportunities_markdown_body(
     Portfolio AI: also speak leftover after fees as ``Learn:``
     (``/portfolio_markdown`` / Overview peer) so a calm opportunities
     pin cannot hide the lesson desk Ideas already named. Empty books
-    stay quiet. Also speak the Overview last-exit line so a calm
+    stay quiet.     Also speak the Overview last-exit line so a calm
     opportunities pin cannot hide the newest closed round. Buy-only
     books stay quiet.
+    Also speak Book remaining live RR as ``Live RR:``
+    (``/portfolio_markdown`` / ``/health`` peer) so a calm opportunities
+    pin cannot hide ``live RR thin`` when a held name dropped off today's
+    recs. Unmarked / cost-only books stay quiet.
     """
     # True→1 must not invent a one-name / one-char OpenBB strip.
     recs_cap = _coerce_opportunity_strip_limit(
@@ -2965,6 +2976,10 @@ def _opportunities_markdown_body(
     last_exit_prefix = (
         f"- **Last exit:** {last_exit_line}\n\n" if last_exit_line else ""
     )
+    live_rr_line = _widget_live_rr_line(data_dir=data_dir)
+    live_rr_prefix = (
+        f"- **Live RR:** {live_rr_line}\n\n" if live_rr_line else ""
+    )
 
     def _finish(body: str, *, use_pin: bool = True) -> str:
         # Empty-archive path historically omitted the pin (no publish to age).
@@ -2975,6 +2990,7 @@ def _opportunities_markdown_body(
             + debate_prefix
             + last_exit_prefix
             + learn_prefix
+            + live_rr_prefix
         )
         return f"{head}{body}" if head else body
 
@@ -3181,6 +3197,9 @@ def opportunities_markdown(
     so a calm opportunities pin cannot hide house advisory-on.
     Also speaks leftover after fees as ``Learn:`` (``/portfolio_markdown``
     peer) so Workspace opportunities cannot hide the Overview lesson.
+    Also speaks Book remaining live RR as ``Live RR:``
+    (``/portfolio_markdown`` / ``/health`` peer) so a held name that
+    dropped off today's recs cannot hide ``live RR thin``.
     """
     _check_key(x_api_key)
     return PlainTextResponse(_opportunities_markdown_body(DATA_DIR))

@@ -2700,6 +2700,88 @@ def test_health_speaks_book_live_rr(tmp_path: Path, monkeypatch):
     assert cost_health["live_rr"] == ""
 
 
+def test_opportunities_markdown_speaks_book_live_rr(
+    tmp_path: Path, monkeypatch
+):
+    """Portfolio markdown already printed live RR thin. Opportunities cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {"SXR8.DE": 1, "4GLD.DE": 1, "MSFT": 1},
+                "avg_buy_price": {
+                    "SXR8.DE": 726.28,
+                    "4GLD.DE": 111.79,
+                    "MSFT": 400.0,
+                },
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "listed_funds": [
+                    {"symbol": "SXR8.DE", "price": 751.32, "score": 28.4},
+                    {"symbol": "4GLD.DE", "price": 107.48, "score": 22.1},
+                ],
+                "stock_breakouts": [
+                    {"symbol": "EXTR", "price": 34.62, "score": 39.7},
+                ],
+                "recommendations": [],
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    md = client.get("/portfolio_markdown").text
+    opp = client.get("/opportunities_markdown").text
+    assert (
+        "**Live RR:** SXR8.DE · live RR thin · 4GLD.DE · live RR ok" in md
+    )
+    assert (
+        "**Live RR:** SXR8.DE · live RR thin · 4GLD.DE · live RR ok" in opp
+    )
+    assert "MSFT · live RR" not in opp
+    # Held names off today's recs still speak on the header.
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "listed_funds": [
+                    {"symbol": "SXR8.DE", "price": 751.32, "score": 28.4},
+                    {"symbol": "4GLD.DE", "price": 107.48, "score": 22.1},
+                ],
+                "stock_breakouts": [
+                    {"symbol": "EXTR", "price": 34.62, "score": 39.7},
+                ],
+                "recommendations": [
+                    {"symbol": "EXTR", "price": 34.62, "score": 39.7},
+                ],
+            }
+        )
+    )
+    dropped = client.get("/opportunities_markdown").text
+    assert (
+        "**Live RR:** SXR8.DE · live RR thin · 4GLD.DE · live RR ok"
+        in dropped
+    )
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    cost_opp = client.get("/opportunities_markdown").text
+    assert "**Live RR:**" not in cost_opp
+
+
 def test_desk_listed_fund_rec_why_speaks_screener_risk_note(
     tmp_path: Path, monkeypatch
 ):
