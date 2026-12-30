@@ -2678,8 +2678,9 @@ def held_live_rr_bands_for_data_dir(data_dir: Path | str) -> dict[str, str]:
     """Live Book RR bands from the current ledger and scan marks.
 
     Opportunities markdown uses this so a held SXR8 chip cannot stamp
-    research ``(ok)`` while Book already printed ``thin``. Scan-log stays
-    scan-state and does not call this.
+    research ``(ok)`` while Book already printed ``thin``. Today's UTC
+    scan-log rec tables use snapshot holdings instead, so a Friday archive
+    cannot inherit this live band.
     """
     from stock_checker.portfolio import fill_price_ok, long_only_quantity_ok
 
@@ -2723,6 +2724,44 @@ def held_live_rr_bands_for_data_dir(data_dir: Path | str) -> dict[str, str]:
             }
         )
     return held_live_rr_bands_from_holdings(rows)
+
+
+def speak_today_scan_log_live_rr(
+    day: object,
+    body: object,
+    listed_funds: object,
+    holdings: object,
+    *,
+    now: datetime | None = None,
+) -> tuple[str, list[Any]]:
+    """Today's scan-log rec tables speak Book live RR; older days stay off.
+
+    Screener already prints ``live RR thin`` for held SXR8 / ETH while
+    today's scan-log rec table still stamped those names without that band.
+    Older UTC days stay scan-state so a Friday log cannot inherit today's
+    remaining reward. Unheld and unmarked names stay silent. Display only;
+    disk archives stay as written.
+    """
+    from stock_checker.atr_risk import speak_held_live_rr, speak_held_live_rr_in_text
+    from stock_checker.risk_halts import utc_day_key
+
+    text = body if isinstance(body, str) else ("" if body is None else str(body))
+    funds = list(listed_funds) if isinstance(listed_funds, list) else []
+    want = str(day or "").strip()
+    if want != utc_day_key(now):
+        return text, funds
+    bands = held_live_rr_bands_from_holdings(holdings)
+    text = speak_held_live_rr_in_text(text, bands)
+    spoken: list[Any] = []
+    for row in funds:
+        if not isinstance(row, dict):
+            spoken.append(row)
+            continue
+        item = dict(row)
+        band = bands.get(str(item.get("symbol") or "").strip().upper())
+        item["risk_note"] = speak_held_live_rr(item.get("risk_note"), band)
+        spoken.append(item)
+    return text, spoken
 
 
 def scan_list_junk_count(raw: Any) -> int:

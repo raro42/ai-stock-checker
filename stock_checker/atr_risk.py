@@ -251,7 +251,7 @@ def speak_held_live_rr(text: object, band: object = None) -> str:
     Book Group Matrix already prints ``thin`` for a held lot whose
     remaining reward:risk sits below designed RR, while Screener still
     stamped ``research R:R 23.8 (ok)`` on that same name. Unheld names
-    and a missing band stay silent. Scan-log archives stay scan-state.
+    and a missing band stay silent. Older scan-log days stay scan-state.
     Display only — disk archives stay as written.
     """
     body = text if isinstance(text, str) else ("" if text is None else str(text))
@@ -266,7 +266,11 @@ def speak_held_live_rr(text: object, band: object = None) -> str:
 
 
 def speak_held_live_rr_in_text(text: object, bands: object = None) -> str:
-    """Rewrite held-name ATR lines with Book live RR. Scan-log stays off."""
+    """Rewrite held-name ATR lines with Book live RR.
+
+    Today's UTC scan-log rec tables call this so Screener ``live RR thin``
+    cannot sit beside a silent scan-log row. Older days stay scan-state.
+    """
     body = text if isinstance(text, str) else ("" if text is None else str(text))
     if not body or not isinstance(bands, Mapping) or not bands:
         return body

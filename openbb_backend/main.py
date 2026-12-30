@@ -99,6 +99,7 @@ from openbb_backend.desk import (
     holdings_market_value_sort_key,
     scan_breadth_pulse_for_day,
     scan_day_listed_funds,
+    speak_today_scan_log_live_rr,
     screener_zero_result_missing_share,
     screener_zero_result_missing_sleeves,
     screener_zero_result_missing_vs_present_delta,
@@ -2010,6 +2011,13 @@ def desk_scan_log(request: Request, day: str):
     ph_meta, ph_warn = policy_honesty_fold_meta(snap)
     snap["policy_honesty_meta"] = ph_meta
     snap["policy_honesty_warn"] = ph_warn
+    # Today's rec tables match Screener live RR. Older days stay scan-state.
+    body, listed_funds = speak_today_scan_log_live_rr(
+        day,
+        body,
+        fund_sleeve.get("listed_funds") or [],
+        snap.get("holdings"),
+    )
     canon = f"/desk/scan-log/{day}"
     if account_id:
         canon = f"{canon}?account={account_id}"
@@ -2060,7 +2068,7 @@ def desk_scan_log(request: Request, day: str):
             ),
             "body": body,
             "coverage_line": coverage_line,
-            "listed_funds": fund_sleeve.get("listed_funds") or [],
+            "listed_funds": listed_funds,
             "listed_funds_present": bool(fund_sleeve.get("listed_funds_present")),
             "report_has_listed_funds": listed_funds_in_report(body),
             "page": {

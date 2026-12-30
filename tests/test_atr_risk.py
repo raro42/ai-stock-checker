@@ -356,6 +356,39 @@ def test_speak_held_live_rr_names_book_band_beside_research_ok():
     assert lines[1].endswith(" · live RR ok")
     assert "live RR" not in lines[2]
     assert speak_held_live_rr_in_text(text, {}) == text
+    from datetime import datetime, timezone
+
+    from openbb_backend.desk import speak_today_scan_log_live_rr
+
+    now = datetime(2026, 12, 30, 6, 0, tzinfo=timezone.utc)
+    holdings = [
+        {
+            "symbol": "SXR8.DE",
+            "marked": True,
+            "unrealized_pct": 3.45,
+            "kind": "stock",
+        }
+    ]
+    funds = [{"symbol": "SXR8.DE", "risk_note": held}]
+    spoken, rows = speak_today_scan_log_live_rr(
+        "2026-12-30", text, funds, holdings, now=now
+    )
+    assert spoken.splitlines()[0].endswith(" · live RR thin")
+    assert str(rows[0]["risk_note"]).endswith(" · live RR thin")
+    silent, old_rows = speak_today_scan_log_live_rr(
+        "2026-12-29", text, funds, holdings, now=now
+    )
+    assert silent == text
+    assert old_rows[0]["risk_note"] == held
+    unmarked, unmarked_rows = speak_today_scan_log_live_rr(
+        "2026-12-30",
+        text,
+        funds,
+        [{**holdings[0], "marked": False}],
+        now=now,
+    )
+    assert unmarked == text
+    assert unmarked_rows[0]["risk_note"] == held
 
 
 def test_heal_listed_fund_missing_range_note_rewrites_archived_lie():

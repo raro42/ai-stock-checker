@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Today's UTC scan-log rec tables speak Book `live RR thin` / `ok` / `hit` for marked held names. Screener already printed `live RR thin` for SXR8 / ETH while today's scan-log rec table still stamped those names without that band. Older scan-log days stay scan-state. Unheld and unmarked names stay silent. Display only; live exits stay TP/SL. Not a buy gate.
 - Ideas Last AI debates speak Book `live RR thin` / `ok` / `hit` for marked held names. Ideas rec chips already printed `live RR thin` for SXR8 / ETH while debate rows still stamped those symbols without that band. Unheld and unmarked rows stay silent. Display only; live exits stay TP/SL. Not a buy gate.
 - Book Leader speaks Book `live RR thin` / `ok` / `hit` for the marked cost-leader lot. Largest already printed `live RR thin` for VWCE while Leader still stamped `VWCE.DE +2.8%×1` without that band. Unmarked lots stay silent. Display only; live exits stay TP/SL. Not a buy gate.
 - Crypto policy glances speak Book `live RR thin` / `ok` / `hit` for marked held crypto. Holdings already printed `live RR thin` for ETH while Crypto still stamped `ETH-USD` without that band. The glance ceiling is 128 so that band survives. Unmarked lots stay silent. Older scan-log days stay scan-state. Display only; live exits stay TP/SL. Not a buy gate.
