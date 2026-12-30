@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -66,6 +67,8 @@ def test_documented_scripts_run_without_pythonpath() -> None:
         "scripts/paper_leaderboard.py",
         "scripts/seed_trader_personalities.py",
         "scripts/reset_paper_portfolio.py",
+        "scripts/run_experiment.py",
+        "scripts/benchmark_buy_hold.py",
     ):
         proc = subprocess.run(
             [sys.executable, script, "--help"],
@@ -77,3 +80,20 @@ def test_documented_scripts_run_without_pythonpath() -> None:
         )
         assert proc.returncode == 0, proc.stderr
         assert "ModuleNotFoundError" not in proc.stderr
+        if script.endswith(("run_experiment.py", "benchmark_buy_hold.py")):
+            # Sibling CLIs already print usage; these two used to start a run.
+            # Help text may quote the metric names; a real run prints a number.
+            assert "usage:" in proc.stdout.lower()
+            assert not re.search(r"^val_score:\s+[0-9.-]", proc.stdout, re.M)
+            assert "--- benchmark ---" not in proc.stdout
+            unknown = subprocess.run(
+                [sys.executable, script, "--not-a-harness-flag"],
+                cwd=root,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            assert unknown.returncode != 0
+            assert not re.search(r"^val_score:\s+[0-9.-]", unknown.stdout, re.M)
+            assert "--- benchmark ---" not in unknown.stdout

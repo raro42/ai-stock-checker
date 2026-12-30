@@ -66,6 +66,7 @@ docker run --rm --network host -v "$PWD/data:/app/data:ro" ai-stock-checker pyth
 docker run --rm -v "$PWD/data:/app/data" -v "$PWD/docs/history:/app/docs/history" ai-stock-checker python3 scripts/reset_paper_portfolio.py --capital 10000
 
 # Strategy vs buy-and-hold (offline; do not trust until it beats SPY)
+# `--help` prints usage and does not start the harness.
 ./scripts/run_benchmark_buy_hold.sh
 
 # One-off check

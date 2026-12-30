@@ -4,7 +4,7 @@ Overnight keep/revert loop inspired by [karpathy/autoresearch](https://github.co
 
 - **Human edits:** `program.md`
 - **Agent / Ollama edits:** `../stock_checker/experiment_strategy.py` only
-- **Harness:** `../scripts/run_experiment.py` (backtest ≈ **1s**; legacy 120s label is not the real runtime)
+- **Harness:** `../scripts/run_experiment.py` (backtest ≈ **1s**; legacy 120s label is not the real runtime). `--help` prints usage and does not score.
 - **Log:** `results.tsv` (gitignored)
 
 ## Speed (honest math)

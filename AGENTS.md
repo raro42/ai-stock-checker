@@ -70,7 +70,7 @@ The human is **tired of prompting** and expects overnight progress (CEST). Do no
 
 Follow `autoresearch/program.md` (Karpathy-style keep/revert):
 - Edit **only** `stock_checker/experiment_strategy.py`
-- Run `python3 scripts/run_experiment.py` (or Docker equivalent) → maximize `val_score`
+- Run `python3 scripts/run_experiment.py` (or Docker equivalent) → maximize `val_score`. `--help` prints usage and does not score.
 - Log to `autoresearch/results.tsv`; keep improving commits, reset losers
 - **Prefer local Ollama** overnight to save Cursor tokens:
   `./scripts/run_ollama_autoresearch_loop.sh` (see `autoresearch/README.md`) — **23:00–05:00 Europe/Berlin only** (day idle; `OLLAMA_AUTOSEARCH_FORCE=1` for manual daytime)

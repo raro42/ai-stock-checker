@@ -26,6 +26,8 @@ Or locally if deps exist:
 python3 scripts/run_experiment.py > autoresearch/run.log 2>&1
 ```
 
+`--help` prints usage and does not score. Unknown flags fail instead of starting a run.
+
 Extract:
 
 ```bash

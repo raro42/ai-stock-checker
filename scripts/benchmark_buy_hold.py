@@ -8,6 +8,7 @@ Prints machine-readable lines and a short verdict. Does not claim live edge.
 
 from __future__ import annotations
 
+import argparse
 import math
 import sys
 from datetime import datetime, timedelta
@@ -343,5 +344,11 @@ def main() -> int:
     return 0
 
 
+def _parse_cli(argv: list[str] | None = None) -> None:
+    """``--help`` must not start a buy-hold benchmark. No-arg path stays."""
+    argparse.ArgumentParser(description=__doc__).parse_args(argv)
+
+
 if __name__ == "__main__":
+    _parse_cli()
     raise SystemExit(main())

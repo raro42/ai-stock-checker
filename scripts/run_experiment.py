@@ -17,6 +17,7 @@ Prints machine-readable metrics for the agent keep/revert loop:
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import sys
@@ -1255,5 +1256,12 @@ def run() -> int:
     print(f"symbols:              {','.join(symbols)}")
     return 0
 
+
+def _parse_cli(argv: list[str] | None = None) -> None:
+    """``--help`` must not start a harness run. No-arg overnight path stays."""
+    argparse.ArgumentParser(description=__doc__).parse_args(argv)
+
+
 if __name__ == "__main__":
+    _parse_cli()
     raise SystemExit(run())
