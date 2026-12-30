@@ -2642,6 +2642,64 @@ def test_trades_table_speaks_book_live_rr(tmp_path: Path, monkeypatch):
     )
 
 
+def test_health_speaks_book_live_rr(tmp_path: Path, monkeypatch):
+    """Paper Holdings already printed live RR thin. /health cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {"SXR8.DE": 1, "4GLD.DE": 1, "MSFT": 1},
+                "avg_buy_price": {
+                    "SXR8.DE": 726.28,
+                    "4GLD.DE": 111.79,
+                    "MSFT": 400.0,
+                },
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "listed_funds": [
+                    {"symbol": "SXR8.DE", "price": 751.32, "score": 28.4},
+                    {"symbol": "4GLD.DE", "price": 107.48, "score": 22.1},
+                ],
+                "stock_breakouts": [],
+                "recommendations": [],
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    md = client.get("/portfolio_markdown").text
+    health = client.get("/health").json()
+    assert (
+        "**Live RR:** SXR8.DE · live RR thin · 4GLD.DE · live RR ok" in md
+    )
+    assert health["ok"] is True
+    assert health["live_rr_ready"] is True
+    assert health["live_rr"] == "SXR8.DE · live RR thin · 4GLD.DE · live RR ok"
+    assert "MSFT · live RR" not in health["live_rr"]
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    cost_health = client.get("/health").json()
+    assert cost_health["ok"] is True
+    assert cost_health["live_rr_ready"] is False
+    assert cost_health["live_rr"] == ""
+
+
 def test_desk_listed_fund_rec_why_speaks_screener_risk_note(
     tmp_path: Path, monkeypatch
 ):

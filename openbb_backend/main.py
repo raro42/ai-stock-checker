@@ -610,6 +610,20 @@ def _widget_live_rr_sentinel_label(account: object = "") -> str | None:
     return f"Live RR · {line}"
 
 
+def _widget_live_rr_health(account: object = "") -> dict[str, Any]:
+    """Book remaining live RR for ``/health`` (markdown / table peer).
+
+    Paper Holdings and ``/portfolio_markdown`` already print ``live RR thin``
+    while Workspace liveness still returned ``ok: true`` without that band.
+    Unmarked / cost-only / missing ledgers stay quiet. Mode A uses that
+    ledger. Display only; not a gate.
+    """
+    line = _widget_live_rr_line(account=account)
+    if not line:
+        return {"live_rr": "", "live_rr_ready": False}
+    return {"live_rr": line, "live_rr_ready": True}
+
+
 def _with_table_live_rr_row(
     out: List[Dict], *, row_fn, account: object = ""
 ) -> List[Dict]:
@@ -3387,6 +3401,10 @@ def health(account: str = Query(default="")):
     incomplete sell P&Ls that Overview / markdown / table sentinels
     already name (tradermonty short-income unresolved; Mode A uses that
     ledger's trades; missing/damaged fills stay on ``trades_status``).
+    Also speaks Book remaining live RR (``live_rr`` / ``live_rr_ready``)
+    so ``ok: true`` cannot hide ``live RR thin`` that Paper Holdings and
+    ``/portfolio_markdown`` already named. Unmarked / cost-only books stay
+    quiet. Mode A uses that ledger. Display only.
     """
     aid = _normalize_widget_account(account)
     book = _widget_ledger_dir(aid)
@@ -3510,6 +3528,10 @@ def health(account: str = Query(default="")):
     # Portfolio AI: newest closed round on /health so Workspace liveness
     # cannot hide the Overview last-exit markdown already named.
     out.update(_widget_postmortem_health(aid))
+    # Portfolio AI: Book remaining live RR on /health so Workspace
+    # liveness cannot hide live RR thin that holdings / markdown already
+    # named.
+    out.update(_widget_live_rr_health(aid))
     if aid:
         out["account"] = aid
     return out

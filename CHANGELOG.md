@@ -26,6 +26,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- OpenBB `/health` speaks Book `live RR thin` / `ok` / `hit` for marked lots. Paper Holdings and `/portfolio_markdown` already printed `live RR thin` for SXR8 while Workspace liveness still returned `ok: true` without that band. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - Recent Paper Trades `/trades_table` speaks Book `live RR thin` / `ok` / `hit` for marked lots. Paper Holdings already printed `live RR thin` for SXR8 while the fills table still listed those names without that band. Fill rows stay ledger history. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - Paper Portfolio Summary `/portfolio_markdown` speaks Book `live RR thin` / `ok` / `hit` for marked lots. Paper Holdings already printed `live RR thin` for SXR8 while the summary still stamped scan MV without that band. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - Today's UTC scan-log rec tables speak Book `live RR thin` / `ok` / `hit` for marked held names. Screener already printed `live RR thin` for SXR8 / ETH while today's scan-log rec table still stamped those names without that band. Older scan-log days stay scan-state. Unheld and unmarked names stay silent. Display only; live exits stay TP/SL. Not a buy gate.
