@@ -94,6 +94,12 @@ if [[ "${_hold_ready}" == "1" ]]; then
   check "/desk/charts" "charts-min-hold-lock-h"
   check "/desk/charts" "min-hold-lock-glance"
 fi
+check "/desk/static/charts.js" "section.postmortem-glance"
+_post_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('postmortem_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_post_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-post-h"
+  check "/desk/charts" "postmortem-glance"
+fi
 check "/desk/api/charts" "scan_report_coverage"
 check "/desk/static/charts.js" "renderLiveRrGlance"
 check "/desk/api/charts" "book_learn_glance"
