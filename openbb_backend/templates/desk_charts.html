@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import promote_ab_glance, book_learn_glance, book_risk_glance, concentration_glance, next_buy_glance, stuck_capital_glance, min_hold_lock_glance, postmortem_glance, breadth_glance %}
+{% from "macros.html" import scan_freshness, promote_ab_glance, book_learn_glance, book_risk_glance, concentration_glance, next_buy_glance, stuck_capital_glance, min_hold_lock_glance, postmortem_glance, breadth_glance %}
 {% block extra_head %}
   <script src="/desk/static/d3.min.js" defer></script>
   <script src="/desk/static/charts.js" defer></script>
@@ -16,6 +16,8 @@
 {% else %}
 <p class="sub charts-live-rr" id="charts-live-rr" hidden></p>
 {% endif %}
+
+{{ scan_freshness(snap) }}
 
 {{ promote_ab_glance(
   snap,

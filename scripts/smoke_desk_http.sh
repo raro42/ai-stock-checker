@@ -106,6 +106,12 @@ if [[ "${_breadth_ready}" == "1" ]]; then
   check "/desk/charts" "charts-breadth-h"
   check "/desk/charts" "breadth-glance"
 fi
+check "/desk/static/charts.js" "p.scan-fresh"
+_fresh_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('scan_freshness') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_fresh_ready}" == "1" ]]; then
+  check "/desk/charts" "scan-fresh"
+  check "/desk" "scan-fresh"
+fi
 check "/desk/api/charts" "scan_report_coverage"
 check "/desk/static/charts.js" "renderLiveRrGlance"
 check "/desk/api/charts" "book_learn_glance"

@@ -1574,6 +1574,9 @@
   }
 
   function renderScanFreshness(payload) {
+    // Charts HTML already speaks scan freshness on first paint.
+    // A later D3 fetch cannot stamp a second strip beside that snapshot.
+    if (document.querySelector("p.scan-fresh")) return;
     var fresh = payload && payload.scan_freshness;
     if (!fresh || !fresh.ready) return;
     var ageLabel = typeof fresh.age_label === "string" ? fresh.age_label : "";

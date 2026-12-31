@@ -27,6 +27,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Charts page `/desk/charts` speaks scan freshness on first paint. Overview already printed scan age while Charts HTML still waited on D3 and hid that strip until `/desk/api/charts` loaded. A failed D3 load kept scan age silent. Charts.js skips a second strip when the HTML snapshot is already there. Missing scan clocks stay quiet. Display only; not a buy gate.
 - Charts page `/desk/charts` speaks scan breadth on first paint. Overview already printed the scan-list A/D glance while Charts HTML still waited on D3 and hid that glance until `/desk/api/charts` loaded. A failed D3 load kept breadth silent. Charts.js skips a second glance when the HTML snapshot is already there. Empty pulses stay quiet. Display only; not a buy gate.
 - Charts page `/desk/charts` speaks Last exit on first paint. Overview already printed the newest closed round while Charts HTML still waited on D3 and hid that glance until `/desk/api/charts` loaded. A failed D3 load kept the exit silent. Charts.js skips a second glance when the HTML snapshot is already there. Books with no closed rounds stay quiet. Display only; not a buy gate.
 - Charts page `/desk/charts` speaks Hold lock on first paint. Overview already printed min-hold lock while Charts HTML still waited on D3 and hid that glance until `/desk/api/charts` loaded. A failed D3 load kept the lock silent. Charts.js skips a second glance when the HTML snapshot is already there. Empty books stay quiet. Display only; not a buy gate.
