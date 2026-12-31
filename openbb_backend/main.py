@@ -1372,6 +1372,7 @@ def paper_desk_api(account: str = Query(default="")):
 
     Speaks Book remaining live RR (``live_rr`` / ``live_rr_ready``) so
     ``/health`` cannot print ``live RR thin`` beside a silent desk snapshot.
+    Overview ``/desk`` speaks that same snapshot line.
     """
     from stock_checker.paper_accounts import AccountIdError, normalize_account_id
 

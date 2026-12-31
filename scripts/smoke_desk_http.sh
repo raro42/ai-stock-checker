@@ -62,6 +62,7 @@ check "/desk" "Ranked recs plus"
 check "/desk" "live scan"
 check "/desk" "cycle "
 check "/desk" "this pass"
+check "/desk" "overview-live-rr"
 # Mode A #4: signed shared desk account pin (legacy root ≠ named desk).
 check "/desk" "desk "
 check "/desk/api/leaderboard" "shared_desk"
