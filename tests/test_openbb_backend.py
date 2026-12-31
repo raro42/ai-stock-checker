@@ -3966,6 +3966,83 @@ def test_desk_charts_page_speaks_entry_gates_on_first_paint(
     assert ("charts-gates-h" in quiet_charts) is quiet_ready
 
 
+def test_desk_charts_page_speaks_book_posture_on_first_paint(
+    tmp_path: Path, monkeypatch
+):
+    """Overview already printed Book posture. Charts HTML cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    monkeypatch.setenv("DATA_DIR", str(data))
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {"MSFT": 1, "AAPL": 1},
+                "avg_buy_price": {"MSFT": 400.0, "AAPL": 180.0},
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    overview = client.get("/desk").text
+    charts = client.get("/desk/charts").text
+    api = client.get("/desk/api").json()
+    glance = api["book_posture_glance"]
+    assert glance["ready"] is True
+    line = glance.get("line") or ""
+    assert line
+    assert "live open" in line or "at_cap" in line or "overweight" in line
+    assert "book-posture-glance" in overview
+    assert 'id="charts-book-posture-h"' in charts
+    assert "book-posture-glance" in charts
+    assert line in overview
+    assert line in charts
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert 'document.querySelector("section.book-posture-glance")' in charts_js
+
+    quiet = tmp_path / "quiet"
+    quiet.mkdir()
+    (quiet / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 10000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (quiet / "trades.jsonl").write_text("")
+    (quiet / "archive").mkdir()
+    monkeypatch.setenv("DATA_DIR", str(quiet))
+    monkeypatch.setattr(backend, "DATA_DIR", quiet)
+    quiet_charts = TestClient(backend.app).get("/desk/charts").text
+    quiet_api = TestClient(backend.app).get("/desk/api").json()
+    quiet_ready = quiet_api["book_posture_glance"]["ready"] is True
+    assert ("book-posture-glance" in quiet_charts) is quiet_ready
+    assert ("charts-book-posture-h" in quiet_charts) is quiet_ready
+
+
 def test_desk_overview_page_speaks_snapshot_live_rr(tmp_path: Path, monkeypatch):
     """Charts already printed Live RR thin. Overview HTML cannot stay silent."""
     monkeypatch.setattr(backend, "API_KEY", "")
