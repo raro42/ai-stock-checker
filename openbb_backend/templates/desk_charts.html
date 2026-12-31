@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "macros.html" import promote_ab_glance %}
 {% block extra_head %}
   <script src="/desk/static/d3.min.js" defer></script>
   <script src="/desk/static/charts.js" defer></script>
@@ -15,6 +16,14 @@
 {% else %}
 <p class="sub charts-live-rr" id="charts-live-rr" hidden></p>
 {% endif %}
+
+{{ promote_ab_glance(
+  snap,
+  "charts-promote-ab-h",
+  "/desk/ops#ops-promote",
+  "Ops promote →",
+  "Fee-adjusted A/B window beside charts — do not flip promote mid-window. Not edge."
+) }}
 
 <div id="charts-root" class="charts-root" aria-live="polite">
   <p class="empty">Loading charts…</p>

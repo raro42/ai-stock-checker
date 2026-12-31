@@ -2955,6 +2955,76 @@ def test_desk_charts_page_speaks_snapshot_live_rr(tmp_path: Path, monkeypatch):
     assert "live RR thin" not in cost_page
 
 
+def test_desk_charts_page_speaks_window_a_close_honesty(
+    tmp_path: Path, monkeypatch
+):
+    """Overview already printed Window A Close honesty. Charts HTML cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {"SXR8.DE": 1},
+                "avg_buy_price": {"SXR8.DE": 726.28},
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "trader_config.json").write_text(
+        json.dumps(
+            {
+                "promote_experiment_strategy": False,
+                "max_positions": 5,
+                "min_hold_hours": 24,
+                "fee_preset": "revolut_standard",
+                "regime_gate": False,
+                "rs_gate": True,
+                "breadth_gate": False,
+                "ai_mode": "validate",
+                "ai_multi_role": False,
+            }
+        )
+    )
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    overview = client.get("/desk").text
+    charts = client.get("/desk/charts").text
+    api = client.get("/desk/api").json()
+    glance = api["promote_ab_glance"]
+    assert glance["ready"] is True
+    assert "promote-ab-glance" in overview
+    assert 'id="charts-promote-ab-h"' in charts
+    assert "promote-ab-glance" in charts
+    body = glance.get("summary_line") or glance.get("line") or ""
+    assert body
+    assert body in overview
+    assert body in charts
+    honesty = glance.get("honesty_line") or ""
+    if honesty:
+        assert "Close honesty" in overview
+        assert "Close honesty" in charts
+        assert honesty in charts
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert 'document.querySelector("section.promote-ab-glance")' in charts_js
+
+
 def test_desk_overview_page_speaks_snapshot_live_rr(tmp_path: Path, monkeypatch):
     """Charts already printed Live RR thin. Overview HTML cannot stay silent."""
     monkeypatch.setattr(backend, "API_KEY", "")
