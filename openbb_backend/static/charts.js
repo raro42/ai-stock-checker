@@ -2238,6 +2238,9 @@
   }
 
   function renderCalmStreakGlance(payload) {
+    // Charts HTML already speaks Paper calm streak on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.calm-streak-glance")) return;
     var glance = payload && payload.calm_streak_glance;
     if (!glance || !glance.ready || !glance.line) return;
     var wrap = document.createElement("section");

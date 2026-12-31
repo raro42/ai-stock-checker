@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import scan_freshness, soft_allow_glance, promote_ab_glance, book_learn_glance, book_risk_glance, concentration_glance, next_buy_glance, stuck_capital_glance, min_hold_lock_glance, postmortem_glance, breadth_glance %}
+{% from "macros.html" import scan_freshness, soft_allow_glance, calm_streak_glance, promote_ab_glance, book_learn_glance, book_risk_glance, concentration_glance, next_buy_glance, stuck_capital_glance, min_hold_lock_glance, postmortem_glance, breadth_glance %}
 {% block extra_head %}
   <script src="/desk/static/d3.min.js" defer></script>
   <script src="/desk/static/charts.js" defer></script>
@@ -25,6 +25,14 @@
   "/desk/ops#soft-h",
   "Ops memory →",
   "Gate passed with missing data beside charts — not a hard block. Generation-clash sleeves and RS-gap lean sit under soft lean. Full list on Ops."
+) }}
+
+{{ calm_streak_glance(
+  snap,
+  "charts-calm-h",
+  "/desk/ops#calm-h",
+  "Ops calm →",
+  "Promote compose-default unlock beside charts — calm ≠ edge; detail on Ops."
 ) }}
 
 {{ promote_ab_glance(
