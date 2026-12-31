@@ -2179,7 +2179,8 @@ a:active {
 }
 
 .charts-live-rr,
-.overview-live-rr {
+.overview-live-rr,
+.book-live-rr {
   font-variant-numeric: tabular-nums;
 }
 

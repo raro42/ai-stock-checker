@@ -21,6 +21,12 @@
   ) }}
 </header>
 
+{% if snap.live_rr_ready and snap.live_rr %}
+<p class="sub book-live-rr" id="book-live-rr">Live RR · {{ snap.live_rr }}</p>
+{% else %}
+<p class="sub book-live-rr" id="book-live-rr" hidden></p>
+{% endif %}
+
 <section class="risk-report" aria-labelledby="risk-h">
   <h2 id="risk-h" class="visually-hidden">Book risk</h2>
   <p class="risk-line">

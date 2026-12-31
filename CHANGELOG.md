@@ -26,6 +26,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Book `/desk/book` speaks Book `live RR thin` / `ok` / `hit` for marked lots as a `Live RR ·` snapshot line. Overview already printed that band while the holdings page still hid the `/desk/api` snapshot beside per-lot chips. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - Overview `/desk` speaks Book `live RR thin` / `ok` / `hit` for marked lots as a `Live RR ·` snapshot line. Charts already printed that band while a single-book Overview still hid the `/desk/api` snapshot beside per-lot chips. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - Live trader CURRENT POSITIONS ANALYSIS speaks Book `live RR thin` / `ok` / `hit` for marked lots. Portfolio Summary already printed that band while the live Yahoo/Binance table still listed those names without remaining reward. The line is labeled scan marks so a live P&L row cannot look like the RR clock. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - Live trader Portfolio Summary speaks Book `live RR thin` / `ok` / `hit` for marked lots. `/health` and `scripts/benchmark_listed_funds.py` already printed that band while Ops trader logs still stamped `Holdings: 5 positions` without remaining reward. Scan lasts mark the band; unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
