@@ -27,6 +27,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Charts page `/desk/charts` speaks Next buy on first paint. Book already printed the suggested next-buy size while Charts HTML still waited on D3 and hid that glance until `/desk/api/charts` loaded. A failed D3 load kept the size silent. Charts.js skips a second glance when the HTML snapshot is already there. Display only; not a buy gate.
 - Charts page `/desk/charts` speaks Conc on first paint. Overview already printed the largest-name cap while Charts HTML still waited on D3 and hid that glance until `/desk/api/charts` loaded. A failed D3 load kept the glance silent. Charts.js skips a second glance when the HTML snapshot is already there. Display only; not a buy gate.
 - Charts page `/desk/charts` speaks Book risk on first paint. Overview already printed slots and posture while Charts HTML still waited on D3 and hid that glance until `/desk/api/charts` loaded. A failed D3 load kept the glance silent. Charts.js skips a second glance when the HTML snapshot is already there. Display only; not a buy gate.
 - Charts page `/desk/charts` speaks Book learning on first paint. Overview already printed leftover after fees while Charts HTML still waited on D3 and hid that Learn strip until `/desk/api/charts` loaded. A failed D3 load kept the lesson silent. Charts.js skips a second glance when the HTML snapshot is already there. Empty books stay quiet. Display only; not a buy gate.

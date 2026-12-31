@@ -4693,6 +4693,9 @@
 
 
   function renderNextBuyGlance(payload) {
+    // Charts HTML already speaks Next buy on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.next-buy-glance")) return;
     var glance = payload && payload.next_buy_glance;
     if (!glance || !glance.ready || !glance.line) return;
     var wrap = document.createElement("section");
