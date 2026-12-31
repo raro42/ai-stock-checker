@@ -3202,6 +3202,85 @@ def test_desk_charts_page_speaks_conc_on_first_paint(
     assert 'document.querySelector("section.concentration-glance")' in charts_js
 
 
+def test_desk_charts_page_speaks_pretrade_on_first_paint(
+    tmp_path: Path, monkeypatch
+):
+    """Book already printed Pre-trade. Charts HTML cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {"SXR8.DE": 1},
+                "avg_buy_price": {"SXR8.DE": 726.28},
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    book = client.get("/desk/book").text
+    charts = client.get("/desk/charts").text
+    api = client.get("/desk/api").json()
+    glance = api["pretrade_glance"]
+    assert glance["ready"] is True
+    level = glance.get("level") or ""
+    notes = "; ".join(glance.get("notes") or []) or (glance.get("line") or "")
+    assert level
+    assert notes
+    assert "pretrade-glance" in book
+    assert 'id="charts-pretrade-h"' in charts
+    assert "pretrade-glance" in charts
+    assert level in book
+    assert level in charts
+    assert notes in book
+    assert notes in charts
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert 'document.querySelector("section.pretrade-glance")' in charts_js
+
+    quiet = tmp_path / "quiet"
+    quiet.mkdir()
+    (quiet / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 10000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (quiet / "trades.jsonl").write_text("")
+    (quiet / "archive").mkdir()
+    monkeypatch.setenv("DATA_DIR", str(quiet))
+    monkeypatch.setattr(backend, "DATA_DIR", quiet)
+    quiet_charts = TestClient(backend.app).get("/desk/charts").text
+    quiet_api = TestClient(backend.app).get("/desk/api").json()
+    quiet_ready = quiet_api["pretrade_glance"]["ready"] is True
+    assert ("pretrade-glance" in quiet_charts) is quiet_ready
+    assert ("charts-pretrade-h" in quiet_charts) is quiet_ready
+
+
 def test_desk_charts_page_speaks_next_buy_on_first_paint(
     tmp_path: Path, monkeypatch
 ):

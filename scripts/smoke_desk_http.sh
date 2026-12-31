@@ -133,6 +133,13 @@ if [[ "${_posture_ready}" == "1" ]]; then
   check "/desk/charts" "book-posture-glance"
   check "/desk" "book-posture-glance"
 fi
+check "/desk/static/charts.js" "section.pretrade-glance"
+_pretrade_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('pretrade_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_pretrade_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-pretrade-h"
+  check "/desk/charts" "pretrade-glance"
+  check "/desk/book" "pretrade-glance"
+fi
 check "/desk/api/charts" "scan_report_coverage"
 check "/desk/static/charts.js" "renderLiveRrGlance"
 check "/desk/api/charts" "book_learn_glance"

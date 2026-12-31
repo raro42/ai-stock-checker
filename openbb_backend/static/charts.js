@@ -2007,6 +2007,9 @@
   }
 
   function renderPretradeGlance(payload) {
+    // Charts HTML already speaks Pre-trade on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.pretrade-glance")) return;
     var glance = payload && payload.pretrade_glance;
     if (!glance || !glance.ready || !glance.level) return;
     var wrap = document.createElement("section");
