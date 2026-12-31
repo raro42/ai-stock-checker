@@ -3102,6 +3102,56 @@ def test_desk_charts_page_speaks_book_learn_on_first_paint(
     assert "leftover €-10.00" not in quiet
 
 
+def test_desk_charts_page_speaks_book_risk_on_first_paint(
+    tmp_path: Path, monkeypatch
+):
+    """Overview already printed slots/posture. Charts HTML cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {"SXR8.DE": 1},
+                "avg_buy_price": {"SXR8.DE": 726.28},
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    overview = client.get("/desk").text
+    charts = client.get("/desk/charts").text
+    api = client.get("/desk/api").json()
+    glance = api["book_risk_glance"]
+    assert glance["ready"] is True
+    line = glance.get("line") or ""
+    assert line
+    assert "book-risk-glance" in overview
+    assert 'id="charts-book-risk-h"' in charts
+    assert "book-risk-glance" in charts
+    assert line in overview
+    assert line in charts
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert 'document.querySelector("section.book-risk-glance")' in charts_js
+
+
 def test_desk_overview_page_speaks_snapshot_live_rr(tmp_path: Path, monkeypatch):
     """Charts already printed Live RR thin. Overview HTML cannot stay silent."""
     monkeypatch.setattr(backend, "API_KEY", "")
