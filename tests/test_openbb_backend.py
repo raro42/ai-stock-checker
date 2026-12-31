@@ -3177,6 +3177,62 @@ def test_desk_ideas_page_speaks_snapshot_live_rr(tmp_path: Path, monkeypatch):
     assert "live RR thin" not in cost_page
 
 
+def test_desk_ops_page_speaks_snapshot_live_rr(tmp_path: Path, monkeypatch):
+    """Ideas already printed Live RR thin. Ops HTML cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {"SXR8.DE": 1, "4GLD.DE": 1, "MSFT": 1},
+                "avg_buy_price": {
+                    "SXR8.DE": 726.28,
+                    "4GLD.DE": 111.79,
+                    "MSFT": 400.0,
+                },
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "listed_funds": [
+                    {"symbol": "SXR8.DE", "price": 751.32, "score": 28.4},
+                    {"symbol": "4GLD.DE", "price": 107.48, "score": 22.1},
+                ],
+                "stock_breakouts": [],
+                "recommendations": [],
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    snap = client.get("/desk/api").json()
+    ideas = client.get("/desk/ideas").text
+    page = client.get("/desk/ops").text
+    assert snap["live_rr"] == "SXR8.DE · live RR thin · 4GLD.DE · live RR ok"
+    assert "Live RR · SXR8.DE · live RR thin · 4GLD.DE · live RR ok" in ideas
+    assert 'id="ops-live-rr"' in page
+    assert "Live RR · SXR8.DE · live RR thin · 4GLD.DE · live RR ok" in page
+    assert "MSFT · live RR" not in page
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    cost_page = client.get("/desk/ops").text
+    assert "Live RR ·" not in cost_page
+    assert "live RR thin" not in cost_page
+
+
 def test_leaderboard_speaks_book_live_rr(tmp_path: Path, monkeypatch):
     """/desk/api already printed live RR thin. Leaderboard cannot stay silent."""
     monkeypatch.setattr(backend, "API_KEY", "")

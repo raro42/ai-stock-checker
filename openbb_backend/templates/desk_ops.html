@@ -8,6 +8,12 @@
   {{ scan_freshness(snap) }}
 </header>
 
+{% if snap.live_rr_ready and snap.live_rr %}
+<p class="sub ops-live-rr" id="ops-live-rr">Live RR · {{ snap.live_rr }}</p>
+{% else %}
+<p class="sub ops-live-rr" id="ops-live-rr" hidden></p>
+{% endif %}
+
 {{ breadth_glance(
   snap,
   "ops-breadth-h",

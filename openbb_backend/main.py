@@ -1374,6 +1374,8 @@ def paper_desk_api(account: str = Query(default="")):
     ``/health`` cannot print ``live RR thin`` beside a silent desk snapshot.
     Overview ``/desk`` speaks that same snapshot line.
     Book ``/desk/book`` speaks that same snapshot line.
+    Ideas ``/desk/ideas`` speaks that same snapshot line.
+    Ops ``/desk/ops`` speaks that same snapshot line.
     """
     from stock_checker.paper_accounts import AccountIdError, normalize_account_id
 
