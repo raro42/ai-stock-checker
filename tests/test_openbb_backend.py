@@ -3715,6 +3715,83 @@ def test_desk_charts_page_speaks_scan_freshness_on_first_paint(
     assert ('class="scan-fresh' in quiet_charts) is quiet_ready
 
 
+def test_desk_charts_page_speaks_soft_allow_on_first_paint(
+    tmp_path: Path, monkeypatch
+):
+    """Overview already printed fail-open soft-allows. Charts HTML cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    from stock_checker.gate_audit import record_soft_allow
+
+    record_soft_allow(data, "rs", "insufficient history")
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    overview = client.get("/desk").text
+    charts = client.get("/desk/charts").text
+    api = client.get("/desk/api").json()
+    glance = api["soft_allow_glance"]
+    assert glance["ready"] is True
+    line = glance.get("line_core") or glance.get("line") or ""
+    assert line
+    assert "soft-allow-glance" in overview
+    assert 'id="charts-soft-allow-h"' in charts
+    assert "soft-allow-glance" in charts
+    assert line in overview
+    assert line in charts
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert 'document.querySelector("section.soft-allow-glance")' in charts_js
+
+    quiet = tmp_path / "quiet"
+    quiet.mkdir()
+    (quiet / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 10000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (quiet / "trades.jsonl").write_text("")
+    (quiet / "archive").mkdir()
+    monkeypatch.setattr(backend, "DATA_DIR", quiet)
+    quiet_charts = TestClient(backend.app).get("/desk/charts").text
+    quiet_api = TestClient(backend.app).get("/desk/api").json()
+    assert quiet_api["soft_allow_glance"]["ready"] is False
+    assert "soft-allow-glance" not in quiet_charts
+    assert "charts-soft-allow-h" not in quiet_charts
+
+
 def test_desk_overview_page_speaks_snapshot_live_rr(tmp_path: Path, monkeypatch):
     """Charts already printed Live RR thin. Overview HTML cannot stay silent."""
     monkeypatch.setattr(backend, "API_KEY", "")
@@ -7981,6 +8058,11 @@ def test_desk_overview_soft_allow_glance(tmp_path: Path, monkeypatch):
     assert "pretrade-glance" in breadth.text
     assert "breadth-pretrade-h" in breadth.text
     assert "Pre-trade" in breadth.text
+    charts = client.get("/desk/charts")
+    assert charts.status_code == 200
+    assert "soft-allow-glance" in charts.text
+    assert "charts-soft-allow-h" in charts.text
+    assert "no SPY bars" in charts.text
     day = "2026-09-08"
     arch = tmp_path / "archive"
     arch.mkdir(parents=True, exist_ok=True)

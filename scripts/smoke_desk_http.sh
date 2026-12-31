@@ -112,6 +112,13 @@ if [[ "${_fresh_ready}" == "1" ]]; then
   check "/desk/charts" "scan-fresh"
   check "/desk" "scan-fresh"
 fi
+check "/desk/static/charts.js" "section.soft-allow-glance"
+_soft_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('soft_allow_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_soft_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-soft-allow-h"
+  check "/desk/charts" "soft-allow-glance"
+  check "/desk" "soft-allow-glance"
+fi
 check "/desk/api/charts" "scan_report_coverage"
 check "/desk/static/charts.js" "renderLiveRrGlance"
 check "/desk/api/charts" "book_learn_glance"

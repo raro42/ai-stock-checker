@@ -2066,6 +2066,9 @@
   }
 
   function renderSoftAllowGlance(payload) {
+    // Charts HTML already speaks fail-open soft-allows on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.soft-allow-glance")) return;
     var glance = payload && payload.soft_allow_glance;
     if (!glance || !glance.ready || !(glance.line_core || glance.line)) return;
     var wrap = document.createElement("section");
