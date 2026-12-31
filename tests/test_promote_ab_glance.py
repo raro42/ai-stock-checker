@@ -6926,6 +6926,55 @@ def test_promote_ab_glance_b_blocked_still_speaks_close_freshness() -> None:
     assert "ready for B" not in aging["line"]
 
 
+def test_promote_ab_glance_b_blocked_still_speaks_close_honesty() -> None:
+    """Knob drift must not hide Close honesty (payoff/fees stay folded)."""
+    runtime = {
+        "promote_experiment_strategy": False,
+        "max_positions": 5,
+        "min_hold_hours": 24,
+        "fee_preset": "revolut_standard",
+        "regime_gate": True,
+        "rs_gate": True,
+        "breadth_gate": True,
+        "ai_mode": "validate",
+        "ai_multi_role": False,
+        "scan_interval_min": 15,
+        "trade_interval_min": 5,
+    }
+    g = build_promote_ab_glance(
+        runtime,
+        as_of=date(2026, 9, 14),
+        open_positions=2,
+        window_stats={
+            "trades": 12,
+            "buys": 8,
+            "sells": 4,
+            "fees": 180.0,
+            "realized_pnl": 200.0,
+            "net_after_all_fees": 20.0,
+            "wins": 3,
+            "losses": 1,
+            "avg_win": 20.0,
+            "avg_loss": 40.0,
+            "last_sell": "2026-09-11T15:00:00+00:00",
+        },
+    )
+    assert g["b_ready"] is False
+    assert g["tone"] == "warn"
+    assert "B blocked" in g["summary_line"]
+    assert "multi-role off≠on" in g["summary_line"]
+    assert "A fresh closes" in g["summary_line"]
+    assert "last sell 1d" in g["summary_line"]
+    assert "ready for B" not in g["summary_line"]
+    assert "A payoff thin · 0.5×" in g["honesty_line"]
+    assert "A fees thin" in g["honesty_line"]
+    assert "A payoff thin · 0.5×" in g["line"]
+    assert "B blocked" in g["line"]
+    assert "A payoff thin" not in g["summary_line"]
+    assert "ready for B" not in g["line"]
+    assert g["honesty_warns"]
+
+
 def test_promote_ab_glance_b_blocked_on_cadence_drift() -> None:
     g = build_promote_ab_glance(
         {

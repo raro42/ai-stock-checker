@@ -20,6 +20,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Fixed
 
+- Window A promote glance keeps Close honesty beside `B blocked`. Live Overview said `B blocked · regime off≠on` and hid `A payoff thin · 0.8×` / `A fees thin` / `A exits unknown · 15` even though `/desk/api` already computed those bits. Knob drift still waits Window B; stale closes still outrank the wait. Warn only; not a buy gate.
 - `scripts/run_experiment.py` and `scripts/benchmark_buy_hold.py` print `--help` usage instead of starting a harness run. Sibling documented CLIs already did that; a help flag used to score the champion. No-arg overnight / benchmark paths stay. Not a buy gate.
 - Documented `scripts/summarize_trades.py`, `paper_leaderboard.py`, and `seed_trader_personalities.py` put the repo root on `sys.path` so `docker run … python3 scripts/summarize_trades.py` cannot crash with `ModuleNotFoundError: stock_checker`. FRIENDS / MULTI_ACCOUNT now use that Docker path. Not a buy gate.
 - Documented `scripts/reset_paper_portfolio.py` puts the repo root on `sys.path` so FRIENDS `docker run … python3 scripts/reset_paper_portfolio.py --help` cannot crash with `ModuleNotFoundError: stock_checker`. FRIENDS / MULTI_ACCOUNT / `fresh_start_keep.sh` now use that Docker path. Not a buy gate.
