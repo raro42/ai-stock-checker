@@ -2193,6 +2193,9 @@
   }
 
   function renderEntryGatesGlance(payload) {
+    // Charts HTML already speaks Entry gates on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.entry-gates-glance")) return;
     var glance = payload && payload.entry_gates_glance;
     if (!glance || !glance.ready || !glance.line) return;
     var wrap = document.createElement("section");

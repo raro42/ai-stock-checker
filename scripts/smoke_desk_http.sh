@@ -119,6 +119,13 @@ if [[ "${_soft_ready}" == "1" ]]; then
   check "/desk/charts" "soft-allow-glance"
   check "/desk" "soft-allow-glance"
 fi
+check "/desk/static/charts.js" "section.entry-gates-glance"
+_gates_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('entry_gates_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_gates_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-gates-h"
+  check "/desk/charts" "entry-gates-glance"
+  check "/desk" "entry-gates-glance"
+fi
 check "/desk/api/charts" "scan_report_coverage"
 check "/desk/static/charts.js" "renderLiveRrGlance"
 check "/desk/api/charts" "book_learn_glance"

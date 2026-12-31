@@ -27,6 +27,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Charts page `/desk/charts` speaks Entry gates on first paint. Overview already printed regime / RS / breadth / promote while Charts HTML still waited on D3 and hid that glance until `/desk/api/charts` loaded. A failed D3 load kept the filter strip silent. Charts.js skips a second glance when the HTML snapshot is already there. Display only; not a buy gate.
 - Charts page `/desk/charts` speaks Paper calm streak on first paint. Overview already printed `0/30 calm days` / promote-unlock progress while Charts HTML still waited on D3 and hid that glance until `/desk/api/charts` loaded. A failed D3 load kept calm ≠ edge silent. Charts.js skips a second glance when the HTML snapshot is already there. Display only; not a buy gate.
 - Charts page `/desk/charts` speaks fail-open soft-allows on first paint. Overview already printed the Soft-allow glance while Charts HTML still waited on D3 and hid that glance until `/desk/api/charts` loaded. A failed D3 load kept fail-open memory silent. Charts.js skips a second glance when the HTML snapshot is already there. Empty rings stay quiet. Display only; not a buy gate.
 - Charts page `/desk/charts` speaks scan freshness on first paint. Overview already printed scan age while Charts HTML still waited on D3 and hid that strip until `/desk/api/charts` loaded. A failed D3 load kept scan age silent. Charts.js skips a second strip when the HTML snapshot is already there. Missing scan clocks stay quiet. Display only; not a buy gate.

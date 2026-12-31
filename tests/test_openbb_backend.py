@@ -3879,6 +3879,93 @@ def test_desk_charts_page_speaks_calm_streak_on_first_paint(
     assert ("charts-calm-h" in quiet_charts) is quiet_ready
 
 
+def test_desk_charts_page_speaks_entry_gates_on_first_paint(
+    tmp_path: Path, monkeypatch
+):
+    """Overview already printed Entry gates. Charts HTML cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    monkeypatch.setenv("DATA_DIR", str(data))
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    (data / "trader_config.json").write_text(
+        json.dumps(
+            {
+                "regime_gate": False,
+                "rs_gate": True,
+                "breadth_gate": False,
+                "promote_experiment_strategy": False,
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    overview = client.get("/desk").text
+    charts = client.get("/desk/charts").text
+    api = client.get("/desk/api").json()
+    glance = api["entry_gates_glance"]
+    assert glance["ready"] is True
+    line = glance.get("line") or ""
+    assert line
+    assert "RS on" in line
+    assert "entry-gates-glance" in overview
+    assert 'id="charts-gates-h"' in charts
+    assert "entry-gates-glance" in charts
+    assert line in overview
+    assert line in charts
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert 'document.querySelector("section.entry-gates-glance")' in charts_js
+
+    quiet = tmp_path / "quiet"
+    quiet.mkdir()
+    (quiet / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 10000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (quiet / "trades.jsonl").write_text("")
+    (quiet / "archive").mkdir()
+    monkeypatch.setenv("DATA_DIR", str(quiet))
+    monkeypatch.setattr(backend, "DATA_DIR", quiet)
+    quiet_charts = TestClient(backend.app).get("/desk/charts").text
+    quiet_api = TestClient(backend.app).get("/desk/api").json()
+    quiet_ready = quiet_api["entry_gates_glance"]["ready"] is True
+    assert ("entry-gates-glance" in quiet_charts) is quiet_ready
+    assert ("charts-gates-h" in quiet_charts) is quiet_ready
+
+
 def test_desk_overview_page_speaks_snapshot_live_rr(tmp_path: Path, monkeypatch):
     """Charts already printed Live RR thin. Overview HTML cannot stay silent."""
     monkeypatch.setattr(backend, "API_KEY", "")
