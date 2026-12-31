@@ -82,6 +82,12 @@ check "/desk/static/charts.js" "section.concentration-glance"
 check "/desk/charts" "charts-size-h"
 check "/desk/charts" "next-buy-glance"
 check "/desk/static/charts.js" "section.next-buy-glance"
+check "/desk/static/charts.js" "section.stuck-capital-glance"
+_stuck_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('stuck_capital_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_stuck_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-stuck-h"
+  check "/desk/charts" "stuck-capital-glance"
+fi
 check "/desk/api/charts" "scan_report_coverage"
 check "/desk/static/charts.js" "renderLiveRrGlance"
 check "/desk/api/charts" "book_learn_glance"

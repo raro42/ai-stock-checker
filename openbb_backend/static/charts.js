@@ -4469,6 +4469,9 @@
   }
 
   function renderStuckCapitalGlance(payload) {
+    // Charts HTML already speaks Stuck capital on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.stuck-capital-glance")) return;
     var glance = payload && payload.stuck_capital_glance;
     if (!glance || !glance.ready || !glance.line) return;
     var wrap = document.createElement("section");
