@@ -17,6 +17,12 @@
   <p class="mode">{{ snap.weekend_hint }}</p>
 </header>
 
+{% if snap.live_rr_ready and snap.live_rr %}
+<p class="sub screener-live-rr" id="screener-live-rr">Live RR · {{ snap.live_rr }}</p>
+{% else %}
+<p class="sub screener-live-rr" id="screener-live-rr" hidden></p>
+{% endif %}
+
 <section class="strip" aria-label="Screener counts">
   <div>
     <span class="k">Recommendations</span>

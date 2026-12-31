@@ -2180,7 +2180,8 @@ a:active {
 
 .charts-live-rr,
 .overview-live-rr,
-.book-live-rr {
+.book-live-rr,
+.screener-live-rr {
   font-variant-numeric: tabular-nums;
 }
 
