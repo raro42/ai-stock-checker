@@ -3342,6 +3342,87 @@ def test_desk_charts_page_speaks_stuck_capital_on_first_paint(
     assert "charts-stuck-h" not in quiet_charts
 
 
+def test_desk_charts_page_speaks_hold_lock_on_first_paint(
+    tmp_path: Path, monkeypatch
+):
+    """Overview already printed Hold lock. Charts HTML cannot stay silent."""
+    import time
+
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    now = 1_700_000_000.0
+    monkeypatch.setattr(time, "time", lambda: now)
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {"EXPE": 10},
+                "avg_buy_price": {"EXPE": 100},
+                "total_fees_paid": 0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "entry_times.json").write_text(json.dumps({"EXPE": now - 48 * 3600}))
+    (data / "trader_config.json").write_text(json.dumps({"min_hold_hours": 24}))
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    overview = client.get("/desk").text
+    charts = client.get("/desk/charts").text
+    api = client.get("/desk/api").json()
+    glance = api["min_hold_lock_glance"]
+    assert glance["ready"] is True
+    line = glance.get("line") or ""
+    assert line
+    assert "min-hold-lock-glance" in overview
+    assert 'id="charts-min-hold-lock-h"' in charts
+    assert "min-hold-lock-glance" in charts
+    assert line in overview
+    assert line in charts
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert 'document.querySelector("section.min-hold-lock-glance")' in charts_js
+
+    quiet = tmp_path / "quiet"
+    quiet.mkdir()
+    (quiet / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 10000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (quiet / "trades.jsonl").write_text("")
+    (quiet / "archive").mkdir()
+    (quiet / "archive" / "opportunities_latest.json").write_text("{}")
+    monkeypatch.setattr(backend, "DATA_DIR", quiet)
+    quiet_charts = TestClient(backend.app).get("/desk/charts").text
+    quiet_api = TestClient(backend.app).get("/desk/api").json()
+    assert quiet_api["min_hold_lock_glance"]["ready"] is False
+    assert "min-hold-lock-glance" not in quiet_charts
+    assert "charts-min-hold-lock-h" not in quiet_charts
+
+
 def test_desk_overview_page_speaks_snapshot_live_rr(tmp_path: Path, monkeypatch):
     """Charts already printed Live RR thin. Overview HTML cannot stay silent."""
     monkeypatch.setattr(backend, "API_KEY", "")
