@@ -3025,6 +3025,83 @@ def test_desk_charts_page_speaks_window_a_close_honesty(
     assert 'document.querySelector("section.promote-ab-glance")' in charts_js
 
 
+def test_desk_charts_page_speaks_book_learn_on_first_paint(
+    tmp_path: Path, monkeypatch
+):
+    """Overview already printed leftover after fees. Charts HTML cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "learn"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10_000,
+                "cash": 10_030,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 20,
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text(
+        json.dumps(
+            {
+                "timestamp": "2026-07-26 10:00:00",
+                "type": "BUY",
+                "symbol": "SPY",
+                "quantity": 1.0,
+                "price": 100.0,
+                "commission": 10.0,
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "timestamp": "2026-07-28 10:00:00",
+                "type": "SELL",
+                "symbol": "SPY",
+                "quantity": 1.0,
+                "price": 110.0,
+                "commission": 10.0,
+                "profit_loss": 10.0,
+                "exit_reason": "tp",
+            }
+        )
+        + "\n"
+    )
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    overview = client.get("/desk").text
+    charts = client.get("/desk/charts").text
+    api = client.get("/desk/api").json()
+    glance = api["book_learn_glance"]
+    assert glance["ready"] is True
+    line = glance.get("line") or ""
+    assert "leftover €-10.00" in line
+    assert "book-learn-glance" in overview
+    assert 'id="charts-learn-h"' in charts
+    assert "book-learn-glance" in charts
+    assert line in overview
+    assert line in charts
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert 'document.querySelector("section.book-learn-glance")' in charts_js
+    (data / "trades.jsonl").write_text("")
+    quiet = client.get("/desk/charts").text
+    assert "book-learn-glance" not in quiet
+    assert "leftover €-10.00" not in quiet
+
+
 def test_desk_overview_page_speaks_snapshot_live_rr(tmp_path: Path, monkeypatch):
     """Charts already printed Live RR thin. Overview HTML cannot stay silent."""
     monkeypatch.setattr(backend, "API_KEY", "")
