@@ -99,6 +99,7 @@ from openbb_backend.desk import (
     holdings_market_value_sort_key,
     scan_breadth_pulse_for_day,
     scan_day_listed_funds,
+    scan_log_snapshot_live_rr,
     speak_today_scan_log_live_rr,
     screener_zero_result_missing_share,
     screener_zero_result_missing_sleeves,
@@ -1377,6 +1378,8 @@ def paper_desk_api(account: str = Query(default="")):
     Ideas ``/desk/ideas`` speaks that same snapshot line.
     Ops ``/desk/ops`` speaks that same snapshot line.
     Breadth ``/desk/breadth`` speaks that same snapshot line.
+    Today's UTC scan-log ``/desk/scan-log/{day}`` speaks that same snapshot line.
+    Older UTC scan-log days stay scan-state.
     """
     from stock_checker.paper_accounts import AccountIdError, normalize_account_id
 
@@ -2159,6 +2162,11 @@ def desk_scan_log(request: Request, day: str):
         body,
         fund_sleeve.get("listed_funds") or [],
         snap.get("holdings"),
+    )
+    # Breadth already prints the snapshot line. Older days stay scan-state
+    # so a Friday log cannot inherit today's remaining reward.
+    snap["live_rr"], snap["live_rr_ready"] = scan_log_snapshot_live_rr(
+        day, snap.get("live_rr"), snap.get("live_rr_ready")
     )
     canon = f"/desk/scan-log/{day}"
     if account_id:

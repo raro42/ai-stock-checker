@@ -2901,6 +2901,31 @@ def speak_today_scan_log_live_rr(
     return text, spoken
 
 
+def scan_log_snapshot_live_rr(
+    day: object,
+    live_rr: object,
+    live_rr_ready: object,
+    *,
+    now: datetime | None = None,
+) -> tuple[str, bool]:
+    """Today's scan-log HTML speaks the Book Live RR snapshot; older days stay off.
+
+    Breadth already prints ``Live RR · live RR thin`` while today's scan-log
+    page still hid that line beside rec tables. A held name that dropped off
+    that day's recs still needs the snapshot. Older UTC days stay scan-state
+    so a Friday log cannot inherit today's remaining reward. Unmarked /
+    cost-only books stay quiet. Display only; not a gate.
+    """
+    from stock_checker.risk_halts import utc_day_key
+
+    want = "" if isinstance(day, bool) else str(day or "").strip()
+    if want != utc_day_key(now):
+        return "", False
+    line = "" if isinstance(live_rr, bool) else str(live_rr or "").strip()
+    ready = live_rr_ready is True and bool(line)
+    return (line if ready else ""), ready
+
+
 def scan_list_junk_count(raw: Any) -> int:
     """Count non-object slots inside a scan list (display honesty).
 

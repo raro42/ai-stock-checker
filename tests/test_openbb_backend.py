@@ -3289,6 +3289,120 @@ def test_desk_breadth_page_speaks_snapshot_live_rr(tmp_path: Path, monkeypatch):
     assert "live RR thin" not in cost_page
 
 
+def test_scan_log_snapshot_live_rr_stays_today_only():
+    """A Friday archive cannot inherit today's Book remaining-reward line."""
+    from datetime import datetime, timezone
+
+    from openbb_backend.desk import scan_log_snapshot_live_rr
+
+    now = datetime(2026, 12, 31, 12, 0, tzinfo=timezone.utc)
+    line = "SXR8.DE · live RR thin · 4GLD.DE · live RR ok"
+    assert scan_log_snapshot_live_rr(
+        "2026-12-31", line, True, now=now
+    ) == (line, True)
+    assert scan_log_snapshot_live_rr(
+        "2026-12-30", line, True, now=now
+    ) == ("", False)
+    assert scan_log_snapshot_live_rr(
+        "2026-12-31", line, False, now=now
+    ) == ("", False)
+    assert scan_log_snapshot_live_rr(
+        True, line, True, now=now
+    ) == ("", False)
+
+
+def test_desk_scan_log_page_speaks_snapshot_live_rr(tmp_path: Path, monkeypatch):
+    """Breadth already printed Live RR thin. Today's scan-log HTML cannot stay silent."""
+    from datetime import timedelta
+
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {"SXR8.DE": 1, "4GLD.DE": 1, "MSFT": 1},
+                "avg_buy_price": {
+                    "SXR8.DE": 726.28,
+                    "4GLD.DE": 111.79,
+                    "MSFT": 400.0,
+                },
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    today = datetime.now(timezone.utc)
+    day = today.strftime("%Y-%m-%d")
+    stamp = today.strftime("%Y%m%d_%H%M%S")
+    yday = today - timedelta(days=1)
+    yday_key = yday.strftime("%Y-%m-%d")
+    yday_stamp = yday.strftime("%Y%m%d_182000")
+    payload = {
+        "scan_time": today.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "listed_funds": [
+            {"symbol": "SXR8.DE", "price": 751.32, "score": 28.4},
+            {"symbol": "4GLD.DE", "price": 107.48, "score": 22.1},
+        ],
+        "stock_breakouts": [],
+        "recommendations": [],
+        "coverage": "this pass 2",
+    }
+    report = (
+        "PAPER SCAN OPPORTUNITY LIST\n"
+        f"Generated: {payload['scan_time']}\n"
+        "Coverage: this pass 2\n"
+        "LISTED FUNDS (ETF / metal ETC)\n"
+        "SXR8.DE    US equity        €    751.32\n"
+        "4GLD.DE    metal            €    107.48\n"
+        "End of Report\n"
+    )
+    y_payload = dict(payload)
+    y_payload["scan_time"] = yday.strftime("%Y-%m-%dT18:20:00Z")
+    y_report = report.replace(str(payload["scan_time"]), str(y_payload["scan_time"]))
+    arch = data / "archive"
+    arch.mkdir()
+    (arch / "opportunities_latest.json").write_text(json.dumps(payload))
+    (arch / "opportunities_latest.txt").write_text(report, encoding="utf-8")
+    (arch / f"opportunities_{stamp}.json").write_text(
+        json.dumps(payload), encoding="utf-8"
+    )
+    (arch / f"opportunities_{stamp}.txt").write_text(report, encoding="utf-8")
+    (arch / f"opportunities_{yday_stamp}.json").write_text(
+        json.dumps(y_payload), encoding="utf-8"
+    )
+    (arch / f"opportunities_{yday_stamp}.txt").write_text(
+        y_report, encoding="utf-8"
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    snap = client.get("/desk/api").json()
+    breadth = client.get("/desk/breadth").text
+    page = client.get(f"/desk/scan-log/{day}").text
+    y_page = client.get(f"/desk/scan-log/{yday_key}").text
+    assert snap["live_rr"] == "SXR8.DE · live RR thin · 4GLD.DE · live RR ok"
+    assert "Live RR · SXR8.DE · live RR thin · 4GLD.DE · live RR ok" in breadth
+    assert 'id="scan-log-live-rr"' in page
+    assert "Live RR · SXR8.DE · live RR thin · 4GLD.DE · live RR ok" in page
+    assert "MSFT · live RR" not in page
+    assert "Live RR · SXR8.DE" not in y_page
+    assert "live RR thin" not in y_page
+    for path in arch.glob("opportunities_*.json"):
+        path.write_text("{}")
+    (arch / "opportunities_latest.json").write_text("{}")
+    cost_page = client.get(f"/desk/scan-log/{day}").text
+    assert "Live RR ·" not in cost_page
+    assert "live RR thin" not in cost_page
+
+
 def test_leaderboard_speaks_book_live_rr(tmp_path: Path, monkeypatch):
     """/desk/api already printed live RR thin. Leaderboard cannot stay silent."""
     monkeypatch.setattr(backend, "API_KEY", "")

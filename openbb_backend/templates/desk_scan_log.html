@@ -14,6 +14,11 @@
   </p>
   {% endif %}
   {{ scan_freshness(snap) }}
+{% if snap.live_rr_ready and snap.live_rr %}
+<p class="sub scan-log-live-rr" id="scan-log-live-rr">Live RR · {{ snap.live_rr }}</p>
+{% else %}
+<p class="sub scan-log-live-rr" id="scan-log-live-rr" hidden></p>
+{% endif %}
   {% if coverage_line %}
   <p class="sysline{% if coverage_line.startswith('scan coverage missing') or 'stamp missing' in coverage_line %} v down{% endif %}">{{ coverage_line }}</p>
   {% endif %}

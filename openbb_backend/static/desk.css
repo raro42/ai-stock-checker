@@ -2184,7 +2184,8 @@ a:active {
 .screener-live-rr,
 .ideas-live-rr,
 .ops-live-rr,
-.breadth-live-rr {
+.breadth-live-rr,
+.scan-log-live-rr {
   font-variant-numeric: tabular-nums;
 }
 

@@ -95,6 +95,7 @@ check "/desk/breadth" "breadth-live-rr"
 scan_day="$(date -u +%F)"
 check "/desk/scan-log/${scan_day}" "Coverage:"
 check "/desk/scan-log/${scan_day}" "Book learning"
+check "/desk/scan-log/${scan_day}" "scan-log-live-rr"
 check "/desk" "Book learning"
 # Paper scan lasts are EUR. Leftover `$ 47,220` / `€4.722e+04` hid the book unit.
 _scan_log_body="$(mktemp)"
