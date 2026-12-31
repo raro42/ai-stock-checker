@@ -8,6 +8,12 @@
   {{ scan_freshness(snap) }}
 </header>
 
+{% if snap.live_rr_ready and snap.live_rr %}
+<p class="sub breadth-live-rr" id="breadth-live-rr">Live RR · {{ snap.live_rr }}</p>
+{% else %}
+<p class="sub breadth-live-rr" id="breadth-live-rr" hidden></p>
+{% endif %}
+
 {{ pretrade_glance(
   snap,
   "breadth-pretrade-h",

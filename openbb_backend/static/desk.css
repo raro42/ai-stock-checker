@@ -2183,7 +2183,8 @@ a:active {
 .book-live-rr,
 .screener-live-rr,
 .ideas-live-rr,
-.ops-live-rr {
+.ops-live-rr,
+.breadth-live-rr {
   font-variant-numeric: tabular-nums;
 }
 

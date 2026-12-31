@@ -26,6 +26,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Breadth `/desk/breadth` speaks Book `live RR thin` / `ok` / `hit` for marked lots as a `Live RR ·` snapshot line. Ops already printed that band while the pulse page still hid the `/desk/api` snapshot beside session exposure. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - Ops `/desk/ops` speaks Book `live RR thin` / `ok` / `hit` for marked lots as a `Live RR ·` snapshot line. Ideas already printed that band while the knobs page still hid the `/desk/api` snapshot beside trader logs. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - Ideas `/desk/ideas` speaks Book `live RR thin` / `ok` / `hit` for marked lots as a `Live RR ·` snapshot line. Screener already printed that band while the research page still hid the `/desk/api` snapshot beside held chips. A held name that dropped off today's recs still speaks. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.
 - Screener `/desk/screener` speaks Book `live RR thin` / `ok` / `hit` for marked lots as a `Live RR ·` snapshot line. Book already printed that band while the opportunities page still hid the `/desk/api` snapshot beside held chips. Unmarked / cost-only books stay quiet. Display only; live exits stay TP/SL. Not a buy gate.

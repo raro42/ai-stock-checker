@@ -1376,6 +1376,7 @@ def paper_desk_api(account: str = Query(default="")):
     Book ``/desk/book`` speaks that same snapshot line.
     Ideas ``/desk/ideas`` speaks that same snapshot line.
     Ops ``/desk/ops`` speaks that same snapshot line.
+    Breadth ``/desk/breadth`` speaks that same snapshot line.
     """
     from stock_checker.paper_accounts import AccountIdError, normalize_account_id
 

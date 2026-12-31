@@ -90,6 +90,7 @@ check "/desk/screener" "screener-live-rr"
 check "/desk/breadth" "Cycle progress"
 check "/desk/breadth" "Book learning"
 check "/desk/breadth" "this pass"
+check "/desk/breadth" "breadth-live-rr"
 # Older archives rewrite heading + session; Coverage must sit in the report body.
 scan_day="$(date -u +%F)"
 check "/desk/scan-log/${scan_day}" "Coverage:"
