@@ -161,6 +161,13 @@ if [[ "${_roles_ready}" == "1" ]]; then
   check "/desk/charts" "ai-roles-glance"
   check "/desk" "ai-roles-glance"
 fi
+check "/desk/static/charts.js" "section.laya-glance"
+_laya_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('laya_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_laya_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-laya-h"
+  check "/desk/charts" "laya-glance"
+  check "/desk" "laya-glance"
+fi
 check "/desk/static/charts.js" "section.soft-allow-glance"
 _soft_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('soft_allow_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
 if [[ "${_soft_ready}" == "1" ]]; then

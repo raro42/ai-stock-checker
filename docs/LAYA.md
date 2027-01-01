@@ -124,7 +124,7 @@ and `exit_policy` stay authoritative. When advisory is on, the desk glance also 
 | Decision vs edge | Yes — `pass/edge clash · thin` / `reject/edge clash · strong` (and debate `BUY`/`SELL`); extremes only; mid `ok` silent; clash paints `aging` |
 | Decision vs conf | Yes — `pass/conf clash · lo` / `BUY/conf align · hi` (conviction model; mid `med` silent; clash paints `aging`) |
 | Sample lead (ring tilt) | Yes — decided ≥2 with a strict lead speaks `lead pass · N%` / debate `lead BUY · N%` after counts; 1 decided speaks `n=1`; ≥2 with no lead speaks `tied` (last-row ≠ sample tilt); runner present also speaks `ahead wide\|thin · +K` then `vs hold · N · P%` / `vs HOLD · N · P%` when #2 is clear (ownership % ≠ margin ≠ who is #2; absolute count ≠ runner share; sole-bucket / tied runners omit vs) |
-| Desk parity (Screener/Book/Ideas/Breadth/scan-log/Charts) | Yes — display only |
+| Desk parity (Screener/Book/Ideas/Breadth/scan-log/Charts) | Yes — display only. Charts `/desk/charts` first paint speaks the same glance so Overview cannot print advisory-on beside a silent Charts load |
 | Live **buy gate** / exits blocked by LAYA | **No** — deferred until paper evidence |
 
 Rules, soft gates, and `exit_policy` stay authoritative. Provider outage must never trap a position (QuantDinger fail-open pattern).
