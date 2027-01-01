@@ -27,6 +27,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Charts page `/desk/charts` speaks Mark coverage on first paint. Screener already printed `price coverage` while Charts HTML still waited on D3 and hid that glance until `/desk/api/charts` loaded. A failed D3 load kept scan-mark vs cost fallback silent. Charts.js skips a second glance when the HTML snapshot is already there. Empty books stay quiet. Display only; not a buy gate.
 - Charts page `/desk/charts` speaks Ledger health on first paint. Overview already printed `ledger ok` / thin / bad parse while Charts HTML still waited on D3 and hid that glance until `/desk/api/charts` loaded. A failed D3 load kept the ledger check silent. Charts.js skips a second glance when the HTML snapshot is already there. Missing ledger files stay quiet. Display only; not a buy gate.
 - Charts page `/desk/charts` speaks Pre-trade on first paint. Book already printed PASS / WARN / FAIL while Charts HTML still waited on D3 and hid that glance until `/desk/api/charts` loaded. A failed D3 load kept the buy checklist silent. Charts.js skips a second glance when the HTML snapshot is already there. Display only; not a buy gate.
 - Charts page `/desk/charts` speaks Book posture on first paint. Overview already printed `live open` / `at_cap` / `overweight` while Charts HTML still waited on D3 and hid that glance until `/desk/api/charts` loaded. A failed D3 load kept posture silent. Charts.js skips a second glance when the HTML snapshot is already there. Display only; not a buy gate.

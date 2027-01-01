@@ -2314,6 +2314,9 @@
   }
 
   function renderMarkCoverageGlance(payload) {
+    // Charts HTML already speaks Mark coverage on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.mark-coverage-glance")) return;
     var glance = payload && payload.mark_coverage;
     if (!glance || !glance.ready || !(glance.line || glance.bit)) return;
     var wrap = document.createElement("section");
