@@ -118,6 +118,14 @@ if [[ -n "${_cov_line}" ]]; then
   check "/desk/charts" "scan-coverage"
   check "/desk/charts" "${_cov_line}"
 fi
+check "/desk/static/charts.js" "section.screener-counts-glance"
+_counts_core="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; c=json.load(sys.stdin).get('screener_counts') or {}; core=c.get('weight_core') if isinstance(c.get('weight_core'), str) else ''; lean=c.get('weight_lean') if isinstance(c.get('weight_lean'), str) else ''; print(core if (core and core != 'row slots') or lean else '')" || true)"
+if [[ -n "${_counts_core}" ]]; then
+  check "/desk/charts" "charts-screener-counts-h"
+  check "/desk/charts" "screener-counts-glance"
+  check "/desk/charts" "${_counts_core}"
+  check "/desk/screener" "${_counts_core}"
+fi
 check "/desk/static/charts.js" "section.soft-allow-glance"
 _soft_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('soft_allow_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
 if [[ "${_soft_ready}" == "1" ]]; then

@@ -138,6 +138,42 @@
 {%- endmacro %}
 
 
+{# Screener Total unique/dup/junk (display only). Charts first paint uses the desk snapshot. #}
+{% macro screener_counts_glance(
+  snap,
+  heading_id='charts-screener-counts-h',
+  link_href='/desk/screener',
+  link_label='Screener →',
+  sub='Screener Total beside charts — unique/dup and junk shares. Clipped lean sits under weight lean. Not a gate.'
+) -%}
+{% set counts = snap.screener_counts if snap.screener_counts is mapping else {} %}
+{% set core = counts.weight_core if counts.weight_core is string else '' %}
+{% set lean = counts.weight_lean if counts.weight_lean is string else '' %}
+{# Missing artifact stays the silent "row slots" chip — same as Screener JS. #}
+{% if (core and core != 'row slots') or lean %}
+{% set warn = counts.tone|default('flat') == 'warn' %}
+{% set lean_meta = counts.weight_lean_meta if counts.weight_lean_meta is string and counts.weight_lean_meta else 'quiet' %}
+<section class="screener-counts-glance" aria-labelledby="{{ heading_id }}">
+  <h2 id="{{ heading_id }}" class="visually-hidden">Screener list counts beside charts</h2>
+  <p class="screener-counts-glance-line">
+    <span class="screener-counts-glance-tone{% if warn %} warn{% endif %}">Total</span>
+    <span class="pretrade-sep" aria-hidden="true">·</span>
+    <span class="screener-counts-glance-body{% if warn %} warn{% endif %}">{{ core or 'row slots' }}</span>
+    <span class="pretrade-sep" aria-hidden="true">·</span>
+    <a class="screener-counts-glance-link" href="{{ link_href|desk_href(snap.account_id) }}">{{ link_label }}</a>
+  </p>
+  {% if lean %}
+  <details class="screener-weight-lean{% if warn %} warn{% endif %}"{% if warn %} open{% endif %}>
+    <summary>weight lean <span class="meta">{{ lean_meta }}</span></summary>
+    <p class="screener-weight-lean-body{% if warn %} warn{% endif %}">{{ lean }}</p>
+  </details>
+  {% endif %}
+  <p class="sub">{{ sub }}</p>
+</section>
+{% endif %}
+{%- endmacro %}
+
+
 {# Pre-trade PASS/WARN/FAIL glance (display only). Overview keeps the full section. #}
 {% macro pretrade_glance(
   snap,

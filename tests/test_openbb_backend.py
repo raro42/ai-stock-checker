@@ -3934,6 +3934,115 @@ def test_desk_charts_page_speaks_breadth_on_first_paint(
     assert "charts-breadth-h" not in quiet_charts
 
 
+def test_desk_charts_page_speaks_screener_counts_on_first_paint(
+    tmp_path: Path, monkeypatch
+):
+    """Screener already printed unique/dup shares. Charts HTML cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": datetime.now(timezone.utc).strftime(
+                    "%Y-%m-%dT%H:%M:%SZ"
+                ),
+                "recommendations": [
+                    {"symbol": "AAA"},
+                    {"symbol": "BBB"},
+                    {"symbol": "CCC"},
+                ],
+                "crypto_leaders": [{"symbol": "AAA"}],
+                "stock_breakouts": [],
+                "listed_funds": [],
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    screener = client.get("/desk/screener").text
+    charts = client.get("/desk/charts").text
+    api = client.get("/desk/api").json()
+    charts_api = client.get("/desk/api/charts").json()
+    core = (api.get("screener_counts") or {}).get("weight_core") or ""
+    lean = (api.get("screener_counts") or {}).get("weight_lean") or ""
+    assert core
+    assert "unique" in core
+    assert "dup" in core
+    assert core == (charts_api.get("screener_counts") or {}).get("weight_core")
+    assert core in screener
+    assert 'id="charts-screener-counts-h"' in charts
+    assert "screener-counts-glance" in charts
+    assert core in charts
+    if lean:
+        assert lean in charts
+        assert "screener-weight-lean" in charts
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert 'document.querySelector("section.screener-counts-glance")' in charts_js
+
+    quiet = tmp_path / "quiet"
+    quiet.mkdir()
+    (quiet / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 10000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (quiet / "trades.jsonl").write_text("")
+    (quiet / "archive").mkdir()
+    monkeypatch.setattr(backend, "DATA_DIR", quiet)
+    quiet_charts = TestClient(backend.app).get("/desk/charts").text
+    quiet_api = TestClient(backend.app).get("/desk/api").json()
+    quiet_counts = quiet_api.get("screener_counts") or {}
+    quiet_core = (
+        quiet_counts.get("weight_core")
+        if isinstance(quiet_counts.get("weight_core"), str)
+        else ""
+    )
+    quiet_lean = (
+        quiet_counts.get("weight_lean")
+        if isinstance(quiet_counts.get("weight_lean"), str)
+        else ""
+    )
+    quiet_ready = bool((quiet_core and quiet_core != "row slots") or quiet_lean)
+    # Missing artifact stays silent — row slots is not a completed unique census.
+    assert ("screener-counts-glance" in quiet_charts) is quiet_ready
+    assert ("charts-screener-counts-h" in quiet_charts) is quiet_ready
+    if not quiet_ready:
+        assert quiet_core in ("", "row slots")
+
+
 def test_desk_charts_page_speaks_scan_coverage_on_first_paint(
     tmp_path: Path, monkeypatch
 ):

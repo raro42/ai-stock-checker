@@ -1939,6 +1939,9 @@
   }
 
   function renderScreenerCountsGlance(payload) {
+    // Charts HTML already speaks Screener list counts on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.screener-counts-glance")) return;
     var counts = payload && payload.screener_counts;
     if (!counts) return;
     // Bool lean must not become the word "true" (desk fold peer).

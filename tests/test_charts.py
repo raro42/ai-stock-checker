@@ -5735,6 +5735,7 @@ def test_charts_js_screener_weight_lean_fold() -> None:
     ).read_text(encoding="utf-8")
     start = js.index("function renderScreenerCountsGlance")
     block = js[start : js.index("function renderPretradeGlance")]
+    assert 'document.querySelector("section.screener-counts-glance")' in block
     assert 'typeof counts.weight_core === "string"' in block
     assert 'typeof counts.weight_lean === "string"' in block
     assert 'counts.tone === "warn"' in block
