@@ -162,7 +162,7 @@ def test_ai_validate_scope_glance_in_chart_payload(tmp_path) -> None:
 
 
 def test_ai_validate_scope_parity_templates() -> None:
-    """Screener / Ideas / Book / Breadth / scan-log must show the glance."""
+    """Screener / Ideas / Book / Breadth / scan-log / Charts must show the glance."""
     root = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
     for name in (
         "desk_screener.html",
@@ -170,6 +170,7 @@ def test_ai_validate_scope_parity_templates() -> None:
         "desk_book.html",
         "desk_breadth.html",
         "desk_scan_log.html",
+        "desk_charts.html",
     ):
         text = (root / name).read_text(encoding="utf-8")
         assert "ai_validate_scope_glance" in text, name
@@ -181,3 +182,4 @@ def test_ai_validate_scope_parity_templates() -> None:
     ).read_text(encoding="utf-8")
     assert "renderAiValidateScopeGlance" in charts_js
     assert "ai_validate_scope_glance" in charts_js
+    assert 'document.querySelector("section.ai-validate-scope-glance")' in charts_js

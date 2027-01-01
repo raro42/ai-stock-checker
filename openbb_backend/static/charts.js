@@ -3187,6 +3187,9 @@
   }
 
   function renderAiValidateScopeGlance(payload) {
+    // Charts HTML already speaks AI validate scope on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.ai-validate-scope-glance")) return;
     var glance = payload && payload.ai_validate_scope_glance;
     if (!glance || !glance.ready || !glance.line) return;
     var wrap = document.createElement("section");
