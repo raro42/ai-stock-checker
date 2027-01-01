@@ -2975,6 +2975,9 @@
   }
 
   function renderAiModeGlance(payload) {
+    // Charts HTML already speaks AI mode on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.ai-mode-glance")) return;
     var glance = payload && payload.ai_mode_glance;
     if (!glance || !glance.ready || !glance.line) return;
     var wrap = document.createElement("section");
