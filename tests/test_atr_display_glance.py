@@ -202,6 +202,34 @@ def test_atr_display_glance_in_chart_payload(tmp_path) -> None:
     assert "not ATR" in g["line"]
 
 
+def test_atr_display_glance_parity_templates() -> None:
+    """Screener / Ideas / Book / Breadth / scan-log / Charts must show the glance."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
+    for name in (
+        "desk_screener.html",
+        "desk_ideas.html",
+        "desk_book.html",
+        "desk_breadth.html",
+        "desk_scan_log.html",
+        "desk_charts.html",
+        "desk_overview.html",
+        "desk_ops.html",
+    ):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "atr_display_glance" in text, name
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert "renderAtrDisplayGlance" in charts_js
+    assert "atr_display_glance" in charts_js
+    assert 'document.querySelector("section.atr-display-glance")' in charts_js
+
+
 def test_charts_atr_counts_recommendation_without_risk_note(tmp_path) -> None:
     """A published rec with no note key is soft n/a, not a quieter Charts denom."""
     (tmp_path / "portfolio.json").write_text(

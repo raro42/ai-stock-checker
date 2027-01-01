@@ -133,6 +133,13 @@ if [[ "${_universe_ready}" == "1" ]]; then
   check "/desk/charts" "universe-discovery-glance"
   check "/desk" "universe-discovery-glance"
 fi
+check "/desk/static/charts.js" "section.atr-display-glance"
+_atr_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('atr_display_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_atr_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-atr-h"
+  check "/desk/charts" "atr-display-glance"
+  check "/desk" "atr-display-glance"
+fi
 check "/desk/static/charts.js" "section.crypto-policy-glance"
 _crypto_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('crypto_policy_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
 if [[ "${_crypto_ready}" == "1" ]]; then
