@@ -3639,6 +3639,9 @@
   }
 
   function renderUniverseDiscoveryGlance(payload) {
+    // Charts HTML already speaks universe discovery on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.universe-discovery-glance")) return;
     var glance = payload && payload.universe_discovery_glance;
     if (!glance || !glance.ready || !glance.line) return;
     var wrap = document.createElement("section");

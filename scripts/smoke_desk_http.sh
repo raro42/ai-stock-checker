@@ -126,6 +126,13 @@ if [[ -n "${_counts_core}" ]]; then
   check "/desk/charts" "${_counts_core}"
   check "/desk/screener" "${_counts_core}"
 fi
+check "/desk/static/charts.js" "section.universe-discovery-glance"
+_universe_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('universe_discovery_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_universe_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-universe-h"
+  check "/desk/charts" "universe-discovery-glance"
+  check "/desk" "universe-discovery-glance"
+fi
 check "/desk/static/charts.js" "section.crypto-policy-glance"
 _crypto_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('crypto_policy_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
 if [[ "${_crypto_ready}" == "1" ]]; then

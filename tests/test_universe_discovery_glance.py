@@ -1840,6 +1840,34 @@ def test_universe_discovery_glance_in_chart_payload(tmp_path) -> None:
     assert "cache never" in g["line"]
 
 
+def test_universe_discovery_glance_parity_templates() -> None:
+    """Screener / Ideas / Book / Breadth / scan-log / Charts must show the glance."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
+    for name in (
+        "desk_screener.html",
+        "desk_ideas.html",
+        "desk_book.html",
+        "desk_breadth.html",
+        "desk_scan_log.html",
+        "desk_charts.html",
+        "desk_overview.html",
+        "desk_ops.html",
+    ):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "universe_discovery_glance" in text, name
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert "renderUniverseDiscoveryGlance" in charts_js
+    assert "universe_discovery_glance" in charts_js
+    assert 'document.querySelector("section.universe-discovery-glance")' in charts_js
+
+
 def test_universe_discovery_glance_dropped_movers_on_success(tmp_path) -> None:
     """xang1234 #702: drop count without venue evidence must not fabricate US."""
     now = datetime(2026, 9, 11, 10, 0, tzinfo=timezone.utc)
