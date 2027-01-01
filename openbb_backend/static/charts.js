@@ -3396,6 +3396,9 @@
   }
 
   function renderBreakoutGuardGlance(payload) {
+    // Charts HTML already speaks breakout guards on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.breakout-guard-glance")) return;
     var glance = payload && payload.breakout_guard_glance;
     if (!glance || !glance.ready || !glance.line) return;
     var wrap = document.createElement("section");

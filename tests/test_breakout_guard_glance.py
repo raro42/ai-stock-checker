@@ -107,3 +107,32 @@ def test_breakout_guard_glance_in_chart_payload(tmp_path) -> None:
     assert g["defensive_exits_live"] is True
     assert "TP/SL live" in g["line"]
     assert "AI BUY" in g["line"]
+
+
+def test_breakout_guard_glance_parity_templates() -> None:
+    """Screener / Ideas / Book / Breadth / scan-log / Charts must show the glance."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
+    for name in (
+        "desk_screener.html",
+        "desk_ideas.html",
+        "desk_book.html",
+        "desk_breadth.html",
+        "desk_scan_log.html",
+        "desk_charts.html",
+        "desk_overview.html",
+        "desk_ops.html",
+    ):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "breakout_guard_glance" in text, name
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert "renderBreakoutGuardGlance" in charts_js
+    assert "breakout_guard_glance" in charts_js
+    assert 'document.querySelector("section.breakout-guard-glance")' in charts_js
+
