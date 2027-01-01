@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import scan_freshness, pretrade_glance, soft_allow_glance, entry_gates_glance, calm_streak_glance, promote_ab_glance, book_learn_glance, book_posture_glance, book_risk_glance, concentration_glance, next_buy_glance, stuck_capital_glance, min_hold_lock_glance, postmortem_glance, breadth_glance %}
+{% from "macros.html" import scan_freshness, pretrade_glance, soft_allow_glance, entry_gates_glance, calm_streak_glance, promote_ab_glance, book_learn_glance, book_posture_glance, book_risk_glance, concentration_glance, next_buy_glance, stuck_capital_glance, min_hold_lock_glance, postmortem_glance, breadth_glance, ledger_health_glance %}
 {% block extra_head %}
   <script src="/desk/static/d3.min.js" defer></script>
   <script src="/desk/static/charts.js" defer></script>
@@ -18,6 +18,14 @@
 {% endif %}
 
 {{ scan_freshness(snap) }}
+
+{{ ledger_health_glance(
+  snap,
+  "charts-ledger-h",
+  "/desk/book",
+  "Book ledger →",
+  "portfolio.json and trades.jsonl parse check beside charts. Bad lines are named. Good rows stay. Short refuse vs long and skipped vs usable lean sit under ledger lean. Not a gate."
+) }}
 
 {{ soft_allow_glance(
   snap,
