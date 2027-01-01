@@ -2879,6 +2879,9 @@
   }
 
   function renderExitPolicyGlance(payload) {
+    // Charts HTML already speaks exit policy on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.exit-policy-glance")) return;
     var glance = payload && payload.exit_policy_glance;
     if (!glance || !glance.ready || !glance.line) return;
     var wrap = document.createElement("section");

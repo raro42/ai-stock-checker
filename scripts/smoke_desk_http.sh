@@ -133,6 +133,13 @@ if [[ "${_crypto_ready}" == "1" ]]; then
   check "/desk/charts" "crypto-policy-glance"
   check "/desk" "crypto-policy-glance"
 fi
+check "/desk/static/charts.js" "section.exit-policy-glance"
+_exit_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('exit_policy_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_exit_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-exit-h"
+  check "/desk/charts" "exit-policy-glance"
+  check "/desk" "exit-policy-glance"
+fi
 check "/desk/static/charts.js" "section.soft-allow-glance"
 _soft_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('soft_allow_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
 if [[ "${_soft_ready}" == "1" ]]; then
