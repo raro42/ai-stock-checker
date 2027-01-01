@@ -187,6 +187,36 @@
 {%- endmacro %}
 
 
+{# Relative-price last-bar freshness (display only). Charts first paint uses cache. #}
+{% macro price_bars_glance(
+  snap,
+  heading_id='charts-price-bars-h',
+  sub='Relative-price last daily close age across the book — legend still names each symbol. Display only; not a gate.'
+) -%}
+{% set glance = snap.price_bars_glance if snap.price_bars_glance is mapping else {} %}
+{% if glance.ready and (glance.line or glance.bit_core or glance.bit) %}
+{% set lean = glance.lean|default('') %}
+{% set lean_warn = glance.lean_warn|default(false) %}
+{% set lean_meta = glance.lean_meta|default('quiet') %}
+<section class="price-bars-glance" aria-labelledby="{{ heading_id }}">
+  <h2 id="{{ heading_id }}" class="visually-hidden">Relative price bar freshness</h2>
+  <p class="price-bars-glance-line">
+    <span class="price-bars-glance-tone {{ glance.tone }}">Bars</span>
+    <span class="pretrade-sep" aria-hidden="true">·</span>
+    <span class="price-bars-glance-body">{{ glance.line or glance.bit_core or glance.bit }}</span>
+  </p>
+  {% if lean %}
+  <details class="price-bars-lean{% if lean_warn %} warn{% endif %}"{% if lean_warn %} open{% endif %}>
+    <summary>bars lean <span class="meta">{{ lean_meta }}</span></summary>
+    <p class="price-bars-lean-body{% if lean_warn %} warn{% endif %}">{{ lean }}</p>
+  </details>
+  {% endif %}
+  <p class="sub">{{ sub }}</p>
+</section>
+{% endif %}
+{%- endmacro %}
+
+
 {# Holding mark vs cost fallback (display only). Book/Overview/Breadth keep mark_note. #}
 {% macro mark_coverage_glance(
   snap,

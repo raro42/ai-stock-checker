@@ -154,6 +154,12 @@ if [[ "${_marks_ready}" == "1" ]]; then
   check "/desk/charts" "mark-coverage-glance"
   check "/desk/screener" "mark-coverage-glance"
 fi
+check "/desk/static/charts.js" "section.price-bars-glance"
+_bars_ready="$(curl -sS --max-time 30 "${BASE}/desk/api/charts" | python3 -c "import sys,json; g=json.load(sys.stdin).get('price_bars_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_bars_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-price-bars-h"
+  check "/desk/charts" "price-bars-glance"
+fi
 check "/desk/api/charts" "scan_report_coverage"
 check "/desk/static/charts.js" "renderLiveRrGlance"
 check "/desk/api/charts" "book_learn_glance"

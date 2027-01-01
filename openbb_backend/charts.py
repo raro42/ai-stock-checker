@@ -5072,6 +5072,26 @@ def _book_learn_glance_from_data(
     )
 
 
+def load_cached_price_bars_glance(
+    data_dir: Path | str, *, account: str | None = None
+) -> dict[str, Any]:
+    """Relative-price bar freshness from ``chart_bars`` cache (display only).
+
+    Charts HTML first paint must not wait on live Yahoo. Missing cache stays
+    quiet (``ready`` False) so a blank book cannot look like a stale-bar warn.
+    Later ``/desk/api/charts`` still refreshes series. Not a scoring veto.
+    """
+    from stock_checker.paper_accounts import ledger_dir, normalize_account_id
+
+    root = Path(data_dir)
+    ledger = ledger_dir(root, normalize_account_id(account))
+    panels = build_price_panels(ledger, shared_dir=root, live=False)
+    return attach_chart_bars_prune_to_glance(
+        chart_price_bars_glance(panels),
+        read_chart_bars_prune_stamp(root),
+    )
+
+
 def load_chart_payload(
     data_dir: Path, *, account: str | None = None
 ) -> dict[str, Any]:

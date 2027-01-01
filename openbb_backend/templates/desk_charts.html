@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import scan_freshness, pretrade_glance, soft_allow_glance, entry_gates_glance, calm_streak_glance, promote_ab_glance, book_learn_glance, book_posture_glance, book_risk_glance, concentration_glance, next_buy_glance, stuck_capital_glance, min_hold_lock_glance, postmortem_glance, breadth_glance, ledger_health_glance, mark_coverage_glance %}
+{% from "macros.html" import scan_freshness, pretrade_glance, soft_allow_glance, entry_gates_glance, calm_streak_glance, promote_ab_glance, book_learn_glance, book_posture_glance, book_risk_glance, concentration_glance, next_buy_glance, stuck_capital_glance, min_hold_lock_glance, postmortem_glance, breadth_glance, ledger_health_glance, mark_coverage_glance, price_bars_glance %}
 {% block extra_head %}
   <script src="/desk/static/d3.min.js" defer></script>
   <script src="/desk/static/charts.js" defer></script>
@@ -89,6 +89,12 @@
   "/desk/book",
   "Book marks →",
   "Scan mark vs cost fallback beside charts. Live quotes stay on Book. Never-priced vs dormant lean sits under out mix lean. Not a gate."
+) }}
+
+{{ price_bars_glance(
+  snap,
+  "charts-price-bars-h",
+  "Relative-price last daily close age beside charts — legend still names each symbol. Missing cache stays quiet; stale bars warn. Display only; not a gate."
 ) }}
 
 {{ concentration_glance(

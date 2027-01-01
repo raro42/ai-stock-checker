@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from openbb_backend.charts import load_chart_payload
+from openbb_backend.charts import load_cached_price_bars_glance, load_chart_payload
 from openbb_backend.desk import (
     _coerce_desk_cash,
     _coerce_desk_score,
@@ -222,8 +222,17 @@ def _desk_page_context(request: Request, screen: str) -> dict:
     path = "/desk" if screen == "overview" else f"/desk/{screen}"
     if account_id:
         path = f"{path}?account={account_id}"
+    snap = load_desk_snapshot(DATA_DIR, account=account_id)
+    if screen == "charts":
+        # Cache glance — HTML first paint cannot wait on live Yahoo bars.
+        snap = {
+            **snap,
+            "price_bars_glance": load_cached_price_bars_glance(
+                DATA_DIR, account=account_id
+            ),
+        }
     return {
-        "snap": load_desk_snapshot(DATA_DIR, account=account_id),
+        "snap": snap,
         "nav": _desk_nav(account_id),
         "repo": load_repo_meta(),
         "page": {

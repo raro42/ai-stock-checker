@@ -2393,6 +2393,9 @@
   }
 
   function renderPriceBarsGlance(payload) {
+    // Charts HTML already speaks bar freshness on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.price-bars-glance")) return;
     var glance = payload && payload.price_bars_glance;
     if (!glance || !glance.ready || !(glance.line || glance.bit_core || glance.bit))
       return;
