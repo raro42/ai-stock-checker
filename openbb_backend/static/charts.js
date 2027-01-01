@@ -3023,6 +3023,9 @@
   }
 
   function renderAiRolesGlance(payload) {
+    // Charts HTML already speaks AI roles on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.ai-roles-glance")) return;
     var glance = payload && payload.ai_roles_glance;
     if (!glance || !glance.ready || !glance.line) return;
     var wrap = document.createElement("section");
