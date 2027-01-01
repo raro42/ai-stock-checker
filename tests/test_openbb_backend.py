@@ -4679,6 +4679,98 @@ def test_desk_charts_page_speaks_ai_validate_scope_on_first_paint(
         assert str(quiet_glance.get("line")) in quiet_charts
 
 
+def test_desk_charts_page_speaks_session_on_first_paint(
+    tmp_path: Path, monkeypatch
+):
+    """Overview already printed weekday/weekend session. Charts HTML cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": datetime.now(timezone.utc).strftime(
+                    "%Y-%m-%dT%H:%M:%SZ"
+                ),
+                "crypto_leaders": [{"symbol": "BTC-USD"}],
+                "stock_breakouts": [],
+                "recommendations": [],
+                "listed_funds": [],
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    overview = client.get("/desk").text
+    charts = client.get("/desk/charts").text
+    api = client.get("/desk/api").json()
+    charts_api = client.get("/desk/api/charts").json()
+    glance = api.get("session_glance") or {}
+    line = glance.get("line") if isinstance(glance.get("line"), str) else ""
+    assert glance.get("ready") is True
+    assert line
+    assert "weekday" in line.lower() or "weekend" in line.lower() or "crypto" in line.lower()
+    assert line == (charts_api.get("session_glance") or {}).get("line")
+    assert line in overview
+    assert 'id="charts-session-h"' in charts
+    assert "session-glance" in charts
+    assert line in charts
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert 'document.querySelector("section.session-glance")' in charts_js
+
+    quiet = tmp_path / "quiet"
+    quiet.mkdir()
+    (quiet / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 10000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (quiet / "trades.jsonl").write_text("")
+    (quiet / "archive").mkdir()
+    monkeypatch.setattr(backend, "DATA_DIR", quiet)
+    quiet_charts = TestClient(backend.app).get("/desk/charts").text
+    quiet_api = TestClient(backend.app).get("/desk/api").json()
+    quiet_glance = quiet_api.get("session_glance") or {}
+    quiet_ready = bool(quiet_glance.get("ready") and quiet_glance.get("line"))
+    # Empty cash book still speaks session — silence is not weekday/weekend honesty.
+    assert ("session-glance" in quiet_charts) is quiet_ready
+    assert ("charts-session-h" in quiet_charts) is quiet_ready
+    if quiet_ready:
+        assert str(quiet_glance.get("line")) in quiet_charts
+
+
 def test_desk_charts_page_speaks_screener_counts_on_first_paint(
     tmp_path: Path, monkeypatch
 ):

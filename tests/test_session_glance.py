@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from pathlib import Path
 
 from openbb_backend.charts import load_chart_payload
 from openbb_backend.desk import (
@@ -213,3 +214,27 @@ def test_session_glance_in_chart_payload(tmp_path) -> None:
     assert g["ready"] is True
     assert g["tone"] in {"weekday", "weekend"}
     assert g["line"]
+
+
+def test_session_glance_parity_templates() -> None:
+    """Screener / Ideas / Book / Breadth / scan-log / Charts must show the glance."""
+    root = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
+    for name in (
+        "desk_screener.html",
+        "desk_ideas.html",
+        "desk_book.html",
+        "desk_breadth.html",
+        "desk_scan_log.html",
+        "desk_charts.html",
+    ):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "session_glance" in text, name
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert "renderSessionGlance" in charts_js
+    assert "session_glance" in charts_js
+    assert 'document.querySelector("section.session-glance")' in charts_js
