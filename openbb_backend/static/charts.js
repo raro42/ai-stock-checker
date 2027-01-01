@@ -3283,6 +3283,9 @@
   }
 
   function renderEquityHoursGlance(payload) {
+    // Charts HTML already speaks equity hours on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.equity-hours-glance")) return;
     var glance = payload && payload.equity_hours_glance;
     if (!glance || !glance.ready || !glance.line) return;
     var wrap = document.createElement("section");

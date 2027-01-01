@@ -453,3 +453,29 @@ def test_scan_log_page_hours_follow_day_clock(tmp_path, monkeypatch) -> None:
     assert "scan clock for this day" in page.text
     live = TestClient(backend.app).get("/desk")
     assert live.status_code == 200
+
+
+def test_equity_hours_glance_parity_templates() -> None:
+    """Screener / Ideas / Book / Breadth / scan-log / Charts must show the glance."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
+    for name in (
+        "desk_screener.html",
+        "desk_ideas.html",
+        "desk_book.html",
+        "desk_breadth.html",
+        "desk_scan_log.html",
+        "desk_charts.html",
+    ):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "equity_hours_glance" in text, name
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert "renderEquityHoursGlance" in charts_js
+    assert "equity_hours_glance" in charts_js
+    assert 'document.querySelector("section.equity-hours-glance")' in charts_js
