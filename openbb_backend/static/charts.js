@@ -1543,6 +1543,9 @@
   }
 
   function renderScanCoverage(payload) {
+    // Charts HTML already speaks scan coverage on first paint.
+    // A later D3 fetch cannot stamp a second strip beside that snapshot.
+    if (document.querySelector("p.scan-coverage")) return;
     var lineText =
       payload && typeof payload.scan_report_coverage === "string"
         ? payload.scan_report_coverage

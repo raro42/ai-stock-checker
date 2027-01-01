@@ -3934,6 +3934,115 @@ def test_desk_charts_page_speaks_breadth_on_first_paint(
     assert "charts-breadth-h" not in quiet_charts
 
 
+def test_desk_charts_page_speaks_scan_coverage_on_first_paint(
+    tmp_path: Path, monkeypatch
+):
+    """Screener already printed live scan / cycle. Charts HTML cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": datetime.now(timezone.utc).strftime(
+                    "%Y-%m-%dT%H:%M:%SZ"
+                ),
+                "crypto_leaders": [],
+                "stock_breakouts": [],
+                "recommendations": [],
+                "listed_funds": [],
+                "stock_scan_pulse": {"stock_scan_batch": 1, "stock_scan_n": 1},
+            }
+        )
+    )
+    (data / "stock_universe.json").write_text(
+        json.dumps(
+            {
+                "stocks": {
+                    "AAPL": {"sector": "technology"},
+                    "MSFT": {"sector": "technology"},
+                    "SPY": {"sector": "etf"},
+                }
+            }
+        )
+    )
+    (data / "scanned_symbols.json").write_text(
+        json.dumps({"AAPL": {"source": "discovery"}, "SPY": {"source": "listed_fund"}})
+    )
+    (data / "stock_scan_history.json").write_text(
+        json.dumps({"scanned": {"AAPL": "t"}, "last_full_cycle": "2026-12-20T04:05:00"})
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    screener = client.get("/desk/screener").text
+    charts = client.get("/desk/charts").text
+    api = client.get("/desk/api").json()
+    charts_api = client.get("/desk/api/charts").json()
+    cov = api.get("scan_coverage_line") or ""
+    cycle = api.get("scan_cycle_line") or ""
+    report = charts_api.get("scan_report_coverage") or ""
+    assert cov
+    assert "live scan" in cov
+    assert report
+    assert cov in screener
+    assert 'class="sub scan-coverage"' in charts
+    assert report in charts
+    if cycle and cycle not in ("universe missing", "universe unreadable"):
+        assert cycle in charts
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert 'document.querySelector("p.scan-coverage")' in charts_js
+
+    quiet = tmp_path / "quiet"
+    quiet.mkdir()
+    (quiet / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 10000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (quiet / "trades.jsonl").write_text("")
+    (quiet / "archive").mkdir()
+    monkeypatch.setattr(backend, "DATA_DIR", quiet)
+    quiet_charts = TestClient(backend.app).get("/desk/charts").text
+    quiet_api = TestClient(backend.app).get("/desk/api").json()
+    quiet_line = (quiet_api.get("scan_coverage_line") or "").strip()
+    # Missing universe is named, not a silent completed cycle.
+    assert quiet_line
+    assert 'class="sub scan-coverage"' in quiet_charts
+    assert quiet_line in quiet_charts
+
+
 def test_desk_charts_page_speaks_scan_freshness_on_first_paint(
     tmp_path: Path, monkeypatch
 ):

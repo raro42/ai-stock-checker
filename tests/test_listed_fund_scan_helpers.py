@@ -488,6 +488,7 @@ def test_desk_scan_coverage_speaks_live_universe_not_cache(
     book = client.get("/desk/book")
     scan_log = client.get("/desk/scan-log/2026-12-20")
     charts = client.get("/desk/api/charts")
+    charts_page = client.get("/desk/charts")
     assert screener.status_code == 200
     assert ops.status_code == 200
     assert breadth.status_code == 200
@@ -496,7 +497,8 @@ def test_desk_scan_coverage_speaks_live_universe_not_cache(
     assert book.status_code == 200
     assert scan_log.status_code == 200
     assert charts.status_code == 200
-    for page in (screener, ops, breadth, overview, ideas, book):
+    assert charts_page.status_code == 200
+    for page in (screener, ops, breadth, overview, ideas, book, charts_page):
         assert "5 live scan · 4 ever scanned" in page.text
         assert (
             "cycle 1/2 stocks · 1 unscanned · this pass 1"

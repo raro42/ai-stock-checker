@@ -112,6 +112,12 @@ if [[ "${_fresh_ready}" == "1" ]]; then
   check "/desk/charts" "scan-fresh"
   check "/desk" "scan-fresh"
 fi
+check "/desk/static/charts.js" "p.scan-coverage"
+_cov_line="$(curl -sS --max-time 20 "${BASE}/desk/api/charts" | python3 -c "import sys,json; print((json.load(sys.stdin).get('scan_report_coverage') or '').strip())" || true)"
+if [[ -n "${_cov_line}" ]]; then
+  check "/desk/charts" "scan-coverage"
+  check "/desk/charts" "${_cov_line}"
+fi
 check "/desk/static/charts.js" "section.soft-allow-glance"
 _soft_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('soft_allow_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
 if [[ "${_soft_ready}" == "1" ]]; then
