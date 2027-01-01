@@ -140,6 +140,13 @@ if [[ "${_exit_ready}" == "1" ]]; then
   check "/desk/charts" "exit-policy-glance"
   check "/desk" "exit-policy-glance"
 fi
+check "/desk/static/charts.js" "section.earnings-blackout-glance"
+_earn_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('earnings_blackout_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_earn_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-earnings-h"
+  check "/desk/charts" "earnings-blackout-glance"
+  check "/desk" "earnings-blackout-glance"
+fi
 check "/desk/static/charts.js" "section.soft-allow-glance"
 _soft_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('soft_allow_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
 if [[ "${_soft_ready}" == "1" ]]; then
