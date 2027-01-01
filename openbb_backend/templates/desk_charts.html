@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import scan_freshness, scan_coverage, screener_counts_glance, pretrade_glance, soft_allow_glance, entry_gates_glance, calm_streak_glance, promote_ab_glance, crypto_policy_glance, exit_policy_glance, earnings_blackout_glance, ai_mode_glance, ai_roles_glance, laya_glance, ai_debate_glance, ai_validate_scope_glance, session_glance, equity_hours_glance, breakout_guard_glance, book_learn_glance, book_posture_glance, book_risk_glance, concentration_glance, next_buy_glance, stuck_capital_glance, min_hold_lock_glance, postmortem_glance, breadth_glance, ledger_health_glance, mark_coverage_glance, price_bars_glance %}
+{% from "macros.html" import scan_freshness, scan_coverage, screener_counts_glance, pretrade_glance, soft_allow_glance, entry_gates_glance, calm_streak_glance, promote_ab_glance, crypto_policy_glance, exit_policy_glance, earnings_blackout_glance, ai_mode_glance, ai_roles_glance, laya_glance, ai_debate_glance, ai_validate_scope_glance, session_glance, equity_hours_glance, breakout_guard_glance, loss_rotation_glance, book_learn_glance, book_posture_glance, book_risk_glance, concentration_glance, next_buy_glance, stuck_capital_glance, min_hold_lock_glance, postmortem_glance, breadth_glance, ledger_health_glance, mark_coverage_glance, price_bars_glance %}
 {% block extra_head %}
   <script src="/desk/static/d3.min.js" defer></script>
   <script src="/desk/static/charts.js" defer></script>
@@ -149,6 +149,14 @@
   "/desk/screener#brk-h",
   "Breakouts →",
   "Breakout entry guards beside charts — AI BUY · LOW blocked · pullback. TP/SL live so LOW-block ≠ exits off. Display only."
+) }}
+
+{{ loss_rotation_glance(
+  snap,
+  "charts-loss-rot-h",
+  "/desk/book",
+  "Book →",
+  "No loss-rotation beside charts — TP/SL live (losers stay ≠ exits off); rotate winners only. Display only."
 ) }}
 
 {{ book_learn_glance(
