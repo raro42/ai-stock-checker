@@ -140,6 +140,13 @@ if [[ "${_atr_ready}" == "1" ]]; then
   check "/desk/charts" "atr-display-glance"
   check "/desk" "atr-display-glance"
 fi
+check "/desk/static/charts.js" "section.entry-slots-glance"
+_slots_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('entry_slots_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_slots_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-entry-slots-h"
+  check "/desk/charts" "entry-slots-glance"
+  check "/desk" "entry-slots-glance"
+fi
 check "/desk/static/charts.js" "section.crypto-policy-glance"
 _crypto_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('crypto_policy_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
 if [[ "${_crypto_ready}" == "1" ]]; then

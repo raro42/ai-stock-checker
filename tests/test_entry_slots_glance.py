@@ -105,6 +105,34 @@ def test_entry_slots_glance_in_chart_payload(tmp_path) -> None:
     assert "pct_from_high" in g["line"]
 
 
+def test_entry_slots_glance_parity_templates() -> None:
+    """Screener / Ideas / Book / Breadth / scan-log / Charts must show the glance."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
+    for name in (
+        "desk_screener.html",
+        "desk_ideas.html",
+        "desk_book.html",
+        "desk_breadth.html",
+        "desk_scan_log.html",
+        "desk_charts.html",
+        "desk_overview.html",
+        "desk_ops.html",
+    ):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "entry_slots_glance" in text, name
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert "renderEntrySlotsGlance" in charts_js
+    assert "entry_slots_glance" in charts_js
+    assert 'document.querySelector("section.entry-slots-glance")' in charts_js
+
+
 def test_entry_slots_glance_preserve_defensive() -> None:
     """Ranking/interleave ≠ freeze — speak TP/SL live (tradermonty peer)."""
     g = build_entry_slots_glance()
