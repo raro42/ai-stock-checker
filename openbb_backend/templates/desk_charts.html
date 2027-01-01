@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import scan_freshness, scan_coverage, screener_counts_glance, pretrade_glance, soft_allow_glance, entry_gates_glance, calm_streak_glance, promote_ab_glance, book_learn_glance, book_posture_glance, book_risk_glance, concentration_glance, next_buy_glance, stuck_capital_glance, min_hold_lock_glance, postmortem_glance, breadth_glance, ledger_health_glance, mark_coverage_glance, price_bars_glance %}
+{% from "macros.html" import scan_freshness, scan_coverage, screener_counts_glance, pretrade_glance, soft_allow_glance, entry_gates_glance, calm_streak_glance, promote_ab_glance, crypto_policy_glance, book_learn_glance, book_posture_glance, book_risk_glance, concentration_glance, next_buy_glance, stuck_capital_glance, min_hold_lock_glance, postmortem_glance, breadth_glance, ledger_health_glance, mark_coverage_glance, price_bars_glance %}
 {% block extra_head %}
   <script src="/desk/static/d3.min.js" defer></script>
   <script src="/desk/static/charts.js" defer></script>
@@ -61,6 +61,14 @@
   "/desk/ops#ops-promote",
   "Ops promote →",
   "Fee-adjusted A/B window beside charts — do not flip promote mid-window. Not edge."
+) }}
+
+{{ crypto_policy_glance(
+  snap,
+  "charts-crypto-h",
+  "/desk/screener#crypto-h",
+  "Screener crypto →",
+  "Live crypto beside charts — BTC/ETH only · one slot · ±10% exits. Leaders ≠ auto-buy."
 ) }}
 
 {{ book_learn_glance(
