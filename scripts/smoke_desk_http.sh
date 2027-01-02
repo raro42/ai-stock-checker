@@ -127,6 +127,9 @@ if [[ -n "${_counts_core}" ]]; then
   check "/desk/charts" "screener-counts-glance"
   check "/desk/charts" "${_counts_core}"
   check "/desk/screener" "${_counts_core}"
+  check "/desk" "overview-screener-counts-h"
+  check "/desk" "screener-counts-glance"
+  check "/desk" "${_counts_core}"
 fi
 check "/desk/static/charts.js" "section.universe-discovery-glance"
 _universe_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('universe_discovery_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
