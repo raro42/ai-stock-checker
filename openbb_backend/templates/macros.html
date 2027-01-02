@@ -125,7 +125,7 @@
 {%- endmacro %}
 
 
-{# Live scan size + cycle progress (display only). Charts first paint uses the desk snapshot. #}
+{# Live scan size + cycle progress (display only). Charts and Overview first paint use the desk snapshot. #}
 {% macro scan_coverage(snap) -%}
 {% set report = snap.scan_report_coverage if snap.scan_report_coverage is string else '' %}
 {% set cov = snap.scan_coverage_line if snap.scan_coverage_line is string else '' %}

@@ -117,6 +117,8 @@ _cov_line="$(curl -sS --max-time 20 "${BASE}/desk/api/charts" | python3 -c "impo
 if [[ -n "${_cov_line}" ]]; then
   check "/desk/charts" "scan-coverage"
   check "/desk/charts" "${_cov_line}"
+  check "/desk" "scan-coverage"
+  check "/desk" "${_cov_line}"
 fi
 check "/desk/static/charts.js" "section.screener-counts-glance"
 _counts_core="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; c=json.load(sys.stdin).get('screener_counts') or {}; core=c.get('weight_core') if isinstance(c.get('weight_core'), str) else ''; lean=c.get('weight_lean') if isinstance(c.get('weight_lean'), str) else ''; print(core if (core and core != 'row slots') or lean else '')" || true)"
