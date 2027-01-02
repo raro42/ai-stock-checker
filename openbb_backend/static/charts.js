@@ -4523,6 +4523,9 @@
   }
 
   function renderFeeBurnGlance(payload) {
+    // Charts HTML already speaks fee burn on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.fee-burn-glance")) return;
     var glance = payload && payload.fee_burn_glance;
     if (!glance || !glance.ready || !glance.line) return;
     var wrap = document.createElement("section");

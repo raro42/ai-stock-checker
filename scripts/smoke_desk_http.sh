@@ -224,6 +224,13 @@ if [[ "${_allowance_ready}" == "1" ]]; then
   check "/desk/charts" "fee-allowance-glance"
   check "/desk" "fee-allowance-glance"
 fi
+check "/desk/static/charts.js" "section.fee-burn-glance"
+_burn_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('fee_burn_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_burn_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-fee-burn-h"
+  check "/desk/charts" "fee-burn-glance"
+  check "/desk" "fee-burn-glance"
+fi
 check "/desk/static/charts.js" "section.crypto-policy-glance"
 _crypto_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('crypto_policy_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
 if [[ "${_crypto_ready}" == "1" ]]; then
