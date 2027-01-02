@@ -27,6 +27,7 @@ Versioning follows [SemVer](https://semver.org/) — see [RELEASES.md](RELEASES.
 
 ### Changed
 
+- Overview `/desk` speaks Mark coverage on first paint. Charts already printed `price coverage` while Overview only buried that bit in the marks note. Friends landing on `/desk` could miss scan-mark vs cost fallback. Empty books stay quiet. Display only; not a buy gate.
 - Overview `/desk` speaks Screener list counts on first paint. Charts already printed unique/dup shares while Overview stayed silent. Friends landing on `/desk` could miss a clipped or duplicate list census. Missing artifact stays silent — `row slots` is not a completed unique census. Display only; not a buy gate.
 - Overview `/desk` speaks scan coverage on first paint. Charts already printed live scan / cycle / this-pass / sleeve counts while Overview buried that line under Scan pulse. Friends landing on `/desk` could miss incomplete cycle progress. Missing universe stays named. Display only; not a buy gate.
 - Overview `/desk` speaks relative-price bar freshness on first paint. Charts already printed aging/stale daily closes while Overview stayed silent. Missing cache stays quiet; stale bars warn. Display only; not a buy gate.
