@@ -3950,6 +3950,9 @@
   }
 
   function renderGateParamsGlance(payload) {
+    // Charts HTML already speaks gate params on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.gate-params-glance")) return;
     var glance = payload && payload.gate_params_glance;
     if (!glance || !glance.ready || !glance.line) return;
     var wrap = document.createElement("section");

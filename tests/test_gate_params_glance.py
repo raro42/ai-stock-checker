@@ -215,6 +215,7 @@ def test_gate_params_parity_templates() -> None:
         "desk_book.html",
         "desk_breadth.html",
         "desk_scan_log.html",
+        "desk_charts.html",
     ):
         text = (root / name).read_text(encoding="utf-8")
         assert "gate_params_glance" in text, name
@@ -226,3 +227,6 @@ def test_gate_params_parity_templates() -> None:
     ).read_text(encoding="utf-8")
     assert "renderGateParamsGlance" in charts_js
     assert "gate_params_glance" in charts_js
+    assert 'document.querySelector("section.gate-params-glance")' in charts_js
+    charts_html = (root / "desk_charts.html").read_text(encoding="utf-8")
+    assert '"charts-gate-params-h"' in charts_html
