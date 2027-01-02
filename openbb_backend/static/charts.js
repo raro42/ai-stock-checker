@@ -4058,6 +4058,9 @@
   }
 
   function renderRebuyCooldownGlance(payload) {
+    // Charts HTML already speaks rebuy cooldown on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.rebuy-cooldown-glance")) return;
     var glance = payload && payload.rebuy_cooldown_glance;
     if (!glance || !glance.ready || !glance.line) return;
     var wrap = document.createElement("section");

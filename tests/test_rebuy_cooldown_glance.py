@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from openbb_backend.charts import load_chart_payload
 from datetime import datetime, timezone
@@ -251,6 +252,34 @@ def test_rebuy_cooldown_glance_in_chart_payload(tmp_path) -> None:
     g = payload["rebuy_cooldown_glance"]
     assert g["ready"] is True
     assert "rebuy" in g["line"].lower() or "cooling" in g["line"] or "clear" in g["line"]
+
+
+def test_rebuy_cooldown_parity_templates() -> None:
+    """Overview / Ops / Screener / Ideas / Book / Breadth / scan-log + Charts."""
+    root = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
+    for name in (
+        "desk_overview.html",
+        "desk_ops.html",
+        "desk_screener.html",
+        "desk_ideas.html",
+        "desk_book.html",
+        "desk_breadth.html",
+        "desk_scan_log.html",
+        "desk_charts.html",
+    ):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "rebuy_cooldown_glance" in text, name
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert "renderRebuyCooldownGlance" in charts_js
+    assert "rebuy_cooldown_glance" in charts_js
+    assert 'document.querySelector("section.rebuy-cooldown-glance")' in charts_js
+    charts_html = (root / "desk_charts.html").read_text(encoding="utf-8")
+    assert '"charts-rebuy-h"' in charts_html
 
 
 NOW = datetime(2026, 12, 21, 16, 50, tzinfo=timezone.utc)
