@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from openbb_backend.charts import load_chart_payload
 from openbb_backend.desk import (
     BOOK_LIMITS_LINE_CHARS,
@@ -169,3 +171,31 @@ def test_book_limits_glance_in_chart_payload(tmp_path) -> None:
     assert g["defensive_exits_live"] is True
     assert g["line"].startswith("TP/SL live")
     assert "slots" in g["line"]
+
+
+def test_book_limits_parity_templates() -> None:
+    """Overview / Ops / Screener / Ideas / Book / Breadth / scan-log + Charts."""
+    root = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
+    for name in (
+        "desk_overview.html",
+        "desk_ops.html",
+        "desk_screener.html",
+        "desk_ideas.html",
+        "desk_book.html",
+        "desk_breadth.html",
+        "desk_scan_log.html",
+        "desk_charts.html",
+    ):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "book_limits_glance" in text, name
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert "renderBookLimitsGlance" in charts_js
+    assert "book_limits_glance" in charts_js
+    assert 'document.querySelector("section.book-limits-glance")' in charts_js
+    charts_html = (root / "desk_charts.html").read_text(encoding="utf-8")
+    assert '"charts-book-limits-h"' in charts_html

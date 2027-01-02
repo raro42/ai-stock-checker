@@ -5740,6 +5740,106 @@ def test_desk_charts_page_speaks_gate_params_on_first_paint(
         assert quiet_line in quiet_charts
 
 
+def test_desk_charts_page_speaks_book_limits_on_first_paint(
+    tmp_path: Path, monkeypatch
+):
+    """Overview already printed book limits. Charts HTML cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text(
+        json.dumps(
+            {
+                "scan_time": datetime.now(timezone.utc).strftime(
+                    "%Y-%m-%dT%H:%M:%SZ"
+                ),
+                "crypto_leaders": [{"symbol": "BTC-USD"}],
+                "stock_breakouts": [],
+                "recommendations": [],
+                "listed_funds": [],
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    overview = client.get("/desk").text
+    charts = client.get("/desk/charts").text
+    api = client.get("/desk/api").json()
+    charts_api = client.get("/desk/api/charts").json()
+    glance = api.get("book_limits_glance") or {}
+    line = glance.get("line") if isinstance(glance.get("line"), str) else ""
+    assert glance.get("ready") is True
+    assert line
+    assert "slots" in line
+    assert "hold" in line
+    assert (charts_api.get("book_limits_glance") or {}).get("line") == glance.get(
+        "line"
+    )
+    assert line in overview
+    assert 'id="charts-book-limits-h"' in charts
+    assert "book-limits-glance" in charts
+    assert line in charts
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert 'document.querySelector("section.book-limits-glance")' in charts_js
+
+    quiet = tmp_path / "quiet"
+    quiet.mkdir()
+    (quiet / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 10000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (quiet / "trades.jsonl").write_text("")
+    (quiet / "archive").mkdir()
+    monkeypatch.setattr(backend, "DATA_DIR", quiet)
+    quiet_charts = TestClient(backend.app).get("/desk/charts").text
+    quiet_api = TestClient(backend.app).get("/desk/api").json()
+    quiet_glance = quiet_api.get("book_limits_glance") or {}
+    quiet_line = (
+        quiet_glance.get("line")
+        if isinstance(quiet_glance.get("line"), str)
+        else ""
+    )
+    quiet_ready = bool(quiet_glance.get("ready") and quiet_line)
+    # Empty cash book still speaks book limits — silence is not packaging honesty.
+    assert ("book-limits-glance" in quiet_charts) is quiet_ready
+    assert ("charts-book-limits-h" in quiet_charts) is quiet_ready
+    if quiet_ready:
+        assert quiet_line in quiet_charts
+
+
 def test_desk_charts_page_speaks_universe_discovery_on_first_paint(
     tmp_path: Path, monkeypatch
 ):

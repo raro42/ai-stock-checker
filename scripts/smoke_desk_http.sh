@@ -168,6 +168,13 @@ if [[ "${_params_ready}" == "1" ]]; then
   check "/desk/charts" "gate-params-glance"
   check "/desk" "gate-params-glance"
 fi
+check "/desk/static/charts.js" "section.book-limits-glance"
+_limits_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('book_limits_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_limits_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-book-limits-h"
+  check "/desk/charts" "book-limits-glance"
+  check "/desk" "book-limits-glance"
+fi
 check "/desk/static/charts.js" "section.crypto-policy-glance"
 _crypto_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('crypto_policy_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
 if [[ "${_crypto_ready}" == "1" ]]; then
