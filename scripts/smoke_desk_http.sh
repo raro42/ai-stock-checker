@@ -210,6 +210,13 @@ if [[ "${_cadence_ready}" == "1" ]]; then
   check "/desk/charts" "loop-cadence-glance"
   check "/desk" "loop-cadence-glance"
 fi
+check "/desk/static/charts.js" "section.improve-tick-glance"
+_improve_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('improve_tick_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_improve_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-improve-tick-h"
+  check "/desk/charts" "improve-tick-glance"
+  check "/desk" "improve-tick-glance"
+fi
 check "/desk/static/charts.js" "section.crypto-policy-glance"
 _crypto_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('crypto_policy_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
 if [[ "${_crypto_ready}" == "1" ]]; then

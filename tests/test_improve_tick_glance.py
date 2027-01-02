@@ -49,6 +49,34 @@ def _clock(iso: str) -> datetime:
     return datetime.strptime(iso, "%Y-%m-%dT%H:%MZ").replace(tzinfo=timezone.utc)
 
 
+def test_improve_tick_parity_templates() -> None:
+    """Overview / Ops / Screener / Ideas / Book / Breadth / scan-log + Charts."""
+    root = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
+    for name in (
+        "desk_overview.html",
+        "desk_ops.html",
+        "desk_screener.html",
+        "desk_ideas.html",
+        "desk_book.html",
+        "desk_breadth.html",
+        "desk_scan_log.html",
+        "desk_charts.html",
+    ):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "improve_tick_glance" in text, name
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert "renderImproveTickGlance" in charts_js
+    assert "improve_tick_glance" in charts_js
+    assert 'document.querySelector("section.improve-tick-glance")' in charts_js
+    charts_html = (root / "desk_charts.html").read_text(encoding="utf-8")
+    assert '"charts-improve-tick-h"' in charts_html
+
+
 def test_improve_tick_glance_empty(tmp_path: Path) -> None:
     assert build_improve_tick_glance(None)["ready"] is False
     assert build_improve_tick_glance(tmp_path)["ready"] is False
