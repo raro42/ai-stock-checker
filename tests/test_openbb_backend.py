@@ -3728,6 +3728,79 @@ def test_desk_overview_page_speaks_mark_coverage_on_first_paint(
     assert ("overview-marks-h" in quiet_overview) is quiet_ready
 
 
+def test_desk_book_page_speaks_mark_coverage_on_first_paint(
+    tmp_path: Path, monkeypatch
+):
+    """Overview already printed Marks. Book first paint cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {"SXR8.DE": 1},
+                "avg_buy_price": {"SXR8.DE": 726.28},
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    book = client.get("/desk/book").text
+    overview = client.get("/desk").text
+    api = client.get("/desk/api").json()
+    glance = api["mark_coverage"]
+    assert glance["ready"] is True
+    line = glance.get("bit_core") or glance.get("line") or glance.get("bit") or ""
+    assert line
+    assert "price coverage" in line
+    assert 'id="book-marks-h"' in book
+    assert "mark-coverage-glance" in book
+    assert line in book
+    assert line in overview
+    lean = glance.get("out_mix_lean_line") or ""
+    if lean:
+        assert lean in book
+        assert "mark-coverage-out-mix-lean" in book
+
+    quiet = tmp_path / "quiet"
+    quiet.mkdir()
+    (quiet / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 10000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (quiet / "trades.jsonl").write_text("")
+    (quiet / "archive").mkdir()
+    monkeypatch.setenv("DATA_DIR", str(quiet))
+    monkeypatch.setattr(backend, "DATA_DIR", quiet)
+    quiet_book = TestClient(backend.app).get("/desk/book").text
+    quiet_api = TestClient(backend.app).get("/desk/api").json()
+    quiet_ready = quiet_api["mark_coverage"]["ready"] is True
+    # Empty books stay quiet — a silent first paint is not a completed mark census.
+    assert ("mark-coverage-glance" in quiet_book) is quiet_ready
+    assert ("book-marks-h" in quiet_book) is quiet_ready
+
+
 def test_desk_charts_page_speaks_ledger_health_on_first_paint(
     tmp_path: Path, monkeypatch
 ):

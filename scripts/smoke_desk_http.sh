@@ -335,6 +335,8 @@ if [[ "${_marks_ready}" == "1" ]]; then
   check "/desk/screener" "mark-coverage-glance"
   check "/desk" "overview-marks-h"
   check "/desk" "mark-coverage-glance"
+  check "/desk/book" "book-marks-h"
+  check "/desk/book" "mark-coverage-glance"
 fi
 check "/desk/static/charts.js" "section.price-bars-glance"
 _bars_ready="$(curl -sS --max-time 30 "${BASE}/desk/api/charts" | python3 -c "import sys,json; g=json.load(sys.stdin).get('price_bars_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"

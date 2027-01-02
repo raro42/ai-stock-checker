@@ -266,7 +266,7 @@
 {%- endmacro %}
 
 
-{# Holding mark vs cost fallback (display only). Charts and Overview first paint use the desk snapshot. Book/Breadth keep mark_note. #}
+{# Holding mark vs cost fallback (display only). Charts, Overview, and Book first paint use the desk snapshot. Breadth keeps mark_note. #}
 {% macro mark_coverage_glance(
   snap,
   heading_id='mark-coverage-glance-h',
