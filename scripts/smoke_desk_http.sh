@@ -182,6 +182,13 @@ if [[ "${_rebuy_ready}" == "1" ]]; then
   check "/desk/charts" "rebuy-cooldown-glance"
   check "/desk" "rebuy-cooldown-glance"
 fi
+check "/desk/static/charts.js" "section.daily-loss-glance"
+_day_loss_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('daily_loss_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_day_loss_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-day-loss-h"
+  check "/desk/charts" "daily-loss-glance"
+  check "/desk" "daily-loss-glance"
+fi
 check "/desk/static/charts.js" "section.crypto-policy-glance"
 _crypto_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('crypto_policy_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
 if [[ "${_crypto_ready}" == "1" ]]; then
