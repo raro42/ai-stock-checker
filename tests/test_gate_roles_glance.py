@@ -167,3 +167,33 @@ def test_gate_roles_glance_in_chart_payload(tmp_path) -> None:
     else:
         assert g["defensive_exits_live"] is False
         assert "TP/SL" not in g["line"]
+
+
+def test_gate_roles_glance_parity_templates() -> None:
+    """Screener / Ideas / Book / Breadth / scan-log / Charts must show the glance."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
+    for name in (
+        "desk_screener.html",
+        "desk_ideas.html",
+        "desk_book.html",
+        "desk_breadth.html",
+        "desk_scan_log.html",
+        "desk_charts.html",
+        "desk_overview.html",
+        "desk_ops.html",
+    ):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "gate_roles_glance" in text, name
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert "renderGateRolesGlance" in charts_js
+    assert "gate_roles_glance" in charts_js
+    assert 'document.querySelector("section.gate-roles-glance")' in charts_js
+    charts_html = (root / "desk_charts.html").read_text(encoding="utf-8")
+    assert '"charts-gate-roles-h"' in charts_html
