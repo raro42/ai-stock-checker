@@ -151,3 +151,31 @@ def test_promote_contract_glance_in_chart_payload(tmp_path) -> None:
     assert g["ready"] is True
     assert g["exits_via_champion"] is False
     assert "exit_policy" in g["line"]
+
+
+def test_promote_contract_glance_parity_templates() -> None:
+    """Screener / Ideas / Book / Breadth / scan-log / Charts must show the glance."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
+    for name in (
+        "desk_screener.html",
+        "desk_ideas.html",
+        "desk_book.html",
+        "desk_breadth.html",
+        "desk_scan_log.html",
+        "desk_charts.html",
+        "desk_overview.html",
+        "desk_ops.html",
+    ):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "promote_contract_glance" in text, name
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert "renderPromoteContractGlance" in charts_js
+    assert "promote_contract_glance" in charts_js
+    assert 'document.querySelector("section.promote-contract-glance")' in charts_js
