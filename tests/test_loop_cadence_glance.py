@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from openbb_backend.charts import load_chart_payload
 from openbb_backend.desk import (
     LOOP_CADENCE_LINE_CHARS,
@@ -12,6 +14,34 @@ from openbb_backend.desk import (
     build_loop_cadence_glance,
     load_desk_snapshot,
 )
+
+
+def test_loop_cadence_parity_templates() -> None:
+    """Overview / Ops / Screener / Ideas / Book / Breadth / scan-log + Charts."""
+    root = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
+    for name in (
+        "desk_overview.html",
+        "desk_ops.html",
+        "desk_screener.html",
+        "desk_ideas.html",
+        "desk_book.html",
+        "desk_breadth.html",
+        "desk_scan_log.html",
+        "desk_charts.html",
+    ):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "loop_cadence_glance" in text, name
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert "renderLoopCadenceGlance" in charts_js
+    assert "loop_cadence_glance" in charts_js
+    assert 'document.querySelector("section.loop-cadence-glance")' in charts_js
+    charts_html = (root / "desk_charts.html").read_text(encoding="utf-8")
+    assert '"charts-loop-cadence-h"' in charts_html
 
 
 def test_loop_cadence_glance_empty() -> None:

@@ -203,6 +203,13 @@ if [[ "${_post_sl_ready}" == "1" ]]; then
   check "/desk/charts" "post-sl-cooldown-glance"
   check "/desk" "post-sl-cooldown-glance"
 fi
+check "/desk/static/charts.js" "section.loop-cadence-glance"
+_cadence_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('loop_cadence_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_cadence_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-loop-cadence-h"
+  check "/desk/charts" "loop-cadence-glance"
+  check "/desk" "loop-cadence-glance"
+fi
 check "/desk/static/charts.js" "section.crypto-policy-glance"
 _crypto_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('crypto_policy_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
 if [[ "${_crypto_ready}" == "1" ]]; then
