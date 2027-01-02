@@ -4226,6 +4226,9 @@
   }
 
   function renderListedFundOverlapGlance(payload) {
+    // Charts HTML already speaks listed fund overlap on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.listed-fund-overlap-glance")) return;
     var glance = payload && payload.listed_fund_overlap_glance;
     if (!glance || !glance.ready) return;
     var bodyText =

@@ -63,6 +63,34 @@ def test_listed_fund_overlap_glance_silent() -> None:
     )["ready"] is False
 
 
+def test_listed_fund_overlap_parity_templates() -> None:
+    """Overview / Ops / Screener / Ideas / Book / Breadth / scan-log + Charts."""
+    root = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
+    for name in (
+        "desk_overview.html",
+        "desk_ops.html",
+        "desk_screener.html",
+        "desk_ideas.html",
+        "desk_book.html",
+        "desk_breadth.html",
+        "desk_scan_log.html",
+        "desk_charts.html",
+    ):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "listed_fund_overlap_glance" in text, name
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert "renderListedFundOverlapGlance" in charts_js
+    assert "listed_fund_overlap_glance" in charts_js
+    assert 'document.querySelector("section.listed-fund-overlap-glance")' in charts_js
+    charts_html = (root / "desk_charts.html").read_text(encoding="utf-8")
+    assert '"charts-funds-h"' in charts_html
+
+
 def test_listed_fund_overlap_vs_other_lead_helpers() -> None:
     bit, name, pct = listed_fund_overlap_vs_other_lead(2, 3)
     assert bit == "lead other · 60%"
