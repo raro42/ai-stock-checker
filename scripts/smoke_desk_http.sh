@@ -196,6 +196,13 @@ if [[ "${_funds_ready}" == "1" ]]; then
   check "/desk/charts" "listed-fund-overlap-glance"
   check "/desk" "listed-fund-overlap-glance"
 fi
+check "/desk/static/charts.js" "section.post-sl-cooldown-glance"
+_post_sl_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('post_sl_cooldown_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
+if [[ "${_post_sl_ready}" == "1" ]]; then
+  check "/desk/charts" "charts-post-sl-h"
+  check "/desk/charts" "post-sl-cooldown-glance"
+  check "/desk" "post-sl-cooldown-glance"
+fi
 check "/desk/static/charts.js" "section.crypto-policy-glance"
 _crypto_ready="$(curl -sS --max-time 20 "${BASE}/desk/api" | python3 -c "import sys,json; g=json.load(sys.stdin).get('crypto_policy_glance') or {}; print('1' if g.get('ready') is True else '0')" || echo 0)"
 if [[ "${_crypto_ready}" == "1" ]]; then

@@ -4306,6 +4306,9 @@
   }
 
   function renderPostSlCooldownGlance(payload) {
+    // Charts HTML already speaks post-SL cooldown on first paint.
+    // A later D3 fetch cannot stamp a second glance beside that snapshot.
+    if (document.querySelector("section.post-sl-cooldown-glance")) return;
     var glance = payload && payload.post_sl_cooldown_glance;
     if (!glance || !glance.ready || !glance.line) return;
     var wrap = document.createElement("section");
