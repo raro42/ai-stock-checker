@@ -17,6 +17,34 @@ from openbb_backend.desk import (
 )
 
 
+def test_fee_allowance_parity_templates() -> None:
+    """Overview / Ops / Screener / Ideas / Book / Breadth / scan-log + Charts."""
+    root = Path(__file__).resolve().parents[1] / "openbb_backend" / "templates"
+    for name in (
+        "desk_overview.html",
+        "desk_ops.html",
+        "desk_screener.html",
+        "desk_ideas.html",
+        "desk_book.html",
+        "desk_breadth.html",
+        "desk_scan_log.html",
+        "desk_charts.html",
+    ):
+        text = (root / name).read_text(encoding="utf-8")
+        assert "fee_allowance_glance" in text, name
+    charts_js = (
+        Path(__file__).resolve().parents[1]
+        / "openbb_backend"
+        / "static"
+        / "charts.js"
+    ).read_text(encoding="utf-8")
+    assert "renderFeeAllowanceGlance" in charts_js
+    assert "fee_allowance_glance" in charts_js
+    assert 'document.querySelector("section.fee-allowance-glance")' in charts_js
+    charts_html = (root / "desk_charts.html").read_text(encoding="utf-8")
+    assert '"charts-fee-allowance-h"' in charts_html
+
+
 def test_fee_allowance_glance_empty() -> None:
     missing = build_fee_allowance_glance(None)
     assert missing["ready"] is False
