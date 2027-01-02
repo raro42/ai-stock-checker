@@ -334,6 +334,8 @@ _bars_ready="$(curl -sS --max-time 30 "${BASE}/desk/api/charts" | python3 -c "im
 if [[ "${_bars_ready}" == "1" ]]; then
   check "/desk/charts" "charts-price-bars-h"
   check "/desk/charts" "price-bars-glance"
+  check "/desk" "overview-price-bars-h"
+  check "/desk" "price-bars-glance"
 fi
 check "/desk/api/charts" "scan_report_coverage"
 check "/desk/static/charts.js" "renderLiveRrGlance"

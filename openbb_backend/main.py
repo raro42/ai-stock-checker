@@ -223,7 +223,7 @@ def _desk_page_context(request: Request, screen: str) -> dict:
     if account_id:
         path = f"{path}?account={account_id}"
     snap = load_desk_snapshot(DATA_DIR, account=account_id)
-    if screen == "charts":
+    if screen in ("charts", "overview"):
         # Cache glance — HTML first paint cannot wait on live Yahoo bars.
         snap = {
             **snap,

@@ -3366,6 +3366,90 @@ def test_desk_charts_page_speaks_price_bars_on_first_paint(
     assert ("charts-price-bars-h" in quiet_charts) is quiet_ready
 
 
+def test_desk_overview_page_speaks_price_bars_on_first_paint(
+    tmp_path: Path, monkeypatch
+):
+    """Charts already printed aging/stale bars. Overview HTML cannot stay silent."""
+    monkeypatch.setattr(backend, "API_KEY", "")
+    monkeypatch.setenv("DESK_LIVE_MARKS", "0")
+    monkeypatch.setenv("DESK_CHART_LIVE", "0")
+    data = tmp_path / "book"
+    data.mkdir()
+    monkeypatch.setenv("DATA_DIR", str(data))
+    (data / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 5000,
+                "holdings": {"SXR8.DE": 1},
+                "avg_buy_price": {"SXR8.DE": 726.28},
+                "total_fees_paid": 2.0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (data / "trades.jsonl").write_text("")
+    (data / "archive").mkdir()
+    (data / "archive" / "opportunities_latest.json").write_text("{}")
+    cache = data / "chart_bars"
+    cache.mkdir()
+    (cache / "SXR8.DE.json").write_text(
+        json.dumps(
+            {
+                "symbol": "SXR8.DE",
+                "interval": "1d",
+                "fetched_at": 1,
+                "points": [
+                    {"t": "2026-11-01T00:00:00Z", "close": 700.0},
+                    {"t": "2026-11-02T00:00:00Z", "close": 710.0},
+                ],
+            }
+        )
+    )
+    monkeypatch.setattr(backend, "DATA_DIR", data)
+    from starlette.testclient import TestClient
+
+    client = TestClient(backend.app)
+    overview = client.get("/desk").text
+    charts = client.get("/desk/charts").text
+    api = client.get("/desk/api/charts").json()
+    glance = api["price_bars_glance"]
+    assert glance["ready"] is True
+    line = glance.get("line") or glance.get("bit_core") or glance.get("bit") or ""
+    assert line
+    assert "stale" in line
+    assert 'id="overview-price-bars-h"' in overview
+    assert "price-bars-glance" in overview
+    assert line in overview
+    assert line in charts
+
+    quiet = tmp_path / "quiet"
+    quiet.mkdir()
+    (quiet / "portfolio.json").write_text(
+        json.dumps(
+            {
+                "initial_cash": 10000,
+                "cash": 10000,
+                "holdings": {},
+                "avg_buy_price": {},
+                "total_fees_paid": 0,
+                "commission_rate": 0.0025,
+                "last_updated": "2026-12-30T00:00:00",
+            }
+        )
+    )
+    (quiet / "trades.jsonl").write_text("")
+    (quiet / "archive").mkdir()
+    monkeypatch.setenv("DATA_DIR", str(quiet))
+    monkeypatch.setattr(backend, "DATA_DIR", quiet)
+    quiet_overview = TestClient(backend.app).get("/desk").text
+    quiet_api = TestClient(backend.app).get("/desk/api/charts").json()
+    quiet_ready = quiet_api["price_bars_glance"]["ready"] is True
+    assert ("price-bars-glance" in quiet_overview) is quiet_ready
+    assert ("overview-price-bars-h" in quiet_overview) is quiet_ready
+
+
 def test_desk_charts_page_speaks_ledger_health_on_first_paint(
     tmp_path: Path, monkeypatch
 ):
